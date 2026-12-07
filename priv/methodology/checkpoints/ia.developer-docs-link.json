@@ -1,0 +1,71 @@
+{
+  "id": "ia.developer-docs-link",
+  "legacy_id": "4.24",
+  "ar_practice_ids": [
+    "AR-FIND-02",
+    "AR-READ-04"
+  ],
+  "ar_mapping": "partial",
+  "name": "Developer docs discoverability",
+  "category": "agent_protocols",
+  "stage": "find",
+  "strength": "MAY",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-02",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "Agents and developers look for /docs, /developers or /api links on the home page to find how to integrate. An API that is only discoverable through well-known files is easy to miss.",
+  "references": [
+    {
+      "title": "RFC 8288 service-doc link relation",
+      "url": "https://www.iana.org/assignments/link-relations/link-relations.xhtml",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Link your developer documentation from the home page with a clear link text.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a link to /docs or /developers in the main navigation or the footer.",
+        "code_example": "<a href=\"/docs\">Developer documentation</a>",
+        "language": "html"
+      },
+      {
+        "order": 2,
+        "action": "Add a service-doc Link header that points to the same documentation.",
+        "code_example": "Link: </docs>; rel=\"service-doc\"",
+        "language": "text"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.developer-docs-link"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/docs",
+    "expect": "HTTP 200 for the documentation root"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Vindbaarheid van developerdocs",
+      "why": "Agents en developers zoeken op de homepage naar links zoals /docs, /developers of /api. Een API die alleen via well-known-bestanden vindbaar is, wordt snel gemist.",
+      "fix_summary": "Link je developerdocumentatie vanaf de homepage met een duidelijke linktekst.",
+      "steps": [
+        "Voeg een link naar /docs of /developers toe aan de hoofdnavigatie of de footer.",
+        "Voeg een service-doc-Link-header toe die naar dezelfde documentatie verwijst."
+      ],
+      "verify_expect": "HTTP 200 voor de startpagina van de documentatie"
+    }
+  }
+}

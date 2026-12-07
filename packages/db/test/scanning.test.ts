@@ -1,0 +1,583 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
+import { Leads } from "../src/Leads.ts";
+import { Scanning } from "../src/Scanning.ts";
+import { completedScan, pendingScan, rankedWebsite, website } from "./support/fixtures.ts";
+import { withDatabase } from "./support/layers.ts";
+import * as Layer from "effect/Layer";
+
+const layer = withDatabase(Layer.merge(Scanning.layer, Leads.layer));
+const version = { methodologyVersion: "2026-10-30" };
+const HOUR = 3_600_000;
+
+describe("Scanning websites", () => {
+  it.effect("finds or creates one website per domain", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const first = yield* scanning.findOrCreateWebsite({
+        url: "https://a.example:8443",
+        domain: "a.example",
+      });
+      const second = yield* scanning.findOrCreateWebsite({
+        url: "https://a.example",
+        domain: "a.example",
+      });
+      expect(second.id).toBe(first.id);
+      expect(second.url).toBe("https://a.example:8443");
+      expect(yield* scanning.websiteDomainExists("a.example")).toBe(true);
+      expect(Option.isNone(yield* scanning.getWebsiteByDomain("b.example"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning.createScans", () => {
+  it.effect("creates a scan when the website has no active or recent scan", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const [scan] = yield* scanning.createScans([{ kind: "new", websiteId: site.id }], version);
+      expect(scan?.status).toBe("pending");
+      expect(scan?.methodology_version).toBe("2026-10-30");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "rejects a new scan while one is active or inside the cooldown, and allows it after",
+    () =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const site = yield* website("a.example");
+        yield* pendingScan(site.id);
+        const active = yield* Effect.flip(
+          scanning.createScans([{ kind: "new", websiteId: site.id }], version),
+        );
+        expect(active._tag).toBe("@isagentready/db/BatchConflict");
+
+        const other = yield* website("b.example");
+        yield* completedScan(other.id, { score: 50, at: 10 * HOUR });
+        yield* TestClock.setTime(10 * HOUR + HOUR - 1);
+        const cooldown = yield* Effect.flip(
+          scanning.createScans([{ kind: "new", websiteId: other.id }], version),
+        );
+        expect(cooldown._tag).toBe("@isagentready/db/BatchConflict");
+        yield* TestClock.setTime(10 * HOUR + HOUR + 1);
+        const after = yield* scanning.createScans([{ kind: "new", websiteId: other.id }], version);
+        expect(after).toHaveLength(1);
+      }).pipe(Effect.provide(layer)),
+  );
+
+  // Two requests for one website race. The first batch wins; the second fails as a whole.
+  it.effect("lets only one of two racing batches create the scan", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* website("race.example");
+      const results = yield* Effect.all(
+        [
+          Effect.result(scanning.createScans([{ kind: "new", websiteId: site.id }], version)),
+          Effect.result(scanning.createScans([{ kind: "new", websiteId: site.id }], version)),
+        ],
+        { concurrency: 2 },
+      );
+      expect(Arr.filter(results, (result) => result._tag === "Success")).toHaveLength(1);
+      const rows = yield* sql`SELECT count(*) AS n FROM scans WHERE website_id = ${site.id}`;
+      expect(rows[0]?.["n"]).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("rolls back every scan of a comparison when one plan fails", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      const a = yield* website("a.example");
+      const b = yield* website("b.example");
+      yield* pendingScan(b.id);
+      const error = yield* Effect.flip(
+        scanning.createScans(
+          [
+            { kind: "new", websiteId: a.id },
+            { kind: "new", websiteId: b.id },
+          ],
+          version,
+        ),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      const rows = yield* sql`SELECT count(*) AS n FROM scans WHERE website_id = ${a.id}`;
+      expect(rows[0]?.["n"]).toBe(0);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("replaces an orphan active scan atomically, and fails when the orphan moved on", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const orphan = yield* pendingScan(site.id);
+      const [replacement] = yield* scanning.createScans(
+        [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
+        version,
+      );
+      expect(replacement?.status).toBe("pending");
+      const old = Option.getOrThrow(yield* scanning.getScan(orphan.id));
+      expect(old.status).toBe("failed");
+      expect(old.error_message).toBe("Scan had no executable background job and was replaced.");
+
+      const again = yield* Effect.flip(
+        scanning.createScans(
+          [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
+          version,
+        ),
+      );
+      expect(again._tag).toBe("@isagentready/db/BatchConflict");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("starts a monitoring starting scan only from the expected completed scan", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const expected = yield* completedScan(site.id, { score: 50, at: 10 * HOUR });
+      const [fresh] = yield* scanning.createScans(
+        [{ kind: "starting", websiteId: site.id, expectedCompletedScanId: expected.id }],
+        version,
+      );
+      expect(fresh?.status).toBe("pending");
+      // The new scan is now the newest relevant scan, so a second start fails.
+      const changed = yield* Effect.flip(
+        scanning.createScans(
+          [{ kind: "starting", websiteId: site.id, expectedCompletedScanId: expected.id }],
+          version,
+        ),
+      );
+      expect(changed._tag).toBe("@isagentready/db/BatchConflict");
+      const none = yield* website("b.example");
+      const started = yield* scanning.createScans(
+        [{ kind: "starting", websiteId: none.id, expectedCompletedScanId: expected.id }],
+        version,
+      );
+      expect(started).toHaveLength(1);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning lifecycle", () => {
+  it.effect("runs, completes and records the duration and the projection", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { website: site, scan } = yield* rankedWebsite("a.example", 72, 5_000);
+      expect(scan.status).toBe("completed");
+      expect(scan.completed_at).toBe(5_000);
+      expect(scan.scan_duration_ms).toBe(0);
+      expect(scan.ranking_letter_grade).toBe("B");
+      expect(scan.ranking_profile_results).toEqual({ default: { score: 72 } });
+      const detail = Option.getOrThrow(yield* scanning.getScanDetail(scan.id));
+      expect(detail.categories).toHaveLength(5);
+      expect(detail.checkpoints).toHaveLength(5);
+      expect(detail.website.latest_ranked_scan_id).toBe(scan.id);
+      expect(detail.website.id).toBe(site.id);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps the completion time of the stored document", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      yield* TestClock.setTime(1_000);
+      yield* scanning.markRunning(scan.id);
+      yield* TestClock.setTime(9_000);
+      const completed = yield* scanning.completeScan({
+        scanId: scan.id,
+        overallScore: 10,
+        letterGrade: "F",
+        stableCoreScore: null,
+        categories: [],
+        ranking: {
+          overallScore: 10,
+          letterGrade: "F",
+          profileResults: null,
+          v1ProfileResults: null,
+          projectionVersion: 2,
+        },
+        documentSha256: new Uint8Array(32),
+        completedAt: 4_000,
+      });
+      const row = Option.getOrThrow(completed);
+      expect([row.completed_at, row.scan_duration_ms, row.updated_at]).toEqual([
+        4_000, 3_000, 9_000,
+      ]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a canceled scan cannot restart or complete", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* website("a.example");
+      const scan = yield* pendingScan(site.id);
+      expect(Option.isSome(yield* scanning.cancelScan(scan.id))).toBe(true);
+      expect(Option.isNone(yield* scanning.markRunning(scan.id))).toBe(true);
+      expect(Option.isNone(yield* scanning.cancelScan(scan.id))).toBe(true);
+      const completion = yield* scanning.completeScan({
+        scanId: scan.id,
+        overallScore: 10,
+        letterGrade: "F",
+        stableCoreScore: null,
+        categories: [{ category: "security", score: 1, maxScore: 2, weight: 15, checkpoints: [] }],
+        ranking: {
+          overallScore: 10,
+          letterGrade: "F",
+          profileResults: null,
+          v1ProfileResults: null,
+          projectionVersion: 2,
+        },
+        documentSha256: new Uint8Array(32),
+      });
+      expect(Option.isNone(completion)).toBe(true);
+      const rows = yield* sql`SELECT count(*) AS n FROM scan_categories WHERE scan_id = ${scan.id}`;
+      expect(rows[0]?.["n"]).toBe(0);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails an active scan once", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const scan = yield* pendingScan(site.id);
+      const failed = Option.getOrThrow(yield* scanning.failScan(scan.id, "timeout"));
+      expect(failed.error_message).toBe("timeout");
+      expect(Option.isNone(yield* scanning.failScan(scan.id, "again"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("finds the active or recent scan, and a failed starting scan for one day", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      expect(Option.isNone(yield* scanning.activeOrRecentScan(site.id))).toBe(true);
+      yield* TestClock.setTime(HOUR);
+      const scan = yield* pendingScan(site.id);
+      yield* scanning.failScan(scan.id, "boom");
+      expect(Option.isNone(yield* scanning.activeOrRecentScan(site.id))).toBe(true);
+      expect(Option.getOrNull(yield* scanning.activeOrRecentStartingScan(site.id))?.id).toBe(
+        scan.id,
+      );
+      yield* TestClock.setTime(HOUR + 86_400_001);
+      expect(Option.isNone(yield* scanning.activeOrRecentStartingScan(site.id))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("counts the queue position among pending scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const first = yield* pendingScan((yield* website("a.example")).id);
+      yield* TestClock.setTime(10);
+      const second = yield* pendingScan((yield* website("b.example")).id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(1);
+      expect(yield* scanning.queuePosition(second.id)).toBe(2);
+      yield* scanning.markRunning(first.id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(0);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning stale cleanup", () => {
+  it.effect("fails old pending and running scans and leaves recent and completed scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const oldPending = yield* pendingScan((yield* website("a.example")).id);
+      const oldRunning = yield* pendingScan((yield* website("b.example")).id);
+      yield* scanning.markRunning(oldRunning.id);
+      yield* rankedWebsite("done.example", 50, 0);
+      yield* TestClock.setTime(600_000);
+      const recent = yield* pendingScan((yield* website("c.example")).id);
+      const candidates = yield* scanning.staleScans();
+      expect(
+        Arr.sort(
+          Arr.map(candidates, (scan) => scan.id),
+          Order.String,
+        ),
+      ).toEqual(Arr.sort([oldPending.id, oldRunning.id], Order.String));
+      for (const candidate of candidates) {
+        expect(Option.isSome(yield* scanning.failStaleScan(candidate.id))).toBe(true);
+      }
+      expect(Option.isNone(yield* scanning.failStaleScan(recent.id))).toBe(true);
+      expect(Option.getOrThrow(yield* scanning.getScan(recent.id)).status).toBe("pending");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("reads the next page of candidates after a cursor", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const ids: Array<string> = [];
+      for (const domain of ["a.example", "b.example", "c.example"]) {
+        ids.push((yield* pendingScan((yield* website(domain)).id)).id);
+        yield* TestClock.adjust(1);
+      }
+      yield* TestClock.setTime(600_000);
+      const first = yield* scanning.staleScans({ limit: 2 });
+      const last = Option.getOrThrow(Arr.last(first));
+      const next = yield* scanning.staleScans({
+        limit: 2,
+        after: { updatedAt: last.updated_at, id: last.id },
+      });
+      expect(Arr.map([...first, ...next], (scan) => scan.id)).toEqual(ids);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // The cleanup read a candidate, then the worker started it fresh. The cleanup write changes nothing.
+  it.effect("a fresh worker start after candidate selection wins", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      yield* TestClock.setTime(600_000);
+      const [candidate] = yield* scanning.staleScans();
+      yield* scanning.markRunning(scan.id);
+      expect(Option.isNone(yield* scanning.failStaleScan(candidate?.id ?? ""))).toBe(true);
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id)).status).toBe("running");
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning reads", () => {
+  it.effect("keeps the public history domain-bound, completed-only and bounded", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      for (const index of Arr.range(1, 3)) {
+        yield* completedScan(site.id, { score: index * 10, at: index * 10 * HOUR });
+      }
+      yield* pendingScan(site.id);
+      yield* rankedWebsite("b.example", 99, 1_000);
+      const history = yield* scanning.publicScanHistory("a.example", 2);
+      expect(Arr.map(history, (entry) => entry.ranking_overall_score)).toEqual([30, 20]);
+      expect((yield* scanning.publicScanHistory("a.example")).length).toBe(3);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("binds a public scan to its domain", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      yield* website("b.example");
+      expect(
+        Option.isSome(yield* scanning.scanForDomain("a.example", scan.id, { completedOnly: true })),
+      ).toBe(true);
+      expect(
+        Option.isNone(yield* scanning.scanForDomain("b.example", scan.id, { completedOnly: true })),
+      ).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives the latest scan and the headline by domain", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { website: site, scan } = yield* rankedWebsite("a.example", 64, 1_000);
+      expect(Option.getOrThrow(yield* scanning.latestScanHeadlineByDomain("a.example"))).toEqual({
+        status: "completed",
+        overallScore: 64,
+        letterGrade: "C",
+      });
+      expect(Option.getOrNull(yield* scanning.latestCompletedScanIdByDomain("a.example"))).toBe(
+        scan.id,
+      );
+      yield* TestClock.setTime(10 * HOUR);
+      const pending = yield* pendingScan(site.id);
+      expect(Option.getOrThrow(yield* scanning.latestScanByDomain("a.example")).id).toBe(
+        pending.id,
+      );
+      expect(Option.isNone(yield* scanning.latestCompletedScanIdByDomain("a.example"))).toBe(true);
+      expect(
+        Option.getOrThrow(yield* scanning.latestScanHeadlineByDomain("a.example")).overallScore,
+      ).toBeNull();
+      expect(Option.isNone(yield* scanning.latestScanByDomain("none.example"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("counts bulk scan progress from the latest scan of each seeded website", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      expect(yield* scanning.bulkScanProgress).toEqual({
+        total: 0,
+        completed: 0,
+        pending: 0,
+        running: 0,
+        failed: 0,
+        notStarted: 0,
+      });
+      yield* rankedWebsite("done.example", 50, 1_000, { rankNl: 1 });
+      const failing = yield* website("fail.example", { rankNl: 2 });
+      const failed = yield* pendingScan(failing.id);
+      yield* scanning.failScan(failed.id, "x");
+      const canceling = yield* website("cancel.example", { rankNl: 3 });
+      yield* scanning.cancelScan((yield* pendingScan(canceling.id)).id);
+      yield* pendingScan((yield* website("pending.example", { rankNl: 4 })).id);
+      yield* website("idle.example", { rankNl: 5 });
+      yield* rankedWebsite("unseeded.example", 50, 1_000);
+      expect(yield* scanning.bulkScanProgress).toEqual({
+        total: 5,
+        completed: 1,
+        pending: 1,
+        running: 0,
+        failed: 2,
+        notStarted: 1,
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("lists seeded domains whose newest scan is ranked, in rank order", () =>
+    Effect.gen(function* () {
+      yield* rankedWebsite("second.example", 50, 1_000, { rankNl: 2 });
+      yield* rankedWebsite("first.example", 60, 2_000, { rankNl: 1 });
+      const { website: busy } = yield* rankedWebsite("busy.example", 60, 1_000, { rankNl: 3 });
+      yield* TestClock.setTime(10 * HOUR);
+      yield* pendingScan(busy.id);
+      const scanning = yield* Scanning;
+      expect(yield* scanning.sitemapDomains).toEqual([
+        { domain: "first.example", completed_at: 2_000 },
+        { domain: "second.example", completed_at: 1_000 },
+      ]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("pages A2A tasks by update time with a cursor", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      for (const index of Arr.range(1, 3)) {
+        yield* TestClock.setTime(index * 1_000);
+        yield* pendingScan((yield* website(`s${index}.example`)).id);
+      }
+      const first = yield* scanning.listA2aTasks({ pageSize: 2 });
+      expect(first.totalSize).toBe(3);
+      expect(Arr.map(first.tasks, (task) => task.domain)).toEqual(["s3.example", "s2.example"]);
+      const cursor = Option.getOrThrow(first.nextCursor);
+      const second = yield* scanning.listA2aTasks({ pageSize: 2, cursor });
+      expect(Arr.map(second.tasks, (task) => task.domain)).toEqual(["s1.example"]);
+      expect(Option.isNone(second.nextCursor)).toBe(true);
+      expect((yield* scanning.listA2aTasks({ pageSize: 5, status: "completed" })).totalSize).toBe(
+        0,
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning reports", () => {
+  it.effect("gives two leads separate requests and returns one request for a duplicate", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const leads = yield* Leads;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      const one = (yield* leads.findOrCreate({ email: "one@example.com" })).lead;
+      const two = (yield* leads.findOrCreate({ email: "two@example.com" })).lead;
+      const first = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: one.id,
+        locale: "en",
+      });
+      const duplicate = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: one.id,
+        locale: "nl",
+      });
+      const other = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: two.id,
+        locale: "nl",
+      });
+      expect(duplicate.id).toBe(first.id);
+      expect(duplicate.locale).toBe("en");
+      expect(other.id).not.toBe(first.id);
+      const legacy = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: one.id,
+        locale: "nl",
+        updatePendingLocale: true,
+      });
+      expect(legacy.locale).toBe("nl");
+      expect(
+        Arr.map(yield* scanning.pendingReportRequests(one.id), (request) => request.id),
+      ).toEqual([first.id]);
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id)).lead_id).toBeNull();
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("completes a request once, and a repeated step returns the first report", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const leads = yield* Leads;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      const lead = (yield* leads.findOrCreate({ email: "one@example.com" })).lead;
+      const request = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: lead.id,
+        locale: "en",
+      });
+      const first = Option.getOrThrow(
+        yield* scanning.completeReportRequest(request.id, {
+          filePath: "reports/a.pdf",
+          fileSizeBytes: 10,
+        }),
+      );
+      const again = Option.getOrThrow(
+        yield* scanning.completeReportRequest(request.id, {
+          filePath: "reports/b.pdf",
+          fileSizeBytes: 20,
+        }),
+      );
+      expect(first.request.status).toBe("completed");
+      expect(again.report.id).toBe(first.report.id);
+      expect(again.report.file_path).toBe("reports/a.pdf");
+      expect(
+        Option.isNone(
+          yield* scanning.completeReportRequest("00000000-0000-4000-8000-000000000000", {
+            filePath: "x",
+            fileSizeBytes: null,
+          }),
+        ),
+      ).toBe(true);
+      yield* scanning.incrementDownloadCount(first.report.id);
+      yield* scanning.incrementDownloadCount(first.report.id);
+      expect(Option.getOrThrow(yield* scanning.getReport(first.report.id)).download_count).toBe(2);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // A retried e-mail step must not send the report e-mail a second time.
+  it.effect("claims the report e-mail once, and again only after the resend interval", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const leads = yield* Leads;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      const lead = (yield* leads.findOrCreate({ email: "one@example.com" })).lead;
+      const request = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: lead.id,
+        locale: "en",
+      });
+      expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
+      yield* scanning.completeReportRequest(request.id, {
+        filePath: "reports/a.pdf",
+        fileSizeBytes: 10,
+      });
+      const claims = yield* Effect.all(
+        [scanning.claimReportEmail(request.id), scanning.claimReportEmail(request.id)],
+        { concurrency: 2 },
+      );
+      expect(Arr.filter(claims, Boolean)).toHaveLength(1);
+      yield* TestClock.adjust(59_000);
+      expect(yield* scanning.claimReportEmail(request.id, { resendAfterMs: 60_000 })).toBe(false);
+      yield* TestClock.adjust(1_000);
+      expect(yield* scanning.claimReportEmail(request.id, { resendAfterMs: 60_000 })).toBe(true);
+      const at = (yield* scanning.getReportRequest(request.id)).pipe(
+        Option.getOrThrow,
+      ).email_sent_at;
+      expect(yield* scanning.claimReportEmail(request.id, { deliveryAt: at ?? -1 })).toBe(true);
+      expect(yield* scanning.claimReportEmail(request.id, { deliveryAt: (at ?? 0) - 1 })).toBe(
+        false,
+      );
+      expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
+    }).pipe(Effect.provide(layer)),
+  );
+});

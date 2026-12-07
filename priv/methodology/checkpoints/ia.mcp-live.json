@@ -1,0 +1,69 @@
+{
+  "id": "ia.mcp-live",
+  "legacy_id": "4.20",
+  "ar_practice_ids": [
+    "AR-ACT-03"
+  ],
+  "ar_mapping": "full",
+  "name": "Live MCP verification",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-03",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Live read-only negotiation proves that discovered MCP metadata maps to a usable protocol endpoint.",
+  "references": [
+    {
+      "title": "MCP specification",
+      "url": "https://spec.modelcontextprotocol.io",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Make sure that the MCP endpoint answers initialize and tools/list.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Serve the Streamable HTTP transport at the endpoint in the server card.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Answer initialize and tools/list without auth for public tools.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.mcp-live"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Live MCP-verificatie",
+      "why": "Een live, alleen-lezen negotiatie bewijst dat de gevonden MCP-metadata naar een bruikbaar protocolendpoint leidt.",
+      "fix_summary": "Zorg dat het MCP-endpoint antwoordt op initialize en tools/list.",
+      "steps": [
+        "Lever het Streamable HTTP-transport op het endpoint uit de servercard.",
+        "Antwoord op initialize en tools/list zonder auth voor publieke tools."
+      ]
+    }
+  }
+}

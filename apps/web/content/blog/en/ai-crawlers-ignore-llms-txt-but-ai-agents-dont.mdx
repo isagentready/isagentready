@@ -1,0 +1,264 @@
+---
+slug: "ai-crawlers-ignore-llms-txt-but-ai-agents-dont"
+title: "AI Crawlers Ignore llms.txt, But AI Agents Don't"
+description: "Dries Buytaert's data shows no AI crawler uses llms.txt. Crawlers scrape training data, while agents complete tasks. We cover which coding agents use llms.txt."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-07"
+readingTime: 9
+order: 8
+---
+
+<ProseText>Dries Buytaert, founder of Drupal, recently published <TextLink href="https://dri.es/markdown-llms-txt-and-ai-crawlers" target="_blank"> a data-driven analysis </TextLink> of llms.txt and markdown adoption by AI crawlers. He found that <strong>zero AI crawlers accessed his llms.txt file</strong>, that markdown pages increased total crawl traffic by 7%, and that no crawler used HTTP content negotiation. He called llms.txt "a solution looking for a problem."</ProseText>
+
+<ProseText>The data is solid, but it covers crawlers, and his conclusion is about a standard built for agents.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Dries measured <strong>crawler</strong> behavior. Crawlers scrape the web for training data. llms.txt and content negotiation target <strong>agents</strong>, which fetch pages to complete a task for a user.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-data">What the data shows</ProseHeading>
+
+<ProseText>Dries analyzed his Cloudflare logs after publishing markdown versions of all his pages:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="AI CRAWLERS ACCESSING LLMS.TXT" value="0" variant="default" />
+
+  <StatCard label="CRAWL TRAFFIC INCREASE FROM .MD PAGES" value="+7%" variant="default" />
+
+  <StatCard label="CRAWLERS USING CONTENT NEGOTIATION" value="0" variant="default" />
+
+  <StatCard label="PAGES CRAWLED PER CITATION SENT BACK" value="1,241" variant="default" />
+
+</div>
+
+<ProseText>Across Acquia's entire hosting infrastructure, one of the largest Drupal hosting platforms, llms.txt accounted for 0.001% of 400 million requests. All 52 requests to llms.txt came from SEO audit tools, not AI systems.</ProseText>
+
+<ProseText>Leon Furze ran a <TextLink href="https://leonfurze.com/2026/02/18/letting-the-robots-in/" target="_blank"> similar experiment </TextLink> on his WordPress blog. The result was the same. Markdown and HTML pages were crawled at roughly the same rate, traffic did not change measurably, and llms.txt had no visible effect on crawler behavior.</ProseText>
+
+<ProseText>His numbers show that <strong>AI crawlers don't use llms.txt</strong>. Measuring crawlers to judge an agent standard is like counting trucks in a bike lane to see if cyclists use it.</ProseText>
+
+<ProseHeading level="h2" id="crawlers-vs-agents">Crawlers and agents have different jobs</ProseHeading>
+
+<ProseText>Dries' analysis covers crawlers only. Training crawlers are one way AI systems reach web pages, and they behave differently from agents:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">AI Crawlers</Eyebrow>
+
+        <Eyebrow as="th">AI Agents</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Purpose</td>
+
+        <td>Scrape content for training data</td>
+
+        <td>Complete a task for a specific user</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Behavior</td>
+
+        <td>Mass crawl, grab everything</td>
+
+        <td>Targeted fetch, get what's needed</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Token efficiency</td>
+
+        <td>Irrelevant, data is preprocessed offline</td>
+
+        <td>Critical, every token costs time and money</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content format</td>
+
+        <td>HTML is fine, they strip it anyway</td>
+
+        <td>Markdown saves 80% of tokens</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Discovery</td>
+
+        <td>Sitemaps, link crawling</td>
+
+        <td>llms.txt, content negotiation, tool manifests</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Examples</td>
+
+        <td>GPTBot, ClaudeBot, Google-Extended</td>
+
+        <td>Claude Code, Cursor, Windsurf, Bun</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>AI crawlers collect as much of the web as they can. Their pipelines were built years ago for HTML scraping, and a few sites offering raw markdown give them little reason to change that setup.</ProseText>
+
+<ProseText>AI agents fetch individual pages to finish a specific task, where every token counts. A blog post made of 20% content and 80% navigation HTML wastes most of that budget, which is the problem markdown and llms.txt address.</ProseText>
+
+<ProseHeading level="h2" id="agents-already-use-it">Coding agents already use these standards</ProseHeading>
+
+<ProseText>Outside crawler logs, several agent tools already use these standards:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Claude Code" description="Anthropic's coding agent sends Accept headers that prefer markdown when fetching documentation. It also looks for llms.txt to discover relevant content on a site." />
+
+  <AlertCard icon="ph-package-bold" iconColor="gold" title="Bun" description="The JavaScript runtime started sending content negotiation headers when fetching documentation pages, preferring markdown when available." />
+
+  <AlertCard icon="ph-cursor-click-bold" iconColor="coral" title="Cursor & Windsurf" description="AI code editors fetch documentation while assisting developers and benefit from markdown that preserves structure without HTML noise." />
+
+  <AlertCard icon="ph-cloud-bold" iconColor="default" title="Cloudflare" description="Now has content negotiation and markdown conversion in its paid tiers, which suggests that platform providers see demand from agents." />
+
+</div>
+
+<ProseText>Some documentation platforms already place "agent directives" on pages that point agents toward llms.txt for discovery. Adoption of content negotiation and llms.txt comes from developer tooling for agents, not from training pipelines.</ProseText>
+
+<ProseHeading level="h2" id="industry-specific">Adoption is industry-specific</ProseHeading>
+
+<ProseText>Adoption of llms.txt and markdown also skews toward <strong>developer documentation</strong>. Dries runs a personal blog, so his logs do not cover documentation traffic.</ProseText>
+
+<ProseText>Coding agents fetch documentation often. Claude Code looks up library APIs, and Cursor checks framework configuration options. On those pages:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Markdown versions save the most tokens, because docs pages include heavy navigation and sidebars.</li>
+
+  <li>llms.txt gives agents a curated entry point to the most relevant pages.</li>
+
+  <li>Content negotiation lets agents fetch clean content without the UI chrome.</li>
+
+</ProseList>
+
+<ProseText>Vercel, Cloudflare, Stripe, and other developer-facing companies have already implemented these standards. The <TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> Vercel State of AEO report </TextLink> recommends llms.txt as part of its AI visibility advice. Vercel even built <TextLink href="https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents" target="_blank"> AEO tracking for coding agents </TextLink> to measure this adoption.</ProseText>
+
+<ProseHeading level="h2" id="why-crawlers-wont-use-it">Why crawlers will probably never use llms.txt</ProseHeading>
+
+<ProseText>Four reasons explain <em>why</em> crawlers ignore llms.txt:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Scale economics</strong>. Crawlers process billions of pages, so a curated discovery step per domain adds complexity for little gain when they already have sitemaps and link graphs.</li>
+
+  <li><strong>Training incentives</strong>. Training benefits from more data, and a curated llms.txt pointing to 20 key pages works against that goal.</li>
+
+  <li><strong>Existing infrastructure</strong>. HTML scraping pipelines are mature, so rebuilding them for markdown has no clear business case.</li>
+
+  <li><strong>Content control concerns</strong>. A crawler gets more context by taking everything, so a curated list gives it no advantage.</li>
+
+</ProseList>
+
+<ProseText>The missing crawler traffic does not show that llms.txt fails, only that it was not built for crawlers.</ProseText>
+
+<ProseHeading level="h2" id="readiness-not-roi">Readiness is not about today's ROI</ProseHeading>
+
+<ProseText>Dries' article ends with practical advice: focus on "clear writing, authoritative content, and timely publishing" rather than llms.txt. That advice is sound for a personal blog, but it leaves out agent traffic.</ProseText>
+
+<ProseText>You can prepare a site for agent traffic before that traffic shows up in your logs. Adding an llms.txt file and markdown responses costs little, and several agent tools already request them.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see where your site stands across all agent readiness signals? <TextLink href="https://isagentready.com">Run a free AI agent readiness scan</TextLink> to check your llms.txt alongside the other measured discovery and semantics signals.</ProseText>
+
+</Callout>
+
+<ProseText>Coding agents already read documentation for many developers, while browsing agents such as <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite"> ChatGPT Search </TextLink> and <TextLink href="/en/blog/how-claude-selects-sources-to-cite">Claude Search</TextLink> are still maturing. Sites that serve markdown and llms.txt are already readable to them.</ProseText>
+
+<ProseHeading level="h2" id="what-to-implement">What you should implement</ProseHeading>
+
+<ProseText>These four steps follow agent adoption, not crawler adoption:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-file-text-bold" iconColor="teal" title="1. llms.txt">
+
+    <ProseText>Create a curated entry point for agents. List your most important pages with brief descriptions. It takes little effort and helps any agent that looks for the file.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-arrows-left-right-bold" iconColor="gold" title="2. Content negotiation">
+
+    <ProseText>Serve markdown when agents request it in the Accept header. Cloudflare supports this out of the box, and markdown cuts agent token overhead by 80%.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="coral" title="3. Structured data">
+
+    <ProseText>JSON-LD, Schema.org types, and FAQPage schema make your content machine-readable for both crawlers and agents. <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite"> Cited sites are far more likely to include FAQPage schema </TextLink> (an 8x correlation), though a <TextLink href="https://ahrefs.com/blog/schema-ai-citations/"> 2026 Ahrefs study </TextLink> found adding schema alone does not directly move citations.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-robot-bold" iconColor="default" title="4. Crawler access">
+
+    <ProseText>Allow AI crawlers in robots.txt. Block training bots if you want, but keep search bots open. Without access, crawlers cannot see your content.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>The first two steps target agents directly, while structured data and crawler access help both crawlers and agents.</ProseText>
+
+<ProseHeading level="h2" id="the-bottom-line">The bottom line</ProseHeading>
+
+<ProseText>Dries' data is accurate, and AI crawlers don't use llms.txt. Judging an agent standard by crawler logs is like judging an API by browser pageviews, because the two serve different clients.</ProseText>
+
+<ProseText>Coding assistants, browsing agents, and task automation tools are the audience llms.txt and content negotiation were built for. Their traffic is smaller than crawler traffic, but they are the clients these standards serve.</ProseText>
+
+<ProseText>Instead of asking whether AI crawlers read llms.txt today, check whether your site works well for the agents already fetching your pages.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://dri.es/markdown-llms-txt-and-ai-crawlers" target="_blank"> Dries Buytaert: Markdown, llms.txt, and AI Crawlers </TextLink> (Original analysis of crawler behavior with Cloudflare log data)</li>
+
+  <li><TextLink href="https://leonfurze.com/2026/02/18/letting-the-robots-in/" target="_blank"> Leon Furze: Letting the Robots In </TextLink> (Independent replication on WordPress with similar findings)</li>
+
+  <li><TextLink href="https://llmstxt.org/" target="_blank"> llms.txt Specification </TextLink> (The original proposal by Jeremy Howard)</li>
+
+  <li><TextLink href="https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents" target="_blank"> How Vercel Built AEO Tracking for Coding Agents </TextLink> (Vercel's approach to measuring agent adoption)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/agents/configuration/model-context-protocol/" target="_blank"> Cloudflare: Markdown for Agents </TextLink> (Content negotiation and markdown transformation feature)</li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> IsAgentReady: The State of AEO: Key Insights from Vercel's 2026 Report </TextLink></li>
+
+</ProseList>

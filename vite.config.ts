@@ -1,0 +1,271 @@
+import { effectNative, strict } from "@effect/tsgo/oxlint-presets";
+import { defineConfig } from "vite-plus";
+
+/** The rules of the effect-native preset that propose an Effect API in place of a platform API. */
+const effectApiRulesOff = {
+  "effecttsgo/async-function": "off",
+  "effecttsgo/crypto-random-uuid": "off",
+  "effecttsgo/global-console": "off",
+  "effecttsgo/global-date": "off",
+  "effecttsgo/global-fetch": "off",
+  "effecttsgo/global-json": "off",
+  "effecttsgo/global-random": "off",
+  "effecttsgo/global-timers": "off",
+  "effecttsgo/new-promise": "off",
+  "effecttsgo/node-builtin-import": "off",
+  "effecttsgo/prefer-effect-array": "off",
+  "effecttsgo/prefer-effect-record": "off",
+  "effecttsgo/prefer-effect-string": "off",
+  "effecttsgo/process-env": "off",
+} as const;
+
+const testFiles = ["**/*.test.ts", "**/*.test.tsx", "**/test/**"];
+
+/**
+ * The Elixir application and its assets stay in this repository until the
+ * cutover. The TypeScript tools do not check them.
+ */
+const elixirPaths = [
+  "assets/**",
+  "config/**",
+  "deps/**",
+  "priv/**",
+  "rel/**",
+  "storybook/**",
+  "test/support/**",
+  // Recorded scan data. A formatter must not rewrite a recording.
+  "test/fixtures/**",
+  // Reference answers of the Elixir code and synthetic recordings of the outbound transport.
+  "lib/outbound-transport/test/reference/*.json",
+  "lib/outbound-transport/test/recordings/**",
+  "lib/isagentready/**",
+  "lib/isagentready_web/**",
+  "lib/mix/**",
+  "fly.toml",
+];
+
+/** Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file. */
+const copiedPaths = ["apps/web/public/**"];
+
+/** Prose follows docs/writing-style.md. The formatter does not rewrap it. */
+const prosePaths = ["**/*.md"];
+
+/** Scripts write these files. A new run of the script replaces them. */
+const writtenPaths = [
+  "packages/i18n/catalog/**",
+  "packages/*/test/fixtures/**/*.json",
+  // scripts/convert-blog.exs writes the posts. The formatter must not reflow their text into paragraphs.
+  "apps/web/content/**",
+  // scripts/export-web-mcp-tools.exs writes the tool definitions.
+  "apps/web/src/shell/web-mcp-tools.json",
+  // scripts/export-page-copy.exs writes the copy of the contact and privacy pages.
+  "apps/web/src/pages/page-copy.json",
+];
+
+export default defineConfig({
+  fmt: {
+    ignorePatterns: [
+      ...elixirPaths,
+      ...prosePaths,
+      ...writtenPaths,
+      ...copiedPaths,
+      "**/routeTree.gen.ts",
+    ],
+  },
+  lint: {
+    extends: [strict, effectNative],
+    jsPlugins: ["./tooling/oxlint/isagentready.ts"],
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "react", "effecttsgo"],
+    categories: { correctness: "error" },
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+    rules: {
+      "typescript/no-explicit-any": "error",
+      "typescript/explicit-module-boundary-types": "error",
+      "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+      "isagentready/no-throw": "error",
+      "isagentready/no-try-catch": "error",
+      "effecttsgo/prefer-schema-tagged-error": "error",
+      "func-style": ["error", "expression"],
+      "import/no-default-export": "error",
+      // Effect 4 marks HttpApi, Workflow, SQL and SecureRandom as unstable. Version bumps show breakage.
+      "effecttsgo/unstable-api-usage": "off",
+      // Schema classes differ by their fields and their `_tag`. A brand on each class adds no safety.
+      "effecttsgo/schema-class-missing-brand": "off",
+    },
+    ignorePatterns: [...elixirPaths, ...copiedPaths, "**/routeTree.gen.ts"],
+    overrides: [
+      {
+        // Alchemy loads a Worker or a container program from its default export.
+        // Vite+ loads its config, and oxlint loads a plugin, the same way.
+        // Storybook loads the metadata of a story file, and its own config, from the default export.
+        files: [
+          "packages/ui/stories/**/*.stories.tsx",
+          "packages/ui/.storybook/*.ts",
+          "packages/ui/.storybook/*.tsx",
+          "packages/ui/src/styles/*.ts",
+          "alchemy.run.ts",
+          "**/vite.config.ts",
+          "apps/api/src/worker.ts",
+          "apps/web/src/server.ts",
+          "apps/scan-runner/src/runtime.ts",
+          "apps/scan-runner/src/auditRuntime.ts",
+          "apps/scan-runner/src/toolRuntime.ts",
+          "apps/scan-runner/src/outboundRuntime.ts",
+          "test/stack/d1/D1Relay.ts",
+          "tooling/oxlint/*.ts",
+        ],
+        rules: { "import/no-default-export": "off" },
+      },
+      {
+        // The stack file and the container program read the process environment before the
+        // Effect runtime starts.
+        files: [
+          "alchemy.run.ts",
+          "apps/scan-runner/src/runtime.ts",
+          "apps/scan-runner/src/auditRuntime.ts",
+          "apps/scan-runner/src/toolRuntime.ts",
+          "apps/scan-runner/src/outboundRuntime.ts",
+        ],
+        rules: { "effecttsgo/process-env": "off" },
+      },
+      {
+        // TanStack Start server functions and route loaders are Promise-based.
+        files: ["apps/web/src/**"],
+        rules: { "effecttsgo/async-function": "off" },
+      },
+      {
+        // The routes and the shell of the web app run in the browser too. The migration plan keeps
+        // Effect out of the browser bundle, so the rules that propose an Effect API do not apply.
+        files: [
+          "apps/web/src/**",
+          "apps/web/test/**",
+          "apps/web/scripts/**",
+          "apps/web/vite-front-matter.ts",
+          "tooling/rendering/**",
+          "tooling/fonts/**",
+        ],
+        rules: effectApiRulesOff,
+      },
+      {
+        // The migration plan keeps Effect out of the browser bundle. The design system and the
+        // messages use no Effect, so the rules that propose an Effect API do not apply. The
+        // rules for code inside an Effect (`*-in-effect`) stay on.
+        files: ["packages/ui/**", "packages/i18n/**"],
+        rules: effectApiRulesOff,
+      },
+      {
+        // The progress client runs in the browser bundle of a page and imports no Effect.
+        files: [
+          "packages/scan-progress/src/client.ts",
+          "packages/scan-progress/test/client.test.ts",
+        ],
+        rules: effectApiRulesOff,
+      },
+      {
+        // The parameters of the rankings pages build the links in the browser bundle, so the
+        // module imports no Effect.
+        files: [
+          "packages/rankings-page/src/params.ts",
+          "packages/rankings-page/test/params.test.ts",
+        ],
+        rules: effectApiRulesOff,
+      },
+      {
+        files: ["packages/rankings-page/src/params.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["effect", "effect/*", "@effect/*"],
+                  message: "The browser bundle imports no Effect.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["packages/scan-progress/src/client.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["effect", "effect/*", "@effect/*"],
+                  message: "The browser client imports no Effect.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // The scanner runs in Workers and in Node. It uses no Node built-in module or global.
+        files: ["packages/scanner/src/**"],
+        rules: {
+          "import/no-nodejs-modules": "error",
+          "no-restricted-globals": ["error", "Buffer", "process", "global"],
+        },
+      },
+      {
+        // The monitoring domain runs in Workers: no Node built-in module or global.
+        files: ["packages/monitoring/src/**"],
+        rules: {
+          "import/no-nodejs-modules": "error",
+          "no-restricted-globals": ["error", "Buffer", "process", "global"],
+        },
+      },
+      {
+        // The report package runs in the Worker and in server-rendered pages: no Node built-in
+        // module or global.
+        files: ["packages/report/src/**"],
+        rules: {
+          "import/no-nodejs-modules": "error",
+          "no-restricted-globals": ["error", "Buffer", "process", "global"],
+        },
+      },
+      {
+        // The rendering package runs in the Worker: no Node built-in module or global.
+        files: ["packages/rendering/src/**"],
+        rules: {
+          "import/no-nodejs-modules": "error",
+          "no-restricted-globals": ["error", "Buffer", "process", "global"],
+        },
+      },
+      {
+        // The e-mail key runs in Workers, Node and the browser: no Node built-in module or global.
+        files: ["lib/email-address/src/**"],
+        rules: {
+          "import/no-nodejs-modules": "error",
+          "no-restricted-globals": ["error", "Buffer", "process", "global"],
+        },
+      },
+      {
+        // This test starts workerd and Chromium as processes and drives them with
+        // their own Promise APIs, so the rules that propose an Effect API do not apply.
+        files: ["lib/email-address/test/runtimes.test.ts"],
+        rules: effectApiRulesOff,
+      },
+      {
+        // The Alchemy test harness types the errors of its HTTP helpers as `unknown`.
+        files: testFiles,
+        rules: { "effecttsgo/any-unknown-in-error-context": "off" },
+      },
+    ],
+  },
+  test: {
+    projects: [
+      "lib/*/vite.config.ts",
+      "packages/*/vite.config.ts",
+      "apps/*/vite.config.ts",
+      "tools/*/vite.config.ts",
+      "tooling/fonts/vite.config.ts",
+    ],
+  },
+});

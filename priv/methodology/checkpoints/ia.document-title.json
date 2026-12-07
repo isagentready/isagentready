@@ -1,0 +1,66 @@
+{
+  "id": "ia.document-title",
+  "legacy_id": "3.12",
+  "ar_practice_ids": [
+    "AR-READ-03"
+  ],
+  "ar_mapping": "partial",
+  "name": "Document title",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-03",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "AI agents use the <title> element as the primary label when citing, indexing, or summarizing a page. A missing, empty, or generic title makes your page unidentifiable in AI-generated responses and search results.",
+  "references": [
+    {
+      "title": "MDN title element",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title",
+      "kind": "guide"
+    },
+    {
+      "title": "WCAG Page Titled",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Give each page a unique, descriptive title element.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a title element in the head with the page topic and the site name.",
+        "code_example": "<title>Pricing - Example</title>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.document-title"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/",
+    "expect": "The head contains a non-empty title element"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Documenttitel",
+      "why": "AI-agents gebruiken het <title>-element als hoofdlabel om een pagina te citeren, te indexeren of samen te vatten. Een ontbrekende of algemene titel maakt de pagina onherkenbaar.",
+      "fix_summary": "Geef elke pagina een unieke, beschrijvende title.",
+      "steps": [
+        "Voeg een title-element in de head toe met het paginaonderwerp en de sitenaam."
+      ],
+      "verify_expect": "De head bevat een title-element dat niet leeg is"
+    }
+  }
+}

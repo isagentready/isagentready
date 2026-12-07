@@ -1,0 +1,64 @@
+{
+  "id": "ia.lang-attribute",
+  "legacy_id": "3.6",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Language attribute",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN lang attribute",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang"
+  },
+  "why": "The lang attribute tells AI agents what language your content is in, enabling correct text processing, translation, and language-specific understanding.",
+  "references": [
+    {
+      "title": "MDN lang attribute",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang",
+      "kind": "guide"
+    },
+    {
+      "title": "W3C Declaring language in HTML",
+      "url": "https://www.w3.org/International/questions/qa-html-language-declarations",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add a valid lang attribute to the html element.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Set the lang attribute on the html element to the language of the page.",
+        "code_example": "<html lang=\"en\">",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.lang-attribute"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/",
+    "expect": "The html element has a lang attribute"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Taalattribuut",
+      "why": "Het lang-attribuut vertelt AI-agents in welke taal je content is. Dat maakt correcte tekstverwerking, vertaling en taalbegrip mogelijk.",
+      "fix_summary": "Voeg een geldig lang-attribuut toe aan het html-element.",
+      "steps": [
+        "Zet het lang-attribuut op het html-element naar de taal van de pagina."
+      ],
+      "verify_expect": "Het html-element heeft een lang-attribuut"
+    }
+  }
+}

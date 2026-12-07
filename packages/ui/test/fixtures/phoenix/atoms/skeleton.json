@@ -1,0 +1,14 @@
+{
+  "story": "atoms/skeleton",
+  "groups": [
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"space-y-2.5 \" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-single-line\">\n      <div class=\"rounded-full skeleton-shimmer h-4 w-full\"></div>\n    </div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"space-y-2.5 \" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-multiple-lines\">\n      <div class=\"rounded-full skeleton-shimmer h-4 w-full\"></div><div class=\"rounded-full skeleton-shimmer h-4 w-4/5\"></div><div class=\"rounded-full skeleton-shimmer h-4 w-3/5\"></div>\n    </div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-full skeleton-shimmer aspect-square size-10\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-circle\"></div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-full skeleton-shimmer aspect-square size-16\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-circle-large\"></div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-[1.25rem] skeleton-shimmer w-full h-32\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-card\"></div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-full skeleton-shimmer w-16 h-10\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-score\"></div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-[1.25rem] skeleton-shimmer w-full h-48\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-chart\"></div>\n  \n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-full skeleton-shimmer aspect-square size-10\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-image\"></div>\n\n\n</div>\n        ",
+    "\n          <div class=\"w-full max-w-md\">\n  \n    <div class=\"rounded-full skeleton-shimmer aspect-square size-16\" role=\"status\" aria-busy=\"true\" aria-label=\"Loading\" id=\"skeleton-single-image-large\"></div>\n\n\n</div>\n        "
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": "1",
+  "verdicts": [
+    {
+      "review_key": "06cde9de7094f9ab",
+      "verdict": "equivalent",
+      "note": "checkpoint-catalog/result.ts: `applicable` tests `maxScore > 0`. The mutant tests `maxScore != 0`. A checkpoint never has a negative max_score: the scoring table gives 0 or more points, so the two tests give the same result."
+    },
+    {
+      "review_key": "3b5ecbf07e07143d",
+      "verdict": "equivalent",
+      "note": "checkers/agent-protocols/api-hygiene.ts: `apiBase` returns `{ ok: false, reason: \"paths_not_a_map\" }`, the mutant returns undefined. Each caller then dies on the paths value that is not a map, as the original does (Map.keys/1 raises in Elixir), so 4.22 gives the same result."
+    },
+    {
+      "review_key": "6d26f6ef4067cef8",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `headlineImpact` tests `after === null`. The impact is computed only when the scan before has a score, and a checkpoint raised to its full points cannot remove the headline, so `after` is never null there."
+    },
+    {
+      "review_key": "ea52a8a488e03f28",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `raisedCategory` tests that the category is an object. The evidence reader passes each category as an object with a checkpoint list, so the condition always holds."
+    },
+    {
+      "review_key": "bdeeca1ffcea4e60",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `raisedCategory` tests that the checkpoint list is an array. The evidence reader passes each category with an array of checkpoints, so the condition always holds."
+    },
+    {
+      "review_key": "a9dbc558fcac5232",
+      "verdict": "equivalent",
+      "note": "checkers/agent-protocols/docs-answer.ts: the page of a failed fetch has the body \"\"; the mutant gives \"fallow\". The page also has status null, and 4.30 reads a page only with status 200, so the body of a failed fetch is never read."
+    },
+    {
+      "review_key": "bc5c4f1012b94a9f",
+      "verdict": "equivalent",
+      "note": "checkpoint-catalog/aggregate.ts: the `statuses` list serves only as a type (`(typeof statuses)[number]`). No code reads its values at run time, so a changed string has no effect."
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+---
+slug: "cloudflare-crawl-endpoint-one-api-call-to-crawl-any-website"
+title: "Cloudflare /crawl-endpoint: één API-call om elke website te crawlen"
+description: "Cloudflare's /crawl-endpoint crawlt een hele website met een API-call en geeft HTML, Markdown of JSON terug. We behandelen robots.txt en sitemap."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-11"
+readingTime: 9
+order: 6
+---
+
+<ProseText>Cloudflare heeft zojuist een <TextLink href="https://developers.cloudflare.com/changelog/post/2026-03-10-br-crawl-endpoint/" target="_blank">nieuw /crawl-endpoint</TextLink> uitgebracht voor zijn Browser Rendering-service. Je stuurt één POST-request met een start-URL, waarna Cloudflare de hele site crawlt en HTML, Markdown of met AI geëxtraheerde JSON terugstuurt. Het endpoint staat sinds 10 maart 2026 in open bèta voor zowel gratis als betaalde Workers-plannen.</ProseText>
+
+<ProseText>Voor AI agent readiness telt dit mee omdat iedereen met een Cloudflare-account nu met weinig code een hele site kan crawlen. Zo kun je ook makkelijker testen hoe machineleesbaar je eigen site is.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Het /crawl-endpoint houdt zich aan robots.txt-regels inclusief crawl-delay, meldt zichzelf als bot en kan Cloudflare-bescherming of CAPTCHA's niet omzeilen. Omdat het een <strong>conforme crawler</strong> is, bepaalt jouw robots.txt waar hij bij mag.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-it-works">Hoe het /crawl-endpoint werkt</ProseHeading>
+
+<ProseText>Het endpoint werkt asynchroon. Je dient een start-URL in, krijgt een job-ID terug en pollt voor resultaten terwijl pagina's klaar komen, want Cloudflare bouwde het voor volledige site-crawls.</ProseText>
+
+<CodeBlock language="plain" code={"# 1. Start een crawl\ncurl -X POST \\\n  https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-rendering/crawl \\\n  -H \"Authorization: Bearer {token}\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"url\": \"https://example.com\", \"limit\": 100, \"formats\": [\"markdown\"]}'\n\n# Response: {\"success\": true, \"result\": \"c7f8s2d9-a8e7-...\" }\n\n# 2. Poll voor resultaten\ncurl https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-rendering/crawl/{job_id}"} />
+
+<ProseText>De belangrijkste limieten:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="MAX PAGINA'S PER CRAWL" value="100K" variant="default" />
+
+  <StatCard label="OUTPUTFORMATEN" value="3" variant="default" />
+
+  <StatCard label="MAX LOOPTIJD JOB" value="7 dagen" variant="default" />
+
+  <StatCard label="RESULTAATRETENTIE" value="14 dagen" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="three-output-formats">Drie outputformaten en waarom Markdown ertoe doet</ProseHeading>
+
+<ProseText>Het /crawl-endpoint levert drie formaten terug:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-code-bold" iconColor="teal" title="HTML" description="Ruwe pagina-HTML met alle markup intact, geschikt voor traditioneel scrapen, archiveren of als je de volledige DOM nodig hebt." />
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="Markdown" description="Schone content zonder navigatie, headers en boilerplate. Dat past goed in LLM-contextvensters en bespaart tot 80% aan tokens." />
+
+  <AlertCard icon="ph-brackets-curly-bold" iconColor="coral" title="JSON (AI-geëxtraheerd)" description="Gestructureerde data die Workers AI uitleest met jouw prompt en schema, zodat je alleen de gevraagde velden terugkrijgt." />
+
+</div>
+
+<ProseText>Voor AI agent readiness is Markdown de belangrijkste optie. Een crawl met <code>formats: \["markdown"\]</code> levert schone tekst op die goed in het contextvenster van een LLM past. Pagina's met semantische HTML, een goede koppenstructuur en een zinvolle contentstructuur leveren waarschijnlijk betere Markdown op dan pagina's vol JavaScript-widgets en geneste divs.</ProseText>
+
+<ProseText>De JSON-optie stuurt elke pagina door Workers AI met jouw prompt en schema, wat neerkomt op <strong>gestructureerde data-extractie op crawlschaal</strong>:</ProseText>
+
+<CodeBlock language="json" code={"{\n  \"url\": \"https://example.com/products\",\n  \"limit\": 500,\n  \"formats\": [\"json\"],\n  \"jsonOptions\": {\n    \"prompt\": \"Extract product name, price, and availability\",\n    \"response_format\": {\n      \"type\": \"json_schema\",\n      \"json_schema\": {\n        \"name\": \"product\",\n        \"properties\": {\n          \"name\": \"string\",\n          \"price\": \"number\",\n          \"inStock\": \"boolean\"\n        }\n      }\n    }\n  }\n}"} />
+
+<ProseHeading level="h2" id="crawl-configuration">Crawlbereik en discovery</ProseHeading>
+
+<ProseText>Je bepaalt welke pagina's de crawler bezoekt en hoe hij URL's vindt:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Parameter</Eyebrow>
+
+        <Eyebrow as="th">Standaard</Eyebrow>
+
+        <Eyebrow as="th">Doel</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium"><code>limit</code></td>
+
+        <td>10</td>
+
+        <td>Max pagina's om te crawlen (tot 100.000)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>depth</code></td>
+
+        <td>100.000</td>
+
+        <td>Max linkdiepte vanaf start-URL</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>source</code></td>
+
+        <td>all</td>
+
+        <td>Ontdekkingsmethode: <code>sitemaps</code>, <code>links</code> of <code>all</code></td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>render</code></td>
+
+        <td>true</td>
+
+        <td>JavaScript uitvoeren (false = snelle statische HTML-fetch)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>includePatterns</code></td>
+
+        <td>Geen</td>
+
+        <td>Wildcardpatronen om mee te nemen (bijv. <code>/blog/\*\*</code>)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>excludePatterns</code></td>
+
+        <td>Geen</td>
+
+        <td>Patronen om over te slaan (heeft voorrang op includes)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Met <code>source</code> kies je hoe de crawler URL's ontdekt. Bij <code>sitemaps</code> volgt hij alleen je XML-sitemaps, zodat een complete, actuele sitemap voor betere dekking zorgt, terwijl terugvallen op links losstaande pagina's kan missen.</ProseText>
+
+<ProseText>De parameter <code>render</code> bepaalt of Cloudflare een headless browser opstart. Met <code>render: false</code> haalt hij alleen statische HTML op, wat sneller en goedkoper is, maar <strong>JavaScript-gerenderde content verdwijnt</strong>. Client-side apps leveren in die modus lege pagina's op, terwijl server-rendered pagina's hun volledige inhoud teruggeven.</ProseText>
+
+<ProseHeading level="h2" id="robots-txt">robots.txt bepaalt waar de crawler bij kan</ProseHeading>
+
+<ProseText>Het /crawl-endpoint volgt robots.txt volledig, inclusief <code>crawl-delay</code>, en markeert geblokkeerde URL's in de uitvoer als <code>"status": "disallowed"</code>:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Geblokkeerde paden blijven dicht.</strong> Als je AI-crawlers blokkeert, haalt /crawl die pagina's niet op.</li>
+
+  <li><strong>Verkeerde regels kunnen legitiem verkeer uitsluiten.</strong> Je blokkeert dan mogelijk agenttoegang zonder het te weten. Sommige sites blokkeren alle bots tegen trainingscrapers en verliezen zo ook agenttoegang.</li>
+
+  <li><strong>Snelheidslimieten werken zoals ingesteld.</strong> Met crawl-delay vertraagt het endpoint naar het tempo dat je toestaat.</li>
+
+</ProseList>
+
+<ProseText>Omdat het endpoint draait als <strong>gesigneerde bot</strong>, meldt het zichzelf als geautomatiseerd en kan het botdetectie, CAPTCHA's of Cloudflare-bescherming niet omzeilen. Precies voor dit soort crawlers is robots.txt bedoeld.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Om te zien of je robots.txt goed staat voor AI-agents, <TextLink href="https://isagentready.com">doe je een gratis AI agent readiness scan</TextLink>. Die scoort je site op AI Content Discovery, waaronder robots.txt-analyse, sitemapdetectie en crawlertoegankelijkheid.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-this-means">Wat dit betekent voor AI agent readiness</ProseHeading>
+
+<ProseText>Cloudflare's /crawl-endpoint is infrastructuur, geen agent. Het maakt het makkelijker om agents te bouwen die hele websites uitlezen. In de praktijk betekent dat het volgende:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-users-bold" iconColor="teal" title="Makkelijker crawlen">
+
+    <ProseText>Iedereen met een Cloudflare-account kan tot 100.000 pagina's crawlen in één API-call voor een RAG-pipeline, kennisbank of concurrentieanalyse. Ga ervan uit dat je site zo gecrawld <em>kan</em> worden.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="Markdown-output">
+
+    <ProseText>De Markdown-optie laat zien dat Cloudflare verwacht dat AI-toepassingen schone, gestructureerde tekst willen. Pagina's met goede semantische HTML zetten waarschijnlijk beter om.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="coral" title="Gestructureerde data-extractie">
+
+    <ProseText>Bij JSON-extractie met AI bepaalt de structuur van je content welke data het endpoint kan uitlezen. Schema.org-markup, heldere koppen en vaste patronen maken de extractie waarschijnlijk nauwkeuriger.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="default" title="Conform ontworpen">
+
+    <ProseText>Anders dan losse scraping-libraries volgt deze bot robots.txt en crawl-delay, zodat je crawlerrichtlijnen, rate limits en toegangsbeleid echt effect hebben.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="readiness-checklist">Agent readiness-checklist voor het /crawl-endpoint</ProseHeading>
+
+<ProseText>Loop deze stappen door om je site klaar te maken voor dit soort crawls:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Controleer je robots.txt.</strong> Kijk na of je conforme AI-crawlers niet per ongeluk blokkeert; je kunt trainingsbots tegenhouden en toch agenttoegang openhouden.</li>
+
+  <li><strong>Houd je sitemap actueel.</strong> Met <code>source: "sitemaps"</code> bepaalt je XML-sitemap hoe volledig de crawler je site meeneemt.</li>
+
+  <li><strong>Gebruik server-side rendering.</strong> De statische modus (<code>render: false</code>) is sneller en goedkoper, dus pagina's die zonder JavaScript werken worden efficiënter gecrawld.</li>
+
+  <li><strong>Ruim je semantische HTML op.</strong> Een duidelijke koppenstructuur, goede landmarks en beschrijvende linkteksten leveren schonere Markdown op.</li>
+
+  <li><strong>Voeg gestructureerde data toe.</strong> JSON-LD en Schema.org-types kunnen zowel de Markdown-conversie als de JSON-extractie met AI helpen om betrouwbare velden op te leveren.</li>
+
+  <li><strong>Publiceer llms.txt.</strong> Hoewel /crawl URL's via sitemaps en links vindt, kunnen agents na de crawl naar llms.txt kijken om te zien wat je site biedt.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="bigger-picture">Waar /crawl past</ProseHeading>
+
+<ProseText>Cloudflare ondersteunt al <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP-integratie</TextLink> op Workers AI en Playwright MCP voor browserautomatisering. Het /crawl-endpoint voegt daar conforme volledige site-crawls aan toe met formaten voor AI-pipelines.</ProseText>
+
+<ProseText>Crawlers haalden vroeger HTML op voor zoekindexen. Nu crawlen agents ook sites voor kennisbanken, RAG-pipelines en gestructureerde datasets, en sites die al machineleesbaar zijn, zouden daar schonere uitvoer voor moeten opleveren.</ProseText>
+
+<ProseText>De praktische proef is of de uitvoer van zo'n AI-crawl weergeeft wat je site te bieden heeft.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.cloudflare.com/changelog/post/2026-03-10-br-crawl-endpoint/" target="_blank"> Cloudflare Changelog: Browser Rendering /crawl Endpoint (Open Beta) </TextLink> (officiële aankondiging, 10 maart 2026)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/browser-rendering/rest-api/crawl-endpoint/" target="_blank"> Cloudflare Docs: /crawl Endpoint Technische Documentatie </TextLink> (volledige API-referentie met configuratieopties)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/browser-rendering/" target="_blank"> Cloudflare Browser Rendering Overzicht </TextLink> (productoverzicht en use cases)</li>
+
+  <li><TextLink href="/nl/blog/ai-crawlers-ignore-llms-txt-but-ai-agents-dont"> IsAgentReady: AI-Crawlers Negeren llms.txt, Maar AI-Agents Niet </TextLink> (waarom het onderscheid crawler vs agent ertoe doet)</li>
+
+</ProseList>

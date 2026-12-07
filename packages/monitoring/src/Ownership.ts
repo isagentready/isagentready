@@ -1,0 +1,330 @@
+/**
+ * Ownership proof by a file on the site: the challenge, the proof URL, the
+ * strict check of the proof response, and the state change after a
+ * recheck. Port of `Isagentready.Monitoring.Ownership` and the recheck rules
+ * of `Isagentready.Monitoring` (`verify_locked_ownership/2`,
+ * `record_exact_proof_failure/3`, `record_operational_ownership_check/3`).
+ */
+import * as Effect from "effect/Effect";
+import * as Base64Url from "effect/encoding/Base64Url";
+import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
+import * as Str from "effect/String";
+import type { SiteChanges } from "@isagentready/db/Monitoring";
+import type { SiteEvent } from "@isagentready/db/MonitoringAccessFlows";
+import type { MonitoredSiteRow } from "@isagentready/db/Rows";
+import type { TransportOptions, TransportResponse } from "@isagentready/outbound-transport";
+import type { RequestError } from "@isagentready/outbound-transport/errors";
+import { hmacSha256, utf8 } from "./Crypto.ts";
+import type { ProofFailureReason } from "./Errors.ts";
+import { opaqueKey } from "./EventData.ts";
+import type { SecretKey } from "./Secrets.ts";
+import { isoMicros } from "./Values.ts";
+
+export const PROOF_PATH = "/.well-known/isagentready-verification.txt";
+const CHALLENGE_PREFIX = "isagentready-domain-verification=";
+const ACCEPTED_CONTENT_TYPES = ["text/plain", "application/octet-stream"];
+
+/** An ownership stays valid this long after a passed proof. Port of `@ownership_lifetime_seconds`. */
+export const OWNERSHIP_LIFETIME_MS = 30 * 86_400_000;
+
+/** The third failed exact proof loses the ownership. */
+export const OWNERSHIP_FAILURE_LIMIT = 3;
+
+/** The limit of a proof response body. Port of `@ownership_response_limit`. */
+export const PROOF_RESPONSE_LIMIT = 16_384;
+
+/**
+ * The transport options of a proof request: no redirect, no retry, short
+ * timeouts and a small body. Port of the options of `verify_stored_ownership/5`.
+ */
+export const PROOF_REQUEST_OPTIONS: TransportOptions = {
+  maxBodySize: PROOF_RESPONSE_LIMIT,
+  maxRedirects: 0,
+  maxRetries: 0,
+  connectTimeoutMillis: 3000,
+  receiveTimeoutMillis: 5000,
+  totalTimeoutMillis: 10_000,
+};
+
+/** The exact HTTPS URL of the proof file. Port of `proof_url/1`. */
+export const proofUrl = (domain: string): string => `https://${domain}${PROOF_PATH}`;
+
+/** The subject of a derived challenge. */
+export type ChallengeSubject =
+  | { readonly kind: "site"; readonly id: string; readonly version: number }
+  | { readonly kind: "pending_setup"; readonly id: string; readonly version: number };
+
+/**
+ * The challenge of a site version or a pending setup version under the
+ * dedicated challenge key. Port of `challenge/2`.
+ */
+export const deriveChallenge = (key: SecretKey, subject: ChallengeSubject): Effect.Effect<string> =>
+  Effect.map(
+    hmacSha256(
+      key.secret,
+      subject.kind === "site"
+        ? `${subject.id}:${subject.version}`
+        : `pending:${subject.id}:${subject.version}`,
+    ),
+    (tag) => CHALLENGE_PREFIX + Base64Url.encode(tag),
+  );
+
+/** The stored challenge of a site, or its derived challenge. Port of `challenge/2` for a site. */
+export const siteChallenge = (
+  key: SecretKey,
+  site: Pick<MonitoredSiteRow, "id" | "ownership_token_version" | "ownership_challenge">,
+): Effect.Effect<string> =>
+  site.ownership_challenge !== null && site.ownership_challenge !== ""
+    ? Effect.succeed(site.ownership_challenge)
+    : deriveChallenge(key, { kind: "site", id: site.id, version: site.ownership_token_version });
+
+const WHITE_SPACE_EDGES = /^\p{White_Space}+|\p{White_Space}+$/gu;
+
+/** Trims Unicode White_Space, as Elixir `String.trim/1` does. */
+export const unicodeTrim = (text: string): string => Str.replace(WHITE_SPACE_EDGES, "")(text);
+
+/** The UTF-8 text of bytes, or `undefined` for bytes that are not valid UTF-8. */
+export const strictUtf8 = (bytes: Uint8Array): string | undefined => {
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  const again = utf8(text);
+  return again.length === bytes.length && again.every((byte, index) => byte === bytes[index])
+    ? text
+    : undefined;
+};
+
+/** The reasons of a proof response that is not the exact proof. */
+export type ProofResponseFailure =
+  | "challenge_expired"
+  | "invalid_status"
+  | "cross_host_redirect"
+  | "invalid_proof_url"
+  | "invalid_content_type"
+  | "invalid_proof";
+
+const hostOf = (text: string): string | undefined =>
+  URL.canParse(text) ? Str.toLowerCase(new URL(text).hostname) : undefined;
+
+const checkFinalUrl = (finalUrl: string, domain: string): ProofResponseFailure | undefined => {
+  if (!URL.canParse(finalUrl)) {
+    return "invalid_proof_url";
+  }
+  const url = new URL(finalUrl);
+  if (url.protocol !== "https:" || url.hostname === "") {
+    return "invalid_proof_url";
+  }
+  const sameHost = Str.toLowerCase(url.hostname) === hostOf(`https://${domain}/`);
+  if (!sameHost) {
+    return "cross_host_redirect";
+  }
+  // A query or a fragment, also an empty one, is not the exact proof URL.
+  return url.pathname === PROOF_PATH && !Str.includes("?")(finalUrl) && !Str.includes("#")(finalUrl)
+    ? undefined
+    : "invalid_proof_url";
+};
+
+const contentType = (headers: Readonly<Record<string, string>>): string => {
+  const value = Option.getOrElse(Rec.get(headers, "content-type"), () => "");
+  return Str.toLowerCase(unicodeTrim(Str.split(";")(value)[0] ?? ""));
+};
+
+/**
+ * Checks a proof response: the challenge has not expired, the status is
+ * 200, the final URL is the exact proof URL on the claimed host, the content
+ * type is `text/plain` or `application/octet-stream`, and the trimmed UTF-8
+ * body equals the challenge. Port of `validate_response/5`.
+ */
+export const checkProofResponse = (input: {
+  readonly challengeExpiresAt: number | null;
+  readonly domain: string;
+  readonly response: Pick<TransportResponse, "status" | "headers" | "body" | "finalUrl">;
+  readonly now: number;
+  readonly expected: string;
+}): ProofResponseFailure | undefined => {
+  if (input.challengeExpiresAt === null || input.challengeExpiresAt <= input.now) {
+    return "challenge_expired";
+  }
+  if (input.response.status !== 200) {
+    return "invalid_status";
+  }
+  const urlFailure = checkFinalUrl(input.response.finalUrl, input.domain);
+  if (urlFailure !== undefined) {
+    return urlFailure;
+  }
+  if (!ACCEPTED_CONTENT_TYPES.includes(contentType(input.response.headers))) {
+    return "invalid_content_type";
+  }
+  const body = strictUtf8(input.response.body);
+  return body !== undefined && unicodeTrim(body) === input.expected ? undefined : "invalid_proof";
+};
+
+const UNSAFE_TRANSPORT_ERRORS = new Set([
+  "PrivateAddress",
+  "InvalidUrl",
+  "InvalidScheme",
+  "MissingHost",
+  "UrlHasCredentials",
+  "InvalidPort",
+  "RedirectDowngrade",
+  "CrossOriginRedirect",
+  "TooManyRedirects",
+  "RedirectLoop",
+  "InvalidRedirect",
+  "PostRedirectNotAllowed",
+]);
+
+/**
+ * The proof result of a transport failure: a refused destination is an
+ * unsafe target, a body over the limit is an invalid proof, every other
+ * failure is temporary. Port of `pending_transport_reason/1`.
+ */
+export const transportProofFailure = (error: RequestError): ProofFailureReason => {
+  const name = Str.slice(error._tag, "@isagentready/outbound-transport/".length);
+  if (name === "BodyTooLarge") {
+    return "invalid_proof";
+  }
+  return UNSAFE_TRANSPORT_ERRORS.has(name) ? "unsafe_target" : "temporarily_unavailable";
+};
+
+// ── Recheck of a verified site ─────────────────────────────────────────
+
+/**
+ * The outcome of one ownership recheck:
+ *
+ * - `verified`: the exact proof passed.
+ * - `exact_failure`: the proof is missing or wrong (`record_not_found`,
+ *   `file_not_found`, `invalid_proof`). These count toward the loss.
+ * - `operational`: the check could not decide (timeout, unsafe target,
+ *   wrong content type, redirect). Only the check time moves.
+ */
+export type RecheckOutcome =
+  | { readonly kind: "verified" }
+  | { readonly kind: "exact_failure"; readonly reason: ProofFailureReason }
+  | { readonly kind: "operational"; readonly reason: string };
+
+/** The site fields that a recheck decision reads. */
+export type RecheckSite = Pick<
+  MonitoredSiteRow,
+  | "id"
+  | "status"
+  | "ownership_token_version"
+  | "ownership_method"
+  | "ownership_checked_at"
+  | "ownership_verified_at"
+  | "challenge_expires_at"
+  | "ownership_failure_count"
+>;
+
+/** The writes of a recheck. */
+export type RecheckChange =
+  | {
+      readonly kind: "update";
+      readonly changes: SiteChanges;
+      readonly events: ReadonlyArray<SiteEvent>;
+    }
+  | {
+      readonly kind: "ownership_lost";
+      readonly changes: SiteChanges;
+      readonly event: SiteEvent;
+      /** The alert of the episode: the same key as the event. */
+      readonly alert: { readonly eventKey: string; readonly payload: unknown };
+    };
+
+/**
+ * The key of an ownership episode. Port of `ownership_event_key/2`. The
+ * marker is the first of the check time, the verification time, the
+ * challenge expiry and the failure count.
+ */
+export const ownershipEpisodeKey = (
+  site: RecheckSite,
+  state: "verified" | "lost",
+): Effect.Effect<string> => {
+  const time = site.ownership_checked_at ?? site.ownership_verified_at ?? site.challenge_expires_at;
+  // Elixir interpolates the DateTime, which writes a space between the date and the time.
+  const marker =
+    time === null ? `${site.ownership_failure_count}` : Str.replace("T", " ")(isoMicros(time));
+  return opaqueKey(
+    `ownership-${state}`,
+    `${site.id}:${site.ownership_token_version}:${site.status}:${marker}`,
+  );
+};
+
+const verifiedChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
+  Effect.gen(function* () {
+    const expiry = now + OWNERSHIP_LIFETIME_MS;
+    const status = site.status === "paused" ? "paused" : "verified";
+    const regained =
+      (site.status === "pending" || site.status === "ownership_lost") && status === "verified";
+    const events: ReadonlyArray<SiteEvent> = regained
+      ? [
+          {
+            kind: "ownership_verified",
+            eventKey: yield* ownershipEpisodeKey(site, "verified"),
+            data: { method: site.ownership_method === "dns" ? "dns" : "file" },
+          },
+        ]
+      : [];
+    return {
+      kind: "update",
+      changes: {
+        status,
+        ownership_verified_at: now,
+        ownership_checked_at: now,
+        ownership_expires_at: expiry,
+        challenge_expires_at: expiry,
+        ownership_failure_count: 0,
+      },
+      events,
+    };
+  });
+
+const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
+  Effect.gen(function* () {
+    const failures = site.ownership_failure_count + 1;
+    if (failures < OWNERSHIP_FAILURE_LIMIT) {
+      return {
+        kind: "update",
+        changes: { ownership_checked_at: now, ownership_failure_count: failures },
+        events: [],
+      };
+    }
+    const lost: SiteChanges = {
+      status: "ownership_lost",
+      ownership_checked_at: now,
+      ownership_failure_count: failures,
+      schedule: null,
+      next_run_at: null,
+      deferred_scheduled_for: null,
+    };
+    if (site.status === "ownership_lost") {
+      // Port of the known behaviour: a site that lost its ownership before
+      // gets the count without a new event or alert.
+      return { kind: "update", changes: lost, events: [] };
+    }
+    const eventKey = yield* ownershipEpisodeKey(site, "lost");
+    return {
+      kind: "ownership_lost",
+      changes: lost,
+      event: { kind: "ownership_lost", eventKey, data: {} },
+      alert: {
+        eventKey,
+        payload: { schema_version: "1", site_id: site.id, event: "ownership_lost" },
+      },
+    };
+  });
+
+/** The writes of a recheck outcome at `now`. */
+export const recheckChange = (
+  site: RecheckSite,
+  outcome: RecheckOutcome,
+  now: number,
+): Effect.Effect<RecheckChange> => {
+  switch (outcome.kind) {
+    case "verified":
+      return verifiedChange(site, now);
+    case "exact_failure":
+      return failureChange(site, now);
+    case "operational":
+      return Effect.succeed({ kind: "update", changes: { ownership_checked_at: now }, events: [] });
+  }
+};

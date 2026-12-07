@@ -1,0 +1,157 @@
+import { m } from "@isagentready/i18n";
+import { useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
+import { Eyebrow } from "../atoms/eyebrow.tsx";
+import { cx } from "../lib/cx.ts";
+import { Link } from "../lib/link.tsx";
+import { BrandLogo } from "./brand-logo.tsx";
+import {
+  legalNavigation,
+  navGroups,
+  navLinks,
+  type NavGroup,
+  type SiteConfig,
+} from "./site-config.ts";
+
+export type FooterProps = Omit<ComponentPropsWithoutRef<"footer">, "className" | "children"> & {
+  readonly locale?: string | undefined;
+  readonly siteConfig?: SiteConfig | null | undefined;
+  readonly className?: string | undefined;
+  /** The year of the copyright. The default is the current year in UTC. */
+  readonly year?: number | undefined;
+  /** Link groups that replace the default navigation. */
+  readonly links?: ReactNode;
+  /** Extra content below the link groups. */
+  readonly children?: ReactNode;
+};
+
+const groupLabels: Readonly<Record<NavGroup["key"], () => string>> = {
+  primary: m.default_product_b8b474ca,
+  resources: m.default_resources_2ab978e4,
+};
+
+const linkClass =
+  "text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200";
+
+type FooterLink = { readonly key: string; readonly label: string; readonly path: string };
+
+const LinkGroup = ({
+  title,
+  links,
+  ...rest
+}: {
+  readonly title: string;
+  readonly links: ReadonlyArray<FooterLink>;
+  readonly "data-footer-navigation": string;
+}): ReactElement => (
+  <div {...rest}>
+    <Eyebrow as="h2" className="mb-4">
+      {title}
+    </Eyebrow>
+    <ul className="space-y-2.5">
+      {links.map((link) => (
+        <li key={link.key}>
+          <Link href={link.path} className={linkClass}>
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+const DefaultLinks = ({
+  locale,
+  siteConfig,
+}: {
+  readonly locale: string;
+  readonly siteConfig: SiteConfig | null;
+}): ReactElement => (
+  <>
+    {navGroups(navLinks(siteConfig, locale)).map((group) => (
+      <LinkGroup
+        key={group.key}
+        data-footer-navigation={group.key}
+        title={groupLabels[group.key]()}
+        links={group.links}
+      />
+    ))}
+    <LinkGroup
+      data-footer-navigation="legal"
+      title={m.default_legal_a8d05938()}
+      links={legalNavigation.map((item) => ({
+        key: item.key,
+        label: item.label(),
+        path: `/${locale}${item.path}`,
+      }))}
+    />
+  </>
+);
+
+const isPresent = (node: ReactNode): boolean =>
+  node !== undefined && node !== null && node !== false;
+
+/** The site footer with the logo, the link groups and the copyright. */
+export const Footer = ({
+  locale = "en",
+  siteConfig = null,
+  className,
+  year,
+  links,
+  children,
+  ...rest
+}: FooterProps): ReactElement => {
+  const [currentYear] = useState(() => new Date().getUTCFullYear());
+  return (
+    <footer
+      className={cx(
+        "mt-auto bg-ink text-ink-content dark:bg-base-200 dark:text-base-content",
+        className,
+      )}
+      {...rest}
+    >
+      <div className="content-product px-4 sm:px-6 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-8">
+          <div className="md:col-span-5 lg:col-span-4">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo className="size-8" />
+              <span className="text-display text-lg">
+                {siteConfig?.displayName ?? "ISAGENTREADY"}
+              </span>
+            </div>
+            <p className="mt-4 text-sm text-current/65 leading-relaxed max-w-xs">
+              {m.web_scan_your_website_for_ai_agent_15f15f1d()}
+            </p>
+            <p className="mt-2 text-xs text-current/65">
+              {`${m.default_by_79728d4e()} `}
+              <Link
+                href={`/${locale}/about`}
+                className="hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors underline underline-offset-2"
+              >
+                Bart Waardenburg
+              </Link>
+            </p>
+          </div>
+          <div className="md:col-span-7 lg:col-span-8 flex flex-wrap gap-12 md:gap-16 md:justify-end">
+            {isPresent(links) ? links : <DefaultLinks locale={locale} siteConfig={siteConfig} />}
+          </div>
+        </div>
+        {isPresent(children) && <div className="mt-8">{children}</div>}
+        {siteConfig?.crossLink !== null && siteConfig?.crossLink !== undefined && (
+          <div className="mt-8 text-center text-sm text-current/65">
+            <a href={siteConfig.crossLink} className="link link-hover">
+              {siteConfig.crossLinkLabel}
+            </a>
+          </div>
+        )}
+        <div className="mt-12 pt-6 border-t border-current/5 text-center text-xs text-current/65">
+          <span>
+            {`© ${m.default_year_name_all_rights_reserved_9d4d3a75({
+              year: year ?? currentYear,
+              name: siteConfig?.name ?? "IsAgentReady",
+            })}`}
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+};

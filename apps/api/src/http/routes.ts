@@ -1,0 +1,52 @@
+/**
+ * The routes of the Worker apart from the progress socket: the HTTP API with
+ * its contract, and the routes outside the contract (the badge, the
+ * discovery documents). The Worker and the tests serve the same layer.
+ */
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Etag from "effect/http/Etag";
+import type * as HttpPlatform from "effect/http/HttpPlatform";
+import type * as HttpRouter from "effect/http/HttpRouter";
+import * as Layer from "effect/Layer";
+import type * as Path from "effect/Path";
+import { badgeRoute } from "../badge/badgeRoute.ts";
+import { discoveryRoutes } from "../discovery/routes.ts";
+import { faviconRoute } from "../favicon/faviconRoute.ts";
+import { a2aRoutes } from "../a2a/a2aRoutes.ts";
+import { benchmarkPageRoutes } from "../pages/benchmarkRoute.ts";
+import { comparePageRoute } from "../pages/compareRoute.ts";
+import { rankingsPageRoutes } from "../pages/rankingsRoute.ts";
+import { seedRoute } from "../scanPage/testSeed.ts";
+import type { InitiationSettings } from "../scans/initiation.ts";
+import type { TestRoutes } from "../config/testLane.ts";
+import { IsAgentReadyApi } from "./Api.ts";
+import { ApiNegotiation } from "./frame/negotiation.ts";
+import { apiHandlers } from "./handlers/apiHandlers.ts";
+import type { RouteRequirements } from "./services.ts";
+
+/** The routes of the Worker. `testRoutes` adds the routes of a test lane. */
+export const workerRoutes = (
+  settings: InitiationSettings,
+  testRoutes: TestRoutes,
+): Layer.Layer<
+  never,
+  never,
+  | RouteRequirements
+  | HttpRouter.HttpRouter
+  | HttpPlatform.HttpPlatform
+  | Etag.Generator
+  | FileSystem.FileSystem
+  | Path.Path
+> =>
+  Layer.mergeAll(
+    HttpApiBuilder.layer(IsAgentReadyApi).pipe(Layer.provide(apiHandlers(settings))),
+    badgeRoute,
+    discoveryRoutes,
+    faviconRoute,
+    a2aRoutes(settings),
+    rankingsPageRoutes,
+    comparePageRoute,
+    benchmarkPageRoutes,
+    testRoutes.seedScans ? seedRoute : Layer.empty,
+  ).pipe(Layer.provide(ApiNegotiation.layer));

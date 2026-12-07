@@ -1,0 +1,68 @@
+{
+  "id": "ia.openapi-live",
+  "legacy_id": "4.19",
+  "ar_practice_ids": [
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "full",
+  "name": "Live OpenAPI verification",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-02",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "A machine-readable API description is more useful when one demonstrably safe operation also behaves as documented.",
+  "references": [
+    {
+      "title": "OpenAPI Specification",
+      "url": "https://spec.openapis.org/oas/latest.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Make sure that one safe GET operation in the OpenAPI document works as documented.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Document at least one GET operation that needs no auth, for example a health or a search endpoint.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Make sure that the response matches the documented status and schema.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.openapi-live"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/openapi.json | jq -r '.paths | keys[]'",
+    "expect": "A list of paths. Call one documented GET path with curl to check it."
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Live OpenAPI-verificatie",
+      "why": "Een machineleesbare API-beschrijving is nuttiger als een aantoonbaar veilige operatie zich ook gedraagt zoals beschreven.",
+      "fix_summary": "Zorg dat een veilige GET-operatie in het OpenAPI-document werkt zoals beschreven.",
+      "steps": [
+        "Documenteer minimaal een GET-operatie zonder auth, bijvoorbeeld een health- of zoekendpoint.",
+        "Zorg dat de response overeenkomt met de gedocumenteerde status en het schema."
+      ],
+      "verify_expect": "Een lijst met paden. Roep met curl één gedocumenteerd GET-pad aan om het te controleren."
+    }
+  }
+}

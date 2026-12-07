@@ -1,0 +1,2042 @@
+{
+  "profiles": {
+    "agentic_commerce": {
+      "score": null,
+      "methodology_version": "2026-10-30",
+      "applicable": false,
+      "applicable_max_score": 0,
+      "applicable_score": 0
+    },
+    "ai_search_visibility": {
+      "score": 60,
+      "methodology_version": "2026-10-30",
+      "applicable": true,
+      "applicable_max_score": 280,
+      "applicable_score": 168
+    },
+    "api_tool_readiness": {
+      "score": 8,
+      "methodology_version": "2026-10-30",
+      "applicable": true,
+      "applicable_max_score": 195,
+      "applicable_score": 15
+    },
+    "browser_agent_usability": {
+      "score": 62,
+      "methodology_version": "2026-10-30",
+      "applicable": true,
+      "applicable_max_score": 185,
+      "applicable_score": 115
+    }
+  },
+  "industry": null,
+  "categories": [
+    {
+      "category": "discovery",
+      "available": true,
+      "score": 83,
+      "checkpoints": [
+        {
+          "id": "1.8",
+          "name": "HTTP bot accessibility",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Cloudflare Bot Management documentation",
+              "url": "https://developers.cloudflare.com/bots/"
+            },
+            {
+              "title": "Google crawlers and user agents overview",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers"
+            }
+          ],
+          "details": "Page returned HTTP %{status} - accessible to bots.",
+          "score": 15,
+          "code_example": null,
+          "why": "AI crawlers and agents must be able to fetch your pages via HTTP. If bots are blocked, AI systems cannot index or interact with your content.",
+          "recommendation": null,
+          "max_score": 15,
+          "details_bindings": {
+            "status": "200",
+            "missing_path_result": "genuine_missing_response",
+            "missing_path_status": "404"
+          }
+        },
+        {
+          "id": "1.1",
+          "name": "robots.txt present",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Google robots.txt specification",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+            },
+            {
+              "title": "RFC 9309 - Robots Exclusion Protocol",
+              "url": "https://www.rfc-editor.org/rfc/rfc9309"
+            }
+          ],
+          "details": "Valid robots.txt found at %{url}.",
+          "score": 15,
+          "code_example": null,
+          "why": "robots.txt is the standard for telling crawlers what they can access. Search crawlers and training crawlers have separate policies; training opt-outs do not prevent agent readiness.",
+          "recommendation": null,
+          "max_score": 15,
+          "details_bindings": {
+            "url": "http://site.test:42717/robots.txt"
+          }
+        },
+        {
+          "id": "1.2",
+          "name": "AI crawler directives",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Google robots.txt specification",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+            },
+            {
+              "title": "RFC 9309 - Robots Exclusion Protocol",
+              "url": "https://www.rfc-editor.org/rfc/rfc9309"
+            },
+            {
+              "title": "OpenAI GPTBot documentation",
+              "url": "https://platform.openai.com/docs/bots/gptbot"
+            }
+          ],
+          "details": "All %{count} evaluated AI crawlers have effective access.",
+          "score": 20,
+          "code_example": null,
+          "why": "robots.txt determines which paths crawlers may fetch. This checkpoint measures effective crawl access for common AI user agents; it does not infer training consent.",
+          "recommendation": null,
+          "max_score": 20,
+          "details_bindings": {
+            "count": "8"
+          },
+          "observed": {
+            "evaluated_access_agents": [
+              "ChatGPT-User",
+              "Amazonbot",
+              "Claude-User",
+              "PerplexityBot",
+              "Claude-SearchBot",
+              "OAI-SearchBot",
+              "*",
+              "Perplexity-User"
+            ],
+            "training_disallowed": [],
+            "training_restricted": []
+          },
+          "reason_code": null
+        },
+        {
+          "id": "1.3",
+          "name": "XML Sitemap",
+          "status": "partial",
+          "references": [
+            {
+              "title": "Sitemaps XML protocol specification",
+              "url": "https://www.sitemaps.org/protocol.html"
+            },
+            {
+              "title": "Google - Build and submit a sitemap",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap"
+            }
+          ],
+          "details": "Sitemap found at %{url}, but bounded integrity checks failed: %{reason}.",
+          "score": 8,
+          "code_example": "<!-- /sitemap.xml -->\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>https://site.test/</loc>\n    <lastmod>2025-01-15</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>https://site.test/about</loc>\n    <lastmod>2025-01-10</lastmod>\n  </url>\n</urlset>\n\n# Add to /robots.txt:\nSitemap: https://site.test/sitemap.xml",
+          "why": "Sitemaps help AI crawlers discover all your pages efficiently. Without one, crawlers may miss important content or waste time discovering your site structure.",
+          "recommendation": "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
+          "max_score": 15,
+          "details_bindings": {
+            "reason": "cross_origin_url",
+            "url": "http://site.test:42717/sitemap.xml"
+          },
+          "observed": {
+            "url": "http://site.test:42717/sitemap.xml",
+            "reasons": [
+              "cross_origin_url"
+            ]
+          },
+          "reason_code": "sitemap_integrity_failed"
+        },
+        {
+          "id": "1.4",
+          "name": "llms.txt",
+          "status": "fail",
+          "references": [
+            {
+              "title": "llms.txt specification",
+              "url": "https://llmstxt.org/"
+            },
+            {
+              "title": "llms.txt proposal by Jeremy Howard",
+              "url": "https://www.answer.ai/posts/2024-09-03-llmstxt.html"
+            }
+          ],
+          "details": "No valid llms.txt found at /llms.txt.",
+          "score": 0,
+          "code_example": "# /llms.txt\n# site.test\n\n> site.test - your site description here.\n\n## Docs\n- [Getting Started](https://site.test/docs/getting-started)\n- [API Reference](https://site.test/docs/api)\n\n## Optional\n- [Blog](https://site.test/blog)\n- [Changelog](https://site.test/changelog)",
+          "why": "llms.txt provides a curated entry point for AI agents \u2014 coding assistants, browsing agents, and task automation tools that fetch specific pages to complete tasks. Unlike crawlers that scrape everything, agents benefit from a structured overview of your most important pages.",
+          "recommendation": "Create an /llms.txt file with a markdown heading and relevant URLs to help LLMs understand your site.",
+          "max_score": 15,
+          "observed": {
+            "url": "http://site.test:42717/llms.txt"
+          },
+          "reason_code": "llms_txt_missing"
+        },
+        {
+          "id": "1.7",
+          "name": "Content negotiation (text/markdown)",
+          "status": "fail",
+          "references": [
+            {
+              "title": "HTTP Content Negotiation - MDN",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Content_negotiation"
+            },
+            {
+              "title": "RFC 9110 - HTTP Semantics: Content Negotiation",
+              "url": "https://www.rfc-editor.org/rfc/rfc9110#name-content-negotiation"
+            },
+            {
+              "title": "Cloudflare: Introducing Markdown for Agents",
+              "url": "https://blog.cloudflare.com/markdown-for-agents/"
+            }
+          ],
+          "details": "The Markdown request returned an HTML document (content-type: %{content_type}).",
+          "score": 0,
+          "code_example": null,
+          "why": "AI agents fetch pages programmatically and benefit from machine-readable formats. Serving Markdown via Accept: text/markdown allows agents to consume structured content without HTML parsing overhead, saving up to 80% of tokens while preserving headings, links, and emphasis.",
+          "recommendation": "Return real Markdown content or advertise a working Markdown mirror.",
+          "max_score": 15,
+          "details_bindings": {
+            "content_type": "text/html; charset=utf-8"
+          },
+          "observed": {
+            "content_type": "text/html; charset=utf-8"
+          },
+          "reason_code": "markdown_response_is_html"
+        },
+        {
+          "id": "1.5",
+          "name": "Meta robots / X-Robots-Tag",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Google - Robots meta tag and X-Robots-Tag",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+            },
+            {
+              "title": "MDN - Robots meta tag",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name#robots"
+            }
+          ],
+          "details": "No restrictive meta robots or X-Robots-Tag directives found.",
+          "score": 15,
+          "code_example": null,
+          "why": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or noai prevent AI systems from using your content.",
+          "recommendation": null,
+          "max_score": 15,
+          "details_bindings": null
+        },
+        {
+          "id": "1.6",
+          "name": "Editorial freshness",
+          "status": "skip",
+          "references": [
+            {
+              "title": "Schema.org dateModified property",
+              "url": "https://schema.org/dateModified"
+            },
+            {
+              "title": "Open Graph article:modified_time",
+              "url": "https://ogp.me/#type_article"
+            }
+          ],
+          "details": "This page is not demonstrably editorial, so editorial freshness is not applicable.",
+          "score": 0,
+          "code_example": null,
+          "why": "Editorial pages can publish machine-readable modification and publication dates. This checkpoint validates those values only after the page is identified as editorial content.",
+          "recommendation": null,
+          "max_score": 0,
+          "observed": {},
+          "reason_code": null
+        },
+        {
+          "id": "1.9",
+          "name": "Discovery resource links",
+          "status": "fail",
+          "references": [
+            {
+              "title": "RFC 8288 - Web Linking",
+              "url": "https://www.rfc-editor.org/rfc/rfc8288"
+            },
+            {
+              "title": "IANA Link Relations registry",
+              "url": "https://www.iana.org/assignments/link-relations/link-relations.xhtml"
+            },
+            {
+              "title": "RFC 9727 - API Catalog (`api-catalog` link relation)",
+              "url": "https://datatracker.ietf.org/doc/rfc9727/"
+            },
+            {
+              "title": "RFC 9264 - Linkset media types",
+              "url": "https://www.rfc-editor.org/rfc/rfc9264"
+            },
+            {
+              "title": "OpenAPI Specification",
+              "url": "https://spec.openapis.org/oas/latest.html"
+            }
+          ],
+          "details": "No usable discovery resource was verified through links in visited content.",
+          "score": 0,
+          "code_example": null,
+          "why": "Links in visited content and HTTP Link headers help agents discover resources without guessing paths. API discovery is verified separately when an API surface is established.",
+          "recommendation": "Link llms.txt, AGENTS.md, OpenAPI or well-known resources from page content, metadata or HTTP Link headers.",
+          "max_score": 10,
+          "observed": {
+            "discovery_links": {
+              "status": "fail",
+              "sampled_urls": [],
+              "advertised_urls": [],
+              "verified_urls": []
+            }
+          },
+          "reason_code": "discovery_resource_links_unverified"
+        },
+        {
+          "id": "1.10",
+          "name": "Content-Usage preferences",
+          "status": "fail",
+          "references": [
+            {
+              "title": "AIPREF Content-Usage attachment draft (work in progress)",
+              "url": "https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-attach.html"
+            },
+            {
+              "title": "AIPREF vocabulary draft (work in progress)",
+              "url": "https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-vocab.html"
+            },
+            {
+              "title": "RFC 9651 - Structured Field Values for HTTP",
+              "url": "https://www.rfc-editor.org/rfc/rfc9651"
+            }
+          ],
+          "details": "No valid applicable Content-Usage preference was found.",
+          "score": 0,
+          "code_example": "# HTTP response header (RFC 9651 dictionary)\nContent-Usage: train-ai=n, search=y\n\n# robots.txt, optionally scoped by path and user-agent group\nUser-agent: *\nContent-Usage: /articles train-ai=n, search=y",
+          "why": "Content-Usage is an AIPREF working-group draft for declaring content-use preferences. It is descriptive preference metadata, not crawler access control.",
+          "recommendation": "Use the exact train-ai or search labels with y or n token values and a matching path scope.",
+          "max_score": 10,
+          "observed": {},
+          "reason_code": "content_usage_missing"
+        },
+        {
+          "id": "1.11",
+          "name": "AGENTS.md agent guide",
+          "status": "fail",
+          "references": [
+            {
+              "title": "AGENTS.md convention",
+              "url": "https://agents.md/"
+            }
+          ],
+          "details": "No valid AGENTS.md found at /AGENTS.md.",
+          "score": 0,
+          "code_example": "# /AGENTS.md\n# site.test: Agent Guide\n\nThis site welcomes AI agents. No authentication is required for read access.\n\n## How to connect\n- MCP: https://site.test/mcp\n- JSON API (OpenAPI): https://site.test/openapi.json\n\n## Etiquette\n- Identify your agent with a descriptive User-Agent.",
+          "why": "AGENTS.md is an emerging root-level guide that tells AI agents what your site offers and how to interact with it: endpoints, tools, auth, and etiquette. Agents increasingly probe /AGENTS.md as part of their discovery sequence, alongside llms.txt and the /.well-known manifests.",
+          "recommendation": "Add an /AGENTS.md guide describing what your site offers agents and how to connect (MCP, API, tools, auth).",
+          "max_score": 10,
+          "observed": {
+            "url": "http://site.test:42717/AGENTS.md"
+          },
+          "reason_code": "agents_md_missing"
+        },
+        {
+          "id": "1.12",
+          "name": "Agent content contracts",
+          "status": "skip",
+          "references": null,
+          "details": "No auth or pricing signals detected, so dedicated agent content contracts are not required.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "1.13",
+          "name": "Soft-404 hygiene",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Google Search Central: soft 404 errors",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors"
+            },
+            {
+              "title": "RFC 9110 section 15.5.5: 404 Not Found",
+              "url": "https://www.rfc-editor.org/rfc/rfc9110#name-404-not-found"
+            }
+          ],
+          "details": "A randomized unknown path (%{url}) returned HTTP %{status}, so agents can tell missing resources apart from real pages.",
+          "score": 10,
+          "code_example": null,
+          "why": "Agents and crawlers rely on a real 404 or 410 status to know a resource is missing. A 200 with the app shell (soft 404) makes them believe every probed path exists, pollutes indexes, and hides broken links from monitoring.",
+          "recommendation": null,
+          "max_score": 10,
+          "details_bindings": {
+            "status": "404",
+            "url": "http://site.test:42717/isagentready-missing-2lzItuII_xzF0a9G"
+          }
+        },
+        {
+          "id": "1.14",
+          "name": "DNS-AID agent records",
+          "status": "skip",
+          "references": [
+            {
+              "title": "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
+              "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/"
+            },
+            {
+              "title": "RFC 9460: SVCB and HTTPS resource records",
+              "url": "https://www.rfc-editor.org/rfc/rfc9460"
+            }
+          ],
+          "details": "DNS-AID lookup for %{zone} was not performed (%{reason}).",
+          "score": 0,
+          "code_example": null,
+          "why": "DNS-AID publishes agent discovery pointers under the _agents DNS names. This checkpoint detects SVCB or HTTPS answers and accepts an index TXT fallback; it does not verify the advertised service.",
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "reason": "resolver_error:%Req.TransportError{reason: :econnrefused}",
+            "zone": "site.test"
+          }
+        },
+        {
+          "id": "1.15",
+          "name": "First-party pricing page",
+          "status": "skip",
+          "references": [
+            {
+              "title": "agentready.org AR-READ-11",
+              "url": "https://www.agentready.org/#read"
+            },
+            {
+              "title": "Schema.org Offer",
+              "url": "https://schema.org/Offer"
+            }
+          ],
+          "details": "Skipped because the site shows no pricing link and no pricing page at /pricing.",
+          "score": 0,
+          "code_example": null,
+          "why": "Agents that compare products quote prices from the source. A first-party pricing page with prices in the raw HTML gives them a correct answer. Prices that load with JavaScript or are only on third-party sites give wrong or missing quotes.",
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "no_pricing_signal"
+          }
+        }
+      ],
+      "weight": 0.3,
+      "letter_grade": "A",
+      "percentage": 92.22222222222223,
+      "max_score": 90,
+      "completeness": "complete"
+    },
+    {
+      "category": "structured_data",
+      "available": true,
+      "score": 0,
+      "checkpoints": [
+        {
+          "id": "2.1",
+          "name": "JSON-LD present",
+          "status": "fail",
+          "references": [
+            {
+              "title": "Schema.org Getting Started",
+              "url": "https://schema.org/docs/gs.html"
+            },
+            {
+              "title": "Google Structured Data Guide",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+            },
+            {
+              "title": "W3C JSON-LD Specification",
+              "url": "https://www.w3.org/TR/json-ld11/"
+            },
+            {
+              "title": "Ahrefs: schema markup and AI citations (2026)",
+              "url": "https://ahrefs.com/blog/schema-ai-citations/"
+            },
+            {
+              "title": "searchVIU: what AI assistants actually parse (2025)",
+              "url": "https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/"
+            }
+          ],
+          "details": "No valid JSON-LD blocks with schema.org @context found.",
+          "score": 0,
+          "code_example": "<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"name\": \"Your Company\",\n  \"url\": \"https://site.test\",\n  \"logo\": \"https://site.test/logo.png\"\n}\n</script>",
+          "why": "JSON-LD is the preferred format for structured data by Google and AI search engines. It tells AI systems exactly what your page is about using a standardized vocabulary.",
+          "recommendation": "Add at least one <script type=\"application/ld+json\"> block with \"@context\": \"https://schema.org\" describing your organization or page content. This gives agents an unambiguous, machine-readable description of your page and makes it eligible for rich results in search.",
+          "max_score": 20,
+          "observed": {
+            "json_ld_blocks": 0
+          },
+          "reason_code": "json_ld_missing"
+        },
+        {
+          "id": "2.2",
+          "name": "Organization / WebSite schema",
+          "status": "fail",
+          "references": [
+            {
+              "title": "Schema.org Organization",
+              "url": "https://schema.org/Organization"
+            },
+            {
+              "title": "Schema.org WebSite",
+              "url": "https://schema.org/WebSite"
+            },
+            {
+              "title": "Google Structured Data Guide",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+            }
+          ],
+          "details": "No Organization or WebSite schema type found in JSON-LD.",
+          "score": 0,
+          "code_example": "<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"name\": \"Your Company\",\n  \"url\": \"https://site.test\",\n  \"logo\": \"https://site.test/logo.png\",\n  \"sameAs\": [\n    \"https://twitter.com/yourcompany\",\n    \"https://linkedin.com/company/yourcompany\"\n  ]\n}\n</script>",
+          "why": "Organization and WebSite schemas establish your brand identity in the knowledge graph. AI systems use these to attribute content, display rich results, and build entity relationships.",
+          "recommendation": "Add a JSON-LD block with @type \"Organization\" or \"WebSite\" including at least \"name\" and \"url\" properties.",
+          "max_score": 15,
+          "observed": {},
+          "reason_code": "organization_schema_missing"
+        },
+        {
+          "id": "2.3",
+          "name": "Primary page schema",
+          "status": "skip",
+          "references": [
+            {
+              "title": "Google Search Gallery",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/search-gallery"
+            },
+            {
+              "title": "Schema.org Getting Started",
+              "url": "https://schema.org/docs/gs.html"
+            },
+            {
+              "title": "Google Structured Data Guide",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+            }
+          ],
+          "details": "No editorial, product, local-business, or service page surface was established, so a primary content schema is not applicable.",
+          "score": 0,
+          "code_example": null,
+          "why": "A primary Article, Product, LocalBusiness, or Service entity gives agents a typed description of the page they are reading instead of forcing them to infer its subject from prose.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "2.4",
+          "name": "Entity linking (@id)",
+          "status": "skip",
+          "references": [
+            {
+              "title": "W3C JSON-LD Specification",
+              "url": "https://www.w3.org/TR/json-ld11/"
+            },
+            {
+              "title": "Schema.org Getting Started",
+              "url": "https://schema.org/docs/gs.html"
+            },
+            {
+              "title": "Google Structured Data Guide",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+            }
+          ],
+          "details": "No JSON-LD present - entity linking requires JSON-LD first.",
+          "score": 0,
+          "code_example": null,
+          "why": "Entity linking via @id creates a connected graph of your content. AI systems can follow these references to build deeper understanding of relationships between your pages, organization, and content.",
+          "recommendation": "Add JSON-LD structured data first (see checkpoint 2.1), then use @id for entity linking.",
+          "max_score": 0
+        },
+        {
+          "id": "2.6",
+          "name": "Schema validation",
+          "status": "skip",
+          "references": [
+            {
+              "title": "Schema.org Validator",
+              "url": "https://validator.schema.org/"
+            },
+            {
+              "title": "Schema.org Getting Started",
+              "url": "https://schema.org/docs/gs.html"
+            },
+            {
+              "title": "Google Structured Data Guide",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+            }
+          ],
+          "details": "No JSON-LD blocks to validate.",
+          "score": 0,
+          "code_example": null,
+          "why": "Invalid structured data is ignored by search engines and AI systems. Validation errors mean your markup effort provides zero benefit - properly structured data is essential.",
+          "recommendation": "Add JSON-LD structured data first (see checkpoint 2.1), then ensure schemas pass validation.",
+          "max_score": 0
+        },
+        {
+          "id": "2.7",
+          "name": "FAQPage schema",
+          "status": "skip",
+          "references": [
+            {
+              "title": "Schema.org FAQPage",
+              "url": "https://schema.org/FAQPage"
+            },
+            {
+              "title": "Google structured data guidelines",
+              "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+            }
+          ],
+          "details": "FAQPage schema is not applicable because no visible FAQ content was found.",
+          "score": 0,
+          "code_example": null,
+          "why": "FAQPage schema exposes visible questions and answers as discrete, machine-readable Q&A pairs, so agents can read direct answers without inferring them from prose. Search presentation depends on each platform's eligibility rules and is not guaranteed.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "2.8",
+          "name": "Author attribution",
+          "status": "skip",
+          "references": [
+            {
+              "title": "Schema.org Person",
+              "url": "https://schema.org/Person"
+            },
+            {
+              "title": "Schema.org author property",
+              "url": "https://schema.org/author"
+            },
+            {
+              "title": "Google E-E-A-T guidelines",
+              "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+            }
+          ],
+          "details": "Author attribution is evaluated only for editorial pages.",
+          "score": 0,
+          "code_example": null,
+          "why": "Author attribution gives agents and search engines a clear, machine-readable signal of who stands behind the content and links it to a known entity. This supports trust and provenance (E-E-A-T) and lets systems attribute the content to its author.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "2.9",
+          "name": "Trust anchor pages",
+          "status": "fail",
+          "references": [
+            {
+              "title": "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+              "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+            },
+            {
+              "title": "Schema.org ContactPage",
+              "url": "https://schema.org/ContactPage"
+            }
+          ],
+          "details": "Verified %{verified}; missing or thin: %{missing}.",
+          "score": 0,
+          "evidence": {
+            "pages": [
+              {
+                "kind": "about",
+                "url": "http://site.test:42717/about",
+                "outcome": "http 404"
+              },
+              {
+                "kind": "contact",
+                "url": "http://site.test:42717/contact",
+                "outcome": "http 404"
+              },
+              {
+                "kind": "privacy",
+                "url": "http://site.test:42717/privacy",
+                "outcome": "http 404"
+              }
+            ]
+          },
+          "code_example": null,
+          "why": "Agents check about, contact and privacy pages to verify a business is legitimate and to answer contact questions before recommending it. Thin or missing trust pages read as an anonymous site.",
+          "recommendation": "Publish real /about, /contact and /privacy pages (or localized equivalents linked from the home page) with at least 500 characters of content each, and link them from the footer so agents and crawlers can find them.",
+          "max_score": 10,
+          "details_bindings": {
+            "missing": "about, contact, privacy",
+            "checked": "about=http://site.test:42717/about (http 404), contact=http://site.test:42717/contact (http 404), privacy=http://site.test:42717/privacy (http 404)",
+            "verified": "none"
+          },
+          "observed": {
+            "missing": [
+              "about",
+              "contact",
+              "privacy"
+            ],
+            "verified": []
+          },
+          "reason_code": "trust_pages_missing"
+        }
+      ],
+      "weight": 0.2,
+      "letter_grade": "F",
+      "percentage": 0.0,
+      "max_score": 45,
+      "completeness": "complete"
+    },
+    {
+      "category": "semantics",
+      "available": true,
+      "score": 105,
+      "checkpoints": [
+        {
+          "id": "3.1",
+          "name": "Server-side rendered content",
+          "status": "pass",
+          "references": [
+            {
+              "title": "Build agent-friendly websites",
+              "url": "https://web.dev/articles/ai-agent-site-ux"
+            },
+            {
+              "title": "Google JavaScript SEO basics",
+              "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+            }
+          ],
+          "details": "Body contains %{text_length} characters of visible text (server-side rendered).",
+          "score": 20,
+          "code_example": null,
+          "why": "Fetch-only crawlers and non-rendered retrieval cannot depend on client-side JavaScript. Browser agents may combine the rendered DOM, accessibility tree, and screenshots. Meaningful server-rendered HTML keeps core content available across both access modes.",
+          "recommendation": null,
+          "max_score": 20,
+          "details_bindings": {
+            "text_length": "903"
+          },
+          "observed": {
+            "text_length": 903,
+            "noscript_fallback": false,
+            "spa_shell": false
+          },
+          "reason_code": null
+        },
+        {
+          "id": "3.2",
+          "name": "Heading hierarchy",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN Heading Elements",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements"
+            },
+            {
+              "title": "W3C Using h1-h6 to identify headings",
+              "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H42"
+            }
+          ],
+          "details": "Meaningful heading hierarchy: %{h1_count} <h1> element(s), %{total_headings} total headings, no downward level skips.",
+          "score": 20,
+          "code_example": null,
+          "why": "AI agents use headings to build a content outline and determine topic hierarchy. A clear h1\u2192h2\u2192h3 structure helps AI systems extract and summarize your content accurately.",
+          "recommendation": null,
+          "max_score": 20,
+          "details_bindings": {
+            "h1_count": "1",
+            "total_headings": "1"
+          },
+          "observed": {
+            "h1_count": 1,
+            "headings": 1,
+            "level_skipped": false
+          },
+          "reason_code": null
+        },
+        {
+          "id": "3.3",
+          "name": "Semantic HTML elements",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN Semantics in HTML",
+              "url": "https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html"
+            },
+            {
+              "title": "W3C HTML5 Document Sections",
+              "url": "https://www.w3.org/TR/html52/sections.html"
+            }
+          ],
+          "details": "Found meaningful semantic regions: %{elements}.",
+          "score": 20,
+          "code_example": null,
+          "why": "Browser agents may combine the DOM, accessibility tree, and screenshots. Semantic elements like <main>, <nav>, and <article> provide durable structural meaning across those representations.",
+          "recommendation": null,
+          "max_score": 20,
+          "details_bindings": {
+            "elements": "main"
+          },
+          "observed": {
+            "elements": [
+              "main"
+            ]
+          },
+          "reason_code": null,
+          "recommendation_bindings": null
+        },
+        {
+          "id": "3.4",
+          "name": "Accessible landmarks & ARIA",
+          "status": "partial",
+          "references": [
+            {
+              "title": "W3C Landmarks Pattern",
+              "url": "https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/"
+            },
+            {
+              "title": "MDN ARIA Roles",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles"
+            }
+          ],
+          "details": "%{landmark_count} landmark types found (%{landmark_types}). Native semantic landmarks need no redundant ARIA roles.",
+          "score": 5,
+          "code_example": "<!-- Semantic elements provide implicit ARIA landmarks -->\n<header><!-- banner landmark -->\n  <nav aria-label=\"Primary\"><!-- navigation landmark -->\n    <a href=\"/\" aria-current=\"page\">Home</a>\n  </nav>\n</header>\n<main><!-- main landmark -->\n  <article>...</article>\n</main>\n<footer><!-- contentinfo landmark --></footer>",
+          "why": "ARIA landmarks help AI agents identify page regions (navigation, main content, footer). This is the same API used by screen readers and is increasingly used by AI browsing agents.",
+          "recommendation": "Use native semantic elements for page regions and give repeated landmarks of the same type distinct accessible labels. Add ARIA roles only when native HTML cannot express the landmark. See https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/ for the W3C landmarks pattern.",
+          "max_score": 10,
+          "details_bindings": {
+            "landmark_count": "1",
+            "landmark_types": "main"
+          },
+          "observed": {
+            "ambiguous_roles": [],
+            "landmark_types": [
+              "main"
+            ]
+          },
+          "reason_code": "landmarks_too_few"
+        },
+        {
+          "id": "3.5",
+          "name": "Image alt text",
+          "status": "skip",
+          "references": [
+            {
+              "title": "WCAG Non-text Content",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
+            },
+            {
+              "title": "MDN img alt attribute",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/img#alt"
+            }
+          ],
+          "details": "No <img> tags found - checkpoint skipped.",
+          "score": 0,
+          "code_example": null,
+          "why": "Some browser agents can inspect screenshots, but image understanding varies by access mode. Descriptive alt text provides a durable machine-readable description of image content and context.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "3.6",
+          "name": "Language attribute",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN lang attribute",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang"
+            },
+            {
+              "title": "W3C Declaring language in HTML",
+              "url": "https://www.w3.org/International/questions/qa-html-language-declarations"
+            }
+          ],
+          "details": "Valid language attribute found: lang=\"%{lang}\".",
+          "score": 5,
+          "code_example": null,
+          "why": "The lang attribute tells AI agents what language your content is in, enabling correct text processing, translation, and language-specific understanding.",
+          "recommendation": null,
+          "max_score": 5,
+          "details_bindings": {
+            "lang": "en"
+          }
+        },
+        {
+          "id": "3.7",
+          "name": "Descriptive link texts",
+          "status": "pass",
+          "references": [
+            {
+              "title": "WCAG Link Purpose (In Context)",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+            },
+            {
+              "title": "MDN Anchor element",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a"
+            }
+          ],
+          "details": "All %{total} sampled links have descriptive text.",
+          "score": 10,
+          "code_example": null,
+          "why": "AI agents use link text to understand navigation and discover related content. Generic text like 'click here' provides no context about where the link leads.",
+          "recommendation": null,
+          "max_score": 10,
+          "details_bindings": {
+            "total": "1"
+          },
+          "observed": {
+            "links": 1,
+            "generic": 0
+          },
+          "reason_code": null
+        },
+        {
+          "id": "3.9",
+          "name": "Form label coverage",
+          "status": "skip",
+          "references": [
+            {
+              "title": "WCAG Labels or Instructions",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+            },
+            {
+              "title": "MDN label element",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label"
+            }
+          ],
+          "details": "No form inputs found - checkpoint skipped.",
+          "score": 0,
+          "code_example": null,
+          "why": "AI agents interact with forms via the accessibility tree, which maps labels to inputs. Without proper label associations, AI agents cannot determine what data a form field expects, making form interaction unreliable or impossible.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "3.10",
+          "name": "Form field autocomplete",
+          "status": "skip",
+          "references": [
+            {
+              "title": "WHATWG Autofill",
+              "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill"
+            },
+            {
+              "title": "WCAG Identify Input Purpose",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"
+            }
+          ],
+          "details": "No applicable form inputs found - checkpoint skipped.",
+          "score": 0,
+          "code_example": null,
+          "why": "The autocomplete attribute tells AI agents and browsers what type of data a field expects (email, name, address). This semantic hint helps AI agents fill forms accurately without guessing field purposes from visual context.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "3.11",
+          "name": "Keyboard navigability",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN tabindex",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex"
+            },
+            {
+              "title": "W3C Focus Order",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html"
+            }
+          ],
+          "details": "%{total} interactive elements with proper keyboard accessibility.",
+          "score": 5,
+          "code_example": null,
+          "why": "AI agents navigate pages using keyboard-style interactions via the accessibility tree. Positive tabindex values break natural focus order, and missing focusable elements on interactive widgets prevent AI agents from discovering and operating controls.",
+          "recommendation": null,
+          "max_score": 5,
+          "details_bindings": {
+            "total": "1"
+          },
+          "observed": {
+            "clickable_non_focusable": 0,
+            "interactive_elements": 1,
+            "missing_roles": 0,
+            "positive_tabindex": 0
+          },
+          "reason_code": null
+        },
+        {
+          "id": "3.12",
+          "name": "Document title",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN title element",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title"
+            },
+            {
+              "title": "WCAG Page Titled",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html"
+            }
+          ],
+          "details": "Descriptive page title found: \"%{title}\" (%{length} chars).",
+          "score": 10,
+          "code_example": null,
+          "why": "AI agents use the <title> element as the primary label when citing, indexing, or summarizing a page. A missing, empty, or generic title makes your page unidentifiable in AI-generated responses and search results.",
+          "recommendation": null,
+          "max_score": 10,
+          "details_bindings": {
+            "length": "22",
+            "title": "Transport fixture site"
+          },
+          "observed": {
+            "length": 22,
+            "title": "Transport fixture site"
+          },
+          "reason_code": null
+        },
+        {
+          "id": "3.13",
+          "name": "Button accessible names",
+          "status": "skip",
+          "references": [
+            {
+              "title": "WCAG Name, Role, Value",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+            },
+            {
+              "title": "MDN button element",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button"
+            }
+          ],
+          "details": "No buttons found - checkpoint skipped.",
+          "score": 0,
+          "code_example": null,
+          "why": "AI agents invoke buttons by their accessible name in the accessibility tree. Without a discernible name, an AI agent cannot identify what a button does, making form submission and page interaction impossible.",
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "3.14",
+          "name": "aria-hidden misuse",
+          "status": "pass",
+          "references": [
+            {
+              "title": "MDN aria-hidden",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-hidden"
+            },
+            {
+              "title": "WCAG Name, Role, Value",
+              "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+            }
+          ],
+          "details": "No aria-hidden=\"true\" usage found - no risk of accessibility tree corruption.",
+          "score": 10,
+          "code_example": null,
+          "why": "aria-hidden=\"true\" removes elements from the accessibility tree. When applied to the <body> or to focusable elements, it corrupts the tree that AI agents navigate, causing them to miss content or encounter invisible controls.",
+          "recommendation": null,
+          "max_score": 10
+        },
+        {
+          "id": "3.15",
+          "name": "Dynamic widget state",
+          "status": "skip",
+          "references": null,
+          "details": "No dynamic widgets or live update regions detected in server HTML.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        }
+      ],
+      "weight": 0.2,
+      "letter_grade": "A+",
+      "percentage": 95.45454545454545,
+      "max_score": 110,
+      "completeness": "complete"
+    },
+    {
+      "category": "agent_protocols",
+      "available": true,
+      "score": 0,
+      "checkpoints": [
+        {
+          "id": "4.1",
+          "name": "WebMCP Declarative API",
+          "status": "fail",
+          "references": [
+            {
+              "title": "WebMCP specification",
+              "url": "https://webmachinelearning.github.io/webmcp/"
+            },
+            {
+              "title": "WebMCP Chrome Early Preview",
+              "url": "https://developer.chrome.com/blog/webmcp-epp"
+            }
+          ],
+          "details": "No WebMCP signals found.",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "tools_executed": false,
+            "verification_scope": "static_source_inspection"
+          },
+          "code_example": "<form toolname=\"search\" tooldescription=\"Search products by keyword\">\n  <input type=\"text\" name=\"query\" toolparamdescription=\"Search query\">\n  <button type=\"submit\">Search</button>\n</form>\n<script>\ndocument.modelContext.registerTool({ name: \"search\", description: \"Search products\", inputSchema: { type: \"object\" }, execute: async (input) => ({ content: [] }) });\n</script>",
+          "why": "WebMCP is the W3C proposal for exposing website functionality directly to AI agents. Declarative tool annotations on forms let agents perform actions (search, purchase, book) without screen scraping.",
+          "recommendation": "Implement WebMCP with toolname and tooldescription attributes, or register tools with document.modelContext.registerTool().",
+          "max_score": 25,
+          "observed": {},
+          "reason_code": "webmcp_missing"
+        },
+        {
+          "id": "4.3",
+          "name": "A2A Agent Card",
+          "status": "fail",
+          "references": [
+            {
+              "title": "A2A 1.0 specification",
+              "url": "https://a2a-protocol.org/latest/specification/"
+            }
+          ],
+          "details": "A2A Agent Card found at %{url} but has only %{present_count} of %{total_required} required fields.",
+          "score": 0,
+          "code_example": "{\n  \"name\": \"My Agent\",\n  \"description\": \"An AI assistant for customer support\",\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\n    \"streaming\": true,\n    \"pushNotifications\": false\n  },\n  \"supportedInterfaces\": [\n    {\n      \"url\": \"https://site.test/api/v1\",\n      \"protocolBinding\": \"HTTP+JSON\",\n      \"protocolVersion\": \"1.0\"\n    }\n  ],\n  \"defaultInputModes\": [\"application/json\"],\n  \"defaultOutputModes\": [\"application/json\"],\n  \"skills\": [\n    {\"id\": \"support\", \"name\": \"Customer Support\", \"description\": \"Answer customer questions\", \"tags\": [\"support\"]}\n  ]\n}",
+          "why": "The Agent2Agent (A2A) protocol enables autonomous agent-to-agent communication. An Agent Card at /.well-known/agent-card.json advertises the agent's capabilities and supported A2A interfaces.",
+          "recommendation": "Create a complete A2A Agent Card at /.well-known/agent-card.json with required fields: %{required_fields}.",
+          "max_score": 25,
+          "details_bindings": {
+            "url": "http://site.test:42717/.well-known/agent-card.json",
+            "total_required": "5",
+            "present_count": "1"
+          },
+          "observed": {
+            "url": "http://site.test:42717/.well-known/agent-card.json",
+            "total_required": 5,
+            "present_count": 1
+          },
+          "reason_code": "agent_card_incomplete",
+          "recommendation_bindings": {
+            "required_fields": "name, description, version, capabilities, supportedInterfaces"
+          }
+        },
+        {
+          "id": "4.4",
+          "name": "MCP Discovery",
+          "status": "partial",
+          "references": [
+            {
+              "title": "Model Context Protocol",
+              "url": "https://modelcontextprotocol.io"
+            },
+            {
+              "title": "MCP specification",
+              "url": "https://spec.modelcontextprotocol.io"
+            },
+            {
+              "title": "SEP-1649 server card",
+              "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127"
+            }
+          ],
+          "details": "MCP discovery document at %{url} is missing required fields (no serverInfo.name, no top-level name, and no valid mcpServers map).",
+          "score": 5,
+          "code_example": "{\n  \"$schema\": \"https://modelcontextprotocol.io/schema/server-card.json\",\n  \"name\": \"My Server\",\n  \"serverInfo\": {\"name\": \"My Server\", \"version\": \"1.0.0\"},\n  \"transport\": {\"type\": \"streamable-http\", \"endpoint\": \"https://site.test/mcp\"},\n  \"capabilities\": {\"tools\": {\"listChanged\": false}}\n}",
+          "why": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
+          "recommendation": "Add a top-level name or serverInfo.name and a transport object per SEP-1649.",
+          "max_score": 10,
+          "details_bindings": {
+            "url": "http://site.test:42717/.well-known/mcp.json"
+          },
+          "observed": {
+            "url": "http://site.test:42717/.well-known/mcp.json"
+          },
+          "reason_code": "mcp_discovery_missing_fields"
+        },
+        {
+          "id": "4.5",
+          "name": "OpenAPI / API documentation",
+          "status": "fail",
+          "references": [
+            {
+              "title": "OpenAPI Specification",
+              "url": "https://spec.openapis.org/oas/latest.html"
+            },
+            {
+              "title": "Swagger Editor",
+              "url": "https://editor.swagger.io/"
+            }
+          ],
+          "details": "No OpenAPI or Swagger documentation found.",
+          "score": 0,
+          "code_example": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"My API\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/api/search\": {\n      \"get\": {\n        \"summary\": \"Search items\",\n        \"parameters\": [\n          {\"name\": \"q\", \"in\": \"query\", \"schema\": {\"type\": \"string\"}}\n        ]\n      }\n    }\n  }\n}",
+          "why": "OpenAPI specifications let AI agents understand and call your API programmatically. AI coding assistants and agent frameworks use OpenAPI to generate correct API calls automatically.",
+          "recommendation": "Create an OpenAPI 3.x specification and serve it at /openapi.json or /.well-known/openapi to enable AI agents to discover and use your API.",
+          "max_score": 20,
+          "observed": {},
+          "reason_code": "openapi_missing"
+        },
+        {
+          "id": "4.6",
+          "name": "agents.json",
+          "status": "fail",
+          "references": [
+            {
+              "title": "A2A 1.0 specification",
+              "url": "https://a2a-protocol.org/latest/specification/"
+            },
+            {
+              "title": "Model Context Protocol",
+              "url": "https://modelcontextprotocol.io"
+            }
+          ],
+          "details": "No agents.json found at /.well-known/agents.json or /agents.json.",
+          "score": 0,
+          "code_example": "{\n  \"agents\": [\n    {\n      \"name\": \"Support Agent\",\n      \"description\": \"Handles customer inquiries\",\n      \"url\": \"https://site.test/agents/support\",\n      \"protocol\": \"a2a\"\n    }\n  ]\n}",
+          "why": "agents.json provides a directory of AI agent endpoints on your site. It helps agent orchestration systems discover and connect to your available AI services.",
+          "recommendation": "Create an agents.json file at /.well-known/agents.json with your agent endpoint definitions.",
+          "max_score": 10,
+          "observed": {
+            "paths": [
+              "/.well-known/agents.json",
+              "/agents.json"
+            ]
+          },
+          "reason_code": "agents_json_missing"
+        },
+        {
+          "id": "4.7",
+          "name": "Declarative Form Quality",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.9",
+          "name": "Interactive Surface Coverage",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.10",
+          "name": "API Catalog (RFC 9727)",
+          "status": "fail",
+          "references": [
+            {
+              "title": "RFC 9727 API Catalog",
+              "url": "https://datatracker.ietf.org/doc/rfc9727/"
+            },
+            {
+              "title": "RFC 9264 Linkset",
+              "url": "https://datatracker.ietf.org/doc/rfc9264/"
+            }
+          ],
+          "details": "No API Catalog found at /.well-known/api-catalog.",
+          "score": 0,
+          "code_example": "{\n  \"linkset\": [\n    {\n      \"anchor\": \"https://example.com/api/v1\",\n      \"service-desc\": [\n        {\"href\": \"https://example.com/openapi.json\", \"type\": \"application/openapi+json\"}\n      ],\n      \"service-doc\": [\n        {\"href\": \"https://example.com/docs\", \"type\": \"text/html\"}\n      ],\n      \"status\": [\n        {\"href\": \"https://example.com/health\", \"type\": \"application/json\"}\n      ]\n    }\n  ]\n}",
+          "why": "API Catalog (RFC 9727 + RFC 9264 Linkset) gives agents a single discovery endpoint listing every API the site offers, with machine-readable links to OpenAPI specs (service-desc), human docs (service-doc), and health endpoints. Cloudflare's isitagentready.com scores this as part of Level 3 readiness.",
+          "recommendation": "Serve an RFC 9727 API Catalog at /.well-known/api-catalog with a linkset of service-desc, service-doc, and status links.",
+          "max_score": 10,
+          "observed": {
+            "url": "http://site.test:42717/.well-known/api-catalog"
+          },
+          "reason_code": "api_catalog_missing"
+        },
+        {
+          "id": "4.11",
+          "name": "Agent Skills index",
+          "status": "fail",
+          "references": [
+            {
+              "title": "cloudflare/agent-skills-discovery-rfc",
+              "url": "https://github.com/cloudflare/agent-skills-discovery-rfc"
+            },
+            {
+              "title": "agentskills.io",
+              "url": "https://agentskills.io"
+            }
+          ],
+          "details": "No Agent Skills index found at /.well-known/agent-skills/index.json or /.well-known/skills/index.json.",
+          "score": 0,
+          "code_example": "{\n  \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\",\n  \"version\": \"0.2.0\",\n  \"skills\": [\n    {\n      \"name\": \"search-products\",\n      \"type\": \"skill-md\",\n      \"description\": \"Search the product catalog\",\n      \"url\": \"https://example.com/.well-known/agent-skills/search-products/SKILL.md\",\n      \"digest\": \"sha256:abc123...\"\n    }\n  ]\n}",
+          "why": "Agent Skills Discovery (cloudflare/agent-skills-discovery-rfc v0.2.0) lets sites publish a directory of agent-callable skills with SHA-256 verifiable SKILL.md content. Cloudflare's isitagentready.com checks this for Level 4-5 readiness.",
+          "recommendation": "Publish an Agent Skills index per cloudflare/agent-skills-discovery-rfc v0.2.0 with top-level \"$schema\" and each skill's name, type (skill-md or archive), description, url, and digest (sha256:{64-hex}).",
+          "max_score": 10,
+          "observed": {
+            "paths": [
+              "/.well-known/agent-skills/index.json",
+              "/.well-known/skills/index.json"
+            ]
+          },
+          "reason_code": "skills_index_missing"
+        },
+        {
+          "id": "4.12",
+          "name": "x402 payments",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no commerce signals detected (no schema:Offer or schema:Product).",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.13",
+          "name": "MPP (x-payment-info)",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no commerce signals detected (no schema:Offer or schema:Product).",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.14",
+          "name": "UCP (.well-known/ucp)",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no commerce signals detected (no schema:Offer or schema:Product).",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.15",
+          "name": "ACP (.well-known/acp.json)",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no commerce signals detected (no schema:Offer or schema:Product).",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.16",
+          "name": "AP2 (A2A payments capability)",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no commerce signals detected (no schema:Offer or schema:Product).",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.17",
+          "name": "OpenAPI actionability quality",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "4.18",
+          "name": "MCP server card quality",
+          "status": "fail",
+          "references": [
+            {
+              "title": "Model Context Protocol",
+              "url": "https://modelcontextprotocol.io"
+            },
+            {
+              "title": "MCP specification",
+              "url": "https://spec.modelcontextprotocol.io"
+            },
+            {
+              "title": "SEP-1649 server card",
+              "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127"
+            }
+          ],
+          "details": "Checked MCP discovery document at %{url}. Issues: %{issues}.",
+          "score": 0,
+          "code_example": "{\n  \"serverInfo\": {\"name\": \"Example MCP\", \"version\": \"1.0.0\"},\n  \"description\": \"Search and read public product docs.\",\n  \"transport\": {\"type\": \"streamable-http\", \"endpoint\": \"https://example.com/mcp\"},\n  \"capabilities\": {\"tools\": {\"listChanged\": false}, \"resources\": {}},\n  \"auth\": {\"type\": \"oauth2\", \"authorizationServers\": [\"https://example.com\"]}\n}",
+          "why": "An MCP server card should be actionable, not just discoverable. Agents need identity, transport, capabilities, and auth metadata before they can connect safely.",
+          "recommendation": "Publish a SEP-1649 style server card with serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth metadata, and a short description or usage instructions.",
+          "max_score": 15,
+          "details_bindings": {
+            "url": "http://site.test:42717/.well-known/mcp.json",
+            "issues": "missing server identity or version, missing transport type or endpoint, missing tools/resources/prompts capabilities, missing auth metadata, missing description or instructions"
+          },
+          "observed": {
+            "url": "http://site.test:42717/.well-known/mcp.json",
+            "score": 0,
+            "issues": [
+              "missing description or instructions",
+              "missing auth metadata",
+              "missing tools/resources/prompts capabilities",
+              "missing transport type or endpoint",
+              "missing server identity or version"
+            ]
+          },
+          "reason_code": "mcp_server_card_incomplete"
+        },
+        {
+          "id": "4.19",
+          "name": "Live OpenAPI verification",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "openapi_not_discovered"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "openapi_not_discovered"
+          }
+        },
+        {
+          "id": "4.20",
+          "name": "Live MCP verification",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "unsafe_or_missing_endpoint"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "unsafe_or_missing_endpoint"
+          }
+        },
+        {
+          "id": "4.21",
+          "name": "AI Catalog",
+          "status": "fail",
+          "references": [],
+          "details": "No valid AI Catalog was verified at %{url}; reason: %{reason}.",
+          "score": 0,
+          "evidence": {
+            "reason": "invalid_json"
+          },
+          "code_example": null,
+          "why": "An AI Catalog provides emerging machine-readable discovery metadata without affecting stable readiness scoring.",
+          "recommendation": "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.",
+          "max_score": 10,
+          "details_bindings": {
+            "reason": "invalid_json",
+            "url": "http://site.test:42717/.well-known/ai-catalog.json"
+          },
+          "observed": {
+            "url": "http://site.test:42717/.well-known/ai-catalog.json"
+          },
+          "reason_code": "ai_catalog_invalid_json"
+        },
+        {
+          "id": "4.22",
+          "name": "API error responses",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "openapi_not_discovered"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "openapi_not_discovered"
+          }
+        },
+        {
+          "id": "4.23",
+          "name": "API rate-limit headers",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - prerequisite check not met.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "no_live_api_response"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "no_live_api_response"
+          }
+        },
+        {
+          "id": "4.24",
+          "name": "Developer docs discoverability",
+          "status": "fail",
+          "references": [
+            {
+              "title": "RFC 8288 service-doc link relation",
+              "url": "https://www.iana.org/assignments/link-relations/link-relations.xhtml"
+            }
+          ],
+          "details": "The home page does not link to developer documentation (/docs, /developers or /api).",
+          "score": 0,
+          "evidence": {
+            "link": null,
+            "source": null
+          },
+          "code_example": null,
+          "why": "Agents and developers look for /docs, /developers or /api links on the home page to find how to integrate. An API that is only discoverable through well-known files is easy to miss.",
+          "recommendation": "Publish developer documentation at a conventional path (/developers or /docs) covering authentication, endpoints, rate limits and example requests, and link it from the home page navigation or footer.",
+          "max_score": 5,
+          "details_bindings": {
+            "link": "none"
+          },
+          "observed": {
+            "page_url": "http://site.test:42717/"
+          },
+          "reason_code": "developer_docs_link_missing"
+        },
+        {
+          "id": "4.25",
+          "name": "MCP Apps UI resources",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped because the live MCP check did not verify an endpoint.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "mcp_live_not_verified"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "mcp_live_not_verified"
+          }
+        },
+        {
+          "id": "4.26",
+          "name": "NLWeb ask endpoint",
+          "status": "fail",
+          "references": [
+            {
+              "title": "NLWeb",
+              "url": "https://github.com/nlweb-ai/NLWeb"
+            },
+            {
+              "title": "agentready.org AR-ACT-09",
+              "url": "https://www.agentready.org/#act"
+            }
+          ],
+          "details": "No NLWeb ask endpoint answered at /ask and no MCP ask tool.",
+          "score": 0,
+          "evidence": {
+            "url": "http://site.test:42717/ask?query=what+does+this+site+offer&streaming=false",
+            "query": "what does this site offer",
+            "streaming": false,
+            "result_count": 0,
+            "http_status": null,
+            "task_success": "unknown",
+            "equivalent_ask_behavior": "unknown",
+            "mcp_tool_called": false,
+            "mcp_ask_tool": false
+          },
+          "code_example": "GET /ask?query=running+shoes&streaming=false\n{\"query_id\": \"q1\", \"results\": [{\"url\": \"https://example.com/shoe\", \"name\": \"Trail shoe\", \"schema_object\": {\"@type\": \"Product\", \"name\": \"Trail shoe\"}}]}",
+          "why": "NLWeb lets an agent ask a site a question and get schema.org results back. A working /ask endpoint gives agents a direct answer path instead of a crawl.",
+          "recommendation": "Serve NLWeb at /ask with schema.org results and expose the same ask tool over MCP. Read-only listing checks tool discovery; equivalent answers and task execution remain unverified.",
+          "max_score": 0,
+          "details_bindings": {
+            "query": "what does this site offer",
+            "streaming": "false",
+            "result_count": "0"
+          },
+          "observed": {
+            "url": "http://site.test:42717/ask?query=what+does+this+site+offer&streaming=false",
+            "streaming": false,
+            "result_count": 0,
+            "http_status": null,
+            "mcp_ask_tool": false
+          },
+          "reason_code": "nlweb_ask_missing"
+        },
+        {
+          "id": "4.27",
+          "name": "Agent checkout",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped because the site shows no commerce surface.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "commerce_surface_not_detected"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "commerce_surface_not_detected"
+          }
+        },
+        {
+          "id": "4.28",
+          "name": "SDKs and CLI",
+          "status": "fail",
+          "references": [
+            {
+              "title": "agentready.org AR-ACT-06",
+              "url": "https://www.agentready.org/#act"
+            }
+          ],
+          "details": "No package registry link, install command or SDK or CLI entry was found.",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "verification_scope": "publication_documentation",
+            "cli_verified": false,
+            "packages_executed": false
+          },
+          "code_example": "## Tools\n- [CLI](https://example.com/docs/cli): `npm install -g @example/cli`\n- [SDK](https://www.npmjs.com/package/@example/sdk): `npm install @example/sdk`",
+          "why": "An official SDK or CLI gives agents tested calls, auth handling and clear errors. Agents that find one in the docs or in llms.txt finish tasks with fewer failed requests.",
+          "recommendation": "Publish an SDK and a CLI. Label the SDK registry link and show the CLI install command in your docs. List both in llms.txt.",
+          "max_score": 5,
+          "details_bindings": {
+            "sources": "",
+            "cli": "false",
+            "registries": "",
+            "install_commands": ""
+          },
+          "observed": {
+            "sources": [],
+            "cli": false,
+            "registries": [],
+            "install_commands": [],
+            "cli_mentioned": false,
+            "cli_verified": false,
+            "sdk": false,
+            "sdk_mentioned": false
+          },
+          "reason_code": "sdk_cli_missing"
+        },
+        {
+          "id": "4.29",
+          "name": "Agent task access",
+          "status": "partial",
+          "references": [
+            {
+              "title": "agentready.org AR-ACT-10",
+              "url": "https://www.agentready.org/#act"
+            }
+          ],
+          "details": "Task-interface coverage is incomplete or unknown (surfaces: %{surfaces}, MCP protocol: %{mcp}, documented CLI: %{cli}).",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "tools_called": false,
+            "cli_executed": false,
+            "interface_scope": "unknown",
+            "task_scope": "unknown"
+          },
+          "code_example": null,
+          "why": "On a site where people do tasks, an agent needs a direct path: an MCP server or a CLI. Without one, the agent must drive the browser UI, which fails more often.",
+          "recommendation": "Give agents a direct task path: serve a public MCP server that answers tools/list, or publish a CLI and show its install command in your docs.",
+          "max_score": 0,
+          "details_bindings": {
+            "cli": "false",
+            "mcp": "false",
+            "surfaces": ""
+          },
+          "observed": {
+            "cli": false,
+            "surfaces": [],
+            "mcp_verified": false
+          },
+          "reason_code": "agent_task_scope_unknown"
+        },
+        {
+          "id": "4.30",
+          "name": "Docs pages that answer",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped because the scan found no developer docs link (4.24).",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "docs_link_not_found"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "docs_link_not_found"
+          }
+        }
+      ],
+      "weight": 0.15,
+      "letter_grade": "F",
+      "percentage": 0.0,
+      "max_score": 0,
+      "completeness": "complete"
+    },
+    {
+      "category": "security",
+      "available": true,
+      "score": 0,
+      "checkpoints": [
+        {
+          "id": "5.1",
+          "name": "HTTPS",
+          "status": "fail",
+          "references": [
+            {
+              "title": "Let's Encrypt",
+              "url": "https://letsencrypt.org/"
+            },
+            {
+              "title": "Why HTTPS Matters",
+              "url": "https://web.dev/articles/why-https-matters"
+            }
+          ],
+          "details": "Site is not served over HTTPS.",
+          "score": 0,
+          "code_example": "# Install and run Certbot (Let's Encrypt)\nsudo apt install certbot python3-certbot-nginx\nsudo certbot --nginx -d site.test -d www.site.test\n\n# Auto-renew (added automatically by certbot)\nsudo certbot renew --dry-run",
+          "why": "HTTPS is the baseline for secure communication. AI agents and crawlers refuse to interact with insecure sites, and browsers mark HTTP sites as unsafe.",
+          "recommendation": "Enable HTTPS with a valid SSL certificate. Use Let's Encrypt for free certificates.",
+          "max_score": 10,
+          "observed": {
+            "https": false
+          },
+          "reason_code": "https_missing"
+        },
+        {
+          "id": "5.3",
+          "name": "HSTS header",
+          "status": "fail",
+          "references": [
+            {
+              "title": "MDN: Strict-Transport-Security",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security"
+            },
+            {
+              "title": "HSTS Preload List",
+              "url": "https://hstspreload.org/"
+            }
+          ],
+          "details": "Strict-Transport-Security header is not set. Note: sites on the HSTS preload list may not send this header but are still protected via browser preloading.",
+          "score": 0,
+          "code_example": "# Nginx\nadd_header Strict-Transport-Security \"max-age=31536000; includeSubDomains; preload\" always;\n\n# Apache (.htaccess)\nHeader always set Strict-Transport-Security \"max-age=31536000; includeSubDomains; preload\"",
+          "why": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+          "recommendation": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
+          "max_score": 20,
+          "observed": {},
+          "reason_code": "hsts_missing"
+        },
+        {
+          "id": "5.4",
+          "name": "Content-Security-Policy",
+          "status": "fail",
+          "references": [
+            {
+              "title": "MDN: Content Security Policy",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP"
+            },
+            {
+              "title": "OWASP CSP Cheat Sheet",
+              "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html"
+            }
+          ],
+          "details": "Content-Security-Policy header is not set.",
+          "score": 0,
+          "code_example": "# Nginx\nadd_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'\" always;\n\n# Apache (.htaccess)\nHeader always set Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'\"",
+          "why": "Content-Security-Policy prevents XSS and injection attacks. For AI agents that interact with your site, CSP ensures the page content hasn't been tampered with by malicious scripts.",
+          "recommendation": "Add a Content-Security-Policy header with directives like default-src, script-src, and style-src.",
+          "max_score": 15,
+          "observed": {},
+          "reason_code": "csp_missing"
+        },
+        {
+          "id": "5.5",
+          "name": "X-Content-Type-Options",
+          "status": "fail",
+          "references": [
+            {
+              "title": "MDN: X-Content-Type-Options",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options"
+            }
+          ],
+          "details": "X-Content-Type-Options header is not set.",
+          "score": 0,
+          "code_example": "# Nginx\nadd_header X-Content-Type-Options \"nosniff\" always;\n\n# Apache (.htaccess)\nHeader always set X-Content-Type-Options \"nosniff\"",
+          "why": "This header prevents MIME type sniffing attacks. It ensures browsers and HTTP clients interpret your content exactly as intended, reducing the risk of content injection.",
+          "recommendation": "Add the header X-Content-Type-Options: nosniff to prevent MIME type sniffing.",
+          "max_score": 5,
+          "observed": {},
+          "reason_code": "x_content_type_options_missing"
+        },
+        {
+          "id": "5.6",
+          "name": "Frame protection",
+          "status": "fail",
+          "references": [
+            {
+              "title": "MDN: X-Frame-Options",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options"
+            },
+            {
+              "title": "MDN: Content Security Policy",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP"
+            }
+          ],
+          "details": "No frame protection found (neither X-Frame-Options nor CSP frame-ancestors).",
+          "score": 0,
+          "code_example": "# Nginx\nadd_header X-Frame-Options \"DENY\" always;\n# Or via CSP:\nadd_header Content-Security-Policy \"frame-ancestors 'none'\" always;\n\n# Apache (.htaccess)\nHeader always set X-Frame-Options \"DENY\"\n# Or via CSP:\nHeader always set Content-Security-Policy \"frame-ancestors 'none'\"",
+          "why": "Frame protection prevents your site from being embedded in malicious iframes (clickjacking). This protects users who interact with your site through AI-suggested links.",
+          "recommendation": "Add X-Frame-Options: DENY (or SAMEORIGIN) or use CSP frame-ancestors directive.",
+          "max_score": 5,
+          "observed": {},
+          "reason_code": "frame_protection_missing"
+        },
+        {
+          "id": "5.7",
+          "name": "CORS configuration",
+          "status": "skip",
+          "references": null,
+          "details": "CORS was not assessed because no verified cross-origin API probe was available.",
+          "score": 0,
+          "evidence": {
+            "skip_reason": "no_api_surface_detected"
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0,
+          "details_bindings": {
+            "skip_reason": "no_api_surface_detected"
+          }
+        },
+        {
+          "id": "5.9",
+          "name": "Referrer-Policy",
+          "status": "fail",
+          "references": [
+            {
+              "title": "MDN: Referrer-Policy",
+              "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy"
+            }
+          ],
+          "details": "Referrer-Policy header is not set.",
+          "score": 0,
+          "code_example": "# Nginx\nadd_header Referrer-Policy \"strict-origin-when-cross-origin\" always;\n\n# Apache (.htaccess)\nHeader always set Referrer-Policy \"strict-origin-when-cross-origin\"",
+          "why": "Referrer-Policy controls what URL information is shared when users navigate away from your site. A strict policy protects user privacy and prevents leaking sensitive URL parameters.",
+          "recommendation": "Add a Referrer-Policy header (e.g., strict-origin-when-cross-origin or no-referrer).",
+          "max_score": 10,
+          "observed": {},
+          "reason_code": "referrer_policy_missing"
+        },
+        {
+          "id": "5.10",
+          "name": "Tool Definition Security",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no tool definitions found.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "5.11",
+          "name": "Auto-submit Risk Assessment",
+          "status": "skip",
+          "references": null,
+          "details": "Skipped - no tool definitions found.",
+          "score": 0,
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "5.12",
+          "name": "OAuth Discovery",
+          "status": "skip",
+          "references": null,
+          "details": "No authentication signals detected (skipped).",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "verification_scope": "metadata_only",
+            "auth_flow_completed": false
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "5.13",
+          "name": "OAuth Protected Resource",
+          "status": "skip",
+          "references": null,
+          "details": "No authentication signals detected (skipped).",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "verification_scope": "metadata_only",
+            "auth_flow_completed": false
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        },
+        {
+          "id": "5.14",
+          "name": "Agent Auth Readiness",
+          "status": "skip",
+          "references": null,
+          "details": "No authentication signals detected (skipped).",
+          "score": 0,
+          "evidence": {
+            "task_success": "unknown",
+            "verification_scope": "metadata_only",
+            "auth_flow_completed": false
+          },
+          "code_example": null,
+          "why": null,
+          "recommendation": null,
+          "max_score": 0
+        }
+      ],
+      "weight": 0.15,
+      "letter_grade": "F",
+      "percentage": 0.0,
+      "max_score": 65,
+      "completeness": "complete"
+    }
+  ],
+  "letter_grade": "C",
+  "overall_score": 55,
+  "methodology_version": "2026-10-30",
+  "training_exposure": {
+    "summary": "No AI training protections detected. Your content may be freely used for AI model training.",
+    "checks": [
+      {
+        "extra": null,
+        "id": "te.1",
+        "name": "Common Crawl presence",
+        "status": "unknown",
+        "details": "Common Crawl presence was not checked during this scan."
+      },
+      {
+        "extra": {
+          "blocked": [],
+          "allowed": [
+            "Amazonbot",
+            "Applebot-Extended",
+            "Bytespider",
+            "CCBot",
+            "ClaudeBot",
+            "GPTBot",
+            "Google-Extended",
+            "meta-externalagent"
+          ]
+        },
+        "id": "te.2",
+        "name": "Training crawler blocking",
+        "status": "not_found",
+        "details": "No training crawlers are blocked in robots.txt. All known AI training bots can access your content.",
+        "details_bindings": null
+      },
+      {
+        "extra": null,
+        "id": "te.3",
+        "name": "TDMRep declaration",
+        "status": "not_found",
+        "details": "No TDMRep file found at /.well-known/tdmrep.json. The TDM Reservation Protocol (W3C) lets you declare whether you reserve text and data mining rights. See https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510/ for the specification."
+      },
+      {
+        "extra": null,
+        "id": "te.4",
+        "name": "ai.txt policy",
+        "status": "not_found",
+        "details": "No ai.txt file found. ai.txt lets you declare AI usage preferences for your content."
+      },
+      {
+        "extra": null,
+        "id": "te.5",
+        "name": "Web Bot Auth",
+        "status": "not_found",
+        "details": "No Web Bot Auth signature key directory found. Bots cannot prove their identity to origins via signed HTTP requests."
+      }
+    ]
+  },
+  "score_components": {
+    "emerging": {
+      "score": 0,
+      "applicable": true,
+      "applicable_max_score": 75,
+      "applicable_score": 0
+    },
+    "informational": {
+      "score": null,
+      "applicable": false,
+      "applicable_max_score": 0,
+      "applicable_score": 0
+    },
+    "stable_core": {
+      "complete": true,
+      "score": 55,
+      "applicable": true,
+      "applicable_max_score": 310,
+      "applicable_score": 188,
+      "failed_categories": [],
+      "missing_categories": [],
+      "duplicate_categories": [],
+      "unexpected_categories": [],
+      "invalid_checkpoints": [],
+      "measured_categories": 5,
+      "expected_categories": 5,
+      "measured_coverage": {
+        "applicable_points": 310,
+        "earned_points": 188
+      }
+    }
+  },
+  "surface_classification": {
+    "surfaces": [
+      "website"
+    ]
+  },
+  "waf_info": {
+    "detected": false
+  }
+}

@@ -1,0 +1,568 @@
+/**
+ * The transport on the Node client against real local TCP and TLS servers,
+ * as the socket tests of `outbound_transport_test.exs` do. The resolver maps
+ * the test host names to 127.0.0.1, and the tests trust that one address.
+ * The client never resolves a name: the fake host names have no DNS entry.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Str from "effect/String";
+import { bytesText } from "../src/Bytes.ts";
+import { elixirTerm } from "../src/Errors.ts";
+import { HttpClient } from "../src/HttpClient.ts";
+import { makeNodeHttpClient, trustedCertificates } from "../src/node/NodeHttpClient.ts";
+import { nodeTcpProbeLayer } from "../src/node/NodeTcpProbe.ts";
+import {
+  type Method,
+  OutboundTransport,
+  outboundTransportLayer,
+  type TransportOptions,
+  type TransportResponse,
+} from "../src/OutboundTransport.ts";
+import type { Resolver } from "../src/Resolver.ts";
+import { address, functionResolver, tableResolver } from "./support/fakes.ts";
+import {
+  readRequest,
+  selfSignedCertificate,
+  tcpServer,
+  tlsServer,
+  waitForClose,
+  waitForReset,
+  write,
+} from "./support/servers.ts";
+import { getCACertificates } from "node:tls";
+
+const loopback = address("127.0.0.1");
+const certificate = await selfSignedCertificate("tls.test");
+
+const layer = (resolver: Layer.Layer<Resolver>): Layer.Layer<OutboundTransport> =>
+  outboundTransportLayer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(HttpClient)(
+          makeNodeHttpClient({ certificateAuthorities: [certificate.cert] }),
+        ),
+        resolver,
+        nodeTcpProbeLayer,
+      ),
+    ),
+  );
+
+const localResolver = tableResolver({
+  "stream.test": ["127.0.0.1"],
+  "tls.test": ["127.0.0.1"],
+  "other.test": ["127.0.0.1"],
+}).layer;
+
+const defaults: TransportOptions = {
+  trustedAddresses: [loopback],
+  connectTimeoutMillis: 500,
+  receiveTimeoutMillis: 1_000,
+  maxRedirects: 0,
+  maxRetries: 0,
+};
+
+/** One request to a local server. A failure becomes its Elixir term. */
+const localRequest = (
+  url: string,
+  options: TransportOptions = {},
+  method: Method = "GET",
+): Effect.Effect<TransportResponse | string> =>
+  Effect.gen(function* () {
+    const transport = yield* OutboundTransport;
+    return yield* transport
+      .request(url, method, { ...defaults, ...options })
+      .pipe(Effect.catch((error) => Effect.succeed(elixirTerm(error))));
+  }).pipe(Effect.provide(layer(localResolver)));
+
+const summary = (response: TransportResponse | string): unknown =>
+  typeof response === "string" ? response : [response.status, bytesText(response.body)];
+
+describe("the Node client on a local TCP server", () => {
+  it.live("writes the request bytes as Mint does", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          const request = yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+          return request;
+        }),
+      );
+      const response = yield* localRequest(`http://stream.test:${server.port}/resource?q=1`, {
+        headers: [
+          ["User-Agent", "Agent/1.0"],
+          ["accept", "text/html"],
+        ],
+      });
+      expect(summary(response)).toEqual([200, "ok"]);
+      expect(yield* server.first).toBe(
+        `GET /resource?q=1 HTTP/1.1\r\nhost: stream.test:${server.port}\r\naccept-encoding: identity\r\nuser-agent: Agent/1.0\r\naccept: text/html\r\n\r\n`,
+      );
+    }),
+  );
+
+  it.live(
+    "adds the Mint user agent in front when the caller sends none, and writes a POST body",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* tcpServer((socket) =>
+          Effect.gen(function* () {
+            const request = yield* readRequest(socket);
+            yield* write(socket, "HTTP/1.1 204 No Content\r\n\r\n");
+            return request;
+          }),
+        );
+        yield* localRequest(`http://stream.test:${server.port}/`, { body: "{}" }, "POST");
+        expect(yield* server.first).toBe(
+          `POST / HTTP/1.1\r\nuser-agent: mint/1.11.0\r\ncontent-length: 2\r\nhost: stream.test:${server.port}\r\naccept-encoding: identity\r\n\r\n{}`,
+        );
+      }),
+  );
+
+  it.live("ignores an interim response Content-Length before the final response", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(
+            socket,
+            "HTTP/1.1 100 Continue\r\nContent-Length: 100\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok",
+          );
+        }),
+      );
+      expect(
+        summary(
+          yield* localRequest(`http://stream.test:${server.port}/resource`, { maxBodySize: 8 }),
+        ),
+      ).toEqual([200, "ok"]);
+    }),
+  );
+
+  it.live(
+    "rejects an excessive Content-Length before it reads the body, and closes the socket",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* tcpServer((socket) =>
+          Effect.gen(function* () {
+            yield* readRequest(socket);
+            yield* write(
+              socket,
+              "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: keep-alive\r\n\r\n",
+            );
+            return yield* waitForClose(socket, 1_000);
+          }),
+        );
+        expect(
+          yield* localRequest(`http://stream.test:${server.port}/resource`, { maxBodySize: 8 }),
+        ).toBe("{:body_too_large, 8}");
+        expect(yield* server.first).toBe("closed");
+      }),
+  );
+
+  it.live("stops an oversized chunked response and closes while the server still writes", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(
+            socket,
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n",
+          );
+          yield* write(socket, "4\r\nabcd\r\n");
+          yield* write(socket, "8\r\nefghijkl\r\n");
+          return yield* waitForClose(socket, 1_000);
+        }),
+      );
+      expect(
+        yield* localRequest(`http://stream.test:${server.port}/resource`, { maxBodySize: 8 }),
+      ).toBe("{:body_too_large, 8}");
+      expect(yield* server.first).toBe("closed");
+    }),
+  );
+
+  it.live(
+    "returns the final status and closes before an oversized body when the body is not read",
+    () =>
+      Effect.gen(function* () {
+        const modes: ReadonlyArray<readonly [number, boolean | "success"]> = [
+          [200, false],
+          [410, false],
+          [413, false],
+          [400, "success"],
+          [503, "success"],
+        ];
+        for (const [status, mode] of modes) {
+          const server = yield* tcpServer((socket) =>
+            Effect.gen(function* () {
+              yield* readRequest(socket);
+              yield* write(
+                socket,
+                `HTTP/1.1 100 Continue\r\nContent-Length: 999999\r\n\r\nHTTP/1.1 ${status} Final\r\nContent-Length: 999999\r\nContent-Encoding: unsupported\r\nConnection: keep-alive\r\n\r\n`,
+              );
+              return yield* waitForClose(socket, 1_000);
+            }),
+          );
+          expect(
+            summary(
+              yield* localRequest(`http://stream.test:${server.port}/`, {
+                readResponseBody: mode,
+                maxBodySize: 4_096,
+              }),
+            ),
+          ).toEqual([status, ""]);
+          expect(yield* server.first).toBe("closed");
+        }
+        const ok = yield* tcpServer((socket) =>
+          Effect.andThen(
+            readRequest(socket),
+            write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+          ),
+        );
+        expect(
+          summary(
+            yield* localRequest(`http://stream.test:${ok.port}/`, {
+              readResponseBody: "success",
+              maxBodySize: 4_096,
+            }),
+          ),
+        ).toEqual([200, "ok"]);
+      }),
+  );
+
+  it.live("reads HEAD and 304 responses without a body", () =>
+    Effect.gen(function* () {
+      const head = yield* tcpServer((socket) =>
+        Effect.andThen(
+          readRequest(socket),
+          write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n"),
+        ),
+      );
+      expect(
+        summary(
+          yield* localRequest(`http://stream.test:${head.port}/`, { maxBodySize: 8 }, "HEAD"),
+        ),
+      ).toEqual([200, ""]);
+      const notModified = yield* tcpServer((socket) =>
+        Effect.andThen(
+          readRequest(socket),
+          write(socket, "HTTP/1.1 304 Not Modified\r\nContent-Length: 1000\r\n\r\n"),
+        ),
+      );
+      expect(
+        summary(yield* localRequest(`http://stream.test:${notModified.port}/`, { maxBodySize: 8 })),
+      ).toEqual([304, ""]);
+    }),
+  );
+
+  it.live("reads a body that ends with the connection", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\n\r\npart one ");
+          yield* Effect.sleep(20);
+          yield* write(socket, "part two");
+        }),
+      );
+      expect(summary(yield* localRequest(`http://stream.test:${server.port}/`))).toEqual([
+        200,
+        "part one part two",
+      ]);
+    }),
+  );
+
+  it.live("follows a redirect to another host on a new pinned connection", () =>
+    Effect.gen(function* () {
+      const target = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          const request = yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\ntarget");
+          return request;
+        }),
+      );
+      const start = yield* tcpServer((socket) =>
+        Effect.andThen(
+          readRequest(socket),
+          write(
+            socket,
+            `HTTP/1.1 302 Found\r\nLocation: http://other.test:${target.port}/next\r\nContent-Length: 0\r\n\r\n`,
+          ),
+        ),
+      );
+      const response = yield* localRequest(`http://stream.test:${start.port}/`, {
+        maxRedirects: 1,
+      });
+      expect(
+        typeof response === "string" ? response : [bytesText(response.body), response.finalUrl],
+      ).toEqual(["target", `http://other.test:${target.port}/next`]);
+      expect(
+        Str.startsWith(
+          yield* target.first,
+          `GET /next HTTP/1.1\r\nuser-agent: mint/1.11.0\r\nhost: other.test:${target.port}\r\n`,
+        ),
+      ).toBe(true);
+    }),
+  );
+
+  it.live("rejects a protocol error, and retries a closed connection once", () =>
+    Effect.gen(function* () {
+      const invalid = yield* tcpServer((socket) =>
+        Effect.andThen(
+          readRequest(socket),
+          write(socket, "HTTP/1.1 200 OK\r\nX-Bad : value\r\n\r\n"),
+        ),
+      );
+      expect(yield* localRequest(`http://stream.test:${invalid.port}/`)).toBe(
+        "%Req.TransportError{reason: :transport_error}",
+      );
+      const closing = yield* tcpServer((socket) =>
+        Effect.andThen(readRequest(socket), write(socket, "HTTP/1.1 200 OK\r\n")),
+      );
+      expect(yield* localRequest(`http://stream.test:${closing.port}/`, { maxRetries: 1 })).toBe(
+        "%Req.TransportError{reason: :closed}",
+      );
+      expect(closing.connections()).toBe(2);
+    }),
+  );
+
+  it.live("reports a refused connection as econnrefused after one retry", () =>
+    // Port 9 (discard) has no listener on a development machine or a CI runner.
+    Effect.map(localRequest("http://stream.test:9/", { maxRetries: 1 }), (response) =>
+      expect(response).toBe("%Req.TransportError{reason: :econnrefused}"),
+    ),
+  );
+
+  it.live("fails a read after the receive timeout and retries it", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.andThen(readRequest(socket), Effect.sleep(2_000)),
+      );
+      expect(
+        yield* localRequest(`http://stream.test:${server.port}/`, {
+          receiveTimeoutMillis: 100,
+          maxRetries: 1,
+        }),
+      ).toBe("%Req.TransportError{reason: :timeout}");
+      expect(server.connections()).toBe(2);
+    }),
+  );
+
+  it.live("stops slow response chunks at the total deadline and closes the socket", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n");
+          for (let chunk = 0; chunk < 100; chunk += 1) {
+            yield* Effect.sleep(30);
+            if (!(yield* write(socket, "1\r\nx\r\n"))) return "closed" as const;
+          }
+          return yield* waitForClose(socket, 1_000);
+        }),
+      );
+      expect(
+        yield* localRequest(`http://stream.test:${server.port}/`, {
+          totalTimeoutMillis: 500,
+          receiveTimeoutMillis: 5_000,
+        }),
+      ).toBe("%Req.TransportError{reason: :timeout}");
+      expect(yield* server.first).toBe("closed");
+    }),
+  );
+});
+
+describe("the Node client on a local TLS server", () => {
+  it.live(
+    "connects to the pinned address and uses the URL host for SNI and the certificate check",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* tlsServer(certificate, (socket) =>
+          Effect.gen(function* () {
+            const request = yield* readRequest(socket);
+            yield* write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecure");
+            return request;
+          }),
+        );
+        expect(summary(yield* localRequest(`https://tls.test:${server.port}/`))).toEqual([
+          200,
+          "secure",
+        ]);
+        expect(server.serverNames).toEqual(["tls.test"]);
+        expect(
+          Str.startsWith(
+            yield* server.first,
+            `GET / HTTP/1.1\r\nuser-agent: mint/1.11.0\r\nhost: tls.test:${server.port}\r\n`,
+          ),
+        ).toBe(true);
+      }),
+  );
+
+  it.live("refuses a certificate that does not match the URL host", () =>
+    Effect.gen(function* () {
+      const server = yield* tlsServer(certificate, () => Effect.void);
+      expect(yield* localRequest(`https://other.test:${server.port}/`)).toBe(
+        "%Req.TransportError{reason: :tls_error}",
+      );
+    }),
+  );
+
+  it.live("refuses a certificate from an unknown authority", () =>
+    Effect.gen(function* () {
+      const server = yield* tlsServer(certificate, () => Effect.void);
+      const response = yield* Effect.gen(function* () {
+        const transport = yield* OutboundTransport;
+        return yield* transport
+          .request(`https://tls.test:${server.port}/`, "GET", defaults)
+          .pipe(Effect.catch((error) => Effect.succeed(elixirTerm(error))));
+      }).pipe(
+        Effect.provide(
+          outboundTransportLayer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                Layer.succeed(HttpClient)(makeNodeHttpClient({ certificateAuthorities: [] })),
+                localResolver,
+                nodeTcpProbeLayer,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(response).toBe("%Req.TransportError{reason: :tls_error}");
+    }),
+  );
+
+  it.live("sends no SNI for an IP literal host and checks the IP address in the certificate", () =>
+    Effect.gen(function* () {
+      const server = yield* tlsServer(certificate, (socket) =>
+        Effect.andThen(readRequest(socket), write(socket, "HTTP/1.1 204 No Content\r\n\r\n")),
+      );
+      expect(summary(yield* localRequest(`https://127.0.0.1:${server.port}/`))).toEqual([204, ""]);
+      expect(server.serverNames).toEqual([false]);
+    }),
+  );
+
+  it.live("fails the connect with a timeout when the TLS handshake does not finish", () =>
+    Effect.gen(function* () {
+      const silent = yield* tcpServer(() => Effect.sleep(2_000));
+      expect(
+        yield* localRequest(`https://tls.test:${silent.port}/`, { connectTimeoutMillis: 150 }),
+      ).toBe("%Req.TransportError{reason: :timeout}");
+    }),
+  );
+});
+
+describe("the total deadline on real sockets", () => {
+  it.live("stops a TLS handshake that never finishes before the connect timeout", () =>
+    Effect.gen(function* () {
+      const silent = yield* tcpServer(() => Effect.sleep(5_000));
+      const started = yield* Clock.currentTimeMillis;
+      const result = yield* localRequest(`https://tls.test:${silent.port}/`, {
+        connectTimeoutMillis: 3_000,
+        totalTimeoutMillis: 200,
+      });
+      expect(result).toBe("%Req.TransportError{reason: :timeout}");
+      // Without the deadline the request waits 3 000 ms or more. The bound
+      // separates the two with room for timers on a busy machine.
+      expect((yield* Clock.currentTimeMillis) - started).toBeLessThan(2_500);
+    }),
+  );
+
+  it.live("stops a request body that the server never reads, and closes the socket", () =>
+    Effect.gen(function* () {
+      // The server reads nothing until the request has returned, so the write
+      // of the body blocks. Then it reads: a closed client socket ends the stream.
+      const returned = yield* Deferred.make<void>();
+      const server = yield* tcpServer((socket) =>
+        Effect.andThen(
+          waitForReset(socket, 0).pipe(Effect.andThen(Deferred.await(returned))),
+          waitForClose(socket, 3_000),
+        ),
+      );
+      const started = yield* Clock.currentTimeMillis;
+      const result = yield* localRequest(
+        `http://stream.test:${server.port}/`,
+        {
+          body: new Uint8Array(32 * 1024 * 1024),
+          maxRequestBodySize: 64 * 1024 * 1024,
+          totalTimeoutMillis: 300,
+        },
+        "POST",
+      );
+      yield* Deferred.succeed(returned, undefined);
+      expect(result).toBe("%Req.TransportError{reason: :timeout}");
+      // Without the deadline the request waits 3 000 ms or more. The bound
+      // separates the two with room for timers on a busy machine.
+      expect((yield* Clock.currentTimeMillis) - started).toBeLessThan(2_500);
+      expect(yield* server.first).toBe("closed");
+    }),
+  );
+});
+
+describe("DNS rebinding on real sockets", () => {
+  it.live("the connection and the TCP probe use the first validated answer", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.andThen(
+          readRequest(socket),
+          write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+        ),
+      );
+      let lookups = 0;
+      const rebinding = functionResolver((_host, family) => {
+        if (family === "inet6") return Effect.succeed([]);
+        lookups += 1;
+        return Effect.succeed([address(lookups === 1 ? "127.0.0.1" : "10.0.0.1")]);
+      });
+      const response = yield* Effect.gen(function* () {
+        const transport = yield* OutboundTransport;
+        return yield* transport.request(`http://rebind.test:${server.port}/`, "GET", defaults);
+      }).pipe(Effect.provide(layer(rebinding)), Effect.orDie);
+      expect([bytesText(response.body), lookups]).toEqual(["ok", 1]);
+
+      let probeLookups = 0;
+      const probeResolver = functionResolver((_host, family) => {
+        if (family === "inet6") return Effect.succeed([]);
+        probeLookups += 1;
+        return Effect.succeed([address(probeLookups === 1 ? "127.0.0.1" : "10.0.0.1")]);
+      });
+      const reachable = yield* Effect.gen(function* () {
+        const transport = yield* OutboundTransport;
+        return yield* transport.tcpReachable(`http://reachable.test:${server.port}`, {
+          trustedAddresses: [loopback],
+          connectTimeoutMillis: 500,
+        });
+      }).pipe(Effect.provide(layer(probeResolver)));
+      expect([reachable, probeLookups]).toEqual([true, 1]);
+    }),
+  );
+
+  it.live("the TCP probe reports a closed port as unreachable", () =>
+    Effect.map(
+      Effect.gen(function* () {
+        const transport = yield* OutboundTransport;
+        return yield* transport.tcpReachable("http://127.0.0.1:9", {
+          trustedAddresses: [loopback],
+          connectTimeoutMillis: 500,
+        });
+      }).pipe(Effect.provide(layer(localResolver))),
+      (reachable) => expect(reachable).toBe(false),
+    ),
+  );
+});
+
+describe("the trusted certificate authorities", () => {
+  it("keeps the bundled store when the system store holds only a few certificates", () => {
+    const bundled = getCACertificates("bundled");
+    const trusted = trustedCertificates(["SYSTEM ONE", bundled[0] ?? ""], bundled);
+    expect(trusted.length).toBe(bundled.length + 1);
+    expect(trusted).toContain("SYSTEM ONE");
+    expect(new Set(trusted).size).toBe(trusted.length);
+  });
+
+  it("trusts the bundled store when the system store is empty", () => {
+    expect(trustedCertificates([], ["A", "B"])).toEqual(["A", "B"]);
+  });
+});

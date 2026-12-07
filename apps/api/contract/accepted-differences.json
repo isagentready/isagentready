@@ -1,0 +1,368 @@
+[
+  {
+    "difference": "paths > added",
+    "value": ["/api/v1/scans/{id}/cancel", "/api/v2/scans/{domain}/report"],
+    "reason": "New endpoints. The Phoenix application had no cancel endpoint: only the LiveView that started a scan could cancel it. The report endpoint of contract 4.0 serves the scans of methodology 2027-01; the v1 endpoint keeps its shape."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > 202 > added",
+    "value": ["cancel_token"],
+    "reason": "New optional property of the scan pipeline. Only the request that created the scan receives it."
+  },
+  {
+    "difference": "components > parameters > deleted",
+    "value": ["MonitoringChannelId", "MonitoringSiteId"],
+    "reason": "The produced document writes these parameters inline in each operation. oasdiff resolves the references of the contract, so it finds no other difference in the operations."
+  },
+  {
+    "difference": "components > responses > deleted",
+    "value": ["MonitoringInvalid", "MonitoringNotFound"],
+    "reason": "The produced document writes these responses inline in each operation, with the same description and schema."
+  },
+  {
+    "difference": "components > schemas > added",
+    "value": ["ScanReportV4"],
+    "reason": "The schema of report contract 4.0 for scans of methodology 2027-01. Contract 3.2 (ScanResult) stays the same for the older scans."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > associations > items > result > allOf",
+    "value": [
+      {
+        "base": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "revision": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "diff": {
+          "properties": {
+            "modified": {
+              "browser_evidence": {
+                "description": {
+                  "from": "",
+                  "to": "Deprecated. The browser probe is removed, so the lists are always empty and the status is always compatible."
+                },
+                "deprecated": {
+                  "from": false,
+                  "to": true
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > scans > items > browser_tasks > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > scans > items > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > 200 > browser_journeys > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so the evidence list is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > 200 > browser_journeys > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > 200 > browser_tasks > description",
+    "value": {
+      "from": "Experimental browser evidence. It is not included in readiness scores.",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > 200 > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan/{domain} > operations > GET > responses > 200 > browser_journeys > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so the evidence list is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan/{domain} > operations > GET > responses > 200 > browser_journeys > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan/{domain} > operations > GET > responses > 200 > browser_tasks > description",
+    "value": {
+      "from": "Experimental browser evidence. It is not included in readiness scores.",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/scan/{domain} > operations > GET > responses > 200 > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v2/benchmarks/state-of-agent-ready-web/{version} > operations > GET > responses > 200 > description",
+    "value": {
+      "from": "Immutable aggregate snapshot with sampling limitations, denominators, attrition, methodology and analysis versions. Browser evidence is experimental and non-scored.",
+      "to": "Immutable aggregate snapshot with sampling limitations, denominators, attrition, methodology and analysis versions."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The description no longer promises browser evidence. Only the text changes."
+  },
+  {
+    "difference": "paths > /api/v2/benchmarks/state-of-agent-ready-web/{version} > operations > GET > responses > 200 > browser_tasks > description",
+    "value": {
+      "from": "Experimental, non-scored browser task counts",
+      "to": "Deprecated. The browser probe is removed, so a new snapshot has no browser task counts."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v2/benchmarks/state-of-agent-ready-web/{version} > operations > GET > responses > 200 > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > BenchmarkSnapshot > description",
+    "value": {
+      "from": "Immutable aggregate snapshot with sampling limitations, denominators, attrition, methodology and analysis versions. Browser evidence is experimental and non-scored.",
+      "to": "Immutable aggregate snapshot with sampling limitations, denominators, attrition, methodology and analysis versions."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The description no longer promises browser evidence. Only the text changes."
+  },
+  {
+    "difference": "components > schemas > BenchmarkSnapshot > browser_tasks > description",
+    "value": {
+      "from": "Experimental, non-scored browser task counts",
+      "to": "Deprecated. The browser probe is removed, so a new snapshot has no browser task counts."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > BenchmarkSnapshot > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeAssociation > result > allOf",
+    "value": [
+      {
+        "base": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "revision": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "diff": {
+          "properties": {
+            "modified": {
+              "browser_evidence": {
+                "description": {
+                  "from": "",
+                  "to": "Deprecated. The browser probe is removed, so the lists are always empty and the status is always compatible."
+                },
+                "deprecated": {
+                  "from": false,
+                  "to": true
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeAssociationResult > browser_evidence > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so the lists are always empty and the status is always compatible."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeAssociationResult > browser_evidence > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeScanEvidence > browser_tasks > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeScanEvidence > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeTimeline > associations > items > result > allOf",
+    "value": [
+      {
+        "base": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "revision": {
+          "index": 0,
+          "component": "OutcomeAssociationResult"
+        },
+        "diff": {
+          "properties": {
+            "modified": {
+              "browser_evidence": {
+                "description": {
+                  "from": "",
+                  "to": "Deprecated. The browser probe is removed, so the lists are always empty and the status is always compatible."
+                },
+                "deprecated": {
+                  "from": false,
+                  "to": true
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeTimeline > scans > items > browser_tasks > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > OutcomeTimeline > scans > items > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > ScanResult > browser_journeys > description",
+    "value": {
+      "from": "",
+      "to": "Deprecated. The browser probe is removed, so the evidence list is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > ScanResult > browser_journeys > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > ScanResult > browser_tasks > description",
+    "value": {
+      "from": "Experimental browser evidence. It is not included in readiness scores.",
+      "to": "Deprecated. The browser probe is removed, so this field is always empty. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "components > schemas > ScanResult > browser_tasks > deprecated",
+    "value": {
+      "from": false,
+      "to": true
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The field stays with an empty value, so a published client keeps its shape. The new stack marks it as deprecated. oasdiff reports no breaking change."
+  },
+  {
+    "difference": "paths > /api/v1/rankings > operations > GET > responses > 200 > entries > items > browser_tasks > description",
+    "value": {
+      "from": "Deprecated compatibility property. Browser evidence is available from the scan detail endpoint and is omitted from ranking responses.",
+      "to": "Deprecated. The browser probe is removed, and ranking responses never include this field. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The description no longer points to browser evidence on the scan detail endpoint. Only the text changes."
+  },
+  {
+    "difference": "components > schemas > RankingSummary > browser_tasks > description",
+    "value": {
+      "from": "Deprecated compatibility property. Browser evidence is available from the scan detail endpoint and is omitted from ranking responses.",
+      "to": "Deprecated. The browser probe is removed, and ranking responses never include this field. It stays for compatibility."
+    },
+    "reason": "The browser probe is removed (owner decision of 2026-12-03). The description no longer points to browser evidence on the scan detail endpoint. Only the text changes."
+  },
+  {
+    "difference": "info > extensions > x-methodology-version",
+    "value": [
+      {
+        "oldValue": "2026-10-30",
+        "value": "2027-01",
+        "op": "replace",
+        "from": "",
+        "path": ""
+      }
+    ],
+    "reason": "New scans run under methodology 2027-01. The Phoenix document names 2026-10-30, its own current version. Stored scans keep their version in each report."
+  },
+  {
+    "difference": "info > description",
+    "value": {
+      "from": "JSON API for scanning websites for AI agent readiness. Returns scores, letter grades, and actionable recommendations across 5 categories.\n\n## Versioning and deprecation policy\n\nThe API is versioned in the URL path (`/api/v1`, `/api/v2`). Within a version, changes are additive: new fields and endpoints may appear, existing fields keep their type and meaning. Breaking changes ship as a new path version. When an endpoint or version is scheduled for removal it first returns `Deprecation: true` and `Sunset: <HTTP-date>` headers (RFC 9745 and RFC 8594) for at least 90 days, and the change is announced in the developer hub at https://isagentready.com/en/developers. Completed reports keep the methodology version they were scored with.\n\n## Rate limits\n\nEvery response carries `RateLimit-Policy`, `RateLimit`, `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers. Limited requests receive HTTP 429 with `Retry-After` and a problem-details body.\n\n## Errors\n\nErrors are RFC 9457 problem details (`application/json` with `type`, `title`, `status`, `detail`, `instance`). Unknown paths under `/api` return a 404 problem, never HTML.",
+      "to": "JSON API for scanning websites for AI agent readiness. Returns scores, letter grades, and actionable recommendations. New scans use methodology 2027-01: 4 weighted headline categories behind an access gate (report contract 4.0 at `/api/v2/scans/{domain}/report`). The v1 report keeps the 5 evidence categories of contract 3.2.\n\n## Versioning and deprecation policy\n\nThe API is versioned in the URL path (`/api/v1`, `/api/v2`). Within a version, changes are additive: new fields and endpoints may appear, existing fields keep their type and meaning. Breaking changes ship as a new path version. When an endpoint or version is scheduled for removal it first returns `Deprecation: true` and `Sunset: <HTTP-date>` headers (RFC 9745 and RFC 8594) for at least 90 days, and the change is announced in the developer hub at https://isagentready.com/en/developers. Completed reports keep the methodology version they were scored with.\n\n## Rate limits\n\nEvery response carries `RateLimit-Policy`, `RateLimit`, `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers. Limited requests receive HTTP 429 with `Retry-After` and a problem-details body.\n\n## Errors\n\nErrors are RFC 9457 problem details (`application/json` with `type`, `title`, `status`, `detail`, `instance`). Unknown paths under `/api` return a 404 problem, never HTML."
+    },
+    "reason": "The description names methodology 2027-01 of new scans and its 4 weighted headline categories, and says that the v1 report keeps the 5 evidence categories of contract 3.2. Only the text changes."
+  }
+]

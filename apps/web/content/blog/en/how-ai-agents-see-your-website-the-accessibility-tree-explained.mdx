@@ -1,0 +1,545 @@
+---
+slug: "how-ai-agents-see-your-website-the-accessibility-tree-explained"
+title: "How AI agents can use your website's accessibility tree"
+description: "Browser agents may combine the DOM, accessibility tree, and screenshots. Learn how roles and accessible names support snapshot-dependent agents and what a scan can check."
+tags: ["ai-agents","web-standards","accessibility"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-04"
+updatedAt: "2026-10-06"
+readingTime: 12
+order: 11
+---
+
+<ProseText>When a browser renders a page, it builds an accessibility tree alongside the DOM. That tree lists roles and accessible names for elements like buttons and form fields, so compatible browser agents can find what to click or fill in.</ProseText>
+
+<ProseText>Browser agents may combine the DOM, the accessibility tree, and screenshots. The tree is especially useful for browser agents that depend on snapshots, while other agents also use visual context. It is one part of <TextLink href="https://isagentready.com/en/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>, though a readable tree alone does not prove that an agent can finish a task.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see which semantic signals your site publishes? <TextLink href="https://isagentready.com">Run a free AI agent readiness scan</TextLink> to inspect your semantic HTML, ARIA attributes, and heading hierarchy. Those static checks show what your markup publishes, though they do not measure whether a live agent finishes a task.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-ai-agents-see-your-website">How AI agents see your website</ProseHeading>
+
+<ProseText>Browser agents can use three representations to understand a page, and they often combine them. Each option comes with different trade-offs in accuracy, speed, and token cost:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-camera-bold" iconColor="coral" title="Vision-based (screenshots)" description="Takes a screenshot and sends it to a multimodal model. Anthropic's Computer Use and Google's Project Mariner (83.5% on WebVoyager) work this way, though it uses more tokens and can misread dense layouts." />
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="DOM parsing (raw HTML)" description="Reads the full Document Object Model, including every div, span, script, and style tag. A typical page runs to 15,000+ tokens, mostly markup noise that gets in the way of complex tasks." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="Accessibility tree" description="Uses the simplified view the browser already builds. It lists only meaningful elements with their roles, names, states, and descriptions, so a typical page fits in ~200-400 tokens." />
+
+</div>
+
+<ProseText>Frameworks like Playwright MCP and agent-browser use accessibility snapshots as a standard structured interface. While the full DOM includes every <code>div</code>, <code>span</code>, style, and script tag, the accessibility tree narrows that down to interactive elements, labels, states, and relationships. Screenshots add visual and layout context that neither tree gives on its own.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="FULL DOM TOKEN COUNT (TYPICAL PAGE)" value="15,000+" variant="default" />
+
+  <StatCard label="ACCESSIBILITY TREE TOKEN COUNT" value="~200-400" variant="default" />
+
+  <StatCard label="TOKEN REDUCTION" value="93%" animateTo={93} animateSuffix="%" variant="default" />
+
+  <StatCard label="WEB TRAFFIC THAT IS AUTOMATED" value="51%" animateTo={51} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="what-is-the-accessibility-tree">What is the accessibility tree? A technical breakdown</ProseHeading>
+
+<ProseText>Browsers build the accessibility tree automatically from your HTML as a simplified version of the DOM. It started out for screen readers and other assistive tools, and compatible browser-agent frameworks now read the same tree for roles, names, states, and relationships.</ProseText>
+
+<ProseText>Every node in the accessibility tree has four core properties:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-tag-bold" iconColor="teal" title="Role" description="Identifies what the element is (button, link, heading, textbox, navigation, or form), based on native HTML semantics or an explicit ARIA role." />
+
+  <AlertCard icon="ph-text-aa-bold" iconColor="coral" title="Name" description="Gives the accessible label from button text, alt text, aria-label, or a linked label element. Agents read this label to tell controls apart." />
+
+  <AlertCard icon="ph-toggle-left-bold" iconColor="gold" title="State" description="Reports the current condition, such as checked, expanded, disabled, selected, or required, so an agent knows whether and how it can interact." />
+
+  <AlertCard icon="ph-info-bold" iconColor="default" title="Description" description="Adds extra context from aria-describedby or title attributes when the name alone is not enough." />
+
+</div>
+
+<ProseText>Compare how the DOM and the accessibility tree represent the same login form:</ProseText>
+
+<ProseHeading level="h3" id="dom-vs-a11y-tree">DOM vs accessibility tree</ProseHeading>
+
+<CodeBlock language="html" code={"<!-- What the DOM sees: 47 nodes, deeply nested -->\n<div class=\"flex flex-col gap-4 p-6 bg-white rounded-xl shadow-lg\n            border border-gray-200 max-w-md mx-auto\">\n  <div class=\"text-center mb-2\">\n    <h2 class=\"text-2xl font-bold text-gray-900\">Welcome back</h2>\n    <p class=\"text-sm text-gray-500 mt-1\">Sign in to your account</p>\n  </div>\n  <div class=\"space-y-4\">\n    <div class=\"relative\">\n      <label class=\"block text-sm font-medium text-gray-700 mb-1\"\n             for=\"email\">Email</label>\n      <input type=\"email\" id=\"email\" name=\"email\" required\n             class=\"w-full px-3 py-2 border border-gray-300 rounded-lg\n                    focus:ring-2 focus:ring-blue-500 focus:border-blue-500\n                    placeholder-gray-400\"\n             placeholder=\"you@example.com\" />\n    </div>\n    <div class=\"relative\">\n      <label class=\"block text-sm font-medium text-gray-700 mb-1\"\n             for=\"password\">Password</label>\n      <input type=\"password\" id=\"password\" name=\"password\" required\n             class=\"w-full px-3 py-2 border border-gray-300 rounded-lg\" />\n    </div>\n    <button type=\"submit\"\n            class=\"w-full py-2 px-4 bg-blue-600 hover:bg-blue-700\n                   text-white font-medium rounded-lg transition-colors\">\n      Sign in\n    </button>\n  </div>\n</div>"} />
+
+<CodeBlock language="plain" code={"# What the accessibility tree sees: 5 meaningful nodes\n- heading \"Welcome back\" level=2\n- textbox \"Email\" required focused\n- textbox \"Password\" required\n- button \"Sign in\"\n- text \"Sign in to your account\""} />
+
+<ProseText>The DOM version takes 47 nodes of styling classes, wrapper divs, and visual attributes, while the accessibility tree condenses the form into five nodes with everything an agent needs to enter credentials and submit. In this example, reading the accessibility tree uses <strong>93% fewer tokens</strong> than parsing the raw DOM. Snapshot-based frameworks use that compact view for interaction, while the DOM and screenshots remain useful when layout or extra context matters.</ProseText>
+
+<ProseText>To inspect the tree yourself, open Chrome DevTools, go to the Elements panel, and select the "Accessibility" tab in the sidebar to view the computed properties for any element.</ProseText>
+
+<ProseHeading level="h2" id="ai-agent-frameworks">Which AI agent frameworks use the accessibility tree?</ProseHeading>
+
+<ProseText>These frameworks read the accessibility tree directly or combine it with other inputs:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-play-bold" iconColor="teal" title="Playwright MCP (Microsoft)" description="Uses accessibility snapshots by default through the browser_snapshot tool, which returns a YAML tree. Interactions target elements via getByRole, getByLabel, and getByText instead of CSS selectors." />
+
+  <AlertCard icon="ph-browser-bold" iconColor="coral" title="browser-use" description="Scores 89.1% on WebVoyager with a Snapshot+Refs approach. It numbers each interactive element in the accessibility snapshot so the agent clicks by reference ID instead of a CSS path." />
+
+  <AlertCard icon="ph-robot-bold" iconColor="gold" title="OpenAI CUA / Atlas" description="Combines screenshots with accessibility tree data. The Computer-Using Agent pulls semantic roles and labels from the tree to anchor its visual view." />
+
+  <AlertCard icon="ph-sparkle-bold" iconColor="gold" title="Claude Computer Use" description="Includes a read_page action in Anthropic's computer use tool that extracts the accessibility tree. Claude uses that structured output to navigate web pages." />
+
+</div>
+
+<ProseText>Clean semantic structure pays off even when an agent pairs the tree with raw DOM data or screenshots. If you want the protocol side behind tools like Playwright MCP, see our guide to <TextLink href="https://isagentready.com/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">the Model Context Protocol (MCP)</TextLink>.</ProseText>
+
+<ProseText>Here is a Playwright MCP accessibility snapshot of a navigation menu:</ProseText>
+
+<CodeBlock language="plain" code={"# Playwright MCP browser_snapshot output\n- navigation \"Main\":\n  - link \"Home\" (ref=1)\n  - link \"Products\" (ref=2)\n    - link \"Enterprise\" (ref=3)\n    - link \"Startup\" (ref=4)\n  - link \"Pricing\" (ref=5)\n  - link \"Documentation\" (ref=6)\n  - link \"Contact Sales\" (ref=7)\n- main:\n  - heading \"Build faster with AI\" level=1\n  - text \"Deploy intelligent agents that understand your codebase\"\n  - link \"Get Started Free\" (ref=8)\n  - link \"View Demo\" (ref=9)"} />
+
+<ProseText>Every element comes back with a role, a readable name, and a reference number. To click "Get Started Free", an agent runs "click ref 8" without CSS selectors or pixel coordinates.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>If your navigation is built out of <code>&lt;div&gt;</code> elements instead of <code>&lt;nav&gt;</code> and <code>&lt;a&gt;</code> tags, it may be missing from the accessibility snapshot, and agents that depend on that snapshot may then be unable to move through your site.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="research-accessible-means-better-ai">The research: accessibility and AI agent performance</ProseHeading>
+
+<ProseText>The CHI 2026 study <em>"Is the Web Accessible for AI Agents?"</em> measured how accessibility barriers affect web agents. Task completion dropped sharply when agents had to navigate by keyboard alone or through a magnified view.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SUCCESS RATE (STANDARD VIEW)" value="78.33%" animateTo={78} animateSuffix="%" variant="default" />
+
+  <StatCard label="SUCCESS RATE (KEYBOARD-ONLY)" value="41.67%" animateTo={42} animateSuffix="%" variant="default" />
+
+  <StatCard label="SUCCESS RATE (MAGNIFIED VIEW)" value="28.33%" animateTo={28} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>On accessible pages with clear semantics, the agents completed <strong>78.33% of tasks</strong>. Switching to keyboard-only navigation without visible focus indicators cut that rate to 41.67%, and magnified views that hide surrounding context brought it down to 28.33%. The same barriers that block disabled users stopped these agents too.</ProseText>
+
+<ProseText>Web-agent benchmark scores have also climbed fast:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Benchmark</Eyebrow>
+
+        <Eyebrow as="th">Year</Eyebrow>
+
+        <Eyebrow as="th">Best score</Eyebrow>
+
+        <Eyebrow as="th">Key insight</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">WebArena</td>
+
+        <td>2023</td>
+
+        <td>14.41%</td>
+
+        <td>Early baseline, when agents struggled with real websites</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">WebArena</td>
+
+        <td>2025</td>
+
+        <td>62%+</td>
+
+        <td>4x improvement in 2 years</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">WebVoyager</td>
+
+        <td>2025</td>
+
+        <td>89.1%</td>
+
+        <td>browser-use with accessibility snapshots</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">WebVoyager</td>
+
+        <td>2025</td>
+
+        <td>83.5%</td>
+
+        <td>Google Project Mariner with a hybrid vision and tree approach</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>When agents hit inaccessible pages, the CHI 2026 researchers saw three types of failure:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-eye-slash-bold" iconColor="coral" title="Perception gaps" description="Missing alt text, unlabeled buttons, and absent ARIA labels strip semantics from the accessibility snapshot, so snapshot-based agents may miss controls or pick the wrong one." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="Cognitive gaps" description="Poor heading hierarchies, missing landmarks, and vague form labels can force agents to guess page structure and spend tokens on navigation instead of the task." />
+
+  <AlertCard icon="ph-cursor-click-bold" iconColor="teal" title="Action gaps" description="Custom widgets without keyboard support, click-only controls, and missing focus management can stop agents from acting even when they understand the page." />
+
+</div>
+
+<ProseHeading level="h2" id="wcag-ai-overlap">WCAG and AI agent readiness overlap</ProseHeading>
+
+<ProseText>WCAG compliance and AI agent readiness overlap because screen readers and snapshot-based browser agents draw from the same semantic signals. Here is how common accessibility practices map to WCAG criteria, agent behavior, and our scanner checkpoints:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Accessibility practice</Eyebrow>
+
+        <Eyebrow as="th">WCAG criterion</Eyebrow>
+
+        <Eyebrow as="th">AI agent benefit</Eyebrow>
+
+        <Eyebrow as="th">Scanner checkpoint</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Semantic HTML elements</td>
+
+        <td>1.3.1 Info & Relationships</td>
+
+        <td>Agents identify page regions (nav, main, footer) without guessing</td>
+
+        <td>3.3 Semantic HTML</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Heading hierarchy (h1-h6)</td>
+
+        <td>1.3.1 / 2.4.6 Headings</td>
+
+        <td>Agents follow the content outline and topic flow</td>
+
+        <td>3.2 Heading Hierarchy</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Image alt text</td>
+
+        <td>1.1.1 Non-text Content</td>
+
+        <td>Agents read image meaning without a vision model</td>
+
+        <td>3.5 Alt Text</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ARIA landmarks & labels</td>
+
+        <td>1.3.1 / 4.1.2 Name, Role</td>
+
+        <td>Agents can find and operate custom widgets</td>
+
+        <td>3.4 ARIA Usage</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Language attribute</td>
+
+        <td>3.1.1 Language of Page</td>
+
+        <td>Agents pick the right language for processing copy</td>
+
+        <td>3.6 Language Attribute</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Form labels</td>
+
+        <td>1.3.1 / 3.3.2 Labels</td>
+
+        <td>Agents know which value belongs in each field</td>
+
+        <td>4.6 Form Quality</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Keyboard navigation</td>
+
+        <td>2.1.1 Keyboard</td>
+
+        <td>Agents operate controls without mouse simulation</td>
+
+        <td>4.8 Interactive Surfaces</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Server-side rendering</td>
+
+        <td>N/A (best practice)</td>
+
+        <td>Content is ready before JavaScript runs</td>
+
+        <td>3.1 SSR Detection</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Descriptive link text</td>
+
+        <td>2.4.4 Link Purpose</td>
+
+        <td>Agents know where links lead without following them</td>
+
+        <td>3.7 Descriptive Links</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Jason Taylor, Chief Accessibility Innovation Strategist at UsableNet, puts it this way: <em>"Optimizing for accessibility is like optimizing for AI agents: same tree, same rules."</em> The accessibility tree is essential to screen readers and an important structured signal for compatible browser agents, so accessibility work can improve how those agents interact with a page too.</ProseText>
+
+<ProseText>Our scanner checks a subset of those signals in the <TextLink href="https://isagentready.com/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">Content & Semantics category</TextLink>. It inspects landmarks, labels, headings, alt text, language attributes, and link text in your published markup, without launching a live browser agent or scoring task comprehension.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Curious where your site stands on semantic HTML, headings, and ARIA? <TextLink href="https://isagentready.com">Run a free scan</TextLink> to see your Content & Semantics score and which checkpoints pass or fail.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="aria-controversy">The ARIA controversy: use it with caution</ProseHeading>
+
+<ProseText>OpenAI has suggested adding <code>aria-label</code> attributes to help agents read pages, which makes ARIA look like an easy fix. Accessibility practitioners disagree, and WebAIM's data backs them up. In practice, <strong>pages that use ARIA have more detectable errors than pages without it</strong>.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ERRORS ON PAGES WITH ARIA" value="57" animateTo={57} variant="default" />
+
+  <StatCard label="ERRORS ON PAGES WITHOUT ARIA" value="27" animateTo={27} variant="default" />
+
+</div>
+
+<ProseText>WebAIM's annual Million analysis found that pages with ARIA average <strong>57 accessibility errors</strong>, compared to 27 on pages without it, more than double. Teams often reach for ARIA as a patch on div-heavy markup when native HTML would solve the problem cleanly.</ProseText>
+
+<ProseText>Accessibility expert Adrian Roselli argues that OpenAI's advice contradicts the first rule of ARIA: <em>"If you can use a native HTML element or attribute with the semantics and behavior you require already built in, instead of re-purposing an element and adding an ARIA role, state or property to make it accessible, then do so."</em></ProseText>
+
+<Callout type="important">
+
+  <ProseText><strong>The first rule of ARIA: use native HTML when it can do the job.</strong> Elements like <code>&lt;button&gt;</code>, <code>&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, and <code>&lt;input&gt;</code> already come with the right roles, states, and keyboard behavior. Reserve ARIA for patterns that HTML lacks, such as tab panels, tree views, or custom widgets.</ProseText>
+
+</Callout>
+
+<ProseText>Follow this order for both accessibility and agent readiness:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Start with semantic HTML.</strong> Use <code>&lt;button&gt;</code> for actions and <code>&lt;nav&gt;</code> for navigation instead of <code>&lt;div onclick&gt;</code> or <code>&lt;div class="nav"&gt;</code>.</li>
+
+  <li><strong>Reach for ARIA only when HTML falls short.</strong> Reserve it for custom widgets, dynamic content regions, or interaction patterns that have no native element.</li>
+
+  <li><strong>Inspect the generated accessibility tree.</strong> Confirm that what the browser builds matches what you expect screen readers and agents to see.</li>
+
+  <li><strong>Do not override native HTML semantics with ARIA.</strong> Markup like <code>&lt;button role="link"&gt;</code> sends conflicting signals to both screen readers and agents.</li>
+
+</ProseList>
+
+<ProseText>Here is the difference in practice:</ProseText>
+
+<CodeBlock language="html" code={"<!-- WRONG: div soup with ARIA band-aids -->\n<div role=\"navigation\" aria-label=\"Main navigation\">\n  <div role=\"list\">\n    <div role=\"listitem\">\n      <div role=\"link\" tabindex=\"0\" aria-label=\"Home\"\n           onclick=\"navigate('/')\">Home</div>\n    </div>\n    <div role=\"listitem\">\n      <div role=\"link\" tabindex=\"0\" aria-label=\"Products\"\n           onclick=\"navigate('/products')\">Products</div>\n    </div>\n  </div>\n</div>\n\n<!-- RIGHT: semantic HTML that needs zero ARIA -->\n<nav aria-label=\"Main navigation\">\n  <ul>\n    <li><a href=\"/\">Home</a></li>\n    <li><a href=\"/products\">Products</a></li>\n  </ul>\n</nav>"} />
+
+<ProseText>The native version is shorter, works with a keyboard out of the box, and builds a clean accessibility tree without a single ARIA role. Our scanner checks parts of that underlying markup, though it does not run a live browser agent against either pattern.</ProseText>
+
+<ProseHeading level="h2" id="business-case">The business case: 95% of top websites have WCAG failures</ProseHeading>
+
+<ProseText>Because snapshot-based agents depend on the accessibility tree, the web's baseline accessibility numbers matter.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="TOP 1M SITES WITH WCAG FAILURES" value="94.8%" animateTo={95} animateSuffix="%" variant="default" />
+
+  <StatCard label="SITES THAT PASS BASIC WCAG" value="5.2%" animateTo={5} animateSuffix="%" variant="default" />
+
+  <StatCard label="AVERAGE ERRORS PER PAGE" value="51" animateTo={51} variant="default" />
+
+  <StatCard label="ERRORS FROM JUST 6 ISSUE TYPES" value="96%" animateTo={96} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>In WebAIM's 2025 Million report, <strong>94.8% of the top 1,000,000 websites</strong> had detectable WCAG failures and an average of 51 errors per page. Almost all of them, <strong>96% of detected errors, come from six issue types</strong>:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Low contrast text</strong> (81% of pages) does not directly affect AI agents.</li>
+
+  <li><strong>Missing alt text</strong> (54.5%) leaves images without meaning in non-visual and structured views.</li>
+
+  <li><strong>Missing form labels</strong> (45.9%) leave input fields unnamed in accessibility snapshots.</li>
+
+  <li><strong>Empty links</strong> (44.6%) hide a link's purpose when an agent looks it up by role and name.</li>
+
+  <li><strong>Empty buttons</strong> (28.1%) leave interactive controls without a programmatic name.</li>
+
+  <li><strong>Missing document language</strong> (17.1%) can cause agents to process page copy in the wrong language.</li>
+
+</ProseList>
+
+<ProseText>Five of those six issues weaken the accessibility tree that snapshot-based agents use. None of them require a redesign. Adding alt text, labeling form fields, naming links and buttons, and setting a language attribute are all small markup changes that you can measure.</ProseText>
+
+<ProseText>Fixing those issues gives snapshot-based agents cleaner signals, though it is only one piece of AI agent readiness. Full readiness also depends on rendered DOM access, visual context, content quality, and agent protocols.</ProseText>
+
+<ProseHeading level="h2" id="practical-checklist">Practical checklist: making your site accessible to AI agents</ProseHeading>
+
+<ProseText>Work through these three tiers in order. Start with the most common markup gaps:</ProseText>
+
+<ProseHeading level="h3" id="quick-wins">Tier 1: quick wins (the most common issues)</ProseHeading>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-image-bold" iconColor="teal" title="Add alt text to all images" description="Give every meaningful image descriptive alt text, and set alt='' on decorative ones. Missing alt text shows up on 54.5% of pages." />
+
+  <AlertCard icon="ph-text-indent-bold" iconColor="coral" title="Label all form fields" description="Pair every input with a visible <label> using matching for and id attributes. Placeholder text does not replace an explicit label." />
+
+  <AlertCard icon="ph-link-bold" iconColor="gold" title="Name all links and buttons" description="Eliminate empty links and add aria-label to icon-only buttons so screen readers and browser agents have a reliable target." />
+
+  <AlertCard icon="ph-translate-bold" iconColor="default" title="Set the language attribute" description="Add lang='en' (or the matching language code) to your <html> element. Agents may use it to pick the right language for processing." />
+
+</div>
+
+<ProseHeading level="h3" id="structural-improvements">Tier 2: structural improvements</ProseHeading>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-list-numbers-bold" iconColor="teal" title="Fix heading hierarchy" description="Use one h1, then h2 for sections and h3 for subsections without skipping levels. Clean headings outline your page for agents." />
+
+  <AlertCard icon="ph-brackets-curly-bold" iconColor="coral" title="Use semantic HTML landmarks" description="Replace generic div wrappers with <header>, <nav>, <main>, <aside>, and <footer> so the browser creates navigation landmarks in the tree." />
+
+  <AlertCard icon="ph-cloud-bold" iconColor="gold" title="Enable server-side rendering" description="Fetch-only crawlers and retrieval without rendering do not run JavaScript. SSR puts your core content in the initial HTML response, while browser-based agents may still handle client-side content." />
+
+  <AlertCard icon="ph-link-simple-bold" iconColor="default" title="Use descriptive link text" description="Replace 'click here' and 'read more' with specific anchor text so an agent can tell where a link leads without following it." />
+
+</div>
+
+<ProseHeading level="h3" id="advanced-optimization">Tier 3: advanced AI agent optimization</ProseHeading>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-code-block-bold" iconColor="teal" title="Add structured data (JSON-LD)" description="Use Schema.org types like Organization, Product, FAQPage, and BreadcrumbList to give agents explicit entity data." />
+
+  <AlertCard icon="ph-plug-bold" iconColor="coral" title="Implement WebMCP" description="Publish your site's capabilities as structured tool definitions that agents can discover and call. See our WebMCP guide for details." />
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="Create llms.txt" description="Publish a plain-text file at /llms.txt summarizing what your site offers in a format written for language models." />
+
+  <AlertCard icon="ph-users-bold" iconColor="gold" title="Publish agents.json" description="Declare your AI agent capabilities in a machine-readable file so other agents can discover and use your services." />
+
+</div>
+
+<ProseText>For deeper guides on that third tier, read our posts on <TextLink href="https://isagentready.com/en/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink>, <TextLink href="https://isagentready.com/en/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink>, and the <TextLink href="https://isagentready.com/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Google A2A protocol</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="conclusion">One tree, two audiences</ProseHeading>
+
+<ProseText>The accessibility tree was designed to make the web usable for people with disabilities, and it now gives compatible browser agents a structured view of page content and available actions. Other agents may combine it with the DOM and screenshots.</ProseText>
+
+<ProseText>Accessibility work therefore also improves the signals that these agents read: semantic HTML, an unbroken heading hierarchy, labeled forms, descriptive links, and ARIA where you need it.</ProseText>
+
+<ProseText>Because 94.8% of the top 1,000,000 websites show detectable WCAG failures, most sites have room to improve. A better accessibility tree helps users with disabilities and snapshot-based browser agents. It does not guarantee recommendations, citations, transactions, or overall agent readiness, but it removes avoidable semantic barriers.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see where your own site stands? <TextLink href="https://isagentready.com">Run a free scan at IsAgentReady.com</TextLink> to review measured accessibility and semantic signals across <CheckpointCount /> checkpoints, from semantic HTML and heading hierarchy to ARIA usage, structured data, and agent protocols. The result is not an overall agent-readiness verdict.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank"> Imperva 2025 Bad Bot Report </TextLink>: 51% of web traffic is now automated</li>
+
+  <li><TextLink href="https://arxiv.org/abs/2410.13825" target="_blank"> "Is the Web Accessible for AI Agents?" (CHI 2026 study) </TextLink>: Systematic testing of accessibility barriers on AI agent performance</li>
+
+  <li><TextLink href="https://webaim.org/projects/million/" target="_blank"> WebAIM Million 2025: Annual Accessibility Analysis </TextLink>: 94.8% of top 1M sites have WCAG failures, 51 average errors per page</li>
+
+  <li><TextLink href="https://github.com/nicejunjie/browser-use" target="_blank"> browser-use: AI Agent Browser Automation Framework </TextLink>: 89.1% WebVoyager score with accessibility snapshot approach</li>
+
+  <li><TextLink href="https://github.com/anthropics/anthropic-quickstarts/tree/main/computer-use-demo" target="_blank"> Anthropic Computer Use: Claude Web Navigation </TextLink>: read\_page tool using accessibility tree extraction</li>
+
+  <li><TextLink href="https://github.com/nicejunjie/playwright-mcp" target="_blank"> Playwright MCP: Microsoft's Accessibility-First Browser Automation </TextLink>: YAML accessibility snapshots as default page representation</li>
+
+  <li><TextLink href="https://deepmind.google/technologies/project-mariner/" target="_blank"> Google Project Mariner: AI Web Agent </TextLink>: 83.5% WebVoyager using hybrid vision + accessibility tree</li>
+
+  <li><TextLink href="https://arxiv.org/abs/2307.13854" target="_blank"> WebArena: A Realistic Web Environment for Building Autonomous Agents </TextLink>: Benchmark showing progression from 14% to 62%+ success</li>
+
+  <li><TextLink href="https://adrianroselli.com/2024/12/openai-accessibility.html" target="_blank"> Adrian Roselli: OpenAI and Accessibility </TextLink>: Criticism of ARIA overuse guidance from AI companies</li>
+
+  <li><TextLink href="https://www.w3.org/TR/using-aria/" target="_blank"> W3C: Using ARIA, First Rule of ARIA </TextLink>: "If you can use a native HTML element… then do so"</li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/what-is-ai-agent-readiness"> IsAgentReady: What Is AI Agent Readiness? </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization"> IsAgentReady: SEO vs AEO, How Traditional Search Differs from AI Optimization </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/what-is-mcp-model-context-protocol-for-ai-agents"> IsAgentReady: What Is MCP? The Model Context Protocol for AI Agents </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/what-is-webmcp-and-why-your-website-needs-it"> IsAgentReady: What Is WebMCP and Why Your Website Needs It </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/what-is-agents-json-advertising-ai-agent-capabilities"> IsAgentReady: What Is agents.json? Advertising AI Agent Capabilities </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication"> IsAgentReady: What Is Google A2A? Agent-to-Agent Communication Protocol </TextLink></li>
+
+</ProseList>

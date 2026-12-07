@@ -1,0 +1,326 @@
+import { m } from "@isagentready/i18n";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { inView } from "../hooks/in-view.ts";
+import { progressiveDisclosure, type MaterializeRequest } from "../hooks/progressive-disclosure.ts";
+import { mountOn } from "../hooks/use-dom-hook.ts";
+import { cx } from "../lib/cx.ts";
+import { categoryIcon, scoreColor, type ScoreBand } from "../lib/helpers.tsx";
+
+type Category = "discovery" | "search" | "semantics" | "protocols" | "security" | "training";
+
+export type CategorySectionProps = Omit<
+  HTMLAttributes<HTMLDetailsElement>,
+  "className" | "children"
+> & {
+  readonly id?: string | undefined;
+  readonly label: string;
+  readonly category: Category;
+  /**
+   * The icon (default: the icon of the category) and the color band of the
+   * score (default: the band of the current scale).
+   */
+  readonly appearance?: { readonly icon?: string; readonly band?: ScoreBand } | undefined;
+  /** The category score. Null for a category without a score. */
+  readonly score?: number | null | undefined;
+  readonly weight?: number | null | undefined;
+  readonly subtitle?: string | null | undefined;
+  /** The status text in place of a missing score. */
+  readonly state?: string | null | undefined;
+  readonly failureSummary?: string | null | undefined;
+  readonly open?: boolean | undefined;
+  /** False when the content is not in this render yet. */
+  readonly materialized?: boolean | undefined;
+  /** The request that loads the content the first time the section opens. */
+  readonly materializeEvent?: string | null | undefined;
+  readonly materializePayload?:
+    | Readonly<Record<string, string | number | boolean | null>>
+    | undefined;
+  /** Checkpoint summaries for a browser without JavaScript. */
+  readonly fallbackItems?:
+    | ReadonlyArray<{ readonly name: string; readonly status: string }>
+    | undefined;
+  /** Called with the materialize event and payload. */
+  readonly onMaterialize?: MaterializeRequest | undefined;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+};
+
+const iconColors: Readonly<Record<Category, string>> = {
+  discovery: "text-[var(--color-cat-discovery)]",
+  search: "text-[var(--color-cat-search)]",
+  semantics: "text-[var(--color-cat-semantics)]",
+  protocols: "text-[var(--color-cat-protocols)]",
+  security: "text-[var(--color-cat-security)]",
+  training: "text-[var(--color-cat-training)]",
+};
+
+const ScoreBar = ({
+  sectionId,
+  score,
+  band,
+}: {
+  readonly sectionId: string;
+  readonly score: number;
+  readonly band: ScoreBand | undefined;
+}): ReactElement => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => mountOn(ref, inView), [score]);
+  return (
+    <div className={cx("flex shrink-0 items-center gap-3", scoreColor(score, band))}>
+      <div
+        id={`${sectionId}-bar-${score}`}
+        className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-base-content/[0.08] sm:block"
+        aria-hidden="true"
+      >
+        <div
+          ref={ref}
+          id={`${sectionId}-bar`}
+          data-animate=""
+          className="h-full rounded-full bg-current animate-bar-fill"
+          style={{ width: `${score}%` }}
+        />
+      </div>
+      <span className="text-score w-14 text-right text-lg font-bold tabular-nums">
+        {score}
+        <span className="text-xs text-base-content/60">/100</span>
+      </span>
+    </div>
+  );
+};
+
+const meta = (
+  weight: number | null | undefined,
+  failureSummary: string | null | undefined,
+  subtitle: string | null | undefined,
+): ReadonlyArray<string> =>
+  [
+    weight === null || weight === undefined ? null : m.default_weight_weight_1c0ec0df({ weight }),
+    failureSummary,
+    subtitle,
+  ].filter((item) => item !== null && item !== undefined);
+
+/** The score bar of a scored category, or the status text of a category without a score. */
+const ScoreOrState = ({
+  sectionId,
+  score,
+  band,
+  state,
+}: {
+  readonly sectionId: string;
+  readonly score: number | null;
+  readonly band: ScoreBand | undefined;
+  readonly state: string | null | undefined;
+}): ReactElement | null => {
+  if (score !== null) {
+    return <ScoreBar sectionId={sectionId} score={score} band={band} />;
+  }
+  return state === null || state === undefined ? null : (
+    <span className="shrink-0 text-xs font-semibold text-base-content/60">{state}</span>
+  );
+};
+
+/** The placeholder of content that loads the first time the section opens. */
+const LazyDetails = ({
+  sectionId,
+  fallbackItems,
+}: {
+  readonly sectionId: string;
+  readonly fallbackItems: ReadonlyArray<{ readonly name: string; readonly status: string }>;
+}): ReactElement => (
+  <div id={`${sectionId}-details`}>
+    <div
+      data-category-loading=""
+      role="status"
+      aria-live="polite"
+      hidden
+      className="border-t border-base-content/[0.07] px-4 py-3 text-sm text-base-content/70"
+    >
+      {m.default_loading_5ad37485()}
+    </div>
+    <noscript>
+      <ul className="ml-9 list-disc space-y-1 border-t border-base-content/[0.07] px-4 py-3 text-sm text-base-content/80">
+        {fallbackItems.map((item) => (
+          <li key={item.name}>
+            {item.name}: {item.status}
+          </li>
+        ))}
+      </ul>
+    </noscript>
+  </div>
+);
+
+/** Asks for the content the first time a lazy section opens. */
+const useMaterialize = (
+  ref: RefObject<HTMLDetailsElement | null>,
+  lazy: boolean,
+  materializeEvent: string | null,
+  onMaterialize: MaterializeRequest | undefined,
+): void => {
+  const materialize = useEffectEvent((event: string, payload: unknown): void =>
+    onMaterialize?.(event, payload),
+  );
+  useEffect(
+    () =>
+      lazy
+        ? mountOn(
+            ref,
+            progressiveDisclosure((event, payload) => materialize(event, payload)),
+          )
+        : undefined,
+    [ref, lazy, materializeEvent],
+  );
+};
+
+/** The summary row of a category section: the icon, the label, the meta line and the score. */
+const CategorySummary = ({
+  sectionId,
+  category,
+  icon,
+  band,
+  label,
+  metaItems,
+  score,
+  state,
+}: {
+  readonly sectionId: string;
+  readonly category: Category;
+  readonly icon: string | undefined;
+  readonly band: ScoreBand | undefined;
+  readonly label: string;
+  readonly metaItems: ReadonlyArray<string>;
+  readonly score: number | null;
+  readonly state: string | null | undefined;
+}): ReactElement => (
+  <summary
+    aria-controls={`${sectionId}-details`}
+    className="group/cat flex min-h-11 cursor-pointer items-center gap-3 px-4 py-3.5 hover:bg-base-content/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+  >
+    <span
+      className={cx("size-5 shrink-0", icon ?? categoryIcon(category), iconColors[category])}
+      aria-hidden="true"
+    />
+    <div className="min-w-0 flex-1 text-left">
+      <span className="font-display text-base font-bold">{label}</span>
+      {metaItems.length > 0 && (
+        <p className="mt-0.5 text-xs text-base-content/70">{metaItems.join(" · ")}</p>
+      )}
+    </div>
+    <ScoreOrState sectionId={sectionId} score={score} band={band} state={state} />
+    <span
+      className="result-disclosure-caret ph-caret-down size-4 shrink-0 opacity-40 transition-transform duration-200 group-hover/cat:opacity-65"
+      aria-hidden="true"
+    />
+  </summary>
+);
+
+/** The content of a materialized section. */
+const Details = ({
+  sectionId,
+  children,
+}: {
+  readonly sectionId: string;
+  readonly children: ReactNode;
+}): ReactElement => (
+  <div
+    id={`${sectionId}-details`}
+    data-category-details=""
+    className="border-t border-base-content/[0.07]"
+  >
+    {children}
+  </div>
+);
+
+/**
+ * The id and the element ref of a section. The id is the `id` prop, or a generated id with the
+ * category. A section without its content asks for the content the first time it opens.
+ */
+const useCategorySection = ({
+  id,
+  category,
+  materialized,
+  materializeEvent,
+  onMaterialize,
+}: {
+  readonly id: string | undefined;
+  readonly category: Category;
+  readonly materialized: boolean;
+  readonly materializeEvent: string | null;
+  readonly onMaterialize: MaterializeRequest | undefined;
+}): { readonly ref: RefObject<HTMLDetailsElement | null>; readonly sectionId: string } => {
+  const generatedId = `cat-${category}-${useId()}`;
+  const ref = useRef<HTMLDetailsElement>(null);
+  useMaterialize(ref, !materialized && materializeEvent !== null, materializeEvent, onMaterialize);
+  return { ref, sectionId: id ?? generatedId };
+};
+
+/** A category disclosure with the score, the weight and the checkpoint rows. */
+export const CategorySection = ({
+  id,
+  label,
+  category,
+  appearance,
+  score = null,
+  weight,
+  subtitle,
+  state,
+  failureSummary,
+  open = false,
+  materialized = true,
+  materializeEvent = null,
+  materializePayload = {},
+  fallbackItems = [],
+  onMaterialize,
+  className,
+  children,
+  ...rest
+}: CategorySectionProps): ReactElement => {
+  const { ref, sectionId } = useCategorySection({
+    id,
+    category,
+    materialized,
+    materializeEvent,
+    onMaterialize,
+  });
+  return (
+    <details
+      ref={ref}
+      id={sectionId}
+      open={open}
+      data-category-disclosure=""
+      data-m={String(materialized)}
+      // React renders no attribute for null.
+      data-event={materializeEvent}
+      data-payload={JSON.stringify(materializePayload)}
+      className={cx(
+        "result-disclosure overflow-hidden rounded-[1.25rem] border border-base-content/10 bg-base-200/60",
+        className,
+      )}
+      {...rest}
+    >
+      <CategorySummary
+        sectionId={sectionId}
+        category={category}
+        icon={appearance?.icon}
+        band={appearance?.band}
+        label={label}
+        metaItems={meta(weight, failureSummary, subtitle)}
+        score={score}
+        state={state}
+      />
+      {materialized ? (
+        <Details sectionId={sectionId}>{children}</Details>
+      ) : (
+        <LazyDetails sectionId={sectionId} fallbackItems={fallbackItems} />
+      )}
+    </details>
+  );
+};

@@ -1,0 +1,179 @@
+/**
+ * The analytics parts of the shell: the consent banner of `root.html.heex`, the page element of
+ * `app.html.heex` and the public page metadata of `IsagentreadyWeb.Analytics.page/1`.
+ * The client module loads after hydration and only when analytics has a configuration.
+ */
+import type { Locale } from "@isagentready/i18n";
+import { Button } from "@isagentready/ui/core/button";
+import { useEffect, useRef, type ReactElement } from "react";
+import { createAnalyticsBridge, installAnalytics } from "../client/analytics.ts";
+import type { AnalyticsConfig } from "./context.ts";
+
+/** The copy of the banner. Phoenix writes it inline per locale, outside Gettext. */
+const copy = {
+  en: {
+    title: "Anonymous analytics",
+    body: "May we measure visits and scanner use with PostHog? We store a random session ID in this browser. No recordings, email addresses or scanned domains. You can change your choice at any time.",
+    privacy: "Privacy statement",
+    allow: "Allow analytics",
+    decline: "Decline analytics",
+    settings: "Analytics settings",
+  },
+  nl: {
+    title: "Anonieme statistieken",
+    body: "Mogen we bezoeken en gebruik van de scanner meten met PostHog? We bewaren een willekeurig sessienummer in deze browser. Geen opnames, e-mailadressen of gescande domeinen. Je kunt je keuze altijd aanpassen.",
+    privacy: "Privacyverklaring",
+    allow: "Toestaan",
+    decline: "Weigeren",
+    settings: "Analyticsinstellingen",
+  },
+} as const satisfies Record<Locale, Record<string, string>>;
+
+const publicPaths = new Set([
+  "/",
+  "/about",
+  "/contact",
+  "/privacy",
+  "/blog",
+  "/rankings",
+  "/compare",
+  "/developers",
+  "/tools",
+  "/tools/robots-txt-tester",
+  "/tools/llms-txt-generator",
+  "/tools/structured-data-validator",
+  "/research/state-of-agent-ready-web",
+]);
+
+const collapsed = ["/scan", "/compare", "/rankings", "/research/state-of-agent-ready-web"];
+
+type AnalyticsPageData = {
+  readonly path: string;
+  readonly locale: string;
+  readonly blog_slug?: string;
+};
+
+/** A blog post is public with its slug. */
+const blogPage = (
+  locale: Locale,
+  path: string,
+  blogSlug: string | undefined,
+): AnalyticsPageData | null =>
+  path.startsWith("/blog/") && blogSlug !== undefined
+    ? { path: `/${locale}/blog/${blogSlug}`, locale, blog_slug: blogSlug }
+    : null;
+
+/**
+ * `Analytics.page/1`: the public metadata of a page. Private areas give null, and a scan,
+ * compare, rankings or research path collapses to its section, so no domain leaves the browser.
+ */
+export const analyticsPage = (
+  locale: Locale,
+  path: string,
+  blogSlug: string | undefined,
+): AnalyticsPageData | null => {
+  const section = publicPaths.has(path)
+    ? path
+    : collapsed.find((prefix) => path.startsWith(`${prefix}/`));
+  if (section !== undefined) {
+    return { path: `/${locale}${section}`, locale };
+  }
+  return blogPage(locale, path, blogSlug);
+};
+
+type Bridge = ReturnType<typeof createAnalyticsBridge>;
+
+let bridge: Bridge | null = null;
+
+/** The bridge of the analytics client. The first call installs the consent controls. */
+const analyticsBridge = (config: AnalyticsConfig): Bridge => {
+  bridge ??= createAnalyticsBridge(Promise.resolve(installAnalytics(config, window, document)));
+  return bridge;
+};
+
+/** The hidden page element. After each navigation it reports the page view to the client. */
+export const AnalyticsPageElement = ({
+  config,
+  page,
+  scanId,
+  scanStatus,
+}: {
+  readonly config: AnalyticsConfig | null;
+  readonly page: AnalyticsPageData | null;
+  readonly scanId?: string | undefined;
+  readonly scanStatus?: string | undefined;
+}): ReactElement => {
+  const ref = useRef<HTMLDivElement>(null);
+  const encoded = JSON.stringify(page);
+  useEffect(() => {
+    const element = ref.current;
+    if (config === null || element === null) {
+      return;
+    }
+    analyticsBridge(config)(
+      "view",
+      {
+        analyticsPage: element.dataset["analyticsPage"],
+        analyticsScanId: element.dataset["analyticsScanId"],
+        analyticsScanStatus: element.dataset["analyticsScanStatus"],
+      },
+      location.pathname,
+    );
+  }, [config, encoded, scanId, scanStatus]);
+  return (
+    <div
+      id="analytics-page"
+      ref={ref}
+      hidden
+      data-analytics-page={encoded}
+      data-analytics-scan-id={scanId}
+      data-analytics-scan-status={scanStatus}
+    />
+  );
+};
+
+/** The consent banner and the settings button. The client shows them when consent is open. */
+export const AnalyticsConsent = ({ locale }: { readonly locale: Locale }): ReactElement => {
+  const text = copy[locale];
+  return (
+    <>
+      <section
+        id="analytics-consent"
+        data-analytics-consent=""
+        hidden
+        aria-labelledby="analytics-consent-title"
+        className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-xl card bg-base-100 border border-base-300 shadow-xl"
+      >
+        <div className="card-body gap-3">
+          <h2 id="analytics-consent-title" className="card-title text-lg">
+            {text.title}
+          </h2>
+          <p className="text-sm">{text.body}</p>
+          <a href={`/${locale}/privacy`} className="link text-sm">
+            {text.privacy}
+          </a>
+          <div className="card-actions">
+            <Button type="button" data-analytics-allow="" variant="outline" size="sm">
+              {text.allow}
+            </Button>
+            <Button type="button" data-analytics-decline="" variant="outline" size="sm">
+              {text.decline}
+            </Button>
+          </div>
+        </div>
+      </section>
+      <Button
+        type="button"
+        data-analytics-settings=""
+        hidden
+        aria-controls="analytics-consent"
+        aria-expanded="false"
+        variant="outline"
+        size="xs"
+        className="fixed bottom-2 right-2 z-40 bg-base-100"
+      >
+        {text.settings}
+      </Button>
+    </>
+  );
+};

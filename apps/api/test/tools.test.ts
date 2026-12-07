@@ -1,0 +1,447 @@
+import { describe, expect, it } from "@effect/vitest";
+import { ToolRateLimited } from "@isagentready/tools/errors";
+import { spendToolQuota } from "@isagentready/tools/quota";
+import type { ToolRunOutcome, ToolRunRequest } from "@isagentready/tools/wire";
+import * as Arr from "effect/Array";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Str from "effect/String";
+import { consume, refund, ScanQuota } from "../src/scans/quota.ts";
+import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
+import { ToolRunLeases } from "../src/tools/lease.ts";
+import {
+  ToolRunDeadlineExceeded,
+  ToolRunnerCrashed,
+  ToolRunnerUnavailable,
+  type ToolRunnerError,
+} from "../src/tools/errors.ts";
+import {
+  bucketLimit,
+  refundToolUnits,
+  ToolQuotaLimits,
+  toolQuotaOnCounters,
+} from "../src/tools/quota.ts";
+import {
+  llmsDraft,
+  robotsFetch,
+  robotsPaste,
+  structuredDataFetch,
+  structuredDataPaste,
+  ToolRunnerGateway,
+} from "../src/tools/run.ts";
+import {
+  makeMemoryToolRunLeases,
+  makeRecorder,
+  memoryQuota,
+  memoryStore,
+  memoryToolRunLeases,
+  nextTurn,
+  unitsTaken,
+} from "./support/harness.ts";
+
+const caller = { sessionId: "s1", clientIp: "198.51.100.9" };
+const stats = { run_ms: 5, rss_bytes: 1, heap_used_bytes: 1 };
+
+const robotsResult = {
+  target: {
+    url: "https://example.com/",
+    origin: "https://example.com",
+    host: "example.com",
+    domain: "example.com",
+    path: null,
+  },
+  found: true,
+  path: "/",
+  verdicts: [],
+};
+
+/** A gateway that records each request and answers with `answer`. */
+const gateway = (
+  calls: Ref.Ref<ReadonlyArray<ToolRunRequest>>,
+  answer: Effect.Effect<ToolRunOutcome, ToolRunnerError>,
+) =>
+  Layer.succeed(ToolRunnerGateway, {
+    run: (request) =>
+      Effect.andThen(
+        Ref.update(calls, (all) => [...all, request]),
+        answer,
+      ),
+  });
+
+const setup = Effect.gen(function* () {
+  const recorder = yield* makeRecorder;
+  const quota = yield* memoryQuota(recorder);
+  const calls = yield* Ref.make<ReadonlyArray<ToolRunRequest>>([]);
+  const services = Layer.mergeAll(
+    Layer.succeed(ScanQuota, quota),
+    SecureRandom.layerWebCrypto,
+    Layer.succeed(ApiRateLimit, { allow: () => Effect.succeed(true) }),
+    memoryToolRunLeases,
+  );
+  return { recorder, calls, services };
+});
+
+describe("toolQuotaOnCounters", () => {
+  it.effect("spends the session bucket, then the IP bucket, each hour", () =>
+    Effect.gen(function* () {
+      const { recorder, services } = yield* setup;
+      const spend = (requestId: string) =>
+        spendToolQuota("fetch", caller).pipe(
+          Effect.provide(toolQuotaOnCounters(requestId).pipe(Layer.provide(services))),
+        );
+      for (let index = 0; index < 30; index += 1) {
+        yield* spend(`r${index}`);
+      }
+      expect(yield* Effect.flip(spend("r30"))).toEqual(
+        new ToolRateLimited({ retryAfterSeconds: 3_600 }),
+      );
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(30);
+      expect(unitsTaken(recorder, "tools:198.51.100.9")).toBe(30);
+    }),
+  );
+
+  it.effect("keeps the session unit when the IP bucket refuses, as Hammer did", () =>
+    Effect.gen(function* () {
+      const { recorder, services } = yield* setup;
+      const other = (sessionId: string, requestId: string) =>
+        spendToolQuota("paste", { sessionId, clientIp: caller.clientIp }).pipe(
+          Effect.provide(toolQuotaOnCounters(requestId).pipe(Layer.provide(services))),
+        );
+      for (let index = 0; index < 600; index += 1) {
+        yield* other(`session-${index % 10}`, `r${index}`);
+      }
+      yield* Effect.flip(other("late", "r600"));
+      expect(unitsTaken(recorder, "tool_pastes_session:late")).toBe(1);
+      expect(unitsTaken(recorder, "tool_pastes:198.51.100.9")).toBe(600);
+    }),
+  );
+
+  it.effect("gives the units of a request back on a refund", () =>
+    Effect.gen(function* () {
+      const { recorder, services } = yield* setup;
+      yield* spendToolQuota("fetch", caller).pipe(
+        Effect.provide(toolQuotaOnCounters("a").pipe(Layer.provide(services))),
+      );
+      yield* refundToolUnits("fetch", caller, "a").pipe(Effect.provide(services));
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(0);
+      expect(unitsTaken(recorder, "tools:198.51.100.9")).toBe(0);
+    }),
+  );
+
+  it.effect("two requests at the same moment never both take the last unit", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup;
+      const spend = (requestId: string) =>
+        spendToolQuota("fetch", { sessionId: null, clientIp: "203.0.113.1" }).pipe(
+          Effect.provide(toolQuotaOnCounters(requestId).pipe(Layer.provide(services))),
+          Effect.result,
+        );
+      for (let index = 0; index < 119; index += 1) {
+        yield* spend(`warm-${index}`);
+      }
+      const results = yield* Effect.all([spend("x"), spend("y")], { concurrency: "unbounded" });
+      expect(Arr.filter(results, (result) => result._tag === "Success")).toHaveLength(1);
+    }),
+  );
+
+  it.effect("the concurrency test fails for counters without a lock", () =>
+    Effect.gen(function* () {
+      const entries = new Map<string, Map<string, unknown>>();
+      const store = (key: string) => {
+        const map = entries.get(key) ?? new Map<string, unknown>();
+        entries.set(key, map);
+        return memoryStore(map);
+      };
+      const unlocked = ScanQuota.of({
+        consume: (bucket, request) =>
+          consume(store(bucket.key), { ...request, limit: bucket.limit, now: 0 }),
+        refund: (key, requestId) => refund(store(key), requestId),
+      });
+      const spend = (requestId: string) =>
+        spendToolQuota("fetch", { sessionId: null, clientIp: "203.0.113.2" }).pipe(
+          Effect.provide(toolQuotaOnCounters(requestId)),
+          Effect.provideService(ScanQuota, unlocked),
+          Effect.result,
+        );
+      for (let index = 0; index < 119; index += 1) {
+        yield* spend(`warm-${index}`);
+      }
+      const results = yield* Effect.all([spend("x"), spend("y")], { concurrency: "unbounded" });
+      // Without the lock of the Durable Object, both read 119 and both pass.
+      expect(Arr.filter(results, (result) => result._tag === "Success")).toHaveLength(2);
+    }),
+  );
+});
+
+describe("ToolQuotaLimits", () => {
+  it("gives each bucket key the limit of its action and kind", () => {
+    const limits = { fetch: { perSession: 1, perIp: 2 }, paste: { perSession: 3, perIp: 4 } };
+    const bucket = (key: string) => ({ key, limit: 99, windowMillis: 3_600_000 });
+    expect(bucketLimit(bucket("tools:1.2.3.4"), limits)).toBe(2);
+    expect(bucketLimit(bucket("tools_session:s"), limits)).toBe(1);
+    expect(bucketLimit(bucket("tool_pastes:1.2.3.4"), limits)).toBe(4);
+    expect(bucketLimit(bucket("tool_pastes_session:s"), limits)).toBe(3);
+    expect(bucketLimit(bucket("other:x"), limits)).toBe(99);
+  });
+
+  it.effect("lowers a limit when the Worker sets it", () =>
+    Effect.gen(function* () {
+      const { services } = yield* setup;
+      const spend = (requestId: string) =>
+        spendToolQuota("fetch", { sessionId: null, clientIp: "203.0.113.3" }).pipe(
+          Effect.provide(toolQuotaOnCounters(requestId).pipe(Layer.provide(services))),
+          Effect.provideService(ToolQuotaLimits, {
+            fetch: { perSession: 30, perIp: 2 },
+            paste: { perSession: 120, perIp: 600 },
+          }),
+          Effect.result,
+        );
+      const results = [yield* spend("a"), yield* spend("b"), yield* spend("c")];
+      expect(Arr.map(results, (result) => result._tag)).toEqual(["Success", "Success", "Failure"]);
+    }),
+  );
+});
+
+describe("fetch runs", () => {
+  it.effect("refuses an invalid target before the quota and the runner", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const reply = yield* robotsFetch(caller, { url: "localhost", path: null }).pipe(
+        Effect.provide(Layer.merge(services, gateway(calls, Effect.die("not called")))),
+      );
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "InvalidTarget" } });
+      expect(yield* Ref.get(calls)).toEqual([]);
+      expect(unitsTaken(recorder, "tools:198.51.100.9")).toBe(0);
+    }),
+  );
+
+  it.effect("spends one unit and sends the run to the container", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const reply = yield* robotsFetch(caller, { url: "example.com", path: "/a" }).pipe(
+        Effect.provide(
+          Layer.merge(
+            services,
+            gateway(calls, Effect.succeed({ _tag: "Robots", result: robotsResult, stats })),
+          ),
+        ),
+      );
+      expect(reply).toEqual({ _tag: "Completed", result: robotsResult });
+      expect(yield* Ref.get(calls)).toEqual([
+        { _tag: "RobotsFetch", caller, url: "example.com", path: "/a" },
+      ]);
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(1);
+    }),
+  );
+
+  it.effect("gives the unit back when no runner is ready, and says the tools are busy", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const reply = yield* llmsDraft(caller, { url: "example.com", pagesLabel: "Pages" }).pipe(
+        Effect.provide(
+          Layer.merge(
+            services,
+            gateway(calls, Effect.fail(new ToolRunnerUnavailable({ reason: "provisioning" }))),
+          ),
+        ),
+      );
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(0);
+      expect(unitsTaken(recorder, "tools:198.51.100.9")).toBe(0);
+    }),
+  );
+
+  it.effect("keeps the unit after the deadline: the site may have seen requests", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const reply = yield* structuredDataFetch(caller, { url: "example.com" }).pipe(
+        Effect.provide(
+          Layer.merge(
+            services,
+            gateway(calls, Effect.fail(new ToolRunDeadlineExceeded({ deadlineMs: 40_000 }))),
+          ),
+        ),
+      );
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "ToolTimeout" } });
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(1);
+    }),
+  );
+
+  it.effect("passes a failure of the site through", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const reply = yield* structuredDataFetch(caller, { url: "example.com" }).pipe(
+        Effect.provide(
+          Layer.merge(
+            services,
+            gateway(calls, Effect.succeed({ _tag: "Failed", failure: { _tag: "NotHtml" }, stats })),
+          ),
+        ),
+      );
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "NotHtml" } });
+    }),
+  );
+
+  it.effect("does not start a run over the quota", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const layer = Layer.merge(
+        services,
+        gateway(calls, Effect.succeed({ _tag: "Robots", result: robotsResult, stats })),
+      );
+      for (let index = 0; index < 30; index += 1) {
+        yield* robotsFetch(caller, { url: "example.com", path: null }).pipe(Effect.provide(layer));
+      }
+      const reply = yield* robotsFetch(caller, { url: "example.com", path: null }).pipe(
+        Effect.provide(layer),
+      );
+      expect(reply).toEqual({
+        _tag: "Failed",
+        failure: { _tag: "ToolRateLimited", retryAfterSeconds: 3_600 },
+      });
+      expect(yield* Ref.get(calls)).toHaveLength(30);
+    }),
+  );
+});
+
+describe("paste runs", () => {
+  it.effect("evaluate in the Worker and spend one paste unit", () =>
+    Effect.gen(function* () {
+      const { recorder, services } = yield* setup;
+      const reply = yield* robotsPaste(caller, {
+        body: "User-agent: GPTBot\nDisallow: /",
+        path: "/x",
+      }).pipe(Effect.provide(services));
+      expect(reply._tag).toBe("Completed");
+      expect(unitsTaken(recorder, "tool_pastes_session:s1")).toBe(1);
+      expect(unitsTaken(recorder, "tools_session:s1")).toBe(0);
+    }),
+  );
+
+  it.effect("refuse empty and oversized input before the quota", () =>
+    Effect.gen(function* () {
+      const { recorder, services } = yield* setup;
+      expect(
+        yield* structuredDataPaste(caller, { body: "  \n" }).pipe(Effect.provide(services)),
+      ).toEqual({ _tag: "Failed", failure: { _tag: "EmptyInput" } });
+      expect(
+        yield* robotsPaste(caller, { body: Str.repeat("a", 64 * 1024 + 1), path: null }).pipe(
+          Effect.provide(services),
+        ),
+      ).toEqual({ _tag: "Failed", failure: { _tag: "InputTooLarge", maxBytes: 65_536 } });
+      expect(unitsTaken(recorder, "tool_pastes:198.51.100.9")).toBe(0);
+    }),
+  );
+});
+
+describe("review findings", () => {
+  /** A burst limit that refuses each call. */
+  const closedBurst = Layer.succeed(ApiRateLimit, { allow: () => Effect.succeed(false) });
+  const openBurst = Layer.succeed(ApiRateLimit, { allow: () => Effect.succeed(true) });
+
+  it.effect("B3: a paste and an invalid target do not depend on the burst limit", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const layer = Layer.mergeAll(
+        services,
+        closedBurst,
+        memoryToolRunLeases,
+        gateway(calls, Effect.die("not called")),
+      );
+      const pasted = yield* robotsPaste(caller, {
+        body: "User-agent: *\nAllow: /",
+        path: null,
+      }).pipe(Effect.provide(layer));
+      expect(pasted._tag).toBe("Completed");
+      const invalid = yield* robotsFetch(caller, { url: "localhost", path: null }).pipe(
+        Effect.provide(layer),
+      );
+      expect(invalid).toEqual({ _tag: "Failed", failure: { _tag: "InvalidTarget" } });
+    }),
+  );
+
+  it.effect("B3: a fetch over the burst limit spends no unit and starts no run", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const reply = yield* structuredDataFetch(caller, { url: "example.com" }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            closedBurst,
+            memoryToolRunLeases,
+            gateway(calls, Effect.die("not called")),
+          ),
+        ),
+      );
+      expect(reply).toEqual({
+        _tag: "Failed",
+        failure: { _tag: "ToolRateLimited", retryAfterSeconds: 60 },
+      });
+      expect(yield* Ref.get(calls)).toEqual([]);
+      expect(unitsTaken(recorder, "tools:198.51.100.9")).toBe(0);
+    }),
+  );
+
+  it.effect("B4: a crash of the runner reads as a failed request, not as the site", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const reply = yield* llmsDraft(caller, { url: "example.com", pagesLabel: "Pages" }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            services,
+            openBurst,
+            memoryToolRunLeases,
+            gateway(calls, Effect.fail(new ToolRunnerCrashed({ reason: "exit" }))),
+          ),
+        ),
+      );
+      expect(reply).toEqual({ _tag: "Failed", failure: { _tag: "RunFailed" } });
+    }),
+  );
+
+  it.effect("S2: one address runs one fetch at a time; the others wait for no instance", () =>
+    Effect.gen(function* () {
+      const { recorder, calls, services } = yield* setup;
+      const release = yield* Deferred.make<void>();
+      // One lease store for all runs of the test, as one Durable Object per address.
+      const leases = Layer.succeed(ToolRunLeases, yield* makeMemoryToolRunLeases);
+      const layer = Layer.mergeAll(
+        services,
+        openBurst,
+        leases,
+        gateway(
+          calls,
+          Effect.as(Deferred.await(release), {
+            _tag: "Robots" as const,
+            result: robotsResult,
+            stats,
+          }),
+        ),
+      );
+      const run = (clientIp: string) =>
+        robotsFetch({ sessionId: null, clientIp }, { url: "example.com", path: null }).pipe(
+          Effect.provide(layer),
+        );
+      const first = yield* Effect.forkChild(run("203.0.113.40"));
+      // Wait until the first run reaches the runner: it holds the lease from then on.
+      while ((yield* Ref.get(calls)).length === 0) {
+        yield* nextTurn;
+      }
+      const second = yield* run("203.0.113.40");
+      expect(second).toEqual({ _tag: "Failed", failure: { _tag: "ToolsBusy" } });
+      // The refused run spent no unit: only the first run counts.
+      expect(unitsTaken(recorder, "tools:203.0.113.40")).toBe(1);
+      const other = yield* Effect.forkChild(run("203.0.113.41"));
+      yield* Deferred.succeed(release, undefined);
+      expect((yield* Fiber.join(first))._tag).toBe("Completed");
+      expect((yield* Fiber.join(other))._tag).toBe("Completed");
+      // The lease ends with the run.
+      expect((yield* run("203.0.113.40"))._tag).toBe("Completed");
+      expect(yield* Ref.get(calls)).toHaveLength(3);
+    }),
+  );
+});

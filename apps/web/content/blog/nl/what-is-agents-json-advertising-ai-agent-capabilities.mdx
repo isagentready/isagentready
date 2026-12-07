@@ -1,0 +1,546 @@
+---
+slug: "what-is-agents-json-advertising-ai-agent-capabilities"
+title: "Wat is agents.json? Mogelijkheden voor AI-agents op je website adverteren"
+description: "agents.json is een machine-leesbaar bestand dat AI-agents vertelt wat je website kan, als robots.txt voor acties. We behandelen de Wildcard-spec."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-27"
+readingTime: 10
+order: 13
+---
+
+<ProseText><InlineCode>robots.txt</InlineCode> vertelt crawlers al dertig jaar waar ze <em>niet</em> mogen komen. AI-agents browsen, redeneren en handelen zelfstandig. Ze hebben een bestand nodig dat aangeeft wat ze <em>wel</em> kunnen doen, en <InlineCode>agents.json</InlineCode> is een poging daartoe.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe je website scoort op agent-vindbaarheid, inclusief <InlineCode>agents.json</InlineCode>? <TextLink href="https://isagentready.com">Doe een gratis scan</TextLink> op IsAgentReady voor concrete aanbevelingen op <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-agents-json">Wat is agents.json?</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is een machineleesbaar JSON-bestand dat beschrijft wat AI-agents op of met je website kunnen doen. In plaats van beperkingen op te sommen zoals <InlineCode>robots.txt</InlineCode>, zet <InlineCode>agents.json</InlineCode> <strong>mogelijkheden</strong> op een rij: welke endpoints je site heeft, welke workflows een agent kan draaien, hoe authenticatie werkt en welke tools beschikbaar zijn.</ProseText>
+
+<ProseText>Geen enkele standaardorganisatie heeft het concept in handen. Meerdere losse projecten kwamen op hetzelfde idee uit, met een vindbaar JSON-bestand op <InlineCode>/.well-known/agents.json</InlineCode> zodat agents bij binnenkomst zien wat een domein ondersteunt. De bekendste variant is de <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">agents.json-specificatie van Wildcard AI</TextLink>, een open-source project (v0.1.0) dat OpenAPI uitbreidt met metadata voor agents.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-megaphone-bold" iconColor="teal" title="ADVERTEREN">
+
+    <ProseText>Vertel agents welke diensten, endpoints en workflows je site aanbiedt.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="gold" title="ONTDEKKEN">
+
+    <ProseText>Eén bestand op een well-known pad laat een agent je mogelijkheden vinden.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-plugs-connected-bold" iconColor="coral" title="VERBINDEN">
+
+    <ProseText>Leg authenticatiemethoden en flows vast zodat agents weten hoe ze moeten handelen.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="why-agents-json-matters">Waarom agents.json ertoe doet</ProseHeading>
+
+<ProseText>Het web is gebouwd voor mensen die op links klikken, en API's voor ontwikkelaars die code schrijven. Een AI-agent is autonome software die zelf moet <strong>ontdekken</strong> wat een website kan doen, moet <strong>begrijpen</strong> hoe die werkt en meerstaps-workflows moet <strong>uitvoeren</strong> zonder dat er een mens aan te pas komt.</ProseText>
+
+<ProseText>Nu moet een agent die je website bezoekt de HTML lezen en API-endpoints raden, en dat gaat snel mis. Met een <InlineCode>agents.json</InlineCode>-bestand verdwijnt dat giswerk, omdat <strong>je vooraf aangeeft wat agents kunnen doen</strong>.</ProseText>
+
+<ProseText>Een agent <InlineCode>agents.json</InlineCode> geven is als een gast een menukaart aanreiken in plaats van hem zelf de keuken in te sturen.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">Zonder agents.json</Eyebrow>
+
+        <Eyebrow as="th">Met agents.json</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Ontdekking</td>
+
+        <td>Agent scrapt HTML en raadt endpoints</td>
+
+        <td>Gestructureerde lijst van alle beschikbare mogelijkheden</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Authenticatie</td>
+
+        <td>Agent probeert gangbare auth-patronen</td>
+
+        <td>Expliciete auth-methoden met schema-details</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Workflows</td>
+
+        <td>Agent moet meerstapsprocessen zelf afleiden</td>
+
+        <td>Vooraf vastgelegde flows met gekoppelde acties</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Foutafhandeling</td>
+
+        <td>Trial en error</td>
+
+        <td>Gedocumenteerde responses en beperkingen</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Betrouwbaarheid</td>
+
+        <td>Breekt wanneer de UI verandert</td>
+
+        <td>Stabiel contract los van de UI</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="the-wildcard-specification">De Wildcard agents.json-specificatie</ProseHeading>
+
+<ProseText>De meest uitgewerkte <InlineCode>agents.json</InlineCode>-specificatie komt van <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard AI</TextLink>, een Y Combinator-startup die API's bruikbaar wil maken voor AI-agents. Hun spec (v0.1.0, Apache 2.0) bouwt voort op OpenAPI met drie toevoegingen, die hieronder volgen.</ProseText>
+
+<ProseHeading level="h3" id="flows-and-links">Flows en links</ProseHeading>
+
+<ProseText>De Wildcard-spec draait om <strong>flows</strong> (ook wel "chains") en <strong>links</strong>. Een flow is een reeks API-aanroepen die samen één taak afronden, en links koppelen de uitvoer van stap 1 aan de invoer van stap 2.</ProseText>
+
+<CodeBlock language="json" title="agents.json: basisstructuur" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.example.com\",\n  \"info\": {\n    \"title\": \"Example API for Agents\",\n    \"description\": \"Manage orders and customers\"\n  },\n  \"chains\": {\n    \"create_order\": {\n      \"description\": \"Create a new order for an existing customer\",\n      \"agent_instructions\": \"Look up the customer first, then create the order\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/customers/search\",\n          \"method\": \"GET\",\n          \"parameters\": {\n            \"query\": \"$user_input.customer_name\"\n          }\n        },\n        {\n          \"endpoint\": \"/orders\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"customer_id\": \"$prev.results[0].id\",\n            \"items\": \"$user_input.items\"\n          }\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseText>De chain <InlineCode>create\_order</InlineCode> hierboven legt een tweestaps-workflow vast om eerst de klant op te zoeken en daarna met dat klant-ID een bestelling aan te maken. Waar <InlineCode>agent\_instructions</InlineCode> het LLM in gewone taal de bedoeling uitlegt, bepalen de stappen de exacte API-aanroepen.</ProseText>
+
+<ProseHeading level="h3" id="authentication">Authenticatie</ProseHeading>
+
+<ProseText>De spec ondersteunt drie auth-schema's, met een vierde op de planning:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API Key.</strong> Meegegeven in een header, queryparameter of cookie.</li>
+
+  <li><strong>Bearer Token.</strong> Standaard OAuth 2.0 bearer tokens.</li>
+
+  <li><strong>Basic Auth.</strong> Een combinatie van gebruikersnaam en wachtwoord.</li>
+
+  <li><strong>OAuth.</strong> Volledige OAuth-flows (gepland voor v0.2).</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="design-principles">Ontwerpprincipes</ProseHeading>
+
+<ProseText>De Wildcard-spec volgt vier principes:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Bouw voort op OpenAPI.</strong> Breid bestaande API-documentatie uit in plaats van die te vervangen.</li>
+
+  <li><strong>Optimaliseer voor LLM's.</strong> Structureer het schema eerder voor machines dan voor menselijke lezers.</li>
+
+  <li><strong>Blijf stateless.</strong> Agents regelen hun eigen orchestratie. De spec bepaalt <em>wat</em> er moet gebeuren en laat <em>hoe</em> de sessies beheerd worden aan de agent over.</li>
+
+  <li><strong>Laat bestaande API's met rust.</strong> Het toevoegen van <InlineCode>agents.json</InlineCode> moet werken zonder je bestaande endpoints aan te passen.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>Dat stateless model verschilt van <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP (Model Context Protocol)</TextLink>, dat draait op vaste verbindingen tussen clients en servers. Bij <InlineCode>agents.json</InlineCode> regelt de agent zelf de context via zijn eigen architectuur en RAG-opzet.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="agents-json-vs-other-formats">Hoe agents.json zich verhoudt tot andere ontdekkingsformaten</ProseHeading>
+
+<ProseText>Er bestaan inmiddels meerdere JSON-bestanden voor agent-ontdekking. Ze lijken op het eerste gezicht op elkaar, maar elk lost een ander probleem op:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Bestand</Eyebrow>
+
+        <Eyebrow as="th">Ondersteund door</Eyebrow>
+
+        <Eyebrow as="th">Doel</Eyebrow>
+
+        <Eyebrow as="th">Ontdekkingspad</Eyebrow>
+
+        <Eyebrow as="th">Volwassenheid</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">agents.json</td>
+
+        <td>Wildcard AI (YC)</td>
+
+        <td>Agent-naar-API interactiecontracten</td>
+
+        <td><InlineCode>/.well-known/agents.json</InlineCode></td>
+
+        <td>Vroeg (v0.1.0)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">agent.json</td>
+
+        <td>Google (A2A)</td>
+
+        <td>Agent-naar-agent communicatie</td>
+
+        <td><InlineCode>/.well-known/agent.json</InlineCode></td>
+
+        <td>Actief (v0.2.5)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">mcp.json</td>
+
+        <td>Anthropic (MCP)</td>
+
+        <td>Tool- en contextserver-ontdekking</td>
+
+        <td>GitHub registry of lokale config</td>
+
+        <td>Groeiend ecosysteem</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ai-card.json</td>
+
+        <td>AI Card-initiatief</td>
+
+        <td>Uniforme AI-servicemetadata</td>
+
+        <td><InlineCode>/.well-known/ai-card.json</InlineCode></td>
+
+        <td>Voorstelstadium</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h3" id="vs-a2a-agent-json">agents.json vs A2A's agent.json</ProseHeading>
+
+<ProseText>Google's <TextLink href="/nl/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Agent-to-Agent (A2A) protocol</TextLink> plaatst een "Agent Card" op <InlineCode>/.well-known/agent.json</InlineCode> zodat agents met elkaar kunnen praten. Dat bestand beschrijft <strong>wat een agent is</strong> (identiteit, vaardigheden en ondersteunde modi), terwijl agents.json beschrijft <strong>wat jouw API voor een agent kan doen</strong> (endpoints, workflows en auth).</ProseText>
+
+<ProseHeading level="h3" id="vs-mcp">agents.json vs MCP</ProseHeading>
+
+<ProseText>Anthropic's <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">Model Context Protocol (MCP)</TextLink> legt een stateful verbinding tussen een AI-model en externe tools, waarvoor een draaiende MCP-server nodig is. Omdat agents.json een statisch bestand is, heb je helemaal geen server nodig. Zoals <TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs opmerkt</TextLink>, mist MCP "een vindbaarheidslaag" en werkt het waarschijnlijk het best naast een ontdekkingsbestand als agents.json.</ProseText>
+
+<ProseHeading level="h3" id="vs-openapi">agents.json vs OpenAPI</ProseHeading>
+
+<ProseText>OpenAPI documenteert API's voor ontwikkelaars, en agents.json bouwt daarop voort met <strong>flows</strong> voor meerstaps-workflows, <strong>agent-instructies</strong> in gewone taal voor LLM's en <strong>geoptimaliseerde schema's</strong> voor machines. Je behoudt je bestaande OpenAPI-spec en legt <InlineCode>agents.json</InlineCode> er als laag bovenop.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="VOOR AI-AGENTS">
+
+    <ProseText><strong>agents.json</strong> beschrijft wat je API kan doen, met flows en instructies in gewone taal voor LLM's.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="VOOR ONTWIKKELAARS">
+
+    <ProseText><strong>OpenAPI</strong> documenteert hoe je API werkt voor ontwikkelaars, met typedefinities, voorbeelden en referentiedocs.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="related-initiatives">Gerelateerde initiatieven om in de gaten te houden</ProseHeading>
+
+<ProseText>Wildcard is niet de enige partij die werkt aan machineleesbare agent-bestanden. Andere voorstellen pakken aangrenzende delen van het probleem aan:</ProseText>
+
+<ProseHeading level="h3" id="agent-permissions-json">agent-permissions.json</ProseHeading>
+
+<ProseText>De <TextLink href="https://github.com/las-wg/agent-permissions.json" target="_blank">Lightweight Agent Standards Working Group (LAS-WG)</TextLink> werkt aan <InlineCode>agent-permissions.json</InlineCode>, een <TextLink href="https://arxiv.org/html/2601.02371" target="_blank">voorstel gepubliceerd op arXiv</TextLink> voor een "robots.txt-achtig toestemmingsmanifest voor webagents". Waar agents.json mogelijkheden opsomt, legt dit manifest <strong>toestemmingen</strong> vast voor wat agents op een pagina mogen doen, tot op individuele HTML-elementen.</ProseText>
+
+<ProseText>Het voorstel maakt onderscheid tussen regels op resourceniveau, die machines kunnen afdwingen (zoals "klik niet op deze knop"), en richtlijnen op actieniveau, die gedragsinstructies zijn (zoals "gebruik <em>\_bot</em> aan het einde van gebruikersnamen bij registratie"). Agents kunnen het bestand vinden via een <InlineCode>&lt;link rel="agent-permissions"&gt;</InlineCode>-tag of op <InlineCode>/.well-known/agent-permissions.json</InlineCode>.</ProseText>
+
+<ProseHeading level="h3" id="json-agents-pam">JSON Agents (Portable Agent Manifest)</ProseHeading>
+
+<ProseText>Het <TextLink href="https://jsonagents.org/" target="_blank">JSON Agents-project</TextLink> definieert een Portable Agent Manifest (PAM), een framework-onafhankelijk formaat om AI-agents zelf te beschrijven, inclusief hun mogelijkheden, tools, runtimes en governance-beleid. Waar agents.json beschrijft wat je API aan agents biedt, maakt PAM agent-<em>definities</em> overdraagbaar tussen frameworks als LangChain, AutoGen en MCP.</ProseText>
+
+<ProseHeading level="h3" id="ai-card">AI Card (uniforme AI-servicemetadata)</ProseHeading>
+
+<ProseText>Het <TextLink href="https://github.com/Agent-Card/ai-card" target="_blank">AI Card-initiatief</TextLink> wil de groeiende reeks ontdekkingsbestanden samenbrengen in één standaard op <InlineCode>/.well-known/ai-card.json</InlineCode>, met metadata voor alle protocollen die een server ondersteunt (MCP, A2A en eigen API's) op één plek. Het is nog een voorstel. Wordt het aangenomen, dan vervangt één ingangspunt meerdere losse bestanden.</ProseText>
+
+<ProseHeading level="h2" id="how-to-implement">Hoe je agents.json implementeert</ProseHeading>
+
+<ProseText>agents.json opzetten met de Wildcard-spec kost vijf stappen:</ProseText>
+
+<ProseHeading level="h3" id="step-1-inventory">Stap 1: Inventariseer je API-mogelijkheden</ProseHeading>
+
+<ProseText>Zet de endpoints op een rij die AI-agents mogen aanroepen, zoals producten zoeken, bestellingen plaatsen, accountstatus checken en afspraken boeken. Focus op taken die een agent namens een gebruiker uitvoert.</ProseText>
+
+<ProseHeading level="h3" id="step-2-define-flows">Stap 2: Definieer agent-flows</ProseHeading>
+
+<ProseText>Bepaal voor elke gebruikerstaak de volgorde van API-aanroepen en groepeer verwante endpoints in benoemde chains met heldere beschrijvingen en instructies die een LLM kan volgen:</ProseText>
+
+<CodeBlock language="json" title="agents.json: e-commerce voorbeeld" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.mystore.com/v1\",\n  \"info\": {\n    \"title\": \"MyStore API\",\n    \"description\": \"E-commerce API for product search, cart management, and checkout\"\n  },\n  \"auth\": {\n    \"type\": \"bearer\",\n    \"description\": \"OAuth 2.0 access token required for cart and checkout operations\"\n  },\n  \"chains\": {\n    \"search_products\": {\n      \"description\": \"Search the product catalog by keyword, category, or price range\",\n      \"agent_instructions\": \"Use this to help users find products. Supports filtering by category and price.\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/products/search\",\n          \"method\": \"GET\",\n          \"parameters\": {\n            \"q\": \"$user_input.query\",\n            \"category\": \"$user_input.category\",\n            \"min_price\": \"$user_input.min_price\",\n            \"max_price\": \"$user_input.max_price\"\n          }\n        }\n      ]\n    },\n    \"add_to_cart_and_checkout\": {\n      \"description\": \"Add a product to the cart and proceed to checkout\",\n      \"agent_instructions\": \"First add the item to the cart, then initiate checkout. Requires auth.\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/cart/items\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"product_id\": \"$user_input.product_id\",\n            \"quantity\": \"$user_input.quantity\"\n          }\n        },\n        {\n          \"endpoint\": \"/checkout\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"cart_id\": \"$prev.cart_id\"\n          }\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseHeading level="h3" id="step-3-host-the-file">Stap 3: Host het bestand</ProseHeading>
+
+<ProseText>Zet je <InlineCode>agents.json</InlineCode>-bestand op het well-known pad van je domein:</ProseText>
+
+<CodeBlock language="plain" title="Discovery URL" code={"https://yourdomain.com/.well-known/agents.json"} />
+
+<ProseText>Serveer het bestand met <InlineCode>Content-Type: application/json</InlineCode> en voeg CORS-headers toe als agents het vanaf andere origins ophalen.</ProseText>
+
+<ProseHeading level="h3" id="step-4-reference-openapi">Stap 4: Verwijs naar je OpenAPI-specificatie</ProseHeading>
+
+<ProseText>Heb je al een OpenAPI-spec? Verwijs er dan vanuit <InlineCode>agents.json</InlineCode> naar, zodat agents de volledige typedefinities kunnen lezen. Je flows leggen vast wat de agent doet, en OpenAPI beschrijft hoe de API werkt:</ProseText>
+
+<CodeBlock language="json" title="agents.json: met OpenAPI-referentie" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.example.com\",\n  \"info\": {\n    \"title\": \"Example API\",\n    \"openapi_spec\": \"https://api.example.com/openapi.json\"\n  },\n  \"chains\": {\n    \"get_user_profile\": {\n      \"description\": \"Retrieve a user profile by ID\",\n      \"agent_instructions\": \"Use this when the user wants to view profile information\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/users/{user_id}\",\n          \"method\": \"GET\"\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseHeading level="h3" id="step-5-test-and-iterate">Stap 5: Test en itereer</ProseHeading>
+
+<ProseText>Gebruik de <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard Bridge SDK</TextLink> (Python 3.10+) om <InlineCode>agents.json</InlineCode> te valideren en agent-interacties te testen:</ProseText>
+
+<CodeBlock language="python" title="Testen met Wildcard Bridge" code={"pip install wildcard-bridge\n\nfrom wildcard_bridge import AgentsJSON\n\n# Load and validate your spec\nspec = AgentsJSON.from_url(\"https://yourdomain.com/.well-known/agents.json\")\n\n# List available chains\nfor chain_name, chain in spec.chains.items():\n    print(f\"{chain_name}: {chain.description}\")"} />
+
+<ProseHeading level="h2" id="who-is-using-it">Wie gebruikt agents.json?</ProseHeading>
+
+<ProseText>Volgens de <TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs-vergelijking</TextLink> heeft Wildcard agents.json-bestanden gepubliceerd voor grote API-aanbieders als <strong>Resend</strong>, <strong>Alpaca</strong>, <strong>Slack</strong>, <strong>HubSpot</strong> en <strong>Stripe</strong>. Wildcard maakte die bestanden om het formaat te demonstreren; de aanbieders zelf onderhouden ze niet.</ProseText>
+
+<ProseText>Het financiële dataplatform OpenBB heeft het formaat ook overgenomen en publiceerde een eigen <TextLink href="https://docs.openbb.co/workspace/developers/json-specs/agents-json-reference" target="_blank">agents.json-referentie</TextLink> voor AI-agents die op hun workspace aansluiten.</ProseText>
+
+<Callout type="warning">
+
+  <ProseText><strong>De adoptie staat nog aan het begin.</strong> Wildcard bouwde de voorbeelden hierboven als demo's, en de API-aanbieders zelf onderhouden ze niet. Het formaat staat nog op versie 0.1.0 en de community is klein. agents.json is een opkomende conventie en nog geen gevestigde standaard.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="current-status-and-maturity">Huidige status en volwassenheid</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is het <strong>minst gestandaardiseerd</strong> van de ontdekkingsformaten. Google steunt A2A met een formele protocolspec en Anthropic steunt MCP met een groeiend ecosysteem, terwijl agents.json een community-voorstel van één startup is.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SPEC-VERSIE" value="0.1.0" variant="default" />
+
+  <StatCard label="LICENTIE" value="Apache 2.0" variant="default" />
+
+  <StatCard label="STATUS" value="Vroeg" variant="default" />
+
+</div>
+
+<ProseText>Deze punten laten zien hoe volwassen het formaat nu is:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Geen formele RFC.</strong> Er ligt geen IETF-draft of W3C-voorstel; het is een open-source project op GitHub.</li>
+
+  <li><strong>Eén hoofdauteur.</strong> Wildcard AI stuurt de specificatie aan, met tot nu toe weinig bijdragen van buitenaf.</li>
+
+  <li><strong>Geen browser- of platformondersteuning.</strong> Geen enkel groot AI-platform (OpenAI, Google, Anthropic) leest agents.json-bestanden officieel in.</li>
+
+  <li><strong>Beperkte tooling.</strong> De Wildcard Bridge SDK is de voornaamste tool, en alternatieven zijn schaars.</li>
+
+  <li><strong>Actieve ontwikkeling.</strong> De <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">roadmap</TextLink> zet geheugenbeheer, veldtransformaties, rate limiting en conditionele logica nog op de planning.</li>
+
+</ProseList>
+
+<ProseText>Andere initiatieven (agent-permissions.json, JSON Agents en AI Card) werken aan verwante ideeën. Welke naam de uiteindelijke standaard ook krijgt, de spec van Wildcard is tot nu toe de concreetste poging tot een "robots.txt voor mogelijkheden".</ProseText>
+
+<ProseHeading level="h2" id="the-new-complement-to-robots-txt">Het nieuwe complement van robots.txt</ProseHeading>
+
+<ProseText>Dertig jaar lang werkte het contract tussen websites en bots één kant op: <strong>"Dit mag je niet doen."</strong> Site-eigenaren gebruikten <InlineCode>robots.txt</InlineCode> om paden te blokkeren, crawlsnelheden te beperken en bots weg te houden van bepaalde pagina's.</ProseText>
+
+<ProseText>AI-agents vragen om de andere helft van dat contract. Naast grenzen stellen met robots.txt of agent-permissions.json moeten sites <strong>mogelijkheden adverteren</strong>, zodat een agent die een vlucht boekt, verzekeringen vergelijkt of een abonnement beheert weet welke acties mogelijk zijn.</ProseText>
+
+<ProseText>Een mogelijk model verdeelt ontdekking over vier bestanden:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong><InlineCode>robots.txt</InlineCode></strong> bepaalt waar crawlers <em>niet</em> mogen komen (beperkingen).</li>
+
+  <li><strong><InlineCode>llms.txt</InlineCode></strong> vat samen waar je site <em>over gaat</em> voor LLM's.</li>
+
+  <li><strong><InlineCode>agents.json</InlineCode></strong> somt op wat agents <em>kunnen doen</em> (mogelijkheden en workflows).</li>
+
+  <li><strong><InlineCode>agent.json</InlineCode></strong> beschrijft wat jouw agent <em>is</em> voor agent-naar-agent communicatie.</li>
+
+</ProseList>
+
+<ProseText>Samen vormen deze bestanden een gelaagd ontdekkingssysteem: toegangscontrole, een contentsamenvatting, gestructureerde interactie en agent-naar-agent communicatie.</ProseText>
+
+<ProseHeading level="h2" id="expected-evolution">Verwachte ontwikkeling</ProseHeading>
+
+<ProseText>Op basis van waar deze specs nu staan, verwacht ik het volgende verloop:</ProseText>
+
+<ProseHeading level="h3" id="near-term">Korte termijn (2026)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Wildcard agents.json haalt v0.2 met OAuth-ondersteuning en conditionele logica.</li>
+
+  <li>Meer API-aanbieders publiceren hun eigen agents.json-bestanden, zodat Wildcard dat niet meer voor hen hoeft te doen.</li>
+
+  <li>agent-permissions.json van LAS-WG krijgt meer gebruikers naast capability-bestanden.</li>
+
+  <li>AI-platformen testen capability-bestanden tijdens het browsen.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="medium-term">Middellange termijn (2026-2027)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Concurrerende formaten groeien naar elkaar toe, mogelijk via AI Card of een vergelijkbare bundeling.</li>
+
+  <li>Grote AI-platformen (OpenAI, Google, Anthropic) voegen officiële ondersteuning toe voor een capability discovery-standaard.</li>
+
+  <li>Een IETF- of W3C-werkgroep start voor standaarden rond agent-webinteractie.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="long-term">Lange termijn (2027+)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Er ontstaat één ontdekkingsstandaard met ideeën uit agents.json, A2A en MCP.</li>
+
+  <li>Browsers krijgen ingebouwde ondersteuning voor capability-bestanden, zoals ze nu <InlineCode>robots.txt</InlineCode> afhandelen.</li>
+
+  <li>Agent-bewuste webframeworks genereren capability-bestanden automatisch uit API-definities.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="who-should-implement">Wie zou agents.json moeten implementeren?</ProseHeading>
+
+<ProseText>Omdat de spec nog vroeg is, levert <InlineCode>agents.json</InlineCode> het meeste op voor deze teams:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API-first bedrijven</strong> die willen dat AI-agents hun endpoints betrouwbaar aanroepen.</li>
+
+  <li><strong>SaaS-platformen</strong> die agent-integraties bouwen naast MCP of A2A.</li>
+
+  <li><strong>E-commerce sites</strong> die willen dat agents namens gebruikers zoeken, vergelijken en transacties uitvoeren.</li>
+
+  <li><strong>Developer tool-aanbieders</strong> waarvan coding agents en AI-assistenten de API's veel gebruiken.</li>
+
+  <li><strong>Early adopters</strong> die klaar willen zijn wanneer AI-platformen capability-bestanden gaan lezen.</li>
+
+</ProseList>
+
+<ProseText>Beheer je een contentsite zonder API's (blog, portfolio of informatieve site)? Dan is <InlineCode>agents.json</InlineCode> minder relevant voor je. Richt je eerst op gestructureerde data, <InlineCode>llms.txt</InlineCode> en <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">semantische HTML</TextLink>, want die hebben bredere ondersteuning.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten welke ontdekkingsbestanden bij je site passen? <TextLink href="https://isagentready.com">Scan je website op IsAgentReady</TextLink> voor een overzicht van AI Content Discovery, Agent Protocols en de andere categorieën.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="practical-checklist">Praktische implementatie-checklist</ProseHeading>
+
+<ProseText>Als je ermee wilt starten, loop dan deze stappen langs:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Begin vanuit je bestaande OpenAPI-spec, of schrijf er eerst een.</li>
+
+  <li>Kies de 5-10 workflows die agents het meest zullen gebruiken.</li>
+
+  <li>Schrijf chains met duidelijke <InlineCode>agent\_instructions</InlineCode> per workflow.</li>
+
+  <li>Leg je authenticatieschema vast.</li>
+
+  <li>Host het bestand op <InlineCode>/.well-known/agents.json</InlineCode>.</li>
+
+  <li>Stel CORS-headers in voor cross-origin verzoeken.</li>
+
+  <li>Valideer het bestand met de Wildcard Bridge SDK.</li>
+
+  <li>Werk het bij zodra de specificatie verandert.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bottom-line">Waar het op neerkomt</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is een voorstel voor een web waarin sites AI-agents vertellen wat er kan, zodat de agents niet hoeven te raden. De spec is jong, de community is klein en geen enkel groot AI-platform ondersteunt het officieel.</ProseText>
+
+<ProseText>Of je er nu tijd in steekt, hangt af van wat je beheert. Draai je een API die agents moeten aanroepen, experimenteer er dan nu mee. Draai je een contentsite, begin dan eerst met gestructureerde data, semantische HTML en <InlineCode>llms.txt</InlineCode>. In beide gevallen helpt het om <TextLink href="/nl/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink> te begrijpen, en het idee om naast beperkingen ook mogelijkheden vast te leggen.</ProseText>
+
+<ProseText><InlineCode>robots.txt</InlineCode> vertelde bots wat ze niet mogen doen, en <InlineCode>agents.json</InlineCode> is een poging om agents te vertellen wat ze wel kunnen.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard AI: agents.json GitHub Repository</TextLink>: Open-source specificatie (v0.1.0) voor agent-API interactiecontracten.</li>
+
+  <li><TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs: Comparing 7 AI Agent-to-API Standards</TextLink>: Vergelijking inclusief agents.json, MCP en A2A.</li>
+
+  <li><TextLink href="https://news.ycombinator.com/item?id=43243893" target="_blank">Hacker News: Show HN: Agents.json: OpenAPI Specification for LLMs</TextLink>: Communitydiscussie over de agents.json-specificatie.</li>
+
+  <li><TextLink href="https://www.kdjingpai.com/en/agentsjson/" target="_blank">agents.json: an open source specification for AI-API interaction</TextLink>: Overzicht van ontwerp en implementatie van agents.json.</li>
+
+  <li><TextLink href="https://github.com/las-wg/agent-permissions.json" target="_blank">LAS-WG: agent-permissions.json</TextLink>: Robots.txt-achtig toestemmingsmanifest voor webagents.</li>
+
+  <li><TextLink href="https://arxiv.org/html/2601.02371" target="_blank">Permission Manifests for Web Agents (arXiv)</TextLink>: Academisch paper van de Lightweight Agent Standards Working Group.</li>
+
+  <li><TextLink href="https://jsonagents.org/" target="_blank">JSON Agents: Portable Agent Manifest Specification</TextLink>: Framework-onafhankelijk formaat voor agentbeschrijvingen.</li>
+
+  <li><TextLink href="https://github.com/Agent-Card/ai-card" target="_blank">AI Card: Unified AI Service Metadata Standard</TextLink>: Voorstel voor een uniform agent-ontdekkingsformaat.</li>
+
+  <li><TextLink href="https://docs.openbb.co/workspace/developers/json-specs/agents-json-reference" target="_blank">OpenBB: agents.json Reference</TextLink>: Praktische agents.json-implementatie voor financiële data.</li>
+
+  <li><TextLink href="https://a2a-protocol.org/latest/topics/agent-discovery/" target="_blank">A2A Protocol: Agent Discovery</TextLink>: Google's aanpak van agent-ontdekking via Agent Cards.</li>
+
+  <li><TextLink href="https://medium.com/google-cloud/what-are-the-trends-in-agent-discoverability-and-interoperability-91865e098365" target="_blank">Google Cloud: Trends in Agent Discoverability and Interoperability</TextLink>: Overzicht van ontdekkingsformaten voor agents.</li>
+
+  <li><TextLink href="https://noailabs.medium.com/from-robots-txt-to-agents-json-web-for-ai-agents-ff3d99faec6a" target="_blank">From robots.txt to agents.json: Web for AI-Agents</TextLink>: Visie op agents.json als volgende stap in web-botcontracten.</li>
+
+</ProseList>

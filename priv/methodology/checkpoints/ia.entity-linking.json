@@ -1,0 +1,77 @@
+{
+  "id": "ia.entity-linking",
+  "legacy_id": "2.4",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "full",
+  "name": "Entity linking via @id",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Entity links through @id make a connected graph of your content. AI systems follow the references to understand the relations between entities.",
+  "references": [
+    {
+      "title": "W3C JSON-LD Specification",
+      "url": "https://www.w3.org/TR/json-ld11/",
+      "kind": "spec"
+    },
+    {
+      "title": "Schema.org Getting Started",
+      "url": "https://schema.org/docs/gs.html",
+      "kind": "spec"
+    },
+    {
+      "title": "Google Structured Data Guide",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give each JSON-LD entity a stable @id and refer to it from other entities.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an @id with a fragment URL to each main entity.",
+        "code_example": "\"@id\": \"https://example.com/#organization\"",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Refer to the entity by @id from other entities, for example as publisher.",
+        "code_example": "\"publisher\": {\"@id\": \"https://example.com/#organization\"}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.entity-linking"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Entiteiten koppelen via @id",
+      "why": "Entiteitslinks via @id maken een verbonden graaf van je content. AI-systemen volgen de verwijzingen om de relaties tussen entiteiten te begrijpen.",
+      "fix_summary": "Geef elke JSON-LD-entiteit een stabiele @id en verwijs ernaar vanuit andere entiteiten.",
+      "steps": [
+        "Voeg aan elke hoofdentiteit een @id met een fragment-URL toe.",
+        "Verwijs naar de entiteit via @id vanuit andere entiteiten, bijvoorbeeld als publisher."
+      ]
+    }
+  }
+}

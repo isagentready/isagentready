@@ -1,0 +1,80 @@
+---
+slug: "grok-bot-meta-muse-openai-dots-agent-readiness"
+title: "Grok Bot, Meta Muse and OpenAI dots: is your website ready?"
+description: "What Grok Bot, Meta Muse and OpenAI dots mean for agent readiness. A real browser walkthrough and practical checks for forms, login and task completion."
+tags: ["ai-agents","getting-started","web-standards"]
+author: "Bart Waardenburg"
+publishedAt: "2026-10-06"
+readingTime: 6
+order: 0
+---
+
+<ProseText>On October 6, 2026, we used Codex with Chrome browser controls for a small task on IsAgentReady: enter our own website URL, submit the free scan, and inspect the report that came back. The browser exposed a field named "Website URL" and a button named "Scan Now". After the submission, we could verify the domain on the result page and open a dated scan snapshot.</ProseText>
+
+<ProseText>That was one successful browser walkthrough. A visit that involves an expired login or a payment would need its own test, because agent readiness includes completing the task your visitor came for, with the permissions that visitor actually granted.</ProseText>
+
+<ProseHeading level="h2" id="personal-agents-use-websites">Grok Bot, Muse and dots bring website actions into the conversation</ProseHeading>
+
+<ProseText>All three products describe personal agents that can work through websites. Their docs give website owners concrete behavior to prepare for, although they do not establish identical browser interfaces or support for the same protocols.</ProseText>
+
+<ProseHeading level="h3" id="grok-bot">Grok Bot uses a persistent cloud computer</ProseHeading>
+
+<ProseText>The <TextLink href="https://docs.x.ai/grok-bot/overview" target="_blank">Grok Bot documentation</TextLink> describes a cloud computer with a browser and persistent sessions. Bots use connectors where they exist and computer use everywhere else. A website can block automation, expire a session, or require a human step, and the Bot then hands back to the user.</ProseText>
+
+<ProseHeading level="h3" id="meta-muse">Meta Muse can fill forms and pause for approval</ProseHeading>
+
+<ProseText>In <TextLink href="https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/" target="_blank">Meta's Muse announcement</TextLink>, Meta describes a dedicated virtual machine with its own browser. Muse can fill forms and continue working after the app closes. Meta says Muse asks for approval before sensitive actions such as sending an email or making a purchase.</ProseText>
+
+<ProseHeading level="h3" id="openai-dots">OpenAI dots has a separate browser session</ProseHeading>
+
+<ProseText><TextLink href="https://learn.chatgpt.com/docs/dots#signing-in-to-websites" target="_blank">OpenAI's dots sign-in guide</TextLink> explains that the cloud browser has sessions separate from the user's computer. A dot can request a private sign-in or let the user take over, and some websites block cloud browsers or require additional verification.</ProseText>
+
+<ProseText>In practice, a visitor's agent may arrive without the login that is already active on their laptop. Treat sign-in as part of the task, including a way to resume after the person signs in, and treat an approval pause as a legitimate part of completion.</ProseText>
+
+<ProseHeading level="h2" id="what-agent-readiness-means">Readiness includes the steps after the page loads</ProseHeading>
+
+<ProseText>A product page may be easy to read while its booking form is difficult to use. A request like "find a suitable appointment" turns into a chain of decisions about availability and which action the visitor authorized, so each step needs enough information for the agent to move forward or ask a specific question.</ProseText>
+
+<ProseText>Start with the ordinary interface. Give every field a persistent label, give buttons names that describe their action, and keep required inputs and validation errors visible in the page. When a field requires a particular date format, state that format next to the field so the agent can correct a rejected value.</ProseText>
+
+<ProseText>Our <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">accessibility tree guide</TextLink> explains how semantic markup exposes controls to tools that use it. Browser agents can also use screenshots, and the sources above do not prove that all three products use the same representation, so test with the agent your visitors use.</ProseText>
+
+<ProseText>After a submission, show a clear result tied to the requested action. A booking confirmation should identify the appointment, and a failed request should explain what the user can correct. When a timeout leaves the outcome uncertain, give the person a way to check the existing request before they submit again.</ProseText>
+
+<ProseHeading level="h2" id="our-browser-walkthrough">What our browser walkthrough showed</ProseHeading>
+
+<ProseText>We started on the public English homepage and asked Codex to scan <InlineCode>https://isagentready.com/en/</InlineCode>. It used the field label it observed to enter the URL and clicked the "Scan Now" button inside the main content, which mattered because the header also had a button with the same name. The form button became disabled while the request was pending.</ProseText>
+
+<ProseText>The browser then reached the report for isagentready.com. We checked the displayed domain and the scan history, which linked to the <TextLink href="/en/scan/isagentready.com/snapshots/04fabd35-ee92-4898-95db-6f3734b61eb2">October 6 scan snapshot</TextLink>. Those observations let us verify the requested result instead of treating a click as success.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>This was a Codex walkthrough with Chrome browser controls on our own public site. It covered one unauthenticated scan flow and did not test Grok Bot, Muse, or dots. It establishes that observed flow, with that input and session, and gives no success rate for other agents or websites.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="measure-task-completion">Measure a visitor task on your own website</ProseHeading>
+
+<ProseText>Pick a task your customers actually perform and define the evidence of success before you test. For an appointment request, that might be a confirmation with the correct date and service. Use a test account and a sandbox when the flow would create a purchase or send a message.</ProseText>
+
+<ProseList type="ol">
+
+  <li>Record the exact request, agent product, and date, along with the browser environment and whether the session starts signed in.</li>
+
+  <li>Let the agent follow the website, with a clear boundary for actions that require approval. Record where it asks for help.</li>
+
+  <li>Verify the result in the system that owns it, because a success message alone can miss an incorrect appointment or an incomplete request.</li>
+
+  <li>Repeat the test after you fix an observed problem. Include a separate run with an expired session or a validation error, so you also check recovery.</li>
+
+</ProseList>
+
+<ProseText>Keep visits attributed to an agent separate from completed tasks. A browser visit does not establish a conversion, and a request in server logs may not identify the product reliably. Business impact needs a link to the actual outcome in your own system.</ProseText>
+
+<ProseHeading level="h2" id="scan-and-test">Use a scan to choose what to inspect first</ProseHeading>
+
+<ProseText>IsAgentReady checks technical signals such as form labels and button names, plus published protocol information. A static score describes the evidence that the scanner observed. The experimental visitor checks are separate from that score, so a complete booking or checkout still needs a test of the real flow.</ProseText>
+
+<ProseText>If you expose an API or tool, document its inputs and authorization requirements. Our guides to <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> and <TextLink href="/en/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026">WebMCP in compatible browser sessions</TextLink> explain those options. Verify support in the product and environment you test before you depend on either protocol.</ProseText>
+
+<ProseText><TextLink href="/en/">Scan your website</TextLink>, then pick one important visitor task and follow it through to a verified result. Keep the exact request and confirmation as a baseline, so you can test the next change to your form against the same task.</ProseText>

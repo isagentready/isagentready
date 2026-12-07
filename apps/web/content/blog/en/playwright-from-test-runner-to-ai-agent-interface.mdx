@@ -1,0 +1,350 @@
+---
+slug: "playwright-from-test-runner-to-ai-agent-interface"
+title: "Playwright: From Test Runner to AI Agent Interface"
+description: "After Playwright overtook Cypress, Microsoft released Playwright MCP as an important browser automation option for compatible agents. We explain how getByRole and accessibility snapshots expose useful roles and names without guaranteeing complete agent navigation or task success."
+tags: ["ai-agents","web-standards","accessibility"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-08"
+readingTime: 11
+order: 7
+---
+
+<ProseText>In 2017, Google built Puppeteer to automate Chrome. In 2020, its two lead developers left Google, joined Microsoft, and built <strong>Playwright</strong> on the same idea, with support for several browsers from day one. By April 2025, Playwright had overtaken Cypress in npm downloads.</ProseText>
+
+<ProseText>In March 2025, Microsoft released <strong>Playwright MCP</strong>, an MCP server that lets AI agents control a browser with the same API you write tests with. Within a year the repository had 25,000+ GitHub stars and integrations for tools such as Claude Code, Cursor, VS Code, and GitHub Copilot. By then Playwright had become an important browser-automation option for AI agents.</ProseText>
+
+<ProseText>With <code>getByRole</code>, you test whether Playwright can locate the UI through roles and accessible names. Those signals also help Playwright MCP and other snapshot-based agents, but they do not prove complete interaction or task success.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To inspect the browser-facing signals your site publishes, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink>. It checks semantic HTML, form labels, heading hierarchy, and related measured signals. The scan does not run browser tasks.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="playwright-by-the-numbers">Playwright in numbers</ProseHeading>
+
+<ProseText>What began as a Puppeteer alternative now gets more weekly npm downloads than Cypress, Puppeteer, and Selenium:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="WEEKLY NPM DOWNLOADS" value="33M" variant="default" />
+
+  <StatCard label="GITHUB STARS" value="80,000+" variant="default" />
+
+  <StatCard label="YEAR-OVER-YEAR GROWTH" value="235%" animateTo={235} animateSuffix="%" variant="default" />
+
+  <StatCard label="QA ADOPTION RATE" value="45.1%" animateTo={45} animateSuffix="%" variant="default" />
+
+</div>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="npm-downloads-trend" series={[{"data":[{"x":"Jun 2020","y":0.1},{"x":"Jun 2021","y":0.2},{"x":"Jun 2022","y":0.6},{"x":"Jun 2023","y":1.4},{"x":"Jun 2024","y":5.8},{"x":"Feb 2025","y":12.5},{"x":"Oct 2025","y":20.9},{"x":"Feb 2026","y":34.4}],"label":"Playwright","key":"playwright","color":"teal"},{"data":[{"x":"Jun 2020","y":1.2},{"x":"Jun 2021","y":2.3},{"x":"Jun 2022","y":3.8},{"x":"Jun 2023","y":5.1},{"x":"Jun 2024","y":5.8},{"x":"Feb 2025","y":6.0},{"x":"Oct 2025","y":6.1},{"x":"Feb 2026","y":6.6}],"label":"Cypress","key":"cypress","color":"coral"},{"data":[{"x":"Jun 2020","y":1.5},{"x":"Jun 2021","y":2.2},{"x":"Jun 2022","y":3.3},{"x":"Jun 2023","y":4.6},{"x":"Jun 2024","y":4.2},{"x":"Feb 2025","y":4.4},{"x":"Oct 2025","y":5.8},{"x":"Feb 2026","y":7.3}],"label":"Puppeteer","key":"puppeteer","color":"gold"},{"data":[{"x":"Jun 2020","y":1.6},{"x":"Jun 2021","y":2.0},{"x":"Jun 2022","y":2.6},{"x":"Jun 2023","y":2.1},{"x":"Jun 2024","y":2.0},{"x":"Feb 2025","y":1.7},{"x":"Oct 2025","y":1.6},{"x":"Feb 2026","y":1.8}],"label":"Selenium","key":"selenium","color":"default","dashed":true}]} xType="category" showArea={false} showDots={true} height={300} />
+
+</div>
+
+<ProseText><em>Weekly npm downloads in millions. Source: npm registry.</em> Playwright grew from 56K weekly downloads in 2020 to 34M+ in 2026. More than 12,400 companies use it, including Amazon, Apple, Microsoft, and NVIDIA.</ProseText>
+
+<ProseText>The 25,000+ stars on the <strong>Playwright MCP</strong> repository point to a second audience. That separate project lets AI agents drive Playwright, so Playwright now reaches beyond test suites.</ProseText>
+
+<ProseHeading level="h2" id="what-is-playwright-mcp">What is Playwright MCP?</ProseHeading>
+
+<ProseText><TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP (Model Context Protocol)</TextLink> is the open standard for connecting AI assistants to external tools. Playwright MCP is Microsoft's official MCP server that gives AI agents a browser they can control. Microsoft released it in March 2025 as an open-source browser-automation option for compatible agents.</ProseText>
+
+<ProseText>It exposes <strong>70+ tools</strong> in capability groups, such as navigation, clicking, typing, form filling, tab management, and PDF generation. For this article, the most relevant tool is <code>browser\_snapshot</code>.</ProseText>
+
+<ProseHeading level="h3" id="browser-snapshot">browser\_snapshot: how agents read a page</ProseHeading>
+
+<ProseText>In Playwright MCP, browser\_snapshot outputs the browser's <strong><TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">accessibility tree</TextLink></strong> as YAML, listing semantically meaningful elements. Other browser agents may also pull from the DOM, screenshots, or a mix of inputs.</ProseText>
+
+<CodeBlock language="plain" code={"# browser_snapshot output for a login form\n- heading \"Welcome back\" [level=2]\n- textbox \"Email\" [required] (ref=1)\n- textbox \"Password\" [required] (ref=2)\n- button \"Sign in\" (ref=3)\n- link \"Forgot password?\" (ref=4)\n- link \"Create account\" (ref=5)"} />
+
+<ProseText>The snapshot contains no CSS classes, layout divs, or inline styles. It lists what the page contains and what you can do with it. Each interactive element gets a reference number, and the agent sends "click ref 3" to sign in, so the output is predictable and small in tokens.</ProseText>
+
+<ProseText>Playwright MCP runs in two modes:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="Snapshot mode (default)" description="Uses the accessibility tree for structured interaction. Fast and token-efficient, while other browser agents may also combine DOM data and screenshots." />
+
+  <AlertCard icon="ph-camera-bold" iconColor="coral" title="Vision mode (opt-in)" description="Falls back to screenshots for visually complex pages, where the accessibility tree does not capture enough context, and adds mouse coordinate tools (click_xy, move_xy, drag_xy)." />
+
+</div>
+
+<ProseText>Snapshot mode is the default, and you have to opt in to vision mode.</ProseText>
+
+<ProseHeading level="h2" id="who-uses-playwright-mcp">Who uses Playwright MCP?</ProseHeading>
+
+<ProseText>Playwright MCP works with several widely used developer tools:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Claude Code" description="One command to add: claude mcp add playwright -- npx @playwright/mcp@latest. Opens a visible Chrome window, so you can log in yourself while the agent watches, and cookies persist for the session." />
+
+  <AlertCard icon="ph-cursor-bold" iconColor="coral" title="Cursor" description="Global MCP config in ~/.cursor/mcp.json. Cursor uses Playwright MCP to preview changes, check UI behavior, and browse documentation sites." />
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="VS Code Copilot" description="MCP support arrived in VS Code 1.99 (March 2025). Agent Mode uses Playwright MCP to verify code changes directly in the browser." />
+
+  <AlertCard icon="ph-git-branch-bold" iconColor="default" title="GitHub Copilot Coding Agent" description="Built in, with zero configuration. The coding agent uses Playwright MCP to open your app, navigate it, and verify its own changes, through the same Playwright framework as your test suite." />
+
+</div>
+
+<ProseText>Several AI coding tools can now use a browser through Playwright MCP. In those workflows, an agent navigates your website with the same automation framework that you test with.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Simon Willison <TextLink href="https://til.simonwillison.net/claude-code/playwright-mcp-claude-code" target="_blank">documented</TextLink> a useful detail. Because Playwright MCP opens a visible browser, authentication is simple: you log in yourself while the agent watches, and cookies persist for the session. You need no API keys or OAuth flow.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="data-testid-vs-getbyrole">data-testid vs getByRole: what each locator tests</ProseHeading>
+
+<ProseText>With <code>data-testid</code>, you test whether your own label still matches. The test can pass without showing that a user can find the button or that a screen reader can announce it, and it says nothing about whether the element appears in a Playwright MCP snapshot.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-hash-bold" iconColor="coral" title="data-testid" description="Tests whether your own label still matches. Stable, but does not show that users, screen readers, or AI agents can actually find the element." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="getByRole and getByLabel" description="Tests whether Playwright can find an element by role or label. Screen readers and Playwright MCP snapshots can use the same roles and names, but finding them does not prove complete interaction or task success." />
+
+</div>
+
+<ProseText>With <code>getByRole</code>, your test fails when the button is not a real button, so you fix the markup. The fixed markup then appears in the accessibility tree that Playwright MCP reads through <code>browser\_snapshot</code>.</ProseText>
+
+<ProseText>The accessibility tree does not include test attributes. When Playwright MCP calls <code>browser\_snapshot</code>, your <code>data-testid="submit-btn"</code> does not appear. The snapshot contains roles, labels, and names, which are exactly what <code>getByRole</code> and <code>getByLabel</code> query.</ProseText>
+
+<CodeBlock language="typescript" code={"// Your Playwright test\nawait page.getByRole('button', { name: 'Add to cart' }).click();\nawait page.getByLabel('Email').fill('user@example.com');\nawait page.getByRole('link', { name: 'Checkout' }).click();\n\n// What an AI agent sees via Playwright MCP browser_snapshot\n// - button \"Add to cart\" (ref=12)\n// - textbox \"Email\" (ref=15)\n// - link \"Checkout\" (ref=18)\n\n// Same selectors. Same elements. Same accessibility tree."} />
+
+<ProseText>A <code>getByRole</code> locator and a snapshot entry read the <em>same</em> roles and accessible names. With <code>getByRole</code> you test UI semantics and confirm that the roles and names are available to snapshot-based agents such as Playwright MCP, although that does not by itself prove complete navigation or task success. A <code>data-testid</code> locator tests a string you chose yourself.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>You can keep <code>data-testid</code> attributes where they help. Markup with only test IDs can leave roles and names out of Playwright MCP snapshots, because the test attribute is not part of the accessibility representation. Proper semantics give snapshot-based agents useful targets, but they do not guarantee that an interaction succeeds.</ProseText>
+
+</Callout>
+
+<ProseText>Playwright's own <TextLink href="https://playwright.dev/docs/locators#quick-guide" target="_blank">locator priority guide</TextLink> recommends <code>getByRole</code> as the first choice and <code>data-testid</code> as a last resort, so that you "test like a user." The same locators also match what Playwright MCP snapshots expose.</ProseText>
+
+<ProseHeading level="h2" id="the-flywheel">How testing, accessibility, and agent readiness connect</ProseHeading>
+
+<ProseText>Playwright with semantic selectors works like this:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Start with accessibility-first selectors.</strong> Write Playwright tests with <code>getByRole</code>, <code>getByLabel</code>, and <code>getByText</code>.</li>
+
+  <li><strong>Move toward accessible HTML.</strong> When a getByRole selector cannot find the element, it is not a proper button. The test fails, so you fix the markup.</li>
+
+  <li><strong>Build a fuller accessibility tree.</strong> Semantic HTML populates the same tree that Playwright MCP reads.</li>
+
+  <li><strong>Give snapshot-based agents useful targets.</strong> Roles and accessible names expose controls in the accessibility tree, but they do not prove navigation or task success.</li>
+
+  <li><strong>Let your tests check the semantics.</strong> When your test suite passes with <code>getByRole</code> selectors, you have verified the relevant roles and accessible names that Playwright MCP exposes.</li>
+
+</ProseList>
+
+<ProseText>A Playwright suite with semantic selectors verifies roles and accessible names that snapshot-based agents can also use. That overlap is useful evidence, but it does not make a website agent-ready or prove that an agent can complete a task.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="PLAYWRIGHT LOCATOR PRIORITY #1" value="getByRole" variant="default" />
+
+  <StatCard label="PLAYWRIGHT MCP PAGE MODEL" value="Accessibility Tree" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="aria-snapshots">ARIA snapshots: testing the tree itself</ProseHeading>
+
+<ProseText>Playwright also offers <strong>ARIA snapshot testing</strong>, which lets you write assertions directly against an accessibility tree representation. Instead of checking only whether a DOM node exists, you verify the semantic structure that Playwright exposes to tests and snapshots.</ProseText>
+
+<CodeBlock language="typescript" code={"// ARIA snapshot test: validates the accessibility tree directly\nawait expect(page.getByRole('navigation')).toMatchAriaSnapshot(`\n  - link \"Home\"\n  - link \"Products\"\n  - link \"Pricing\"\n  - link \"Contact\"\n`);\n\n// This validates:\n// 1. A navigation landmark exists\n// 2. It contains four links with these exact names\n// 3. The accessibility tree is correct for both screen readers and AI agents"} />
+
+<ProseText>A passing ARIA snapshot test verifies the YAML structure that Playwright MCP returns when it calls <code>browser\_snapshot</code>. It covers only that structured snapshot, and the agent may still use other context such as screenshots or DOM data.</ProseText>
+
+<ProseText>Playwright also introduced <strong>Test Agents</strong>, built-in AI that uses the accessibility tree to plan, generate, and heal tests. The planner explores your app through accessibility snapshots, the generator writes tests with <code>getByRole</code> selectors, and the healer fixes broken tests after UI changes by reading the accessibility tree again.</ProseText>
+
+<ProseHeading level="h2" id="beyond-playwright-mcp">Beyond Playwright MCP: other browser agents</ProseHeading>
+
+<ProseText>Playwright MCP is not the only way AI agents browse the web. The table below compares it with other browser agents and frameworks:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Agent or framework</Eyebrow>
+
+        <Eyebrow as="th">Approach</Eyebrow>
+
+        <Eyebrow as="th">Uses accessibility tree</Eyebrow>
+
+        <Eyebrow as="th">Built on Playwright</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Playwright MCP</td>
+
+        <td>Accessibility snapshots (YAML)</td>
+
+        <td>Yes (primary)</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">browser-use</td>
+
+        <td>Snapshot + numbered refs</td>
+
+        <td>Yes (primary)</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Amazon Nova Act</td>
+
+        <td>Direct Playwright integration</td>
+
+        <td>Yes</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Vercel Agent Browser</td>
+
+        <td>Compact accessibility refs</td>
+
+        <td>Yes (primary)</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">OpenAI CUA (Operator)</td>
+
+        <td>Hybrid (screenshots + tree)</td>
+
+        <td>Yes (supplementary)</td>
+
+        <td>Partial</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Claude Computer Use</td>
+
+        <td>Hybrid (screenshots + read\_page)</td>
+
+        <td>Yes (supplementary)</td>
+
+        <td>No</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Several tools in this table build on Playwright or read accessibility snapshots, while others mix screenshots with structured browser data. The framework you picked for testing may also support an agent's browser workflow.</ProseText>
+
+<ProseHeading level="h2" id="what-this-means">What this means for your team</ProseHeading>
+
+<ProseText>If your team already uses Playwright, part of the groundwork may already be done, depending on <em>how</em> you write locators:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="Good signs if..." description="Your tests use getByRole, getByLabel, and getByText as primary locators, your UI uses semantic HTML, form fields have proper labels, and buttons have accessible names." />
+
+  <AlertCard icon="ph-warning-bold" iconColor="coral" title="Work to do if..." description="Your tests depend on data-testid, CSS selectors, or XPath, your UI patches generic div elements with ARIA attributes, and form fields rely on placeholder text instead of labels." />
+
+</div>
+
+<ProseHeading level="h3" id="practical-steps">Practical steps</ProseHeading>
+
+<ProseList type="ol">
+
+  <li><strong>Audit your locators.</strong> Search your test suite for <code>data-testid</code> and for <code>getByRole</code>. The ratio shows how many of your locators depend on roles and names.</li>
+
+  <li><strong>Migrate critical paths first.</strong> Start with your most important user flows, such as login, search, checkout, and signup. Rewrite those tests with <code>getByRole</code> selectors and fix the HTML where a test fails.</li>
+
+  <li><strong>Add ARIA snapshot tests.</strong> For key pages, add snapshot tests that check the structure of the accessibility tree. A passing snapshot confirms roles, names, and states, but it does not prove complete navigation or task success.</li>
+
+  <li><strong>Try Playwright MCP yourself.</strong> Install it in Claude Code or Cursor, point an agent at your own site, and compare what it sees with what you expect on the page.</li>
+
+  <li><strong>Scan for AI agent readiness.</strong> Run our <TextLink href="https://isagentready.com">free scanner</TextLink> to check semantic HTML, form labels, heading hierarchy, and interactive surface coverage across <CheckpointCount /> checkpoints.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bigger-picture">Tests as a contract for roles and names</ProseHeading>
+
+<ProseText>Playwright tests with accessibility selectors act as a <strong>contract for the roles, names, and states Playwright MCP can reference</strong>. When a test finds the "Add to cart" button by role and name, that target can also appear in a Playwright MCP snapshot. The test does not define everything an agent can do.</ProseText>
+
+<ProseText>Compare that with <TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink>, the W3C proposal where websites explicitly register tools for AI agents. WebMCP uses tool definitions, and Playwright MCP exposes semantic browser targets through accessibility snapshots. The two give different levels of structure, and neither guarantees task completion.</ProseText>
+
+<ProseText>Teams that already test with semantic selectors give Playwright MCP and other snapshot-based agents useful roles and names. That supports one way of interaction, next to DOM access, screenshots, and explicit agent protocols.</ProseText>
+
+<ProseHeading level="h2" id="conclusion">Where this leaves your tests</ProseHeading>
+
+<ProseText>Playwright started as a Puppeteer alternative, became a popular testing framework, and is now a browser runtime that AI agents can use through MCP. Each step built on the last one: cross-browser automation, accessibility-first selectors, and MCP-based agent control.</ProseText>
+
+<ProseText>A <code>data-testid</code> locator tests whether your own label still matches. A getByRole locator tests whether roles and names locate the control, which is how users and screen readers identify controls, and it helps snapshot-based agents. It does not prove complete interaction or task success.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To check the signals your site publishes today, <TextLink href="https://isagentready.com">run a free scan at IsAgentReady.com</TextLink> for scores across <CheckpointCount /> checkpoints covering semantic HTML, form labels, interactive surface coverage, and agent protocol support.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://github.com/microsoft/playwright" target="_blank">Playwright: Microsoft's Browser Automation Framework</TextLink> (80,000+ GitHub stars, 33M weekly npm downloads)</li>
+
+  <li><TextLink href="https://github.com/microsoft/playwright-mcp" target="_blank">Playwright MCP: Browser Automation for AI Agents</TextLink> (25,000+ GitHub stars, 70+ tools, released March 2025)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/locators" target="_blank">Playwright Locators Documentation</TextLink> (Recommended locator priority: getByRole first, data-testid as last resort)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/aria-snapshots" target="_blank">Playwright ARIA Snapshots</TextLink> (Testing accessibility tree structure directly)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/test-agents" target="_blank">Playwright Test Agents</TextLink> (AI-powered test planning, generation, and healing)</li>
+
+  <li><TextLink href="https://til.simonwillison.net/claude-code/playwright-mcp-claude-code" target="_blank">Simon Willison: Playwright MCP with Claude Code</TextLink> (Practical usage guide and authentication patterns)</li>
+
+  <li><TextLink href="https://github.blog/ai-and-ml/github-copilot/how-to-debug-a-web-app-with-playwright-mcp-and-github-copilot/" target="_blank">GitHub Blog: Debug Web Apps with Playwright MCP and Copilot</TextLink></li>
+
+  <li><TextLink href="https://docs.github.com/en/copilot/concepts/agents/coding-agent/mcp-and-coding-agent" target="_blank">GitHub Docs: MCP and Copilot Coding Agent</TextLink> (Playwright MCP auto-configured for Copilot's coding agent)</li>
+
+  <li><TextLink href="https://testdino.com/blog/playwright-market-share/" target="_blank">TestDino: Playwright Market Share 2025</TextLink> (45.1% QA adoption rate, 235% YoY growth)</li>
+
+  <li><TextLink href="https://www.fastly.com/press/press-releases/new-fastly-threat-research-reveals-ai-crawlers-make-up-almost-80-of-ai-bot-traffic" target="_blank">Fastly: AI Crawlers Make Up 80% of AI Bot Traffic</TextLink></li>
+
+  <li><TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">IsAgentReady: How AI Agents See Your Website: The Accessibility Tree Explained</TextLink></li>
+
+  <li><TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">IsAgentReady: What Is MCP? The Model Context Protocol for AI Agents</TextLink></li>
+
+  <li><TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">IsAgentReady: What Is WebMCP and Why Your Website Needs It</TextLink></li>
+
+</ProseList>

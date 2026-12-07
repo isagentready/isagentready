@@ -1,0 +1,142 @@
+---
+slug: "does-schema-markup-help-ai-citations"
+title: "Does Schema Markup Get You Cited by AI? What the Data Actually Shows"
+description: "A 2026 Ahrefs study tracked 1,885 pages adding schema markup. AI-search citations barely moved. We cover what structured data proves and what drives citations."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-06-09"
+readingTime: 9
+order: 2
+---
+
+<ProseText>Almost every guide to AI search optimization gives the same advice near the top: add JSON-LD, mark up your FAQs, and AI engines will cite you. The reasoning sounds sensible, because structured data is machine-readable and AI systems are machines. In 2026 Ahrefs tested that assumption at scale, and the result is awkward for anyone who sells schema as a way to get cited.</ProseText>
+
+<ProseText>This post separates what structured data is proven to do from what it only correlates with. It draws on a controlled study of 1,885 pages, a retrieval experiment across five AI systems, and the citation research that people often quote. For the broader picture, start with our guide on <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO vs AEO</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to know how machine-readable your own site is right now? <TextLink href="https://isagentready.com">Run a free AI agent readiness scan</TextLink> to score your structured data, crawler access, and content structure on the factors in this article.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-experiment">The experiment: schema barely moved citations</ProseHeading>
+
+<ProseText>In 2026, Ahrefs ran a controlled test. They tracked <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">1,885 pages that added JSON-LD schema</TextLink> between August 2025 and March 2026, matched them against roughly 4,000 control pages that did not, and measured the change in citations across Google AI Overviews, Google AI Mode, and ChatGPT. If schema were a citation lever, the pages that added it should have pulled ahead. They did not.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Google AI Overviews" value="-4.6%" variant="coral" secondaryText="Citations after adding schema, versus controls" />
+
+  <StatCard label="Google AI Mode" value="+2.4%" variant="default" secondaryText="Too small to separate from random noise" />
+
+  <StatCard label="ChatGPT" value="+2.2%" variant="default" secondaryText="Too small to separate from random noise" />
+
+</div>
+
+<ProseText>Citations in AI Overviews dipped, and the small positive moves on AI Mode and ChatGPT fell within the range of random variation. Adding schema produced no meaningful lift on any platform.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>The study has one caveat. Every page in it already had 100+ AI Overview citations before any schema was added, so AI systems already saw these pages. A page that is already picked up does not rise when it gets schema. For a page that is invisible to AI systems today, schema may still help it get crawled, parsed, and indexed in the first place. That is an argument for discovery, not for a citation boost.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="correlation-vs-causation">Why correlation looked like causation</ProseHeading>
+
+<ProseText>If schema does not cause citations, why do case studies show cited sites covered in structured data? The likely reason is that cited sites tend to be well built, and well-built sites tend to have schema. The markup comes with qualities such as authority, depth, freshness, and clean structure. Three figures are quoted often, and all three are correlations:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="FAQPage presence" value="6.2% vs 0.8%" variant="teal" secondaryText="Cited vs non-cited ChatGPT sites (Insightland), an 8x gap" />
+
+  <StatCard label="Schema selection rate" value="+73%" variant="gold" secondaryText="Correlation in Google AI Overviews (Wellows)" />
+
+  <StatCard label="Strong E-E-A-T" value="96%" variant="teal" secondaryText="Share of AI Overview citations (Wellows)" />
+
+</div>
+
+<ProseText>These figures describe what cited pages look like. They are not instructions for earning citations. <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland</TextLink>'s 8x FAQPage gap shows that cited sites have FAQPage schema far more often, but it does not show that adding FAQPage schema makes a page 8x more likely to be cited. <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows</TextLink> measured its +73% and 96% figures in Google AI Overviews specifically, and E-E-A-T is a Google quality concept. Neither shows that a single markup signal causes a citation.</ProseText>
+
+<ProseHeading level="h2" id="what-crawlers-read">What AI crawlers actually read</ProseHeading>
+
+<ProseText>Most guides skip the mechanism. When an AI assistant fetches your page in real time to answer a question, it may not read your JSON-LD at all. A <TextLink href="https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/" target="_blank">2025 searchVIU experiment</TextLink> tested ChatGPT, Claude, Perplexity, Gemini, and Google AI Mode. During direct retrieval, every system extracted only the visible HTML and ignored JSON-LD, hidden Microdata, and hidden RDFa.</ProseText>
+
+<ProseText>In that test, structured data did not reach the model through the fetched page. Its path is indirect: schema feeds the search indexes behind Google and Bing rich results, and those indexes feed AI search products. That path is real but second-hand, which fits the small effect of adding schema to a page that is already indexed.</ProseText>
+
+<ProseHeading level="h2" id="schema-still-matters">Is schema useless? No.</ProseHeading>
+
+<ProseText>Structured data still does three concrete jobs, although directly causing AI citations is not one of them:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="Rich results" description="Schema earns rich results in Google and Bing, the search indexes that feed AI search products. The benefit is indirect but real." />
+
+  <AlertCard icon="ph-robot-bold" iconColor="gold" title="Agent parseability" description="When an agent does parse structured data, typed entities and Q&A pairs let it extract facts without guessing them from prose." />
+
+  <AlertCard icon="ph-compass-bold" iconColor="coral" title="Discovery" description="For pages that AI systems have not seen yet, schema can help them get crawled, parsed, and indexed in the first place." />
+
+</div>
+
+<ProseHeading level="h2" id="what-drives-citations">What actually drives AI citations</ProseHeading>
+
+<ProseText>Because schema is a minor, indirect factor, your effort belongs with the signals that citation research keeps finding. Those signals are mostly correlational too, but they describe cited content more consistently than markup does.</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Authority and brand.</strong> Cited domains skew toward established sites that other sources reference often. This is the strongest pattern across the studies.</li>
+
+  <li><strong>Comprehensive content.</strong> Pages that answer the main question and naturally cover related angles are cited more often than narrow, single-keyword pages.</li>
+
+  <li><strong>Question-led structure.</strong> In <TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig / Growth Memo's</TextLink> analysis of 3M ChatGPT responses, 78.4% of the citations tied to a question came from a heading, and 44.2% of citations came from the first 30% of the page. AI tends to treat an H2 as a prompt and the text beneath it as the answer.</li>
+
+  <li><strong>Freshness.</strong> Recently updated content is associated with substantially more citations, although the link is a strong correlation and not a guaranteed multiplier.</li>
+
+  <li><strong>Index access.</strong> Allow the right crawlers (OAI-SearchBot and others) so that AI systems can retrieve your pages at all. This is a hard requirement.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>Structured data helps with that last point too, because it makes your content explicitly machine-readable so an agent can act on it. That is the agent-readiness case for schema, and it does not depend on any citation boost.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="where-to-invest">Where to invest your effort</ProseHeading>
+
+<ProseText>This priority order follows the evidence:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Make sure the right AI crawlers can reach your site. Without access there is no citation.</li>
+
+  <li>Write comprehensive, well-structured pages with question-led headings and the answer near the top.</li>
+
+  <li>Keep important pages fresh, with clear <InlineCode>dateModified</InlineCode> signals.</li>
+
+  <li>Build authority the slow way by becoming the source that other sources reference.</li>
+
+  <li>Add structured data for the right reasons (rich results and agent parseability), not as a citation multiplier.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bottom-line">The bottom line</ProseHeading>
+
+<ProseText>Schema markup is a baseline for machine-readability and a sensible investment for rich results and agent parseability. It is not a switch that makes AI cite you, and in the controlled data, adding it to a page did not move citations. Keep your structured data clean, then spend the rest of your effort on what correlates with being cited: authority, comprehensiveness, structure, and freshness. Our scanner scores all of these.</ProseText>
+
+<ProseText>To see how individual AI systems choose sources, read our posts on <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">how ChatGPT chooses which websites to cite</TextLink>, <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">how Google AI Overviews selects sources</TextLink>, and <TextLink href="/en/blog/what-is-ai-agent-readiness">what AI agent readiness means</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank"> Ahrefs: We Tracked 1,885 Pages Adding Schema </TextLink> (controlled study of schema's effect on AI citations)</li>
+
+  <li><TextLink href="https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/" target="_blank"> searchVIU: What AI assistants actually parse </TextLink> (retrieval test across five AI systems)</li>
+
+  <li><TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank"> Kevin Indig / Growth Memo: The science of how AI picks its sources </TextLink> (3M responses, 30M citations, content-structure analysis)</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank"> Insightland: Structured Data and AI Search </TextLink> (FAQPage schema visibility correlation)</li>
+
+  <li><TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank"> Wellows: AI Overview Ranking Factors </TextLink> (schema and E-E-A-T correlations in Google AI Overviews)</li>
+
+</ProseList>

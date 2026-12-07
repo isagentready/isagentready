@@ -1,0 +1,49 @@
+{
+  "id": "ia.page-token-budget",
+  "legacy_id": "3.16",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Page token budget",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": null,
+  "why": "A large HTML page costs agents many tokens. This checkpoint is retired. Old reports still show it.",
+  "references": [],
+  "fix": {
+    "summary": "Keep the HTML of each page small and serve a Markdown version.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Remove inline scripts and styles that the content does not need.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.page-token-budget"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [],
+    "retired": "2026-09-02",
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Tokenbudget van de pagina",
+      "why": "Een grote HTML-pagina kost agents veel tokens. Dit checkpoint is gestopt. Oude rapporten tonen het nog.",
+      "fix_summary": "Houd de HTML van elke pagina klein en lever een Markdown-versie.",
+      "steps": [
+        "Verwijder inline scripts en styles die de content niet nodig heeft."
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@isagentready/test-support",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./cpu-time": "./src/cpu-time.ts",
+    "./scaling": "./src/scaling.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  }
+}

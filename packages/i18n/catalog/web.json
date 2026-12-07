@@ -1,0 +1,2981 @@
+{
+  "domain": "web",
+  "messages": [
+    {
+      "id": "web_copy_the_prompt_2fce9585",
+      "context": null,
+      "msgid": "Copy the prompt",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Copy the prompt"
+        ],
+        "nl": [
+          "Prompt kopiëren"
+        ]
+      }
+    },
+    {
+      "id": "web_could_not_copy_the_prompt_d4d32bdd",
+      "context": null,
+      "msgid": "Could not copy the prompt",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Could not copy the prompt"
+        ],
+        "nl": [
+          "Kon de prompt niet kopiëren"
+        ]
+      }
+    },
+    {
+      "id": "web_count_more_item_is_not_shown_28c4d3cf",
+      "context": null,
+      "msgid": "%{count} more item is not shown.",
+      "plural": "%{count} more items are not shown.",
+      "translations": {
+        "en": [
+          "%{count} more item is not shown.",
+          "%{count} more items are not shown."
+        ],
+        "nl": [
+          "Nog %{count} item wordt niet getoond.",
+          "Nog %{count} items worden niet getoond."
+        ]
+      }
+    },
+    {
+      "id": "web_download_markdown_858538ac",
+      "context": null,
+      "msgid": "Download Markdown",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Download Markdown"
+        ],
+        "nl": [
+          "Markdown downloaden"
+        ]
+      }
+    },
+    {
+      "id": "web_download_the_prompt_96e0c4a2",
+      "context": null,
+      "msgid": "Download the prompt",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Download the prompt"
+        ],
+        "nl": [
+          "Prompt downloaden"
+        ]
+      }
+    },
+    {
+      "id": "web_export_this_report_4abaca37",
+      "context": null,
+      "msgid": "Export this report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Export this report"
+        ],
+        "nl": [
+          "Dit rapport exporteren"
+        ]
+      }
+    },
+    {
+      "id": "web_live_updates_are_not_available_the_cef48d22",
+      "context": null,
+      "msgid": "Live updates are not available. The page checks the scan every few seconds.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Live updates are not available. The page checks the scan every few seconds."
+        ],
+        "nl": [
+          "Live updates zijn niet beschikbaar. De pagina controleert de scan om de paar seconden."
+        ]
+      }
+    },
+    {
+      "id": "web_markdown_for_your_notes_or_a_e92de77b",
+      "context": null,
+      "msgid": "Markdown for your notes, or a prompt for a coding assistant",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Markdown for your notes, or a prompt for a coding assistant"
+        ],
+        "nl": [
+          "Markdown voor je notities, of een prompt voor een codeerassistent"
+        ]
+      }
+    },
+    {
+      "id": "web_must_be_a_valid_email_address_2790fe26",
+      "context": null,
+      "msgid": "must be a valid email address",
+      "plural": null,
+      "translations": {
+        "en": [
+          "must be a valid email address"
+        ],
+        "nl": [
+          "moet een geldig e-mailadres zijn"
+        ]
+      }
+    },
+    {
+      "id": "web_prompt_copied_3b3b758b",
+      "context": null,
+      "msgid": "Prompt copied",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Prompt copied"
+        ],
+        "nl": [
+          "Prompt gekopieerd"
+        ]
+      }
+    },
+    {
+      "id": "web_reason_code_0b2e3864",
+      "context": null,
+      "msgid": "Reason code",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Reason code"
+        ],
+        "nl": [
+          "Redencode"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_progress_eee3a299",
+      "context": null,
+      "msgid": "Scan progress",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan progress"
+        ],
+        "nl": [
+          "Voortgang van de scan"
+        ]
+      }
+    },
+    {
+      "id": "web_the_free_tools_are_busy_please_97639a63",
+      "context": null,
+      "msgid": "The free tools are busy. Please try again in a minute.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The free tools are busy. Please try again in a minute."
+        ],
+        "nl": [
+          "De gratis tools zijn bezet. Probeer het over een minuut opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_the_prompt_holds_text_from_the_39878dab",
+      "context": null,
+      "msgid": "The prompt holds text from the scanned site. Read it before a coding assistant acts on it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The prompt holds text from the scanned site. Read it before a coding assistant acts on it."
+        ],
+        "nl": [
+          "De prompt bevat tekst van de gescande site. Lees hem voordat een codeerassistent ermee aan de slag gaat."
+        ]
+      }
+    },
+    {
+      "id": "web_the_result_is_ready_14b2096c",
+      "context": null,
+      "msgid": "The result is ready.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The result is ready."
+        ],
+        "nl": [
+          "Het resultaat is klaar."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_is_in_the_queue_2b56960a",
+      "context": null,
+      "msgid": "The scan is in the queue.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan is in the queue."
+        ],
+        "nl": [
+          "De scan staat in de wachtrij."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_is_starting_this_can_316622fe",
+      "context": null,
+      "msgid": "The scanner is starting. This can take a minute.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner is starting. This can take a minute."
+        ],
+        "nl": [
+          "De scanner start. Dit kan een minuut duren."
+        ]
+      }
+    },
+    {
+      "id": "web_this_page_refreshes_every_seconds_seconds_56f9f979",
+      "context": null,
+      "msgid": "This page refreshes every %{seconds} seconds until the scan is done.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This page refreshes every %{seconds} seconds until the scan is done."
+        ],
+        "nl": [
+          "Deze pagina ververst elke %{seconds} seconden tot de scan klaar is."
+        ]
+      }
+    },
+    {
+      "id": "web_unexpected_character_4731489b",
+      "context": null,
+      "msgid": "unexpected character",
+      "plural": null,
+      "translations": {
+        "en": [
+          "unexpected character"
+        ],
+        "nl": [
+          "onverwacht teken"
+        ]
+      }
+    },
+    {
+      "id": "web_unexpected_end_of_input_60fee24e",
+      "context": null,
+      "msgid": "unexpected end of input",
+      "plural": null,
+      "translations": {
+        "en": [
+          "unexpected end of input"
+        ],
+        "nl": [
+          "onverwacht einde van de invoer"
+        ]
+      }
+    },
+    {
+      "id": "web_update_llms_txt_becb9180",
+      "context": null,
+      "msgid": "Update llms.txt",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Update llms.txt"
+        ],
+        "nl": [
+          "llms.txt bijwerken"
+        ]
+      }
+    },
+    {
+      "id": "web_place_position_in_the_audit_queue_4eec6729",
+      "context": null,
+      "msgid": "Place %{position} in the audit queue. One audit runs at a time and takes up to one hour.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Place %{position} in the audit queue. One audit runs at a time and takes up to one hour."
+        ],
+        "nl": [
+          "Plaats %{position} in de wachtrij voor audits. Er loopt één audit tegelijk, en die duurt maximaal een uur."
+        ]
+      }
+    },
+    {
+      "id": "web_no_websites_match_these_filters_d189e43b",
+      "context": null,
+      "msgid": "No websites match these filters",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No websites match these filters"
+        ],
+        "nl": [
+          "Geen websites voldoen aan deze filters"
+        ]
+      }
+    },
+    {
+      "id": "web_change_or_clear_the_filters_to_98cd3e7e",
+      "context": null,
+      "msgid": "Change or clear the filters to see more websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Change or clear the filters to see more websites."
+        ],
+        "nl": [
+          "Wijzig of wis de filters om meer websites te zien."
+        ]
+      }
+    },
+    {
+      "id": "web_show_all_websites_6bb2d131",
+      "context": null,
+      "msgid": "Show all websites",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Show all websites"
+        ],
+        "nl": [
+          "Toon alle websites"
+        ]
+      }
+    },
+    {
+      "id": "web_ranked_websites_446217d2",
+      "context": null,
+      "msgid": "Ranked websites",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Ranked websites"
+        ],
+        "nl": [
+          "Gerangschikte websites"
+        ]
+      }
+    },
+    {
+      "id": "web_start_the_scans_6b0e105c",
+      "context": null,
+      "msgid": "Start the scans",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Start the scans"
+        ],
+        "nl": [
+          "Start de scans"
+        ]
+      }
+    },
+    {
+      "id": "web_not_scanned_yet_bcc80afa",
+      "context": null,
+      "msgid": "Not scanned yet",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not scanned yet"
+        ],
+        "nl": [
+          "Nog niet gescand"
+        ]
+      }
+    },
+    {
+      "id": "web_this_page_loads_again_every_5_aff3210e",
+      "context": null,
+      "msgid": "This page loads again every 5 seconds until both scans are complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This page loads again every 5 seconds until both scans are complete."
+        ],
+        "nl": [
+          "Deze pagina laadt elke 5 seconden opnieuw tot beide scans klaar zijn."
+        ]
+      }
+    },
+    {
+      "id": "web_a_wildcard_dns_record_gives_this_e75f7ee8",
+      "context": null,
+      "msgid": "A wildcard DNS record gives this value. Add the record on the exact name shown above, not as a wildcard.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A wildcard DNS record gives this value. Add the record on the exact name shown above, not as a wildcard."
+        ],
+        "nl": [
+          "Een wildcard-DNS-record geeft deze waarde. Voeg het record toe op de exacte naam hierboven, niet als wildcard."
+        ]
+      }
+    },
+    {
+      "id": "web_the_two_dns_resolvers_gave_different_f425ea9d",
+      "context": null,
+      "msgid": "The two DNS resolvers gave different answers. Try again in a few minutes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The two DNS resolvers gave different answers. Try again in a few minutes."
+        ],
+        "nl": [
+          "De twee DNS-resolvers gaven verschillende antwoorden. Probeer het over een paar minuten opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_website_domain_07635d31",
+      "context": null,
+      "msgid": "Website: %{domain}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Website: %{domain}"
+        ],
+        "nl": [
+          "Website: %{domain}"
+        ]
+      }
+    },
+    {
+      "id": "web_total_websites_ranked_average_score_average_3626020f",
+      "context": null,
+      "msgid": "%{total} websites ranked. Average score %{average}/100. %{ready} score %{minimum} or more.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{total} websites ranked. Average score %{average}/100. %{ready} score %{minimum} or more."
+        ],
+        "nl": [
+          "%{total} websites in de ranglijst. Gemiddelde score %{average}/100. %{ready} scoren %{minimum} of hoger."
+        ]
+      }
+    },
+    {
+      "id": "web_not_measurable_bd6f7669",
+      "context": null,
+      "msgid": "Not measurable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not measurable"
+        ],
+        "nl": [
+          "Niet meetbaar"
+        ]
+      }
+    },
+    {
+      "id": "web_incomplete_scans_1c41c2b1",
+      "context": null,
+      "msgid": "Incomplete scans",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Incomplete scans"
+        ],
+        "nl": [
+          "Onvolledige scans"
+        ]
+      }
+    },
+    {
+      "id": "web_earlier_methodology_not_ranked_1fe8efee",
+      "context": null,
+      "msgid": "Earlier methodology, not ranked",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Earlier methodology, not ranked"
+        ],
+        "nl": [
+          "Eerdere methodiek, niet gerangschikt"
+        ]
+      }
+    },
+    {
+      "id": "web_no_websites_in_this_list_ca97d459",
+      "context": null,
+      "msgid": "No websites in this list.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No websites in this list."
+        ],
+        "nl": [
+          "Er staan geen websites in deze lijst."
+        ]
+      }
+    },
+    {
+      "id": "web_previous_page_42b63909",
+      "context": null,
+      "msgid": "Previous page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Previous page"
+        ],
+        "nl": [
+          "Vorige pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_next_page_888c8aa5",
+      "context": null,
+      "msgid": "Next page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Next page"
+        ],
+        "nl": [
+          "Volgende pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_the_site_presented_an_access_challenge_46eeef05",
+      "context": null,
+      "msgid": "The site presented an access challenge.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The site presented an access challenge."
+        ],
+        "nl": [
+          "De website toonde een toegangscontrole."
+        ]
+      }
+    },
+    {
+      "id": "web_the_site_blocked_the_scan_22ef1297",
+      "context": null,
+      "msgid": "The site blocked the scan.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The site blocked the scan."
+        ],
+        "nl": [
+          "De website blokkeerde de scan."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_could_not_access_the_ff7627e6",
+      "context": null,
+      "msgid": "The scanner could not access the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner could not access the site."
+        ],
+        "nl": [
+          "De scanner kon de website niet bereiken."
+        ]
+      }
+    },
+    {
+      "id": "web_a_scan_check_failed_to_complete_621b9c36",
+      "context": null,
+      "msgid": "A scan check failed to complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A scan check failed to complete."
+        ],
+        "nl": [
+          "Een scancontrole kon niet worden voltooid."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_returned_invalid_evidence_f6a81660",
+      "context": null,
+      "msgid": "The scan returned invalid evidence.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan returned invalid evidence."
+        ],
+        "nl": [
+          "De scan bevatte ongeldige meetgegevens."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_has_too_few_measurements_9cb60d0a",
+      "context": null,
+      "msgid": "The scan has too few measurements.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan has too few measurements."
+        ],
+        "nl": [
+          "De scan heeft te weinig meetgegevens."
+        ]
+      }
+    },
+    {
+      "id": "web_no_measurements_applied_to_this_site_3c9d99e4",
+      "context": null,
+      "msgid": "No measurements applied to this site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No measurements applied to this site."
+        ],
+        "nl": [
+          "Geen van de metingen was van toepassing op deze website."
+        ]
+      }
+    },
+    {
+      "id": "web_a_radar_chart_requires_three_categories_1f553b4b",
+      "context": null,
+      "msgid": "A radar chart requires three categories with a score for both sites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A radar chart requires three categories with a score for both sites."
+        ],
+        "nl": [
+          "Voor een radardiagram zijn drie categorieën met een score voor beide websites nodig."
+        ]
+      }
+    },
+    {
+      "id": "web_incomplete_scan_dc63e558",
+      "context": null,
+      "msgid": "Incomplete scan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Incomplete scan"
+        ],
+        "nl": [
+          "Onvolledige scan"
+        ]
+      }
+    },
+    {
+      "id": "web_compare_scores_categories_and_profiles_for_15489753",
+      "context": null,
+      "msgid": "Compare scores, categories and profiles for two websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Compare scores, categories and profiles for two websites."
+        ],
+        "nl": [
+          "Vergelijk de scores, categorieën en profielen van twee websites."
+        ]
+      }
+    },
+    {
+      "id": "web_domain_a_scored_score_a_100_0282444d",
+      "context": null,
+      "msgid": "%{domain_a} scored %{score_a}/100 and %{domain_b} scored %{score_b}/100 under methodology %{methodology}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{domain_a} scored %{score_a}/100 and %{domain_b} scored %{score_b}/100 under methodology %{methodology}."
+        ],
+        "nl": [
+          "%{domain_a} scoorde %{score_a}/100 en %{domain_b} scoorde %{score_b}/100 volgens methodologie %{methodology}."
+        ]
+      }
+    },
+    {
+      "id": "web_a_comparison_requires_two_scores_from_be211238",
+      "context": null,
+      "msgid": "A comparison requires two scores from the same methodology.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A comparison requires two scores from the same methodology."
+        ],
+        "nl": [
+          "Een vergelijking vereist twee scores volgens dezelfde methodologie."
+        ]
+      }
+    },
+    {
+      "id": "web_website_readiness_rankings_406cd2db",
+      "context": null,
+      "msgid": "Website readiness rankings",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Website readiness rankings"
+        ],
+        "nl": [
+          "Ranglijst voor websitegereedheid"
+        ]
+      }
+    },
+    {
+      "id": "web_compare_the_headline_scores_of_websites_c1f04b09",
+      "context": null,
+      "msgid": "Compare the headline scores of websites scanned under methodology 2027-01.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Compare the headline scores of websites scanned under methodology 2027-01."
+        ],
+        "nl": [
+          "Vergelijk de totaalscores van websites die volgens methodiek 2027-01 zijn gescand."
+        ]
+      }
+    },
+    {
+      "id": "web_industry_readiness_rankings_339493f7",
+      "context": null,
+      "msgid": "%{industry} readiness rankings",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{industry} readiness rankings"
+        ],
+        "nl": [
+          "Ranglijst voor websitegereedheid in de sector %{industry}"
+        ]
+      }
+    },
+    {
+      "id": "web_compare_headline_scores_for_websites_in_1a7dc13a",
+      "context": null,
+      "msgid": "Compare headline scores for websites in %{industry} under methodology 2027-01.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Compare headline scores for websites in %{industry} under methodology 2027-01."
+        ],
+        "nl": [
+          "Vergelijk de totaalscores van websites in de sector %{industry} volgens methodiek 2027-01."
+        ]
+      }
+    },
+    {
+      "id": "web_grade_bands_330cb8d6",
+      "context": null,
+      "msgid": "Grade bands",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade bands"
+        ],
+        "nl": [
+          "Scoregrenzen"
+        ]
+      }
+    },
+    {
+      "id": "web_scored_categories_f657989f",
+      "context": null,
+      "msgid": "Scored categories",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scored categories"
+        ],
+        "nl": [
+          "Categorieën voor de score"
+        ]
+      }
+    },
+    {
+      "id": "web_additional_findings_49da7ab4",
+      "context": null,
+      "msgid": "Additional findings",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Additional findings"
+        ],
+        "nl": [
+          "Aanvullende bevindingen"
+        ]
+      }
+    },
+    {
+      "id": "web_issues_d45b847b",
+      "context": null,
+      "msgid": "Issues",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Issues"
+        ],
+        "nl": [
+          "Aandachtspunten"
+        ]
+      }
+    },
+    {
+      "id": "web_homepage_access_67473fbf",
+      "context": null,
+      "msgid": "Homepage access",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Homepage access"
+        ],
+        "nl": [
+          "Toegang tot de homepage"
+        ]
+      }
+    },
+    {
+      "id": "web_adoption_percentage_6867092f",
+      "context": null,
+      "msgid": "Adoption: %{percentage}%",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Adoption: %{percentage}%"
+        ],
+        "nl": [
+          "Adoptie: %{percentage}%"
+        ]
+      }
+    },
+    {
+      "id": "web_potential_gain_points_points_93a85f45",
+      "context": null,
+      "msgid": "Potential gain: %{points} points",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Potential gain: %{points} points"
+        ],
+        "nl": [
+          "Mogelijke winst: %{points} punten"
+        ]
+      }
+    },
+    {
+      "id": "web_recommended_fix_db6e9e1d",
+      "context": null,
+      "msgid": "Recommended fix",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Recommended fix"
+        ],
+        "nl": [
+          "Aanbevolen oplossing"
+        ]
+      }
+    },
+    {
+      "id": "web_verify_the_fix_60d98116",
+      "context": null,
+      "msgid": "Verify the fix",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Verify the fix"
+        ],
+        "nl": [
+          "Controleer de oplossing"
+        ]
+      }
+    },
+    {
+      "id": "web_applicable_96f69c96",
+      "context": null,
+      "msgid": "Applicable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Applicable"
+        ],
+        "nl": [
+          "Van toepassing"
+        ]
+      }
+    },
+    {
+      "id": "web_awarded_share_percentage_282e05ea",
+      "context": null,
+      "msgid": "Awarded share: %{percentage}%",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Awarded share: %{percentage}%"
+        ],
+        "nl": [
+          "Toegekend aandeel: %{percentage}%"
+        ]
+      }
+    },
+    {
+      "id": "web_access_gate_26e4b67c",
+      "context": null,
+      "msgid": "Access gate",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Access gate"
+        ],
+        "nl": [
+          "Toegangscontrole"
+        ]
+      }
+    },
+    {
+      "id": "web_headline_score_7c2475b1",
+      "context": null,
+      "msgid": "Headline score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Headline score"
+        ],
+        "nl": [
+          "Totaalscore"
+        ]
+      }
+    },
+    {
+      "id": "web_ai_usage_preference_6670d343",
+      "context": null,
+      "msgid": "AI usage preference",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI usage preference"
+        ],
+        "nl": [
+          "Voorkeur voor AI-gebruik"
+        ]
+      }
+    },
+    {
+      "id": "web_the_homepage_requires_a_verification_step_4bb0b64c",
+      "context": null,
+      "msgid": "The homepage requires a verification step.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The homepage requires a verification step."
+        ],
+        "nl": [
+          "De homepage vereist een extra verificatiestap."
+        ]
+      }
+    },
+    {
+      "id": "web_the_homepage_blocks_access_92128c68",
+      "context": null,
+      "msgid": "The homepage blocks access.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The homepage blocks access."
+        ],
+        "nl": [
+          "De homepage blokkeert de toegang."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_could_not_load_the_2d8ba521",
+      "context": null,
+      "msgid": "The scanner could not load the homepage.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner could not load the homepage."
+        ],
+        "nl": [
+          "De scanner kon de homepage niet laden."
+        ]
+      }
+    },
+    {
+      "id": "web_a_check_could_not_finish_c008f9d5",
+      "context": null,
+      "msgid": "A check could not finish.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A check could not finish."
+        ],
+        "nl": [
+          "Een controle kon niet worden voltooid."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_evidence_is_inconsistent_6f778fc3",
+      "context": null,
+      "msgid": "The scan evidence is inconsistent.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan evidence is inconsistent."
+        ],
+        "nl": [
+          "De meetgegevens spreken elkaar tegen."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_could_not_measure_enough_ef4ff5a7",
+      "context": null,
+      "msgid": "The scanner could not measure enough checkpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner could not measure enough checkpoints."
+        ],
+        "nl": [
+          "De scanner kon onvoldoende controlepunten meten."
+        ]
+      }
+    },
+    {
+      "id": "web_no_applicable_evidence_is_available_131456d1",
+      "context": null,
+      "msgid": "No applicable evidence is available.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No applicable evidence is available."
+        ],
+        "nl": [
+          "Er zijn geen toepasselijke meetgegevens beschikbaar."
+        ]
+      }
+    },
+    {
+      "id": "web_no_observation_7676dda2",
+      "context": null,
+      "msgid": "No observation",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No observation"
+        ],
+        "nl": [
+          "Geen waarneming"
+        ]
+      }
+    },
+    {
+      "id": "web_view_the_full_report_ae558c00",
+      "context": null,
+      "msgid": "View the full report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "View the full report"
+        ],
+        "nl": [
+          "Bekijk het volledige rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_full_scan_score_4736e9ad",
+      "context": null,
+      "msgid": "Full scan score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Full scan score"
+        ],
+        "nl": [
+          "Score van de volledige scan"
+        ]
+      }
+    },
+    {
+      "id": "web_start_to_end_0a5fd53b",
+      "context": null,
+      "msgid": "%{start} to %{end}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{start} to %{end}"
+        ],
+        "nl": [
+          "%{start} tot %{end}"
+        ]
+      }
+    },
+    {
+      "id": "web_could_not_load_the_research_report_6e910161",
+      "context": null,
+      "msgid": "Could not load the research report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Could not load the research report"
+        ],
+        "nl": [
+          "Kon het onderzoeksrapport niet laden"
+        ]
+      }
+    },
+    {
+      "id": "web_ai_training_exposure_the_score_does_e9da636d",
+      "context": null,
+      "msgid": "AI training exposure. The score does not change.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI training exposure. The score does not change."
+        ],
+        "nl": [
+          "AI-trainingsblootstelling. De score verandert niet."
+        ]
+      }
+    },
+    {
+      "id": "web_result_sets_942a3f5f",
+      "context": null,
+      "msgid": "Result sets",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Result sets"
+        ],
+        "nl": [
+          "Resultatenlijsten"
+        ]
+      }
+    },
+    {
+      "id": "web_winner_scored_winner_score_100_and_59a540a0",
+      "context": null,
+      "msgid": "%{winner} scored %{winner_score}/100 and %{loser} scored %{loser_score}/100 under methodology %{methodology}, a difference of %{diff} points. This static comparison does not predict agent task success.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{winner} scored %{winner_score}/100 and %{loser} scored %{loser_score}/100 under methodology %{methodology}, a difference of %{diff} points. This static comparison does not predict agent task success."
+        ],
+        "nl": [
+          "%{winner} scoorde %{winner_score}/100 en %{loser} scoorde %{loser_score}/100 volgens methodologie %{methodology}, een verschil van %{diff} punten. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+        ]
+      }
+    },
+    {
+      "id": "web_both_websites_scored_score_100_under_9d3d3799",
+      "context": null,
+      "msgid": "Both websites scored %{score}/100 under methodology %{methodology}. This static comparison does not predict agent task success.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Both websites scored %{score}/100 under methodology %{methodology}. This static comparison does not predict agent task success."
+        ],
+        "nl": [
+          "Beide websites scoorden %{score}/100 volgens methodologie %{methodology}. Deze statische vergelijking voorspelt niet of een agenttaak slaagt."
+        ]
+      }
+    },
+    {
+      "id": "web_ai_crawlers_agents_5493cdcd",
+      "context": null,
+      "msgid": "AI crawlers: %{agents}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI crawlers: %{agents}"
+        ],
+        "nl": [
+          "AI-crawlers: %{agents}"
+        ]
+      }
+    },
+    {
+      "id": "web_no_robots_txt_group_applies_to_f8bd76b8",
+      "context": null,
+      "msgid": "No robots.txt group applies to these crawlers, so they may fetch every path.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No robots.txt group applies to these crawlers, so they may fetch every path."
+        ],
+        "nl": [
+          "Geen robots.txt-groep geldt voor deze crawlers, dus ze mogen elk pad ophalen."
+        ]
+      }
+    },
+    {
+      "id": "web_the_group_has_more_rules_than_f64b0668",
+      "context": null,
+      "msgid": "The group has more rules than this list shows.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The group has more rules than this list shows."
+        ],
+        "nl": [
+          "De groep heeft meer regels dan deze lijst toont."
+        ]
+      }
+    },
+    {
+      "id": "web_ai_systems_access_websites_in_different_53c84af2",
+      "context": null,
+      "msgid": "AI systems access websites in different ways. We scan 4 categories of signals that help crawlers retrieve content and browser agents complete tasks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI systems access websites in different ways. We scan 4 categories of signals that help crawlers retrieve content and browser agents complete tasks."
+        ],
+        "nl": [
+          "AI-systemen benaderen websites op verschillende manieren. We scannen 4 categorieën signalen die crawlers helpen content op te halen en browseragents helpen taken uit te voeren."
+        ]
+      }
+    },
+    {
+      "id": "web_compare_two_websites_side_by_side_4f8effea",
+      "context": null,
+      "msgid": "Compare two websites side-by-side across all 4 weighted categories.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Compare two websites side-by-side across all 4 weighted categories."
+        ],
+        "nl": [
+          "Vergelijk twee websites zij aan zij op alle 4 gewogen categorieën."
+        ]
+      }
+    },
+    {
+      "id": "web_each_category_receives_a_0_100_c1fc39e3",
+      "context": null,
+      "msgid": "Each category receives a 0-100 score based on individual checkpoints. The overall score is a weighted average of the categories that apply, converted to a letter grade from F (0-39) to A (90-100). Access and discovery and Readable content carry 35% each as an explicit versioned policy choice, not as a claim of measured causal impact. A site that blocks the scanner gets no score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Each category receives a 0-100 score based on individual checkpoints. The overall score is a weighted average of the categories that apply, converted to a letter grade from F (0-39) to A (90-100). Access and discovery and Readable content carry 35% each as an explicit versioned policy choice, not as a claim of measured causal impact. A site that blocks the scanner gets no score."
+        ],
+        "nl": [
+          "Elke categorie krijgt een score van 0-100 op basis van individuele checkpoints. De totaalscore is een gewogen gemiddelde van de categorieën die van toepassing zijn, omgezet naar een lettercijfer van F (0-39) tot A (90-100). Toegang en vindbaarheid en Leesbare inhoud dragen elk 35% als expliciete beleidskeuze per versie, niet als claim van gemeten causale impact. Een site die de scanner blokkeert, krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "web_enter_your_url_and_get_a_ce3c3ae1",
+      "context": null,
+      "msgid": "Enter your URL and get a detailed AI readiness report in under a minute. 4 categories, actionable recommendations.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Enter your URL and get a detailed AI readiness report in under a minute. 4 categories, actionable recommendations."
+        ],
+        "nl": [
+          "Voer je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 4 categorieën, concrete aanbevelingen."
+        ]
+      }
+    },
+    {
+      "id": "web_every_failed_checkpoint_comes_with_a_c98d2c29",
+      "context": null,
+      "msgid": "Every failed checkpoint comes with a prioritized recommendation and copy-paste code to fix it. Your report includes per-checkpoint pass/fail results, specific fixes, and a radar chart of your category scores.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Every failed checkpoint comes with a prioritized recommendation and copy-paste code to fix it. Your report includes per-checkpoint pass/fail results, specific fixes, and a radar chart of your category scores."
+        ],
+        "nl": [
+          "Elk gefaald checkpoint bevat een geprioriteerde aanbeveling en kopieerbare code om het te verhelpen. Je rapport bevat per checkpoint geslaagd/gefaald resultaten, specifieke fixes en een radargrafiek van je categoriescores."
+        ]
+      }
+    },
+    {
+      "id": "web_isagentready_reports_three_purpose_profiles_and_04026e77",
+      "context": null,
+      "msgid": "IsAgentReady reports three purpose profiles and a headline score across four weighted categories. Weights and grade bands are explicit versioned policy choices. Static scores do not predict agent task success.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "IsAgentReady reports three purpose profiles and a headline score across four weighted categories. Weights and grade bands are explicit versioned policy choices. Static scores do not predict agent task success."
+        ],
+        "nl": [
+          "IsAgentReady rapporteert drie doelprofielen en een totaalscore over vier gewogen categorieën. Gewichten en scorebanden zijn expliciete beleidskeuzes per versie. Statische scores voorspellen geen succesvolle agenttaken."
+        ]
+      }
+    },
+    {
+      "id": "web_learn_how_isagentready_measures_ai_agent_bde40d4c",
+      "context": null,
+      "msgid": "Learn how IsAgentReady measures AI agent readiness across 4 weighted categories. Understand access and discovery, readable content, interaction, and agent interfaces scoring.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Learn how IsAgentReady measures AI agent readiness across 4 weighted categories. Understand access and discovery, readable content, interaction, and agent interfaces scoring."
+        ],
+        "nl": [
+          "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 4 gewogen categorieën. Begrijp de scoring van toegang en vindbaarheid, leesbare inhoud, interactie en agent-interfaces."
+        ]
+      }
+    },
+    {
+      "id": "web_measure_published_signals_and_get_recommendations_9ed10fc9",
+      "context": null,
+      "msgid": "Measure published signals and get recommendations across 4 categories. The score and the grade appear only when the scanner could read the site and the evidence is complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Measure published signals and get recommendations across 4 categories. The score and the grade appear only when the scanner could read the site and the evidence is complete."
+        ],
+        "nl": [
+          "Meet gepubliceerde signalen en krijg aanbevelingen in 4 categorieën. De score en het cijfer verschijnen alleen als de scanner de site kon lezen en het bewijs volledig is."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_your_website_for_ai_agent_15f15f1d",
+      "context": null,
+      "msgid": "Scan your website for AI agent readiness. Get actionable recommendations across 4 categories.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan your website for AI agent readiness. Get actionable recommendations across 4 categories."
+        ],
+        "nl": [
+          "Scan je website op AI-agentgereedheid. Ontvang concrete aanbevelingen over 4 categorieën."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_your_website_for_ai_agent_66e63704",
+      "context": null,
+      "msgid": "Scan your website for AI agent readiness across 4 categories. Get actionable recommendations for access and discovery, readable content, interaction, and agent interfaces.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan your website for AI agent readiness across 4 categories. Get actionable recommendations for access and discovery, readable content, interaction, and agent interfaces."
+        ],
+        "nl": [
+          "Scan je website op AI-agentgereedheid in 4 categorieën. Ontvang concrete aanbevelingen voor toegang en vindbaarheid, leesbare inhoud, interactie en agent-interfaces."
+        ]
+      }
+    },
+    {
+      "id": "web_learn_about_our_4_category_scoring_3c394c89",
+      "context": null,
+      "msgid": "Learn about our 4-category scoring methodology.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Learn about our 4-category scoring methodology."
+        ],
+        "nl": [
+          "Lees meer over onze scoringsmethodologie met 4 categorieën."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_could_not_read_every_0422c19b",
+      "context": null,
+      "msgid": "The scanner could not read every robots.txt group, so this list is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner could not read every robots.txt group, so this list is incomplete."
+        ],
+        "nl": [
+          "De scanner kon niet elke robots.txt-groep lezen, dus deze lijst is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "web_agent_journey_1d096d1c",
+      "context": null,
+      "msgid": "Agent journey",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Agent journey"
+        ],
+        "nl": [
+          "Agentreis"
+        ]
+      }
+    },
+    {
+      "id": "web_get_in_87af006c",
+      "context": null,
+      "msgid": "Get in",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Get in"
+        ],
+        "nl": [
+          "Binnenkomen"
+        ]
+      }
+    },
+    {
+      "id": "web_passed_f45a6f77",
+      "context": null,
+      "msgid": "passed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "passed"
+        ],
+        "nl": [
+          "geslaagd"
+        ]
+      }
+    },
+    {
+      "id": "web_not_reached_b22c9fd6",
+      "context": null,
+      "msgid": "not reached",
+      "plural": null,
+      "translations": {
+        "en": [
+          "not reached"
+        ],
+        "nl": [
+          "niet bereikt"
+        ]
+      }
+    },
+    {
+      "id": "web_bot_challenge_8cd26989",
+      "context": null,
+      "msgid": "bot challenge",
+      "plural": null,
+      "translations": {
+        "en": [
+          "bot challenge"
+        ],
+        "nl": [
+          "botcontrole"
+        ]
+      }
+    },
+    {
+      "id": "web_access_refused_682b6c81",
+      "context": null,
+      "msgid": "access refused",
+      "plural": null,
+      "translations": {
+        "en": [
+          "access refused"
+        ],
+        "nl": [
+          "toegang geweigerd"
+        ]
+      }
+    },
+    {
+      "id": "web_no_page_09bd1713",
+      "context": null,
+      "msgid": "no page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "no page"
+        ],
+        "nl": [
+          "geen pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_grade_3f78665e",
+      "context": null,
+      "msgid": "Grade",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade"
+        ],
+        "nl": [
+          "Cijfer"
+        ]
+      }
+    },
+    {
+      "id": "web_methodology_version_weighted_mean_of_the_9b44c82e",
+      "context": null,
+      "msgid": "Methodology %{version} · weighted mean of the scored categories",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Methodology %{version} · weighted mean of the scored categories"
+        ],
+        "nl": [
+          "Methodologie %{version} · gewogen gemiddelde van de gescoorde categorieën"
+        ]
+      }
+    },
+    {
+      "id": "web_methodology_version_no_score_no_grade_a8a41cf4",
+      "context": null,
+      "msgid": "Methodology %{version} · no score, no grade, no rank",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Methodology %{version} · no score, no grade, no rank"
+        ],
+        "nl": [
+          "Methodologie %{version} · geen score, geen cijfer, geen rang"
+        ]
+      }
+    },
+    {
+      "id": "web_count_headline_checkpoint_assessed_53af7042",
+      "context": null,
+      "msgid": "%{count} headline checkpoint assessed",
+      "plural": "%{count} headline checkpoints assessed",
+      "translations": {
+        "en": [
+          "%{count} headline checkpoint assessed",
+          "%{count} headline checkpoints assessed"
+        ],
+        "nl": [
+          "%{count} hoofdcheckpoint beoordeeld",
+          "%{count} hoofdcheckpoints beoordeeld"
+        ]
+      }
+    },
+    {
+      "id": "web_count_not_measured_b2050cfc",
+      "context": null,
+      "msgid": "%{count} not measured",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{count} not measured"
+        ],
+        "nl": [
+          "%{count} niet gemeten"
+        ]
+      }
+    },
+    {
+      "id": "web_how_the_score_is_built_a7ac4262",
+      "context": null,
+      "msgid": "How the score is built",
+      "plural": null,
+      "translations": {
+        "en": [
+          "How the score is built"
+        ],
+        "nl": [
+          "Zo is de score opgebouwd"
+        ]
+      }
+    },
+    {
+      "id": "web_points_pts_99055386",
+      "context": null,
+      "msgid": "%{points} pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{points} pts"
+        ],
+        "nl": [
+          "%{points} ptn"
+        ]
+      }
+    },
+    {
+      "id": "web_category_scores_and_the_points_that_8b4a93f9",
+      "context": null,
+      "msgid": "Category scores and the points that each category loses",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Category scores and the points that each category loses"
+        ],
+        "nl": [
+          "Categoriescores en de punten die elke categorie verliest"
+        ]
+      }
+    },
+    {
+      "id": "web_category_3f59cbf7",
+      "context": null,
+      "msgid": "Category",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Category"
+        ],
+        "nl": [
+          "Categorie"
+        ]
+      }
+    },
+    {
+      "id": "web_points_lost_a49a447e",
+      "context": null,
+      "msgid": "Points lost",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Points lost"
+        ],
+        "nl": [
+          "Verloren punten"
+        ]
+      }
+    },
+    {
+      "id": "web_weight_weight_9b0e0320",
+      "context": null,
+      "msgid": "Weight %{weight}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Weight %{weight}"
+        ],
+        "nl": [
+          "Weging %{weight}"
+        ]
+      }
+    },
+    {
+      "id": "web_not_applicable_no_api_or_mcp_f509a453",
+      "context": null,
+      "msgid": "Not applicable: no API or MCP server advertised",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not applicable: no API or MCP server advertised"
+        ],
+        "nl": [
+          "Niet van toepassing: geen API of MCP-server aangekondigd"
+        ]
+      }
+    },
+    {
+      "id": "web_grade_bands_bands_0c91cfcf",
+      "context": null,
+      "msgid": "Grade bands: %{bands}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade bands: %{bands}."
+        ],
+        "nl": [
+          "Scoregrenzen: %{bands}."
+        ]
+      }
+    },
+    {
+      "id": "web_grade_from_min_a77405ea",
+      "context": null,
+      "msgid": "%{grade} from %{min}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{grade} from %{min}"
+        ],
+        "nl": [
+          "%{grade} vanaf %{min}"
+        ]
+      }
+    },
+    {
+      "id": "web_fix_this_next_aff6a033",
+      "context": null,
+      "msgid": "Fix this next",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fix this next"
+        ],
+        "nl": [
+          "Los dit eerst op"
+        ]
+      }
+    },
+    {
+      "id": "web_now_838cadfd",
+      "context": null,
+      "msgid": "Now",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Now"
+        ],
+        "nl": [
+          "Nu"
+        ]
+      }
+    },
+    {
+      "id": "web_after_the_fix_9f2c27bb",
+      "context": null,
+      "msgid": "After the fix",
+      "plural": null,
+      "translations": {
+        "en": [
+          "After the fix"
+        ],
+        "nl": [
+          "Na de oplossing"
+        ]
+      }
+    },
+    {
+      "id": "web_beyond_the_score_48016951",
+      "context": null,
+      "msgid": "Beyond the score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Beyond the score"
+        ],
+        "nl": [
+          "Buiten de score"
+        ]
+      }
+    },
+    {
+      "id": "web_these_checks_do_not_change_the_2e12a6b0",
+      "context": null,
+      "msgid": "These checks do not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "These checks do not change the score."
+        ],
+        "nl": [
+          "Deze controles veranderen de score niet."
+        ]
+      }
+    },
+    {
+      "id": "web_find_read_and_act_group_the_6f7a7ff6",
+      "context": null,
+      "msgid": "Find, Read and Act group the scored categories by the step of the agent that most of their checkpoints test. Soft-404 hygiene (in Find) and aria-hidden misuse (in Act) test reading.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Find, Read and Act group the scored categories by the step of the agent that most of their checkpoints test. Soft-404 hygiene (in Find) and aria-hidden misuse (in Act) test reading."
+        ],
+        "nl": [
+          "Vinden, Lezen en Handelen groeperen de gescoorde categorieën naar de stap van de agent die de meeste van hun checkpoints testen. Soft-404-hygiëne (bij Vinden) en misbruik van aria-hidden (bij Handelen) testen het lezen."
+        ]
+      }
+    },
+    {
+      "id": "web_not_scored_the_scanner_could_not_c1a301ab",
+      "context": null,
+      "msgid": "Not scored: the scanner could not read the site",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not scored: the scanner could not read the site"
+        ],
+        "nl": [
+          "Niet gescoord: de scanner kon de site niet lezen"
+        ]
+      }
+    },
+    {
+      "id": "web_let_agents_in_then_rescan_eac1fbfe",
+      "context": null,
+      "msgid": "Let agents in, then rescan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Let agents in, then rescan"
+        ],
+        "nl": [
+          "Laat agents binnen en scan opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_result_24326eda",
+      "context": null,
+      "msgid": "Result",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Result"
+        ],
+        "nl": [
+          "Resultaat"
+        ]
+      }
+    },
+    {
+      "id": "web_reason_a1303037",
+      "context": null,
+      "msgid": "Reason",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Reason"
+        ],
+        "nl": [
+          "Reden"
+        ]
+      }
+    },
+    {
+      "id": "web_about_this_check_86996ad4",
+      "context": null,
+      "msgid": "About this check",
+      "plural": null,
+      "translations": {
+        "en": [
+          "About this check"
+        ],
+        "nl": [
+          "Over deze controle"
+        ]
+      }
+    },
+    {
+      "id": "web_checkpoints_passed_per_step_7b2a754d",
+      "context": null,
+      "msgid": "Checkpoints passed per step",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checkpoints passed per step"
+        ],
+        "nl": [
+          "Geslaagde checkpoints per stap"
+        ]
+      }
+    },
+    {
+      "id": "web_filter_the_detailed_results_by_profile_1f061ee0",
+      "context": null,
+      "msgid": "Filter the detailed results by profile",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Filter the detailed results by profile"
+        ],
+        "nl": [
+          "Filter de gedetailleerde resultaten op profiel"
+        ]
+      }
+    },
+    {
+      "id": "web_then_count_more_action_ordered_by_7ecbf03e",
+      "context": null,
+      "msgid": "Then %{count} more action, ordered by potential gain",
+      "plural": "Then %{count} more actions, ordered by potential gain",
+      "translations": {
+        "en": [
+          "Then %{count} more action, ordered by potential gain",
+          "Then %{count} more actions, ordered by potential gain"
+        ],
+        "nl": [
+          "Daarna nog %{count} actie, geordend op mogelijke winst",
+          "Daarna nog %{count} acties, geordend op mogelijke winst"
+        ]
+      }
+    },
+    {
+      "id": "web_declared_904f76b9",
+      "context": null,
+      "msgid": "Declared",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Declared"
+        ],
+        "nl": [
+          "Opgegeven"
+        ]
+      }
+    },
+    {
+      "id": "web_not_declared_1c82b452",
+      "context": null,
+      "msgid": "Not declared",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not declared"
+        ],
+        "nl": [
+          "Niet opgegeven"
+        ]
+      }
+    },
+    {
+      "id": "web_weight_weight_points_of_100_points_bd27a9f0",
+      "context": null,
+      "msgid": "Weight %{weight} · %{points} of 100 points",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Weight %{weight} · %{points} of 100 points"
+        ],
+        "nl": [
+          "Weging %{weight} · %{points} van 100 punten"
+        ]
+      }
+    },
+    {
+      "id": "web_http_headers_c00b6c8d",
+      "context": null,
+      "msgid": "HTTP headers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "HTTP headers"
+        ],
+        "nl": [
+          "HTTP-headers"
+        ]
+      }
+    },
+    {
+      "id": "web_dns_record_fcc37fa7",
+      "context": null,
+      "msgid": "DNS record",
+      "plural": null,
+      "translations": {
+        "en": [
+          "DNS record"
+        ],
+        "nl": [
+          "DNS-record"
+        ]
+      }
+    },
+    {
+      "id": "web_text_4ade3134",
+      "context": null,
+      "msgid": "Text",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Text"
+        ],
+        "nl": [
+          "Tekst"
+        ]
+      }
+    },
+    {
+      "id": "web_shell_9250cf07",
+      "context": null,
+      "msgid": "Shell",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Shell"
+        ],
+        "nl": [
+          "Shell"
+        ]
+      }
+    },
+    {
+      "id": "web_download_the_report_as_json_f0dbece4",
+      "context": null,
+      "msgid": "Download the report as JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Download the report as JSON"
+        ],
+        "nl": [
+          "Download het rapport als JSON"
+        ]
+      }
+    },
+    {
+      "id": "web_report_contract_version_8b594908",
+      "context": null,
+      "msgid": "Report contract %{version}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Report contract %{version}"
+        ],
+        "nl": [
+          "Rapportcontract %{version}"
+        ]
+      }
+    },
+    {
+      "id": "web_markdown_or_a_prompt_for_your_cd22eefa",
+      "context": null,
+      "msgid": "Markdown or a prompt for your coding assistant",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Markdown or a prompt for your coding assistant"
+        ],
+        "nl": [
+          "Markdown of een prompt voor je codeerassistent"
+        ]
+      }
+    },
+    {
+      "id": "web_this_site_uses_provider_bot_protection_92d60722",
+      "context": null,
+      "msgid": "This site uses %{provider} bot protection. It gave the scanner a challenge page in place of the home page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This site uses %{provider} bot protection. It gave the scanner a challenge page in place of the home page."
+        ],
+        "nl": [
+          "Deze site gebruikt %{provider}-botbescherming. Die gaf de scanner een controlepagina in plaats van de homepage."
+        ]
+      }
+    },
+    {
+      "id": "web_this_site_uses_bot_protection_it_87e0d3ea",
+      "context": null,
+      "msgid": "This site uses bot protection. It gave the scanner a challenge page in place of the home page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This site uses bot protection. It gave the scanner a challenge page in place of the home page."
+        ],
+        "nl": [
+          "Deze site gebruikt botbescherming. Die gaf de scanner een controlepagina in plaats van de homepage."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_detected_it_from_the_3a63d8b1",
+      "context": null,
+      "msgid": "The scanner detected it from the headers and cookies of the response of the home page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner detected it from the headers and cookies of the response of the home page."
+        ],
+        "nl": [
+          "De scanner herkende die aan de headers en cookies van het antwoord van de homepage."
+        ]
+      }
+    },
+    {
+      "id": "web_allows_ai_crawlers_ca98e0c6",
+      "context": null,
+      "msgid": "Allows AI crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Allows AI crawlers"
+        ],
+        "nl": [
+          "Staat AI-crawlers toe"
+        ]
+      }
+    },
+    {
+      "id": "web_restricts_some_ai_crawlers_ebfb8037",
+      "context": null,
+      "msgid": "Restricts some AI crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Restricts some AI crawlers"
+        ],
+        "nl": [
+          "Beperkt een deel van de AI-crawlers"
+        ]
+      }
+    },
+    {
+      "id": "web_blocks_ai_crawlers_09ed218e",
+      "context": null,
+      "msgid": "Blocks AI crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Blocks AI crawlers"
+        ],
+        "nl": [
+          "Blokkeert AI-crawlers"
+        ]
+      }
+    },
+    {
+      "id": "web_count_group_for_ai_crawlers_c1c681ca",
+      "context": null,
+      "msgid": "%{count} group for AI crawlers",
+      "plural": "%{count} groups for AI crawlers",
+      "translations": {
+        "en": [
+          "%{count} group for AI crawlers",
+          "%{count} groups for AI crawlers"
+        ],
+        "nl": [
+          "%{count} groep voor AI-crawlers",
+          "%{count} groepen voor AI-crawlers"
+        ]
+      }
+    },
+    {
+      "id": "web_robots_txt_policy_2fdf70d2",
+      "context": null,
+      "msgid": "robots.txt policy",
+      "plural": null,
+      "translations": {
+        "en": [
+          "robots.txt policy"
+        ],
+        "nl": [
+          "robots.txt-beleid"
+        ]
+      }
+    },
+    {
+      "id": "web_we_are_rebuilding_the_rankings_faa06654",
+      "context": null,
+      "msgid": "We are rebuilding the rankings",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We are rebuilding the rankings"
+        ],
+        "nl": [
+          "We bouwen de ranglijst opnieuw op"
+        ]
+      }
+    },
+    {
+      "id": "web_each_new_scan_uses_methodology_version_e65f46d3",
+      "context": null,
+      "msgid": "Each new scan uses methodology %{version}. We scan each ranked website again with this methodology. A website appears in the rankings again when its new scan is complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Each new scan uses methodology %{version}. We scan each ranked website again with this methodology. A website appears in the rankings again when its new scan is complete."
+        ],
+        "nl": [
+          "Elke nieuwe scan gebruikt methodologie %{version}. We scannen elke gerankte website opnieuw met deze methodologie. Een website staat weer in de ranglijst zodra de nieuwe scan klaar is."
+        ]
+      }
+    },
+    {
+      "id": "web_when_the_access_gate_fails_the_7f50fb05",
+      "context": null,
+      "msgid": "When the access gate fails, the scanner cannot read the site and the scan gets no score, no grade and no rank.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "When the access gate fails, the scanner cannot read the site and the scan gets no score, no grade and no rank."
+        ],
+        "nl": [
+          "Als de toegangscontrole faalt, kan de scanner de site niet lezen en krijgt de scan geen score, geen cijfer en geen positie."
+        ]
+      }
+    },
+    {
+      "id": "web_this_is_an_earlier_methodology_version_da1f1af7",
+      "context": null,
+      "msgid": "This is an earlier methodology version kept for reference. New scans use %{version}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This is an earlier methodology version kept for reference. New scans use %{version}."
+        ],
+        "nl": [
+          "Dit is een eerdere versie van de methodologie ter referentie. Nieuwe scans gebruiken %{version}."
+        ]
+      }
+    },
+    {
+      "id": "web_starting_scanner_c421a951",
+      "context": null,
+      "msgid": "Starting scanner...",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Starting scanner..."
+        ],
+        "nl": [
+          "Scanner wordt gestart..."
+        ]
+      }
+    },
+    {
+      "id": "web_fetching_page_65a8bf48",
+      "context": null,
+      "msgid": "Fetching page...",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fetching page..."
+        ],
+        "nl": [
+          "Pagina ophalen..."
+        ]
+      }
+    },
+    {
+      "id": "web_checking_category_166b165a",
+      "context": null,
+      "msgid": "Checking %{category}...",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checking %{category}..."
+        ],
+        "nl": [
+          "%{category} controleren..."
+        ]
+      }
+    },
+    {
+      "id": "web_category_complete_71168879",
+      "context": null,
+      "msgid": "%{category} complete",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{category} complete"
+        ],
+        "nl": [
+          "%{category} voltooid"
+        ]
+      }
+    },
+    {
+      "id": "web_category_timed_out_c7fbc701",
+      "context": null,
+      "msgid": "%{category} timed out",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{category} timed out"
+        ],
+        "nl": [
+          "Time-out bij %{category}"
+        ]
+      }
+    },
+    {
+      "id": "web_category_failed_a0ddf5c3",
+      "context": null,
+      "msgid": "%{category} failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{category} failed"
+        ],
+        "nl": [
+          "%{category} mislukt"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_complete_95e63c2d",
+      "context": null,
+      "msgid": "Scan complete",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan complete"
+        ],
+        "nl": [
+          "Scan voltooid"
+        ]
+      }
+    },
+    {
+      "id": "web_queued_position_position_2b08b607",
+      "context": null,
+      "msgid": "Queued, position %{position}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Queued, position %{position}"
+        ],
+        "nl": [
+          "In de wachtrij, positie %{position}"
+        ]
+      }
+    },
+    {
+      "id": "web_points_of_100_pts_d8544eca",
+      "context": null,
+      "msgid": "%{points} of 100 pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{points} of 100 pts"
+        ],
+        "nl": [
+          "%{points} van 100 ptn"
+        ]
+      }
+    },
+    {
+      "id": "web_points_of_100_pts_base_weight_44be11f5",
+      "context": null,
+      "msgid": "%{points} of 100 pts (base weight %{weight})",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{points} of 100 pts (base weight %{weight})"
+        ],
+        "nl": [
+          "%{points} van 100 ptn (basisgewicht %{weight})"
+        ]
+      }
+    },
+    {
+      "id": "web_scored_category_weights_weight_rescale_to_5adc2f1e",
+      "context": null,
+      "msgid": "Scored category weights (%{weight}) rescale to 100 points.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scored category weights (%{weight}) rescale to 100 points."
+        ],
+        "nl": [
+          "Gewichten van gescoorde categorieën (%{weight}) worden herschaald naar 100 punten."
+        ]
+      }
+    },
+    {
+      "id": "web_points_pts_615bbc95",
+      "context": null,
+      "msgid": "-%{points} pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "-%{points} pts"
+        ],
+        "nl": [
+          "-%{points} ptn"
+        ]
+      }
+    },
+    {
+      "id": "web_0_pts_fdc09fa4",
+      "context": null,
+      "msgid": "0 pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "0 pts"
+        ],
+        "nl": [
+          "0 ptn"
+        ]
+      }
+    },
+    {
+      "id": "web_page_not_found_0b8d46ad",
+      "context": null,
+      "msgid": "Page not found",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page not found"
+        ],
+        "nl": [
+          "Pagina niet gevonden"
+        ]
+      }
+    },
+    {
+      "id": "web_server_error_fb449e16",
+      "context": null,
+      "msgid": "Server error",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Server error"
+        ],
+        "nl": [
+          "Serverfout"
+        ]
+      }
+    },
+    {
+      "id": "web_helpful_destinations_66a6b278",
+      "context": null,
+      "msgid": "Helpful destinations",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Helpful destinations"
+        ],
+        "nl": [
+          "Handige pagina's"
+        ]
+      }
+    },
+    {
+      "id": "web_try_again_79dded10",
+      "context": null,
+      "msgid": "Try again",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Try again"
+        ],
+        "nl": [
+          "Opnieuw proberen"
+        ]
+      }
+    },
+    {
+      "id": "web_no_rankings_found_for_this_industry_414dca5e",
+      "context": null,
+      "msgid": "No rankings found for this industry",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No rankings found for this industry"
+        ],
+        "nl": [
+          "Geen ranglijst gevonden voor deze sector"
+        ]
+      }
+    },
+    {
+      "id": "web_choose_another_industry_or_view_all_4fa031d7",
+      "context": null,
+      "msgid": "Choose another industry or view all ranked websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Choose another industry or view all ranked websites."
+        ],
+        "nl": [
+          "Kies een andere sector of bekijk alle gerankte websites."
+        ]
+      }
+    },
+    {
+      "id": "web_no_more_pages_9fee0f99",
+      "context": null,
+      "msgid": "No more pages",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No more pages"
+        ],
+        "nl": [
+          "Geen pagina's meer"
+        ]
+      }
+    },
+    {
+      "id": "web_this_page_is_past_the_end_b288f6b2",
+      "context": null,
+      "msgid": "This page is past the end of the results. Return to page 1 to see the list.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This page is past the end of the results. Return to page 1 to see the list."
+        ],
+        "nl": [
+          "Deze pagina ligt voorbij het einde van de resultaten. Ga terug naar pagina 1 om de lijst te zien."
+        ]
+      }
+    },
+    {
+      "id": "web_go_to_page_1_be1a0a5e",
+      "context": null,
+      "msgid": "Go to page 1",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Go to page 1"
+        ],
+        "nl": [
+          "Ga naar pagina 1"
+        ]
+      }
+    },
+    {
+      "id": "web_monitoring_is_temporarily_unavailable_aad978b1",
+      "context": null,
+      "msgid": "Monitoring is temporarily unavailable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Monitoring is temporarily unavailable"
+        ],
+        "nl": [
+          "Monitoring is tijdelijk niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "web_we_could_not_load_monitoring_right_bbd66b9a",
+      "context": null,
+      "msgid": "We could not load monitoring right now. Please refresh or try again in a moment.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We could not load monitoring right now. Please refresh or try again in a moment."
+        ],
+        "nl": [
+          "We kunnen monitoring nu niet laden. Vernieuw de pagina of probeer het zo nog eens."
+        ]
+      }
+    },
+    {
+      "id": "web_browse_by_industry_a8241144",
+      "context": null,
+      "msgid": "Browse by industry",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Browse by industry"
+        ],
+        "nl": [
+          "Blader op sector"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_not_found_44055113",
+      "context": null,
+      "msgid": "Scan not found",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan not found"
+        ],
+        "nl": [
+          "Scan niet gevonden"
+        ]
+      }
+    },
+    {
+      "id": "web_no_scan_results_found_for_domain_280082ae",
+      "context": null,
+      "msgid": "No scan results found for %{domain}. Start a scan below.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No scan results found for %{domain}. Start a scan below."
+        ],
+        "nl": [
+          "Geen scanresultaten gevonden voor %{domain}. Start hieronder een scan."
+        ]
+      }
+    },
+    {
+      "id": "web_ai_agent_readiness_scanner_24c27c62",
+      "context": null,
+      "msgid": "AI Agent Readiness Scanner",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI Agent Readiness Scanner"
+        ],
+        "nl": [
+          "Scanner voor AI-agentgereedheid"
+        ]
+      }
+    },
+    {
+      "id": "web_free_ai_agent_readiness_scanner_check_21f2d688",
+      "context": null,
+      "msgid": "Free AI agent readiness scanner. Check your website across %{count} categories. Get actionable recommendations to prepare for AI agents, crawlers, and search bots.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Free AI agent readiness scanner. Check your website across %{count} categories. Get actionable recommendations to prepare for AI agents, crawlers, and search bots."
+        ],
+        "nl": [
+          "Gratis scanner voor AI-agentgereedheid. Controleer je website over %{count} categorieën. Ontvang concrete aanbevelingen voor AI-agents, crawlers en zoekbots."
+        ]
+      }
+    },
+    {
+      "id": "web_site_readiness_audit_3fc9d30f",
+      "context": null,
+      "msgid": "Site readiness audit",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Site readiness audit"
+        ],
+        "nl": [
+          "Website-audit voor AI-agents"
+        ]
+      }
+    },
+    {
+      "id": "web_methodology_0d8d520a",
+      "context": null,
+      "msgid": "Methodology",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Methodology"
+        ],
+        "nl": [
+          "Methodologie"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_failed_afb22a17",
+      "context": null,
+      "msgid": "Scan failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan failed"
+        ],
+        "nl": [
+          "Scan mislukt"
+        ]
+      }
+    },
+    {
+      "id": "web_all_industries_5d565f38",
+      "context": null,
+      "msgid": "All industries",
+      "plural": null,
+      "translations": {
+        "en": [
+          "All industries"
+        ],
+        "nl": [
+          "Alle sectoren"
+        ]
+      }
+    },
+    {
+      "id": "web_highest_score_3f4c8387",
+      "context": null,
+      "msgid": "Highest score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Highest score"
+        ],
+        "nl": [
+          "Hoogste score"
+        ]
+      }
+    },
+    {
+      "id": "web_lowest_score_44df5053",
+      "context": null,
+      "msgid": "Lowest score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Lowest score"
+        ],
+        "nl": [
+          "Laagste score"
+        ]
+      }
+    },
+    {
+      "id": "web_a_z_domain_c50c08c7",
+      "context": null,
+      "msgid": "A-Z domain",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A-Z domain"
+        ],
+        "nl": [
+          "A-Z domein"
+        ]
+      }
+    },
+    {
+      "id": "web_most_recent_23b4b30b",
+      "context": null,
+      "msgid": "Most recent",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Most recent"
+        ],
+        "nl": [
+          "Meest recent"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_now_1d74dd36",
+      "context": null,
+      "msgid": "Scan now",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan now"
+        ],
+        "nl": [
+          "Scan nu"
+        ]
+      }
+    },
+    {
+      "id": "web_audit_now_1f01c17e",
+      "context": null,
+      "msgid": "Audit now",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Audit now"
+        ],
+        "nl": [
+          "Start audit"
+        ]
+      }
+    },
+    {
+      "id": "web_back_to_home_34c37c0c",
+      "context": null,
+      "msgid": "Back to home",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Back to home"
+        ],
+        "nl": [
+          "Terug naar home"
+        ]
+      }
+    },
+    {
+      "id": "web_request_report_4eee1fe6",
+      "context": null,
+      "msgid": "Request report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Request report"
+        ],
+        "nl": [
+          "Rapport aanvragen"
+        ]
+      }
+    },
+    {
+      "id": "web_ai_skills_fa810c5d",
+      "context": null,
+      "msgid": "AI skills",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI skills"
+        ],
+        "nl": [
+          "AI-vaardigheden"
+        ]
+      }
+    },
+    {
+      "id": "web_mcp_server_18cc9660",
+      "context": null,
+      "msgid": "MCP server",
+      "plural": null,
+      "translations": {
+        "en": [
+          "MCP server"
+        ],
+        "nl": [
+          "MCP-server"
+        ]
+      }
+    },
+    {
+      "id": "web_fix_with_ai_skills_d02d9d2a",
+      "context": null,
+      "msgid": "Fix with AI skills",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fix with AI skills"
+        ],
+        "nl": [
+          "Repareer met AI-vaardigheden"
+        ]
+      }
+    },
+    {
+      "id": "web_free_pdf_report_92963b3f",
+      "context": null,
+      "msgid": "Free PDF report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Free PDF report"
+        ],
+        "nl": [
+          "Gratis PDF-rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_developer_tools_2ed704b8",
+      "context": null,
+      "msgid": "Developer tools",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Developer tools"
+        ],
+        "nl": [
+          "Ontwikkeltools"
+        ]
+      }
+    },
+    {
+      "id": "web_compare_ai_readiness_cf27e42c",
+      "context": null,
+      "msgid": "Compare AI readiness",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Compare AI readiness"
+        ],
+        "nl": [
+          "Vergelijk AI-gereedheid"
+        ]
+      }
+    },
+    {
+      "id": "web_email_sent_45c23f45",
+      "context": null,
+      "msgid": "Email sent",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Email sent"
+        ],
+        "nl": [
+          "E-mail verzonden"
+        ]
+      }
+    },
+    {
+      "id": "web_rate_limited_6b912ee7",
+      "context": null,
+      "msgid": "Rate limited",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Rate limited"
+        ],
+        "nl": [
+          "Snelheidslimiet bereikt"
+        ]
+      }
+    },
+    {
+      "id": "web_no_websites_have_been_scanned_yet_20511695",
+      "context": null,
+      "msgid": "No websites have been scanned yet. Be the first to join the rankings.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No websites have been scanned yet. Be the first to join the rankings."
+        ],
+        "nl": [
+          "Er zijn nog geen websites gescand. Wees de eerste in de ranglijst."
+        ]
+      }
+    },
+    {
+      "id": "web_filters_23a7b9ca",
+      "context": null,
+      "msgid": "Filters",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Filters"
+        ],
+        "nl": [
+          "Filters"
+        ]
+      }
+    },
+    {
+      "id": "web_domain_24b258a7",
+      "context": null,
+      "msgid": "Domain",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Domain"
+        ],
+        "nl": [
+          "Domein"
+        ]
+      }
+    },
+    {
+      "id": "web_path_optional_f9a18deb",
+      "context": null,
+      "msgid": "Path (optional)",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Path (optional)"
+        ],
+        "nl": [
+          "Pad (optioneel)"
+        ]
+      }
+    },
+    {
+      "id": "web_site_name_33f8b40b",
+      "context": null,
+      "msgid": "Site name",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Site name"
+        ],
+        "nl": [
+          "Sitenaam"
+        ]
+      }
+    },
+    {
+      "id": "web_page_url_850c0ae9",
+      "context": null,
+      "msgid": "Page URL",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page URL"
+        ],
+        "nl": [
+          "Pagina-URL"
+        ]
+      }
+    }
+  ]
+}

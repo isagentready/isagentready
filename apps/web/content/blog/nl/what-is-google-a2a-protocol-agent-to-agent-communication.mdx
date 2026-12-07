@@ -1,0 +1,744 @@
+---
+slug: "what-is-google-a2a-protocol-agent-to-agent-communication"
+title: "Wat is Googles A2A-protocol? Agent-naar-agentcommunicatie uitgelegd"
+description: "Google's Agent-to-Agent (A2A) protocol laat AI-agents elkaar vinden en samenwerken. We behandelen de Agent Card, taaklevenscyclus, A2A vs MCP en implementatie."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-20"
+readingTime: 10
+order: 15
+---
+
+<ProseText>In april 2025 introduceerde Google het Agent2Agent Protocol (A2A), een open standaard waarmee AI-agents andere AI-agents kunnen ontdekken, ermee kunnen praten en taken aan hen kunnen delegeren. Waar <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> een agent verbindt met tools, verbindt A2A agents met andere agents zodat losse assistenten kunnen samenwerken in bedrijfsworkflows.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText><TextLink href="https://isagentready.com">Scan je website</TextLink> voor een stabiele kernscore zodra het bewijs compleet is. IsAgentReady rapporteert een A2A Agent Card apart als opkomend bonusbewijs, zonder invloed op je hoofdscore.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-a2a">Wat is het A2A-protocol?</ProseHeading>
+
+<ProseText>Het Agent2Agent Protocol (A2A) geeft AI-agents een gedeelde taal om over leveranciers en frameworks heen samen te werken. Een Salesforce-agent kan een SAP-agent vragen de voorraad te controleren, of een reisboekingsagent kan afstemmen met een betalingsagent, zonder dat een van beide de interne opbouw van de ander kent.</ProseText>
+
+<ProseText>Vóór A2A waren multi-agentsystemen grotendeels gesloten systemen van één leverancier. Een agent in LangChain kon praten met andere LangChain-agents, terwijl agents in Google's ADK of Amazon Bedrock onbereikbaar bleven. A2A vervangt die silo's door een leveranciersneutraal protocol op bestaande webstandaarden: <strong>HTTPS</strong> voor transport, <strong>JSON-RPC 2.0</strong> voor berichten en <strong>Server-Sent Events (SSE)</strong> voor streaming.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-swap-bold" iconColor="teal" title="INTEROPERABEL" description="Agents van verschillende leveranciers en frameworks kunnen elkaar vinden en taken overdragen." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="gold" title="BEVEILIGINGSSCHEMA'S" description="Ondersteunt OAuth 2.0, API keys, OpenID Connect en ondertekende Agent Cards." />
+
+  <AlertCard icon="ph-open-ai-logo-bold" iconColor="coral" title="OPEN STANDAARD" description="Beheerd door de Linux Foundation met meer dan 150 ondersteunende organisaties." />
+
+</div>
+
+<ProseHeading level="h2" id="why-a2a-matters">Waarom A2A ertoe doet</ProseHeading>
+
+<ProseText>Bedrijfssoftware draait op gespecialiseerde systemen voor CRM, ERP, HR, finance en supply chain. Steeds meer van die systemen draaien AI-agents, en die agents werken los van elkaar. Een klantenservice-agent kan een bestelling opzoeken, maar kan de logistieke agent niet om de actuele verzendstatus vragen. Een inkoopagent vindt leveranciers, maar kan niet met de financiële agent afstemmen over budgetgoedkeuring.</ProseText>
+
+<ProseText>Met A2A delen agents een vast protocol om:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Elkaar te vinden</strong> via Agent Cards, machineleesbare JSON-bestanden die opsommen wat een agent kan</li>
+
+  <li><strong>Taken te delegeren</strong> met een vaste levenscyclus (submitted, working, completed, failed)</li>
+
+  <li><strong>Rijke content uit te wisselen</strong>, waaronder tekst, bestanden en gestructureerde data</li>
+
+  <li><strong>Voortgang te streamen</strong> in real time bij langlopend werk</li>
+
+  <li><strong>Authenticatie af te spreken</strong> voordat er data over de lijn gaat</li>
+
+</ProseList>
+
+<ProseText>Gary Lerhaupt van Salesforce beschreef het doel voor het aansturen van losse systemen zo: <em>"De toekomst van enterprise AI ligt in agent-to-agent-samenwerking"</em>. A2A probeert die samenwerking mogelijk te maken zonder vendor lock-in.</ProseText>
+
+<ProseHeading level="h2" id="the-agent-card">De Agent Card: het visitekaartje van je agent</ProseHeading>
+
+<ProseText>De kern van A2A is de <strong>Agent Card</strong>, een JSON-document op een well-known URL dat een client-agent vertelt wat die moet weten voordat die met jouw agent praat.</ProseText>
+
+<ProseText>Je host de Agent Card op <InlineCode>/.well-known/agent-card.json</InlineCode> (eerdere versies van de specificatie gebruikten <InlineCode>/.well-known/agent.json</InlineCode>). Het bestand beschrijft:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Identiteit:</strong> naam, beschrijving, aanbieder en versie</li>
+
+  <li><strong>Service URL:</strong> het endpoint waar de agent taken ontvangt</li>
+
+  <li><strong>Mogelijkheden:</strong> of de agent streaming, push-notificaties of uitgebreide kaarten ondersteunt</li>
+
+  <li><strong>Vaardigheden:</strong> specifieke taken die de agent uitvoert, inclusief input- en outputtypes</li>
+
+  <li><strong>Authenticatie:</strong> vereiste beveiligingsschema's (API key, OAuth 2.0, OpenID Connect, Mutual TLS)</li>
+
+  <li><strong>Input- en outputmodi:</strong> ondersteunde MIME-types voor verzoeken en antwoorden</li>
+
+</ProseList>
+
+<ProseText>Zo ziet een Agent Card er in de praktijk uit:</ProseText>
+
+<CodeBlock language="json" title="/.well-known/agent-card.json" code={"{\n  \"name\": \"Acme Inventory Agent\",\n  \"description\": \"Real-time inventory lookup and availability checking for Acme Corp products.\",\n  \"url\": \"https://agents.acme.com/inventory\",\n  \"provider\": {\n    \"organization\": \"Acme Corp\",\n    \"url\": \"https://acme.com\"\n  },\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\n    \"streaming\": true,\n    \"pushNotifications\": true\n  },\n  \"securitySchemes\": {\n    \"oauth2\": {\n      \"type\": \"oauth2\",\n      \"flows\": {\n        \"clientCredentials\": {\n          \"tokenUrl\": \"https://auth.acme.com/token\",\n          \"scopes\": {\n            \"inventory:read\": \"Read inventory levels\"\n          }\n        }\n      }\n    }\n  },\n  \"security\": [{ \"oauth2\": [\"inventory:read\"] }],\n  \"defaultInputModes\": [\"application/json\", \"text/plain\"],\n  \"defaultOutputModes\": [\"application/json\", \"text/plain\"],\n  \"skills\": [\n    {\n      \"id\": \"check-availability\",\n      \"name\": \"Check Product Availability\",\n      \"description\": \"Check real-time stock levels for a given SKU across all warehouses.\",\n      \"inputModes\": [\"application/json\"],\n      \"outputModes\": [\"application/json\"]\n    },\n    {\n      \"id\": \"reserve-stock\",\n      \"name\": \"Reserve Inventory\",\n      \"description\": \"Place a temporary hold on inventory for a pending order.\",\n      \"inputModes\": [\"application/json\"],\n      \"outputModes\": [\"application/json\"]\n    }\n  ]\n}"} />
+
+<Callout type="note">
+
+  <ProseText>Vanaf A2A v0.3 kun je een Agent Card <strong>cryptografisch ondertekenen</strong> met JSON Web Signature (JWS), zodat client-agents controleren wie de kaart heeft uitgegeven voordat ze verbinding maken. Dat telt vooral in bedrijfsomgevingen waar agents gevoelige data verwerken.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-a2a-works">Hoe A2A werkt: de taaklevenscyclus</ProseHeading>
+
+<ProseText>Elke A2A-uitwisseling kent drie fases. De client-agent moet een geschikte remote agent <strong>ontdekken</strong> via de Agent Card, zich <strong>authenticeren</strong> en daarna <strong>communiceren</strong> via taken met een vaste levenscyclus.</ProseText>
+
+<ProseHeading level="h3" id="step-1-discovery">Stap 1: ontdekking</ProseHeading>
+
+<ProseText>De client-agent haalt de Agent Card op van de well-known URL van de remote agent en bekijkt de vaardigheden, mogelijkheden en authenticatie-eisen om te bepalen of die agent bij de taak past.</ProseText>
+
+<ProseHeading level="h3" id="step-2-authentication">Stap 2: authenticatie</ProseHeading>
+
+<ProseText>De client authenticeert zich met het beveiligingsschema dat de Agent Card voorschrijft. A2A hergebruikt de schema's uit de OpenAPI-specificatie:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API Key:</strong> eenvoudige authenticatie met een token</li>
+
+  <li><strong>HTTP Bearer:</strong> JWT of opaque tokens</li>
+
+  <li><strong>OAuth 2.0:</strong> Authorization Code, Client Credentials of Device Code flows</li>
+
+  <li><strong>OpenID Connect:</strong> authenticatie op identiteitslaag</li>
+
+  <li><strong>Mutual TLS:</strong> wederzijdse authenticatie met certificaten</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="step-3-communication">Stap 3: taakuitvoering</ProseHeading>
+
+<ProseText>De client stuurt een bericht naar de remote agent, die een <strong>Task</strong> aanmaakt. De taak is de centrale werkeenheid in A2A. Elke taak heeft een uniek ID en doorloopt deze statussen:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Status</Eyebrow>
+
+        <Eyebrow as="th">Beschrijving</Eyebrow>
+
+        <Eyebrow as="th">Eindstatus?</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><InlineCode>WORKING</InlineCode></td>
+
+        <td>Agent verwerkt de taak actief</td>
+
+        <td>Nee</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>INPUT\_REQUIRED</InlineCode></td>
+
+        <td>Agent heeft extra informatie van de client nodig</td>
+
+        <td>Nee</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>AUTH\_REQUIRED</InlineCode></td>
+
+        <td>Agent vraagt aanvullende authenticatie</td>
+
+        <td>Nee</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>COMPLETED</InlineCode></td>
+
+        <td>Taak succesvol afgerond</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>FAILED</InlineCode></td>
+
+        <td>Taak liep vast op een onherstelbare fout</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>CANCELED</InlineCode></td>
+
+        <td>Client annuleerde de taak</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>REJECTED</InlineCode></td>
+
+        <td>Agent weigerde de taak</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Taken leveren <strong>Artifacts</strong> op, zoals documenten, datapayloads of bestanden. Elk artifact en elk bericht bestaat uit <strong>Parts</strong>: TextPart voor platte tekst, FilePart voor binaire data en DataPart voor gestructureerde JSON.</ProseText>
+
+<ProseHeading level="h3" id="streaming-and-push-notifications">Real-time updates: streaming en push-notificaties</ProseHeading>
+
+<ProseText>Voor langlopende taken biedt A2A twee manieren om updates te ontvangen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Streaming via SSE:</strong> de client opent een vaste verbinding en krijgt stap voor stap updates binnen terwijl de taak draait. De methode <InlineCode>SendStreamingMessage</InlineCode> verstuurt statuswijzigingen en gedeeltelijke artifacts in real time.</li>
+
+  <li><strong>Push-notificaties via webhooks:</strong> voor asynchrone workflows registreert de client een webhook-URL waarnaar de remote agent statusupdates (<InlineCode>TaskStatusUpdateEvent</InlineCode>) en artifact-leveringen (<InlineCode>TaskArtifactUpdateEvent</InlineCode>) stuurt via POST.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="transport-protocols">Transportprotocollen</ProseHeading>
+
+<ProseText>A2A v0.3 ondersteunt drie transportbindingen, zodat je aansluit op je bestaande infrastructuur:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Transport</Eyebrow>
+
+        <Eyebrow as="th">Geschikt voor</Eyebrow>
+
+        <Eyebrow as="th">Streaming</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>JSON-RPC 2.0</strong></td>
+
+        <td>Standaard webintegratie, brede compatibiliteit</td>
+
+        <td>SSE</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>gRPC</strong></td>
+
+        <td>Microservices met hoge doorvoer en lage latency</td>
+
+        <td>Native server-push</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>HTTP+JSON/REST</strong></td>
+
+        <td>Eenvoudige integraties, vertrouwde REST-patronen</td>
+
+        <td>SSE of polling</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText><strong>gRPC</strong> kwam erbij in v0.3. Het is een binaire transportoptie met lagere latency en kleinere payloads, wat helpt bij gedistribueerde bedrijfssystemen.</ProseText>
+
+<ProseHeading level="h2" id="a2a-vs-mcp">A2A en MCP: hoe de twee protocollen samenwerken</ProseHeading>
+
+<ProseText>Een veelgestelde vraag is hoe A2A zich verhoudt tot het <strong><TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">Model Context Protocol (MCP)</TextLink></strong> van Anthropic. Kort gezegd lossen ze verschillende problemen op en zijn ze ontworpen om samen te werken.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">A2A</Eyebrow>
+
+        <Eyebrow as="th">MCP</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>Doel</strong></td>
+
+        <td>Samenwerking tussen agents</td>
+
+        <td>Toegang van een agent tot tools en bronnen</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Richting</strong></td>
+
+        <td>Horizontaal (peer-to-peer)</td>
+
+        <td>Verticaal (agent naar dienst)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Geïntroduceerd</strong></td>
+
+        <td>April 2025 (Google)</td>
+
+        <td>Eind 2024 (Anthropic)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Ontdekking</strong></td>
+
+        <td>Agent Card op well-known URL</td>
+
+        <td>Handshake voor servermogelijkheden</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Taakmodel</strong></td>
+
+        <td>Volledige levenscyclus met statussen</td>
+
+        <td>Request-response tool calls</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Zichtbaarheid</strong></td>
+
+        <td>Opaque: interne logica blijft privé</td>
+
+        <td>Transparant: tools publiceren hun schema</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Multi-turn</strong></td>
+
+        <td>Ingebouwd (INPUT\_REQUIRED-status)</td>
+
+        <td>Niet native</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Governance</strong></td>
+
+        <td>Linux Foundation</td>
+
+        <td>Anthropic (open source)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In één zin: <strong>MCP verbindt een agent met tools en databronnen</strong> zoals databases, API's en bestandssystemen, terwijl <strong>A2A agents met andere agents verbindt</strong> voor taakdelegatie en samenwerking.</ProseText>
+
+<ProseText>Neem een inkoopworkflow. De inkoopagent gebruikt <strong>MCP</strong> om interne databases te bevragen voor inkoophistorie en budgetdata, en gebruikt daarna <strong>A2A</strong> om een externe leveranciersagent prijzen te laten vergelijken en een financiële agent om budgetgoedkeuring te vragen.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-wrench-bold" iconColor="teal" title="MCP: AGENT → TOOLS">
+
+    <ProseText>Een agent verbindt met databases, API's en bestandssystemen om een CRM te bevragen, documenten te lezen en interne diensten aan te roepen. MCP is de <strong>gereedschapsriem</strong> van de agent.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-users-bold" iconColor="gold" title="A2A: AGENT → AGENTS">
+
+    <ProseText>Een agent draagt taken over aan andere agents, zoals een logistieke agent vragen om verzendschattingen of een financiële agent een betaling laten verwerken. A2A is het <strong>netwerk</strong> van de agent.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="who-backs-a2a">Wie staat achter A2A?</ProseHeading>
+
+<ProseText>De steun voor A2A groeide na de lancering in april 2025. De tijdlijn:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>9 april 2025:</strong> Google kondigt A2A aan met meer dan 50 technologiepartners</li>
+
+  <li><strong>23 juni 2025:</strong> Google draagt A2A over aan de Linux Foundation voor leveranciersneutrale governance</li>
+
+  <li><strong>31 juli 2025:</strong> A2A v0.3 uitgebracht met gRPC-ondersteuning, ondertekende Agent Cards en een verbeterde Python SDK</li>
+
+  <li><strong>Q3 en Q4 2025:</strong> meer dan 150 organisaties steunen het protocol</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="linux-foundation-governance">Governance onder de Linux Foundation</ProseHeading>
+
+<ProseText>Door het Agent2Agent-project onder de Linux Foundation te plaatsen werd A2A van een Google-initiatief een leveranciersneutrale standaard met deze oprichtende leden:</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="GOOGLE" value="Oprichter" variant="default" />
+
+  <StatCard label="AWS" value="Oprichtend" variant="default" />
+
+  <StatCard label="MICROSOFT" value="Oprichtend" variant="default" />
+
+  <StatCard label="SALESFORCE" value="Oprichtend" variant="default" />
+
+  <StatCard label="SAP" value="Oprichtend" variant="default" />
+
+  <StatCard label="SERVICENOW" value="Oprichtend" variant="default" />
+
+  <StatCard label="CISCO" value="Oprichtend" variant="default" />
+
+  <StatCard label="150+" value="Partners" variant="default" />
+
+</div>
+
+<ProseText>Andere ondersteunende partijen zijn technologiebedrijven (Atlassian, Box, Cohere, Intuit, LangChain, MongoDB, PayPal, UKG, Workday) en internationale adviesbureaus (Accenture, BCG, Capgemini, Cognizant, Deloitte, HCLTech, Infosys, KPMG, McKinsey, PwC, TCS, Wipro).</ProseText>
+
+<ProseHeading level="h2" id="current-adoption">Huidige adoptie en implementaties</ProseHeading>
+
+<ProseText>Verschillende platformen integreren A2A al:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Salesforce Agentforce:</strong> integreert A2A zodat zijn agents kunnen samenwerken met agents van andere platformen</li>
+
+  <li><strong>SAP Joule:</strong> werkt aan A2A om zijn bedrijfsassistent te verbinden met externe agents</li>
+
+  <li><strong>ServiceNow Agent Control Tower:</strong> voegt A2A-ondersteuning toe voor workflows over platformen heen</li>
+
+  <li><strong>Google ADK:</strong> bouwt A2A direct in Google's Agent Development Kit in, zodat elke ADK-agent meteen A2A spreekt</li>
+
+  <li><strong>Amazon Bedrock AgentCore:</strong> AWS documenteert A2A als ondersteund protocolcontract voor Bedrock-agents</li>
+
+</ProseList>
+
+<ProseText>Referentie-implementaties en SDK's zijn beschikbaar in <strong>Python</strong> en <strong>Java</strong> (met een Quarkus-integratie).</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Deze integraties laten zien waar A2A vandaag beschikbaar is. Ze meten geen adoptiegraad en voorspellen geen toekomstig gebruik, en de scanner meet geen interne bedrijfsimplementaties.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-to-implement-a2a">Zo implementeer je A2A</ProseHeading>
+
+<ProseText>Je opzet hangt ervan af of je een <strong>agent aanbiedt</strong> (server) of <strong>andere agents aanroept</strong> (client). Hieronder staat de serverkant, waarbij je je agent vindbaar en aanroepbaar maakt.</ProseText>
+
+<ProseHeading level="h3" id="step-1-create-agent-card">Stap 1: maak je Agent Card</ProseHeading>
+
+<ProseText>Host een JSON-bestand op <InlineCode>/.well-known/agent-card.json</InlineCode> op je domein zodat andere agents je dienst kunnen ontdekken:</ProseText>
+
+<CodeBlock language="json" title="/.well-known/agent-card.json" code={"{\n  \"name\": \"Your Agent Name\",\n  \"description\": \"Clear, concise description of what your agent does.\",\n  \"url\": \"https://yourdomain.com/a2a\",\n  \"provider\": {\n    \"organization\": \"Your Company\",\n    \"url\": \"https://yourdomain.com\"\n  },\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\n    \"streaming\": false,\n    \"pushNotifications\": false\n  },\n  \"securitySchemes\": {\n    \"apiKey\": {\n      \"type\": \"apiKey\",\n      \"in\": \"header\",\n      \"name\": \"X-API-Key\"\n    }\n  },\n  \"security\": [{ \"apiKey\": [] }],\n  \"defaultInputModes\": [\"application/json\"],\n  \"defaultOutputModes\": [\"application/json\"],\n  \"skills\": [\n    {\n      \"id\": \"your-skill-id\",\n      \"name\": \"Human-Readable Skill Name\",\n      \"description\": \"What this skill does and when to use it.\"\n    }\n  ]\n}"} />
+
+<ProseHeading level="h3" id="step-2-implement-endpoints">Stap 2: implementeer de A2A-endpoints</ProseHeading>
+
+<ProseText>Je A2A-server heeft minimaal drie JSON-RPC-methoden nodig:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>message/send</InlineCode>: ontvang een bericht van een client-agent en maak een taak aan of werk die bij</li>
+
+  <li><InlineCode>tasks/get</InlineCode>: geef de huidige status van een taak terug op basis van ID</li>
+
+  <li><InlineCode>tasks/cancel</InlineCode>: annuleer een lopende taak</li>
+
+</ProseList>
+
+<ProseText>Optionele methoden verzorgen streaming, taakoverzichten en webhooks:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>message/stream</InlineCode>: stream real-time updates via SSE</li>
+
+  <li><InlineCode>tasks/list</InlineCode>: geef een overzicht van taken voor een context</li>
+
+  <li><InlineCode>tasks/pushNotification/\*</InlineCode>: beheer webhook-abonnementen</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="step-3-handle-task-lifecycle">Stap 3: beheer de taaklevenscyclus</ProseHeading>
+
+<ProseText>Wanneer een client een bericht stuurt, doorloopt je server deze volgorde:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Valideer de authenticatie tegen je gedeclareerde beveiligingsschema's</li>
+
+  <li>Maak een nieuwe Task aan met status <InlineCode>WORKING</InlineCode></li>
+
+  <li>Verwerk het verzoek en zet de status op <InlineCode>INPUT\_REQUIRED</InlineCode> als je meer informatie nodig hebt</li>
+
+  <li>Genereer Artifacts voor je output en zet de status op <InlineCode>COMPLETED</InlineCode></li>
+
+  <li>Zet bij een fout de status op <InlineCode>FAILED</InlineCode> met een duidelijke foutmelding</li>
+
+</ProseList>
+
+<CodeBlock language="json" title="Example: JSON-RPC message/send request" code={"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"req-001\",\n  \"method\": \"message/send\",\n  \"params\": {\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"kind\": \"text\",\n          \"text\": \"Check availability for SKU-7890 in the EU warehouse\"\n        }\n      ]\n    }\n  }\n}"} />
+
+<CodeBlock language="json" title="Example: Completed task response" code={"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"req-001\",\n  \"result\": {\n    \"id\": \"task-abc-123\",\n    \"status\": {\n      \"state\": \"completed\"\n    },\n    \"artifacts\": [\n      {\n        \"parts\": [\n          {\n            \"kind\": \"data\",\n            \"data\": {\n              \"sku\": \"SKU-7890\",\n              \"warehouse\": \"EU-AMS\",\n              \"available\": 342,\n              \"reserved\": 18\n            }\n          }\n        ]\n      }\n    ]\n  }\n}"} />
+
+<ProseHeading level="h2" id="expected-impact">Wat A2A betekent voor je website</ProseHeading>
+
+<ProseText>A2A implementeren heeft vier praktische gevolgen voor een website:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="VINDBAARHEID">
+
+    <ProseText>Een Agent Card publiceert geclaimde mogelijkheden op een vaste URL, wat niet bewijst dat een client de dienst heeft gevonden of beoordeeld.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-plugs-connected-bold" iconColor="gold" title="INTEGRATIE">
+
+    <ProseText>A2A standaardiseert interfacemetadata en taakuitwisseling, terwijl echte compatibiliteit nog afhangt van de client, authenticatie en implementatie.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-chart-line-up-bold" iconColor="coral" title="BEWIJSSCOPE">
+
+    <ProseText>Gepubliceerde A2A-metadata voorspelt geen verkeer, adoptie of taaksucces. Voor die uitkomsten heb je runtimebewijs nodig.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-trophy-bold" iconColor="teal" title="IMPLEMENTATIEKEUZE">
+
+    <ProseText>A2A past bij diensten die een echte remote agent draaien. Informatieve sites hebben mogelijk geen reden om het te implementeren.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>IsAgentReady controleert op een geldige Agent Card op <InlineCode>/.well-known/agent-card.json</InlineCode> en rapporteert die als opkomend bonusbewijs zonder invloed op je hoofdscore. WebMCP is experimenteel bewijs dat niet meetelt voor de score. Geen van beide signalen voorspelt adoptie of taaksucces.</ProseText>
+
+<ProseHeading level="h2" id="who-should-implement-a2a">Wie heeft A2A nodig?</ProseHeading>
+
+<ProseText>A2A past niet bij elke website. Het past bij diensten met <strong>mogelijkheden die andere agents willen gebruiken</strong>, zoals:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>SaaS-platformen</strong> met API's waarop andere systemen aansluiten (CRM, ERP, HR, e-commerce)</li>
+
+  <li><strong>API-aanbieders</strong> met data of diensten die AI-agents kunnen gebruiken (weer, betalingen, verzending, identiteitsverificatie)</li>
+
+  <li><strong>AI-dienstverleners</strong> die gespecialiseerde agents bouwen voor samenwerking met andere agents</li>
+
+  <li><strong>Enterprise-softwareleveranciers</strong> wier producten meedraaien in grotere bedrijfsworkflows</li>
+
+  <li><strong>Marktplaatsen</strong> waar meerdere partijen gecoördineerd samenwerken</li>
+
+</ProseList>
+
+<ProseText>Is je website vooral informatief (een blog, portfolio of marketingsite), dan is A2A minder relevant. Richt je op andere categorieën van AI-gereedheid, zoals <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">gestructureerde data, semantische HTML en content-ontdekking</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Je hebt geen volledige A2A-server nodig om te beginnen. Met een Agent Card maak je eerst bekend dat je dienst bestaat en wat die kan, en de taakendpoints bouw je later bij.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="security-considerations">Beveiligingsoverwegingen</ProseHeading>
+
+<ProseText>A2A heeft deze beveiligingskenmerken:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Opaque agents:</strong> remote agents houden hun interne logica, geheugen en implementatie privé en delen alleen wat de Agent Card declareert.</li>
+
+  <li><strong>Ondertekende Agent Cards:</strong> vanaf v0.3 kun je Agent Cards ondertekenen met JWS (RFC 7515), zodat clients de identiteit van de agent en de integriteit van de kaart controleren voordat ze verbinden.</li>
+
+  <li><strong>Standaard auth-schema's:</strong> A2A sluit aan bij OpenAPI-beveiligingsschema's, zodat teams hun bestaande OAuth 2.0- en OIDC-infrastructuur hergebruiken.</li>
+
+  <li><strong>Zero-trust-compatibiliteit:</strong> het protocol ondersteunt mutual TLS en past in enterprise zero-trust-architecturen.</li>
+
+  <li><strong>Toegangscontrole op taakniveau:</strong> elke vaardigheid kan eigen beveiligingseisen declareren voor fijnmazige rechten.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="timeline-and-roadmap">Tijdlijn en roadmap</ProseHeading>
+
+<ProseText>De mijlpalen tot nu toe:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Datum</Eyebrow>
+
+        <Eyebrow as="th">Mijlpaal</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>April 2025</strong></td>
+
+        <td>Google kondigt A2A aan met meer dan 50 partners en publiceert de conceptspecificatie</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Juni 2025</strong></td>
+
+        <td>Overgedragen aan de Linux Foundation; AWS, Microsoft, Cisco, Salesforce, SAP en ServiceNow treden toe als oprichtende leden</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Juli 2025</strong></td>
+
+        <td>v0.3 uitgebracht met gRPC-ondersteuning, ondertekende Agent Cards en verbeteringen aan de Python SDK</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Eind 2025</strong></td>
+
+        <td>Productierijpe v1.0 verwacht met officiële SDK's voor meerdere talen</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Implementatiefocus</strong></td>
+
+        <td>Dynamische UX-onderhandeling en betrouwbaarheid van streaming</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Het protocol is nog in ontwikkeling. Verwachte wijzigingen zijn formele autorisatieschema's in Agent Cards, dynamische validatiemethoden voor vaardigheden en dynamische UX-onderhandeling, zoals audio of video toevoegen midden in een gesprek.</ProseText>
+
+<ProseHeading level="h2" id="getting-started">Vandaag beginnen</ProseHeading>
+
+<ProseText>Wil je A2A uitproberen of een endpoint voorbereiden, begin dan hier:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Publiceer een Agent Card:</strong> plaats een minimale <InlineCode>/.well-known/agent-card.json</InlineCode> met je dienst en vaardigheden, ook nog zonder backend-endpoints.</li>
+
+  <li><strong>Scan je website:</strong> gebruik <TextLink href="https://isagentready.com" target="_blank">IsAgentReady</TextLink> om te zien hoe je site scoort op ondersteuning voor agentprotocollen.</li>
+
+  <li><strong>Lees de specificatie:</strong> de <TextLink href="https://a2a-protocol.org/latest/specification/" target="_blank">officiële A2A-specificatie</TextLink> beschrijft de transportbindingen voor JSON-RPC, gRPC en REST.</li>
+
+  <li><strong>Probeer een SDK:</strong> Google biedt Python- en Java-SDK's met voorbeeldimplementaties, en de <TextLink href="https://github.com/a2aproject/A2A" target="_blank">A2A GitHub-repository</TextLink> heeft quickstarts.</li>
+
+  <li><strong>Controleer het Agent Card-schema:</strong> loop de verplichte en optionele velden langs zodat je Agent Card compleet is.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="conclusion">Waar A2A nu staat</ProseHeading>
+
+<ProseText>A2A standaardiseert hoe AI-agents samenwerken. Het definieert een <strong>agent-web</strong>, een netwerk waarin agents elkaar ontdekken, zich authenticeren en taken delegeren over organisatiegrenzen heen.</ProseText>
+
+<ProseText>Steun van de Linux Foundation, oprichtende leden als Google, AWS, Microsoft, Salesforce, SAP en ServiceNow en meer dan 150 deelnemende organisaties laat veel activiteit rond de standaard zien. Deelname aan een standaard garandeert alleen nog geen adoptie, dus bouw A2A pas wanneer je een echte interoperabiliteitsvraag hebt.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://a2a-protocol.org/latest/specification/" target="_blank">A2A Protocol Specification</TextLink>: Officiële protocolspecificatie met volledige technische details</li>
+
+  <li><TextLink href="https://developers.googleblog.com/en/a2a-a-new-era-of-agent-interoperability/" target="_blank">Announcing the Agent2Agent Protocol (A2A)</TextLink>: Google's originele aankondigingsblogpost (april 2025)</li>
+
+  <li><TextLink href="https://cloud.google.com/blog/products/ai-machine-learning/agent2agent-protocol-is-getting-an-upgrade" target="_blank">Agent2Agent Protocol is Getting an Upgrade</TextLink>: Google Cloud-blog over updates in v0.3</li>
+
+  <li><TextLink href="https://www.linuxfoundation.org/press/linux-foundation-launches-the-agent2agent-protocol-project-to-enable-secure-intelligent-communication-between-ai-agents" target="_blank">Linux Foundation Launches the Agent2Agent Protocol Project</TextLink>: Aankondiging van Linux Foundation-governance</li>
+
+  <li><TextLink href="https://github.com/a2aproject/A2A" target="_blank">A2A GitHub Repository</TextLink>: Open source code, SDK's en voorbeeldimplementaties</li>
+
+  <li><TextLink href="https://www.ibm.com/think/topics/agent2agent-protocol" target="_blank">What Is Agent2Agent (A2A) Protocol?</TextLink>: Technisch overzicht van IBM</li>
+
+  <li><TextLink href="https://auth0.com/blog/mcp-vs-a2a/" target="_blank">MCP vs A2A: A Guide to AI Agent Communication Protocols</TextLink>: Auth0's vergelijking van de twee protocollen</li>
+
+  <li><TextLink href="https://developers.googleblog.com/agents-adk-agent-engine-a2a-enhancements-google-io/" target="_blank">What's New with Agents: ADK, Agent Engine, and A2A Enhancements</TextLink>: Google I/O-updates</li>
+
+  <li><TextLink href="https://www.infoworld.com/article/4032776/google-upgrades-agent2agent-protocol-with-grpc-and-enterprise-grade-security.html" target="_blank">Google Upgrades Agent2Agent Protocol with gRPC and Enterprise-Grade Security</TextLink>: InfoWorld-analyse van v0.3</li>
+
+  <li><TextLink href="https://cloudwars.com/ai/google-advances-agent2agent-a2a-protocol-gains-microsoft-and-sap-backing/" target="_blank">Google Advances A2A Protocol, Gains Microsoft and SAP Backing</TextLink>: Cloud Wars-coverage van enterprise-adoptie</li>
+
+</ProseList>

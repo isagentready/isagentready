@@ -1,0 +1,70 @@
+{
+  "id": "ia.agent-task-access",
+  "legacy_id": "4.29",
+  "ar_practice_ids": [
+    "AR-ACT-10"
+  ],
+  "ar_mapping": "full",
+  "name": "Agent task access",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-10",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "AgentReady requires an MCP server or CLI when agents are expected to act on a product. This bonus checkpoint records interface evidence independently of grade; product intent and successful tasks remain unverified.",
+  "expected": "A verified MCP server (4.20) or a CLI (4.28) on a site with an API, MCP, commerce or auth surface",
+  "references": [
+    {
+      "title": "agentready.org AR-ACT-10",
+      "url": "https://www.agentready.org/#act",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give agents an MCP server or a CLI for the tasks on your site.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Serve a public MCP server that answers initialize and tools/list, or the stateless server/discover.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Or publish a CLI and show its install command in your docs.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.agent-task-access"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Taaktoegang voor agents",
+      "why": "AgentReady vereist een MCP-server of CLI wanneer agents taken op een product moeten uitvoeren. Dit bonuscheckpoint legt interfacebewijs vast, onafhankelijk van de grade; productbedoeling en succesvolle taken blijven ongeverifieerd.",
+      "fix_summary": "Geef agents een MCP-server of een CLI voor de taken op je site.",
+      "steps": [
+        "Lever een publieke MCP-server die antwoordt op initialize en tools/list, of op de stateless server/discover.",
+        "Of publiceer een CLI en toon het installatiecommando in je docs."
+      ]
+    }
+  }
+}

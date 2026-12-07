@@ -1,0 +1,270 @@
+---
+slug: "content-negotiation-for-ai-agents-why-sentry-serves-markdown-over-html"
+title: "Content Negotiation for AI Agents: Why Sentry Serves Markdown Over HTML"
+description: "Sentry serves markdown through HTTP content negotiation and saves agents 80% of tokens. We cover Accept headers, markdown delivery and redirects."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-16"
+readingTime: 9
+order: 4
+---
+
+<ProseText>David Cramer, co-founder and CPO of Sentry, recently published <TextLink href="https://cra.mr/optimizing-content-for-agents/" target="_blank"> a practical guide to optimizing content for AI agents </TextLink>. His point is direct: <strong> "you should be optimizing content for agents, just as you optimize things for people." </strong> Instead of inventing a new protocol, he uses HTTP content negotiation, a standard that has been in the specification since 1999.</ProseText>
+
+<ProseText>When a request includes <InlineCode>Accept: text/markdown</InlineCode>, the server returns clean markdown instead of a full HTML page. Navigation, JavaScript and sidebar widgets are stripped, and the agent receives only the content.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>In Cloudflare's benchmark, serving the same page as markdown instead of HTML <strong>cut the token count by 80%</strong>. At a fixed token budget, an agent could read 25 pages of your docs instead of 5.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-content-negotiation">What is content negotiation?</ProseHeading>
+
+<ProseText>Content negotiation lets an HTTP client tell the server which format it prefers so the server can respond in that format. Defined in <TextLink href="https://www.rfc-editor.org/rfc/rfc9110#name-content-negotiation" target="_blank"> RFC 9110 </TextLink>, it has been part of the web since HTTP/1.1. Browsers have always used it. When your browser sends <InlineCode>Accept: text/html</InlineCode>, the server returns HTML.</ProseText>
+
+<ProseText>AI agents can use the same mechanism. When an agent sends <InlineCode>Accept: text/markdown</InlineCode>, the server can return a stripped-down markdown version of the page at the same URL, with the same content and no separate API or special endpoints.</ProseText>
+
+<CodeBlock language="plain" title="Agent request with content negotiation" code={"GET /docs/getting-started HTTP/1.1\nHost: docs.example.com\nAccept: text/markdown, text/html;q=0.9\n\n---\n\nHTTP/1.1 200 OK\nContent-Type: text/markdown; charset=utf-8\nVary: Accept\n\n# Getting Started\n\nInstall the SDK with your package manager:\n\n```bash\nnpm install @example/sdk\n```\n"} />
+
+<ProseHeading level="h2" id="three-optimization-areas">The three optimization areas</ProseHeading>
+
+<ProseText>Cramer groups content optimization for agents into three areas, based on how frontier models read web pages:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-sort-ascending-bold" iconColor="teal" title="Order of content" description="Agents read from the top down. If key information is buried below navigation, breadcrumbs, and sidebar HTML, the agent may waste tokens getting there or never reach it." />
+
+  <AlertCard icon="ph-arrows-in-bold" iconColor="gold" title="Content size" description="Frontier models often read only the opening part of large pages to stay within context windows. Smaller, focused content lets the agent see the full picture instead of a cut-off excerpt." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="coral" title="Depth of nodes" description="Deeply nested HTML, with divs wrapping divs wrapping divs, adds tokens without adding meaning. Flat markdown keeps the same semantics with a fraction of the markup." />
+
+</div>
+
+<ProseText>Together, these explain why serving HTML to an agent wastes tokens. A documentation page might be 15,000 tokens as HTML and 3,000 tokens as markdown. The markdown keeps the headings, paragraphs, code blocks and links, and drops the structural overhead.</ProseText>
+
+<ProseHeading level="h2" id="how-sentry-does-it">How Sentry implements content negotiation</ProseHeading>
+
+<ProseText>Sentry's approach has three layers, and each one solves a different problem.</ProseText>
+
+<ProseHeading level="h3" id="documentation-optimization">1. Documentation: serve true markdown</ProseHeading>
+
+<ProseText>When an agent requests Sentry's documentation with <InlineCode>Accept: text/markdown</InlineCode>, the server returns the raw MDX source behind the HTML page, leaving out navigation, JavaScript bundles, and UI chrome. Sentry also flattens its link hierarchy into a flat sitemap so agents find related pages without crawling nested navigation trees.</ProseText>
+
+<ProseText>Of the three layers, this one applies to the most sites. Any site with documentation, help articles or structured content can detect the Accept header and return a stripped representation.</ProseText>
+
+<ProseHeading level="h3" id="authenticated-redirects">2. Authenticated pages: redirect to programmatic alternatives</ProseHeading>
+
+<ProseText>When an agent requests an authenticated page in Sentry's web UI, such as a dashboard, an issue detail, or project settings, Sentry redirects it to a programmatic alternative instead of showing a login wall: the MCP server, the CLI tool, or the REST API. That points the agent to where it <em>can</em> reach the data.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Other SaaS products with authenticated areas can use the same pattern. They can redirect agents to API documentation or to public equivalents, so agents do not end at a login page.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="bootstrap-discovery">3. Bootstrap discovery: let agents self-configure</ProseHeading>
+
+<ProseText>For Sentry's CLI tools and integrations, an agent can fetch a markdown document that describes the purpose, capabilities, and quick-start steps of the tool. The agent learns what the tool does and how to use it without parsing HTML documentation pages.</ProseText>
+
+<ProseText>This follows the same idea as <TextLink href="/en/blog/ai-crawlers-ignore-llms-txt-but-ai-agents-dont"> llms.txt </TextLink>, which gives agents a curated, machine-readable entry point. While llms.txt points agents to the right pages first, content negotiation controls the format those pages return.</ProseText>
+
+<ProseHeading level="h2" id="who-is-doing-this">Who is already doing this?</ProseHeading>
+
+<ProseText>Other companies also use content negotiation with agents:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-bug-bold" iconColor="coral" title="Sentry" description="Content negotiation across docs, authenticated pages and tool bootstrapping." />
+
+  <AlertCard icon="ph-triangle-bold" iconColor="default" title="Vercel" description="Built AEO tracking for coding agents and recommends content negotiation in its State of AEO report." />
+
+  <AlertCard icon="ph-cloud-bold" iconColor="gold" title="Cloudflare" description="Includes markdown transformation and content negotiation as a built-in feature in its paid tiers." />
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Coding agents" description="Claude Code, Cursor, Windsurf and Bun send Accept headers that prefer markdown when they fetch documentation pages." />
+
+</div>
+
+<ProseText>Adoption is moving on both sides: some content providers now serve markdown, and some AI agents now ask for it.</ProseText>
+
+<ProseHeading level="h2" id="implementation-guide">How to implement content negotiation</ProseHeading>
+
+<ProseText>Supporting markdown negotiation takes three steps.</ProseText>
+
+<ProseHeading level="h3" id="step-1-detect">Step 1: detect agent requests</ProseHeading>
+
+<ProseText>Check the <InlineCode>Accept</InlineCode> header for <InlineCode>text/markdown</InlineCode>. Compare the q-values instead of searching for the string, so that a browser that sends <InlineCode>\*/\*</InlineCode> still gets HTML. Also set <InlineCode>Vary: Accept</InlineCode> on every response:</ProseText>
+
+<CodeBlock language="elixir" title="Plug-based content negotiation (Elixir/Phoenix)" code={"defmodule MyAppWeb.Plugs.ContentNegotiation do\n  import Plug.Conn\n\n  def init(opts), do: opts\n\n  def call(conn, _opts) do\n    conn\n    |> put_resp_header(\"vary\", \"accept\")\n    |> assign(:prefer_markdown, prefers_markdown?(get_req_header(conn, \"accept\")))\n  end\n\n  # Markdown wins only when it has the highest q-value.\n  # A browser that sends */* keeps getting HTML.\n  defp prefers_markdown?(accept_headers) do\n    preferred =\n      accept_headers\n      |> Enum.flat_map(&String.split(&1, \",\"))\n      |> Enum.map(&parse_media_range/1)\n      |> Enum.max_by(fn {_type, q} -> q end, fn -> {\"*/*\", 1.0} end)\n\n    match?({\"text/markdown\", q} when q > 0, preferred)\n  end\n\n  defp parse_media_range(range) do\n    [type | params] = range |> String.split(\";\") |> Enum.map(&String.trim/1)\n\n    q =\n      Enum.find_value(params, 1.0, fn\n        \"q=\" <> value ->\n          case Float.parse(value) do\n            {q, _rest} -> q\n            :error -> 0.0\n          end\n\n        _param ->\n          nil\n      end)\n\n    {String.downcase(type), q}\n  end\nend\n"} />
+
+<CodeBlock language="javascript" title="Express middleware (Node.js)" code={"// List text/html first: for Accept: */* Express picks the first type,\n// so browsers and plain curl keep getting HTML.\nfunction contentNegotiation(req, res, next) {\n  res.vary('Accept');\n  req.prefersMarkdown = req.accepts(['text/html', 'text/markdown'])\n    === 'text/markdown';\n  next();\n}\n\napp.get('/docs/:slug', contentNegotiation, (req, res) => {\n  if (req.prefersMarkdown) {\n    res.type('text/markdown').send(getMarkdownContent(req.params.slug));\n  } else {\n    res.render('docs', { slug: req.params.slug });\n  }\n});\n"} />
+
+<ProseHeading level="h3" id="step-2-serve-markdown">Step 2: serve clean markdown</ProseHeading>
+
+<ProseText>Strip everything that isn't content: navigation, headers, footers, JavaScript, tracking pixels, cookie banners. What remains should be the same content that appears in the rendered page, as clean markdown with a proper heading hierarchy.</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Include</strong> headings, paragraphs, code blocks, links, lists, images with alt text, and tables.</li>
+
+  <li><strong>Strip</strong> navigation HTML, script tags, style blocks, tracking pixels, and UI framework markup.</li>
+
+  <li><strong>Set</strong> <InlineCode>Content-Type: text/markdown</InlineCode> and <InlineCode>Vary: Accept</InlineCode> headers.</li>
+
+</ProseList>
+
+<ProseText>The <InlineCode>Vary: Accept</InlineCode> header tells caches and CDNs that the response depends on the Accept header. Without it, a cache can serve a cached markdown response to a browser.</ProseText>
+
+<ProseText>Test both representations with curl. The first request must return <InlineCode>Content-Type: text/markdown</InlineCode>, the second must return HTML, and both must include <InlineCode>Vary: Accept</InlineCode>:</ProseText>
+
+<CodeBlock language="plain" title="Check the negotiation with curl" code={"curl -sI -H \"Accept: text/markdown\" https://docs.example.com/docs/getting-started\ncurl -sI https://docs.example.com/docs/getting-started\n"} />
+
+<ProseHeading level="h3" id="step-3-front-load">Step 3: front-load key information</ProseHeading>
+
+<ProseText>Agents read sequentially and may truncate long pages, so put the most important information first:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Start with a clear title and a one-paragraph summary.</li>
+
+  <li>Put installation and quick-start instructions near the top.</li>
+
+  <li>Move prerequisites, background context, and changelogs to the bottom.</li>
+
+  <li>Use descriptive headings that make sense without reading the content below them.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="beyond-developer-docs">Beyond developer docs</ProseHeading>
+
+<ProseText>Content negotiation started in developer documentation, though the same setup fits other content-heavy websites:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Website type</Eyebrow>
+
+        <Eyebrow as="th">What to serve as markdown</Eyebrow>
+
+        <Eyebrow as="th">Agent use case</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Developer docs</td>
+
+        <td>API references, guides, tutorials</td>
+
+        <td>Coding agents fetching SDK usage examples</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">E-commerce</td>
+
+        <td>Product specs, comparisons, reviews</td>
+
+        <td>Shopping agents comparing products for users</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">SaaS help centers</td>
+
+        <td>Support articles, FAQs, setup guides</td>
+
+        <td>Customer support agents answering questions</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">News and media</td>
+
+        <td>Article content, structured data</td>
+
+        <td>Research agents gathering information</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Government and legal</td>
+
+        <td>Regulations, forms, procedures</td>
+
+        <td>Compliance agents checking requirements</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>As AI agents take on more browsing, shopping, and research tasks, more sites will receive agent requests, and those sites can choose whether to serve clean markdown or full HTML.</ProseText>
+
+<ProseHeading level="h2" id="content-negotiation-and-readiness">How this fits into AI agent readiness</ProseHeading>
+
+<ProseText>Content negotiation is one part of agent readiness. It works alongside the other signals agents look for:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-file-text-bold" iconColor="teal" title="llms.txt" description="llms.txt points agents to the pages that matter most. Content negotiation controls how those pages are served, giving agents a short path to your best content." />
+
+  <AlertCard icon="ph-brackets-curly-bold" iconColor="gold" title="Structured data" description="JSON-LD and Schema.org give agents context about your content: what it is, who wrote it and when it was updated. Markdown gives them the text itself." />
+
+  <AlertCard icon="ph-robot-bold" iconColor="coral" title="robots.txt and crawler access" description="Agents need permission to fetch your content. An open robots.txt lets them retrieve it, and content negotiation lets them read it with fewer tokens." />
+
+  <AlertCard icon="ph-plug-bold" iconColor="default" title="Agent protocols" description="WebMCP, MCP and A2A let agents take actions, while content negotiation gives them a clean format to read." />
+
+</div>
+
+<Callout type="tip">
+
+  <ProseText>Want to see your site's measured content-negotiation signals alongside its other readiness checks? <TextLink href="https://isagentready.com">Run a free scan</TextLink> to get the report.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">The bottom line</ProseHeading>
+
+<ProseText>David Cramer's guide shows that optimizing for agents needs no new protocol, just HTTP content negotiation, a 25-year-old standard applied to agent requests.</ProseText>
+
+<ProseText>Detect <InlineCode>Accept: text/markdown</InlineCode>, return clean markdown, and put your key content first. On authenticated pages, redirect agents to APIs and CLIs instead of a login wall, and add <TextLink href="/en/blog/ai-crawlers-ignore-llms-txt-but-ai-agents-dont">llms.txt</TextLink> as a curated entry point.</ProseText>
+
+<ProseText>Sentry, Vercel, and Cloudflare build for agents with standards that already exist. The main hurdle is that few teams know the mechanism is there.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://cra.mr/optimizing-content-for-agents/" target="_blank"> David Cramer: Optimizing Content for Agents </TextLink> (the original post on Sentry's content negotiation approach)</li>
+
+  <li><TextLink href="https://www.rfc-editor.org/rfc/rfc9110#name-content-negotiation" target="_blank"> RFC 9110: HTTP Semantics, Content Negotiation </TextLink> (the HTTP specification for content negotiation)</li>
+
+  <li><TextLink href="https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents" target="_blank"> How Vercel Built AEO Tracking for Coding Agents </TextLink> (Vercel's approach to measuring agent traffic)</li>
+
+  <li><TextLink href="https://blog.cloudflare.com/markdown-for-agents/" target="_blank"> Cloudflare: Introducing Markdown for Agents </TextLink> (platform-level content negotiation and markdown transformation)</li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/ai-crawlers-ignore-llms-txt-but-ai-agents-dont"> IsAgentReady: AI Crawlers Ignore llms.txt, But AI Agents Don't </TextLink> (why llms.txt matters for agents, not crawlers)</li>
+
+  <li><TextLink href="https://www.checklyhq.com/blog/state-of-ai-agent-content-negotation/" target="_blank"> Checkly: The Current State of Content Negotiation for AI Agents </TextLink> (survey of which coding agents send Accept: text/markdown headers)</li>
+
+  <li><TextLink href="https://blog.cloudflare.com/markdown-for-agents/" target="_blank"> Cloudflare: Introducing Markdown for Agents </TextLink> (benchmark showing 80% token reduction, from 16,180 HTML tokens to 3,150 markdown)</li>
+
+  <li><TextLink href="https://llmstxt.org/" target="_blank"> llms.txt Specification </TextLink> (the original proposal by Jeremy Howard)</li>
+
+</ProseList>

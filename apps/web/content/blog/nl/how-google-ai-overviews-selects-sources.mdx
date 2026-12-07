@@ -1,0 +1,352 @@
+---
+slug: "how-google-ai-overviews-selects-sources"
+title: "Hoe Google AI Overviews bronnen selecteert om te citeren"
+description: "Google zegt dat AI Overviews 'geen speciale vereisten' hebben. We analyseerden 500M+ zoekwoorden om te zien wat geciteerd wordt, van query fan-out tot E-E-A-T."
+tags: ["ai-agents","seo","google"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-06"
+readingTime: 11
+order: 19
+---
+
+<ProseText>Google AI Overviews verschijnen bij zo'n 30% van de desktopzoekopdrachten in de VS, en op mobiel groeide de frequentie met 475% per jaar. Omdat die samenvattingen boven de gewone zoekresultaten staan en specifieke websites citeren, verandert dat wat een hoge organische positie waard is.</ProseText>
+
+<ProseText>De officiële documentatie van Google meldt dat er "geen aanvullende vereisten" gelden om in AI Overviews te verschijnen, maar data van derden geeft meer detail. Ik heb de officiële bronnen vergeleken met grootschalige studies over 500+ miljoen zoekwoorden en 16 maanden longitudinale data, om te zien wat samengaat met geciteerd worden. Dit artikel hoort bij onze serie over hoe AI-platformen bronnen selecteren, naast onze gidsen over <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">hoe ChatGPT bronnen selecteert</TextLink> en <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">hoe Claude bronnen selecteert</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe goed jouw pagina's aansluiten op AI Overviews, <TextLink href="https://isagentready.com">doe dan een gratis AI-agent readiness scan</TextLink> voor gestructureerde data, E-E-A-T-signalen, semantische HTML en je technische basis.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="query-fan-out">De query fan-out-techniek</ProseHeading>
+
+<ProseText>Het opvallendste mechanisme achter Google AI Overviews is <strong>query fan-out</strong>. De op Gemini gebaseerde pipeline voert geen enkele zoekopdracht uit, maar splitst een vraag op in deelonderwerpen en draait meerdere zoekopdrachten tegelijk.</ProseText>
+
+<ProseText>Op de <TextLink href="https://blog.google/products/search/ai-mode-search/" target="_blank">officiële Google-blog</TextLink> staat het zo:</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"AI Mode uses a query fan-out technique, breaking down your question into subtopics and issuing a multitude of queries simultaneously."</ProseText>
+
+</Callout>
+
+<ProseText>Bij de <TextLink href="https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/" target="_blank">Gemini 3-upgrade</TextLink> schrijft Google dat het nieuwste model "de intentie van de gebruiker op een slimmere manier" begrijpt en nieuwe content vindt "die het eerder misschien had gemist."</ProseText>
+
+<ProseText>Een <TextLink href="https://searchengineland.com/ai-overview-fan-out-rankings-boost-citation-odds-study-466426" target="_blank">studie die 173.902 URL's en 33.000 fan-out-queries analyseerde</TextLink> mat hoe zwaar die breedte weegt:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="HOOFD + FAN-OUT" value="51%" animateTo={51} animateSuffix="%" variant="default" />
+
+  <StatCard label="FAN-OUT BOOST" value="+49%" animateTo={49} animateSuffix="%" variant="default" />
+
+  <StatCard label="CORRELATIE" value="0,77" variant="default" />
+
+</div>
+
+<ProseList type="ul">
+
+  <li>Pagina's die ranken voor zowel de hoofdquery <em>als</em> minstens een fan-out-query waren goed voor <strong>51% van de AI Overview-citaties</strong>.</li>
+
+  <li>Ranken voor fan-out-queries gaf <strong>49% meer kans op een citatie</strong> dan alleen ranken op de hoofdterm.</li>
+
+  <li>Tussen fan-out-breedte en citatiekans lag een Spearman-correlatie van <strong>0,77</strong>.</li>
+
+</ProseList>
+
+<ProseText>In de praktijk worden <strong>pagina's die gerelateerde deelonderwerpen behandelen vaker geciteerd</strong>. Een pagina die de hoofdvraag beantwoordt en gerelateerde invalshoeken meeneemt, heeft meer kans op een citatie dan een pagina rond één zoekwoord. Dat is het omgekeerde van de single-keyword content waar traditionele SEO de voorkeur aan gaf.</ProseText>
+
+<ProseHeading level="h2" id="organic-ranking-connection">De verbinding met organische rankings</ProseHeading>
+
+<ProseText>Meerdere grootschalige studies vinden een duidelijk verband tussen organische rankings en AI Overview-citaties, al verschilt de sterkte van dat verband per studie en per sector.</ProseText>
+
+<ProseHeading level="h3" id="studies-overview">Wat de studies vonden</ProseHeading>
+
+<ProseText>In een analyse van 500+ miljoen zoekwoorden zag <TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity</TextLink> dat <strong>97% van de AI Overviews minstens een bron uit de top 20 organische resultaten citeert</strong>, waarbij de \#1 positie in meer dan de helft van de gevallen opduikt.</ProseText>
+
+<ProseText>In een aparte dataset vond <TextLink href="https://originality.ai/blog/google-ranking-ai-citations-study" target="_blank">Originality.ai</TextLink> dat <strong>52% van de AI Overview-citaties uit de top 10 Google-resultaten komt</strong>, en het bovenste resultaat alleen al 58% kans heeft geciteerd te worden. Binnen de top 30 zit bijna 90% van alle citaties.</ProseText>
+
+<ProseText>Over een langere periode volgde <TextLink href="https://www.brightedge.com/resources/weekly-ai-search-insights/rank-overlap-after-16-months-of-aio" target="_blank">de 16 maanden durende longitudinale studie van BrightEdge</TextLink> 9 sectoren en zag de citaties van organisch rankende pagina's groeien van 32,3% naar 54,5% (een relatieve stijging van 69%). Slechts <strong>16,7% van de citaties kwam uit de top 10</strong>, waardoor posities 21-100 het grootste deel van die groei verklaarden.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="UIT TOP 20" value="97%" animateTo={97} animateSuffix="%" variant="default" />
+
+  <StatCard label="NIET IN TOP 10" value="68%" animateTo={68} animateSuffix="%" variant="default" />
+
+  <StatCard label="YMYL OVERLAP" value="75%" animateTo={75} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText><strong>68% van de geciteerde pagina's stond niet in de top 10</strong> voor de hoofdquery of een fan-out-query. Een pagina buiten de top 10 kan dus toch een citatie krijgen.</ProseText>
+
+<ProseHeading level="h3" id="industry-variation">Variatie in overlap per industrie</ProseHeading>
+
+<ProseText>De cijfers van BrightEdge lopen per branche flink uiteen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Gezondheidszorg, onderwijs, B2B tech, verzekeringen.</strong> Vertrouwensgevoelige YMYL-onderwerpen laten 68-75% overlap zien tussen AI Overview-citaties en organische rankings.</li>
+
+  <li><strong>E-commerce.</strong> De overlap bleef hangen op 22,9% en bewoog nauwelijks over 16 maanden.</li>
+
+  <li><strong>Restaurants en reizen.</strong> Beide bleven onder de 24% overlap.</li>
+
+</ProseList>
+
+<Callout type="important">
+
+  <ProseText>In e-commerce, restaurants en reizen overlappen organische rankings weinig met AI Overview-citaties. Omdat hoog ranken daar minder voorspelt, verdienen gestructureerde data, entiteitsrijkdom en grondige onderwerpdekking extra aandacht.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="official-vs-reality">Wat Google zegt versus wat de data laat zien</ProseHeading>
+
+<ProseText>De <TextLink href="https://developers.google.com/search/docs/appearance/ai-features" target="_blank">officiële documentatie van Google</TextLink> houdt de voorwaarden kort:</ProseText>
+
+<ProseList type="ul">
+
+  <li>"There are no additional requirements to appear in AI Overviews or AI Mode."</li>
+
+  <li>"You don't need to create new machine readable files, AI text files, or markup."</li>
+
+  <li>"There's also no special schema.org structured data that you need to add."</li>
+
+  <li>Om in aanmerking te komen moet een pagina <strong>geïndexeerd zijn en in aanmerking komen voor weergave in Google Search met een snippet</strong>.</li>
+
+</ProseList>
+
+<ProseText>Op papier vereist Google <em>niets speciaals</em>, maar onafhankelijke datasets tonen wel degelijk <em>duidelijke patronen</em> bij de pagina's die het vaakst geciteerd worden.</ProseText>
+
+<ProseHeading level="h3" id="structured-data-impact">Gestructureerde data: +73% selectiepercentage</ProseHeading>
+
+<ProseText>Ook zonder officiële verplichting vond de <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">analyse van Wellows</TextLink> dat <strong>schema markup correleert met een +73% selectiepercentage</strong> in AI Overviews. Een <TextLink href="https://searchengineland.com/schema-ai-overviews-structured-data-visibility-462353" target="_blank">analyse van Search Engine Land</TextLink> meldde dat "alleen de pagina met goed geïmplementeerd schema verscheen in een AI Overview en de beste organische ranking behaalde, wat suggereert dat schemakwaliteit, niet alleen de aanwezigheid ervan, een rol kan spelen."</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Een <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs-studie uit 2026</TextLink> over 1.885 pagina's vond dat schema toevoegen de AI-zoekcitaties niet meetbaar veranderde, dus lees deze cijfers als correlaties (geciteerde pagina's zijn vaak goed gestructureerd), niet als schema dat op eigen kracht citaties afdwingt.</ProseText>
+
+</Callout>
+
+<ProseText>Gestructureerde data is bij Google niet <em>vereist</em>. Toch hangt ze samen met sterkere organische rankings (de belangrijkste route naar AI Overview-citaties), helpt ze Google entiteiten te begrijpen en maakt ze tekst makkelijker leesbaar voor machines, en die factoren gaan vaak samen met een hogere citatiekans. Een vergelijkbare correlatie duikt op bij ChatGPT, waar <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT-onderzoek</TextLink> laat zien dat sites met FAQPage-schema vaker verschijnen (ongeveer 6,2% vs 0,8%, zo'n <strong>8× meer kans om geciteerd te worden</strong>), al blijft dat een ChatGPT-correlatie en geen causaal Google-effect. Onze <TextLink href="/nl/blog/what-is-ai-agent-readiness">gids over AI-agentgereedheid</TextLink> legt uit waarom gestructureerde data voor alle AI-platformen telt.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="SELECTIEPERCENTAGE MET GESTRUCTUREERDE DATA" value="+73%" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="eeat-signals">E-E-A-T: 96% van de citaties komt van sterke signalen</ProseHeading>
+
+<ProseText>In <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">het onderzoek van Wellows</TextLink> <strong>correleert 96% van de AI Overview-citaties met bronnen die sterke E-E-A-T-signalen tonen</strong> (Experience, Expertise, Authoritativeness, Trustworthiness). Omdat E-E-A-T Google's eigen kwaliteitskader is, blijft dit een correlatie binnen de geciteerde set en geen bewijs dat één los signaal citaties oplevert.</ProseText>
+
+<ProseList type="ul">
+
+  <li>Pagina's met bij naam genoemde experts correleren met ongeveer <strong>3,2x meer citaties in Google AI Overviews</strong> dan generieke redactieteksten (een correlationele bevinding voor Google AI Overviews van <TextLink href="https://relixir.ai/blog/how-to-earn-citations-google-ai-overviews-schema-geo-strategies" target="_blank">Relixir</TextLink>).</li>
+
+  <li>Author schema dat artikelen koppelt aan echte experts in de Knowledge Graph kan die auteurssignalen versterken.</li>
+
+  <li>Bij YMYL-onderwerpen zoals zorg en financiën telt E-E-A-T-verificatie zwaarder, en deze sectoren tonen de hoogste overlap met organische rankings.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="entity-richness">Entiteitsrijkdom: 4,8x hogere selectie</ProseHeading>
+
+<ProseText>Een analyse van Google AI Overviews meldt dat pagina's met <strong>15+ herkende entiteiten correleren met ruwweg 4,8x hogere selectie</strong> (een correlatie, geen bewezen oorzaak). Omdat Google's Knowledge Graph personen, producten, organisaties en begrippen vastlegt, kan Google's AI content met veel goed verbonden entiteiten makkelijker verifiëren.</ProseText>
+
+<ProseText>Google's Livegraph-systeem hangt betrouwbaarheidsscores aan elke gevonden triple (subject-predicaat-object). Ook goed geschreven pagina's kunnen vroeg afvallen als het systeem hun beweringen niet kan koppelen aan geverifieerde entiteiten in de Knowledge Graph.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="SELECTIEBOOST DOOR ENTITEITSRIJKDOM" value="4.8x" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="content-format">Contentformaat: antwoordeenheden van 134-167 woorden</ProseHeading>
+
+<ProseText>Meerdere opmaakpatronen sluiten nauw aan bij hoe AI Overviews antwoorden opbouwen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Op zichzelf staande antwoordeenheden van 134-167 woorden</strong> presteren het best.</li>
+
+  <li>Pagina's met <strong>lijsten, tabellen of FAQ's</strong> passen bij de structuur van AI-samenvattingen.</li>
+
+  <li><strong>44,2% van de citaties correleert met de eerste 30% van de tekst</strong> (<TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig, Growth Memo</TextLink>), dus zet de kern vooraan.</li>
+
+  <li><strong>Multimediale content</strong> met tekst, beeld en video haalt een <strong>+156% selectiepercentage</strong>.</li>
+
+  <li>Content die 8,5 op 10 of hoger scoort op <strong>semantische volledigheid</strong> heeft 4,2x meer kans geciteerd te worden.</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="WOORDEN PER ANTWOORDEENHEID" value="134-167" variant="default" />
+
+  <StatCard label="UIT EERSTE 30% VAN DE PAGINA" value="44.2%" animateTo={44} animateSuffix="%" variant="default" />
+
+  <StatCard label="MULTIMEDIALE BOOST" value="+156%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="google-extended">De Google-Extended-verwarring</ProseHeading>
+
+<ProseText>Het blokkeren van <TextLink href="https://datadome.co/bots/google-extended/" target="_blank">Google-Extended</TextLink> in <InlineCode>robots.txt</InlineCode> heeft <strong>geen</strong> invloed op AI Overviews.</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Google-Extended</strong> is een robots.txt user-agent token uitsluitend voor het verzamelen van trainingsdata voor AI-modellen.</li>
+
+  <li><strong>AI Overviews gebruiken de standaard Googlebot</strong> om pagina's te crawlen, niet Google-Extended.</li>
+
+  <li>Google-Extended blokkeren heeft <strong>geen impact</strong> op zoekrankings, indexatie of zichtbaarheid in AI Overviews.</li>
+
+  <li>Alleen het blokkeren van <strong>Googlebot zelf</strong> haalt je pagina's uit Google Search en AI Overviews.</li>
+
+</ProseList>
+
+<ProseText>De <TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">analyse van Playwire</TextLink> bevestigt dat je trainingscrawlers kunt blokkeren zonder AI-zoekzichtbaarheid kwijt te raken. Dat beleid kan nog schuiven, want begin 2026 verkent Google <TextLink href="https://searchengineland.com/google-may-give-sites-a-way-to-opt-out-of-ai-search-generative-features-468063" target="_blank">manieren om sites zich apart te laten afmelden</TextLink> voor AI Overviews zonder uit gewoon zoeken te verdwijnen.</ProseText>
+
+<ProseHeading level="h2" id="most-cited-domains">Meest geciteerde domeinen in AI Overviews</ProseHeading>
+
+<ProseText>Over 36 miljoen AI Overviews en 46 miljoen citaties laat het <TextLink href="https://surferseo.com/blog/ai-citation-report/" target="_blank">SurferSEO AI Citation Report</TextLink> zien dat video voorop ligt:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>YouTube</strong> (\~23,3%), het meest geciteerde domein in elke branche.</li>
+
+  <li><strong>Wikipedia</strong> (\~18,4%).</li>
+
+  <li><strong>Google.com</strong> (\~16,4%).</li>
+
+  <li><strong>Reddit, LinkedIn, Facebook</strong> vormen de rest van de kopgroep.</li>
+
+</ProseList>
+
+<ProseText>Gespecialiseerde sites zoals NIH, Shopify en ScienceDirect duiken vaak op in hun eigen niche, en AI Overviews verdelen citaties <em>gelijkmatiger</em> over nichesites dan ChatGPT dat doet.</ProseText>
+
+<ProseText>Een aparte <TextLink href="https://www.semrush.com/blog/most-cited-domains-ai/" target="_blank">Semrush-studie</TextLink> over 150.000+ citaties vond dat de top 20 domeinen goed zijn voor 66% van alle citaties. Dat is nog steeds geconcentreerd, maar laat ruimte voor gespecialiseerde content.</ProseText>
+
+<ProseText>De zoekintentie is sterk informatief. Over 10+ miljoen zoekwoorden van januari tot en met november 2025 zag de <TextLink href="https://www.semrush.com/blog/semrush-ai-overviews-study/" target="_blank">Semrush AI Overviews-studie</TextLink> dat <strong>84% van de AI Overviews verschijnt bij informatieve zoekopdrachten</strong>, 12,5% bij transactionele zoekwoorden (stijgende trend) en maar 0,01% bij lokale zoekopdrachten.</ProseText>
+
+<ProseHeading level="h2" id="ai-overviews-trigger-rate">Wanneer verschijnen AI Overviews?</ProseHeading>
+
+<ProseText>AI Overviews verschijnen niet bij elke zoekopdracht, en de triggerpatronen laten zien waar optimalisatie het meest kans heeft om te tellen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity</TextLink>: <strong>30% van de desktopzoekwoorden in de VS</strong> leverde in september 2025 een AI Overview op.</li>
+
+  <li>De frequentie van AI Overviews op mobiel groeide met <strong>475% jaar-op-jaar</strong>.</li>
+
+  <li>Het aandeel piekte op \~25% in juli 2025, en zakte daarna naar 15,69% in november, wat wijst op selectievere inzet door Google.</li>
+
+  <li>De gemiddelde tekstlengte daalde met 70%, van \~5.300 naar \~1.600 tekens.</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="DESKTOP-TRIGGERPERCENTAGE" value="30%" animateTo={30} animateSuffix="%" variant="default" />
+
+  <StatCard label="JAAR-OP-JAAR MOBIELE GROEI" value="475%" animateTo={475} animateSuffix="%" variant="default" />
+
+  <StatCard label="LENGTEDALING" value="-70%" variant="default" />
+
+</div>
+
+<ProseText>Google claimt ook betere klikkwaliteit. Op de <TextLink href="https://blog.google/products/search/ai-search-driving-more-queries-higher-quality-clicks/" target="_blank">officiële Google-blog</TextLink> schrijft het bedrijf dat "when people click from search results pages with AI Overviews, these clicks are higher quality (meaning, users are more likely to spend more time on the site)."</ProseText>
+
+<ProseHeading level="h2" id="what-you-can-do">Wat je vandaag kunt doen</ProseHeading>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-code-bold" iconColor="teal" title="1. Voeg kwalitatief schema toe">
+
+    <ProseText>Publiceer nette JSON-LD voor Organization, Article, FAQPage en Author. Kloppende markup telt zwaarder dan volume, en schema met fouten kan schaden.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="2. Behandel deelonderwerpen">
+
+    <ProseText>Beantwoord gerelateerde vragen op dezelfde pagina, want query fan-out geeft de voorkeur aan pagina's die deelonderwerpen naast het hoofdzoekwoord meenemen.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-user-circle-bold" iconColor="coral" title="3. Bouw E-E-A-T op">
+
+    <ProseText>Voeg auteursbio's, expertcitaten en geverifieerde entiteitslinks toe, want expertauteurschap correleert met 3,2x meer citaties.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-list-bullets-bold" iconColor="teal" title="4. Formatteer voor extractie">
+
+    <ProseText>Werk met lijsten, tabellen, FAQ's en afgeronde tekstblokken van 134-167 woorden die passen bij hoe AI Overviews antwoorden samenstellen.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Zet kernboodschappen vooraan.</strong> Ruwweg 44% van de citaties komt uit het eerste derde deel van een pagina.</li>
+
+  <li><strong>Gebruik specifieke entiteiten.</strong> Pagina's met 15+ herkende entiteiten halen 4,8x hogere selectiecijfers.</li>
+
+  <li><strong>Voeg afbeeldingen en video toe.</strong> Multimediale pagina's laten een +156% selectiepercentage zien.</li>
+
+  <li><strong>Laat Googlebot door.</strong> Google-Extended staat daar los van en kun je veilig blokkeren als je training wilt uitsluiten.</li>
+
+  <li><strong>Render je content server-side.</strong> Zet kernfeiten in de eerste HTML-bron, zoals uitgelegd in ons artikel over <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe AI-agents je website zien</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe je site op deze punten scoort, <TextLink href="https://isagentready.com">doe dan je gratis AI-agent readiness scan</TextLink>. We controleren gestructureerde data, semantische HTML, security headers, crawlertoegang en opkomende agent-protocollen.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">Wat dit betekent voor je site</ProseHeading>
+
+<ProseText>Google zegt officieel "doe gewoon goede SEO." De data suggereert dat dit nodig maar niet voldoende is. Gestructureerde data, E-E-A-T-signalen, entiteitsrijkdom, uitgebreide content en een duidelijke opmaak hangen allemaal samen met meer citaties, vooral buiten YMYL-onderwerpen, waar organische rankings het minst overlappen met AI Overviews.</ProseText>
+
+<ProseText>De nuttigste bevinding is dat <strong>68% van de geciteerde pagina's niet in de top 10 staat</strong>, zodat een pagina op pagina twee van Google toch in een AI Overview geciteerd kan worden. Voor het bredere verschil met traditionele rankings lees je onze <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO vs AEO vergelijking</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.google.com/search/docs/appearance/ai-features" target="_blank">Google: AI Features and Your Website</TextLink> (Officiële documentatie over AI Overviews-vereisten)</li>
+
+  <li><TextLink href="https://blog.google/products/search/ai-mode-search/" target="_blank">Google Blog: Expanding AI Overviews and AI Mode</TextLink> (Officiële beschrijving van de fan-out-techniek)</li>
+
+  <li><TextLink href="https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/" target="_blank">Google Blog: Gemini 3 in Search</TextLink> (Laatste modelupgrades voor AI Overviews)</li>
+
+  <li><TextLink href="https://blog.google/products/search/ai-search-driving-more-queries-higher-quality-clicks/" target="_blank">Google Blog: AI in Search Driving Higher Quality Clicks</TextLink> (Klikkwaliteit vanuit AI Overviews)</li>
+
+  <li><TextLink href="https://searchengineland.com/ai-overview-fan-out-rankings-boost-citation-odds-study-466426" target="_blank">Search Engine Land: Fan-Out Rankings Study</TextLink> (Analyse van 173.902 URL's)</li>
+
+  <li><TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity: AI Overviews Impact Study</TextLink> (Analyse van 500+ miljoen zoekwoorden)</li>
+
+  <li><TextLink href="https://originality.ai/blog/google-ranking-ai-citations-study" target="_blank">Originality.ai: Google Ranking and AI Citations</TextLink> (Correlatie met organische rankings)</li>
+
+  <li><TextLink href="https://www.brightedge.com/resources/weekly-ai-search-insights/rank-overlap-after-16-months-of-aio" target="_blank">BrightEdge: 16 Months of AI Overviews</TextLink> (Longitudinale overlap-studie per industrie)</li>
+
+  <li><TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows: Google AI Overviews Ranking Factors</TextLink> (Schema, E-E-A-T en entiteitscorrelatie)</li>
+
+  <li><TextLink href="https://relixir.ai/blog/how-to-earn-citations-google-ai-overviews-schema-geo-strategies" target="_blank">Relixir: How to Earn Citations in AI Overviews</TextLink> (Impact van expertauteurschap)</li>
+
+  <li><TextLink href="https://surferseo.com/blog/ai-citation-report/" target="_blank">SurferSEO: AI Citation Report</TextLink> (36 miljoen AI Overviews geanalyseerd)</li>
+
+  <li><TextLink href="https://www.semrush.com/blog/most-cited-domains-ai/" target="_blank">Semrush: Most Cited Domains by AI</TextLink> (Analyse van 150.000+ citaties)</li>
+
+  <li><TextLink href="https://www.semrush.com/blog/semrush-ai-overviews-study/" target="_blank">Semrush: AI Overviews Study</TextLink> (Tracking van 10+ miljoen zoekwoorden)</li>
+
+  <li><TextLink href="https://searchengineland.com/schema-ai-overviews-structured-data-visibility-462353" target="_blank">Search Engine Land: Schema and AI Overviews Visibility</TextLink> (Impact van schemakwaliteit)</li>
+
+  <li><TextLink href="https://datadome.co/bots/google-extended/" target="_blank">DataDome: Google-Extended Explained</TextLink> (Onderscheid tussen trainings- en zoekcrawlers)</li>
+
+</ProseList>

@@ -1,0 +1,154 @@
+---
+slug: "what-ai-agents-actually-need-from-your-website"
+title: "What AI agents actually need from your website"
+description: "Bot challenges block unverified agents, security headers protect browsers, and you need an API or MCP server only when you want agents to call it."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-12-07"
+readingTime: 7
+order: 0
+---
+
+<ProseText>Since we started scanning websites in February 2026, we kept running into a mismatch. Sites behind a bot challenge wall still received a score between 5 and 50, calculated from the HTML of the challenge page itself. Missing browser security headers also dragged down scores even though an agent reading a product page does not fail over <InlineCode>X-Frame-Options</InlineCode>.</ProseText>
+
+<ProseText>On December 7, 2026, IsAgentReady switched new scans to <TextLink href="/en/methodology">methodology 2027-01</TextLink> to fix those distortions. That change clarifies a practical question for any site owner: what do AI agents actually need from a website, and what only looks like agent readiness?</ProseText>
+
+<ProseHeading level="h2" id="why-a-bot-challenge-blocks-agents">Why a bot challenge blocks most agents</ProseHeading>
+
+<ProseText>When we replayed 435 completed website scans under the 2027-01 rules, 139 turned out to be impossible to measure. Eighty-nine returned a bot challenge, 42 returned an access error or an empty response, and 8 returned a 401 or 403 block.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Bot challenges" value="89" variant="coral" secondaryText="Challenge pages returned instead of site content" />
+
+  <StatCard label="Access errors" value="42" variant="gold" secondaryText="Error pages or empty responses on fetch" />
+
+  <StatCard label="Blocked requests" value="8" variant="default" secondaryText="HTTP 401 or 403 responses on the homepage" />
+
+</div>
+
+<ProseText>Under the old scoring model, those sites still received a score between 5 and 50, often a C or D. In reality, the scanner had graded the challenge interstitial or an empty page. Giving a score to a page you never read hides the real problem behind fake precision.</ProseText>
+
+<ProseText>A bot wall works like a locked shop door. You cannot review the shelving inside if you never get past the lock. Verified bots and signed agents (using Web Bot Auth) can pass some challenges, but any unverified agent that hits a challenge page never sees your headings or structured data.</ProseText>
+
+<ProseText>That is why access is now a gate before scoring begins. When the homepage returns a bot challenge, a block, or an error page, the scanner retries once after two seconds. A second failure stops the scan as <strong>not measurable</strong>, without a score, grade, or ranking.</ProseText>
+
+<ProseText>Agents also run from cloud IP ranges. If your firewall blocks hosting providers by default, you block agents too. Allowlist verified or signed agents, limit bot challenges to login, checkout, and admin endpoints, and let public pages return a normal 200 response to plain HTTP requests.</ProseText>
+
+<ProseText>Serve a valid plain-text <InlineCode>robots.txt</InlineCode> alongside those pages. Under <TextLink href="https://www.rfc-editor.org/rfc/rfc9309" target="_blank">RFC 9309</TextLink>, an empty file or any 4xx allows all crawlers, and a 5xx tells crawlers to assume they may fetch nothing. An HTML challenge page served as <InlineCode>/robots.txt</InlineCode> is not a valid policy either.</ProseText>
+
+<ProseHeading level="h2" id="why-security-headers-belong-outside-the-score">Why security headers belong outside the score</ProseHeading>
+
+<ProseText>Every production website should use HTTPS and set browser security headers: HSTS, Content Security Policy, <InlineCode>X-Content-Type-Options</InlineCode>, frame protection, and <InlineCode>Referrer-Policy</InlineCode>. HTTPS still matters for agents fetching your site safely, while the other headers stop clickjacking, MIME sniffing, and cross-site scripting in a visitor's browser.</ProseText>
+
+<ProseText>Browser security headers say little about whether an AI agent can find, read, or use your site. Of the 282 sites scored under both versions, 86 gained 10 points or more. For 61 of them, moving weak security headers out of the score was one of the causes.</ProseText>
+
+<ProseText>In 2027-01, those browser security headers (plus the HTTPS check) move to a separate <strong>Web security hygiene</strong> panel. You still see every missing header in your report, so nothing disappears, but those headers no longer move your agent readiness grade.</ProseText>
+
+<ProseHeading level="h2" id="you-need-an-api-or-mcp-server-only-when-you-want-agents-to-call-it">You need an API or MCP server only when you want agents to call it</ProseHeading>
+
+<ProseText>Most websites do not need a public REST API or an MCP server. A restaurant, a consultancy, a documentation hub, or a blog works well for AI agents once its pages are reachable, its HTML is readable without a heavy client bundle, and its forms have clear labels.</ProseText>
+
+<ProseText>In our replay of 287 scored sites, 215 advertised no API or MCP server, and 72 did. Under the old model, agent protocol checks also applied to sites with no API or MCP server.</ProseText>
+
+<ProseText>Under 2027-01, <strong>Agent interfaces</strong> applies only when a site advertises a REST API (through a parsed OpenAPI or Swagger document, or an API catalog with a <InlineCode>service-desc</InlineCode> link) or an MCP server (through an MCP server card, an AI catalog entry, or a working <InlineCode>/mcp</InlineCode> endpoint). When a site advertises neither, we drop that weight from the total and compute the score from the remaining categories.</ProseText>
+
+<ProseText>Once you advertise an interface, agents will try to call it, so a broken advertisement is worse than none at all. An OpenAPI file with empty <InlineCode>paths</InlineCode> gets partial credit only. An advertised MCP server that answers with an error, or a server card without an endpoint, fails the live check.</ProseText>
+
+<ProseText>When an interface requires authentication (signaled by a 401 with <InlineCode>WWW-Authenticate</InlineCode> or OAuth metadata), full credit requires <TextLink href="https://www.rfc-editor.org/rfc/rfc9728" target="_blank">RFC 9728</TextLink> protected resource metadata plus <TextLink href="https://www.rfc-editor.org/rfc/rfc8414" target="_blank">RFC 8414</TextLink> or OpenID Connect authorization server metadata with matching <InlineCode>issuer</InlineCode>, <InlineCode>S256</InlineCode>, and <InlineCode>scopes_supported</InlineCode>. One valid document, or OpenAPI security schemes alone, earns half credit.</ProseText>
+
+<ProseHeading level="h2" id="the-four-parts-of-agent-readiness">What actually goes into the score: four parts</ProseHeading>
+
+<ProseText>Once a site passes the access gate, methodology 2027-01 measures four categories. Two always apply, and two apply only when your site includes those elements.</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="Access and discovery" value="35%" variant="teal" secondaryText="Always scored" />
+
+  <StatCard label="Readable content" value="35%" variant="teal" secondaryText="Always scored" />
+
+  <StatCard label="Interaction" value="15%" variant="default" secondaryText="When interactive" />
+
+  <StatCard label="Agent interfaces" value="15%" variant="default" secondaryText="When advertised" />
+
+</div>
+
+<ProseHeading level="h3" id="access-and-discovery">1. Access and discovery (35%)</ProseHeading>
+
+<ProseText>Can an AI crawler or retrieval agent find your pages and understand what it is allowed to fetch? This category checks:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>AI crawler directives in <InlineCode>robots.txt</InlineCode></strong>: a disallow rule reduces your score only if it blocks your homepage or a same-origin link on it, so disallowing <InlineCode>/admin</InlineCode> or <InlineCode>/internal</InlineCode> no longer triggers a penalty.</li>
+
+  <li><strong>Meta robots directives</strong>: making sure <InlineCode>noindex</InlineCode> or restrictive directives do not block public pages by accident.</li>
+
+  <li><strong>Valid <InlineCode>robots.txt</InlineCode> and XML sitemap</strong>: clean policy syntax and a reachable sitemap.</li>
+
+  <li><strong>Soft-404 hygiene</strong>: returning an actual HTTP 404 for nonexistent URLs instead of a 200 page that says "Not found".</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="readable-content">2. Readable content (35%)</ProseHeading>
+
+<ProseText>When an agent fetches your HTML, can it extract your content and understand who publishes the site? This category checks:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Server-rendered content</strong>: your main text is in the initial HTML response, so fetch-only agents do not receive an empty JavaScript shell.</li>
+
+  <li><strong>Document basics</strong>: a clear <InlineCode>&lt;title&gt;</InlineCode>, a valid <InlineCode>lang</InlineCode> attribute, and a logical heading hierarchy.</li>
+
+  <li><strong>Semantic structure</strong>: semantic landmarks (<InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;nav&gt;</InlineCode>, <InlineCode>&lt;article&gt;</InlineCode>) with distinct accessible labels when a landmark repeats.</li>
+
+  <li><strong>Images and links</strong>: descriptive alt text on images and meaningful link text instead of generic "click here" labels.</li>
+
+  <li><strong>Site identity and structured data</strong>: valid Schema.org JSON-LD with an <InlineCode>Organization</InlineCode> or <InlineCode>WebSite</InlineCode> node whose <InlineCode>url</InlineCode> matches your own host, plus relevant schema types, entity linking, and trust pages.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="interaction">3. Interaction (15%, when applicable)</ProseHeading>
+
+<ProseText>Browser agents click buttons and fill forms on behalf of visitors. This category applies only when the page has server-rendered content and interactive controls, and checks:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Button names and form labels</strong>: every button has an accessible name and every form field has a clear label.</li>
+
+  <li><strong>Autocomplete and keyboard access</strong>: standard <InlineCode>autocomplete</InlineCode> hints on applicable fields and working keyboard navigation.</li>
+
+  <li><strong>Widget state and <InlineCode>aria-hidden</InlineCode></strong>: dynamic controls expose their state and interactive elements are not hidden from the accessibility tree.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="agent-interfaces">4. Agent interfaces (15%, when advertised)</ProseHeading>
+
+<ProseText>When your site advertises a REST API or an MCP server, this category verifies that the interface is usable in practice: a valid OpenAPI document with real operations and documented parameters, a live safe GET check, structured API error responses, live MCP verification, and valid RFC 9728 / RFC 8414 auth metadata (or half credit for one valid document or OpenAPI security schemes) when authentication is required.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Emerging signals such as <InlineCode>llms.txt</InlineCode>, Markdown content negotiation, Link headers, A2A Agent Cards, and API catalogs still appear in your report under a separate <strong>Emerging practices</strong> panel with its own adoption percentage. Experimental checks (including WebMCP), browser security headers, and AI usage preferences (<InlineCode>Content-Usage</InlineCode>, <InlineCode>__usage_ai-training</InlineCode>, <InlineCode>TDMRep</InlineCode>, <InlineCode>ai.txt</InlineCode>) also stay visible without affecting your headline score.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="reading-a-2027-01-report">Reading a 2027-01 report</ProseHeading>
+
+<ProseText>Grades now use five bands: A from 90, B from 75, C from 60, D from 40, and F below 40 (green from 75, orange from 60). A scan whose access gate fails is <strong>not measurable</strong> and gets no score. A single check that timed out or could not be probed is <strong>not measured</strong> and never counts as a fail; we exclude it from the denominator, and if more than 25% of the points in a required category go unmeasured, the scan becomes incomplete and gets no score. Earlier scans keep their original score and methodology version, while the public <TextLink href="/en/rankings">rankings</TextLink> start fresh with 2027-01 scans only. For the full list of scoring changes, see the <TextLink href="/en/methodology#changelog">methodology changelog</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="what-to-check-on-your-own-site-first">What to check on your own site first</ProseHeading>
+
+<ProseText>If you want to improve how AI agents handle your site this week, work through these four steps in order:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Test plain HTTP access.</strong> Fetch your homepage and <InlineCode>/robots.txt</InlineCode> without cookies or JavaScript. Both should return clean responses without a bot challenge, and your <InlineCode>robots.txt</InlineCode> should disallow only paths you want to hide.</li>
+
+  <li><strong>Inspect the raw HTML.</strong> View the page source before any scripts run. Confirm that your main text, <InlineCode>&lt;title&gt;</InlineCode>, <InlineCode>lang</InlineCode> attribute, heading hierarchy, and <InlineCode>Organization</InlineCode> or <InlineCode>WebSite</InlineCode> JSON-LD (with a <InlineCode>url</InlineCode> on your own host) are all there.</li>
+
+  <li><strong>Audit your interactive controls.</strong> Check that every form field has a persistent label, every button has an accessible name, and no active control is inside <InlineCode>aria-hidden="true"</InlineCode>.</li>
+
+  <li><strong>Verify any advertised API or MCP server.</strong> If you publish an OpenAPI spec or an MCP endpoint, confirm that it responds cleanly, lists real operations, and exposes RFC 9728 and RFC 8414 auth metadata when protected.</li>
+
+</ProseList>
+
+<ProseText>An automated score measures only what your site publishes, and it does not replace watching a real agent complete a visitor task on your pages. Still, separating real agent blockers from browser hygiene and optional protocols makes the first round of fixes clear. <TextLink href="/en/">Rescan your site</TextLink> to see your 2027-01 report and rejoin the rankings, or read the full list of changes in the <TextLink href="/en/methodology#changelog">methodology changelog</TextLink>.</ProseText>

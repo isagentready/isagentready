@@ -1,0 +1,448 @@
+/**
+ * The run lifecycle of a site audit: the functions that the audit workflow
+ * calls. Port of `Jobs.AuditJob`, `claim_run/3`, `complete_run/2`,
+ * `fail_run/3` and `Lifeline`.
+ *
+ * Trigger and retry contract:
+ * - The Worker starts one workflow instance per attempt of a run, with
+ *   `workflowStart(run)`: after a paid webhook event, a recheck and a retry
+ *   (`Orders.ts` returns the run), and for each start of `rescueAuditRuns`.
+ * - The workflow calls `claimAuditRun` with the attempt of its start, then
+ *   `auditStep` until it returns `finished` or `stop`. Each call is one
+ *   workflow step.
+ * - Every function is safe to repeat and safe when two run at the same
+ *   time: each write is a compare-and-set on the run status, the generation
+ *   and the stored crawl position. A repeated step reads the stored crawl
+ *   and continues from it.
+ * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
+ *   whose attempts are spent and returns the runs to start again.
+ */
+import type { BatchError, QueryError } from "@isagentready/db/Errors";
+import type { SiteAuditRunRow } from "@isagentready/db/Rows";
+import { claimRefusal, MAX_ATTEMPTS, SiteAudits } from "@isagentready/db/SiteAudits";
+import { methodologyVersion } from "@isagentready/scanner/methodology";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import * as Result from "effect/Result";
+import * as Base64Url from "effect/encoding/Base64Url";
+import { sanitizeUtf8 } from "@isagentready/scanner/utf8";
+import { sha256, utf8 } from "./Crypto.ts";
+import { AuditEngine, type NextPageInput } from "./AuditEngine.ts";
+import { type CrawlState, coverage } from "./Crawler.ts";
+import {
+  type AuditContext,
+  auditTimeoutMillis,
+  finishAudit,
+  type PageStep,
+  skipNextPage,
+} from "./Engine.ts";
+import type { AuditEngineUnavailable } from "./Errors.ts";
+import { type AuditReport, toJson } from "./Report.ts";
+import { AuditPage } from "./ReportWire.ts";
+
+/**
+ * The store of the finished reports: the R2 object
+ * `site-audits/<run id>/<generation>.json`. Each generation has its own
+ * object, so a retry stores its own report.
+ */
+export interface ReportStoreShape {
+  /**
+   * Stores the report of a run generation when no report is stored yet, and
+   * returns the SHA-256 of the stored report. Two racing last steps so agree
+   * on one object and one digest.
+   */
+  readonly putOnce: (
+    runId: string,
+    generation: number,
+    report: string,
+  ) => Effect.Effect<Uint8Array>;
+}
+
+export class ReportStore extends Context.Service<ReportStore, ReportStoreShape>()(
+  "@isagentready/site-audits/ReportStore",
+) {}
+
+/** An in-memory report store for tests. */
+export const memoryReportStore: Layer.Layer<ReportStore> = Layer.effect(
+  ReportStore,
+  Effect.map(Ref.make(new Map<string, string>()), (reports) => ({
+    putOnce: (runId: string, generation: number, report: string) =>
+      Effect.flatMap(
+        Ref.modify(reports, (known): readonly [string, Map<string, string>] => {
+          const key = `${runId}/${generation}`;
+          const stored = known.get(key);
+          return stored === undefined ? [report, new Map(known).set(key, report)] : [stored, known];
+        }),
+        (stored) => sha256(utf8(stored)),
+      ),
+  })),
+);
+
+/** `failure_message/1`: the text that the order page shows for a failed run. */
+export const failureMessage = (reason: string): string =>
+  reason === "timeout"
+    ? "The audit exceeded its time limit. You can retry it."
+    : "The audit could not complete. You can retry it.";
+
+/**
+ * The robots rules as one base64url text: one line per rule, `A` or `D` and
+ * the pattern. JSON writes a control character of a pattern as 6 bytes, so
+ * rules of a 500 KiB robots.txt could pass the 2 MB value limit of D1 as a
+ * JSON array. Base64url grows the text by one third at most.
+ */
+const encodeRules = (rules: CrawlState["rules"]): string =>
+  Base64Url.encode(
+    utf8(
+      Arr.join(
+        Arr.map(rules, ([directive, pattern]) => `${directive === "allow" ? "A" : "D"}${pattern}`),
+        "\n",
+      ),
+    ),
+  );
+
+const decodeRules = (text: string): CrawlState["rules"] => {
+  const bytes = Base64Url.decode(text);
+  if (Result.isFailure(bytes) || bytes.success.length === 0) {
+    return [];
+  }
+  return Arr.map(Str.split(sanitizeUtf8(bytes.success), "\n"), (line) => [
+    Str.startsWith(line, "A") ? "allow" : "disallow",
+    Str.slice(line, 1),
+  ]);
+};
+
+/** The stored crawl: the fixed context and the crawl without its URL lists. */
+const StoredCrawl = Schema.Struct({
+  context: Schema.Struct({
+    requested: Schema.String,
+    target: Schema.String,
+    version: Schema.String,
+    deadline: Schema.Int,
+    limit: Schema.Int,
+  }),
+  crawl: Schema.Struct({
+    target: Schema.String,
+    limit: Schema.Int,
+    discoveredLimit: Schema.Int,
+    rules: Schema.String,
+    robotsState: Schema.Literals(["missing", "available", "unavailable"]),
+    reasons: Schema.Array(Schema.String),
+    truncated: Schema.Boolean,
+    scanned: Schema.Int,
+    failed: Schema.Int,
+    blocked: Schema.Int,
+    sitemapCount: Schema.Int,
+    excluded: Schema.Int,
+    queueHead: Schema.Int,
+  }),
+});
+type StoredCrawl = typeof StoredCrawl.Type;
+
+const decodeStored = Schema.decodeUnknownOption(StoredCrawl);
+const decodePage = Schema.decodeUnknownOption(AuditPage);
+
+const storedOf = (context: AuditContext, crawl: CrawlState): StoredCrawl => {
+  const { queue, seen, rules, ...rest } = crawl;
+  return {
+    context,
+    crawl: { ...rest, rules: encodeRules(rules), queueHead: seen.length - queue.length },
+  };
+};
+
+const crawlOf = (stored: StoredCrawl, urls: ReadonlyArray<string>): CrawlState => {
+  const { queueHead, rules, ...rest } = stored.crawl;
+  return { ...rest, rules: decodeRules(rules), seen: urls, queue: urls.slice(queueHead) };
+};
+
+/** The outcome of a claim. */
+export type ClaimOutcome =
+  | { readonly kind: "claimed"; readonly run: SiteAuditRunRow }
+  | { readonly kind: "stop"; readonly reason: string };
+
+/**
+ * `perform/1` up to the claim: starts attempt `attempt` of a run. A workflow
+ * instance claims one attempt: the attempt count of the run when the
+ * instance starts, plus one (see `workflowStart`). A repeated claim of the
+ * same attempt returns the claimed run again and counts nothing, so a
+ * retried claim step is safe. A run with spent attempts fails. An unpaid,
+ * finished or stale run stops the workflow without a change.
+ */
+export const claimAuditRun = (
+  runId: string,
+  attempt: number,
+  generation: number,
+): Effect.Effect<ClaimOutcome, QueryError, SiteAudits> =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    const before = yield* audits.getRunWithOrder(runId);
+    if (Option.isNone(before)) {
+      return { kind: "stop", reason: "not_found" };
+    }
+    const current = before.value.run;
+    if (
+      current.status === "running" &&
+      current.generation === generation &&
+      current.attempts === attempt &&
+      before.value.order.status === "paid"
+    ) {
+      return { kind: "claimed", run: current };
+    }
+    const claimed = yield* audits.claimRun(runId, attempt, generation);
+    if (Option.isSome(claimed)) {
+      return { kind: "claimed", run: claimed.value };
+    }
+    const found = yield* audits.getRunWithOrder(runId);
+    const reason = Option.getOrElse(
+      Option.flatMap(found, (value) => claimRefusal(value.run, value.order, attempt, generation)),
+      () => "not_claimable" as const,
+    );
+    if (reason === "retry_limit") {
+      yield* Effect.ignore(failAuditRun(runId, "retry_limit"));
+    }
+    return { kind: "stop", reason };
+  });
+
+/** How the Worker starts the workflow of a run: the instance id and the attempt to claim. */
+export interface WorkflowStart {
+  readonly run: SiteAuditRunRow;
+  /** `<run id>-<generation>-<attempt>`: Workflows refuses a second instance with this id. */
+  readonly instanceId: string;
+  readonly attempt: number;
+}
+
+/** The start of the next attempt of a run, from its stored attempt count. */
+export const workflowStart = (run: SiteAuditRunRow): WorkflowStart => {
+  const attempt = run.attempts + 1;
+  return { run, attempt, instanceId: `${run.id}-${run.generation}-${attempt}` };
+};
+
+/** The outcome of one step. */
+export type StepOutcome =
+  | { readonly kind: "continue" }
+  | { readonly kind: "finished"; readonly status: "completed" | "failed" }
+  | { readonly kind: "stop"; readonly reason: string };
+
+const finishWithReport = (
+  run: SiteAuditRunRow,
+  report: AuditReport,
+): Effect.Effect<StepOutcome, QueryError, SiteAudits | ReportStore> =>
+  Effect.gen(function* () {
+    const digest = yield* (yield* ReportStore).putOnce(
+      run.id,
+      run.generation,
+      yield* toJson(report),
+    );
+    const outcome =
+      report.coverage.scanned === 0
+        ? ({ status: "failed", error: failureMessage("no_pages"), reportSha256: digest } as const)
+        : ({ status: "completed", reportSha256: digest } as const);
+    const finished = yield* Effect.result(
+      (yield* SiteAudits).finishRun(run.id, outcome, run.generation),
+    );
+    if (finished._tag === "Failure" && finished.failure._tag !== "@isagentready/db/BatchConflict") {
+      return yield* finished.failure;
+    }
+    return { kind: "finished", status: outcome.status };
+  });
+
+/** Writes a step. A conflict means that another attempt wrote it first: the next step reads again. */
+const saveStep = (
+  run: SiteAuditRunRow,
+  previousSeen: number,
+  context: AuditContext,
+  crawl: CrawlState,
+  page: AuditPage | null,
+): Effect.Effect<StepOutcome, QueryError, SiteAudits> =>
+  Effect.gen(function* () {
+    const saved = yield* Effect.result(
+      (yield* SiteAudits).saveCrawlStep({
+        runId: run.id,
+        generation: run.generation,
+        position: run.crawl_position,
+        state: storedOf(context, crawl),
+        progress: coverage(crawl),
+        page,
+        newUrls: Arr.map(crawl.seen.slice(previousSeen), (url, index) => ({
+          seq: previousSeen + index,
+          url,
+        })),
+      }),
+    );
+    if (saved._tag === "Failure" && saved.failure._tag !== "@isagentready/db/BatchConflict") {
+      return yield* saved.failure;
+    }
+    return { kind: "continue" };
+  });
+
+/**
+ * One workflow step of a claimed run. The first step prepares the audit;
+ * each later step audits one page; the last step builds and stores the
+ * report and finishes the run.
+ */
+export const auditStep = (
+  runId: string,
+): Effect.Effect<
+  StepOutcome,
+  QueryError | BatchError | AuditEngineUnavailable,
+  SiteAudits | ReportStore | AuditEngine
+> =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    const loaded = yield* audits.loadCrawl(runId);
+    if (Option.isNone(loaded) || loaded.value.run.status !== "running") {
+      return { kind: "stop", reason: "not_running" };
+    }
+    const { run, urls } = loaded.value;
+    return run.crawl_position === 0
+      ? yield* firstStep(run)
+      : yield* pageStep(run, urls, (input) =>
+          Effect.flatMap(Effect.service(AuditEngine), (engine) => engine.nextPage(input)),
+        );
+  });
+
+/**
+ * One workflow step that records the next page of the frontier as failed
+ * with `reason`, without a fetch. The workflow calls it when the runner
+ * stopped on that page two times. The first step cannot be skipped: the
+ * run fails with the reason.
+ */
+export const skipAuditPage = (
+  runId: string,
+  reason: string,
+): Effect.Effect<StepOutcome, QueryError | BatchError, SiteAudits | ReportStore> =>
+  Effect.gen(function* () {
+    const loaded = yield* (yield* SiteAudits).loadCrawl(runId);
+    if (Option.isNone(loaded) || loaded.value.run.status !== "running") {
+      return { kind: "stop", reason: "not_running" };
+    }
+    const { run, urls } = loaded.value;
+    if (run.crawl_position === 0) {
+      yield* Effect.ignore(failAuditRun(run.id, reason, run.generation));
+      return { kind: "finished", status: "failed" };
+    }
+    return yield* pageStep(run, urls, (input) => Effect.succeed(skipNextPage(input.crawl, reason)));
+  });
+
+type StepServices = SiteAudits | ReportStore | AuditEngine;
+
+/** The first step: prepares the audit, or finishes the run with the report of a failed start. */
+const firstStep = (
+  run: SiteAuditRunRow,
+): Effect.Effect<StepOutcome, QueryError | BatchError | AuditEngineUnavailable, StepServices> =>
+  Effect.gen(function* () {
+    const found = yield* (yield* SiteAudits).getRunWithOrder(run.id);
+    if (Option.isNone(found)) {
+      return { kind: "stop", reason: "not_found" };
+    }
+    const engine = yield* AuditEngine;
+    const prepared = yield* Effect.result(
+      engine.prepare({
+        url: found.value.order.url,
+        maxPages: found.value.order.max_pages,
+        version: methodologyVersion,
+        timeoutMillis: auditTimeoutMillis,
+      }),
+    );
+    if (prepared._tag === "Failure") {
+      if (prepared.failure._tag === "@isagentready/site-audits/AuditEngineUnavailable") {
+        return yield* prepared.failure;
+      }
+      yield* Effect.ignore(failAuditRun(run.id, "invalid_audit_url", run.generation));
+      return { kind: "finished", status: "failed" };
+    }
+    return prepared.success.kind === "failed"
+      ? yield* finishWithReport(run, prepared.success.report)
+      : yield* saveStep(run, 0, prepared.success.context, prepared.success.crawl, null);
+  });
+
+/**
+ * A later step: `next` gives the result of the next page, or the step
+ * finishes the run with the report when the crawl ends.
+ */
+const pageStep = <E, R>(
+  run: SiteAuditRunRow,
+  urls: ReadonlyArray<string>,
+  next: (input: NextPageInput) => Effect.Effect<PageStep, E, R>,
+): Effect.Effect<StepOutcome, QueryError | BatchError | E, SiteAudits | ReportStore | R> =>
+  Effect.gen(function* () {
+    const stored = decodeStored(run.crawl_state);
+    if (Option.isNone(stored)) {
+      yield* Effect.ignore(failAuditRun(run.id, "invalid_crawl_state", run.generation));
+      return { kind: "finished", status: "failed" };
+    }
+    const context = stored.value.context;
+    const step = yield* next({ context, crawl: crawlOf(stored.value, urls) });
+    if (step.page !== null || !step.done) {
+      return yield* saveStep(run, urls.length, context, step.crawl, step.page);
+    }
+    const pages = Arr.flatMap(
+      yield* (yield* SiteAudits).crawlPages(run.id, run.generation),
+      (page) => Option.toArray(decodePage(page)),
+    );
+    return yield* finishWithReport(run, yield* finishAudit({ context, crawl: step.crawl, pages }));
+  });
+
+/** `fail_run/3`: fails a running run with the message of its reason, only in its generation. */
+export const failAuditRun = (
+  runId: string,
+  reason: string,
+  generation?: number,
+): Effect.Effect<void, BatchError, SiteAudits> =>
+  Effect.flatMap(Effect.service(SiteAudits), (audits) =>
+    Effect.asVoid(
+      audits.finishRun(
+        runId,
+        { status: "failed", error: failureMessage(reason), reportSha256: null },
+        generation,
+      ),
+    ),
+  );
+
+/** `@audit_rescue_after`: a running audit without a stored step for this long is abandoned. */
+export const abandonedAfterMillis = 65 * 60_000;
+
+/** A queued run without a claim for this long has lost its workflow. */
+export const unclaimedAfterMillis = 5 * 60_000;
+
+/** The result of a rescue pass. */
+export interface Rescue {
+  /** Runs that the rescue pass failed, because their attempts are spent. */
+  readonly failed: ReadonlyArray<string>;
+  /** Runs to start again: the caller starts one workflow instance for each start. */
+  readonly restart: ReadonlyArray<WorkflowStart>;
+}
+
+/**
+ * `Lifeline.rescue_jobs/1`: a running run without progress for 65 minutes
+ * fails when its attempts are spent, else it starts again. A queued run
+ * without a claim for 5 minutes starts again.
+ */
+export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits> = Effect.gen(
+  function* () {
+    const audits = yield* SiteAudits;
+    const now = yield* Clock.currentTimeMillis;
+    const failed: Array<string> = [];
+    const restart: Array<WorkflowStart> = [];
+    for (const run of yield* audits.unfinishedRuns) {
+      const idle = now - run.updated_at;
+      if (run.status === "running" && idle >= abandonedAfterMillis) {
+        if (run.attempts >= MAX_ATTEMPTS) {
+          yield* Effect.ignore(failAuditRun(run.id, "abandoned", run.generation));
+          failed.push(run.id);
+        } else {
+          restart.push(workflowStart(run));
+        }
+      } else if (run.status === "queued" && idle >= unclaimedAfterMillis) {
+        restart.push(workflowStart(run));
+      }
+    }
+    return { failed, restart };
+  },
+);

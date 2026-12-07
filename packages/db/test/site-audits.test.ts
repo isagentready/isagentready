@@ -1,0 +1,331 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
+import { TestClock } from "effect/testing";
+import {
+  claimRefusal,
+  RECHECK_MS,
+  recheckRefusal,
+  retryRefusal,
+  SiteAudits,
+} from "../src/SiteAudits.ts";
+import { withDatabase } from "./support/layers.ts";
+
+const layer = withDatabase(SiteAudits.layer);
+const owner = Str.repeat(64)("a");
+const report = new Uint8Array(32).fill(3);
+
+/** A paid order with its first queued run. */
+const paidOrder = (checkoutId = "cs_1", intent = "pi_1") =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    const order = yield* audits.createOrder({
+      url: "https://a.example/",
+      ownerHash: owner,
+      plan: "standard",
+      amountCents: 3_900,
+      currency: "eur",
+      maxPages: 100,
+    });
+    yield* audits.attachCheckout(order.id, checkoutId, "https://checkout.stripe.com/c/1");
+    const event = yield* audits.applyEvent({
+      kind: "paid",
+      eventId: `evt_${checkoutId}`,
+      checkoutId,
+      paymentIntentId: intent,
+    });
+    return { order, run: Option.getOrThrow(event.run) };
+  });
+
+describe("SiteAudits orders and events", () => {
+  it.effect("returns an order only to its owner", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order } = yield* paidOrder();
+      expect(Option.isSome(yield* audits.getOwnedOrder(order.id, owner))).toBe(true);
+      expect(Option.isNone(yield* audits.getOwnedOrder(order.id, Str.repeat(64)("b")))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "queues the first run once for a paid event, and a repeated event changes nothing",
+    () =>
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const { order, run } = yield* paidOrder();
+        expect(run.sequence).toBe(1);
+        const repeat = yield* audits.applyEvent({
+          kind: "paid",
+          eventId: "evt_cs_1",
+          checkoutId: "cs_1",
+          paymentIntentId: "pi_1",
+        });
+        expect(repeat.duplicate).toBe(true);
+        const other = yield* audits.applyEvent({
+          kind: "paid",
+          eventId: "evt_other",
+          checkoutId: "cs_1",
+          paymentIntentId: "pi_1",
+        });
+        expect([other.duplicate, Option.isNone(other.run)]).toEqual([false, true]);
+        const owned = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+        expect(owned.order.status).toBe("paid");
+        expect(owned.runs).toHaveLength(1);
+      }).pipe(Effect.provide(layer)),
+  );
+
+  // Two deliveries of one payment event race: one batch applies it, the other is a duplicate.
+  it.effect("applies one of two racing deliveries of an event", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const order = yield* audits.createOrder({
+        url: "https://a.example/",
+        ownerHash: owner,
+        plan: "standard",
+        amountCents: 3_900,
+        currency: "eur",
+        maxPages: 100,
+      });
+      yield* audits.attachCheckout(order.id, "cs_1", "https://checkout.stripe.com/c/1");
+      const event = {
+        kind: "paid",
+        eventId: "evt_1",
+        checkoutId: "cs_1",
+        paymentIntentId: "pi_1",
+      } as const;
+      const results = yield* Effect.all([audits.applyEvent(event), audits.applyEvent(event)], {
+        concurrency: 2,
+      });
+      expect(Arr.filter(results, (result) => result.duplicate)).toHaveLength(1);
+      expect(yield* audits.runs(order.id)).toHaveLength(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a refund before the payment marks the order refunded and starts no run", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const order = yield* audits.createOrder({
+        url: "https://a.example/",
+        ownerHash: owner,
+        plan: "standard",
+        amountCents: 3_900,
+        currency: "eur",
+        maxPages: 100,
+      });
+      yield* audits.attachCheckout(order.id, "cs_1", "https://checkout.stripe.com/c/1");
+      yield* audits.applyEvent({ kind: "refunded", eventId: "evt_r", paymentIntentId: "pi_1" });
+      const paid = yield* audits.applyEvent({
+        kind: "paid",
+        eventId: "evt_p",
+        checkoutId: "cs_1",
+        paymentIntentId: "pi_1",
+      });
+      const stored = Option.getOrThrow(paid.order);
+      expect([stored.status, stored.payment_intent_id]).toEqual(["refunded", "pi_1"]);
+      expect(Option.isNone(paid.run)).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("expires only a pending order", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order } = yield* paidOrder();
+      const result = yield* audits.applyEvent({
+        kind: "expired",
+        eventId: "evt_x",
+        checkoutId: "cs_1",
+      });
+      expect(Option.getOrThrow(result.order).status).toBe("paid");
+      expect(Option.getOrThrow(yield* audits.getOrderByCheckout("cs_1")).id).toBe(order.id);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("SiteAudits runs", () => {
+  it.effect("claims, finishes, opens the recheck window once, and allows one recheck", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order, run } = yield* paidOrder();
+      const claimed = Option.getOrThrow(yield* audits.claimRun(run.id, 1, 0));
+      expect([claimed.status, claimed.attempts]).toEqual(["running", 1]);
+      expect(Option.isNone(yield* audits.claimRun(run.id, 1, 0))).toBe(true);
+      const detail = Option.getOrThrow(yield* audits.getRunWithOrder(run.id));
+      expect(Option.getOrNull(claimRefusal(detail.run, detail.order, 1, 0))).toBe(
+        "already_running",
+      );
+      expect(Option.isSome(yield* audits.updateProgress(run.id, { scanned: 3 }))).toBe(true);
+      yield* TestClock.setTime(1_000);
+      const done = yield* audits.finishRun(run.id, { status: "completed", reportSha256: report });
+      expect(done.status).toBe("completed");
+      expect(Option.isNone(yield* audits.updateProgress(run.id, { scanned: 9 }))).toBe(true);
+      const late = yield* Effect.flip(
+        audits.finishRun(run.id, { status: "completed", reportSha256: report }),
+      );
+      expect(late._tag).toBe("@isagentready/db/BatchConflict");
+      const owned = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+      expect(owned.order.recheck_deadline).toBe(1_000 + RECHECK_MS);
+      const recheck = yield* audits.requestRecheck(order.id, owner);
+      expect(recheck.sequence).toBe(2);
+      const again = yield* Effect.flip(audits.requestRecheck(order.id, owner));
+      expect(again._tag).toBe("@isagentready/db/BatchConflict");
+      const after = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+      expect(Option.getOrNull(recheckRefusal(after, 2_000))).toBe("recheck_used");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("refuses a recheck before the first completion and after the window", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order, run } = yield* paidOrder();
+      expect((yield* Effect.flip(audits.requestRecheck(order.id, owner)))._tag).toBe(
+        "@isagentready/db/BatchConflict",
+      );
+      yield* audits.claimRun(run.id, 1, 0);
+      yield* audits.finishRun(run.id, { status: "completed", reportSha256: report });
+      yield* TestClock.setTime(RECHECK_MS + 1);
+      expect((yield* Effect.flip(audits.requestRecheck(order.id, owner)))._tag).toBe(
+        "@isagentready/db/BatchConflict",
+      );
+      const owned = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+      expect(Option.getOrNull(recheckRefusal(owned, RECHECK_MS + 1))).toBe("recheck_expired");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "retries a failed run up to the attempt limit, and an old generation cannot claim",
+    () =>
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const { order, run } = yield* paidOrder();
+        for (const generation of [0, 1, 2]) {
+          const claimed = yield* audits.claimRun(run.id, 1, generation);
+          expect(Option.isSome(claimed)).toBe(true);
+          yield* audits.finishRun(
+            run.id,
+            { status: "failed", error: "timeout", reportSha256: null },
+            generation,
+          );
+          const retried = yield* audits.retryRun(order.id, owner);
+          if (generation < 2) {
+            expect(Option.getOrThrow(retried).generation).toBe(generation + 1);
+            expect(Option.isNone(yield* audits.claimRun(run.id, 2, generation))).toBe(true);
+          } else {
+            expect(Option.isNone(retried)).toBe(true);
+          }
+        }
+        const owned = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+        expect(Option.getOrNull(retryRefusal(owned))).toBe("retry_limit");
+        expect(owned.order.recheck_deadline).toBeNull();
+      }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a stale generation cannot finish a retried run", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order, run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      yield* audits.finishRun(run.id, { status: "failed", error: "x", reportSha256: null });
+      yield* audits.retryRun(order.id, owner);
+      yield* audits.claimRun(run.id, 1, 1);
+      const stale = yield* Effect.flip(
+        audits.finishRun(run.id, { status: "completed", reportSha256: report }, 0),
+      );
+      expect(stale._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Arr.map(yield* audits.unfinishedRuns, (row) => row.id)).toEqual([run.id]);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("SiteAudits crawl steps", () => {
+  const step = (
+    runId: string,
+    generation: number,
+    position: number,
+    page: unknown,
+    urls: ReadonlyArray<string>,
+    from = 0,
+  ) =>
+    Effect.flatMap(SiteAudits, (audits) =>
+      audits.saveCrawlStep({
+        runId,
+        generation,
+        position,
+        state: { position },
+        progress: { scanned: position },
+        page,
+        newUrls: Arr.map(urls, (url, index) => ({ seq: from + index, url })),
+      }),
+    );
+
+  it.effect("stores each step once, in order, with its page and its new URLs", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      yield* step(run.id, 0, 0, null, ["https://a.example/", "https://a.example/b"]);
+      yield* step(run.id, 0, 1, { url: "https://a.example/" }, ["https://a.example/c"], 2);
+      const repeated = yield* Effect.flip(
+        step(run.id, 0, 1, { url: "x" }, ["https://a.example/d"], 3),
+      );
+      expect(repeated._tag).toBe("@isagentready/db/BatchConflict");
+      const crawl = Option.getOrThrow(yield* audits.loadCrawl(run.id));
+      expect([crawl.run.crawl_position, crawl.run.crawl_state, crawl.run.progress]).toEqual([
+        2,
+        { position: 1 },
+        { scanned: 1 },
+      ]);
+      expect(crawl.urls).toEqual([
+        "https://a.example/",
+        "https://a.example/b",
+        "https://a.example/c",
+      ]);
+      expect(yield* audits.crawlPages(run.id, 0)).toEqual([{ url: "https://a.example/" }]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("applies one of two racing deliveries of the same step", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      const results = yield* Effect.all(
+        [
+          Effect.result(step(run.id, 0, 0, null, ["https://a.example/one"])),
+          Effect.result(step(run.id, 0, 0, null, ["https://a.example/two"])),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect(Arr.map(results, (result) => result._tag).sort()).toEqual(["Failure", "Success"]);
+      expect(Option.getOrThrow(yield* audits.loadCrawl(run.id)).urls).toHaveLength(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("refuses a step of a finished run or an old generation, and a retry starts over", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order, run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      yield* step(run.id, 0, 0, null, ["https://a.example/"]);
+      yield* audits.finishRun(run.id, { status: "failed", error: "x", reportSha256: null });
+      expect((yield* Effect.flip(step(run.id, 0, 1, { url: "p" }, [])))._tag).toBe(
+        "@isagentready/db/BatchConflict",
+      );
+      yield* audits.retryRun(order.id, owner);
+      yield* audits.claimRun(run.id, 1, 1);
+      expect((yield* Effect.flip(step(run.id, 0, 0, null, [])))._tag).toBe(
+        "@isagentready/db/BatchConflict",
+      );
+      const fresh = Option.getOrThrow(yield* audits.loadCrawl(run.id));
+      expect([fresh.run.crawl_state, fresh.run.crawl_position, fresh.urls]).toEqual([null, 0, []]);
+      yield* step(run.id, 1, 0, null, ["https://a.example/new"]);
+      expect(Option.getOrThrow(yield* audits.loadCrawl(run.id)).urls).toEqual([
+        "https://a.example/new",
+      ]);
+      expect(Option.isNone(yield* audits.loadCrawl("00000000-0000-4000-8000-000000000000"))).toBe(
+        true,
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+});

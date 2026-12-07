@@ -1,0 +1,236 @@
+/**
+ * The public checkpoint catalog of methodology `2027-01`.
+ *
+ * The catalog of the Elixir versions (`checkpoint-catalog.ts`) stays as it
+ * is: its documents and its tests follow the Elixir data files. This module
+ * builds the definitions, the spec document, the scoring document and the
+ * changelog entry of `2027-01` from those definitions and the version data
+ * of `methodology-2027-01.ts`. A merged checkpoint takes the fix and verify
+ * texts of one source checkpoint; its name and its legacy ids are its own.
+ */
+import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
+import * as Str from "effect/String";
+import {
+  arPractices,
+  arSpecVersion,
+  catalogVersions,
+  type ChangelogEntry,
+  changelog,
+  type CheckpointCatalog,
+} from "./checkpoint-catalog.ts";
+import type { Definition } from "./checkpoint-catalog/definition.ts";
+import { type ScoringDocument, specDocument } from "./checkpoint-catalog/methodology-document.ts";
+import type { CheckpointRole, VersionCheckpoint } from "./headline-scoring.ts";
+import { methodology202701, retired202701, version202701 } from "./methodology-2027-01.ts";
+
+/** The version note of `2027-01`. */
+export const changelog202701: ChangelogEntry = {
+  version: methodology202701,
+  date: "2027-01-01",
+  summary:
+    "Four headline categories (Access and discovery, Readable content, Interaction, Agent interfaces), an access gate, five grade bands, and security headers in a hygiene panel. Three merges and six retirements. A timeout of a probe is not measured.",
+  introduced: [
+    "ia.site-identity-schema",
+    "ia.semantic-structure",
+    "ia.agent-auth-metadata",
+    "ia.ai-training-token",
+  ],
+  revised: [
+    "ia.robots-txt",
+    "ia.ai-crawler-directives",
+    "ia.xml-sitemap",
+    "ia.bot-accessibility",
+    "ia.soft-404",
+    "ia.trust-pages",
+    "ia.openapi",
+    "ia.interactive-surface-coverage",
+    "ia.mcp-server-card",
+    "ia.mcp-live",
+    "ia.agent-task-access",
+    "ia.auto-submit-risk",
+  ],
+  retired: [
+    "ia.agents-md",
+    "ia.agent-content-contracts",
+    "ia.agents-json",
+    "ia.common-crawl-presence",
+    "ia.web-bot-auth",
+    "ia.json-ld",
+    "ia.organization-schema",
+    "ia.semantic-html",
+    "ia.landmarks-aria",
+    "ia.oauth-discovery",
+    "ia.oauth-protected-resource",
+    "ia.agent-auth-readiness",
+  ],
+  i18n: {
+    nl: {
+      summary:
+        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agent-interfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten.",
+    },
+  },
+};
+
+/** The source checkpoint of the fix and verify texts of a new checkpoint. */
+const sources: ReadonlyMap<string, string> = new Map([
+  ["ia.site-identity-schema", "2.2"],
+  ["ia.semantic-structure", "3.3"],
+  ["ia.agent-auth-metadata", "5.13"],
+  ["te.7", "te.2"],
+]);
+
+const names: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ["ia.site-identity-schema", ["Site identity in JSON-LD", "Site-identiteit in JSON-LD"]],
+  [
+    "ia.semantic-structure",
+    ["Semantic structure and landmarks", "Semantische structuur en landmarks"],
+  ],
+  ["ia.agent-auth-metadata", ["Agent auth metadata", "Auth-metadata voor agents"]],
+  ["te.7", ["Shared AI training token", "Gedeeld AI-trainingstoken"]],
+]);
+
+/** The coarse score role of the published definition schema. */
+const coarseRole = (role: CheckpointRole): "core" | "bonus" | "informational" =>
+  role === "headline" || role === "gate" ? "core" : role === "bonus" ? "bonus" : "informational";
+
+const revisedIds = new Set(changelog202701.revised);
+
+const detailPrefix = (definition: Definition): string =>
+  Str.slice(definition.detail_url, 0, definition.detail_url.length - definition.id.length);
+
+const applicabilityOf = (rule: VersionCheckpoint): Definition["applicability"] =>
+  rule.requires.length === 0
+    ? { mode: "always", surfaces: ["website"], condition: null }
+    : {
+        mode: "detected_surface",
+        surfaces: Arr.dedupe(Arr.flatten(rule.requires)),
+        condition: null,
+      };
+
+const lifecycleOf = (
+  source: Definition,
+  isNew: boolean,
+  stableId: string,
+): Definition["lifecycle"] => ({
+  introduced: isNew ? methodology202701 : source.lifecycle.introduced,
+  revised: revisedIds.has(stableId)
+    ? [...source.lifecycle.revised, methodology202701]
+    : source.lifecycle.revised,
+  retired: null,
+  replaced_by: null,
+});
+
+/** The definition of one checkpoint of `2027-01`, or `null` when the catalog has no source. */
+const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definition | null => {
+  const sourceId = sources.get(rule.id) ?? rule.legacyIds[0] ?? rule.id;
+  const source = base.definition(sourceId, "2026-10-30");
+  if (source === null) {
+    return null;
+  }
+  const named = names.get(rule.id);
+  return {
+    ...source,
+    id: rule.stableId,
+    legacy_id: rule.id,
+    category: rule.evidence,
+    name: named === undefined ? source.name : named[0],
+    i18n: { nl: { ...source.i18n.nl, name: named === undefined ? source.i18n.nl.name : named[1] } },
+    score_role: coarseRole(rule.role),
+    applicability: applicabilityOf(rule),
+    methodology_version: methodology202701,
+    detail_url: `${detailPrefix(source)}${rule.stableId}`,
+    lifecycle: lifecycleOf(source, named !== undefined, rule.stableId),
+  };
+};
+
+/** The definitions of `2027-01`, in report order. Retired ids follow with `includeRetired`. */
+export const definitions202701 = (
+  base: CheckpointCatalog,
+  includeRetired = false,
+): ReadonlyArray<Definition> => {
+  const active = Arr.flatMap(version202701.checkpoints, (rule) => {
+    const definition = definitionOf(base, rule);
+    return definition === null ? [] : [definition];
+  });
+  if (!includeRetired) {
+    return active;
+  }
+  const retired = Arr.flatMap([...retired202701], ([legacyId, replacement]) => {
+    const source = base.definition(legacyId, "2026-10-30");
+    return source === null || replacement === source.id
+      ? []
+      : [
+          {
+            ...source,
+            methodology_version: methodology202701,
+            lifecycle: {
+              ...source.lifecycle,
+              retired: methodology202701,
+              replaced_by: replacement,
+            },
+          },
+        ];
+  });
+  return [...active, ...retired];
+};
+
+/** The role of each checkpoint of `2027-01`, for the scoring document. */
+const roleText: Readonly<Record<CheckpointRole, string>> = {
+  gate: "Access gate: a fail makes the scan not measurable, with no score and no grade.",
+  headline: "Counts in its headline category.",
+  bonus: "Counts in the bonus adoption percentage only.",
+  informational: "Shown only; no score.",
+  hygiene: "Web security hygiene panel; no score.",
+  usage_preference: "AI usage preference; reported, no pass or fail.",
+};
+
+/** The scoring document of `2027-01`. */
+export const scoring202701 = (base: CheckpointCatalog): ScoringDocument => {
+  const total = Arr.reduce(version202701.categories, 0, (sum, category) => sum + category.weight);
+  const byStable = new Map(
+    Arr.map(version202701.checkpoints, (rule) => [rule.stableId, rule] as const),
+  );
+  return {
+    version: methodology202701,
+    spec: { href: `/api/v2/methodology/${methodology202701}` },
+    category_weights: Rec.fromEntries(
+      Arr.map(version202701.categories, (category) => [category.id, category.weight / total]),
+    ),
+    grade_bands: Arr.map(version202701.gradeBands, ([min_score, grade]) => ({ min_score, grade })),
+    score_roles: roleText,
+    checkpoints: Arr.map(definitions202701(base), (definition) => {
+      const rule = byStable.get(definition.id);
+      return {
+        id: definition.id,
+        legacy_id: definition.legacy_id,
+        category: definition.category,
+        max_score: rule?.points ?? null,
+        score_role: rule?.role ?? "informational",
+        evidence_tier: definition.evidence_tier,
+        maturity: definition.maturity,
+      };
+    }),
+  };
+};
+
+/** The changelog with `2027-01` first. */
+export const changelogWith202701 = (): ReadonlyArray<ChangelogEntry> => [
+  changelog202701,
+  ...changelog(),
+];
+
+/** Every catalog version, newest first. */
+export const versionsWith202701: ReadonlyArray<string> = [methodology202701, ...catalogVersions];
+
+/** The spec document of `2027-01`. */
+export const methodology202701Document = (
+  base: CheckpointCatalog,
+): Readonly<Record<string, unknown>> =>
+  specDocument(methodology202701, {
+    supported_versions: versionsWith202701,
+    spec_version: arSpecVersion(),
+    ar_practices: arPractices(),
+    changelog: changelogWith202701(),
+    checkpoints: definitions202701(base),
+  });

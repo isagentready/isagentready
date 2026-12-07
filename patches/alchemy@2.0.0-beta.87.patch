@@ -1,0 +1,38 @@
+diff --git a/lib/Diff.js b/lib/Diff.js
+index 5255142a606dae23b750a52e3674906bb8e61025..a87efa3424815280365cb500ae81c6b88140df01 100644
+--- a/lib/Diff.js
++++ b/lib/Diff.js
+@@ -107,6 +107,13 @@ ancestors = new WeakSet()) => {
+         value instanceof Uint8Array) {
+         return value;
+     }
++    // isagentready patch: a plain function or a RegExp is a resolved leaf, for example a hook
++    // or a filter of a bundler plugin in `build.input.plugins`. Without it, `diff` bundles with
++    // a plugin without a handler.
++    if ((typeof value === "function" && Object.getPrototypeOf(value) === Function.prototype) ||
++        value instanceof RegExp) {
++        return value;
++    }
+     if (isPlainData(value)) {
+         return mapPlainData(value, ancestors, (child) => _stripEffects(child, ancestors));
+     }
+diff --git a/src/Diff.ts b/src/Diff.ts
+index 2d6c9cf9b2085802032b65257120087d9870808d..b3b01ff665fd88fa665d9d175bba971eadab1548 100644
+--- a/src/Diff.ts
++++ b/src/Diff.ts
+@@ -145,6 +145,15 @@ const _stripEffects = (
+   ) {
+     return value;
+   }
++  // isagentready patch: a plain function or a RegExp is a resolved leaf, for example a hook
++  // or a filter of a bundler plugin in `build.input.plugins`. Without it, `diff` bundles with
++  // a plugin without a handler.
++  if (
++    (typeof value === "function" && Object.getPrototypeOf(value) === Function.prototype) ||
++    value instanceof RegExp
++  ) {
++    return value;
++  }
+   if (isPlainData(value)) {
+     return mapPlainData(value, ancestors, (child) => _stripEffects(child, ancestors));
+   }

@@ -1,0 +1,10 @@
+{
+  "name": "@isagentready/deploy-tool",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:",
+    "oxc-parser": "0.155.0"
+  }
+}

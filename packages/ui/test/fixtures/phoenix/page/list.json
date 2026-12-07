@@ -1,0 +1,6 @@
+{
+  "story": "page/list",
+  "groups": [
+    "\n          <ul class=\"list\">\n  <li class=\"list-row\">\n    <div class=\"list-col-grow\">\n      <div class=\"font-bold\">Domain</div>\n      <div>isagentready.com</div>\n    </div>\n  </li><li class=\"list-row\">\n    <div class=\"list-col-grow\">\n      <div class=\"font-bold\">Score</div>\n      <div>85/100</div>\n    </div>\n  </li><li class=\"list-row\">\n    <div class=\"list-col-grow\">\n      <div class=\"font-bold\">Grade</div>\n      <div>A</div>\n    </div>\n  </li>\n</ul>\n        "
+  ]
+}

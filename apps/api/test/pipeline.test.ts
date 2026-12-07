@@ -1,0 +1,845 @@
+/**
+ * The scan workflow on the in-memory workflow engine. Ports of the cases of
+ * `scan_job_test.exs` and `job_lifecycle_test.exs` that the workflow owns,
+ * plus the retry and idempotency rules of the Cloudflare design.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
+import { Rankings } from "@isagentready/db/Rankings";
+import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import { Scanning } from "@isagentready/db/Scanning";
+import type { ScanResult } from "@isagentready/scan-runner/protocol";
+import type { CategoryResult } from "@isagentready/scanner/checkpoint";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Hex from "effect/encoding/Hex";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import { WorkflowEngine } from "effect/workflow";
+import { decodeStoredScan } from "@isagentready/report/stored-scan";
+import { projectionBuilder } from "../src/reports/builder.ts";
+import { buildScanDocument, ScanDocument } from "../src/scans/document.ts";
+import { ScanAdmission } from "../src/scans/admission.ts";
+import {
+  DeadlineExceeded,
+  RunnerCrashed,
+  RunnerNotReady,
+  RunnerOutOfMemory,
+} from "../src/scans/errors.ts";
+import { outOfMemoryMessage } from "../src/scans/failureMessages.ts";
+import { initiateScans } from "../src/scans/initiation.ts";
+import {
+  admissionPolicy,
+  PipelineConfig,
+  type PipelineSettings,
+  RunnerGateway,
+  type RunnerOutcome,
+  ScanWorkflow,
+  scanPipeline,
+} from "../src/scans/pipeline.ts";
+import { defaultScanLimits } from "../src/scans/quota.ts";
+import { completeResult } from "./support/results.ts";
+import {
+  makeRecorder,
+  type Recorder,
+  type TestServices,
+  testServices,
+  unitsTaken,
+} from "./support/harness.ts";
+
+const category = (id: CategoryResult["category"], score: number): CategoryResult => ({
+  category: id,
+  score,
+  max_score: 10,
+  checkpoints: [
+    {
+      id: `${id}.1`,
+      name: `${id} check`,
+      status: score === 10 ? "pass" : "fail",
+      score,
+      max_score: 10,
+      details: "d",
+    },
+    // A duplicate id. D1 keys checkpoints by id, so the document keeps the first.
+    { id: `${id}.1`, name: "duplicate", status: "pass", score: 0, max_score: 0, details: "dup" },
+  ],
+});
+
+const result = (score: number, scores: Partial<ScanResult["scores"]> = {}): ScanResult => ({
+  categories: Arr.map(
+    ["discovery", "structured_data", "semantics", "agent_protocols", "security"] as const,
+    (id) => category(id, score),
+  ),
+  surfaces: [],
+  training_exposure: null,
+  waf_info: { detected: false },
+  methodology_version: "2026-10-30",
+  page_status: 200,
+  final_url: "https://site.example.com/",
+  scores: {
+    overall_score: score * 10,
+    letter_grade: score === 10 ? "A+" : "C",
+    stable_core_score: null,
+    score_components: { stable_core: { score: score * 10 } },
+    profile_results: {},
+    industry: null,
+    category_weights: {},
+    checkpoint_roles: {},
+    ...scores,
+  },
+});
+
+/** The services that a scripted answer can use, for example to change the scan meanwhile. */
+type ScriptServices = Scanning | ScanDocumentStore | SqlClient.SqlClient;
+
+type Script = ReadonlyArray<
+  Effect.Effect<
+    RunnerOutcome,
+    RunnerNotReady | RunnerCrashed | RunnerOutOfMemory | DeadlineExceeded,
+    ScriptServices
+  >
+>;
+
+/** A gateway that answers each call with the next scripted answer. */
+const scriptedGateway = (script: Script, calls: Ref.Ref<number>) =>
+  Layer.effect(
+    RunnerGateway,
+    Effect.map(Effect.context<ScriptServices>(), (context) =>
+      RunnerGateway.of({
+        run: () =>
+          Effect.flatMap(
+            Ref.getAndUpdate(calls, (n) => n + 1),
+            (n) =>
+              Effect.suspend(
+                () => script[Math.min(n, script.length - 1)] ?? Effect.die("no script"),
+              ).pipe(Effect.provideContext(context)),
+          ),
+      }),
+    ),
+  );
+
+const settings: PipelineSettings = {
+  deadlineMs: 1_000,
+  maxAttempts: 3,
+  notReadyDelayMs: 5,
+  maxNotReadyTries: 4,
+  capacity: 4,
+  queuePollMs: 5,
+  maxQueueWaitMs: 60_000,
+};
+
+/** Creates one scan through the initiation and runs its workflow to the end. */
+const runScan = (
+  recorder: Recorder,
+  script: Script,
+  domain = "site.example.com",
+  config: PipelineSettings = settings,
+) =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const initiated = yield* initiateScans(
+      [domain],
+      { kind: "ip", ip: "192.0.2.1" },
+      {
+        limits: defaultScanLimits,
+        startGraceMs: 60_000,
+      },
+    );
+    const scanId = initiated.scans[0]?.scan.id ?? "";
+    yield* ScanWorkflow.execute({ scanId }).pipe(
+      Effect.provide(
+        ScanWorkflow.toLayer(scanPipeline).pipe(Layer.provide(scriptedGateway(script, calls))),
+      ),
+      Effect.provideService(PipelineConfig, config),
+    );
+    const scanning = yield* Scanning;
+    const scan = Option.getOrUndefined(yield* scanning.getScan(scanId));
+    return { scanId, scan, calls: yield* Ref.get(calls) };
+  });
+
+const withPipeline = <A, E>(
+  body: (recorder: Recorder) => Effect.Effect<A, E, TestServices | WorkflowEngine.WorkflowEngine>,
+) =>
+  Effect.gen(function* () {
+    const recorder = yield* makeRecorder;
+    return yield* body(recorder).pipe(
+      Effect.provide(Layer.merge(testServices(recorder), WorkflowEngine.layerMemory)),
+    );
+  });
+
+const updatesOf = (recorder: Recorder, scanId: string) =>
+  Effect.map(Ref.get(recorder.updates), (all) =>
+    Arr.map(
+      Arr.filter(all, (entry) => entry.scanId === scanId),
+      (entry) => entry.update._tag,
+    ),
+  );
+
+const checkpointRows = (scanId: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql`SELECT category, checkpoint_id, status, score FROM scan_checkpoints
+      WHERE scan_id = ${scanId} ORDER BY category, checkpoint_id`;
+  });
+
+describe("the public report at completion", () => {
+  it.live("stores the snapshot of each locale and the canonical ranking projection", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: completeResult() }),
+        ]);
+        expect(scan).toMatchObject({
+          status: "completed",
+          ranking_overall_score: 100,
+          ranking_letter_grade: "A",
+          ranking_projection_version: 3,
+          ranking_headline: {
+            status: "scored",
+            reason: null,
+            categories: expect.arrayContaining([
+              expect.objectContaining({ id: "access_discovery", percentage: 100, weight: 35 }),
+              expect.objectContaining({ id: "agent_interfaces", percentage: null }),
+            ]),
+          },
+        });
+        const store = yield* ScanDocumentStore;
+        const raw = yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array());
+        const document = yield* Schema.decodeUnknownEffect(ScanDocument)(raw);
+        expect(document.public_snapshot).toMatchObject({
+          version: "1",
+          reports: {
+            en: { "3": { schema_version: "3", domain: "site.example.com" } },
+            nl: { "3": { schema_version: "3" } },
+          },
+        });
+        const rankings = yield* Rankings;
+        const page = yield* rankings.summaries({});
+        expect(page.entries[0]).toMatchObject({
+          domain: "site.example.com",
+          ranking_overall_score: 100,
+          ranking_profile_results: expect.any(Object),
+          ranking_v1_profile_results: expect.any(Object),
+        });
+      }),
+    ),
+  );
+});
+
+describe("scan workflow", () => {
+  it.live("completes a scan: document in R2, rows and projection in D1, progress", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10) }),
+        ]);
+        expect(scan).toMatchObject({ status: "completed", overall_score: 100, letter_grade: "A+" });
+        expect(scan?.stable_core_score).toBe(100);
+        // Five checkpoints are not the current methodology: the canonical
+        // report has no headline, so the ranking has none, as in Phoenix.
+        expect(scan).toMatchObject({
+          ranking_overall_score: null,
+          ranking_letter_grade: null,
+          ranking_projection_version: 3,
+          ranking_headline: { status: "incomplete", reason: "contract_violation" },
+        });
+        const store = yield* ScanDocumentStore;
+        const document = yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array());
+        expect(document).toMatchObject({
+          schema: "scan-document/1",
+          scan: { id: scanId, status: "completed" },
+        });
+        const rows = yield* checkpointRows(scanId);
+        expect(rows).toHaveLength(5);
+        expect(Arr.map(rows, (row) => row["status"])).toEqual(Arr.makeBy(5, () => "pass"));
+        const sql = yield* SqlClient.SqlClient;
+        const website = yield* sql`SELECT latest_ranked_scan_id, last_scanned_at FROM websites`;
+        // A scan without a ranking headline does not rank the website.
+        expect(website[0]?.["latest_ranked_scan_id"]).toBeNull();
+        expect(website[0]?.["last_scanned_at"]).not.toBeNull();
+        expect(yield* updatesOf(recorder, scanId)).toEqual(["Running", "Starting", "Completed"]);
+      }),
+    ),
+  );
+
+  it.live("fails a scan on a fatal fetch error without a retry", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Failed", reason: "nxdomain" }),
+        ]);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "Domain not found. Check if the URL is correct.",
+          document_sha256: null,
+        });
+        expect(calls).toBe(1);
+      }),
+    ),
+  );
+
+  it.live("retries a crash and gives up after three attempts", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.fail(new RunnerCrashed({ reason: "exit 137" })),
+        ]);
+        expect(calls).toBe(3);
+        expect(scan).toMatchObject({ status: "failed", error_message: "Scan failed: exit 137" });
+      }),
+    ),
+  );
+
+  it.live("ends a scan that runs out of memory with one message for exit 134 and 137", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.fail(new RunnerOutOfMemory({ exitCode: 137 })),
+          Effect.fail(new RunnerOutOfMemory({ exitCode: 134 })),
+          Effect.fail(new RunnerOutOfMemory({ exitCode: 134 })),
+        ]);
+        expect(calls).toBe(3);
+        expect(scan).toMatchObject({ status: "failed", error_message: outOfMemoryMessage });
+      }),
+    ),
+  );
+
+  it.live("completes after a crash when a later attempt succeeds", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.fail(new RunnerCrashed({ reason: "exit 137" })),
+          Effect.succeed({ _tag: "Completed", result: result(5) }),
+        ]);
+        expect(calls).toBe(2);
+        expect(scan?.status).toBe("completed");
+      }),
+    ),
+  );
+
+  it.live("stops a scan past the deadline with the timeout message", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.fail(new DeadlineExceeded({ deadlineMs: 1_000 })),
+        ]);
+        expect(calls).toBe(3);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scan took too long and was stopped. Try again later.",
+        });
+      }),
+    ),
+  );
+
+  it.live("waits for a container that is not ready without using an attempt", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const notReady = Effect.fail(new RunnerNotReady({ reason: "provisioning" }));
+        const { scanId, scan, calls } = yield* runScan(recorder, [
+          notReady,
+          notReady,
+          notReady,
+          Effect.succeed({ _tag: "Completed", result: result(5) }),
+        ]);
+        // Three not-ready tries do not use the three attempts of a crash.
+        expect(calls).toBe(4);
+        expect(scan?.status).toBe("completed");
+        const updates = yield* Ref.get(recorder.updates);
+        const starting = Arr.filter(
+          updates,
+          (entry) => entry.scanId === scanId && entry.update._tag === "Starting",
+        );
+        expect(
+          Arr.map(starting, (entry) =>
+            entry.update._tag === "Starting" ? entry.update.message : "",
+          ),
+        ).toEqual([
+          "Starting the scanner...",
+          "Waiting for a free scanner...",
+          "Waiting for a free scanner...",
+          "Waiting for a free scanner...",
+        ]);
+        expect(yield* updatesOf(recorder, scanId)).not.toContain("Failed");
+      }),
+    ),
+  );
+
+  it.live("fails after the not-ready limit", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan, calls } = yield* runScan(recorder, [
+          Effect.fail(new RunnerNotReady({ reason: "provisioning" })),
+        ]);
+        expect(calls).toBe(4);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "Scan failed: no scanner was ready",
+        });
+      }),
+    ),
+  );
+
+  it.live("does not restart a canceled scan, and a late result does not complete it", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const cancelDuringRun = Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const rows = yield* sql`SELECT id FROM scans WHERE status = 'running'`;
+          yield* scanning.cancelScan(String(rows[0]?.["id"]));
+          return { _tag: "Completed", result: result(10) } satisfies RunnerOutcome;
+        }).pipe(Effect.orDie);
+        const { scanId, scan } = yield* runScan(recorder, [cancelDuringRun]);
+        expect(scan?.status).toBe("canceled");
+        expect(yield* checkpointRows(scanId)).toHaveLength(0);
+        expect(yield* updatesOf(recorder, scanId)).not.toContain("Completed");
+      }),
+    ),
+  );
+
+  it.live("skips a scan that is terminal before the workflow starts", () =>
+    withPipeline(() =>
+      Effect.gen(function* () {
+        const calls = yield* Ref.make(0);
+        const initiated = yield* initiateScans(
+          ["early.example.com"],
+          { kind: "ip", ip: "192.0.2.2" },
+          {
+            limits: defaultScanLimits,
+            startGraceMs: 60_000,
+          },
+        );
+        const scanId = initiated.scans[0]?.scan.id ?? "";
+        const scanning = yield* Scanning;
+        yield* scanning.cancelScan(scanId);
+        yield* ScanWorkflow.execute({ scanId }).pipe(
+          Effect.provide(
+            ScanWorkflow.toLayer(scanPipeline).pipe(
+              Layer.provide(
+                scriptedGateway([Effect.succeed({ _tag: "Failed", reason: "timeout" })], calls),
+              ),
+            ),
+          ),
+          Effect.provideService(PipelineConfig, settings),
+        );
+        expect(yield* Ref.get(calls)).toBe(0);
+        expect(Option.map(yield* scanning.getScan(scanId), (scan) => scan.status)).toEqual(
+          Option.some("canceled"),
+        );
+      }),
+    ),
+  );
+});
+
+describe("retried workflow steps", () => {
+  it.live("a run step that runs again keeps the first document, and D1 matches it", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        // The first run stores its document, then the step fails before it records
+        // its result. Cloudflare runs the step again, and the scan gives another result.
+        const storedThenCrashed = Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const rows = yield* sql`SELECT id FROM scans WHERE status = 'running'`;
+          const scanId = String(rows[0]?.["id"]);
+          const store = yield* ScanDocumentStore;
+          const scanning = yield* Scanning;
+          const detail = Option.getOrThrow(yield* scanning.getScanDetail(scanId));
+          yield* store
+            .put(
+              scanId,
+              buildScanDocument({
+                scan: detail.scan,
+                website: detail.website,
+                result: result(10),
+                completedAt: 1,
+              }),
+            )
+            .pipe(Effect.orDie);
+          return yield* new RunnerCrashed({ reason: "lost after store" });
+        }).pipe(
+          Effect.catchTags({
+            "@isagentready/db/DatabaseError": Effect.die,
+            "@isagentready/db/LimitExceeded": Effect.die,
+            SqlError: Effect.die,
+          }),
+        );
+        const { scanId, scan } = yield* runScan(recorder, [
+          storedThenCrashed,
+          Effect.succeed({ _tag: "Completed", result: result(5) }),
+        ]);
+        expect(scan?.status).toBe("completed");
+        // The second run scored 50, but R2 keeps the first document (100). D1 follows R2.
+        expect(scan?.overall_score).toBe(100);
+        const store = yield* ScanDocumentStore;
+        const document = yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array());
+        expect(document).toMatchObject({ scan: { overall_score: 100 } });
+        const rows = yield* checkpointRows(scanId);
+        expect(Arr.map(rows, (row) => row["score"])).toEqual(Arr.makeBy(5, () => 10));
+      }),
+    ),
+  );
+
+  it.live("a complete step that runs again after a D1 failure completes one time", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const failures = yield* Ref.make(1);
+        const flaky = Layer.effect(
+          Scanning,
+          Effect.map(Effect.service(Scanning), (scanning) => ({
+            ...scanning,
+            completeScan: (completion: Parameters<typeof scanning.completeScan>[0]) =>
+              Effect.flatMap(
+                Ref.getAndUpdate(failures, (n) => n - 1),
+                (left) =>
+                  left > 0
+                    ? Effect.andThen(
+                        scanning.completeScan(completion),
+                        Effect.fail(
+                          new DatabaseError({
+                            operation: "test",
+                            message: "network lost after commit",
+                          }),
+                        ),
+                      )
+                    : scanning.completeScan(completion),
+              ),
+          })),
+        );
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10) }),
+        ]).pipe(Effect.provide(flaky));
+        expect(scan?.status).toBe("completed");
+        expect(yield* checkpointRows(scanId)).toHaveLength(5);
+        expect(
+          Arr.filter(yield* updatesOf(recorder, scanId), (tag) => tag === "Completed"),
+        ).toHaveLength(1);
+        // The quota counted the scan one time, at the initiation.
+        expect(unitsTaken(recorder, "scan:192.0.2.1")).toBe(1);
+        expect(Hex.encode(scan?.document_sha256 ?? new Uint8Array())).toHaveLength(64);
+      }),
+    ),
+  );
+});
+
+describe("scan workflow with the methodology scoring", () => {
+  const roles = {
+    "discovery.1": {
+      evidence_tier: "standard" as const,
+      score_role: "core" as const,
+      profile_applicability: ["agent_ready", "ai_search"],
+      surface_applicability: ["content"],
+    },
+  };
+  const profiles = { agent_ready: { score: 90, applicable: true, complete: true } };
+
+  it.live("stores the metadata of each checkpoint and ranks the profiles of the scan", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({
+            _tag: "Completed",
+            result: result(10, { checkpoint_roles: roles, profile_results: profiles }),
+          }),
+        ]);
+        const store = yield* ScanDocumentStore;
+        const document = yield* Schema.decodeUnknownEffect(ScanDocument)(
+          yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array()),
+        );
+        const discovery = Arr.findFirst(document.categories, (c) => c.category === "discovery");
+        expect(Option.getOrThrow(discovery).checkpoints[0]).toMatchObject({
+          checkpoint_id: "discovery.1",
+          evidence_tier: "standard",
+          score_role: "core",
+          profile_applicability: ["agent_ready", "ai_search"],
+          surface_applicability: ["content"],
+        });
+        expect(document.scan.profile_results).toEqual(profiles);
+        // With the public snapshot, the ranking takes the profiles of the
+        // canonical projection and of the v2 snapshot, as `ranking_projection/1`.
+        const sql = yield* SqlClient.SqlClient;
+        const [row] = yield* sql`SELECT ranking_profile_results, ranking_v1_profile_results
+          FROM scans WHERE id = ${scanId}`;
+        const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+        const stored = Result.getOrThrow(decodeStoredScan(document));
+        const projected = Result.getOrThrow(
+          projectionBuilder.canonicalScanProjection(stored, document.scan.domain),
+        );
+        const v2 = Result.getOrThrow(
+          projectionBuilder.buildV2(stored, document.scan.domain, { locale: "en" }),
+        );
+        expect(document.public_snapshot).not.toBeNull();
+        expect(yield* parse(row?.["ranking_profile_results"])).toEqual(projected.profile_results);
+        expect(yield* parse(row?.["ranking_v1_profile_results"])).toEqual(v2?.profiles ?? profiles);
+      }),
+    ),
+  );
+
+  it.live("an unavailable category gives no score, and the scan does not reach the ranking", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({
+            _tag: "Completed",
+            result: result(10, { overall_score: null, letter_grade: null }),
+          }),
+        ]);
+        expect(scan).toMatchObject({
+          status: "completed",
+          overall_score: null,
+          letter_grade: null,
+          ranking_overall_score: null,
+          ranking_letter_grade: null,
+        });
+        const sql = yield* SqlClient.SqlClient;
+        const [website] = yield* sql`SELECT latest_ranked_scan_id FROM websites`;
+        expect(website?.["latest_ranked_scan_id"]).toBeNull();
+        expect(yield* updatesOf(recorder, scanId)).toContain("Completed");
+      }),
+    ),
+  );
+
+  it.live("sets the industry as the category of a website without one, as `ScanJob`", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10, { industry: "ecommerce" }) }),
+        ]);
+        const sql = yield* SqlClient.SqlClient;
+        const first = yield* sql`SELECT category FROM websites WHERE domain = 'site.example.com'`;
+        expect(first[0]?.["category"]).toBe("ecommerce");
+        yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10, { industry: "news" }) })],
+          "other.example.com",
+        );
+        yield* sql`UPDATE websites SET category = 'finance' WHERE domain = 'other.example.com'`;
+        yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10, { industry: "news" }) })],
+          "other.example.com",
+        );
+        const second = yield* sql`SELECT category FROM websites WHERE domain = 'other.example.com'`;
+        expect(second[0]?.["category"]).toBe("finance");
+      }),
+    ),
+  );
+});
+
+describe("scan workflow with the scanner queue", () => {
+  const single: PipelineSettings = { ...settings, capacity: 1 };
+
+  const queuedPositions = (recorder: Recorder) =>
+    Effect.map(Ref.get(recorder.updates), (all) =>
+      Arr.flatMap(all, (entry) => (entry.update._tag === "Queued" ? [entry.update.position] : [])),
+    );
+
+  it.live("a scan without a free slot waits as pending with its position, then runs", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const scanning = yield* Scanning;
+        // Another scan holds the only slot.
+        expect(yield* admission.acquire("other", admissionPolicy(single), false)).toEqual({
+          _tag: "Granted",
+        });
+        const fiber = yield* Effect.forkChild(
+          runScan(
+            recorder,
+            [Effect.succeed({ _tag: "Completed", result: result(10) })],
+            undefined,
+            single,
+          ),
+        );
+        // Wait for the question of the workflow, not for a fixed time: under load
+        // the workflow can need more than a few milliseconds to reach it.
+        const positions = yield* queuedPositions(recorder).pipe(
+          Effect.repeat({
+            until: (seen) => seen.includes(1),
+            schedule: Schedule.spaced("10 millis"),
+          }),
+          Effect.timeout("30 seconds"),
+        );
+        expect(positions).toContain(1);
+        const pending = yield* Effect.flatMap(Ref.get(recorder.updates), (all) =>
+          Effect.forEach(Arr.dedupe(Arr.map(all, (entry) => entry.scanId)), (id) =>
+            scanning.getScan(id),
+          ),
+        );
+        expect(Arr.map(pending, (scan) => Option.getOrUndefined(scan)?.status)).toEqual([
+          "pending",
+        ]);
+        yield* admission.release("other");
+        const { scanId, scan } = yield* Fiber.join(fiber);
+        expect(scan?.status).toBe("completed");
+        const tags = yield* updatesOf(recorder, scanId);
+        expect(tags.indexOf("Queued")).toBeLessThan(tags.indexOf("Running"));
+        // The scan freed its slot at the end.
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("a scan fails after the longest queue wait and leaves the queue", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const short: PipelineSettings = { ...single, maxQueueWaitMs: 50 };
+        yield* admission.acquire("other", admissionPolicy(short), false);
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          short,
+        );
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scanner is busy. Try again later.",
+        });
+        expect(calls).toBe(0);
+        const state = yield* Ref.get(recorder.admission);
+        expect(Arr.map(state.slots, (slot) => slot.scanId)).toEqual(["other"]);
+        expect(state.queue).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("a scan fails at once when the queue is full", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        yield* Ref.set(recorder.admission, {
+          slots: [{ scanId: "other", leaseUntil: now + 3_600_000 }],
+          queue: Arr.makeBy(500, (index) => ({
+            scanId: `waiting-${index}`,
+            enqueuedAt: now,
+            seenAt: now + 3_600_000,
+          })),
+        });
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+        );
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scanner is busy. Try again later.",
+        });
+        expect(calls).toBe(0);
+        expect((yield* Ref.get(recorder.admission)).queue).toHaveLength(500);
+      }),
+    ),
+  );
+
+  it.live("more scans than slots run one after the other, in the order of the queue", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const running = yield* Ref.make(0);
+        const peak = yield* Ref.make(0);
+        const first = yield* Ref.make(true);
+        // The first scan holds its slot until the two other scans wait in the
+        // queue, so the test does not depend on the speed of the machine.
+        const bothQueued = Ref.get(recorder.admission).pipe(
+          Effect.flatMap((state) =>
+            state.queue.length >= 2 ? Effect.void : Effect.fail("not yet" as const),
+          ),
+          Effect.retry(Schedule.spaced("5 millis")),
+          Effect.timeout("5 seconds"),
+          Effect.orDie,
+        );
+        const slowRun = Effect.gen(function* () {
+          const now = yield* Ref.updateAndGet(running, (n) => n + 1);
+          yield* Ref.update(peak, (p) => Math.max(p, now));
+          if (yield* Ref.getAndSet(first, false)) {
+            yield* bothQueued;
+          }
+          yield* Effect.sleep("30 millis");
+          yield* Ref.update(running, (n) => n - 1);
+          return { _tag: "Completed" as const, result: result(10) };
+        });
+        const scans = yield* Effect.forEach(
+          ["one.example.com", "two.example.com", "three.example.com"],
+          (domain) => runScan(recorder, [slowRun], domain, single),
+          { concurrency: "unbounded" },
+        );
+        expect(Arr.map(scans, ({ scan }) => scan?.status)).toEqual([
+          "completed",
+          "completed",
+          "completed",
+        ]);
+        expect(yield* Ref.get(peak)).toBe(1);
+        expect(yield* queuedPositions(recorder)).toContain(2);
+      }),
+    ),
+  );
+});
+
+describe("review findings of the scoring follow-up", () => {
+  it.live("a release that dies does not lose the result of the scan", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const { scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10) }),
+        ]).pipe(
+          Effect.provideService(ScanAdmission, {
+            acquire: admission.acquire,
+            release: () => Effect.die(new Error("queue object unreachable")),
+          }),
+        );
+        expect(scan?.status).toBe("completed");
+      }),
+    ),
+  );
+
+  it.live("a complete step that runs again still sets the website category", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const scanning = yield* Scanning;
+        const failures = yield* Ref.make(1);
+        yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: result(10, { industry: "ecommerce" }) }),
+        ]).pipe(
+          Effect.provideService(Scanning, {
+            ...scanning,
+            updateWebsiteCategory: (websiteId, category) =>
+              Effect.flatMap(
+                Ref.getAndUpdate(failures, (n) => n - 1),
+                (left) =>
+                  left > 0
+                    ? Effect.fail(new DatabaseError({ operation: "test", message: "D1 busy" }))
+                    : scanning.updateWebsiteCategory(websiteId, category),
+              ),
+          }),
+        );
+        const sql = yield* SqlClient.SqlClient;
+        const [website] = yield* sql`SELECT category FROM websites`;
+        expect(website?.["category"]).toBe("ecommerce");
+      }),
+    ),
+  );
+
+  it.live("the document keeps the surface classification as Elixir stores it", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const surfaces = [{ id: "content", detected: true }];
+        const { scanId, scan } = yield* runScan(recorder, [
+          Effect.succeed({ _tag: "Completed", result: { ...result(10), surfaces } }),
+        ]);
+        const store = yield* ScanDocumentStore;
+        const document = yield* Schema.decodeUnknownEffect(ScanDocument)(
+          yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array()),
+        );
+        expect(document.scan.surface_classification).toEqual({ surfaces });
+      }),
+    ),
+  );
+});

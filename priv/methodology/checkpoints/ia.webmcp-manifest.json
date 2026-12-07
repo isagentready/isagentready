@@ -1,0 +1,49 @@
+{
+  "id": "ia.webmcp-manifest",
+  "legacy_id": "4.2",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "WebMCP manifest",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": null,
+  "why": "No specification defines a WebMCP manifest and no agent reads one. This checkpoint is retired. Old reports still show it.",
+  "references": [],
+  "fix": {
+    "summary": "Use WebMCP form annotations or registerTool() instead of a manifest.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Remove /.well-known/webmcp.json and annotate the forms on the page.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.webmcp-manifest"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": "2026-08-27",
+    "replaced_by": "ia.webmcp-declarative"
+  },
+  "i18n": {
+    "nl": {
+      "name": "WebMCP-manifest",
+      "why": "Geen specificatie definieert een WebMCP-manifest en geen agent leest het. Dit checkpoint is gestopt. Oude rapporten tonen het nog.",
+      "fix_summary": "Gebruik WebMCP-formulierannotaties of registerTool() in plaats van een manifest.",
+      "steps": [
+        "Verwijder /.well-known/webmcp.json en annoteer de formulieren op de pagina."
+      ]
+    }
+  }
+}

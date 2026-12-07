@@ -1,0 +1,71 @@
+{
+  "id": "ia.csp",
+  "legacy_id": "5.4",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Content-Security-Policy",
+  "category": "security",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN: Content Security Policy",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP"
+  },
+  "why": "Content-Security-Policy prevents XSS and injection attacks. For AI agents that interact with your site, CSP ensures the page content hasn't been tampered with by malicious scripts.",
+  "references": [
+    {
+      "title": "MDN: Content Security Policy",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+      "kind": "guide"
+    },
+    {
+      "title": "OWASP CSP Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Send a Content-Security-Policy header with default-src and script-src.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Start with a report-only policy and collect the violations.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Send the enforced policy when the violations are fixed.",
+        "code_example": "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'\" always;",
+        "language": "nginx"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.csp"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "A Content-Security-Policy header"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Content-Security-Policy",
+      "why": "Content-Security-Policy voorkomt XSS- en injectie-aanvallen. Voor AI-agents zorgt CSP dat kwaadaardige scripts de pagina niet hebben aangepast.",
+      "fix_summary": "Stuur een Content-Security-Policy-header met default-src en script-src.",
+      "steps": [
+        "Begin met een report-only-policy en verzamel de overtredingen.",
+        "Stuur de afgedwongen policy als de overtredingen zijn opgelost."
+      ],
+      "verify_expect": "Een Content-Security-Policy-header"
+    }
+  }
+}

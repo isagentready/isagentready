@@ -1,0 +1,350 @@
+---
+slug: "playwright-from-test-runner-to-ai-agent-interface"
+title: "Playwright: van testrunner naar AI-agentinterface"
+description: "Nadat Playwright Cypress inhaalde, bracht Microsoft Playwright MCP uit als een belangrijke browserautomatiseringsoptie voor compatibele agents. We leggen uit hoe getByRole en accessibility snapshots bruikbare roles en names aanbieden zonder volledige agentnavigatie of taaksucces te garanderen."
+tags: ["ai-agents","web-standards","accessibility"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-08"
+readingTime: 11
+order: 7
+---
+
+<ProseText>In 2017 bouwde Google Puppeteer om Chrome te automatiseren. In 2020 vertrokken de twee hoofdontwikkelaars naar Microsoft en bouwden daar <strong>Playwright</strong>, met hetzelfde idee maar vanaf de eerste dag met ondersteuning voor meerdere browsers. In april 2025 haalde Playwright Cypress in op npm downloads.</ProseText>
+
+<ProseText>In maart 2025 bracht Microsoft <strong>Playwright MCP</strong> uit, een MCP-server waarmee AI agents een browser bedienen via dezelfde API waarmee je tests schrijft. Binnen een jaar had de repository 25.000+ GitHub stars en integraties voor tools zoals Claude Code, Cursor, VS Code en GitHub Copilot. Toen was Playwright een belangrijke optie voor browserautomatisering door AI agents geworden.</ProseText>
+
+<ProseText>Met <code>getByRole</code> test je of Playwright de UI kan vinden via roles en toegankelijke namen. Die signalen helpen ook Playwright MCP en andere snapshot-afhankelijke agents, maar ze bewijzen geen volledige interactie of taaksucces.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je de browsersignalen van je site nakijken? <TextLink href="https://isagentready.com">Voer een gratis AI agent readiness scan uit</TextLink>. Die controleert semantische HTML, formulierlabels, koppenstructuur en gerelateerde gemeten signalen. De scan voert geen browsertaken uit.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="playwright-by-the-numbers">Playwright in cijfers</ProseHeading>
+
+<ProseText>Wat begon als alternatief voor Puppeteer haalt nu meer wekelijkse npm downloads dan Cypress, Puppeteer en Selenium:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="WEKELIJKSE NPM DOWNLOADS" value="33M" variant="default" />
+
+  <StatCard label="GITHUB STARS" value="80.000+" variant="default" />
+
+  <StatCard label="GROEI JAAR-OP-JAAR" value="235%" animateTo={235} animateSuffix="%" variant="default" />
+
+  <StatCard label="QA ADOPTIEGRAAD" value="45,1%" animateTo={45} animateSuffix="%" variant="default" />
+
+</div>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="npm-downloads-trend" series={[{"data":[{"x":"Jun 2020","y":0.1},{"x":"Jun 2021","y":0.2},{"x":"Jun 2022","y":0.6},{"x":"Jun 2023","y":1.4},{"x":"Jun 2024","y":5.8},{"x":"Feb 2025","y":12.5},{"x":"Oct 2025","y":20.9},{"x":"Feb 2026","y":34.4}],"label":"Playwright","key":"playwright","color":"teal"},{"data":[{"x":"Jun 2020","y":1.2},{"x":"Jun 2021","y":2.3},{"x":"Jun 2022","y":3.8},{"x":"Jun 2023","y":5.1},{"x":"Jun 2024","y":5.8},{"x":"Feb 2025","y":6.0},{"x":"Oct 2025","y":6.1},{"x":"Feb 2026","y":6.6}],"label":"Cypress","key":"cypress","color":"coral"},{"data":[{"x":"Jun 2020","y":1.5},{"x":"Jun 2021","y":2.2},{"x":"Jun 2022","y":3.3},{"x":"Jun 2023","y":4.6},{"x":"Jun 2024","y":4.2},{"x":"Feb 2025","y":4.4},{"x":"Oct 2025","y":5.8},{"x":"Feb 2026","y":7.3}],"label":"Puppeteer","key":"puppeteer","color":"gold"},{"data":[{"x":"Jun 2020","y":1.6},{"x":"Jun 2021","y":2.0},{"x":"Jun 2022","y":2.6},{"x":"Jun 2023","y":2.1},{"x":"Jun 2024","y":2.0},{"x":"Feb 2025","y":1.7},{"x":"Oct 2025","y":1.6},{"x":"Feb 2026","y":1.8}],"label":"Selenium","key":"selenium","color":"default","dashed":true}]} xType="category" showArea={false} showDots={true} height={300} />
+
+</div>
+
+<ProseText><em>Wekelijkse npm downloads in miljoenen. Bron: npm registry.</em> Playwright groeide van 56K wekelijkse downloads in 2020 naar 34M+ in 2026. Ruim 12.400 bedrijven gebruiken het, waaronder Amazon, Apple, Microsoft en NVIDIA.</ProseText>
+
+<ProseText>De 25.000+ stars op de <strong>Playwright MCP</strong>-repository wijzen op een tweede doelgroep. Met dat aparte project bedienen AI agents Playwright, dus Playwright reikt nu verder dan testsuites.</ProseText>
+
+<ProseHeading level="h2" id="what-is-playwright-mcp">Wat is Playwright MCP?</ProseHeading>
+
+<ProseText><TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP (Model Context Protocol)</TextLink> is de open standaard om AI-assistenten te koppelen aan externe tools. Playwright MCP is de officiële MCP-server van Microsoft die AI agents een browser geeft die ze kunnen bedienen. Microsoft bracht hem in maart 2025 uit als open source optie voor browserautomatisering door compatibele agents.</ProseText>
+
+<ProseText>De server biedt <strong>70+ tools</strong> in groepen zoals navigatie, klikken, typen, formulieren invullen, tabbeheer en PDF-generatie. Voor dit artikel is <code>browser\_snapshot</code> de meest relevante tool.</ProseText>
+
+<ProseHeading level="h3" id="browser-snapshot">browser\_snapshot: hoe agents een pagina lezen</ProseHeading>
+
+<ProseText>Binnen Playwright MCP geeft browser\_snapshot de <strong><TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">accessibility tree</TextLink></strong> van de browser terug als YAML met semantisch betekenisvolle elementen. Andere browseragents kunnen ook de DOM, screenshots of een combinatie daarvan gebruiken.</ProseText>
+
+<CodeBlock language="plain" code={"# browser_snapshot output voor een loginformulier\n- heading \"Welkom terug\" [level=2]\n- textbox \"E-mail\" [required] (ref=1)\n- textbox \"Wachtwoord\" [required] (ref=2)\n- button \"Inloggen\" (ref=3)\n- link \"Wachtwoord vergeten?\" (ref=4)\n- link \"Account aanmaken\" (ref=5)"} />
+
+<ProseText>De snapshot bevat geen CSS-klassen, layout-divs of inline styles. Hij toont wat er op de pagina staat en wat je ermee kunt doen. Elk interactief element krijgt een referentienummer en de agent stuurt "click ref 3" om in te loggen, dus de uitvoer is voorspelbaar en klein in tokens.</ProseText>
+
+<ProseText>Playwright MCP draait in twee modi:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="Snapshot-modus (standaard)" description="Gebruikt de accessibility tree voor gestructureerde interactie. Snel en zuinig in tokens, terwijl andere browseragents ook DOM-data en screenshots kunnen combineren." />
+
+  <AlertCard icon="ph-camera-bold" iconColor="coral" title="Vision-modus (opt-in)" description="Valt terug op screenshots bij visueel complexe pagina's, waar de accessibility tree te weinig context geeft, en voegt muiscoördinaat-tools toe (click_xy, move_xy, drag_xy)." />
+
+</div>
+
+<ProseText>Snapshot-modus is de standaard, en vision-modus moet je zelf inschakelen.</ProseText>
+
+<ProseHeading level="h2" id="who-uses-playwright-mcp">Wie gebruikt Playwright MCP?</ProseHeading>
+
+<ProseText>Playwright MCP werkt met een aantal veelgebruikte developertools:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Claude Code" description="Eén commando: claude mcp add playwright -- npx @playwright/mcp@latest. Opent een zichtbaar Chrome-venster, zodat je zelf kunt inloggen terwijl de agent meekijkt. Cookies blijven bewaard voor de sessie." />
+
+  <AlertCard icon="ph-cursor-bold" iconColor="coral" title="Cursor" description="Globale MCP-configuratie in ~/.cursor/mcp.json. Cursor gebruikt Playwright MCP om wijzigingen te previewen, UI-gedrag te controleren en door documentatiesites te navigeren." />
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="VS Code Copilot" description="VS Code 1.99 (maart 2025) voegde MCP-ondersteuning toe. Agent Mode gebruikt Playwright MCP om codewijzigingen direct in de browser te controleren." />
+
+  <AlertCard icon="ph-git-branch-bold" iconColor="default" title="GitHub Copilot Coding Agent" description="Ingebouwd, zonder configuratie. De coding agent gebruikt Playwright MCP om je app te openen, erdoorheen te navigeren en zijn eigen wijzigingen te controleren, via hetzelfde Playwright-framework als je testsuite." />
+
+</div>
+
+<ProseText>Verschillende AI coding-tools hebben nu browsertoegang via Playwright MCP. In die workflows navigeert een agent door je website met hetzelfde automatiseringsframework waarmee jij test.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Simon Willison <TextLink href="https://til.simonwillison.net/claude-code/playwright-mcp-claude-code" target="_blank">documenteerde</TextLink> een handig detail. Omdat Playwright MCP een zichtbare browser opent, is authenticatie eenvoudig: je logt zelf in terwijl de agent meekijkt, en cookies blijven bewaard voor de sessie. Je hebt geen API-keys of OAuth-flow nodig.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="data-testid-vs-getbyrole">data-testid vs getByRole: wat elke locator test</ProseHeading>
+
+<ProseText>Met <code>data-testid</code> test je of je eigen label nog klopt. De test kan slagen zonder te laten zien of een gebruiker de knop kan vinden of een screenreader hem kan aankondigen, en hij zegt niets over de vraag of het element in een Playwright MCP-snapshot staat.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-hash-bold" iconColor="coral" title="data-testid" description="Test of je eigen label nog klopt. Stabiel, maar toont niet aan dat gebruikers, screenreaders of AI agents het element echt kunnen vinden." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="getByRole en getByLabel" description="Test of Playwright een element via role of label kan vinden. Screenreaders en Playwright MCP-snapshots kunnen dezelfde roles en names gebruiken, maar vindbaarheid bewijst geen volledige interactie of taaksucces." />
+
+</div>
+
+<ProseText>Met <code>getByRole</code> faalt je test als de knop geen echte button is, dus pas je de markup aan. De aangepaste markup verschijnt daarna in de accessibility tree die Playwright MCP via <code>browser\_snapshot</code> leest.</ProseText>
+
+<ProseText>De accessibility tree bevat geen testattributen. Wanneer Playwright MCP <code>browser\_snapshot</code> aanroept, komt je <code>data-testid="submit-btn"</code> er niet in voor. De snapshot bevat rollen, labels en namen, precies wat <code>getByRole</code> en <code>getByLabel</code> opvragen.</ProseText>
+
+<CodeBlock language="typescript" code={"// Je Playwright test\nawait page.getByRole('button', { name: 'In winkelwagen' }).click();\nawait page.getByLabel('E-mail').fill('user@example.com');\nawait page.getByRole('link', { name: 'Afrekenen' }).click();\n\n// Wat een AI agent ziet via Playwright MCP browser_snapshot\n// - button \"In winkelwagen\" (ref=12)\n// - textbox \"E-mail\" (ref=15)\n// - link \"Afrekenen\" (ref=18)\n\n// Dezelfde selectors. Dezelfde elementen. Dezelfde accessibility tree."} />
+
+<ProseText>Een <code>getByRole</code>-locator en een snapshot-regel lezen <em>dezelfde</em> roles en toegankelijke namen. Met <code>getByRole</code> test je UI-semantiek en bevestig je dat roles en names beschikbaar zijn voor snapshot-afhankelijke agents zoals Playwright MCP, al bewijst dat op zichzelf geen volledige navigatie of taaksucces. Een <code>data-testid</code>-locator test een string die je zelf hebt gekozen.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Je kunt <code>data-testid</code>-attributen houden waar ze helpen. Markup met alleen test-ID's kan roles en namen buiten Playwright MCP-snapshots houden, omdat het testattribuut geen deel is van de accessibility-weergave. Goede semantiek geeft snapshot-afhankelijke agents bruikbare doelen, maar garandeert geen succesvolle interactie.</ProseText>
+
+</Callout>
+
+<ProseText>De eigen <TextLink href="https://playwright.dev/docs/locators#quick-guide" target="_blank">locator-prioriteitsgids</TextLink> van Playwright raadt <code>getByRole</code> aan als eerste keuze en <code>data-testid</code> als laatste redmiddel, zodat je "test zoals een gebruiker." Dezelfde locators komen ook overeen met wat Playwright MCP-snapshots tonen.</ProseText>
+
+<ProseHeading level="h2" id="the-flywheel">Hoe testen, toegankelijkheid en agent readiness samenhangen</ProseHeading>
+
+<ProseText>Playwright met semantische selectors werkt zo:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Begin met accessibility-first selectors.</strong> Schrijf Playwright-tests met <code>getByRole</code>, <code>getByLabel</code> en <code>getByText</code>.</li>
+
+  <li><strong>Werk toe naar toegankelijke HTML.</strong> Vindt je getByRole-selector het element niet, dan is het geen echte button. De test faalt, dus je past de markup aan.</li>
+
+  <li><strong>Bouw een vollere accessibility tree.</strong> Toegankelijke HTML levert dezelfde boom op die Playwright MCP leest.</li>
+
+  <li><strong>Geef snapshot-afhankelijke agents bruikbare doelen.</strong> Roles en toegankelijke namen maken bedieningselementen zichtbaar in de boom, zonder navigatie of taaksucces te bewijzen.</li>
+
+  <li><strong>Laat je tests de semantiek controleren.</strong> Als je testsuite slaagt met <code>getByRole</code>-selectors, heb je de relevante roles en toegankelijke namen geverifieerd die Playwright MCP aanbiedt.</li>
+
+</ProseList>
+
+<ProseText>Een Playwright-suite met semantische selectors verifieert roles en toegankelijke namen die snapshot-afhankelijke agents ook kunnen gebruiken. Die overlap is nuttig bewijs, maar maakt een website niet agent-ready en bewijst niet dat een agent een taak kan voltooien.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="PLAYWRIGHT LOCATOR PRIORITEIT #1" value="getByRole" variant="default" />
+
+  <StatCard label="PLAYWRIGHT MCP PAGINAMODEL" value="Accessibility Tree" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="aria-snapshots">ARIA snapshots: de boom zelf testen</ProseHeading>
+
+<ProseText>Playwright bevat ook <strong>ARIA snapshot testing</strong>, waarmee je assertions direct op een weergave van de accessibility tree schrijft. In plaats van alleen te checken of een DOM-node bestaat, controleer je de semantische structuur die Playwright aan tests en snapshots doorgeeft.</ProseText>
+
+<CodeBlock language="typescript" code={"// ARIA snapshot test: valideert de accessibility tree direct\nawait expect(page.getByRole('navigation')).toMatchAriaSnapshot(`\n  - link \"Home\"\n  - link \"Producten\"\n  - link \"Prijzen\"\n  - link \"Contact\"\n`);\n\n// Dit valideert:\n// 1. Een navigatie-landmark bestaat\n// 2. Het bevat vier links met exact deze namen\n// 3. De accessibility tree is correct voor zowel schermlezers als AI agents"} />
+
+<ProseText>Een geslaagde ARIA snapshot test verifieert de YAML-structuur die Playwright MCP teruggeeft wanneer het <code>browser\_snapshot</code> aanroept. Dat dekt alleen die gestructureerde snapshot, en de agent kan daarnaast andere context gebruiken, zoals screenshots of DOM-data.</ProseText>
+
+<ProseText>Playwright introduceerde ook <strong>Test Agents</strong>, ingebouwde AI die de accessibility tree gebruikt om tests te plannen, te schrijven en te herstellen. De planner verkent je app via accessibility snapshots, de generator schrijft tests met <code>getByRole</code>-selectors en de healer repareert kapotte tests na UI-wijzigingen door de accessibility tree opnieuw te lezen.</ProseText>
+
+<ProseHeading level="h2" id="beyond-playwright-mcp">Voorbij Playwright MCP: andere browser agents</ProseHeading>
+
+<ProseText>Playwright MCP is niet de enige manier waarop AI agents het web gebruiken. De tabel hieronder vergelijkt het met andere browser agents en frameworks:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Agent of framework</Eyebrow>
+
+        <Eyebrow as="th">Aanpak</Eyebrow>
+
+        <Eyebrow as="th">Gebruikt accessibility tree</Eyebrow>
+
+        <Eyebrow as="th">Gebouwd op Playwright</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Playwright MCP</td>
+
+        <td>Accessibility snapshots (YAML)</td>
+
+        <td>Ja (primair)</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">browser-use</td>
+
+        <td>Snapshot + genummerde refs</td>
+
+        <td>Ja (primair)</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Amazon Nova Act</td>
+
+        <td>Directe Playwright-integratie</td>
+
+        <td>Ja</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Vercel Agent Browser</td>
+
+        <td>Compacte accessibility refs</td>
+
+        <td>Ja (primair)</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">OpenAI CUA (Operator)</td>
+
+        <td>Hybride (screenshots + tree)</td>
+
+        <td>Ja (aanvullend)</td>
+
+        <td>Deels</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Claude Computer Use</td>
+
+        <td>Hybride (screenshots + read\_page)</td>
+
+        <td>Ja (aanvullend)</td>
+
+        <td>Nee</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Verschillende tools in deze tabel bouwen op Playwright of lezen accessibility snapshots, terwijl andere screenshots combineren met gestructureerde browserdata. Het framework dat je voor tests koos, kan dus ook de browserworkflow van een agent ondersteunen.</ProseText>
+
+<ProseHeading level="h2" id="what-this-means">Wat dit betekent voor je team</ProseHeading>
+
+<ProseText>Gebruik je al Playwright, dan ligt een deel van het werk misschien al klaar, afhankelijk van <em>hoe</em> je locators schrijft:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="Goede tekenen als..." description="Je tests getByRole, getByLabel en getByText als primaire locators gebruiken, je UI semantische HTML heeft, formuliervelden echte labels hebben en knoppen toegankelijke namen hebben." />
+
+  <AlertCard icon="ph-warning-bold" iconColor="coral" title="Je hebt werk te doen als..." description="Je tests op data-testid, CSS-selectors of XPath vertrouwen, je UI generieke div-elementen met ARIA-attributen repareert en formuliervelden placeholder-tekst gebruiken in plaats van labels." />
+
+</div>
+
+<ProseHeading level="h3" id="practical-steps">Praktische stappen</ProseHeading>
+
+<ProseList type="ol">
+
+  <li><strong>Bekijk je huidige locators.</strong> Zoek in je testsuite op <code>data-testid</code> en op <code>getByRole</code>. De verhouding laat zien hoeveel van je locators op roles en namen steunen.</li>
+
+  <li><strong>Pak kritieke flows eerst aan.</strong> Begin met je belangrijkste gebruikersflows, zoals inloggen, zoeken, checkout en registratie. Herschrijf die tests naar <code>getByRole</code>-selectors en verbeter de HTML waar een test faalt.</li>
+
+  <li><strong>Voeg ARIA snapshot tests toe.</strong> Voeg voor belangrijke pagina's snapshot tests toe die de structuur van de accessibility tree controleren. Een geslaagde snapshot bevestigt roles, names en states, maar bewijst geen volledige navigatie of taaksucces.</li>
+
+  <li><strong>Probeer Playwright MCP zelf.</strong> Installeer het in Claude Code of Cursor, stuur een agent naar je eigen site en vergelijk wat die ziet met wat jij op de pagina verwacht.</li>
+
+  <li><strong>Scan op AI agent readiness.</strong> Gebruik onze <TextLink href="https://isagentready.com">gratis scanner</TextLink> om semantische HTML, formulierlabels, koppenstructuur en interactieve surfaces te checken over <CheckpointCount /> checkpoints.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bigger-picture">Tests als contract voor roles en names</ProseHeading>
+
+<ProseText>Playwright-tests met accessibility-selectors werken als een <strong>contract voor de roles, names en states waarnaar Playwright MCP kan verwijzen</strong>. Als je test de knop "In winkelwagen" via role en name vindt, kan datzelfde doel ook in een Playwright MCP-snapshot verschijnen. De test bepaalt niet alles wat een agent kan doen.</ProseText>
+
+<ProseText>Vergelijk dat met <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink>, het W3C-voorstel waarmee websites expliciet tools registreren voor AI agents. WebMCP gebruikt tooldefinities, en Playwright MCP biedt semantische browserdoelen via accessibility snapshots. De twee geven een ander niveau van structuur, en geen van beide garandeert taaksucces.</ProseText>
+
+<ProseText>Teams die al met semantische selectors testen, geven Playwright MCP en andere snapshot-afhankelijke agents bruikbare roles en names. Dat ondersteunt één manier van interactie, naast DOM-toegang, screenshots en expliciete agentprotocollen.</ProseText>
+
+<ProseHeading level="h2" id="conclusion">Wat dit betekent voor je tests</ProseHeading>
+
+<ProseText>Playwright begon als alternatief voor Puppeteer, werd een populair testframework en is nu een browser-runtime die AI agents via MCP kunnen gebruiken. Elke stap bouwde voort op de vorige: cross-browser automatisering, accessibility-first selectors en agent-besturing via MCP.</ProseText>
+
+<ProseText>Een <code>data-testid</code>-locator test of je eigen label nog klopt. Een getByRole-locator test of roles en namen het element vinden, zoals gebruikers en screenreaders bedieningselementen herkennen, en hij helpt snapshot-afhankelijke agents. Hij bewijst geen volledige interactie of taaksucces.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien welke signalen je site nu publiceert? <TextLink href="https://isagentready.com">Voer een gratis scan uit op IsAgentReady.com</TextLink> voor scores op <CheckpointCount /> checkpoints voor semantische HTML, formulierlabels, interactieve surfaces en agentprotocol-ondersteuning.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://github.com/microsoft/playwright" target="_blank">Playwright: Microsoft's Browser Automation Framework</TextLink> (80.000+ GitHub stars, 33M wekelijkse npm downloads)</li>
+
+  <li><TextLink href="https://github.com/microsoft/playwright-mcp" target="_blank">Playwright MCP: Browser Automatisering voor AI Agents</TextLink> (25.000+ GitHub stars, 70+ tools, uitgebracht maart 2025)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/locators" target="_blank">Playwright Locators Documentatie</TextLink> (Aanbevolen locator-prioriteit: getByRole eerst, data-testid als laatste redmiddel)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/aria-snapshots" target="_blank">Playwright ARIA Snapshots</TextLink> (Accessibility tree-structuur direct testen)</li>
+
+  <li><TextLink href="https://playwright.dev/docs/test-agents" target="_blank">Playwright Test Agents</TextLink> (AI-aangedreven testplanning, -generatie en -reparatie)</li>
+
+  <li><TextLink href="https://til.simonwillison.net/claude-code/playwright-mcp-claude-code" target="_blank">Simon Willison: Playwright MCP met Claude Code</TextLink> (Praktische gebruiksgids en authenticatiepatronen)</li>
+
+  <li><TextLink href="https://github.blog/ai-and-ml/github-copilot/how-to-debug-a-web-app-with-playwright-mcp-and-github-copilot/" target="_blank">GitHub Blog: Debug Web Apps met Playwright MCP en Copilot</TextLink></li>
+
+  <li><TextLink href="https://docs.github.com/en/copilot/concepts/agents/coding-agent/mcp-and-coding-agent" target="_blank">GitHub Docs: MCP en Copilot Coding Agent</TextLink> (Playwright MCP automatisch geconfigureerd voor Copilot's coding agent)</li>
+
+  <li><TextLink href="https://testdino.com/blog/playwright-market-share/" target="_blank">TestDino: Playwright Marktaandeel 2025</TextLink> (45,1% QA-adoptiegraad, 235% groei jaar-op-jaar)</li>
+
+  <li><TextLink href="https://www.fastly.com/press/press-releases/new-fastly-threat-research-reveals-ai-crawlers-make-up-almost-80-of-ai-bot-traffic" target="_blank">Fastly: AI Crawlers maken 80% van AI Bot-verkeer uit</TextLink></li>
+
+  <li><TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">IsAgentReady: Hoe AI Agents je Website Zien: De Accessibility Tree Uitgelegd</TextLink></li>
+
+  <li><TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">IsAgentReady: Wat is MCP? Het Model Context Protocol voor AI Agents</TextLink></li>
+
+  <li><TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">IsAgentReady: Wat is WebMCP en waarom heeft je website het nodig</TextLink></li>
+
+</ProseList>

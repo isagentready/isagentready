@@ -1,0 +1,79 @@
+{
+  "id": "ia.high-value-schema",
+  "legacy_id": "2.3",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "full",
+  "name": "High-value schema types",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Schema types such as Article, Product and FAQPage give agents typed entities to extract instead of free text. They also make the page eligible for rich results.",
+  "references": [
+    {
+      "title": "Google Search Gallery",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/search-gallery",
+      "kind": "guide"
+    },
+    {
+      "title": "Schema.org Getting Started",
+      "url": "https://schema.org/docs/gs.html",
+      "kind": "spec"
+    },
+    {
+      "title": "Google Structured Data Guide",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Describe the primary content of each page with the matching schema.org type.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Identify the primary content type of the page, for example Product, Article or Event.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add JSON-LD of that type with the required properties.",
+        "code_example": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"name\": \"Team plan\",\n  \"offers\": {\"@type\": \"Offer\", \"price\": \"29\", \"priceCurrency\": \"EUR\"}\n}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.high-value-schema"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Waardevolle schematypes",
+      "why": "Schematypes zoals Article, Product en FAQPage geven agents getypeerde entiteiten in plaats van vrije tekst. Ze maken de pagina ook geschikt voor rich results.",
+      "fix_summary": "Beschrijf de hoofdcontent van elke pagina met het passende schema.org-type.",
+      "steps": [
+        "Bepaal het hoofdtype content van de pagina, bijvoorbeeld Product, Article of Event.",
+        "Voeg JSON-LD van dat type toe met de verplichte properties."
+      ]
+    }
+  }
+}

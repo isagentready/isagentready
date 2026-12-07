@@ -1,0 +1,199 @@
+/**
+ * The content rules of methodology `2027-01`: the merged site identity and
+ * semantic structure checkpoints, the deadline of 2.9, and the bound of the
+ * 1.2 path rule. Each case also runs the rule of `2026-10-30`.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Str from "effect/String";
+import * as TestClock from "effect/testing/TestClock";
+import { elixirCheckerRules } from "../../src/checker-rules.ts";
+import { checkSemantics } from "../../src/checkers/semantics.ts";
+import { checkStructuredData } from "../../src/checkers/structured-data.ts";
+import { trustPagesCheckpoint } from "../../src/checkers/structured-data/trust-pages.ts";
+import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
+import { makeStubFetcher } from "../support/stub-fetcher.ts";
+import { checkpoint, robotsOnly, robots, runCheck } from "./discovery-support.ts";
+
+const elixir = elixirCheckerRules("2026-10-30");
+const url = "https://example.com";
+
+const withJsonLd = (json: string): string =>
+  `<html><head><script type="application/ld+json">${json}</script></head><body><main><h1>x</h1></main></body></html>`;
+
+const identity = (html: string) =>
+  Effect.map(
+    checkStructuredData({ url, finalUrl: url, html }, undefined, checkerRules202701),
+    (result) =>
+      Arr.findFirst(result.checkpoints, (entry) => entry.id === "ia.site-identity-schema"),
+  );
+
+describe("ia.site-identity-schema", () => {
+  it.effect("passes an Organization with name and url", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Organization","name":"Example","url":"https://example.com"}',
+        ),
+      );
+      expect(found._tag === "Some" && [found.value.status, found.value.score]).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("gives half the share and its own reason to an identity node of another origin", () =>
+    Effect.gen(function* () {
+      const other = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Organization","name":"x","url":"https://other.example"}',
+        ),
+      );
+      const none = yield* identity(
+        withJsonLd('{"@context":"https://schema.org","@type":"Article","headline":"x"}'),
+      );
+      const facts = (found: typeof other) =>
+        found._tag === "Some"
+          ? [found.value.status, found.value.score, found.value.max_score, found.value.reason_code]
+          : [];
+      expect(facts(other)).toEqual(["partial", 1, 2, "site_identity_other_origin"]);
+      expect(facts(none)[3]).not.toBe("site_identity_other_origin");
+    }),
+  );
+
+  it.effect("gives half the share to JSON-LD without a site identity node", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd('{"@context":"https://schema.org","@type":"Article","headline":"x"}'),
+      );
+      expect(
+        found._tag === "Some" && [found.value.status, found.value.score, found.value.max_score],
+      ).toEqual(["partial", 1, 2]);
+    }),
+  );
+
+  it.effect("fails a page without JSON-LD, and the old rule keeps 2.1 and 2.2", () =>
+    Effect.gen(function* () {
+      const found = yield* identity("<html><body><main><h1>x</h1></main></body></html>");
+      expect(found._tag === "Some" && found.value.status).toBe("fail");
+      const old = yield* checkStructuredData(
+        { url, finalUrl: url, html: "<html><body></body></html>" },
+        undefined,
+        elixir,
+      );
+      expect(Arr.map(old.checkpoints, (entry) => entry.id).slice(0, 2)).toEqual(["2.1", "2.2"]);
+    }),
+  );
+});
+
+describe("ia.semantic-structure", () => {
+  const structure = (html: string) =>
+    Arr.findFirst(
+      checkSemantics(html, checkerRules202701).checkpoints,
+      (entry) => entry.id === "ia.semantic-structure",
+    );
+
+  it("passes native regions with distinct labels and counts a landmark one time", () => {
+    const found = structure(
+      `<html><body><header><nav aria-label="Main"><a href="/">Home</a></nav></header><main><h1>Title</h1><p>${Str.repeat("Text. ", 40)}</p></main><footer><p>Footer text</p></footer></body></html>`,
+    );
+    expect(found._tag === "Some" && [found.value.status, found.value.score]).toEqual(["pass", 120]);
+  });
+
+  it("gives partial to a page with a header region and no main region", () => {
+    const found = structure(
+      "<html><body><header><p>x</p></header><div><h1>T</h1><p>text text text</p></div></body></html>",
+    );
+    expect(found._tag === "Some" && [found.value.status, found.value.score]).toEqual([
+      "partial",
+      60,
+    ]);
+  });
+
+  it("fails a page without regions", () => {
+    const found = structure("<html><body><div>text</div></body></html>");
+    expect(found._tag === "Some" && [found.value.status, found.value.score]).toEqual(["fail", 0]);
+  });
+
+  it("keeps 3.3 and 3.4 under the old rule", () => {
+    const ids = Arr.map(
+      checkSemantics("<html><body></body></html>", elixir).checkpoints,
+      (entry) => entry.id,
+    );
+    expect(Arr.contains(ids, "3.3") && Arr.contains(ids, "3.4")).toBe(true);
+    expect(Arr.contains(ids, "ia.semantic-structure")).toBe(false);
+  });
+});
+
+describe("2.9 with its own deadline", () => {
+  it.effect(
+    "is not measured when no trust page answers in time (old rule: counted as failed pages)",
+    () =>
+      Effect.gen(function* () {
+        const stub = makeStubFetcher({
+          pageSameOrigin: {
+            "https://example.com/about": Effect.never,
+            "https://example.com/contact": Effect.never,
+            "https://example.com/privacy": Effect.never,
+          },
+        });
+        const next = yield* Effect.forkChild(
+          trustPagesCheckpoint(url, "", [], stub.fetcher, checkerRules202701),
+        );
+        const old = yield* Effect.forkChild(
+          trustPagesCheckpoint(url, "", [], stub.fetcher, elixir),
+        );
+        yield* TestClock.adjust(5_000);
+        expect(yield* Fiber.join(next)).toMatchObject({
+          status: "skip",
+          reason_code: "not_measured_timeout",
+        });
+        expect((yield* Fiber.join(old)).status).not.toBe("skip");
+      }),
+  );
+});
+
+describe("1.2 path rule bound", () => {
+  const links = Arr.join(
+    Arr.makeBy(500, (index) => `<a href="/${Str.repeat("a", 1_500)}-${index}">x</a>`),
+    "",
+  );
+  const timed = (count: number, rules202x: typeof elixir) =>
+    Effect.gen(function* () {
+      const rules = Arr.join(
+        Arr.makeBy(count, (index) => `Disallow: /private-${index}/*a*b*c*d*e`),
+        "\n",
+      );
+      const started = yield* Clock.currentTimeMillis;
+      const result = yield* runCheck(
+        url,
+        `<html><body>${links}</body></html>`,
+        {},
+        robotsOnly(robots(`User-agent: *\nAllow: /\n${rules}`)),
+        { rules: rules202x },
+      );
+      return { result, millis: (yield* Clock.currentTimeMillis) - started };
+    });
+
+  it.live("reads a large hostile robots.txt in bounded time", () =>
+    Effect.gen(function* () {
+      // 1000 rules and 201 long paths with wildcards: below the rule limit.
+      const old = yield* timed(1_000, elixir);
+      const next = yield* timed(1_000, checkerRules202701);
+      // No rule covers a linked page, so the restriction does not count.
+      expect(checkpoint(next.result, "1.2").status).toBe("pass");
+      expect(next.millis).toBeLessThan(old.millis * 2 + 1_500);
+    }),
+  );
+
+  it.live("keeps the conservative partial result above the rule limit", () =>
+    Effect.gen(function* () {
+      const next = yield* timed(6_000, checkerRules202701);
+      expect(checkpoint(next.result, "1.2")).toMatchObject({
+        status: "partial",
+        reason_code: "ai_crawlers_path_restricted",
+      });
+    }),
+  );
+});

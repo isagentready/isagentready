@@ -1,0 +1,399 @@
+---
+slug: "how-chatgpt-chooses-which-websites-to-cite"
+title: "How ChatGPT chooses sources and how to check your citations"
+description: "Learn what OpenAI documents about ChatGPT source selection, how to check whether your website is cited, and how to track clicked referrals separately."
+tags: ["ai-agents","seo","chatgpt"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-10"
+updatedAt: "2026-10-06"
+readingTime: 10
+order: 18
+---
+
+<ProseText>ChatGPT Search weighs several signals when it picks sources, and OpenAI publishes no formula that guarantees a citation. To see whether your site shows up, inspect the source links in answers directly and track clicked referral visits separately.</ProseText>
+
+<ProseText>OpenAI's own documentation covers crawler access and referral tagging, while third-party citation studies describe associations. Those associations can guide your content work, even though they do not add up to a guaranteed ranking recipe. For the wider search comparison, read <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO vs AEO</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To check your site's technical access for ChatGPT Search, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink>. It inspects crawler access and content signals, while citations and referral traffic need separate tracking.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="check-chatgpt-citations">Can I see when ChatGPT cites my website?</ProseHeading>
+
+<ProseText>Inspecting answers yourself gives you a sample, never a full count of every reply that mentions your site. OpenAI's <TextLink href="https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt" target="_blank">ChatGPT search guide</TextLink> explains how to open inline citations and the Sources list, which can also include relevant links that were not cited in the answer.</ProseText>
+
+<ProseText>Keep a small observation log and repeat the same check each time:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Pick questions your intended readers ask, and keep queries that name your brand separate from unbranded ones.</li>
+
+  <li>Run each question in a fresh chat with web search enabled. Log the exact prompt, date, model, language, and whether memory was on so you can interpret changes later.</li>
+
+  <li>Inspect the inline citations and open the linked sources, saving the cited URL along with the answer or a screenshot. Log unlinked brand mentions separately, since a link that only appears in the Sources list is not an inline citation.</li>
+
+  <li>Repeat the same prompts on a fixed schedule and record when no citation appears. One run only confirms what that single answer did.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="chatgpt-referrals">Track clicked referrals separately</ProseHeading>
+
+<ProseText>OpenAI's <TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">publisher FAQ</TextLink> notes that referral URLs include <InlineCode>utm\_source=chatgpt.com</InlineCode>. Filter for <InlineCode>chatgpt.com</InlineCode> in analytics that tracks campaign sources, check landing pages over the same period, and exclude your own test clicks. That report counts attributed visits only, misses unclicked citations, and cannot prove a visit came from an inline link.</ProseText>
+
+<ProseText>Pair that log with technical checks. The <TextLink href="https://isagentready.com">IsAgentReady scanner</TextLink> checks published access and content signals, without detecting ChatGPT citations or rankings, verifying agent task success, or guaranteeing inclusion. A crawler hit in your server logs confirms a request, nothing more.</ProseText>
+
+<ProseHeading level="h2" id="the-search-infrastructure">The search infrastructure behind ChatGPT</ProseHeading>
+
+<ProseText>ChatGPT Search can query external search providers to fetch web content. In its <TextLink href="https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt" target="_blank">search documentation</TextLink>, OpenAI describes rewriting a user's question into targeted queries, sometimes followed by additional searches.</ProseText>
+
+<ProseText>ChatGPT Search originally relied on <TextLink href="https://www.thekeyword.co/news/openai-s-chatgpt-search-relies-on-bing-s-index" target="_blank">Bing's search index</TextLink>, though two independent studies in mid-2025 found evidence that paid ChatGPT also pulls Google Search results. In May 2025, OpenAI added <TextLink href="https://www.searchenginejournal.com/openai-quietly-adds-shopify-as-a-shopping-search-partner/550884/" target="_blank">Shopify as a third-party search provider</TextLink> for commerce queries, so ChatGPT does not depend on one search backend.</ProseText>
+
+<ProseHeading level="h2" id="three-crawlers">The three crawlers you need to know</ProseHeading>
+
+<ProseText>OpenAI runs three web crawlers, and crawler access affects whether OpenAI can fetch your pages for search. <TextLink href="https://developers.openai.com/api/docs/bots" target="_blank">OpenAI's official crawler documentation</TextLink> splits them as follows:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="OAI-SEARCHBOT" description="Crawls pages for ChatGPT Search. Allowing access lets OpenAI fetch your page content, though access alone does not guarantee a citation." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="GPTBOT" description="Crawls pages for AI model training. You can block it without affecting your ChatGPT Search visibility." />
+
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CHATGPT-USER" description="Fetches a page on demand when a user asks ChatGPT to browse a specific URL." />
+
+</div>
+
+<ProseText>OAI-SearchBot and GPTBot <strong>share crawl data</strong>, so when your site allows both bots, OpenAI can reuse one crawl for both purposes instead of sending duplicate requests.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>OpenAI notes that <InlineCode>robots.txt</InlineCode> rules may not apply to user-triggered requests from ChatGPT-User, and that user agent does not control search inclusion. Use OAI-SearchBot rules to manage automatic search crawling, and put authentication in front of private pages.</ProseText>
+
+</Callout>
+
+<ProseText>This <InlineCode>robots.txt</InlineCode> file allows all three crawlers:</ProseText>
+
+<CodeBlock language="plain" title="robots.txt" code={"# ChatGPT search crawling\nUser-agent: OAI-SearchBot\nAllow: /\n\n# AI model training (optional - blocking this does NOT affect search)\nUser-agent: GPTBot\nAllow: /\n\n# User-initiated browsing (robots.txt may not apply)\nUser-agent: ChatGPT-User\nAllow: /"} />
+
+<ProseText>As <TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">OpenAI's Publishers FAQ</TextLink> states, "Any public website can appear in ChatGPT search." Because the crawlers are independent, your site can appear in search <em>even if you opt out of AI training</em> by blocking GPTBot.</ProseText>
+
+<ProseHeading level="h2" id="domain-authority">Domain authority is the strongest factor</ProseHeading>
+
+<ProseText>One of the largest studies of ChatGPT citations comes from <TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows</TextLink> (7,785 queries, 485,000+ citations), which found that <strong>referring domains (backlinks) are the strongest predictor</strong> of whether ChatGPT cites a website.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="2,500 REF. DOMAINS" value="1.6" variant="default" />
+
+  <StatCard label="350,000+ REF. DOMAINS" value="8.4" variant="default" />
+
+  <StatCard label="AVG CITATIONS/QUERY" value="~5" variant="default" />
+
+</div>
+
+<ProseText>Sites with 2,500 referring domains averaged 1.6 citations per query, while sites with 350,000+ averaged 8.4, roughly five times as many. Domain traffic came second, though that correlation only appeared at very high traffic volumes.</ProseText>
+
+<ProseText><TextLink href="https://www.searchenginejournal.com/new-data-top-factors-influencing-chatgpt-citations/561954/" target="_blank">Search Engine Journal's analysis</TextLink> of the same dataset agrees: <strong>domain-level authority outweighs page-level metrics</strong>. In other words, the domain matters more than the individual page.</ProseText>
+
+<ProseText>Google rankings also correlate with ChatGPT citations. Positions 1-45 averaged 5 citations compared with 3.1 for positions 64-75. The likely reason is that the same signals (backlinks and authority) drive both.</ProseText>
+
+<ProseHeading level="h2" id="long-tail-opportunity">Long-tail sites get cited too</ProseHeading>
+
+<ProseText>The <TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows report</TextLink> found that the <strong>top 50 websites capture only 48% of all mentions</strong>. The remaining 52% goes to smaller, niche sites, so you do not have to be Wikipedia to get cited.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="TOP 50 DOMAINS" value="48%" animateTo={48} animateSuffix="%" variant="default" />
+
+  <StatCard label="LONG TAIL" value="52%" animateTo={52} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>The <TextLink href="https://www.tryprofound.com/blog/ai-search-shift" target="_blank">Profound AI Search Shift study</TextLink> found little overlap between ChatGPT citations and Google results, showing that ChatGPT's <strong>source selection is independent</strong> of Google's in most cases. A site that ranks poorly on Google can still earn ChatGPT citations with authority and clear structure.</ProseText>
+
+<ProseHeading level="h2" id="content-structure">How to structure content for ChatGPT citations</ProseHeading>
+
+<ProseText>A study by <TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig (Growth Memo)</TextLink>, published via <TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land</TextLink>, analyzed 3 million ChatGPT responses and 30 million citations. The patterns below describe what cited pages look like; the study does not prove any of them cause citations.</ProseText>
+
+<ProseHeading level="h3" id="front-load-information">Front-load your key information</ProseHeading>
+
+<ProseText><strong>44.2% of citations come from the first 30% of content</strong>, dropping off in a consistent "ski ramp" pattern down the page. Information near the top gets cited far more often than text near the bottom. This resembles an encyclopedia-style opening more than the journalistic "inverted pyramid".</ProseText>
+
+<ProseHeading level="h3" id="qa-heading-structure">Use Q&A heading structure</ProseHeading>
+
+<ProseText><strong>Cited content favors Q&A structure.</strong> Among citations tied to questions, 78.4% came from H2 headings, often phrased as a question with the answer right below. Question headings ("How does X work?" or "What is Y?") match how people prompt ChatGPT.</ProseText>
+
+<ProseHeading level="h3" id="entity-richness">Use specific entities</ProseHeading>
+
+<ProseText>Cited passages averaged <strong>20.6% proper nouns</strong>, compared with 5-8% in ordinary English. Naming specific brands, tools, people, and places reduces ambiguity and makes claims easier to verify, so "Stripe, Shopify, and HubSpot use this approach" beats "many companies use this approach."</ProseText>
+
+<ProseHeading level="h3" id="balanced-tone">Match the tone and reading level</ProseHeading>
+
+<ProseText>Cited text clustered around a <strong>subjectivity score of 0.47</strong>, sitting between dry facts and opinion in the range of analyst commentary (facts plus interpretation). Pages at a Flesch-Kincaid grade level of 16 were cited more often than dense academic prose at 19.1.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="CHATGPT-CITED SOURCES" value="Grade 16" variant="default" />
+
+  <StatCard label="UNCITED SOURCES" value="Grade 19.1" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="optimal-length">Content and section length</ProseHeading>
+
+<ProseText>The Wellows report adds these content patterns:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Total length.</strong> Articles under 800 words averaged 3.2 citations, while articles over 2,900 words averaged 5.1 citations.</li>
+
+  <li><strong>Section length.</strong> Sections of 120-180 words between headings performed best (4.6 citations average).</li>
+
+  <li><strong>Expert quotes.</strong> Pages with expert quotes averaged 4.1 citations compared with 2.4 without them.</li>
+
+  <li><strong>Statistical data.</strong> Content with 19+ data points averaged 5.4 citations compared with 2.8 for minimal data.</li>
+
+  <li><strong>Freshness.</strong> Content updated within 30 days correlated with about <strong>3.2x more citations</strong> (Wellows).</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="WORDS = 3.2 CITATIONS" value="800" variant="default" />
+
+  <StatCard label="WORDS = HIGHEST DENSITY" value="1500-2000" variant="default" />
+
+  <StatCard label="WORDS = 5.1 CITATIONS" value="2900+" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="structured-data">FAQPage schema and citations</ProseHeading>
+
+<ProseText>A <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">study on ChatGPT visibility</TextLink> found a wide gap in structured data usage:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="WITH FAQ SCHEMA" value="6.2%" animateTo={6} animateSuffix="%" variant="default" />
+
+  <StatCard label="WITHOUT FAQ SCHEMA" value="0.8%" animateTo={1} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText><strong>6.2% of ChatGPT-visible websites had FAQPage schema versus 0.8% of non-visible websites</strong>, an 8x gap. Cited sites are much more likely to include FAQPage schema, though the study does not show that schema causes citations. FAQPage still makes Q&A pairs machine-readable and remains one part of <TextLink href="/en/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>.</ProseText>
+
+<ProseText>A 2026 <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs study</TextLink> of 1,885 pages found that adding schema did not measurably change AI-search citations. Cited pages tend to be well-structured, but schema does not appear to drive the citations directly.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>A similar split shows up in Google Search. In <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">Google AI Overviews research</TextLink>, Wellows found that schema markup correlates with a <strong>+73% selection rate</strong>, and <strong>96% of AI Overview citations</strong> come from sources with strong E-E-A-T signals. Both figures come from Google AI Overviews, outside ChatGPT, and neither proves causation.</ProseText>
+
+</Callout>
+
+<ProseText>For online stores, OpenAI accepts structured <TextLink href="https://developers.openai.com/commerce/product-feeds/spec/" target="_blank">product feeds</TextLink> (title, description, image, brand, SKU, price, availability, and GTIN) for ChatGPT Shopping.</ProseText>
+
+<ProseHeading level="h2" id="most-cited-domains">Who gets cited the most?</ProseHeading>
+
+<ProseText>Several studies have tracked which domains dominate ChatGPT citations. The <TextLink href="https://ahrefs.com/blog/most-cited-domains-in-chatgpt/" target="_blank">Ahrefs study</TextLink> (9.6 million queries) found that the top cited domains in the U.S. are <strong>Reddit, Wikipedia, Amazon, Forbes, and Business Insider</strong>. ChatGPT cites Wikipedia at 16.3%, compared with 12.5% on Perplexity and 8.4% on Google AI Overviews.</ProseText>
+
+<ProseText>The <TextLink href="https://www.tryprofound.com/blog/chatgpt-citation-sources" target="_blank">Profound study</TextLink> (730,000 conversations, Q4 2025) breaks those numbers down further:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Wikipedia appears in <strong>\~1 in 6 conversations</strong> with citations (18%).</li>
+
+  <li>Reddit appears in 13% of cited conversations.</li>
+
+  <li>Reuters and NIH each appear in 4%.</li>
+
+  <li><strong>Turn 1 is 2.5x more likely</strong> to trigger citations than turn 10, and 4x more likely than turn 20 in a chat.</li>
+
+</ProseList>
+
+<ProseText>Across AI models overall, the <TextLink href="https://www.visualcapitalist.com/ranked-the-most-cited-websites-by-ai-models/" target="_blank">Visual Capitalist and Ahrefs analysis</TextLink> (78.6 million searches) puts Reddit first at 40.1% citation frequency, followed by Wikipedia at 26.3%.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Because Reddit leads these lists, <strong>user-generated discussions</strong> are cited often. For businesses, an active presence in real communities (Reddit threads, forums, and review sites) may matter alongside your own site.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="chatgpt-vs-google">How ChatGPT Search differs from Google</ProseHeading>
+
+<ProseText>The table below compares both across those studies:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Factor</Eyebrow>
+
+        <Eyebrow as="th">Google Search</Eyebrow>
+
+        <Eyebrow as="th">ChatGPT Search</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Output format</td>
+
+        <td>List of 10 blue links</td>
+
+        <td>Synthesized answer with inline citations</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Source concentration</td>
+
+        <td>Billions of indexed pages</td>
+
+        <td>Top 50 domains get 48% of mentions</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content freshness</td>
+
+        <td>Important for news</td>
+
+        <td>3.2x more citations for content updated within 30 days</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Source independence</td>
+
+        <td>N/A</td>
+
+        <td>Largely independent from Google rankings</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Lower-ranked pages</td>
+
+        <td>Position 10 gets \~2.5% clicks</td>
+
+        <td>Position 10 gets \~4% citation rate</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content format</td>
+
+        <td>Rewards diverse formats</td>
+
+        <td>Prefers structured headings, bullet lists, tables</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-you-can-do">What you can do today</ProseHeading>
+
+<ProseText>These steps are ordered by strength of evidence:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="1. ALLOW OAI-SEARCHBOT">
+
+    <ProseText>Allow OAI-SearchBot so OpenAI can fetch your page content for search summaries, since a blocked page may still appear only as a title and link in Atlas. Check both <InlineCode>robots.txt</InlineCode> and your CDN firewall rules.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="2. ADD FAQPAGE SCHEMA">
+
+    <ProseText>Cited sites include it 8x more often (6.2% versus 0.8%). Adding schema did not lift citations in a controlled test, yet it still makes your Q&A pairs machine-readable.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="coral" title="3. FRONT-LOAD CONTENT">
+
+    <ProseText>Put your main answer in the first third of the page, since 44% of citations come from the opening 30% of text.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-question-bold" iconColor="teal" title="4. USE Q&A HEADINGS">
+
+    <ProseText>Write H2s as real questions and answer each one in the paragraph directly below.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Include expert quotes and statistics.</strong> Content with 19+ data points averaged nearly 2x more citations.</li>
+
+  <li><strong>Keep sections to 120-180 words.</strong> That length between headings performed best in the Wellows report.</li>
+
+  <li><strong>Update pages regularly.</strong> Content refreshed within 30 days correlated with about 3.2x more citations.</li>
+
+  <li><strong>Name specific entities.</strong> Proper nouns, brand names, and tool names reduce ambiguity.</li>
+
+  <li><strong>Server-side render your pages.</strong> Do not assume ChatGPT's crawlers run client-side JavaScript. Read more on <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">how AI agents see your website through the accessibility tree</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>To check your published technical signals, run a <TextLink href="https://isagentready.com">free AI agent readiness scan</TextLink>. It inspects crawler access, semantic HTML, and structured data, while citations and referral traffic still need separate tracking.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">What this means for your site</ProseHeading>
+
+<ProseText>Across these studies, cited sites combine <strong>domain authority, clear Q&A structure, structured data, and recent updates</strong>, and ChatGPT does not simply mirror Google rankings.</ProseText>
+
+<ProseText>With 52% of citations going outside the top 50 domains, specialized sites can earn citations without top-50 authority. For wider context, see <TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">the analysis of Vercel's 2026 AEO report</TextLink>.</ProseText>
+
+<ProseText>To compare other AI search tools, read <TextLink href="/en/blog/how-claude-selects-sources-to-cite">how Claude selects sources to cite</TextLink> and <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">how Google AI Overviews selects sources</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.openai.com/api/docs/bots" target="_blank">OpenAI Crawlers Documentation</TextLink>: Official crawler specifications and robots.txt guidance.</li>
+
+  <li><TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">OpenAI Publishers and Developers FAQ</TextLink>: Official guidance on ChatGPT Search visibility.</li>
+
+  <li><TextLink href="https://openai.com/index/introducing-chatgpt-search/" target="_blank">OpenAI: Introducing ChatGPT Search</TextLink>: Official launch announcement.</li>
+
+  <li><TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows: 7K Queries, 485K Citations</TextLink>: Large-scale ChatGPT citation study (7,785 queries).</li>
+
+  <li><TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land: 3M ChatGPT Responses, 30M Citations</TextLink>: Content structure analysis.</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/new-data-top-factors-influencing-chatgpt-citations/561954/" target="_blank">Search Engine Journal: Top Factors Influencing ChatGPT Citations</TextLink>: Domain authority analysis.</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland: Structured Data and AI Search</TextLink>: FAQPage schema visibility correlation.</li>
+
+  <li><TextLink href="https://ahrefs.com/blog/most-cited-domains-in-chatgpt/" target="_blank">Ahrefs: 100 Most Cited Domains in ChatGPT</TextLink>: Analysis of 9.6 million queries.</li>
+
+  <li><TextLink href="https://www.tryprofound.com/blog/chatgpt-citation-sources" target="_blank">Profound: How ChatGPT Sources the Web</TextLink>: Citation analysis of 730,000 conversations.</li>
+
+  <li><TextLink href="https://www.visualcapitalist.com/ranked-the-most-cited-websites-by-ai-models/" target="_blank">Visual Capitalist: Most Cited Websites by AI Models</TextLink>: Cross-platform analysis of 78.6 million searches.</li>
+
+  <li><TextLink href="https://www.tryprofound.com/blog/ai-search-shift" target="_blank">Profound: AI Search Shift</TextLink>: ChatGPT source independence from Google.</li>
+
+  <li><TextLink href="https://developers.openai.com/commerce/product-feeds/spec/" target="_blank">OpenAI: Product Feed Specification</TextLink>: Structured data for ChatGPT Shopping.</li>
+
+</ProseList>

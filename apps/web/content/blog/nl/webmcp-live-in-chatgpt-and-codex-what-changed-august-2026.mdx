@@ -1,0 +1,133 @@
+---
+slug: "webmcp-live-in-chatgpt-and-codex-what-changed-august-2026"
+title: "WebMCP in ChatGPT en Codex: wat er in augustus 2026 veranderde"
+description: "WebMCP site tools werken in compatibele desktop-browsersessies. Lees wat er in augustus 2026 veranderde, welke beperkingen gelden en wat een statische scan controleert."
+tags: ["ai-agents","agent-protocols","web-standards"]
+author: "Bart Waardenburg"
+publishedAt: "2026-08-27"
+updatedAt: "2026-10-06"
+readingTime: 10
+order: 1
+---
+
+<ProseText>Met WebMCP kan een website tools registreren voor een agent die de geopende pagina bezoekt. ChatGPT Work en Codex kunnen deze site tools gebruiken in de ingebouwde browser van de desktop-app, afhankelijk van het model en de workspace-instellingen. De <TextLink href="https://learn.chatgpt.com/docs/changelog"> changelog van 25 augustus 2026 </TextLink> beschrijft de eerste uitrol.</ProseText>
+
+<ProseText>Op 12 augustus pasten we onze scanner aan om <InlineCode>navigator.modelContext</InlineCode> als legacy-signaal te behandelen en <InlineCode>document.modelContext</InlineCode> als het huidige. Gepubliceerde markup kan aanwijzingen over de implementatie bevatten, maar om te zien welke tools tijdens runtime worden geregistreerd, heb je een compatibele browsersessie nodig.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Nog niet bekend met WebMCP? Begin bij <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">wat WebMCP is en waarom je website het nodig heeft</TextLink>. Dit artikel gaat ervan uit dat je de basis kent en behandelt wat er in augustus 2026 veranderde.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-openai-turned-on">Wat OpenAI precies heeft aangezet</ProseHeading>
+
+<ProseText>De <TextLink href="https://learn.chatgpt.com/docs/webmcp">documentatie van OpenAI</TextLink> beschrijft site tools als de implementatie door ChatGPT van de voorgestelde WebMCP-standaard. Een pagina moet tools aanbieden voordat een agent ze kan ontdekken.</ProseText>
+
+<ProseText>Bij de lancering werkten site tools met GPT-5.6 Sol en Terra, en waren Enterprise en Edu uitgesloten. De beschikbaarheid is sindsdien veranderd. Bij controle op 6 oktober 2026 noemt de site-tools-documentatie GPT-5.6 Sol en GPT-6 Sol, met site tools uitgeschakeld voor GPT-5.6 Luna. Voor Enterprise moet een beheerder site tools toestaan, en Edu heeft nog geen toegang. Ook de uitrol en de tools van de huidige pagina bepalen de toegang.</ProseText>
+
+<ProseText>De ingebouwde browser ondersteunt tools die via JavaScript in de hoofdpagina zijn geregistreerd; tools via formulierattributen of binnen iframes zijn niet beschikbaar als site tools. Agents kunnen formulieren nog wel bedienen via gewone browserfuncties.</ProseText>
+
+<ProseText>In een ondersteunde sessie kun je via "Site tools" de tooldefinities en het aanroeplog bekijken. Toolaanroepen krijgen een veiligheidscontrole, en voor gevoelige acties blijven de bevestigingsregels van de applicatie gelden.</ProseText>
+
+<ProseText>De documentatie stelt duidelijk dat "website-provided tool definitions and results are untrusted content", en dat is de juiste houding voor andere agent-leveranciers om over te nemen. OpenAI gebruikt WebMCP ook op zijn eigen site. Op learn.chatgpt.com registreert het vijf eigen tools, waaronder <InlineCode>search\_openai\_docs</InlineCode> en <InlineCode>lookup\_page</InlineCode>, zodat Codex de documentatie kan doorzoeken zonder te scrapen.</ProseText>
+
+<ProseText>De term "ingebouwde browser" heeft een voorgeschiedenis. ChatGPT Atlas, de losse browser die OpenAI in oktober 2025 voor macOS lanceerde, stopte op 9 augustus met werken. Die browser draait nu in de desktop-app naast Codex, waar WebMCP zestien dagen later beschikbaar kwam. Tegelijk met de lancering startte OpenAI een tiendaagse WebMCP Challenge met Google Chrome, Cloudflare, Shopify, Vercel, Render en Netlify als partners; inzenden kan tot 3 september, de winnaars volgen op 23 september.</ProseText>
+
+<ProseHeading level="h2" id="the-month-before">De maand ervoor: de platforms gingen eerst</ProseHeading>
+
+<ProseText>De aankondiging van OpenAI kreeg de aandacht, maar de uitrol van Shopify kwam drie weken eerder en bereikt meer sites. Op 5 augustus meldde de <TextLink href="https://shopify.dev/changelog/webmcp-liquid-hydrogen"> developer-changelog van Shopify </TextLink> dat WebMCP-tools live staan op elke Liquid-storefront en op de Hydrogen developer preview, met "nothing to install or configure". De integratie biedt tien tools, waaronder <InlineCode>search\_catalog</InlineCode>, <InlineCode>get\_product</InlineCode>, <InlineCode>update\_cart</InlineCode> en <InlineCode>proceed\_to\_checkout</InlineCode>, die allemaal draaien in de ingelogde sessie van de klant. Elke winkelier op een standaard Shopify-thema werd van de ene op de andere dag aanroepbaar voor agents.</ProseText>
+
+<ProseText>Een dag later publiceerde Cloudflare <TextLink href="https://blog.cloudflare.com/webmcp/">"Give any website a WebMCP interface"</TextLink>, een developer preview waarbij je met een schakelaar in het dashboard de edge van Cloudflare een bridge-script in je HTML laat injecteren. Die bridge registreert tool packs op <InlineCode>document.modelContext</InlineCode> zonder dat je je origin hoeft aan te passen. Of generieke, aan de edge gegenereerde tools nuttig zijn voor een agent is een terechte vraag, maar om veel sites tegelijk te bereiken werkt het.</ProseText>
+
+<ProseText>Ook de spec bewoog mee. De <TextLink href="https://github.com/webmachinelearning/webmcp/pull/184"> pull request die de <InlineCode>modelContext</InlineCode>-getter van <InlineCode>Navigator</InlineCode> naar <InlineCode>Document</InlineCode> verhuisde </TextLink> werd op 27 mei gemerged, <InlineCode>getTools()</InlineCode> werd in juli gespecificeerd, en <InlineCode>executeTool()</InlineCode> volgde half augustus, samen met <InlineCode>AbortSignal</InlineCode>-support. Op 12 augustus kreeg de repository een <TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md">implementation-status-pagina</TextLink>. Die pagina noemt deze week Chrome (origin trial vanaf Chrome 149), Edge (origin trial in Edge 150), Brave (experimentele support in Leo) en, toegevoegd op 26 augustus, ChatGPT Desktop. Firefox en Safari hebben elk een open standards-position-issue en geen implementatie.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SHOPIFY ZET WEBMCP AAN" value="5 aug" variant="default" />
+
+  <StatCard label="CLOUDFLARE EDGE BRIDGE PREVIEW" value="6 aug" variant="default" />
+
+  <StatCard label="OPENAI SITE TOOLS IN CHATGPT EN CODEX" value="25 aug" variant="default" />
+
+</div>
+
+<ProseText>De februari-versie van mijn WebMCP-artikel had de volgorde verkeerd (ik heb het inmiddels herschreven). De tijdlijn daarin liep via de browsers, met Chrome dat WebMCP misschien eind dit jaar standaard aanzet, Safari rond dezelfde tijd en Firefox in 2027. Het hield geen rekening met een platform met miljoenen storefronts en een agent-leverancier met honderden miljoenen gebruikers die besluiten dat een origin trial goed genoeg is. Geen van beide had de browsers daarvoor nodig.</ProseText>
+
+<ProseHeading level="h2" id="what-this-changes-for-shoppers-and-shops">Wat dit verandert voor kopers en winkels</ProseHeading>
+
+<ProseText>Voor de koper is het protocol onzichtbaar. Iemand met ChatGPT Work of Codex opent je winkel in de desktop-app en vraagt om "deze jas in maat M onder de 150 euro, in mijn mandje". Op een Shopify Liquid-winkel doorzoekt de assistent de catalogus, kiest de variant en werkt het mandje bij via de tools van Shopify, in de ingelogde sessie van die koper, met hun account en hun bestaande winkelwagen. Vragen over je verzend- en retourbeleid kan hij ook beantwoorden, want <InlineCode>search\_shop\_policies\_and\_faqs</InlineCode> is een van de tien tools. Betalen eindigt nog steeds in een bevestiging, omdat OpenAI aankopen als ingrijpende acties behandelt, wat de site ook declareert.</ProseText>
+
+<ProseText>Voor de winkel is de winst een assistent die de taak afmaakt in plaats van zich door menu's en filters heen te raden. Hij leert wat je winkel kan uit korte tool-omschrijvingen, niet uit wat hij van de homepage weet te parsen. Omdat de tools alleen doen wat jij openzet, is het resultaat voor jou beter te voorspellen.</ProseText>
+
+<ProseText>Er zijn ook aandachtspunten. De tool-omschrijvingen zijn wat de assistent over je winkel gelooft, dus lees ze. Op Shopify schreef Shopify ze, en orderbeheer hoort bij de tools die voor je zijn aangezet. Elke tool draait in de sessie van de klant met de cookies van de klant, dus een tool die een controle overslaat die je knoppen wel afdwingen, maakt een gat in je winkel, wie hem ook schreef. Aanroepbaar zijn brengt de assistent ook niet naar je deur. Hij vindt je tools pas als hij al op je pagina is, dus zichtbaarheid in zoekmachines en citaties bepalen nog steeds wie bezoek krijgt. Winkels die niet op Shopify of Cloudflare draaien, krijgen hier nog niets van. Voor een assistent blijven ze een rij knoppen om doorheen te raden, terwijl een concurrent op een standaard Shopify-thema direct wordt aangeroepen.</ProseText>
+
+<ProseHeading level="h2" id="the-code-to-write-today">De code die je vandaag moet schrijven</ProseHeading>
+
+<ProseText>Heb je na de februari-versie van mijn WebMCP-artikel tools geregistreerd op <InlineCode>navigator.modelContext</InlineCode>, dan gebruik je de verouderde API. Chrome 150 markeert de oude locatie als deprecated maar houdt hem als alias, en de browser van OpenAI biedt <InlineCode>document.modelContext</InlineCode> aan. Het voorbeeld uit de documentatie van OpenAI past in een dozijn regels. Hier is het in dezelfde vorm, met een echte zoektool ingevuld:</ProseText>
+
+<CodeBlock language="javascript" title="Een WebMCP-tool registreren in de vorm die OpenAI documenteert" code={"if (typeof document.modelContext?.registerTool === \"function\") {\n  await document.modelContext.registerTool({\n    name: \"search_products\",\n    description: \"Search the catalog by keyword. Returns up to 10 matches.\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        query: { type: \"string\", description: \"Free-text search query\" },\n      },\n      required: [\"query\"],\n      additionalProperties: false,\n    },\n    annotations: { readOnlyHint: true },\n    execute: async ({ query }) => {\n      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);\n      return { results: await res.json() };\n    },\n  });\n}"} />
+
+<ProseText>De feature check bovenaan is verplicht, want in elke browser buiten een handjevol trials is <InlineCode>document.modelContext</InlineCode> undefined en gooit de aanroep een error. De annotatie <InlineCode>readOnlyHint</InlineCode> vertelt de agent dat de tool niets verandert, dus zet hem alleen op tools waar dat klopt; ingrijpende acties gaan sowieso door een bevestiging, wat je ook annoteert. De handler <InlineCode>execute</InlineCode> draait met de cookies van de gebruiker in de tab van de gebruiker, en moet dus dezelfde endpoints met dezelfde autorisatie aanroepen die je knoppen al gebruiken. WebMCP is een tweede voordeur naar logica die je al hebt, nooit een achterdeur eromheen.</ProseText>
+
+<ProseText>Shopify's adapter laat een zorgvuldig patroon zien. De inline loader checkt <InlineCode> typeof (document.modelContext \|\| navigator?.modelContext)?.registerTool === "function" </InlineCode> en haalt pas daarna een module van 65 KB op van <InlineCode>cdn.shopify.com/storefront/webmcp/webmcp-0.1.1.js</InlineCode>. Browsers zonder WebMCP downloaden hem nooit, wat past bij een script dat op miljoenen pagina's draait.</ProseText>
+
+<ProseHeading level="h2" id="what-the-tools-look-like-from-the-outside">Hoe de tools er van buitenaf uitzien</ProseHeading>
+
+<ProseText>Open de paginabron van een standaard Shopify Liquid-winkel, bijvoorbeeld tonyschocolonely.com, patta.nl of scotch-soda.com, of van learn.chatgpt.com zelf. Allemaal registreren ze tools, en de HTML laat daar bijna niets van zien. Shopify's loader uit de vorige sectie is de hele voetafdruk: een feature check en een CDN-URL, en de tien tooldefinities komen pas binnen nadat een geschikte browser die check doorstaat. Op learn.chatgpt.com staat de registratie in een geminificeerde Astro-module, de tiende van elf script-tags, geschreven als <InlineCode>document?.modelContext ?? navigator?.modelContext</InlineCode>. Waar de bridge van Cloudflare aanstaat, zijn de tools wat de edge tijdens runtime besluit.</ProseText>
+
+<ProseText>Geen van deze sites publiceert een <InlineCode>/.well-known/webmcp.json</InlineCode>, omdat de spec nog steeds geen discovery-mechanisme op siteniveau heeft. Onze scanner herkent sinds deze week de Shopify-adapter en het feature-detect-patroon, maar dat is het fingerprinten van deployments die we al kennen, en het zegt niets over een site die we nog nooit gezien hebben.</ProseText>
+
+<ProseText>Ik noem dat <strong>het onzichtbare-tool-probleem</strong>: WebMCP-tools bestaan alleen in een browser die de API al ondersteunt, nadat je scripts gedraaid hebben. Niets buiten die draaiende pagina kan ze zien, ook geen agent die je site nog nooit heeft geopend. Zo'n agent kan dus geen rekening houden met je tools en ook niet besluiten je daarom te bezoeken. Bekende adapters fingerprinten, wat wij nu doen, schaalt precies zo ver als de lijst die iemand met de hand bijhoudt. De extensie Model Context Tool Inspector kan de tools tonen op de pagina waar je naar kijkt, en dat is op dit moment het beste wat er voor discovery bestaat.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Discovery op siteniveau is in de WebMCP-spec nog een open discussie. Onze scanner gaf punten voor een manifest op <InlineCode>/.well-known/webmcp.json</InlineCode> en is daar op 27 augustus mee gestopt: geen enkele browser of agent leest er een, niets in de documentatie van OpenAI wijst erop dat ChatGPT dat doet, en er is geen formaat waar het aan kan voldoen.</ProseText>
+
+</Callout>
+
+<ProseText>Daarom vind ik de aanpak van Cloudflare beter dan "generieke tools" doet klinken. De tools die Cloudflare genereert zijn misschien simpel, maar Cloudflare staat vóór de pagina voordat die laadt en zou in principe de discovery-vraag aan de edge kunnen beantwoorden. Of ze dat bouwen is een productbeslissing die ik niet kan voorspellen. Wie discovery oplost, bepaalt hoe agents sites met tools vinden, en tot nu toe heeft niemand dat opgelost.</ProseText>
+
+<ProseHeading level="h2" id="what-this-means-for-you">Wat dit voor jou betekent</ProseHeading>
+
+<ProseText>Draai je een standaard Shopify Liquid-thema, dan heb je WebMCP al. Open je winkel in de browser van de ChatGPT desktop-app (met ChatGPT Work of Codex) en klik op "Site tools" in de adresbalk om te zien wat een agent ziet. De tool-omschrijvingen die Shopify schreef zijn wat ChatGPT leest om te besluiten of het je catalogus doorzoekt. Klanten van Cloudflare krijgen iets vergelijkbaars met één schakelaar in de developer preview, en dat is een goedkope manier om te zien of agents tools op je site gebruiken voordat je engineeringtijd in eigen tools steekt.</ProseText>
+
+<ProseText>Alle anderen kunnen twee of drie tools registreren op <InlineCode>document.modelContext</InlineCode>, achter de feature check, als dunne schil om endpoints die je al vertrouwt. Zoeken en "geef details van X" zijn de voor de hand liggende eerste kandidaten, omdat ze read-only zijn. Test in de ChatGPT desktop-app, of in Chrome met <InlineCode>chrome://flags/\#enable-webmcp-testing</InlineCode> en de extensie Model Context Tool Inspector. Behandel daarna elke aanroep als untrusted input, zoals je een form post zou behandelen uit een browser die je niet beheert, want dat is het.</ProseText>
+
+<ProseText>Niemand kan je beloven dat WebMCP de standaard wordt. De spec is nog steeds een Community Group-draft waar Firefox noch Safari zich aan heeft gecommitteerd, en de API veranderde dit jaar al één keer terwijl early adopters erop bouwden. Wat augustus wel duidelijk maakte, is dat agents van OpenAI deze tools vanaf nu op echte pagina's aanroepen en dat een groot deel van de e-commerce al antwoord geeft. Dat deel ligt bij de leveranciers. Wat je tools zeggen als een agent ze aanroept, ligt nog steeds bij jou.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten hoe je site scoort op alle vijf de readiness-categorieën? <TextLink href="https://isagentready.com">Scan je website</TextLink> voor een stabiele-kernscore wanneer het bewijs compleet is. WebMCP wordt apart gerapporteerd als een experimentele observatie die niet meetelt voor de score.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://learn.chatgpt.com/docs/webmcp"> Site tools, ChatGPT-documentatie </TextLink> (OpenAI, augustus 2026)</li>
+
+  <li><TextLink href="https://x.com/OpenAIDevs/status/2092344959248761263"> OpenAI Developers op X, 25 augustus 2026 </TextLink></li>
+
+  <li><TextLink href="https://learn.chatgpt.com/docs/changelog"> ChatGPT en Codex changelog, entry van 25 augustus 2026 </TextLink></li>
+
+  <li><TextLink href="https://community.openai.com/t/build-agent-ready-websites-with-chatgpt/1392588"> Build agent-ready websites with ChatGPT </TextLink> (OpenAI Developer Community, 25 augustus 2026)</li>
+
+  <li><TextLink href="https://openai.com/webmcp-challenge/">The WebMCP Challenge</TextLink> (OpenAI, inzenden tot 3 september 2026)</li>
+
+  <li><TextLink href="https://shopify.dev/changelog/webmcp-liquid-hydrogen"> WebMCP support for Liquid and Hydrogen storefronts </TextLink> (Shopify developer changelog, 5 augustus 2026)</li>
+
+  <li><TextLink href="https://blog.cloudflare.com/webmcp/"> Give any website a WebMCP interface </TextLink> (Cloudflare, 6 augustus 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/pull/184"> Move the modelContext getter to Document </TextLink> (W3C Web Machine Learning CG, gemerged 27 mei 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md"> WebMCP implementation status </TextLink> (W3C Web Machine Learning CG, bijgewerkt 26 augustus 2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/blog/ai-webmcp-origin-trial"> Join the WebMCP origin trial </TextLink> (Chrome for Developers, 9 juni 2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/docs/ai/webmcp"> WebMCP developer guide </TextLink> (Chrome for Developers, bijgewerkt 7 augustus 2026)</li>
+
+  <li><TextLink href="https://help.openai.com/en/articles/20001371-evolving-atlas-into-chatgpt-for-browser-based-agentic-work"> Evolving Atlas into ChatGPT for browser-based agentic work </TextLink> (OpenAI Help Center)</li>
+
+</ProseList>

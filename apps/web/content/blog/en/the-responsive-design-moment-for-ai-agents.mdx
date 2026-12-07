@@ -1,0 +1,258 @@
+---
+slug: "the-responsive-design-moment-for-ai-agents"
+title: "The Responsive Design Moment for AI Agents"
+description: "The web moved from separate m.dot sites to responsive design. AI agent readiness follows the same path, from separate agent APIs to one adaptive content layer."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-17"
+readingTime: 11
+order: 3
+---
+
+<ProseText>In 2011, most websites had two options for mobile: a stripped-down m.example.com site, or nothing at all. Desktop was the real site, and mobile was a separate project with a separate team, often maintained by an intern. Ethan Marcotte had just coined the term "responsive web design" in <TextLink href="https://alistapart.com/article/responsive-web-design/" target="_blank">A List Apart</TextLink>, but adoption was in single digits, and the idea that one codebase could adapt to every screen size sounded ambitious.</ProseText>
+
+<ProseText>That transition took about eight years. Between the iPhone launch in 2007 and Google's mobile-friendly ranking update in April 2015, mobile went from a nice-to-have to a ranking factor. AI agent readiness looks like it is at a similar early stage, and this article argues that it may move faster.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>According to the <TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank">Imperva 2025 Bad Bot Report</TextLink>, automated traffic now makes up 51% of all web traffic, crossing 50% for the first time in 2024.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-mdot-era">The m.example.com era</ProseHeading>
+
+<ProseText>Before responsive design, the web went through a phase of separate mobile interfaces. Facebook had m.facebook.com and Google had mobile.google.com, while ESPN, BBC, Wikipedia, and Amazon also built a second, simpler version of their site for phones. That worked for a few years, then became hard to maintain.</ProseText>
+
+<ProseText>Sites had two codebases, two sets of content and two URL structures. SEO suffered because Google had to work out which version to index, users shared mobile links that broke on desktop, and features lagged on mobile because resources were split. By 2013, the m.dot approach was already declining.</ProseText>
+
+<ProseText>In 2012, roughly 11% of the top 10,000 websites used responsive design, according to research by Guy Podjarny at Akamai. Adoption accelerated in 2015, after Google's "Mobilegeddon" update penalized sites that were not mobile-friendly. By 2016, Google reported that 85% of pages in mobile search results met its mobile-friendly criteria, and responsive design had become a baseline expectation.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Responsive adoption (2012)" value="11%" variant="coral" />
+
+  <StatCard label="Mobile-friendly in Google (2016)" value="85%" variant="teal" />
+
+  <StatCard label="Years from iPhone to baseline" value="~8" variant="gold" />
+
+</div>
+
+<ProseText>Being late had a measurable cost. Adobe reported that sites not optimized for mobile saw a 12% decline in organic mobile traffic after Mobilegeddon, and some sites lost up to 35% of mobile search visibility. Skinny Ties, a small retailer, saw iPhone revenue increase 377.6% after its responsive redesign, and O'Neill Clothing saw a 65.7% increase in iPhone transactions.</ProseText>
+
+<ProseHeading level="h2" id="where-we-are-now">Where we are now</ProseHeading>
+
+<ProseText>AI agent readiness is in its own m.dot phase, and companies that see the shift are adding separate agent interfaces next to their existing websites. Stripe built an Agent Toolkit that lets AI agents create Payment Links and manage Stripe objects through function calling. Salesforce launched Agentforce and reported 30% service case deflection and 88% faster resolution times. Sentry built <TextLink href="/en/blog/content-negotiation-for-ai-agents-why-sentry-serves-markdown-over-html">full content negotiation</TextLink> across its docs, authenticated pages, and CLI tools.</ProseText>
+
+<ProseText>The protocol ecosystem is growing fast. Anthropic launched MCP in November 2024. Sixteen months later, registries list 19,646 MCP servers and the specification repo has 81,492 GitHub stars. OpenAI adopted MCP in March 2025. Google launched A2A in April 2025 with 50+ technology partners, and the W3C published a draft WebMCP spec in March 2026. On top of that, 849 websites now serve an llms.txt file for AI discovery.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="MCP servers in ecosystem" value="19,646" variant="teal" />
+
+  <StatCard label="A2A launch partners" value="50+" variant="coral" />
+
+  <StatCard label="llms.txt adopters" value="849" variant="gold" />
+
+  <StatCard label="JSON-LD adoption" value="53%" variant="default" />
+
+</div>
+
+<ProseText>This is the m.dot phase again, with one interface for humans and one for machines, two sets of documentation and two ways to discover what a service can do. It works for now, but maintaining two interfaces is likely to become as costly as maintaining two websites was.</ProseText>
+
+<ProseHeading level="h2" id="the-convergence">The convergence</ProseHeading>
+
+<ProseText>Responsive design solved the two-interface problem by making one interface adapt to its context. Media queries detected the screen size and the same content reflowed to fit, so a site needed one codebase and one set of URLs, without duplicate maintenance.</ProseText>
+
+<ProseText>Agent readiness may follow the same path. Separate agent APIs, bolted-on MCP servers, and standalone llms.txt files look like symptoms of an early phase. A likely long-term pattern is one content layer that several kinds of clients use.</ProseText>
+
+<ProseText>Much of the groundwork exists already. According to W3Techs, 53% of websites now use JSON-LD for structured data. Headless CMSs decoupled content from presentation years ago, and content negotiation lets the same URL serve HTML to browsers and markdown to agents. These are established web standards applied to a new audience.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Content negotiation is the closest counterpart to responsive media queries. Where <InlineCode>@media (max-width: 768px)</InlineCode> adapts layout to screen size, <InlineCode>Accept: text/markdown</InlineCode> adapts the content format to the client. The URL and the data stay the same, and the presentation changes.</ProseText>
+
+</Callout>
+
+<ProseText>Accenture's Technology Vision 2025 survey found that 78% of executives agree digital ecosystems will need to be built for AI agents as much as for humans over the next three to five years, and 77% say AI agents will reinvent how their organization builds digital systems. These numbers come from a survey of executives, not from developer enthusiasm.</ProseText>
+
+<ProseHeading level="h2" id="the-personal-layer">The personal LLM layer</ProseHeading>
+
+<ProseText>Here the analogy goes further than responsive design did. Responsive design made one site work across screen sizes, but every visitor still got the same layout, content order and information hierarchy. The only variable was screen width.</ProseText>
+
+<ProseText>With AI agents as intermediaries, the variable becomes the user (their preferences, their context and their history) instead of their device. Say you look at a product page through your personal LLM layer. It shows the specs that matter to you, in the format you prefer, compared against alternatives you have been considering, while someone else sees the same product data with a different presentation.</ProseText>
+
+<ProseText>Parts of this already exist in products. Apple Intelligence processes requests on-device and through Private Cloud Compute, and it acts as an intermediary for email, messages, and web content. Google's Deep Research browses the web autonomously and turns its findings into personalized reports, and Microsoft Copilot remembers details across sessions. These are shipping products on hundreds of millions of devices.</ProseText>
+
+<ProseText>Bill Gates predicted in late 2023 that within five years, everyone will have a personal AI agent that replaces most website visits. "You'll never go to a search site again, you'll never go to a productivity site, you'll never go to Amazon," he said. That timeline is aggressive, but if agents take over more of these visits, the browser becomes one of several ways to render the same underlying data.</ProseText>
+
+<ProseHeading level="h2" id="the-timeline">Faster than mobile</ProseHeading>
+
+<ProseText>The mobile transition took about eight years from catalyst to baseline. The iPhone launched in 2007. Responsive design became standard around 2015-2016. There are reasons to expect the agent transition to move faster.</ProseText>
+
+<ProseText>Mobile required new infrastructure: touchscreens, app stores, mobile browsers, and cellular networks that could handle real web browsing. The agent transition builds on infrastructure that already exists. APIs are widespread, structured data is on 53% of websites, and HTTP content negotiation is a 25-year-old spec. What is still missing is a change in mindset, from "my website is for browsers" to "my content is for any client that needs it."</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Mobile Web Era</Eyebrow>
+
+        <Eyebrow as="th">Year</Eyebrow>
+
+        <Eyebrow as="th">AI Agent Era</Eyebrow>
+
+        <Eyebrow as="th">Year</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td>iPhone launches</td>
+
+        <td className="font-medium">2007</td>
+
+        <td>ChatGPT launches</td>
+
+        <td className="font-medium">Nov 2022</td>
+
+      </tr>
+
+      <tr>
+
+        <td>m.example.com sites appear</td>
+
+        <td className="font-medium">2008-2009</td>
+
+        <td>Sites start blocking AI crawlers</td>
+
+        <td className="font-medium">2023</td>
+
+      </tr>
+
+      <tr>
+
+        <td>"Responsive Web Design" coined</td>
+
+        <td className="font-medium">May 2010</td>
+
+        <td>MCP, llms.txt, and agents.json emerge</td>
+
+        <td className="font-medium">2024-2025</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Bootstrap responsive framework</td>
+
+        <td className="font-medium">2011-2013</td>
+
+        <td>Agent frameworks (MCP, A2A, WebMCP)</td>
+
+        <td className="font-medium">2024-2026</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Mobile traffic reaches 15-20%</td>
+
+        <td className="font-medium">2012</td>
+
+        <td>Bot traffic exceeds 50%</td>
+
+        <td className="font-medium">2024</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Mobilegeddon (Google ranking penalty)</td>
+
+        <td className="font-medium">Apr 2015</td>
+
+        <td>AI readiness ranking impact?</td>
+
+        <td className="font-medium">2026-2027?</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Responsive becomes baseline</td>
+
+        <td className="font-medium">2016-2017</td>
+
+        <td>Agent readiness becomes baseline?</td>
+
+        <td className="font-medium">2028-2029?</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>For mobile, the cycle from catalyst to baseline was roughly eight years. For agents, three and a half years have passed since ChatGPT (November 2022). MCP went from zero to 19,646 registered servers in sixteen months, and ChatGPT, Claude and many major IDEs support it. The protocol layer appears to converge quickly, but the table above only shows how the two timelines line up. It does not show that agents will reach baseline sooner.</ProseText>
+
+<ProseHeading level="h2" id="what-to-do-now">What to do now</ProseHeading>
+
+<ProseText>If you were building a website in 2012, going responsive was the right move, and the Google penalty three years later was not the reason. Mobile traffic was growing, and maintaining two separate sites was unsustainable. Companies that moved early got a better mobile experience, better SEO and lower maintenance costs.</ProseText>
+
+<ProseText>The same logic applies today. You do not need to implement every protocol, but you can treat your content as data that several clients will access through different interfaces. In practice, that means three levels of work:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-lightning-bold" iconColor="teal" title="Quick wins" description="Add structured data (JSON-LD), serve llms.txt, make sure your robots.txt allows AI crawlers, and use server-side rendering. These are the equivalent of the viewport meta tag." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="gold" title="Structural" description="Implement content negotiation for key pages, use semantic HTML and a proper heading hierarchy, and add Schema.org markup beyond the basics. These are the equivalent of media queries." />
+
+  <AlertCard icon="ph-rocket-bold" iconColor="coral" title="Forward-looking" description="Expose agent-compatible APIs and implement MCP or A2A discovery. Treat your content as a data layer instead of a page layout. This is the equivalent of the responsive-first mindset." />
+
+</div>
+
+<ProseHeading level="h2" id="the-pattern">The pattern</ProseHeading>
+
+<ProseText>The mobile shift followed a clear arc, and the agent shift may repeat it. A new client appears (mobile browsers, AI agents), and the first response is a separate interface (m.dot sites, bolted-on agent APIs). That works for a while, then becomes too complex to maintain. For mobile, the answer was convergence on one content source with adaptive presentation.</ProseText>
+
+<ProseText>Responsive design showed that one adaptive site beats separate experiences. For agents, the same idea goes one level deeper. The site adapts its content delivery to the client that asks for it, and layout is only part of that.</ProseText>
+
+<ProseText>Early responsive adopters gained a better mobile experience and lower maintenance costs. Sites that adopt one content source for humans and agents early may see similar savings, and the alternative is to keep maintaining a separate agent interface next to the main site.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to know where your site stands? <TextLink href="https://isagentready.com">Run a free scan</TextLink> to see how you score across <CheckpointCount /> AI agent readiness checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://alistapart.com/article/responsive-web-design/" target="_blank">Ethan Marcotte: Responsive Web Design (A List Apart, May 2010)</TextLink> (The article that coined the term)</li>
+
+  <li><TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank">Imperva 2025 Bad Bot Report</TextLink> (Automated traffic exceeded 51% of all web traffic for the first time)</li>
+
+  <li><TextLink href="https://www.accenture.com/us-en/insights/technology/technology-trends-2025" target="_blank">Accenture Technology Vision 2025</TextLink> (78% of executives say ecosystems must be built for AI agents as much as humans)</li>
+
+  <li><TextLink href="https://w3techs.com/technologies/details/da-jsonld" target="_blank">W3Techs: JSON-LD Usage Statistics</TextLink> (53% of websites use JSON-LD structured data)</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/" target="_blank">Model Context Protocol (MCP) Specification</TextLink> (Anthropic's open standard for AI tool integration)</li>
+
+  <li><TextLink href="https://google.github.io/A2A/" target="_blank">Google A2A Protocol</TextLink> (Agent-to-Agent communication specification)</li>
+
+  <li><TextLink href="https://webmachinelearning.github.io/webmcp/" target="_blank">WebMCP Draft Specification (W3C, March 2026)</TextLink> (W3C community group draft for browser-native agent tools)</li>
+
+  <li><TextLink href="https://llmstxt.org/" target="_blank">llms.txt Specification</TextLink> (Jeremy Howard's proposal for LLM-friendly content discovery)</li>
+
+</ProseList>

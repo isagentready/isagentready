@@ -1,0 +1,59 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "lib/*"
+  - "tools/*"
+
+allowBuilds:
+  sharp: false
+  esbuild: true
+  workerd: true
+
+catalog:
+  effect: 4.2.0
+  "@effect/platform-node": 4.2.0
+  "@effect/platform-bun": 4.2.0
+  "@effect/vitest": 4.2.0
+  "@effect/sql-d1": 4.2.0
+  alchemy: 2.0.0-beta.87
+  "@alchemy.run/cloudflare": 2.0.0-beta.87
+  "@alchemy.run/frontend-frameworks": 2.0.0-beta.87
+  "@alchemy.run/test": 2.0.0-beta.87
+  vite-plus: 1.8.0
+  parse5: 8.1.1
+
+# These versions are younger than the minimum release age of pnpm.
+# - effect 4.2.0 and its packages: the migration plan pins Effect 4.2.0, and
+#   the Effect packages release together.
+# - fallow 3.52.0: the gate needs the rule pack fixes of this release.
+# - storybook 11.0.0 and its packages: the design system uses the current Storybook.
+minimumReleaseAgeExclude:
+  - "@effect/platform-bun@4.2.0"
+  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/platform-node@4.2.0"
+  - "@effect/sql-d1@4.2.0"
+  - "@effect/sql-pg@4.2.0"
+  - "@effect/vitest@4.2.0"
+  - effect@4.2.0
+  - "@fallow-cli/darwin-arm64@3.52.0"
+  - "@fallow-cli/darwin-x64@3.52.0"
+  - "@fallow-cli/linux-arm64-gnu@3.52.0"
+  - "@fallow-cli/linux-arm64-musl@3.52.0"
+  - "@fallow-cli/linux-x64-gnu@3.52.0"
+  - "@fallow-cli/linux-x64-musl@3.52.0"
+  - "@fallow-cli/win32-arm64-msvc@3.52.0"
+  - "@fallow-cli/win32-x64-msvc@3.52.0"
+  - fallow@3.52.0
+  - "@storybook/builder-vite@11.0.0"
+  - "@storybook/react-vite@11.0.0"
+  - "@storybook/react@11.0.0"
+  - storybook@11.0.0
+
+# Alchemy depends on @effect/sql-d1 ^4.1.4. The override keeps it in step with effect.
+overrides:
+  "@effect/sql-d1": 4.2.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest: 5.1.1
+
+patchedDependencies:
+  alchemy@2.0.0-beta.87: patches/alchemy@2.0.0-beta.87.patch

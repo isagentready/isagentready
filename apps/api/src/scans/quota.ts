@@ -1,0 +1,286 @@
+/**
+ * The scan quota: hourly fixed windows per bucket. Port of the scan part of
+ * `Isagentready.RateLimit` (`scan_quota_preflight/4`, `scan_quota_consume/3`,
+ * `scan_buckets/1`).
+ *
+ * One Durable Object holds the counters of one bucket and runs `consume` and
+ * `refund` one call at a time. The functions below take its storage as a
+ * `CounterStore`. Storage calls do not open the input gate of a Durable
+ * Object, so no other call runs between the read and the write.
+ */
+import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Order from "effect/Order";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+
+export const HOUR_MS = 3_600_000;
+
+/** The default limits of `@default_limits`. */
+export interface ScanLimits {
+  readonly scansPerSessionPerHour: number;
+  readonly scansPerIpPerHour: number;
+  readonly monitorScansPerSitePerHour: number;
+  readonly monitorScansGlobalPerHour: number;
+  readonly benchmarkScansGlobalPerHour: number;
+}
+
+export const defaultScanLimits: ScanLimits = {
+  scansPerSessionPerHour: 20,
+  scansPerIpPerHour: 100,
+  monitorScansPerSitePerHour: 2,
+  monitorScansGlobalPerHour: 100,
+  benchmarkScansGlobalPerHour: 25,
+};
+
+/** `scan_actor()` of `RateLimit`. */
+export type ScanActor =
+  | { readonly kind: "ip"; readonly ip: string }
+  | { readonly kind: "browser"; readonly sessionId: string | null; readonly ip: string }
+  | { readonly kind: "monitor"; readonly siteId: string }
+  | { readonly kind: "benchmark"; readonly reportId: string };
+
+interface QuotaBucket {
+  readonly key: string;
+  readonly limit: number;
+}
+
+const byKey = Order.mapInput(Order.String, (bucket: QuotaBucket) => bucket.key);
+
+/** `scan_buckets/1`, sorted by key as the advisory locks were. */
+export const scanBuckets = (actor: ScanActor, limits: ScanLimits): ReadonlyArray<QuotaBucket> => {
+  const ipBucket = (ip: string): QuotaBucket => ({
+    key: `scan:${ip}`,
+    limit: limits.scansPerIpPerHour,
+  });
+  switch (actor.kind) {
+    case "ip":
+      return [ipBucket(actor.ip)];
+    case "browser":
+      return actor.sessionId === null || actor.sessionId === ""
+        ? [ipBucket(actor.ip)]
+        : Arr.sort(
+            [
+              { key: `scan_session:${actor.sessionId}`, limit: limits.scansPerSessionPerHour },
+              ipBucket(actor.ip),
+            ],
+            byKey,
+          );
+    case "monitor":
+      return Arr.sort(
+        [
+          { key: `scan_monitor_site:${actor.siteId}`, limit: limits.monitorScansPerSitePerHour },
+          { key: "scan_monitor_global", limit: limits.monitorScansGlobalPerHour },
+        ],
+        byKey,
+      );
+    case "benchmark":
+      return Arr.sort(
+        [
+          {
+            key: `scan_benchmark_report:${actor.reportId}`,
+            limit: limits.benchmarkScansGlobalPerHour,
+          },
+          { key: "scan_benchmark_global", limit: limits.benchmarkScansGlobalPerHour },
+        ],
+        byKey,
+      );
+    default: {
+      const exhaustive: never = actor;
+      return exhaustive;
+    }
+  }
+};
+
+/** The answer of one counter. */
+const ConsumeResult = Schema.Union([
+  Schema.TaggedStruct("Allowed", {}),
+  Schema.TaggedStruct("Denied", { retryAfterSeconds: Schema.Int }),
+]);
+export type ConsumeResult = typeof ConsumeResult.Type;
+
+/** The storage of one counter. The Durable Object storage implements it. */
+export interface CounterStore<R = never> {
+  readonly get: (key: string) => Effect.Effect<unknown, never, R>;
+  readonly put: (key: string, value: unknown) => Effect.Effect<void, never, R>;
+  readonly delete: (key: string) => Effect.Effect<unknown, never, R>;
+  readonly keys: (prefix: string) => Effect.Effect<ReadonlyArray<string>, never, R>;
+}
+
+const Reservation = Schema.Struct({ window: Schema.Int, units: Schema.Int });
+
+const windowKey = (window: number): string => `window:${window}`;
+const requestKey = (requestId: string): string => `request:${requestId}`;
+
+const readCount = <R>(store: CounterStore<R>, window: number): Effect.Effect<number, never, R> =>
+  Effect.map(store.get(windowKey(window)), (value) =>
+    typeof value === "number" && Number.isInteger(value) ? value : 0,
+  );
+
+const readReservation = <R>(store: CounterStore<R>, requestId: string) =>
+  Effect.flatMap(store.get(requestKey(requestId)), (value) =>
+    Effect.option(Schema.decodeUnknownEffect(Reservation)(value)),
+  );
+
+/**
+ * Takes `units` from the current hour window when the count stays within
+ * the limit. A second call with the same request id takes nothing more.
+ * A denial gives the seconds until the window ends, at least 1.
+ */
+export const consume = <R>(
+  store: CounterStore<R>,
+  request: {
+    readonly requestId: string;
+    readonly units: number;
+    readonly limit: number;
+    readonly now: number;
+  },
+): Effect.Effect<ConsumeResult, never, R> =>
+  Effect.gen(function* () {
+    const window = Math.floor(request.now / HOUR_MS) * HOUR_MS;
+    if (request.units <= 0) {
+      return { _tag: "Allowed" as const };
+    }
+    const existing = yield* readReservation(store, request.requestId);
+    if (existing._tag === "Some") {
+      return { _tag: "Allowed" as const };
+    }
+    const count = yield* readCount(store, window);
+    if (count + request.units > request.limit) {
+      const retryAfterSeconds = Math.max(Math.ceil((window + HOUR_MS - request.now) / 1000), 1);
+      return { _tag: "Denied" as const, retryAfterSeconds };
+    }
+    yield* store.put(windowKey(window), count + request.units);
+    yield* store.put(requestKey(request.requestId), { window, units: request.units });
+    return { _tag: "Allowed" as const };
+  });
+
+/** The answer of one request counter (`RateLimit.quota_state/3`). */
+const HitResult = Schema.Union([
+  Schema.TaggedStruct("Allowed", { remaining: Schema.Int, resetSeconds: Schema.Int }),
+  Schema.TaggedStruct("Denied", { retryAfterSeconds: Schema.Int }),
+]);
+export type HitResult = typeof HitResult.Type;
+
+/** Seconds to the end of the hour window, at least 1 (`RateLimit.reset/0`). */
+const secondsToWindowEnd = (now: number): number =>
+  Math.max(Math.ceil((Math.floor(now / HOUR_MS) * HOUR_MS + HOUR_MS - now) / 1000), 1);
+
+/**
+ * Counts one request in the current hour window, as the Hammer buckets of
+ * `RateLimit` do. A request over the limit is denied and not counted. A
+ * request counter keeps no request ids: a retry counts again.
+ */
+export const hit = <R>(
+  store: CounterStore<R>,
+  request: { readonly limit: number; readonly now: number },
+): Effect.Effect<HitResult, never, R> =>
+  Effect.gen(function* () {
+    const window = Math.floor(request.now / HOUR_MS) * HOUR_MS;
+    const count = yield* readCount(store, window);
+    const resetSeconds = secondsToWindowEnd(request.now);
+    if (count + 1 > request.limit) {
+      return { _tag: "Denied" as const, retryAfterSeconds: resetSeconds };
+    }
+    yield* store.put(windowKey(window), count + 1);
+    return {
+      _tag: "Allowed" as const,
+      remaining: Math.max(request.limit - count - 1, 0),
+      resetSeconds,
+    };
+  });
+
+/** Gives back the units of a request whose scans were not created. */
+export const refund = <R>(
+  store: CounterStore<R>,
+  requestId: string,
+): Effect.Effect<void, never, R> =>
+  Effect.gen(function* () {
+    const reservation = yield* readReservation(store, requestId);
+    if (reservation._tag === "None") {
+      return;
+    }
+    const { window, units } = reservation.value;
+    const count = yield* readCount(store, window);
+    yield* store.put(windowKey(window), Math.max(0, count - units));
+    yield* store.delete(requestKey(requestId));
+  });
+
+/** The window start of a storage key, or `undefined` for another key. */
+const windowOfKey = (key: string): number | undefined => {
+  const value = Number(Str.slice("window:".length)(key));
+  return Number.isInteger(value) ? value : undefined;
+};
+
+/** Deletes the windows and the requests of an earlier hour. Port of `cleanup_expired_scan_buckets/1`. */
+export const expire = <R>(store: CounterStore<R>, now: number): Effect.Effect<void, never, R> =>
+  Effect.gen(function* () {
+    const current = Math.floor(now / HOUR_MS) * HOUR_MS;
+    const windows = yield* store.keys("window:");
+    yield* Effect.forEach(
+      Arr.filter(windows, (key) => (windowOfKey(key) ?? 0) < current),
+      store.delete,
+      { discard: true },
+    );
+    const requests = yield* store.keys("request:");
+    yield* Effect.forEach(
+      requests,
+      (key) =>
+        Effect.flatMap(store.get(key), (value) =>
+          Schema.decodeUnknownEffect(Reservation)(value).pipe(
+            Effect.flatMap((reservation) =>
+              reservation.window < current ? store.delete(key) : Effect.void,
+            ),
+            Effect.catch(() => store.delete(key)),
+          ),
+        ),
+      { discard: true },
+    );
+  });
+
+/** The counters of all buckets. The Worker implements it with one Durable Object per bucket. */
+export class ScanQuota extends Context.Service<
+  ScanQuota,
+  {
+    readonly consume: (
+      bucket: QuotaBucket,
+      request: { readonly requestId: string; readonly units: number },
+    ) => Effect.Effect<ConsumeResult>;
+    readonly refund: (bucketKey: string, requestId: string) => Effect.Effect<void>;
+  }
+>()("@isagentready/api/ScanQuota") {}
+
+/**
+ * Takes `units` from each bucket, in key order. When one bucket denies, the
+ * buckets before it get their units back.
+ */
+export const reserveUnits = (
+  buckets: ReadonlyArray<QuotaBucket>,
+  requestId: string,
+  units: number,
+): Effect.Effect<ConsumeResult, never, ScanQuota> =>
+  Effect.gen(function* () {
+    const quota = yield* ScanQuota;
+    const taken: Array<QuotaBucket> = [];
+    for (const bucket of buckets) {
+      const result = yield* quota.consume(bucket, { requestId, units });
+      if (result._tag === "Denied") {
+        yield* Effect.forEach(taken, (previous) => quota.refund(previous.key, requestId), {
+          discard: true,
+        });
+        return result;
+      }
+      taken.push(bucket);
+    }
+    return { _tag: "Allowed" as const };
+  });
+
+/** Gives the units of a request back to each bucket. */
+export const refundUnits = (
+  buckets: ReadonlyArray<QuotaBucket>,
+  requestId: string,
+): Effect.Effect<void, never, ScanQuota> =>
+  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
+    Effect.forEach(buckets, (bucket) => quota.refund(bucket.key, requestId), { discard: true }),
+  );

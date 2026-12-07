@@ -1,0 +1,420 @@
+{
+  "json": [
+    {
+      "input": "{\"a\":1,}",
+      "line": 1,
+      "message": "unexpected byte at position 7: 0x7D (\"}\")",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "{\"a\": tru}",
+      "line": 1,
+      "message": "unexpected byte at position 6: 0x74 (\"t\")",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "{\"é\": x}",
+      "line": 1,
+      "message": "unexpected byte at position 7: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "[1 2]",
+      "line": 1,
+      "message": "unexpected byte at position 3: 0x32 (\"2\")",
+      "status": "invalid_json",
+      "column": 4
+    },
+    {
+      "input": "{\"a\":\"\\x\"}",
+      "line": 1,
+      "message": "unexpected byte at position 6: 0x5C (\"\\\\\")",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "{\"a\":01}",
+      "line": 1,
+      "message": "unexpected byte at position 6: 0x31 (\"1\")",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "[\"\\ud800\"]",
+      "line": 1,
+      "message": "unexpected byte at position 8: 0x22 (\"\\\"\")",
+      "status": "invalid_json",
+      "column": 9
+    },
+    {
+      "input": "{\"a\":1}garbage",
+      "line": 1,
+      "message": "unexpected byte at position 7: 0x67 (\"g\")",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "{\"a\":1",
+      "line": 1,
+      "message": "unexpected end of input at position 6",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "{\"a\":\"é",
+      "line": 1,
+      "message": "unexpected end of input at position 8",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "{\"a\": -}",
+      "line": 1,
+      "message": "unexpected byte at position 7: 0x7D (\"}\")",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "{\"a\": 1e}",
+      "line": 1,
+      "message": "unexpected byte at position 8: 0x7D (\"}\")",
+      "status": "invalid_json",
+      "column": 9
+    },
+    {
+      "input": "{\"a\": \"tab\there\"}",
+      "line": 1,
+      "message": "unexpected byte at position 10: 0x9 (\"\\t\")",
+      "status": "invalid_json",
+      "column": 11
+    },
+    {
+      "input": "{\"a\":\"😀\" x}",
+      "line": 1,
+      "message": "unexpected byte at position 12: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 10
+    },
+    {
+      "input": "[1,\n2,\n x]",
+      "line": 3,
+      "message": "unexpected byte at position 8: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 2
+    },
+    {
+      "input": "{\"a\": 1.}",
+      "line": 1,
+      "message": "unexpected byte at position 8: 0x7D (\"}\")",
+      "status": "invalid_json",
+      "column": 9
+    },
+    {
+      "input": "{\"a\":nul}",
+      "line": 1,
+      "message": "unexpected byte at position 5: 0x6E (\"n\")",
+      "status": "invalid_json",
+      "column": 6
+    },
+    {
+      "input": "{\"a\": \"\\uDE00\"}",
+      "line": 1,
+      "message": "unexpected sequence at position 7: \"\\\\uDE00\"",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "[1]]",
+      "line": 1,
+      "message": "unexpected byte at position 3: 0x5D (\"]\")",
+      "status": "invalid_json",
+      "column": 4
+    },
+    {
+      "input": "{\"a\":Infinity}",
+      "line": 1,
+      "message": "unexpected byte at position 5: 0x49 (\"I\")",
+      "status": "invalid_json",
+      "column": 6
+    },
+    {
+      "input": "[-]",
+      "line": 1,
+      "message": "unexpected byte at position 2: 0x5D (\"]\")",
+      "status": "invalid_json",
+      "column": 3
+    },
+    {
+      "input": "[1e999]",
+      "line": 1,
+      "message": "unexpected sequence at position 1: \"1e999\"",
+      "status": "invalid_json",
+      "column": 2
+    },
+    {
+      "input": "{\"é😀\":\"x\", y}",
+      "line": 1,
+      "message": "unexpected byte at position 15: 0x79 (\"y\")",
+      "status": "invalid_json",
+      "column": 12
+    },
+    {
+      "input": "{\"a\": \"\\u12G4\"}",
+      "line": 1,
+      "message": "unexpected sequence at position 7: \"\\\\u12G4\"",
+      "status": "invalid_json",
+      "column": 8
+    },
+    {
+      "input": "[1, 2,]",
+      "line": 1,
+      "message": "unexpected byte at position 6: 0x5D (\"]\")",
+      "status": "invalid_json",
+      "column": 7
+    },
+    {
+      "input": "{\"a\" 1}",
+      "line": 1,
+      "message": "unexpected byte at position 5: 0x31 (\"1\")",
+      "status": "invalid_json",
+      "column": 6
+    },
+    {
+      "input": "{1: 2}",
+      "line": 1,
+      "message": "unexpected byte at position 1: 0x31 (\"1\")",
+      "status": "invalid_json",
+      "column": 2
+    },
+    {
+      "input": "[\"a\u0001\"]",
+      "line": 1,
+      "message": "unexpected byte at position 3: 0x1",
+      "status": "invalid_json",
+      "column": 4
+    },
+    {
+      "input": "[1e5x]",
+      "line": 1,
+      "message": "unexpected byte at position 4: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 5
+    },
+    {
+      "input": "[0x10]",
+      "line": 1,
+      "message": "unexpected byte at position 2: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 3
+    },
+    {
+      "input": "{\"a\":\"b\"}\n\n{\"c\":1}",
+      "line": 3,
+      "message": "unexpected byte at position 11: 0x7B (\"{\")",
+      "status": "invalid_json",
+      "column": 1
+    },
+    {
+      "input": "[1,2]   x",
+      "line": 1,
+      "message": "unexpected byte at position 8: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 9
+    },
+    {
+      "input": "[tr]",
+      "line": 1,
+      "message": "unexpected byte at position 1: 0x74 (\"t\")",
+      "status": "invalid_json",
+      "column": 2
+    },
+    {
+      "input": "[t]",
+      "line": 1,
+      "message": "unexpected byte at position 1: 0x74 (\"t\")",
+      "status": "invalid_json",
+      "column": 2
+    },
+    {
+      "input": "[nulll]",
+      "line": 1,
+      "message": "unexpected byte at position 5: 0x6C (\"l\")",
+      "status": "invalid_json",
+      "column": 6
+    },
+    {
+      "input": "[truex]",
+      "line": 1,
+      "message": "unexpected byte at position 5: 0x78 (\"x\")",
+      "status": "invalid_json",
+      "column": 6
+    }
+  ],
+  "paths": [
+    {
+      "input": "",
+      "output": "/"
+    },
+    {
+      "input": "  ",
+      "output": "/"
+    },
+    {
+      "input": "foo",
+      "output": "/foo"
+    },
+    {
+      "input": "/foo",
+      "output": "/foo"
+    },
+    {
+      "input": "https://x.com",
+      "output": "/"
+    },
+    {
+      "input": "HTTPS://x.com/a?b",
+      "output": "/a?b"
+    },
+    {
+      "input": "http://x.com/a#f",
+      "output": "/a"
+    },
+    {
+      "input": "//x.com/a",
+      "output": "//x.com/a"
+    },
+    {
+      "input": "?q",
+      "output": "/?q"
+    },
+    {
+      "input": "https://x.com:99999/a",
+      "output": "/a"
+    },
+    {
+      "input": "https://[::1/a",
+      "output": "/a"
+    },
+    {
+      "input": "http://",
+      "output": "/"
+    },
+    {
+      "input": "https://x.com?",
+      "output": "/?"
+    },
+    {
+      "input": "https://x.com/a?",
+      "output": "/a?"
+    },
+    {
+      "input": "https://x.com/%zz",
+      "output": "/%zz"
+    },
+    {
+      "input": "/a b",
+      "output": "/a b"
+    },
+    {
+      "input": "#f",
+      "output": "/#f"
+    },
+    {
+      "input": "https://x.com/a b?c d",
+      "output": "/a b?c d"
+    },
+    {
+      "input": "https://user:pw@x.com/p",
+      "output": "/p"
+    }
+  ],
+  "renders": [
+    {
+      "output": "# A B \n\n>  x \n\nd\n",
+      "space": " "
+    },
+    {
+      "output": "# A B\n\n> x\n\nd\n",
+      "space": " "
+    },
+    {
+      "output": "# A B\n\n> x\n\nd\n",
+      "space": ""
+    },
+    {
+      "output": "# A᠎B᠎\n\n> ᠎x᠎\n\n᠎d᠎\n",
+      "space": "᠎"
+    },
+    {
+      "output": "# A​B​\n\n> ​x​\n\n​d​\n",
+      "space": "​"
+    },
+    {
+      "output": "# A﻿B﻿\n\n> ﻿x﻿\n\n﻿d﻿\n",
+      "space": "﻿"
+    },
+    {
+      "output": "# A B\n\n> x\n\nd\n",
+      "space": "　"
+    },
+    {
+      "output": "# A B \n\n>  x \n\nd\n",
+      "space": " "
+    },
+    {
+      "output": "# A B \n\n>  x \n\nd\n",
+      "space": " "
+    },
+    {
+      "output": "# A B\n\n> x\n\nd\n",
+      "space": "\u000B"
+    },
+    {
+      "output": "# A B\n\n> x\n\nd\n",
+      "space": "\f"
+    },
+    {
+      "output": "# A\u001CB\u001C\n\n> \u001Cx\u001C\n\n\u001Cd\u001C\n",
+      "space": "\u001C"
+    },
+    {
+      "output": "# A\u0000B\u0000\n\n> \u0000x\u0000\n\n\u0000d\u0000\n",
+      "space": "\u0000"
+    }
+  ],
+  "sections": [
+    {
+      "output": "## Pages\n\n- [Été](https://e.com/%C3%A9t%C3%A9)\n- [A b](https://e.com/a+b)\n- [FIx](https://e.com/%EF%AC%81x)\n- [100%](https://e.com/100%25)\n- [%FF](https://e.com/%FF)\n- [X](https://e.com/x/)\n\n## A%ZZ\n\n- [B](https://e.com/a%ZZ/b)\n\n## X\n\n- [SS page](https://e.com/x/%C3%9F-page.html)\n- [Y](https://e.com/x/y.htm.html)\n- [A/b](https://e.com/x/a%2Fb)\n- [क्ष](https://e.com/x/%E0%A4%95%E0%A5%8D%E0%A4%B7)\n\n## A\n\n- [B(c)](https://e.com/a/b%28c%29)\n\n## A\n\n- [B c](https://e.com/[a]/b_c)\n",
+      "urls": [
+        "https://e.com/a%ZZ/b",
+        "https://e.com/%C3%A9t%C3%A9",
+        "https://e.com/x/%C3%9F-page.html",
+        "https://e.com/a/b(c)",
+        "https://e.com/a b",
+        "https://e.com/%EF%AC%81x",
+        "https://e.com/100%25",
+        "https://e.com/x/y.htm.html",
+        "https://e.com/x/a%2Fb",
+        "https://e.com/[a]/b_c",
+        "https://e.com/x/%E0%A4%95%E0%A5%8D%E0%A4%B7",
+        "https://e.com/%FF",
+        "https://e.com/x/"
+      ]
+    },
+    {
+      "output": "## Pages\n\n- [A](https://e.com/a)\n- [A](https://e.com/a)\n\n## B\n\n- [1](https://e.com/b/1)\n- [2](https://e.com/b/2)\n\n## C\n\n- [1](https://e.com/c/1)\n\n## X\n\n- [Y](https://e.com//x//y)\n",
+      "urls": [
+        "https://e.com/b/1",
+        "https://e.com/a",
+        "https://e.com/b/2",
+        "https://e.com/c/1",
+        "https://e.com/a",
+        "https://e.com/?q=1",
+        "https://e.com//x//y"
+      ]
+    }
+  ]
+}

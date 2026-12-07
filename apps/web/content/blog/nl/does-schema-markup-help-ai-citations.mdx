@@ -1,0 +1,142 @@
+---
+slug: "does-schema-markup-help-ai-citations"
+title: "Word je geciteerd door AI dankzij schema-markup? Wat de data echt laat zien"
+description: "Een Ahrefs-studie uit 2026 volgde 1.885 pagina's met schema-markup. AI-citaties bewogen nauwelijks. We behandelen wat gestructureerde data bewijst."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-06-09"
+readingTime: 9
+order: 2
+---
+
+<ProseText>Bijna elke gids over AI-zoekoptimalisatie zet hetzelfde advies bovenaan: voeg JSON-LD toe, markeer je FAQ's en AI-engines gaan je citeren. Dat klinkt logisch, want gestructureerde data is machineleesbaar en AI-systemen zijn machines. In 2026 testte Ahrefs die aanname op schaal, met een lastige uitkomst voor iedereen die schema verkoopt als manier om geciteerd te worden.</ProseText>
+
+<ProseText>Dit artikel scheidt wat gestructureerde data aantoonbaar doet van waar het alleen mee samenhangt. Het steunt op een gecontroleerde studie van 1.885 pagina's, een retrieval-experiment over vijf AI-systemen en het citatieonderzoek dat vaak wordt aangehaald. Voor het grotere plaatje kun je beginnen met onze gids over <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO versus AEO</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten hoe machineleesbaar je eigen site nu is? <TextLink href="https://isagentready.com">Doe een gratis AI agent readiness-scan</TextLink> om je gestructureerde data, crawlertoegang en contentstructuur te laten scoren op de factoren uit dit artikel.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-experiment">Het experiment: schema bewoog citaties nauwelijks</ProseHeading>
+
+<ProseText>In 2026 voerde Ahrefs een gecontroleerde test uit. Ze volgden <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">1.885 pagina's die JSON-LD-schema toevoegden</TextLink> tussen augustus 2025 en maart 2026, vergeleken ze met ongeveer 4.000 controlepagina's die dat niet deden, en maten de verandering in citaties bij Google AI Overviews, Google AI Mode en ChatGPT. Als schema een knop voor citaties was, hadden de pagina's die het toevoegden moeten uitlopen. Dat gebeurde niet.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Google AI Overviews" value="-4,6%" variant="coral" secondaryText="Citaties na het toevoegen van schema, t.o.v. controles" />
+
+  <StatCard label="Google AI Mode" value="+2,4%" variant="default" secondaryText="Te klein om van ruis te onderscheiden" />
+
+  <StatCard label="ChatGPT" value="+2,2%" variant="default" secondaryText="Te klein om van ruis te onderscheiden" />
+
+</div>
+
+<ProseText>De citaties in AI Overviews daalden zelfs, en de kleine stijgingen bij AI Mode en ChatGPT vielen binnen de marge van willekeurige variatie. Schema toevoegen leverde op geen enkel platform een betekenisvolle stijging op.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Er zit één kanttekening aan de studie. Elke pagina in de studie had al 100+ AI Overview-citaties voordat er schema werd toegevoegd, dus AI-systemen zagen die pagina's al. Een pagina die al wordt opgepikt, komt niet hoger door schema. Voor een pagina die vandaag onzichtbaar is voor AI-systemen, kan schema nog steeds helpen om überhaupt gecrawld, geparseerd en geïndexeerd te worden. Dat is een argument voor discovery, niet voor een citatieboost.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="correlation-vs-causation">Waarom correlatie op causatie leek</ProseHeading>
+
+<ProseText>Als schema geen citaties veroorzaakt, waarom tonen case studies dan geciteerde sites vol gestructureerde data? Waarschijnlijk omdat geciteerde sites vaak goed gebouwd zijn, en goed gebouwde sites vaak schema hebben. De markup komt samen met eigenschappen als autoriteit, diepgang, actualiteit en schone structuur. Drie cijfers worden vaak aangehaald, en alle drie zijn correlaties:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="FAQPage-aanwezigheid" value="6,2% vs 0,8%" variant="teal" secondaryText="Geciteerde vs niet-geciteerde ChatGPT-sites (Insightland), een 8x-kloof" />
+
+  <StatCard label="Schema-selectiepercentage" value="+73%" variant="gold" secondaryText="Correlatie in Google AI Overviews (Wellows)" />
+
+  <StatCard label="Sterke E-E-A-T" value="96%" variant="teal" secondaryText="Aandeel van AI Overview-citaties (Wellows)" />
+
+</div>
+
+<ProseText>Die cijfers laten zien hoe geciteerde pagina's eruitzien. Het zijn geen instructies om citaties te krijgen. De 8x-FAQPage-kloof van <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland</TextLink> toont dat geciteerde sites veel vaker FAQPage-schema hebben, maar niet dat een pagina 8x vaker wordt geciteerd zodra je FAQPage-schema toevoegt. De cijfers van <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows</TextLink> (+73% en 96%) zijn specifiek in Google AI Overviews gemeten, en E-E-A-T is een kwaliteitsbegrip van Google. Geen van beide bewijst dat één markup-signaal een citatie veroorzaakt.</ProseText>
+
+<ProseHeading level="h2" id="what-crawlers-read">Wat AI-crawlers daadwerkelijk lezen</ProseHeading>
+
+<ProseText>De meeste gidsen slaan het mechanisme over. Wanneer een AI-assistent je pagina live ophaalt om een vraag te beantwoorden, leest hij je JSON-LD mogelijk helemaal niet. Een <TextLink href="https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/" target="_blank">searchVIU-experiment uit 2025</TextLink> testte ChatGPT, Claude, Perplexity, Gemini en Google AI Mode. Bij directe retrieval las elk systeem alleen de zichtbare HTML en negeerde het JSON-LD, verborgen Microdata en verborgen RDFa.</ProseText>
+
+<ProseText>Gestructureerde data bereikte het model in die test dus niet via de opgehaalde pagina. De route is indirect: schema voedt de zoekindexen achter rich results in Google en Bing, en die indexen voeden AI-zoekproducten. Die route is echt maar tweedehands, wat past bij het kleine effect van schema op een al geïndexeerde pagina.</ProseText>
+
+<ProseHeading level="h2" id="schema-still-matters">Is schema dan nutteloos? Nee.</ProseHeading>
+
+<ProseText>Gestructureerde data doet nog steeds drie concrete dingen, ook al hoort AI-citaties direct veroorzaken daar niet bij:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="Rich results" description="Schema levert rich results op in Google en Bing, de zoekindexen die AI-zoekproducten voeden. Dat voordeel is indirect, maar reëel." />
+
+  <AlertCard icon="ph-robot-bold" iconColor="gold" title="Parseerbaarheid voor agents" description="Als een agent gestructureerde data wel uitleest, kan hij feiten uit getypeerde entiteiten en vraag-antwoordparen halen zonder ze uit lopende tekst te raden." />
+
+  <AlertCard icon="ph-compass-bold" iconColor="coral" title="Discovery" description="Voor pagina's die AI-systemen nog niet hebben gezien, kan schema helpen om ze überhaupt gecrawld, geparseerd en geïndexeerd te krijgen." />
+
+</div>
+
+<ProseHeading level="h2" id="what-drives-citations">Wat echt samenhangt met AI-citaties</ProseHeading>
+
+<ProseText>Omdat schema een kleine, indirecte factor is, steek je je tijd beter in de signalen die het citatieonderzoek steeds vindt. Ook die zijn grotendeels correlationeel, maar ze beschrijven geciteerde content consistenter dan markup dat doet.</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Autoriteit en merk.</strong> Geciteerde domeinen zijn vooral gevestigde sites waar andere bronnen vaak naar verwijzen. Dit is het sterkste patroon in de studies.</li>
+
+  <li><strong>Volledige content.</strong> Pagina's die de hoofdvraag beantwoorden en vanzelf gerelateerde invalshoeken behandelen, worden vaker geciteerd dan smalle, single-keyword-pagina's.</li>
+
+  <li><strong>Vraaggedreven structuur.</strong> In de analyse van <TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig / Growth Memo</TextLink> van 3 miljoen ChatGPT-antwoorden kwam 78,4% van de citaties die aan een vraag gekoppeld waren uit een kop, en 44,2% van de citaties uit de eerste 30% van de pagina. AI behandelt een H2 vaak als prompt en de tekst eronder als antwoord.</li>
+
+  <li><strong>Actualiteit.</strong> Recent bijgewerkte content hangt samen met substantieel meer citaties, maar dat is een sterke correlatie en geen gegarandeerde vermenigvuldiger.</li>
+
+  <li><strong>Toegang tot de index.</strong> Laat de juiste crawlers toe (zoals OAI-SearchBot), zodat AI-systemen je pagina's überhaupt kunnen ophalen. Dit is een harde voorwaarde.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>Gestructureerde data helpt ook bij dat laatste punt, want het maakt je content expliciet machineleesbaar, zodat een agent ermee aan de slag kan. Dat is de agent-readiness-reden voor schema, en die hangt niet af van een citatieboost.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="where-to-invest">Waar je je tijd het best insteekt</ProseHeading>
+
+<ProseText>Deze volgorde van prioriteiten volgt het bewijs:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Zorg dat de juiste AI-crawlers je site kunnen bereiken. Zonder toegang is er geen citatie.</li>
+
+  <li>Schrijf volledige, goed gestructureerde pagina's met vraaggedreven koppen en het antwoord bovenaan.</li>
+
+  <li>Houd belangrijke pagina's actueel, met duidelijke <InlineCode>dateModified</InlineCode>-signalen.</li>
+
+  <li>Bouw op de lange termijn autoriteit op door de bron te worden waar andere bronnen naar verwijzen.</li>
+
+  <li>Voeg gestructureerde data toe om de juiste redenen (rich results en parseerbaarheid voor agents), niet als citatievermenigvuldiger.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bottom-line">De kern</ProseHeading>
+
+<ProseText>Schema-markup is een basis voor machineleesbaarheid en een verstandige investering voor rich results en parseerbaarheid voor agents. Het is geen schakelaar waarmee AI je gaat citeren, en in de gecontroleerde data veranderde het toevoegen ervan de citaties niet. Houd je gestructureerde data schoon en steek de rest van je werk in wat samenhangt met geciteerd worden: autoriteit, volledigheid, structuur en actualiteit. Onze scanner scoort al deze signalen.</ProseText>
+
+<ProseText>Hoe afzonderlijke AI-systemen hun bronnen kiezen, lees je in onze artikelen over <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">hoe ChatGPT bepaalt welke websites worden geciteerd</TextLink>, <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">hoe Google AI Overviews bronnen selecteert</TextLink>, en <TextLink href="/nl/blog/what-is-ai-agent-readiness">wat AI agent readiness betekent</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank"> Ahrefs: We Tracked 1,885 Pages Adding Schema </TextLink> (gecontroleerde studie van schema's effect op AI-citaties)</li>
+
+  <li><TextLink href="https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/" target="_blank"> searchVIU: Wat AI-assistenten daadwerkelijk parsen </TextLink> (retrieval-test over vijf AI-systemen)</li>
+
+  <li><TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank"> Kevin Indig / Growth Memo: The science of how AI picks its sources </TextLink> (3M antwoorden, 30M citaties, analyse van contentstructuur)</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank"> Insightland: Structured Data and AI Search </TextLink> (correlatie tussen FAQPage-schema en zichtbaarheid)</li>
+
+  <li><TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank"> Wellows: AI Overview Ranking Factors </TextLink> (schema- en E-E-A-T-correlaties in Google AI Overviews)</li>
+
+</ProseList>

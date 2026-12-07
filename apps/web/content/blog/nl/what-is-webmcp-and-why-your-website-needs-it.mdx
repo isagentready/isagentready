@@ -1,0 +1,595 @@
+---
+slug: "what-is-webmcp-and-why-your-website-needs-it"
+title: "Wat is WebMCP en waarom heeft je website het nodig"
+description: "WebMCP is het W3C-voorstel om websitefuncties beschikbaar te maken voor AI-agents. Het draait in ChatGPT en op Shopify. We behandelen API's en setup."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-17"
+updatedAt: "2026-11-26"
+readingTime: 10
+order: 16
+---
+
+<Callout type="note">
+
+  <ProseText>Herschreven op 27 augustus 2026 voor de huidige spec (<InlineCode>document.modelContext</InlineCode>), de gepubliceerde standpunten van de browsermakers en de uitrol bij OpenAI en Shopify. Het vervangt de versie uit februari. Voor het nieuws van augustus zelf, lees <TextLink href="/nl/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026">wat er in augustus 2026 veranderde</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseText>De manier waarop <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">AI-agents met websites omgaan</TextLink> verandert. Tot voor kort moest een agent die op je site een vlucht wilde boeken of een catalogus wilde doorzoeken, de accessibility tree of een screenshot lezen, raden welke knop wat deed, klikken, wachten en herhalen. WebMCP, een W3C-voorstel dat engineers van Google en Microsoft samen redigeren, geeft websites een standaardmanier om hun functionaliteit aan te bieden als gestructureerde tools die een agent direct kan aanroepen, in de eigen browsersessie van de gebruiker.</ProseText>
+
+<ProseText>In februari was dit nog een Chrome-flag en een conceptspec, maar sinds augustus gebruiken echte agents het. De desktop-browser van ChatGPT en Codex roepen WebMCP-tools aan op pagina's die ze registreren, Shopify zette tools aan voor elke Liquid-storefront, en Chrome en Edge draaien origin trials. WebKit spreekt zich formeel uit tegen het voorstel en Mozilla blijft neutraal, dus de uitkomst ligt nog niet vast.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Benieuwd hoe je site ervoor staat? <TextLink href="https://isagentready.com">Scan je website</TextLink> voor een stabiele-kernscore wanneer het bewijs compleet is. WebMCP rapporteren we apart als een experimentele observatie die niet meetelt voor de score.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-webmcp">Wat WebMCP is</ProseHeading>
+
+<ProseText>WebMCP (Web Model Context Protocol) is een browser-API in ontwikkeling bij de W3C Web Machine Learning Community Group als Draft Community Group Report. Een pagina registreert er <strong>tools</strong> mee: benoemde functies met een omschrijving, een JSON Schema voor de input en een <InlineCode>execute</InlineCode>-callback. Een agent in of naast de browser leest die definities en roept de tools aan in plaats van zich door de UI heen te klikken. Het Edge-team van Microsoft kwam in augustus 2025 met het voorstel, en het Chrome-team van Google redigeert mee.</ProseText>
+
+<ProseText>De naam nodigt uit tot een misverstand, dus Patrick Brosset, een van de auteurs, verduidelijkte dat de browser geen MCP-server wordt. WebMCP dekt de laag van de primitieven (de tooldefinities) en laat het protocolwerk aan de browser en de agent. Met andere woorden: jij schrijft JavaScript-functies en omschrijft de invoer, en je implementeert zelf nooit MCP.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="EDITORS" value="Google + Microsoft" variant="default" />
+
+  <StatCard label="STATUS" value="W3C CG-draft" variant="default" />
+
+  <StatCard label="IN CHATGPT DESKTOP SINDS" value="25 aug 2026" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="why-webmcp-matters">Waarom WebMCP ertoe doet</ProseHeading>
+
+<ProseText>In een gewone browser-use-sessie maakt een agent een snapshot van de pagina, vraagt een model welk element hij moet aanklikken, klikt, wacht tot de pagina tot rust komt en herhaalt dat, vaak tientallen keren voor één taak. Elke ronde verbruikt tokens en kan stuklopen op een verschoven knop of een laat ladende modal. Voor je server ziet dat verkeer er precies uit als een scraper.</ProseText>
+
+<ProseText>Met WebMCP kost dezelfde taak één aanroep. Een winkel die een tool <InlineCode>search\_products</InlineCode> registreert, krijgt een gestructureerd verzoek en geeft gestructureerde resultaten terug zonder dat de agent een filterdropdown aanraakt. Jij kiest welke functies bestaan en welke invoer ze accepteren. Alles draait in de browsersessie van de bezoeker zelf, met dezelfde cookies en autorisatiechecks die je knoppen al gebruiken.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-lightning-bold" iconColor="teal" title="ÉÉN GESTRUCTUREERDE AANROEP">
+
+    <p className="text-sm text-base-content/70">Een tool-aanroep vervangt een lus van snapshots, klikken en wachten, en geeft data terug die de agent direct kan gebruiken.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="gold" title="JIJ BEPAALT DE TOOLS">
+
+    <p className="text-sm text-base-content/70">Alleen de functies die jij registreert bestaan voor de agent. Niets anders op de pagina wordt per ongeluk een tool.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-user-circle-bold" iconColor="coral" title="ZELFDE SESSIE, ZELFDE CHECKS">
+
+    <p className="text-sm text-base-content/70">Tools draaien in de tab van de gebruiker, met de login van die gebruiker, dus je bestaande authenticatie en validatie gelden gewoon.</p>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>Toen de Chrome-preview verscheen, schreef Christian Heilmann dat "agents have become first-class citizens of the world wide web." Agents kunnen zo met de eigen infrastructuur van het web werken, en jij als site-eigenaar bepaalt wat er wordt aangeboden.</ProseText>
+
+<ProseHeading level="h2" id="two-apis-declarative-vs-imperative">Twee API's: declaratief en imperatief</ProseHeading>
+
+<ProseText>WebMCP kent twee manieren om tools vast te leggen, en je kunt ze op dezelfde pagina combineren. Je annoteert HTML-formulieren met de declaratieve API, of registreert JavaScript-callbacks met de imperatieve API.</ProseText>
+
+<ProseHeading level="h3" id="declarative-api">De declaratieve API: attributen op formulieren</ProseHeading>
+
+<ProseText>De declaratieve API is de snelste instap, want je hebt er geen JavaScript voor nodig. Zet een paar attributen op een bestaand formulier, en de browser maakt er een tooldefinitie van die agents kunnen ontdekken en invullen.</ProseText>
+
+<CodeBlock language="html" title="Declaratieve API: een HTML-formulier met WebMCP-attributen" code={"<form\n  id=\"search-flights\"\n  toolname=\"searchFlights\"\n  tooldescription=\"Search for available flights by origin, destination, and date\"\n  toolautosubmit=\"true\"\n>\n  <label for=\"origin\">From</label>\n  <input\n    type=\"text\"\n    id=\"origin\"\n    name=\"origin\"\n    required\n    toolparamdescription=\"Departure airport code (e.g. AMS, JFK, LHR)\"\n  />\n\n  <label for=\"destination\">To</label>\n  <input\n    type=\"text\"\n    id=\"destination\"\n    name=\"destination\"\n    required\n    toolparamdescription=\"Arrival airport code (e.g. CDG, SFO, NRT)\"\n  />\n\n  <label for=\"date\">Date</label>\n  <input\n    type=\"date\"\n    id=\"date\"\n    name=\"date\"\n    required\n    toolparamdescription=\"Departure date in YYYY-MM-DD format\"\n  />\n\n  <button type=\"submit\">Search Flights</button>\n</form>"} />
+
+<ProseText>De explainer van de declaratieve API beschrijft deze attributen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>toolname</InlineCode>: de identifier van de tool, bijvoorbeeld <InlineCode>searchFlights</InlineCode>.</li>
+
+  <li><InlineCode>tooldescription</InlineCode>: een omschrijving in gewone taal van wat de tool doet, waarmee de agent beslist wanneer hij hem aanroept.</li>
+
+  <li><InlineCode>toolparamdescription</InlineCode>: een toelichting per invoerveld zodat de agent weet welke waarde hij moet meegeven.</li>
+
+  <li><InlineCode>toolautosubmit</InlineCode>: een optionele vlag waarmee de agent het formulier na het invullen zelf verstuurt.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>De explainer stelt ook twee toevoegingen aan <InlineCode>SubmitEvent</InlineCode> voor: <InlineCode>agentInvoked</InlineCode>, een boolean die je submit-handler vertelt of een agent of een mens het formulier verstuurde, en <InlineCode>respondWith()</InlineCode>, waarmee de handler gestructureerde output teruggeeft in plaats van te navigeren. Beide staan alleen in de explainer en niet in de hoofdtekst van de spec, dus zie ze als het minst vaste deel van de API.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="imperative-api">De imperatieve API: tools registreren vanuit JavaScript</ProseHeading>
+
+<ProseText>Past een taak niet in een formulier, registreer dan een tool vanuit JavaScript op <InlineCode>document.modelContext</InlineCode> met een naam, een omschrijving, een inputschema, optionele annotaties en een <InlineCode>execute</InlineCode>-callback. De getter verhuisde in mei 2026 van <InlineCode>navigator</InlineCode> naar <InlineCode>document</InlineCode>, omdat tools bij een document horen en een window langer kan leven dan één document. Chrome 150 markeert de oude plek als deprecated maar houdt hem als alias, en de browser van OpenAI gebruikt de nieuwe.</ProseText>
+
+<CodeBlock language="javascript" title="Imperatieve API: een tool registreren op document.modelContext" code={"if (typeof document.modelContext?.registerTool === \"function\") {\n  const controller = new AbortController();\n\n  await document.modelContext.registerTool(\n    {\n      name: \"search_products\",\n      description: \"Search the product catalog by keyword, category and maximum price\",\n      inputSchema: {\n        type: \"object\",\n        properties: {\n          query: { type: \"string\", description: \"Search keywords\" },\n          category: {\n            type: \"string\",\n            description: \"Product category filter\",\n            enum: [\"electronics\", \"clothing\", \"home\", \"sports\"],\n          },\n          maxPrice: { type: \"number\", description: \"Maximum price in EUR\" },\n        },\n        required: [\"query\"],\n        additionalProperties: false,\n      },\n      annotations: { readOnlyHint: true },\n      execute: async ({ query, category, maxPrice }) => {\n        const params = new URLSearchParams({ q: query });\n        if (category) params.set(\"category\", category);\n        if (maxPrice) params.set(\"max_price\", String(maxPrice));\n        const res = await fetch(`/api/products?${params}`);\n        return { results: await res.json() };\n      },\n    },\n    { signal: controller.signal }\n  );\n\n  // Later, bijvoorbeeld als de component unmount:\n  // controller.abort(); // meldt de tool af\n}"} />
+
+<ProseText>De feature check is verplicht, want buiten de origin trials, de Chrome-flag, het experiment van Brave en de ChatGPT-browser is <InlineCode>document.modelContext</InlineCode> undefined. Wil je een tool later weer verwijderen, geef dan een <InlineCode>AbortSignal</InlineCode> mee in de options, want een ander verwijdermechanisme kent de spec niet. Registreer je een tweede tool met een bestaande naam, dan faalt de aanroep met <InlineCode>InvalidStateError</InlineCode>, dus houd elke naam uniek.</ProseText>
+
+<ProseText>Dezelfde interface bevat ook <InlineCode>getTools()</InlineCode> om geregistreerde tools op te sommen en <InlineCode>executeTool()</InlineCode> om er een uit te voeren, waarmee een agent, extensie of testopstelling je tools inspecteert en aanroept. Via een lijst <InlineCode>exposedTo</InlineCode> met origins in het options-object bepaal je welke documenten in de frame tree een tool mogen zien.</ProseText>
+
+<ProseText>Vanaf Chrome 160 geeft <InlineCode>getTools()</InlineCode> <InlineCode>Tool</InlineCode>-objecten terug in plaats van gewone dictionaries, en heet het veld <InlineCode>window</InlineCode> voortaan <InlineCode>source</InlineCode>. Elke <InlineCode>Tool</InlineCode> hoort bij één registratie, dus opnieuw registreren onder dezelfde naam levert een nieuw object op. Een testopstelling die de lijst serialiseert moet eerst de velden kopiëren, want <InlineCode>JSON.stringify</InlineCode> op een <InlineCode>Tool</InlineCode> geeft <InlineCode>\{\}</InlineCode>. Code die alleen tools registreert hoeft niet te veranderen, en de <TextLink href="https://github.com/webmachinelearning/webmcp/pull/348">wijziging in de spec</TextLink> heeft de details.</ProseText>
+
+<ProseHeading level="h3" id="which-api-to-choose">Welke API gebruik je?</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">Declaratieve API</Eyebrow>
+
+        <Eyebrow as="th">Imperatieve API</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Implementatie</td>
+
+        <td>HTML-attributen op formulieren</td>
+
+        <td>JavaScript-registratie</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Geschikt voor</td>
+
+        <td>Zoek-, contact-, login- en boekingsformulieren</td>
+
+        <td>Complexe logica, meerstapsworkflows, API-calls</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">JavaScript nodig</td>
+
+        <td>Nee</td>
+
+        <td>Ja</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Dynamisch gedrag</td>
+
+        <td>Beperkt tot formulierverzending</td>
+
+        <td>Volledige async-logica, API-calls, state-updates</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Antwoordformaat</td>
+
+        <td>Formulierverzending, optioneel <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">respondWith()</code></td>
+
+        <td>Wat <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">execute</code> teruggeeft</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Inspanning</td>
+
+        <td>Minuten per formulier</td>
+
+        <td>Uren per tool</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In de praktijk gebruik je ze allebei. Annoteer de formulieren die je al hebt, en gebruik de imperatieve API voor acties zonder formulier.</ProseText>
+
+<ProseHeading level="h2" id="user-interaction-and-consent">Toestemming, bevestiging en wat de browser afdwingt</ProseHeading>
+
+<ProseText>De spec zegt weinig over toestemming van de gebruiker. Hij beperkt de API tot secure contexts (HTTPS), regelt toegang via een permissions-policy <InlineCode>tools</InlineCode> met <InlineCode>'self'</InlineCode> als standaard-allowlist, laat je tools tot specifieke origins beperken met <InlineCode>exposedTo</InlineCode>, en ondersteunt een annotatie <InlineCode>readOnlyHint</InlineCode> voor tools die niets wijzigen. Een ingebouwde bevestigingsdialoog of een API waarmee een tool halverwege een vraag aan de gebruiker stelt bestaat niet.</ProseText>
+
+<ProseText>De agent regelt bevestiging zelf. OpenAI geeft elke tool-aanroep een safety review, past de gewone bevestigingsregels toe op ingrijpende acties zoals aankopen, berichten, verwijderingen of permissiewijzigingen, en toont een "Site tools"-paneel met alle definities en een log van de aanroepen. In de documentatie staat ook dat "website-provided tool definitions and results are untrusted content", en dat is het juiste uitgangspunt. Behandel een agent-aanroep op je server als elk ander verzoek uit een browser die je niet beheert, met dezelfde validatie en autorisatie als een form post.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Zet <InlineCode>readOnlyHint</InlineCode> alleen aan waar het klopt. Het is het enige signaal waarmee een agent beslist of hij een tool zonder te vragen kan aanroepen, dus een verkeerde hint op een tool die state verandert is een fout die je zelf hebt ingebouwd.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="discovery-page-and-site-level">Discovery: wat er is en wat er niet is</ProseHeading>
+
+<ProseText>Zodra een agent je pagina opent in een browser met WebMCP-ondersteuning, vindt hij elke geregistreerde tool via <InlineCode>getTools()</InlineCode>. Die opzoekactie per pagina is het enige discovery-mechanisme in de spec.</ProseText>
+
+<ProseText>Discovery op siteniveau, waarmee een agent vooraf ziet wat je site kan zonder een pagina te openen, is nog een open discussie in de community group zonder voorstel in de spec. Geen enkele browser of agent documenteert dat hij een manifest leest, en zowel Shopify als OpenAI publiceert er geen. Onze scanner gaf tot 27 augustus punten voor <InlineCode>/.well-known/webmcp.json</InlineCode>, maar die check hebben we geschrapt omdat er geen formaat is om aan te voldoen en niemand het bestand leest, ook ChatGPT niet. Zoals ik in het <TextLink href="/nl/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026#what-the-tools-look-like-from-the-outside">augustus-artikel</TextLink> schreef, blijven je tools buiten een geschikte browser onzichtbaar.</ProseText>
+
+<ProseHeading level="h2" id="current-status-and-browser-support">Waar WebMCP vandaag draait</ProseHeading>
+
+<ProseText>WebMCP is een Draft Community Group Report en staat niet op het W3C-standaardentraject. Dit is de stand van zaken op 27 augustus 2026:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Waar</Eyebrow>
+
+        <Eyebrow as="th">Status</Eyebrow>
+
+        <Eyebrow as="th">Toelichting</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Chrome</td>
+
+        <td>Origin trial vanaf Chrome 149</td>
+
+        <td>Lokaal testen via <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">chrome://flags/\#enable-webmcp-testing</code>; Gemini in Chrome is op I/O aangekondigd als agent die tools gaat gebruiken, nog zonder datum</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Edge</td>
+
+        <td>Origin trial, Edge 150</td>
+
+        <td>Microsoft redigeert de spec mee</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Brave</td>
+
+        <td>Experimenteel</td>
+
+        <td>Ondersteuning in Leo AI chat</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ChatGPT desktop-app</td>
+
+        <td>Live sinds 25 augustus 2026</td>
+
+        <td>Ingebouwde browser, voor ChatGPT Work en Codex, GPT-5.6 Sol en Terra</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Firefox</td>
+
+        <td>Standpunt: neutraal</td>
+
+        <td>Mozilla's interesse ligt bij de declaratieve variant; geen implementatie</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Safari</td>
+
+        <td>Standpunt: tegen</td>
+
+        <td>WebKit noemt privacy, security, API-ontwerp en het gekozen venue; geen implementatie</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Twee platforms deden meer voor de adoptie dan welke browser ook. Op 5 augustus zette Shopify WebMCP aan voor elke Liquid-storefront, met tien tools van <InlineCode>search\_catalog</InlineCode> tot <InlineCode>proceed\_to\_checkout</InlineCode> zonder dat merchants iets hoefden te installeren. Op 6 augustus opende Cloudflare een developer preview die aan de edge een bridge-script injecteert en tools op <InlineCode>document.modelContext</InlineCode> registreert achter één schakelaar. Googles eigen lijst van bedrijven die met WebMCP testen, van I/O 2026, noemt Expedia, Booking.com, Shopify, Credit Karma, TurboTax, Redfin, Etsy, Instacart en Target.</ProseText>
+
+<ProseHeading level="h2" id="what-is-still-open">Wat nog open staat</ProseHeading>
+
+<ProseText>In februari tekende ik een tijdlijn die via de browsers liep, en daar zat ik naast. Platforms en agent-leveranciers bepalen de adoptie, en de browsers volgen. Vier punten staan nog open:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Standaardentraject.</strong> De spec is nog een Community Group-rapport, en het verzet van WebKit maakt de stap naar het W3C-standaardentraject lastiger.</li>
+
+  <li><strong>Safari.</strong> Zolang WebKit tegen is hebben Safari-gebruikers geen WebMCP-route, dus agent-leveranciers houden hun DOM-gestuurde fallback waarschijnlijk nog lang.</li>
+
+  <li><strong>API-verschuivingen.</strong> De getter verhuisde al één keer, <InlineCode>getTools()</InlineCode> en <InlineCode>executeTool()</InlineCode> kwamen er in juli en augustus bij, en Chrome 160 verandert wat <InlineCode>getTools()</InlineCode> teruggeeft. Chrome plant meer brekende wijzigingen vóór een stabiele subset begin 2027. Doe overal een feature check en houd de fallback-shim erin.</li>
+
+  <li><strong>Discovery.</strong> Zolang er geen formaat op siteniveau is leren agents je tools pas kennen als ze een pagina bezoeken, dus zichtbaarheid in zoekmachines bepaalt nog steeds wie bezocht wordt.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="how-to-implement-webmcp">Zo implementeer je WebMCP vandaag</ProseHeading>
+
+<ProseText>Je hoeft niet te wachten op brede browsersupport. De declaratieve API vraagt een paar HTML-attributen, de imperatieve API vraagt een kleine module, en browsers zonder WebMCP negeren allebei.</ProseText>
+
+<ProseHeading level="h3" id="step-1-annotate-forms">Stap 1: annoteer je bestaande formulieren</ProseHeading>
+
+<ProseText>Begin bij je belangrijkste formulieren (zoeken, contact, boeken of inloggen) en zet de attributen erop. Per formulier ben je een paar minuten kwijt:</ProseText>
+
+<CodeBlock language="html" title="Zoekformulier met WebMCP-attributen" code={"<form\n  action=\"/search\"\n  method=\"get\"\n  toolname=\"searchProducts\"\n  tooldescription=\"Search products by keyword. Returns matching products with prices and availability.\"\n>\n  <label for=\"q\">Search</label>\n  <input\n    type=\"search\"\n    id=\"q\"\n    name=\"q\"\n    required\n    toolparamdescription=\"Search keywords, for example: wireless headphones\"\n  />\n  <button type=\"submit\">Search</button>\n</form>"} />
+
+<ProseHeading level="h3" id="step-2-register-imperative-tools">Stap 2: registreer imperatieve tools</ProseHeading>
+
+<ProseText>Voor functionaliteit zonder formulier, zoals voorraad checken, producten vergelijken of verzendkosten berekenen, registreer je tools vanuit een module:</ProseText>
+
+<CodeBlock language="javascript" title="Een read-only voorraadtool registreren" code={"const mc = document.modelContext ?? navigator.modelContext; // shim zolang Chrome 150 de alias houdt\n\nif (typeof mc?.registerTool === \"function\") {\n  await mc.registerTool({\n    name: \"check_availability\",\n    description: \"Check whether a product is in stock at a store near a postal code\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        productId: { type: \"string\", description: \"Product SKU or ID\" },\n        postalCode: { type: \"string\", description: \"Postal code for the store lookup\" },\n      },\n      required: [\"productId\"],\n      additionalProperties: false,\n    },\n    annotations: { readOnlyHint: true },\n    execute: async ({ productId, postalCode }) => {\n      const res = await fetch(`/api/availability/${encodeURIComponent(productId)}?postal=${encodeURIComponent(postalCode ?? \"\")}`);\n      if (!res.ok) {\n        return { error: \"Unknown product ID. Use the SKU shown on the product page.\" };\n      }\n      return await res.json();\n    },\n  });\n}"} />
+
+<ProseHeading level="h3" id="step-3-handle-agent-submissions">Stap 3: behandel formulieren die een agent verstuurt anders</ProseHeading>
+
+<ProseText>Als een agent een formulier verstuurt, wil je waarschijnlijk gestructureerde data teruggeven in plaats van een redirect, en de interactie apart loggen. Daar zijn <InlineCode>SubmitEvent.agentInvoked</InlineCode> en <InlineCode>respondWith()</InlineCode> uit de declaratieve explainer voor:</ProseText>
+
+<CodeBlock language="javascript" title="Reageren op een door een agent verstuurd formulier" code={"document.getElementById(\"search-form\").addEventListener(\"submit\", (event) => {\n  if (!event.agentInvoked) {\n    return; // mensen krijgen de normale navigatie\n  }\n\n  event.preventDefault();\n  const formData = new FormData(event.target);\n  const results = performSearch(formData.get(\"q\"));\n\n  event.respondWith({ results, total: results.length });\n});"} />
+
+<ProseHeading level="h3" id="step-4-test-and-validate">Stap 4: test in een echte agent</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Open de pagina in de ChatGPT desktop-app (ChatGPT Work of Codex) en bekijk "Site tools" in de adresbalk om alle geregistreerde tooldefinities te controleren.</li>
+
+  <li>Zet in Chrome <InlineCode>chrome://flags/\#enable-webmcp-testing</InlineCode> aan en installeer de extensie Model Context Tool Inspector om tools op te sommen en handmatig aan te roepen.</li>
+
+  <li>Meld je voor productieverkeer aan voor de origin trial van Chrome (vanaf 149) of Edge (150).</li>
+
+  <li>Roep elke tool aan met verkeerde en ontbrekende input en controleer of de foutmeldingen een agent helpen herstellen.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="what-you-get">Wat WebMCP implementeren je oplevert</ProseHeading>
+
+<ProseText>Agents met WebMCP-ondersteuning kunnen een taak op je site afmaken in plaats van halverwege af te haken. Op dit moment gaat dat om de desktop-browser van ChatGPT, het experiment van Brave en elke agent die de trials van Chrome en Edge gebruikt. Gepubliceerde conversiecijfers heb ik nog niet gezien, en cijfers die zo vroeg opduiken zou ik wantrouwen.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="TAKEN DIE AFGEROND WORDEN">
+
+    <p className="text-sm text-base-content/70">Zoeken, voorraad en winkelwagenacties worden elk één aanroep, zonder dat er onderweg iets mis te klikken valt.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-eye-bold" iconColor="gold" title="AGENTS LEZEN JOUW WOORDEN">
+
+    <p className="text-sm text-base-content/70">De tool-omschrijvingen die je schrijft zijn wat de agent over je site gelooft. Op Shopify schreef Shopify ze; overal elders doe jij dat.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="coral" title="MINDER GISSEN OP JE PAGINA">
+
+    <p className="text-sm text-base-content/70">Agents die tools gebruiken stoppen met formulieren bruteforcen, en dat is beter voor je logs en je rate limits.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-trophy-bold" iconColor="teal" title="EEN AANROEPBARE SITE">
+
+    <p className="text-sm text-base-content/70">Sites zonder tools worden nog steeds via de UI bediend. Een aanroepbare site geeft de agent een vastgelegde actie waar hij anders zou raden.</p>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>Responsive design werd de standaard in het mobiele tijdperk, en het is nog te vroeg om te zeggen of aanroepbare sites hetzelfde pad volgen. De winkels die deze maand zonder iets te doen WebMCP van Shopify kregen, zijn de eerste test van dat idee.</ProseText>
+
+<ProseHeading level="h2" id="who-should-implement-webmcp">Wie moet WebMCP implementeren?</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>E-commerce:</strong> catalogus doorzoeken, productdetails, winkelwagen en checkout. Op een standaard Shopify Liquid-thema heb je deze al; kijk wat Shopify namens jou heeft aangezet.</li>
+
+  <li><strong>Reizen en horeca:</strong> zoeken naar vluchten, hotels en huurauto's. Meerstapsboekingen werken, maar elke stap is een tool-aanroep op de pagina waar de agent is, want een paginaoverstijgende flow-definitie zit niet in de spec.</li>
+
+  <li><strong>SaaS-platforms:</strong> accountbeheer, configuratie, supporttickets. Laat agents beheertaken doen via goed gedefinieerde tools, met je bestaande permissies.</li>
+
+  <li><strong>Financiële dienstverlening:</strong> rekeningoverzichten, transactiehistorie, rekentools. Markeer read-only tools eerlijk en laat alles wat geld verplaatst aan de bevestigingsflow van de agent.</li>
+
+  <li><strong>Zorg:</strong> afspraken plannen, zorgverleners zoeken, herhaalrecepten. Gestructureerde tools met duidelijke inputschema's verminderen fouten in workflows waar een verkeerde klik gevolgen heeft.</li>
+
+  <li><strong>Vastgoed:</strong> woningen zoeken, hypotheekberekeningen, bezichtigingen inplannen.</li>
+
+  <li><strong>Uitgevers:</strong> ook read-only sites hebben baat bij de declaratieve API op hun zoekformulier.</li>
+
+</ProseList>
+
+<ProseText>Begin met je drukst gebruikte formulier. Een zoekformulier met WebMCP-attributen kost vijf minuten en maakt je belangrijkste functionaliteit aanroepbaar.</ProseText>
+
+<ProseHeading level="h2" id="webmcp-vs-other-protocols">WebMCP versus andere agent-protocollen</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Protocol</Eyebrow>
+
+        <Eyebrow as="th">Bereik</Eyebrow>
+
+        <Eyebrow as="th">Waar het draait</Eyebrow>
+
+        <Eyebrow as="th">Geschikt voor</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">WebMCP</td>
+
+        <td>Client-side tools aanbieden</td>
+
+        <td>In de browser (JavaScript)</td>
+
+        <td>Interactieve websites, formulieren, SPA's</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">MCP</td>
+
+        <td>Server-side toolprotocol</td>
+
+        <td>Backend-servers</td>
+
+        <td>API's, databases, backend-services</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">A2A</td>
+
+        <td>Communicatie tussen agents</td>
+
+        <td>Tussen agents</td>
+
+        <td>Multi-agent-orkestratie</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">OpenAPI</td>
+
+        <td>API-documentatie</td>
+
+        <td>Backend-servers</td>
+
+        <td>REST-API's, developer-integraties</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><TextLink href="/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities"> agents.json </TextLink></td>
+
+        <td>Discovery van agent-endpoints</td>
+
+        <td>Statisch bestand</td>
+
+        <td>Beschikbare agent-endpoints opsommen</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Deze protocollen dekken elk een ander deel van de stack. WebMCP stelt acties in de browser beschikbaar, <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> koppelt backend-tools, <TextLink href="/nl/blog/what-is-google-a2a-protocol-agent-to-agent-communication">A2A</TextLink> coördineert werk tussen agents, en OpenAPI documenteert je REST-API's.</ProseText>
+
+<ProseHeading level="h2" id="best-practices">Best practices</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>Doe altijd een feature check.</strong> <InlineCode>document.modelContext</InlineCode> is in de meeste browsers nog undefined, en een aanroep zonder check geeft een fout.</li>
+
+  <li><strong>Kies unieke namen met een werkwoord.</strong> Gebruik namen zoals <InlineCode>search\_flights</InlineCode>, <InlineCode>book\_hotel</InlineCode> of <InlineCode>submit\_ticket</InlineCode>, want een dubbele naam laat de registratie mislukken.</li>
+
+  <li><strong>Schrijf omschrijvingen voor iemand die je site nog nooit heeft gezien.</strong> Die tekst is alles wat de agent leest om te bepalen of hij de tool aanroept.</li>
+
+  <li><strong>Houd de lijst kort.</strong> Elke geregistreerde tool kost context bij elk bezoek, dus bied alleen de taken aan waar bezoekers echt voor komen.</li>
+
+  <li><strong>Accepteer ruwe invoer</strong> en normaliseer die zelf, inclusief datums in gewone taal, losse formaten en veelgemaakte typefouten.</li>
+
+  <li><strong>Geef foutmeldingen terug waar een agent op kan reageren.</strong> Stuur bijvoorbeeld "Invalid airport code. Expected a 3-letter IATA code like AMS or JFK" in plaats van een kale 400.</li>
+
+  <li><strong>Zet <InlineCode>readOnlyHint</InlineCode> eerlijk aan</strong>, en gebruik die vlag nooit om een bevestiging over te slaan die de gebruiker verwacht.</li>
+
+  <li><strong>Hergebruik je bestaande endpoints en checks.</strong> Een tool is een extra toegangspunt tot logica die je al draait, en heeft dus dezelfde autorisatiechecks nodig.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="getting-started">Aan de slag</ProseHeading>
+
+<ProseText>Je hoeft niet alles tegelijk te bouwen. Werk deze stappen af op volgorde van rendement:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Zet WebMCP-attributen op je zoekformulier voor het grootste effect met de minste moeite.</li>
+
+  <li>Annoteer je contact- en loginformulieren.</li>
+
+  <li>Registreer imperatieve, read-only tools voor de opzoekacties waar bezoekers het vaakst om vragen, zoals voorraad, prijzen en orderstatus.</li>
+
+  <li>Open je site in de ChatGPT desktop-app en controleer wat "Site tools" aan een agent laat zien.</li>
+
+  <li>Voeg tools die state wijzigen pas als laatste toe, en controleer dat elke tool dezelfde checks doorloopt als de knop die hij vervangt.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText><TextLink href="https://isagentready.com">Draai een scan op IsAgentReady</TextLink> om je huidige Agent Protocols-score te bekijken. De scanner controleert declaratieve annotaties, registraties op <InlineCode>document.modelContext</InlineCode> (ook feature-detected adapters zoals die van Shopify), formulierkwaliteit en dekking van interactieve elementen, en wijst je op wat je het eerst kunt verbeteren.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://webmachinelearning.github.io/webmcp/"> WebMCP-specificatie </TextLink> (W3C Web Machine Learning Community Group-draft, augustus 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/declarative-api-explainer.md"> WebMCP declarative API explainer </TextLink></li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md"> WebMCP implementation status </TextLink> (bijgewerkt 26 augustus 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/pull/184"> Move the modelContext getter to Document </TextLink> (gemerged 27 mei 2026)</li>
+
+  <li><TextLink href="https://github.com/WebKit/standards-positions/issues/670"> WebKit-standpunt over WebMCP: oppose </TextLink> (juni 2026)</li>
+
+  <li><TextLink href="https://github.com/mozilla/standards-positions/issues/1412"> Mozilla-standpunt over WebMCP: neutral </TextLink> (2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/blog/ai-webmcp-origin-trial"> Join the WebMCP origin trial </TextLink> (Chrome for Developers, juni 2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/docs/ai/webmcp"> WebMCP developer guide </TextLink> (Chrome for Developers)</li>
+
+  <li><TextLink href="https://developer.chrome.com/blog/chrome-at-io26"> 15 updates from Google I/O 2026 </TextLink> (Chrome for Developers, lijst van bedrijven die met WebMCP experimenteren)</li>
+
+  <li><TextLink href="https://patrickbrosset.com/articles/2026-02-23-webmcp-updates-clarifications-and-next-steps/"> WebMCP updates, clarifications, and next steps </TextLink> (Patrick Brosset, Microsoft, februari 2026)</li>
+
+  <li><TextLink href="https://christianheilmann.com/2026/02/16/webmcp-a-much-needed-way-to-make-agents-play-with-rather-than-against-the-web/"> WebMCP: a much needed way to make agents play with rather than against the web </TextLink> (Christian Heilmann, februari 2026)</li>
+
+  <li><TextLink href="https://learn.chatgpt.com/docs/webmcp"> Site tools, ChatGPT-documentatie </TextLink> (OpenAI, augustus 2026)</li>
+
+  <li><TextLink href="https://shopify.dev/changelog/webmcp-liquid-hydrogen"> WebMCP support for Liquid and Hydrogen storefronts </TextLink> (Shopify developer changelog, 5 augustus 2026)</li>
+
+  <li><TextLink href="https://blog.cloudflare.com/webmcp/"> Give any website a WebMCP interface </TextLink> (Cloudflare, 6 augustus 2026)</li>
+
+</ProseList>

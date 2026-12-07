@@ -1,0 +1,61 @@
+{
+  "id": "ia.api-errors",
+  "legacy_id": "4.22",
+  "ar_practice_ids": [
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "partial",
+  "name": "API error responses",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-02",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Agents call APIs programmatically and cannot recover from an HTML error page. A JSON problem-details body with a machine-readable code and a human-readable message lets them branch on failures instead of guessing.",
+  "references": [
+    {
+      "title": "RFC 9457: Problem Details for HTTP APIs",
+      "url": "https://www.rfc-editor.org/rfc/rfc9457",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Return RFC 9457 problem details as JSON for API errors.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Return application/problem+json for each 4xx and 5xx response of the API.",
+        "code_example": "{\"type\": \"https://example.com/problems/not-found\", \"title\": \"Not found\", \"status\": 404, \"detail\": \"No such resource\"}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.api-errors"
+    }
+  },
+  "verify": {
+    "command": "curl -s https://{domain}/api/isagentready-missing-check | jq -e '.status or .error'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "API-foutresponses",
+      "why": "Agents roepen API's programmatisch aan en kunnen niet herstellen van een HTML-foutpagina. Een JSON problem-details-body met een code en een bericht laat ze op fouten reageren.",
+      "fix_summary": "Geef RFC 9457 problem details als JSON terug bij API-fouten.",
+      "steps": [
+        "Geef application/problem+json terug voor elke 4xx- en 5xx-response van de API."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

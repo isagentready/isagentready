@@ -1,0 +1,96 @@
+/**
+ * The scan target of a submitted URL. Port of `Scanning.validate_scan_url_format/1`
+ * and of the URL rules of `Website.changeset/2`.
+ *
+ * A website is an origin: the scheme and the host, without `www.`, port,
+ * path, query or user info. The DNS part of `validate_scan_url/1` runs in
+ * the scan runner, which refuses a private address before the scan.
+ */
+import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
+import { parseAddress } from "@isagentready/outbound-transport/ip-address";
+import { parseUri } from "@isagentready/scanner/uri";
+import * as Arr from "effect/Array";
+import * as Result from "effect/Result";
+import * as Str from "effect/String";
+import { normalizeDomain } from "@isagentready/report/routes";
+
+type ScanTarget =
+  | { readonly ok: true; readonly url: string; readonly domain: string }
+  | { readonly ok: false; readonly message: string };
+
+const MAX_URL_BYTES = 2048;
+
+const encoder = new TextEncoder();
+
+const refuse = (message: string): ScanTarget => ({ ok: false, message });
+
+const explicitNonHttpScheme = (url: string): boolean =>
+  /^[a-z][a-z0-9+\-.]*:\/\//i.test(url) && !/^https?:\/\//i.test(url);
+
+const ensureScheme = (url: string): string => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
+
+const numericHost = (host: string): boolean => /^[\d.:]+$/.test(host);
+
+/** `validate_url/1` gives `:private_ip` for an IP literal outside the public ranges. */
+const privateLiteral = (host: string): boolean => {
+  const bare = Str.startsWith(host, "[") ? Str.slice(host, 1, -1) : host;
+  const address = parseAddress(bare);
+  return address !== undefined && !globallyRoutable(address);
+};
+
+const stripWww = (host: string): string =>
+  Str.startsWith(host, "www.") ? Str.slice(4)(host) : host;
+
+/** `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`. */
+const validDomain = (domain: string): boolean => {
+  if (!/^[^\s/]+\.[^\s/]+$/.test(domain)) {
+    return false;
+  }
+  const labels = Str.split(domain, ".");
+  // A trailing dot gives an empty last label, which Elixir drops.
+  const named = Arr.lastNonEmpty(labels) === "" ? Arr.dropRight(labels, 1) : labels;
+  return Arr.isReadonlyArrayNonEmpty(named) && Arr.every(named, (label) => label !== "");
+};
+
+/** Checks a submitted URL and returns the website origin and domain. */
+export const scanTarget = (input: string): ScanTarget => {
+  const url = Str.trim(input);
+  if (url === "") {
+    return refuse("Please enter a URL");
+  }
+  if (encoder.encode(url).length > MAX_URL_BYTES) {
+    return refuse("URL is too long (max 2048 characters)");
+  }
+  if (explicitNonHttpScheme(url)) {
+    return refuse("URL must use http:// or https://");
+  }
+  const uri = parseUri(ensureScheme(url));
+  const host = uri.host;
+  if (host === undefined || host === "") {
+    return refuse("Please enter a valid domain");
+  }
+  if (host === "localhost" || (numericHost(host) && privateLiteral(host))) {
+    return refuse("Cannot scan local or private addresses");
+  }
+  // `validate_url/1` of the fetcher: `:url_has_credentials` and `:invalid_port`.
+  if (uri.userinfo !== undefined) {
+    return refuse("URL must not contain credentials");
+  }
+  if (uri.port !== undefined && (uri.port < 1 || uri.port > 65_535)) {
+    return refuse("Please enter a valid domain");
+  }
+  const domain = stripWww(Str.toLowerCase(host));
+  const origin = `${Str.toLowerCase(uri.scheme ?? "https")}://${domain}/`;
+  if (!validDomain(domain) || encoder.encode(origin).length > MAX_URL_BYTES) {
+    return refuse("Please enter a valid domain");
+  }
+  return { ok: true, url: origin, domain };
+};
+
+/**
+ * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
+ * of `packages/report` (an optional scheme, the host in lower case, without
+ * leading `www.` labels).
+ */
+export const publicDomain = (input: string): string | undefined =>
+  Result.getOrUndefined(normalizeDomain(input));

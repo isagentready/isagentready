@@ -1,0 +1,71 @@
+{
+  "id": "ia.https",
+  "legacy_id": "5.1",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "HTTPS",
+  "category": "security",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "Let's Encrypt",
+    "url": "https://letsencrypt.org/"
+  },
+  "why": "HTTPS is the baseline for secure communication. AI agents and crawlers refuse to interact with insecure sites, and browsers mark HTTP sites as unsafe.",
+  "references": [
+    {
+      "title": "Let's Encrypt",
+      "url": "https://letsencrypt.org/",
+      "kind": "guide"
+    },
+    {
+      "title": "Why HTTPS Matters",
+      "url": "https://web.dev/articles/why-https-matters",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Serve the site over HTTPS with a valid certificate and redirect HTTP to HTTPS.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Install a valid TLS certificate, for example from Let's Encrypt.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Redirect all HTTP requests to HTTPS with a 301.",
+        "code_example": "server {\n  listen 80;\n  return 301 https://$host$request_uri;\n}",
+        "language": "nginx"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.https"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "A response without a TLS error"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "HTTPS",
+      "why": "HTTPS is de basis voor veilige communicatie. AI-agents en crawlers mijden onveilige sites, en browsers markeren HTTP-sites als onveilig.",
+      "fix_summary": "Lever de site via HTTPS met een geldig certificaat en stuur HTTP door naar HTTPS.",
+      "steps": [
+        "Installeer een geldig TLS-certificaat, bijvoorbeeld van Let's Encrypt.",
+        "Stuur alle HTTP-requests met een 301 door naar HTTPS."
+      ],
+      "verify_expect": "Een antwoord zonder TLS-fout"
+    }
+  }
+}

@@ -1,0 +1,565 @@
+/**
+ * The scan page endpoints of the web app, in memory: the page data of each
+ * scan state, the polling state, the URL check, the exports, the report
+ * request and the limits.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import { Scanning } from "@isagentready/db/Scanning";
+import type { StoredScan } from "@isagentready/report/stored-scan";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
+import * as Rec from "effect/Record";
+import * as Ref from "effect/Ref";
+import * as Str from "effect/String";
+
+import {
+  currentScan,
+  hostileScan,
+  hostileText,
+  olderScan,
+} from "../../../packages/scan-page/test/fixtures.ts";
+import { completedWorkflowScan, completeResult } from "./support/results.ts";
+import { RequestQuota } from "../src/http/frame/rateLimit.ts";
+import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
+import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
+import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
+
+const BASE = "https://api.example";
+
+const services = (recorder: Recorder, open: Ref.Ref<boolean>, failMail: boolean) =>
+  Layer.mergeAll(
+    testServices(recorder, { failMail }),
+    memoryRequestQuota(new Map()),
+    burstLimit(open),
+    faviconDoubles(),
+  );
+
+const run = <A, E>(
+  body: (recorder: Recorder) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof services>>>,
+  options: { readonly failMail?: boolean } = {},
+) =>
+  Effect.gen(function* () {
+    const recorder = yield* makeRecorder;
+    const open = yield* Ref.make(true);
+    return yield* body(recorder).pipe(
+      Effect.provide(services(recorder, open, options.failMail === true)),
+    );
+  });
+
+const get = (path: string, ip = "198.51.100.7") =>
+  serve(new Request(`${BASE}${path}`, { headers: { "cf-connecting-ip": ip } }));
+
+const post = (path: string, body: Readonly<Record<string, string>>, ip = "198.51.100.7") =>
+  serve(
+    new Request(`${BASE}${path}`, {
+      method: "POST",
+      headers: { "cf-connecting-ip": ip, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(body),
+    }),
+  );
+
+const json = (response: Response) => Effect.promise((): Promise<unknown> => response.json());
+
+/** The R2 document of a stored scan. */
+const documentOf = (stored: StoredScan) => ({
+  scan: {
+    id: stored.id,
+    status: stored.status,
+    overall_score: stored.overall_score,
+    letter_grade: stored.letter_grade,
+    methodology_version: stored.methodology_version,
+    completed_at: stored.completed_at,
+    score_components: stored.score_components,
+    surface_classification: stored.surface_classification,
+    profile_results: stored.profile_results,
+    training_exposure: stored.training_exposure,
+    waf_info: stored.waf_info,
+  },
+  categories: stored.categories,
+});
+
+/** A scan of the domain in a state. A completed scan stores the document of `stored`. */
+const seedScan = (
+  domain: string,
+  state: "pending" | "running" | "completed" | "failed",
+  stored: StoredScan = currentScan(),
+  kind: "new" | "fresh" = "new",
+) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const store = yield* ScanDocumentStore;
+    const website = yield* scanning.findOrCreateWebsite({ url: `https://${domain}/`, domain });
+    const [scan] = yield* scanning.createScans([{ kind, websiteId: website.id }], {
+      methodologyVersion: stored.methodology_version ?? "2026-10-30",
+    });
+    const id = scan?.id ?? "";
+    if (state === "pending") {
+      return id;
+    }
+    yield* scanning.markRunning(id);
+    if (state === "failed") {
+      yield* scanning.failScan(id, "Domain not found. Check if the URL is correct.");
+      return id;
+    }
+    if (state === "completed") {
+      const written = yield* store.put(id, documentOf({ ...stored, id }));
+      yield* scanning.completeScan({
+        scanId: id,
+        overallScore: stored.overall_score,
+        letterGrade: "B",
+        stableCoreScore: null,
+        categories: [],
+        ranking: {
+          overallScore: stored.overall_score,
+          letterGrade: "B",
+          profileResults: null,
+          v1ProfileResults: null,
+          projectionVersion: 2,
+        },
+        documentSha256: written.sha256,
+      });
+    }
+    return id;
+  });
+
+const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+
+describe("GET /internal/web/scan-page", () => {
+  /**
+   * The page view without the fields that only the page has: the journey,
+   * the profile filter, the score shares, the reason messages, the kind
+   * of the code of each fix step and the bot protection.
+   */
+  const pageOnly: ReadonlySet<string> = new Set([
+    "journey",
+    "profile_checkpoints",
+    "share",
+    "points_lost",
+    "reason",
+    "code_kind",
+    "bot_protection",
+  ]);
+  const publicPart = (view: unknown, parent = ""): Readonly<Record<string, unknown>> => {
+    const strip = (value: unknown, key: string): unknown => {
+      if (Arr.isArray(value)) {
+        return Arr.map(value, (item) => strip(item, key));
+      }
+      return Predicate.isObject(value) ? publicPart(value, key) : value;
+    };
+    // `share` of a checkpoint and `reason` of the outcome or a blocker are public fields.
+    const keep = (key: string): boolean =>
+      !pageOnly.has(key) ||
+      (key === "share" && parent === "checkpoints") ||
+      (key === "reason" && (parent === "outcome" || parent === "blocker"));
+    return Predicate.isObject(view)
+      ? Rec.fromEntries(
+          Arr.flatMap(Rec.toEntries(view), ([key, value]) =>
+            keep(key) ? [[key, strip(value, key)] as const] : [],
+          ),
+        )
+      : {};
+  };
+
+  it.live("serves the same localized report as the public API for the selected scan", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const domain = "site.example.com";
+        const id = yield* completedWorkflowScan(domain, completeResult(["1.2"]));
+        const latest = `/internal/web/scan-page?domain=${domain}`;
+        const publicReport = (locale: string) =>
+          Effect.flatMap(get(`/api/v2/scans/${domain}/report?locale=${locale}`), json);
+        const first = yield* publicReport("nl");
+        expect(field(first, "contract_version")).toBe("4.0");
+        for (const locale of ["en", "nl"]) {
+          const expected = yield* publicReport(locale);
+          const page = yield* json(yield* get(`${latest}&locale=${locale}`));
+          const view = field(page, "result");
+          expect(view).toMatchObject({
+            contract_version: "4.0",
+            id,
+            outcome: { status: "scored" },
+          });
+          expect(expected).toMatchObject(publicPart(view));
+        }
+        const newer = yield* seedScan(domain, "completed", olderScan(), "fresh");
+        expect(newer).not.toBe(id);
+        expect(yield* json(yield* get(latest))).toMatchObject({ scan: { id: newer } });
+        const pinned = yield* json(yield* get(`${latest}&locale=nl&scan_id=${id}`));
+        const snapshot = field(pinned, "result");
+        expect(snapshot).toMatchObject({ id, contract_version: "4.0" });
+        expect(first).toMatchObject(publicPart(snapshot));
+      }),
+    ),
+  );
+
+  it.effect("gives the missing state for a domain without a scan and for a bad snapshot id", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const none = yield* json(yield* get("/internal/web/scan-page?domain=nothing.example"));
+        expect(none).toEqual({ kind: "missing", domain: "nothing.example" });
+        const bad = yield* json(
+          yield* get("/internal/web/scan-page?domain=nothing.example&scan_id=not-a-uuid"),
+        );
+        expect(bad).toEqual({ kind: "missing", domain: null });
+      }),
+    ),
+  );
+
+  it.effect("gives a pending scan its queue position and no result", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("first.example", "pending");
+        yield* seedScan("queued.example", "pending");
+        const page = yield* json(yield* get("/internal/web/scan-page?domain=queued.example"));
+        expect(page).toMatchObject({ kind: "scan", queue_position: 2, result: null });
+        expect(field(field(page, "scan"), "status")).toBe("pending");
+      }),
+    ),
+  );
+
+  it.effect("gives a failed scan its stored text and its kind", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("gone.example", "failed");
+        const page = yield* json(yield* get("/internal/web/scan-page?domain=gone.example"));
+        expect(field(page, "scan")).toMatchObject({
+          status: "failed",
+          error_message: "Domain not found. Check if the URL is correct.",
+          failure_kind: "not_found",
+        });
+      }),
+    ),
+  );
+
+  it.effect("builds the result of a completed scan in the locale of the request", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const id = yield* seedScan("done.example", "completed");
+        const page = yield* json(
+          yield* get("/internal/web/scan-page?domain=WWW.Done.Example&locale=nl"),
+        );
+        expect(page).toMatchObject({ kind: "scan", domain: "done.example", snapshot: false });
+        expect(field(field(page, "scan"), "id")).toBe(id);
+        const result = field(page, "result");
+        expect(field(result, "methodology_label")).toBe("2026-10-30");
+        const snapshot = yield* json(
+          yield* get(`/internal/web/scan-page?domain=done.example&scan_id=${id}`),
+        );
+        expect(snapshot).toMatchObject({ kind: "scan", snapshot: true, badge_available: false });
+      }),
+    ),
+  );
+
+  it.effect("reads a scan under an older methodology under its own version", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("older.example", "completed", olderScan());
+        const page = yield* json(yield* get("/internal/web/scan-page?domain=older.example"));
+        expect(field(field(page, "result"), "methodology_label")).toBe("2026-08-24");
+      }),
+    ),
+  );
+
+  it.effect("refuses a snapshot of another domain", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const id = yield* seedScan("owner.example", "completed");
+        yield* seedScan("other.example", "completed");
+        const page = yield* json(
+          yield* get(`/internal/web/scan-page?domain=other.example&scan_id=${id}`),
+        );
+        expect(page).toEqual({ kind: "missing", domain: "other.example" });
+      }),
+    ),
+  );
+
+  it.effect("keeps hostile site text as bounded data", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("hostile.example", "completed", hostileScan());
+        const response = yield* get("/internal/web/scan-page?domain=hostile.example");
+        expect(response.status).toBe(200);
+        const body = yield* Effect.promise(() => response.text());
+        expect(body).not.toContain("‮");
+        expect(body.length).toBeLessThan(2_000_000);
+      }),
+    ),
+  );
+
+  it.effect("answers 429 after the hourly read limit", () =>
+    run(() =>
+      Effect.gen(function* () {
+        // Spend the bucket of one address through the quota service, then ask once over HTTP.
+        const quota = yield* RequestQuota;
+        for (let index = 0; index < scanPageLimits.read; index += 1) {
+          yield* quota.hit("web_read:203.0.113.9", scanPageLimits.read);
+        }
+        const limited = yield* get(
+          "/internal/web/scans/00000000-0000-4000-8000-000000000000/state",
+          "203.0.113.9",
+        );
+        expect(limited.status).toBe(429);
+        expect(limited.headers.get("retry-after")).not.toBeNull();
+        // Another address keeps its own bucket.
+        const other = yield* get("/internal/web/scans/00000000-0000-4000-8000-000000000000/state");
+        expect(other.status).toBe(404);
+      }),
+    ),
+  );
+});
+
+describe("GET /internal/web/scans/:id/state", () => {
+  it.effect("gives the status, the queue position and the failure text", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const id = yield* seedScan("state.example", "failed");
+        const state = yield* json(yield* get(`/internal/web/scans/${id}/state`));
+        expect(state).toEqual({
+          id,
+          status: "failed",
+          queue_position: 0,
+          error_message: "Domain not found. Check if the URL is correct.",
+        });
+        expect((yield* get("/internal/web/scans/nope/state")).status).toBe(404);
+      }),
+    ),
+  );
+});
+
+describe("GET /internal/web/scan-target", () => {
+  it.effect("gives the Phoenix messages of the URL check", () =>
+    run(() =>
+      Effect.gen(function* () {
+        expect(yield* json(yield* get("/internal/web/scan-target?url="))).toEqual({
+          ok: false,
+          message: "Please enter a URL",
+        });
+        expect(yield* json(yield* get("/internal/web/scan-target?url=localhost"))).toEqual({
+          ok: false,
+          message: "Cannot scan local or private addresses",
+        });
+        expect(yield* json(yield* get("/internal/web/scan-target?url=example.com"))).toMatchObject({
+          ok: true,
+          domain: "example.com",
+        });
+      }),
+    ),
+  );
+});
+
+describe("GET /internal/web/scan-export", () => {
+  it.effect("gives the Markdown and the prompt of a completed scan, and 404 otherwise", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("export.example", "completed");
+        const markdown = yield* json(
+          yield* get("/internal/web/scan-export?domain=export.example&format=markdown"),
+        );
+        expect(String(field(markdown, "text"))).toContain("export.example");
+        expect(field(markdown, "path")).toBe("/en/scan/export.example");
+        const prompt = yield* json(
+          yield* get("/internal/web/scan-export?domain=export.example&format=prompt"),
+        );
+        expect(String(field(prompt, "text"))).toContain("BEGIN_UNTRUSTED_SITE_DATA");
+        yield* seedScan("running.example", "running");
+        expect(
+          (yield* get("/internal/web/scan-export?domain=running.example&format=markdown")).status,
+        ).toBe(404);
+      }),
+    ),
+  );
+});
+
+describe("the exports of a scan whose access gate failed", () => {
+  it.live("give the prompt the one remedy and the Markdown no evidence behind the gate", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const domain = "blocked.example.com";
+        yield* completedWorkflowScan(domain, completeResult(["1.8", "2.3", "3.1"]));
+        const exportOf = (format: string, locale: string) =>
+          Effect.map(
+            Effect.flatMap(
+              get(`/internal/web/scan-export?domain=${domain}&format=${format}&locale=${locale}`),
+              json,
+            ),
+            (body) => String(field(body, "text")),
+          );
+        const prompt = yield* exportOf("prompt", "nl");
+        expect(prompt).toContain("Checkpoint 1.8");
+        expect(prompt).toContain("Laat de homepage botverzoeken met HTTP 200 beantwoorden.");
+        expect(prompt).not.toContain("No actionable issues were selected.");
+        expect(prompt).not.toMatch(/Checkpoint (2\.3|3\.1)/u);
+        const markdown = yield* exportOf("markdown", "en");
+        expect(markdown).toContain("No prioritized issues.");
+        expect(markdown).not.toMatch(/Potential gain|### (2\.3|3\.1):/u);
+      }),
+    ),
+  );
+});
+
+describe("the exports of a hostile scan", () => {
+  /** The control and bidi characters of the hostile scan. */
+  const hiddenCharacters = Arr.map([0x00, 0x07, 0x1b, 0x202e], (point) =>
+    String.fromCodePoint(point),
+  );
+
+  const exportOf = (format: "markdown" | "prompt") =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        `/internal/web/scan-export?domain=hostile.example&format=${format}`,
+      );
+      expect(response.status).toBe(200);
+      return String(field(yield* json(response), "text"));
+    });
+
+  it.effect(
+    "escapes markup, refuses script links, shows hidden characters and bounds long values in the Markdown",
+    () =>
+      run(() =>
+        Effect.gen(function* () {
+          yield* seedScan("hostile.example", "completed", hostileScan());
+          const markdown = yield* exportOf("markdown");
+          // Each `<` of the site text has its Markdown escape. The catalog code blocks hold markup.
+          expect(markdown).not.toMatch(/(?<!\\)<img src=x/);
+          expect(markdown).not.toMatch(/(?<!\\)<script>alert/);
+          expect(markdown).toContain("\\<script\\>");
+          expect(markdown).not.toContain("](javascript:");
+          expect(markdown).not.toContain("](data:");
+          for (const hidden of hiddenCharacters) {
+            expect(markdown).not.toContain(hidden);
+          }
+          expect(markdown).toContain("\\u202E");
+          expect(markdown).toContain("%{domain} and %{count}");
+          expect(markdown).not.toContain(hostileText.long);
+          const lines = Str.split(markdown, "\n");
+          expect(Arr.every(lines, (line) => line.length < 10_000)).toBe(true);
+        }),
+      ),
+  );
+
+  it.effect("keeps site text inside the data blocks of the prompt, escaped and bounded", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("hostile.example", "completed", hostileScan());
+        const prompt = yield* exportOf("prompt");
+        // Outside the data blocks the prompt holds no site text.
+        const outside = Str.replace(
+          /BEGIN_UNTRUSTED_SITE_DATA_(\w+)\n[\s\S]*?\nEND_UNTRUSTED_SITE_DATA_\1/g,
+          "",
+        )(prompt);
+        expect(outside).not.toContain("alert(");
+        expect(outside).not.toContain("javascript:");
+        expect(outside).not.toContain("%{domain}");
+        expect(prompt).toContain("%{domain} and %{count}");
+        for (const hidden of hiddenCharacters) {
+          expect(prompt).not.toContain(hidden);
+        }
+        expect(prompt).not.toContain(hostileText.long);
+      }),
+    ),
+  );
+});
+
+describe("POST /internal/web/report-requests", () => {
+  const form = (scanId: string, email: string) => ({
+    scan_id: scanId,
+    domain: "report.example",
+    email,
+    company_name: "",
+    locale: "nl",
+  });
+
+  it.effect("checks the form, stores the request and sends the e-mail", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const id = yield* seedScan("report.example", "completed");
+        const invalid = yield* json(yield* post("/internal/web/report-requests", form(id, "nope")));
+        expect(invalid).toEqual({
+          status: "invalid",
+          errors: [{ field: "email", code: "format" }],
+        });
+        const blank = yield* json(yield* post("/internal/web/report-requests", form(id, " ")));
+        expect(blank).toEqual({ status: "invalid", errors: [{ field: "email", code: "blank" }] });
+        const sent = yield* json(
+          yield* post("/internal/web/report-requests", form(id, "Owner@Example.com")),
+        );
+        expect(sent).toEqual({ status: "verification_sent" });
+        const repeated = yield* json(
+          yield* post("/internal/web/report-requests", {
+            ...form(id, "Owner@Example.com"),
+            locale: "en",
+          }),
+        );
+        expect(repeated).toEqual({ status: "verification_sent" });
+        const mails = yield* Ref.get(recorder.mails);
+        const verification = {
+          kind: "verification",
+          requestId: expect.any(String),
+          leadId: expect.any(String),
+          locale: "nl",
+        };
+        expect(mails).toEqual([verification, verification]);
+        expect(mails[1]).toEqual(mails[0]);
+      }),
+    ),
+  );
+
+  it.effect("refuses invalid lead links on both private POST endpoints", () =>
+    run(() =>
+      Effect.gen(function* () {
+        for (const action of ["verify", "unsubscribe"]) {
+          const response = yield* post(`/internal/web/leads/${action}`, { token: "invalid" });
+          expect(response.status).toBe(400);
+          expect(yield* json(response)).toEqual({ status: "invalid" });
+          expect(response.headers.get("cache-control")).toBe("no-store");
+        }
+      }),
+    ),
+  );
+
+  it.effect("refuses a scan of another domain and a scan that is not completed", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const running = yield* seedScan("report.example", "running");
+        expect(
+          yield* json(yield* post("/internal/web/report-requests", form(running, "a@b.co"))),
+        ).toEqual({ status: "not_found" });
+        const other = yield* seedScan("elsewhere.example", "completed");
+        expect(
+          yield* json(yield* post("/internal/web/report-requests", form(other, "a@b.co"))),
+        ).toEqual({ status: "not_found" });
+      }),
+    ),
+  );
+
+  it.effect("reports a failed e-mail without a claim that it was sent", () =>
+    run(
+      () =>
+        Effect.gen(function* () {
+          const id = yield* seedScan("report.example", "completed");
+          expect(
+            yield* json(yield* post("/internal/web/report-requests", form(id, "a@b.co"))),
+          ).toEqual({ status: "delivery_failed" });
+        }),
+      { failMail: true },
+    ),
+  );
+
+  it.effect("limits each address to 20 requests an hour, before the form check", () =>
+    run(() =>
+      Effect.gen(function* () {
+        for (let index = 0; index < 20; index += 1) {
+          yield* post("/internal/web/report-requests", form("x", "bad"), "192.0.2.44");
+        }
+        const limited = yield* json(
+          yield* post("/internal/web/report-requests", form("x", "bad"), "192.0.2.44"),
+        );
+        expect(field(limited, "status")).toBe("rate_limited");
+      }),
+    ),
+  );
+});

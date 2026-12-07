@@ -1,0 +1,76 @@
+{
+  "id": "ia.xml-sitemap",
+  "legacy_id": "1.3",
+  "ar_practice_ids": [
+    "AR-FIND-03"
+  ],
+  "ar_mapping": "full",
+  "name": "XML sitemap",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-03",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "Sitemaps help AI crawlers discover all your pages efficiently. Without one, crawlers may miss important content or waste time discovering your site structure.",
+  "references": [
+    {
+      "title": "Sitemaps XML protocol specification",
+      "url": "https://www.sitemaps.org/protocol.html",
+      "kind": "guide"
+    },
+    {
+      "title": "Google - Build and submit a sitemap",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish an XML sitemap and reference it in robots.txt.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Generate a sitemap.xml with a urlset or a sitemapindex root element.",
+        "code_example": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://example.com/</loc><lastmod>2026-10-01</lastmod></url>\n</urlset>",
+        "language": "xml"
+      },
+      {
+        "order": 2,
+        "action": "Add a Sitemap directive to robots.txt.",
+        "code_example": "Sitemap: https://example.com/sitemap.xml",
+        "language": "text"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.xml-sitemap"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/sitemap.xml",
+    "expect": "HTTP 200 with an XML body that contains urlset or sitemapindex"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "XML-sitemap",
+      "why": "Een sitemap helpt AI-crawlers om alle pagina's snel te vinden. Zonder sitemap missen crawlers belangrijke content.",
+      "fix_summary": "Publiceer een XML-sitemap en verwijs ernaar in robots.txt.",
+      "steps": [
+        "Genereer een sitemap.xml met een urlset- of sitemapindex-rootelement.",
+        "Voeg een Sitemap-regel toe aan robots.txt."
+      ],
+      "verify_expect": "HTTP 200 met een XML-body die urlset of sitemapindex bevat"
+    }
+  },
+  "expected": "Valid XML sitemap that robots.txt references"
+}

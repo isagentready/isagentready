@@ -1,0 +1,58 @@
+{
+  "id": "ia.breadcrumb-list",
+  "legacy_id": "2.5",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "BreadcrumbList markup",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "Schema.org BreadcrumbList",
+    "url": "https://schema.org/BreadcrumbList"
+  },
+  "why": "BreadcrumbList markup shows the site hierarchy to agents. This checkpoint is retired. Old reports still show it.",
+  "references": [
+    {
+      "title": "Schema.org BreadcrumbList",
+      "url": "https://schema.org/BreadcrumbList",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Add BreadcrumbList JSON-LD that matches the visible breadcrumb.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a BreadcrumbList with one ListItem per level.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.breadcrumb-list"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": "2026-09-02",
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "BreadcrumbList-markup",
+      "why": "BreadcrumbList-markup toont de sitehierarchie aan agents. Dit checkpoint is gestopt. Oude rapporten tonen het nog.",
+      "fix_summary": "Voeg BreadcrumbList-JSON-LD toe die overeenkomt met de zichtbare breadcrumb.",
+      "steps": [
+        "Voeg een BreadcrumbList toe met een ListItem per niveau."
+      ]
+    }
+  }
+}

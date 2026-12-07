@@ -1,0 +1,25 @@
+{
+  "name": "@isagentready/outbound-transport",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/OutboundTransport.ts",
+    "./errors": "./src/Errors.ts",
+    "./http-client": "./src/HttpClient.ts",
+    "./ip-address": "./src/IpAddress.ts",
+    "./address-policy": "./src/AddressPolicy.ts",
+    "./resolver": "./src/Resolver.ts",
+    "./tcp-probe": "./src/TcpProbe.ts",
+    "./node": "./src/node/NodeOutboundTransport.ts",
+    "./replay": "./src/replay/Replay.ts",
+    "./replay/recording": "./src/replay/Recording.ts",
+    "./bytes": "./src/Bytes.ts",
+    "./wire": "./src/Wire.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@isagentready/test-support": "workspace:*"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "id": "ia.hsts",
+  "legacy_id": "5.3",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "HSTS",
+  "category": "security",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN: Strict-Transport-Security",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security"
+  },
+  "why": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+  "references": [
+    {
+      "title": "MDN: Strict-Transport-Security",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security",
+      "kind": "guide"
+    },
+    {
+      "title": "HSTS Preload List",
+      "url": "https://hstspreload.org/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Send Strict-Transport-Security with a max-age of at least one year.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add the Strict-Transport-Security header to all HTTPS responses.",
+        "code_example": "add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;",
+        "language": "nginx"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.hsts"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "A Strict-Transport-Security header with max-age=31536000 or higher"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "HSTS",
+      "why": "HSTS voorkomt downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. AI-agents die redirects volgen, hebben er baat bij omdat de eerste onveilige verbinding verdwijnt.",
+      "fix_summary": "Stuur Strict-Transport-Security met een max-age van minimaal een jaar.",
+      "steps": [
+        "Voeg de Strict-Transport-Security-header toe aan alle HTTPS-responses."
+      ],
+      "verify_expect": "Een Strict-Transport-Security-header met max-age=31536000 of hoger"
+    }
+  }
+}

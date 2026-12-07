@@ -1,0 +1,12 @@
+{
+  "name": "@isagentready/mail",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@isagentready/i18n": "workspace:*",
+    "effect": "catalog:"
+  }
+}

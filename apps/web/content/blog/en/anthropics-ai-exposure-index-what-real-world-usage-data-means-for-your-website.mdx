@@ -1,0 +1,416 @@
+---
+slug: "anthropics-ai-exposure-index-what-real-world-usage-data-means-for-your-website"
+title: "Anthropic's AI Exposure Index: What Real-World Usage Data Means for Your Website"
+description: "Anthropic's 'observed exposure' metric shows a 61-point gap between what AI can do and what people use it for. We cover the data and what it means for websites."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-06"
+readingTime: 12
+order: 9
+---
+
+<ProseText>On March 5, 2026, Anthropic published <strong>"Labor Market Impacts of AI: A New Measure and Early Evidence"</strong>, a research paper by Maxim Massenkoff and Peter McCrory. The paper introduces an "observed exposure" metric that compares how people use AI at work with how they could use it in theory. The gap between the two is large, and the most exposed occupations are knowledge work that happens largely on the web.</ProseText>
+
+<ProseText>The paper measures the labor market, not websites. If you build or manage a website, it is still a useful frame for one question: what can AI do in theory, and what does it do in practice?</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To see where your site stands, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink> across <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="new-measure">A new way to measure AI's impact</ProseHeading>
+
+<ProseText>Earlier attempts to measure AI's impact on jobs relied on expert ratings of whether an LLM <em>could</em> speed up a task. The Anthropic team combined three data sources instead:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>O\*NET Database.</strong> Task definitions across \~800 US occupations.</li>
+
+  <li><strong>Anthropic Economic Index.</strong> Real Claude usage patterns drawn from millions of conversations.</li>
+
+  <li><strong>Eloundou et al. (2023).</strong> Theoretical LLM task feasibility ratings on the β scale (1 = fully feasible, 0.5 = needs tools, 0 = not feasible).</li>
+
+</ProseList>
+
+<ProseText>The result is "observed exposure," a metric that weights each task by theoretical feasibility, actual usage frequency, work-context relevance, automation level, and its share of the occupation. Because it draws on Claude usage data, the metric shows where people use AI in practice, next to where they could use it.</ProseText>
+
+<ProseHeading level="h2" id="feasibility-gap">The feasibility gap: theory versus reality</ProseHeading>
+
+<ProseText>In the data, Claude usage concentrates on tasks rated as theoretically feasible, but it covers only part of them:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="CLAUDE TASKS IN FEASIBLE CATEGORIES" value="97%" animateTo={97} animateSuffix="%" variant="default" />
+
+  <StatCard label="USAGE ON FULLY FEASIBLE TASKS" value="68%" animateTo={68} animateSuffix="%" variant="default" />
+
+  <StatCard label="USAGE ON NON-FEASIBLE TASKS" value="3%" animateTo={3} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>97% of what people use Claude for falls into categories rated as theoretically feasible, but coverage within those categories is far from complete. This is the feasibility gap. Usage sits where AI is rated to work, and it reaches only a fraction of the tasks that AI could theoretically handle.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <DonutChart id="task-feasibility-distribution" segments={[{"label":"Fully feasible (β=1)","value":68,"color":"teal"},{"label":"Tool-assisted (β=0.5)","value":29,"color":"gold"},{"label":"Not feasible (β=0)","value":3,"color":"coral"}]} height={280} showLegend={true} showTotal={false} totalLabel="Tasks" />
+
+</div>
+
+<ProseText>Anthropic measures task exposure and observed AI use in labor data. The paper does not establish a predictable adoption path for websites, and it does not show that any published web signal causes agent use. Website readiness needs its own evidence.</ProseText>
+
+<ProseHeading level="h2" id="exposure-by-occupation">Which occupations are most exposed?</ProseHeading>
+
+<ProseText>The most exposed occupations are mostly web-based knowledge work, where people use websites, SaaS tools, and digital platforms every day:</ProseText>
+
+<div className="my-8 not-prose">
+
+  <BarChart id="occupation-exposure" data={[{"active":true,"label":"Programmers","value":75},{"label":"Customer Svc","value":70},{"label":"Data Entry","value":67},{"label":"Market Research","value":52},{"label":"Financial Analysts","value":45},{"label":"Sales Reps","value":40},{"label":"QA Testers","value":35},{"label":"IT Support","value":28}]} color="teal" height={280} showValues={true} valueFormat="percent" barRadius={6} />
+
+</div>
+
+<ProseText>Computer programmers lead with <strong>74.5% task coverage</strong>, which means that AI use covers about three quarters of their work tasks. As a front-end developer, I feel slightly attacked by this. Customer service representatives follow at 70.1% and data entry keyers at 67.1%. Roughly <strong>30% of all occupations</strong> register zero AI coverage, among them cooks, mechanics, bartenders, and lifeguards, whose work is physical and cannot be copy-pasted.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Several of the most AI-exposed occupations build, maintain, or use websites and web tools as part of their work.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="theoretical-vs-observed">The adoption gap: theoretical versus observed exposure</ProseHeading>
+
+<ProseText>A central finding of the paper is how far actual usage lags behind theoretical capability. The chart below compares what AI <em>could</em> do in each occupation group with what it <em>actually</em> does:</ProseText>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="theoretical-vs-observed" series={[{"data":[{"x":"Computer & Math","y":94},{"x":"Office & Admin","y":90},{"x":"Business & Finance","y":86},{"x":"Legal","y":82},{"x":"Education","y":72},{"x":"Healthcare","y":58},{"x":"Sales","y":52},{"x":"Construction","y":18}],"label":"Theoretical Exposure","key":"theoretical","color":"coral","dashed":true},{"data":[{"x":"Computer & Math","y":33},{"x":"Office & Admin","y":22},{"x":"Business & Finance","y":19},{"x":"Legal","y":15},{"x":"Education","y":11},{"x":"Healthcare","y":8},{"x":"Sales","y":7},{"x":"Construction","y":2}],"label":"Observed Exposure","key":"observed","color":"teal"}]} height={300} showArea={true} showDots={true} curve="monotone" xType="category" yFormat="percent" />
+
+</div>
+
+<ProseText>Computer & Math occupations have <strong>94% theoretical exposure but only 33% observed</strong>, a gap of 61 percentage points. The gap exists because of legal restrictions, software integration requirements, verification protocols, and model limitations. Those constraints apply to the labor-market analysis. A website scan can separately identify missing structured data, crawler policies, and machine-readable interfaces, but it cannot infer an adoption trajectory from this gap.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="COMPUTER & MATH: THEORETICAL" value="94%" animateTo={94} animateSuffix="%" variant="default" />
+
+  <StatCard label="COMPUTER & MATH: OBSERVED" value="33%" animateTo={33} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="who-is-exposed">Who are the exposed workers?</ProseHeading>
+
+<ProseText>On average, AI-exposed workers are well educated and well paid. The table compares them with unexposed workers:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Demographic</Eyebrow>
+
+        <Eyebrow as="th">Exposed Workers</Eyebrow>
+
+        <Eyebrow as="th">Unexposed Workers</Eyebrow>
+
+        <Eyebrow as="th">Difference</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Female representation</td>
+
+        <td>Higher</td>
+
+        <td>Lower</td>
+
+        <td className="text-success">+16 pp</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Average earnings</td>
+
+        <td>Higher</td>
+
+        <td>Lower</td>
+
+        <td className="text-success">+47%</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Graduate degree holders</td>
+
+        <td>17.4%</td>
+
+        <td>4.5%</td>
+
+        <td className="text-success">3.5x</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">White representation</td>
+
+        <td>Higher</td>
+
+        <td>Lower</td>
+
+        <td className="text-success">+11 pp</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Asian representation</td>
+
+        <td>Higher</td>
+
+        <td>Lower</td>
+
+        <td className="text-success">\~2x</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Exposed workers earn <strong>47% more</strong> on average and are <strong>3.5 times more likely</strong> to hold a graduate degree. Exposure is highest in well-paid, highly educated occupations, not in low-skill work, and much of that work runs on digital tools and web-based platforms.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <BarChart id="demographics-comparison" data={[{"active":true,"label":"Earnings Gap","value":47},{"label":"Female +pp","value":16},{"label":"White +pp","value":11},{"label":"Grad Degree (Exp)","value":17},{"label":"Grad Degree (Unexp)","value":5}]} color="coral" height={240} showValues={true} valueFormat="number" />
+
+</div>
+
+<ProseHeading level="h2" id="employment-impact">Employment impact: the early signals</ProseHeading>
+
+<ProseText>The headline finding on employment is that highly exposed workers show <strong>no systematic increase in unemployment</strong> since ChatGPT launched in late 2022. Younger workers show a different pattern.</ProseText>
+
+<ProseHeading level="h3" id="bls-projections">BLS growth projections correlate with exposure</ProseHeading>
+
+<ProseText>The Bureau of Labor Statistics' own employment projections through 2034 correlate with observed AI exposure:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="BLS GROWTH DROP PER 10pp COVERAGE" value="-0.6pp" variant="default" />
+
+  <StatCard label="CORRELATION WITH THEORETICAL ONLY" value="None" variant="default" />
+
+</div>
+
+<ProseText>For every 10-percentage-point increase in observed AI coverage, BLS growth projections drop by 0.6 percentage points. The correlation appears only with the <em>observed</em> exposure measure, not with theoretical exposure alone.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"Past predictions about job displacement, from offshoring, robots, and trade, proved less consequential than anticipated. This framework is designed to establish methodology before large effects materialize." (Massenkoff & McCrory)</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="young-workers">The young worker signal</ProseHeading>
+
+<ProseText>The clearest sign of an effect concerns young workers who enter exposed occupations. Workers aged 22-25 in AI-exposed occupations show reduced hiring:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="JOB-FINDING RATE DECLINE" value="-0.5pp" variant="default" />
+
+  <StatCard label="REDUCTION IN HIRING RATE" value="14%" animateTo={14} animateSuffix="%" variant="default" />
+
+  <StatCard label="IMPACT ON WORKERS OVER 25" value="None" variant="default" />
+
+</div>
+
+<ProseText>Job-finding rates for young workers in exposed occupations have declined roughly <strong>0.5 percentage points since late 2024</strong>, a <strong>14% reduction</strong> in hiring rates. Workers over 25 show no equivalent decline. This matches findings from Brynjolfsson et al. The pattern suggests that companies hire fewer juniors while existing workers keep their jobs, presumably because AI tools handle tasks that would have gone to entry-level staff.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="young-worker-hiring" series={[{"data":[{"x":"Q4 2022","y":3.8},{"x":"Q2 2023","y":3.7},{"x":"Q4 2023","y":3.6},{"x":"Q2 2024","y":3.5},{"x":"Q4 2024","y":3.4},{"x":"Q2 2025","y":3.3},{"x":"Q4 2025","y":3.3}],"label":"Exposed (22-25)","key":"exposed","color":"coral"},{"data":[{"x":"Q4 2022","y":3.6},{"x":"Q2 2023","y":3.6},{"x":"Q4 2023","y":3.5},{"x":"Q2 2024","y":3.5},{"x":"Q4 2024","y":3.5},{"x":"Q2 2025","y":3.5},{"x":"Q4 2025","y":3.4}],"label":"Unexposed (22-25)","key":"unexposed","color":"teal"},{"data":[{"x":"Q4 2022","y":2.1},{"x":"Q2 2023","y":2.1},{"x":"Q4 2023","y":2.1},{"x":"Q2 2024","y":2.1},{"x":"Q4 2024","y":2.1},{"x":"Q2 2025","y":2.0},{"x":"Q4 2025","y":2.0}],"label":"Exposed (25+)","key":"over25","color":"gold","dashed":true}]} height={300} showArea={false} showDots={true} showCrosshair={true} curve="monotone" xType="category" yFormat="percent" />
+
+</div>
+
+<ProseHeading level="h2" id="web-parallel">The web readiness parallel</ProseHeading>
+
+<ProseText>The gap in the report is specific to occupational tasks. The comparison below is a website-audit analogy, not a result from Anthropic's dataset:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-chart-bar-bold" iconColor="coral" title="The labor market gap" description="In Computer & Math, 94% of tasks are theoretically automatable, but only 33% show actual AI usage. Legal, software, and verification constraints slow adoption." />
+
+  <AlertCard icon="ph-globe-bold" iconColor="teal" title="The web readiness gap" description="Anthropic's research does not measure websites. Missing structured data, blocked crawlers, and absent machine-readable interfaces are observable implementation gaps, not evidence of adoption or task success." />
+
+</div>
+
+<ProseText>The website column below is an analogy, not a finding from Anthropic's research:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Labor Market Pattern</Eyebrow>
+
+        <Eyebrow as="th">Website audit boundary</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Theoretical exposure (94%) vs observed (33%)</td>
+
+        <td>Presence and validity of published machine-readable signals</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Legal and software barriers slow adoption</td>
+
+        <td>Observable access policies and structured-data coverage</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Most exposed roles are high-skill knowledge work</td>
+
+        <td>A static scan does not identify which website types will be affected</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Young worker hiring slows in exposed fields</td>
+
+        <td>A static scan does not measure task replacement</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">BLS projects lower growth for exposed occupations</td>
+
+        <td>A static scan does not predict visibility</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Adoption follows feasibility (β=1 tasks first)</td>
+
+        <td>A static scan does not predict adoption order</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="adoption-window">What the research does not establish for websites</ProseHeading>
+
+<ProseText>Anthropic's gap between theoretical exposure and observed use applies to occupational tasks. You cannot project the reported percentages onto websites, and the research does not say that the gap must close.</ProseText>
+
+<ProseText>The Yale Budget Lab's parallel research reports that economy-wide disruption has not materialized while the mix of occupations shifts. As <TextLink href="https://fortune.com/2026/02/02/ai-labor-market-yale-budget-lab-ai-washing/" target="_blank">Fortune reported</TextLink>, that finding concerns labor markets. It is context for product planning, not proof that a particular website change will improve adoption.</ProseText>
+
+<Callout type="warning">
+
+  <ProseText>Treat machine-readable web features as testable interfaces, not as a forecast. Measure whether you publish them correctly, then use runtime evidence to learn whether agents discover or use them.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-to-do">What this means for your website</ProseHeading>
+
+<ProseText>For website owners, the report can motivate audit questions without predicting outcomes:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="Open the door to AI crawlers" description="Review your crawler access policies and publish machine-readable content where it serves a documented audience. These checks measure configuration, not future traffic." />
+
+  <AlertCard icon="ph-code-bold" iconColor="coral" title="Make your data machine-readable" description="JSON-LD and Schema.org put structured facts in the initial HTML. A scanner can validate their presence without claiming that they cause agent use." />
+
+  <AlertCard icon="ph-plugs-bold" iconColor="gold" title="Expose agent protocols" description="MCP discovery and OpenAPI are measurable interface signals. A2A is emerging bonus evidence, and WebMCP remains experimental and non-scored." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="default" title="Build trust signals" description="HTTPS and security headers are measurable web controls. The scanner reports their configuration without predicting trust or task success." />
+
+</div>
+
+<ProseText>The scanner groups related published signals into five categories and keeps the score role of each signal explicit:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>AI Content Discovery</strong> (30%): crawler access, robots.txt, llms.txt, and sitemaps. See <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">how ChatGPT selects sources</TextLink>.</li>
+
+  <li><strong>AI Search Signals</strong> (20%): JSON-LD, Schema.org, entity linking, and FAQPage schema. See <TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">the State of AEO</TextLink>.</li>
+
+  <li><strong>Content & Semantics</strong> (20%): server-side rendering, heading hierarchy, semantic HTML, and ARIA. See <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">how agents see your website</TextLink>.</li>
+
+  <li><strong>Agent Protocols</strong> (15%): MCP discovery, OpenAPI, and agents.json. An A2A Agent Card counts as emerging bonus evidence without changing the headline score, and WebMCP stays experimental and non-scored. See <TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">what is WebMCP</TextLink>.</li>
+
+  <li><strong>Security & Trust</strong> (15%): HTTPS, HSTS, CSP, and security headers.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Use a <TextLink href="https://isagentready.com">free AI agent readiness scan</TextLink> to inspect measured stable-core coverage plus separately labeled emerging and experimental evidence. The scan does not predict adoption.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="early-warning">An early warning system for jobs, not a website forecast</ProseHeading>
+
+<ProseText>Anthropic frames this research as an "early warning system" for labor-market impacts. The figures below are useful in that scope, but they do not forecast website traffic, adoption, or task success:</ProseText>
+
+<ProseList type="ul">
+
+  <li>AI use covers 74.5% of programming tasks in the observed exposure measure.</li>
+
+  <li>Hiring of young workers is lower in exposed occupations.</li>
+
+  <li>BLS projections show lower growth for occupations with higher observed exposure.</li>
+
+</ProseList>
+
+<ProseText>Use the research to follow how people use AI at work. For your own website, verify the technical signals you publish and collect runtime evidence separately. Do not read labor-market data as proof of future web outcomes.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.anthropic.com/research/labor-market-impacts" target="_blank">Labor Market Impacts of AI: A New Measure and Early Evidence (Anthropic Research)</TextLink>. Massenkoff & McCrory (March 2026). Primary source for all statistics cited.</li>
+
+  <li><TextLink href="https://cdn.sanity.io/files/4zrzovbb/website/e5f77fc0e77c0185110b5e4b909602791ae76eae.pdf" target="_blank">Appendix to "Labor Market Impacts of AI" (Anthropic Research)</TextLink>. Methodology details and supplementary data.</li>
+
+  <li><TextLink href="https://www.anthropic.com/research/anthropic-economic-index-january-2026-report" target="_blank">Anthropic Economic Index: January 2026 Report (Anthropic Research)</TextLink>. The real-world usage data behind the observed exposure metric.</li>
+
+  <li><TextLink href="https://budgetlab.yale.edu/research/evaluating-impact-ai-labor-market-novemberdecember-cps-update" target="_blank">Evaluating the Impact of AI on the Labor Market (Yale Budget Lab)</TextLink>. Independent CPS analysis showing stability at the economy-wide level.</li>
+
+  <li><TextLink href="https://www.bls.gov/opub/mlr/2025/article/incorporating-ai-impacts-in-bls-employment-projections.htm" target="_blank">Incorporating AI Impacts in BLS Employment Projections (Bureau of Labor Statistics)</TextLink>. How BLS accounts for AI in occupation-level growth projections.</li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">IsAgentReady: The State of AEO: Key Insights from Vercel's 2026 Report</TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">IsAgentReady: How AI Agents See Your Website: The Accessibility Tree Explained</TextLink></li>
+
+</ProseList>

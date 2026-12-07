@@ -1,0 +1,183 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as Path from "effect/Path";
+import * as Str from "effect/String";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite-plus";
+import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
+import { MONITORING_TEST_SECRETS, parallelLaneConfig } from "./lane.ts";
+import { ISOLATE_CWD_SETUP } from "./support/isolateCwd.ts";
+import { writeSeededMigrations } from "./support/rankingsSeed.ts";
+import { buildWebsite } from "./support/webBuild.ts";
+
+/**
+ * The stack lane. It starts the complete stack in local workerd and Docker
+ * (`dev: true`). It is not one of the root test projects, so `vp test` does
+ * not run it. Run it with `pnpm test:stack`.
+ *
+ * Each test file runs in an isolated Vitest project. Each project has its
+ * own stage name, working directory (`STACK_LANE_CWD`), gate port and fake
+ * Stripe port. Files run in parallel up to `STACK_MAX_WORKERS` (default `4`).
+ * `StackSequencer` schedules the slowest files first to limit tail latency.
+ *
+ * The variables below reach the stack at deploy time:
+ * - `SCAN_RUNNER_FIXTURES=1` starts the local fixture sites in the scan
+ *   runner container. A scan of a fixture site never leaves the container.
+ * - `SCAN_RUNNER_STARTUP_GATE` lets a test hold back each new container
+ *   (`support/gate.ts`), as a new deployment does. Each project takes its own
+ *   free port (`STACK_GATE_PORT`).
+ * - `ALCHEMY_TEST_STAGE` is the stage of this worktree and file (`lane.ts`),
+ *   unless the caller sets a base stage.
+ * - `SCAN_DEADLINE_MS`, `SCAN_NOT_READY_DELAY_MS` and `SCAN_QUEUE_POLL_MS`
+ *   shorten the waits.
+ * - `SCAN_RUNNER_CAPACITY=1` gives the scanner queue one slot, so a test
+ *   with three scans sees two of them wait.
+ * - `TOOL_FETCH_LIMIT_PER_IP` lowers the hourly tool fetches per address.
+ * - `WEB_BUILD_DIR` is the production build of the web app (`support/webBuild.ts`). The stack
+ *   serves the web Worker from it, not from the Vite dev server.
+ * - `SCAN_PAGE_TEST_SEED=1` adds the route that stores a scan under an older
+ *   methodology version (`apps/api/src/scanPage/testSeed.ts`).
+ * - `RENDERING_TEST_HOOKS=1` adds the test routes of the rendering unit, and
+ *   `RENDERING_TEST_FAIL_FIRST_PRINT=1` fails the first PDF print, so the
+ *   report test sees a retried render step. `REPORT_DOWNLOAD_SECRETS` is a
+ *   test value for the download tokens.
+ * - `OUTBOUND_TEST_HOOKS=1` adds the test routes of the outbound runner, and
+ *   `OUTBOUND_WARM_MS` shortens its warm window to 4 seconds, so a test sees
+ *   the alarm destroy the instance. `OUTBOUND_READY_WAIT_MS` gives a cold
+ *   start 90 seconds, because Docker on a loaded machine can take longer than
+ *   the default wait of 20 seconds.
+ *
+ * Two runs of the lane in two worktrees can run at the same time.
+ * - `MONITORING_TEST_SECRETS` supplies the test keys for monitoring.
+ */
+const root = fileURLToPath(new URL("../..", import.meta.url));
+
+/**
+ * Longest-first scheduling priority by project name. Measured serial durations
+ * determine the order so parallel workers stay saturated until the end.
+ */
+const STACK_PROJECT_PRIORITY: Readonly<Record<string, number>> = {
+  tools: 1,
+  "scan-page": 2,
+  "scan-resilience": 3,
+  scan: 4,
+  outbound: 5,
+  monitoring: 6,
+  "site-audits": 7,
+  rendering: 8,
+  leads: 9,
+  pages: 10,
+  "d1-batch": 11,
+};
+
+const DEFAULT_PRIORITY = 6;
+const DEFAULT_MAX_WORKERS = 4;
+
+const priorityOf = (name: string): number => STACK_PROJECT_PRIORITY[name] ?? DEFAULT_PRIORITY;
+
+const specOrder: Order.Order<TestSpecification> = (left, right) => {
+  const diff = priorityOf(left.project.name) - priorityOf(right.project.name);
+  if (diff !== 0) {
+    return diff < 0 ? -1 : 1;
+  }
+  return Order.String(left.moduleId, right.moduleId);
+};
+
+/** Schedules isolated stack projects longest-first instead of alphabetically. */
+class StackSequencer extends BaseSequencer {
+  override sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
+    return Promise.resolve([...Arr.sort(files, specOrder)]);
+  }
+}
+
+/** Finds every `*.test.ts` file under `test/stack`, relative to `root`. */
+const discoverStackTestFiles = (
+  workspaceRoot: string,
+): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const walk = (
+      dir: string,
+    ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+      Effect.gen(function* () {
+        const entries = yield* fs.readDirectory(dir).pipe(Effect.orDie);
+        const nested = yield* Effect.forEach(entries, (entry) => {
+          const full = path.join(dir, entry);
+          return Effect.flatMap(fs.stat(full).pipe(Effect.orDie), (info) => {
+            if (info.type === "Directory") {
+              return walk(full);
+            }
+            if (info.type === "File" && Str.endsWith(".test.ts")(entry)) {
+              const relative = Str.replaceAll("\\", "/")(path.relative(workspaceRoot, full));
+              return Effect.succeed([relative]);
+            }
+            return Effect.succeed<ReadonlyArray<string>>([]);
+          });
+        });
+        return Arr.flatten(nested);
+      });
+    const discovered = yield* walk(path.join(workspaceRoot, "test", "stack"));
+    return Arr.sort(discovered, Order.String);
+  });
+
+const parseMaxWorkers = (raw: string): number => {
+  const parsed = Number(Str.trim(raw));
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_WORKERS;
+};
+
+const resolveMaxWorkers: Effect.Effect<number> = Config.option(
+  Config.String("STACK_MAX_WORKERS"),
+).pipe(
+  Effect.map(Option.match({ onNone: () => DEFAULT_MAX_WORKERS, onSome: parseMaxWorkers })),
+  Effect.orDie,
+);
+
+export default defineConfig(() =>
+  Effect.runPromise(
+    Effect.flatMap(
+      Effect.all([
+        writeSeededMigrations(root),
+        buildWebsite(root),
+        discoverStackTestFiles(root),
+        resolveMaxWorkers,
+      ]).pipe(Effect.provide(NodeServices.layer), Effect.orDie),
+      ([migrations, webBuild, files, maxWorkers]) =>
+        parallelLaneConfig(root, {
+          files,
+          maxWorkers,
+          testTimeout: 240_000,
+          hookTimeout: 600_000,
+          setupFiles: [ISOLATE_CWD_SETUP],
+          sequencer: StackSequencer,
+          env: (lane) => ({
+            ...lane,
+            ...MONITORING_TEST_SECRETS,
+            SCAN_RUNNER_FIXTURES: "1",
+            SCAN_DEADLINE_MS: "8000",
+            SCAN_NOT_READY_DELAY_MS: "2000",
+            SCAN_QUEUE_POLL_MS: "1000",
+            SCAN_RUNNER_CAPACITY: "1",
+            TOOL_FETCH_LIMIT_PER_IP: "6",
+            RENDERING_TEST_HOOKS: "1",
+            RENDERING_TEST_FAIL_FIRST_PRINT: "1",
+            // A test value, not a secret: the lane signs and checks its own download tokens.
+            REPORT_DOWNLOAD_SECRETS: "stack-lane-download-secret-0123456789abcdef",
+            REPORT_GATE_POLL_MS: "500",
+            SCAN_PAGE_TEST_SEED: "1",
+            D1_MIGRATIONS_DIR: migrations,
+            OUTBOUND_TEST_HOOKS: "1",
+            OUTBOUND_WARM_MS: "4000",
+            // `LANE_READY_WAIT_MS` in `outbound.test.ts` uses the same value.
+            OUTBOUND_READY_WAIT_MS: "90000",
+            WEB_BUILD_DIR: webBuild,
+          }),
+        }),
+    ),
+  ),
+);

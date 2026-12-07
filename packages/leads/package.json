@@ -1,0 +1,14 @@
+{
+  "name": "@isagentready/leads",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/i18n": "workspace:*",
+    "@isagentready/mail": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "id": "ia.mpp",
+  "legacy_id": "4.13",
+  "ar_practice_ids": [
+    "AR-ACT-08"
+  ],
+  "ar_mapping": "partial",
+  "name": "MPP (x-payment-info)",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-08",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "The Merchant Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+  "references": [
+    {
+      "title": "Merchant Payments Protocol",
+      "url": "https://merchantpaymentsprotocol.org",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Annotate paid OpenAPI operations with x-payment-info.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an x-payment-info object to each paid operation in the OpenAPI document.",
+        "code_example": "\"x-payment-info\": {\"price\": \"0.01\", \"currency\": \"USD\", \"protocols\": [\"x402\"]}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.mpp"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/openapi.json | jq -e '[.. | objects | has(\"x-payment-info\")] | any'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "MPP (x-payment-info)",
+      "why": "Het Merchant Payments Protocol (MPP) voegt x-payment-info toe aan OpenAPI-operaties, zodat agents weten welke calls betaald zijn en hoe ze afrekenen.",
+      "fix_summary": "Annoteer betaalde OpenAPI-operaties met x-payment-info.",
+      "steps": [
+        "Voeg een x-payment-info-object toe aan elke betaalde operatie in het OpenAPI-document."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

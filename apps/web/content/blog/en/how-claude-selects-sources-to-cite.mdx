@@ -1,0 +1,372 @@
+---
+slug: "how-claude-selects-sources-to-cite"
+title: "How Claude Search Selects Sources to Cite"
+description: "Claude's results overlap 86.7% with Brave Search, so its citations are easy to trace. We cover its three crawlers, dynamic filtering and how it picks sources."
+tags: ["ai-agents","seo","claude"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-03"
+readingTime: 9
+order: 20
+---
+
+<ProseText>Claude's web search runs almost entirely on Brave Search. BrightEdge measured an <TextLink href="https://www.brightedge.com/claude-search" target="_blank">86.7% alignment</TextLink> between Claude's citations and Brave's organic results, so most pages Claude cites already rank in Brave.</ProseText>
+
+<ProseText>Using Anthropic's crawler documentation, API specs, third-party studies, and technical disclosures, we can trace how Claude picks its sources and where it differs from ChatGPT and Google AI Overviews.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see where your site stands for Claude? <TextLink href="https://isagentready.com">Run a free AI agent readiness scan</TextLink> to check crawler access, content structure, and semantic HTML.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="brave-search-backbone">The Brave Search backbone</ProseHeading>
+
+<ProseText>In March 2025, <TextLink href="https://techcrunch.com/2025/03/21/anthropic-appears-to-be-using-brave-to-power-web-searches-for-its-claude-chatbot/" target="_blank">TechCrunch confirmed</TextLink> that Claude's web search runs on Brave Search, which sets the baseline for getting cited by Claude.</ProseText>
+
+<ProseText>The <TextLink href="https://www.brightedge.com/claude-search" target="_blank">BrightEdge analysis</TextLink> put numbers on that overlap: <strong>86.7% of Claude's cited results match Brave's top non-sponsored organic results</strong>. ChatGPT, by comparison, shows 26.7% alignment with Bing's top results, so Claude stays much closer to its search backend.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="CLAUDE + BRAVE" value="86.7%" animateTo={87} animateSuffix="%" variant="default" />
+
+  <StatCard label="CHATGPT + BING" value="26.7%" animateTo={27} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>Getting into Brave's index is the first hurdle because <strong>most of Claude's cited pages come from Brave's top results</strong>. A page needs visits from at least <strong>20 unique Brave browser users</strong> with data-sharing enabled before Brave considers it for indexing, a bar that established domains with varied traffic clear more easily.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Brave's index is smaller and more selective than Google's or Bing's. Because sites that rank there tend to be established sources, the index acts as a built-in quality filter for Claude's citations.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="three-crawlers">Three crawlers, three purposes</ProseHeading>
+
+<ProseText>Anthropic runs <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">three separate crawlers</TextLink>, each with one job. Anthropic last updated the documentation on February 20, 2026, when it added the newest bot.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="CLAUDE-SEARCHBOT" description="Indexes and evaluates pages for search results. Blocking it reduces your visibility and accuracy in Claude search." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="CLAUDEBOT" description="Crawls pages for AI model training data. You can block it independently from search without affecting visibility." />
+
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Fetches pages when a user asks Claude to read a specific URL. Unlike OpenAI's equivalent, it still honors robots.txt." />
+
+</div>
+
+<ProseText>Unlike OpenAI, <strong>all three of Anthropic's crawlers still honor <InlineCode>robots.txt</InlineCode></strong>, including <InlineCode>Claude-User</InlineCode>. OpenAI stopped respecting robots.txt for ChatGPT-User in December 2025. Anthropic's bots also support the non-standard <InlineCode>Crawl-delay</InlineCode> directive and do not try to bypass CAPTCHAs.</ProseText>
+
+<ProseText>As <TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal reported</TextLink>, splitting these roles gives site owners finer control than other AI platforms offer. You can allow search indexing while blocking training, or allow user-triggered fetches while restricting automated crawling.</ProseText>
+
+<ProseText>Here is a <InlineCode>robots.txt</InlineCode> setup that allows search and user browsing while blocking training:</ProseText>
+
+<CodeBlock language="plain" title="robots.txt - Allow search and browsing, block training" code={"# Allow Claude search indexing\nUser-agent: Claude-SearchBot\nAllow: /\n\n# Allow Claude user-initiated browsing\nUser-agent: Claude-User\nAllow: /\n\n# Block AI model training (optional)\nUser-agent: ClaudeBot\nDisallow: /"} />
+
+<Callout type="important">
+
+  <ProseText>Unlike OpenAI, Anthropic does <strong>not</strong> publish IP ranges for its crawlers. Because they run on public IPs from service providers, IP blocking is unreliable. Use <InlineCode>robots.txt</InlineCode> user-agent rules instead, and report issues to <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="source-selection-process">How Claude selects sources</ProseHeading>
+
+<ProseText>Anthropic's <TextLink href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool" target="_blank">API documentation</TextLink> describes Claude's source selection as a multi-step process:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Decision to search:</strong> Claude decides whether to search based on <strong>freshness</strong> (does the query need current info?), <strong>specificity</strong> (how targeted is the question?), and <strong>intent</strong> (what is the user trying to do?).</li>
+
+  <li><strong>Query execution:</strong> the Brave Search API returns the top organic results.</li>
+
+  <li><strong>Content evaluation:</strong> Claude filters results for <strong>relevance, clarity, and extractability</strong>.</li>
+
+  <li><strong>Iteration:</strong> Claude can repeat this cycle up to <strong>ten times</strong> in one turn, refining the query as it gathers more context.</li>
+
+</ProseList>
+
+<ProseText>The <TextLink href="https://groundy.com/articles/claude-s-web-search-changes-everything-ai/" target="_blank">Groundy analysis</TextLink> found that Claude prefers copy that is "concise, current, and aligns closely with the user's phrasing and intent." That favors pages that answer questions in plain, conversational language over keyword-stuffed copy. It fits the shift from <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">traditional SEO toward AI Engine Optimization (AEO)</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="dynamic-filtering">Dynamic filtering: why clean HTML matters</ProseHeading>
+
+<ProseText>In February 2026, Anthropic released <TextLink href="https://claude.com/blog/improved-web-search-with-dynamic-filtering" target="_blank">dynamic filtering</TextLink>, which lets Claude write and run <strong>Python code</strong> to clean raw HTML before it enters the context window.</ProseText>
+
+<ProseText>In practice, that filter strips out:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Navigation menus and sidebars</li>
+
+  <li>Footer content and boilerplate</li>
+
+  <li>Advertising and tracking markup</li>
+
+  <li>Irrelevant metadata</li>
+
+</ProseList>
+
+<ProseText>Anthropic reported these gains when it announced dynamic filtering:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ACCURACY BOOST" value="+11%" animateTo={11} animateSuffix="%" variant="default" />
+
+  <StatCard label="TOKEN SAVINGS" value="-24%" animateTo={24} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>Dynamic filtering is currently available only on <strong>Opus 4.6 and Sonnet 4.6</strong> through the Claude API and Azure (not Vertex AI), and it requires the code execution tool to be enabled alongside web search.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Because Claude removes boilerplate before reading a page, <strong>clean semantic markup</strong> and a <strong>content-first HTML structure</strong> leave the filter less to discard. Use <InlineCode>&lt;article&gt;</InlineCode>, <InlineCode>&lt;main&gt;</InlineCode>, and <InlineCode>&lt;section&gt;</InlineCode> to separate your content from navigation and ads. For more on how agents parse markup, see <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">how AI agents see your website through the accessibility tree</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-claude-cites">How Claude cites sources</ProseHeading>
+
+<ProseText>Claude renders <strong>inline citations</strong> with clickable source links, closer to ChatGPT than to Perplexity's footnote style. Each web-sourced claim includes:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>URL:</strong> the source page address</li>
+
+  <li><strong>Title:</strong> the source page title</li>
+
+  <li><strong>Cited text:</strong> up to <strong>150 characters</strong> from the cited passage</li>
+
+  <li><strong>Encrypted index:</strong> a reference that preserves citations across multi-turn conversations</li>
+
+</ProseList>
+
+<ProseText>According to the API docs, citation metadata (<InlineCode>cited\_text</InlineCode>, <InlineCode>title</InlineCode>, <InlineCode>url</InlineCode>) does <strong>not count toward input or output token usage</strong>, which lowers token costs for apps built on Claude's web search.</ProseText>
+
+<ProseText>Claude "only cites what it can verify" and avoids hallucinated references. When search results do not back up a claim, it drops the citation or qualifies the statement.</ProseText>
+
+<ProseHeading level="h2" id="citations-api">The Citations API: a separate feature</ProseHeading>
+
+<ProseText>Claude's web search citations are separate from the <TextLink href="https://www.anthropic.com/news/introducing-citations-api" target="_blank">Citations API</TextLink> Anthropic launched in January 2025. That API lets developers ground responses in documents they supply (PDFs, plain text, or custom content) with character-level references.</ProseText>
+
+<ProseText>Anthropic's internal evaluations show the Citations API <strong>increases recall accuracy by up to 15%</strong> over custom prompt-based setups. It applies only to developer-supplied documents, though, and does not change how Claude's web search finds or cites your website.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="RECALL ACCURACY INCREASE" value="15%" animateTo={15} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="no-publisher-deals">No publisher licensing deals</ProseHeading>
+
+<ProseText>OpenAI has licensing deals with AP, Conde Nast, Financial Times, News Corp, The Atlantic, Springer, and the Washington Post. Anthropic has <strong>announced no publisher licensing partnerships</strong>.</ProseText>
+
+<ProseText>Anthropic did agree to a <TextLink href="https://www.ropesgray.com/en/insights/alerts/2025/09/anthropics-landmark-copyright-settlement-implications-for-ai-developers-and-enterprise-users" target="_blank">$1.5 billion copyright settlement</TextLink> in September 2025, the largest in U.S. history, covering roughly 500,000 works. That agreement covers only <em>past use</em> (before August 25, 2025) and is not a license for future use.</ProseText>
+
+<ProseText>For site owners, there is no announced "preferred publisher" list in Claude. Visibility comes down to Brave Search rankings and content quality.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <AlertCard icon="ph-scales-bold" iconColor="teal" title="LEVEL PLAYING FIELD" description="With no announced publisher licensing deals, no publisher has a documented advantage. Visibility in Claude depends on Brave Search rankings and content quality." />
+
+</div>
+
+<ProseHeading level="h2" id="claude-vs-others">How Claude compares to ChatGPT and Google</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Dimension</Eyebrow>
+
+        <Eyebrow as="th">Claude</Eyebrow>
+
+        <Eyebrow as="th">ChatGPT</Eyebrow>
+
+        <Eyebrow as="th">Google AI Overviews</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Search backend</td>
+
+        <td>Brave Search</td>
+
+        <td>Bing (+ Google for paid)</td>
+
+        <td>Google Search</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Backend alignment</td>
+
+        <td><strong>86.7%</strong> with Brave</td>
+
+        <td>26.7% with Bing</td>
+
+        <td>Native integration</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">User-browsing bot</td>
+
+        <td>Honors robots.txt</td>
+
+        <td>Ignores robots.txt (since Dec 2025)</td>
+
+        <td>N/A</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content processing</td>
+
+        <td>Dynamic filtering (strips boilerplate)</td>
+
+        <td>Direct content ingestion</td>
+
+        <td>Full index processing</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Publisher deals</td>
+
+        <td>None</td>
+
+        <td>AP, Conde Nast, FT, News Corp</td>
+
+        <td>Various licensing agreements</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Citation style</td>
+
+        <td>Inline clickable links</td>
+
+        <td>Inline links in text</td>
+
+        <td>Source cards with URLs</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Crawl-delay support</td>
+
+        <td>Yes</td>
+
+        <td>Not documented</td>
+
+        <td>No</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-you-can-do">What you can do today</ProseHeading>
+
+<ProseText>How Claude crawls, searches, and filters pages points to four practical priorities:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="1. ALLOW CLAUDE-SEARCHBOT">
+
+    <ProseText>Claude-SearchBot indexes pages for Claude's search answers. Blocking it cuts your visibility there.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-chart-line-up-bold" iconColor="gold" title="2. OPTIMIZE FOR BRAVE">
+
+    <ProseText>With 86.7% alignment, most of Claude's cited results come from Brave's top rankings. Make sure Brave can index your site.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="coral" title="3. CLEAN YOUR HTML">
+
+    <ProseText>Dynamic filtering strips boilerplate before Claude reads a page. Clean semantic HTML leaves less noise to remove.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="teal" title="4. WRITE CONVERSATIONALLY">
+
+    <ProseText>Claude favors copy that matches how people ask questions. Write plainly and skip keyword stuffing.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Use semantic HTML</strong> (<InlineCode>&lt;article&gt;</InlineCode>, <InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;section&gt;</InlineCode>) so Claude's filter can separate your main content from page chrome</li>
+
+  <li><strong>Server-side render your pages.</strong> Claude's crawlers cannot execute client-side JavaScript</li>
+
+  <li><strong>Keep copy concise and current.</strong> Claude filters for relevance and freshness</li>
+
+  <li><strong>Add structured data, with realistic expectations.</strong> Well-structured pages tend to rank and get cited, so <TextLink href="/en/blog/what-is-ai-agent-readiness">structured data correlates with stronger Brave rankings</TextLink> that can carry over to Claude. Wellows observed a <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">+73% selection rate correlation</TextLink> in Google AI Overviews, and Insightland found FAQPage schema on 6.2% of ChatGPT-cited sites versus 0.8% of non-cited ones, a <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">correlation, not a guarantee of citation</TextLink>. A 2026 <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs</TextLink> study of 1,885 pages found that adding schema did not measurably change AI-search citations, so treat schema as a marker of well-structured pages and not a direct citation switch</li>
+
+  <li><strong>Maintain an XML sitemap.</strong> It helps all crawlers, including Claude-SearchBot, discover new and updated pages</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Want to see how your site holds up for Claude? <TextLink href="https://isagentready.com">Run your free AI agent readiness scan</TextLink>. We check crawler access, structured data, semantic HTML, security headers, and emerging agent protocols.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">What this means for your site</ProseHeading>
+
+<ProseText>Claude's source selection is easy to trace, because 86.7% of its cited results overlap with Brave's top organic results. The practical steps are to rank well in Brave, allow Claude-SearchBot, and write clean, well-structured pages that match how people ask questions.</ProseText>
+
+<ProseText>Anthropic's crawlers respect robots.txt, also for user-initiated browsing, and the three-crawler split gives site owners fine-grained control. Anthropic has announced no publisher licensing deals, so visibility depends mainly on Brave rankings, content quality, and technical execution.</ProseText>
+
+<ProseText>To compare how other AI platforms pick sources, read our breakdowns of <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">how ChatGPT chooses which websites to cite</TextLink>, <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">how Google AI Overviews selects sources</TextLink>, and <TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">key insights from Vercel's 2026 AEO report</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">Anthropic: Crawler Documentation</TextLink>: Three-crawler system and robots.txt guidance</li>
+
+  <li><TextLink href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool" target="_blank">Anthropic: Web Search Tool API Documentation</TextLink>: Official search tool specifications</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/web-search" target="_blank">Anthropic: Web Search Now Available Globally</TextLink>: Official launch announcement</li>
+
+  <li><TextLink href="https://claude.com/blog/improved-web-search-with-dynamic-filtering" target="_blank">Anthropic: Improved Web Search with Dynamic Filtering</TextLink>: Dynamic filtering technical details</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/introducing-citations-api" target="_blank">Anthropic: Introducing Citations API</TextLink>: Document-level citations feature</li>
+
+  <li><TextLink href="https://techcrunch.com/2025/03/21/anthropic-appears-to-be-using-brave-to-power-web-searches-for-its-claude-chatbot/" target="_blank">TechCrunch: Anthropic Uses Brave for Web Search</TextLink>: Brave Search backend confirmation</li>
+
+  <li><TextLink href="https://www.brightedge.com/claude-search" target="_blank">BrightEdge: The Ultimate Guide to Claude Search</TextLink>: 86.7% Brave Search alignment analysis</li>
+
+  <li><TextLink href="https://groundy.com/articles/claude-s-web-search-changes-everything-ai/" target="_blank">Groundy: Claude's Web Search Changes Everything</TextLink>: Content selection behavioral analysis</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal: Anthropic's Claude Bots</TextLink>: Three-bot system analysis</li>
+
+  <li><TextLink href="https://searchengineland.com/anthropic-claude-bots-470171" target="_blank">Search Engine Land: Anthropic Clarifies Claude Bots</TextLink>: Crawler documentation updates</li>
+
+  <li><TextLink href="https://www.ropesgray.com/en/insights/alerts/2025/09/anthropics-landmark-copyright-settlement-implications-for-ai-developers-and-enterprise-users" target="_blank">Ropes &amp; Gray: Anthropic Copyright Settlement</TextLink>: $1.5B settlement analysis</li>
+
+</ProseList>

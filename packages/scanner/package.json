@@ -1,0 +1,15 @@
+{
+  "name": "@isagentready/scanner",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:",
+    "parse5": "catalog:"
+  },
+  "devDependencies": {
+    "@isagentready/test-support": "workspace:*"
+  }
+}

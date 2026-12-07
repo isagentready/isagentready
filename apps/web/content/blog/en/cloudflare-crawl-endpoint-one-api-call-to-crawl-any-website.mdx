@@ -1,0 +1,250 @@
+---
+slug: "cloudflare-crawl-endpoint-one-api-call-to-crawl-any-website"
+title: "Cloudflare /crawl Endpoint: One API Call to Crawl Any Website"
+description: "Cloudflare's /crawl endpoint crawls a whole website with one API call and returns HTML, Markdown or JSON. We cover robots.txt, sitemaps and SSR."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-11"
+readingTime: 9
+order: 6
+---
+
+<ProseText>Cloudflare just launched a <TextLink href="https://developers.cloudflare.com/changelog/post/2026-03-10-br-crawl-endpoint/" target="_blank">new /crawl endpoint</TextLink> for its Browser Rendering service. Send one POST request with a starting URL, and Cloudflare crawls the site and returns HTML, Markdown, or AI-extracted JSON. It entered open beta on March 10, 2026, on both free and paid Workers plans.</ProseText>
+
+<ProseText>That matters for AI agent readiness because anyone with a Cloudflare account can now crawl an entire site with little code, which also gives you a quick way to test how machine-readable your own site is.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>The /crawl endpoint respects robots.txt directives including crawl-delay, identifies itself as a bot, and cannot bypass Cloudflare protection or CAPTCHAs. It is a <strong>compliant crawler</strong>, so your robots.txt configuration decides what it can access.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-it-works">How the /crawl endpoint works</ProseHeading>
+
+<ProseText>The endpoint runs asynchronously. Submit a starting URL, take back a job ID, and poll for results as pages finish, since Cloudflare built it for full-site crawls.</ProseText>
+
+<CodeBlock language="plain" code={"# 1. Start a crawl\ncurl -X POST \\\n  https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-rendering/crawl \\\n  -H \"Authorization: Bearer {token}\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"url\": \"https://example.com\", \"limit\": 100, \"formats\": [\"markdown\"]}'\n\n# Response: {\"success\": true, \"result\": \"c7f8s2d9-a8e7-...\" }\n\n# 2. Poll for results\ncurl https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-rendering/crawl/{job_id}"} />
+
+<ProseText>The main limits:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="MAX PAGES PER CRAWL" value="100K" variant="default" />
+
+  <StatCard label="OUTPUT FORMATS" value="3" variant="default" />
+
+  <StatCard label="MAX JOB RUNTIME" value="7 days" variant="default" />
+
+  <StatCard label="RESULT RETENTION" value="14 days" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="three-output-formats">Three output formats and why Markdown matters</ProseHeading>
+
+<ProseText>The /crawl endpoint returns three formats:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-code-bold" iconColor="teal" title="HTML" description="Raw page HTML with all markup intact, suited to traditional scraping, archiving, or cases where you need the full DOM." />
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="Markdown" description="Clean page content stripped of navigation, headers, and boilerplate. It fits LLM context windows well and saves up to 80% of tokens." />
+
+  <AlertCard icon="ph-brackets-curly-bold" iconColor="coral" title="JSON (AI-extracted)" description="Structured data extracted by Workers AI from a custom prompt and schema, so you get back only the fields you ask for." />
+
+</div>
+
+<ProseText>Markdown is the most useful option for AI agent readiness. Crawling a site with <code>formats: \["markdown"\]</code> returns clean text sized for an LLM context window. Pages with semantic HTML, a proper heading hierarchy, and meaningful content structure should produce better Markdown than pages built from JavaScript-rendered widgets and nested divs.</ProseText>
+
+<ProseText>The JSON option runs each page through Workers AI with your prompt and schema for <strong>structured data extraction at crawl scale</strong>:</ProseText>
+
+<CodeBlock language="json" code={"{\n  \"url\": \"https://example.com/products\",\n  \"limit\": 500,\n  \"formats\": [\"json\"],\n  \"jsonOptions\": {\n    \"prompt\": \"Extract product name, price, and availability\",\n    \"response_format\": {\n      \"type\": \"json_schema\",\n      \"json_schema\": {\n        \"name\": \"product\",\n        \"properties\": {\n          \"name\": \"string\",\n          \"price\": \"number\",\n          \"inStock\": \"boolean\"\n        }\n      }\n    }\n  }\n}"} />
+
+<ProseHeading level="h2" id="crawl-configuration">Crawl scope and discovery</ProseHeading>
+
+<ProseText>You control which pages the crawler visits and how it finds URLs:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Parameter</Eyebrow>
+
+        <Eyebrow as="th">Default</Eyebrow>
+
+        <Eyebrow as="th">Purpose</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium"><code>limit</code></td>
+
+        <td>10</td>
+
+        <td>Max pages to crawl (up to 100,000)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>depth</code></td>
+
+        <td>100,000</td>
+
+        <td>Max link depth from starting URL</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>source</code></td>
+
+        <td>all</td>
+
+        <td>Discovery method: <code>sitemaps</code>, <code>links</code>, or <code>all</code></td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>render</code></td>
+
+        <td>true</td>
+
+        <td>Execute JavaScript (false = fast static HTML fetch)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>includePatterns</code></td>
+
+        <td>None</td>
+
+        <td>Wildcard patterns to include (e.g. <code>/blog/\*\*</code>)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><code>excludePatterns</code></td>
+
+        <td>None</td>
+
+        <td>Patterns to skip (takes priority over includes)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>The <code>source</code> parameter sets how the crawler discovers URLs. With <code>sitemaps</code>, it follows your XML sitemaps alone, so a complete, current sitemap gives fuller coverage, whereas falling back to link discovery can miss orphaned pages.</ProseText>
+
+<ProseText>The <code>render</code> flag decides whether Cloudflare runs a headless browser. Passing <code>render: false</code> fetches static HTML, which is faster and cheaper, yet <strong>JavaScript-rendered content disappears</strong>. Client-rendered apps come back blank in static mode, while server-rendered pages return their full content.</ProseText>
+
+<ProseHeading level="h2" id="robots-txt">robots.txt controls what the crawler can reach</ProseHeading>
+
+<ProseText>The /crawl endpoint follows robots.txt fully, including <code>crawl-delay</code>, and marks blocked URLs in the output with <code>"status": "disallowed"</code>:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Blocked paths stay closed.</strong> If you block AI crawlers, /crawl does not access those pages.</li>
+
+  <li><strong>Misconfigured rules can cut off legitimate access.</strong> You may block agent access without knowing it. Some sites block every bot to stop training scrapers and lose agent access as a side effect.</li>
+
+  <li><strong>Rate limits work as written.</strong> Setting crawl-delay slows the endpoint down to the request rate you allow.</li>
+
+</ProseList>
+
+<ProseText>Because it runs as a <strong>signed bot</strong>, it declares itself as automated and cannot bypass bot detection, CAPTCHAs, or Cloudflare protection. That makes it the kind of crawler that robots.txt was designed for.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To check whether your robots.txt is configured correctly for AI agents, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink>. The scan scores your site on AI Content Discovery, including robots.txt analysis, sitemap detection, and crawler accessibility.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-this-means">What this means for AI agent readiness</ProseHeading>
+
+<ProseText>Cloudflare's /crawl endpoint is infrastructure, not an agent. It lowers the effort needed to build agents that read entire websites. Here is what changes in practice:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-users-bold" iconColor="teal" title="Easier crawling">
+
+    <ProseText>Anyone with a Cloudflare account can crawl up to 100,000 pages in one API call to feed a RAG pipeline, knowledge base, or competitive analysis tool. Assume your site <em>may</em> be crawled this way.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="Markdown output">
+
+    <ProseText>The Markdown output option shows that Cloudflare expects AI consumers to want clean, structured text. Pages written in semantic HTML should convert cleanly.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="coral" title="Structured data extraction">
+
+    <ProseText>With AI-powered JSON extraction, the structure of your content affects which data the endpoint can extract. Schema.org markup, clear headings, and consistent patterns should make extraction more accurate.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="default" title="Compliant by design">
+
+    <ProseText>Unlike raw scraping libraries, this bot follows robots.txt and crawl-delay, so your crawler directives, rate limits, and access policies actually take effect.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="readiness-checklist">Agent readiness checklist for the /crawl endpoint</ProseHeading>
+
+<ProseText>To prepare your site for this kind of crawling, work through these steps:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Audit your robots.txt.</strong> Confirm you are not blocking compliant AI crawlers by accident; you can disallow training bots while keeping agent access open.</li>
+
+  <li><strong>Keep your sitemap current.</strong> With <code>source: "sitemaps"</code>, your XML sitemap determines how completely the crawler covers your site.</li>
+
+  <li><strong>Use server-side rendering.</strong> Static mode (<code>render: false</code>) is faster and cheaper, so pages that work without JavaScript get crawled more efficiently.</li>
+
+  <li><strong>Clean up your semantic HTML.</strong> Clear headings, landmarks, and descriptive link text all produce cleaner Markdown output.</li>
+
+  <li><strong>Add structured data.</strong> JSON-LD and Schema.org types can help both Markdown conversion and AI-powered JSON extraction return accurate fields.</li>
+
+  <li><strong>Publish llms.txt.</strong> While /crawl discovers URLs through sitemaps and links, agents reading the crawled output may look for llms.txt to learn what your site offers.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="bigger-picture">Where /crawl fits</ProseHeading>
+
+<ProseText>Cloudflare already supports <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP integration</TextLink> on Workers AI and Playwright MCP for browser automation. The /crawl endpoint adds compliant full-site crawling with output formats built for AI pipelines.</ProseText>
+
+<ProseText>Crawlers used to scrape HTML for search indexes. Today agents also crawl sites to build knowledge bases, RAG pipelines, and structured datasets, and sites that are already machine-readable should produce cleaner output for that work.</ProseText>
+
+<ProseText>The practical test is whether the output of an AI crawl represents what your site offers.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.cloudflare.com/changelog/post/2026-03-10-br-crawl-endpoint/" target="_blank"> Cloudflare Changelog: Browser Rendering /crawl Endpoint (Open Beta) </TextLink> (official announcement, March 10, 2026)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/browser-rendering/rest-api/crawl-endpoint/" target="_blank"> Cloudflare Docs: /crawl Endpoint Technical Documentation </TextLink> (full API reference with configuration options)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/browser-rendering/" target="_blank"> Cloudflare Browser Rendering Overview </TextLink> (product overview and use cases)</li>
+
+  <li><TextLink href="/en/blog/ai-crawlers-ignore-llms-txt-but-ai-agents-dont"> IsAgentReady: AI Crawlers Ignore llms.txt, But AI Agents Don't </TextLink> (why the crawler vs agent distinction matters)</li>
+
+</ProseList>

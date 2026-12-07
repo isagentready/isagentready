@@ -1,0 +1,154 @@
+---
+slug: "what-ai-agents-actually-need-from-your-website"
+title: "Wat AI-agents echt van je website nodig hebben"
+description: "Botcontroles blokkeren niet-geverifieerde agents, beveiligingsheaders beschermen browsers en een API of MCP-server heb je alleen nodig als agents die moeten aanroepen."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-12-07"
+readingTime: 7
+order: 0
+---
+
+<ProseText>Sinds we in februari 2026 begonnen met scannen, liepen we steeds tegen hetzelfde probleem aan. Sites achter een botcontrole kregen toch een score tussen 5 en 50, berekend op de HTML van de blokkeerpagina zelf. Ook ontbrekende browser-beveiligingsheaders drukten de score, terwijl een agent op een productpagina niet stukloopt op <InlineCode>X-Frame-Options</InlineCode>.</ProseText>
+
+<ProseText>Op 7 december 2026 stapte IsAgentReady voor nieuwe scans over op <TextLink href="/nl/methodology">methodologie 2027-01</TextLink> om die vertekeningen weg te nemen. Die verandering maakt een praktische vraag voor elke site-eigenaar helder: wat hebben AI-agents echt van een website nodig, en wat lijkt alleen maar op agentgereedheid?</ProseText>
+
+<ProseHeading level="h2" id="waarom-een-botcontrole-agents-blokkeert">Waarom een botcontrole de meeste agents blokkeert</ProseHeading>
+
+<ProseText>Toen we 435 afgeronde websitescans opnieuw doorrekenden met de regels van 2027-01, bleken er 139 niet meetbaar. Negenentachtig sites gaven een botcontrole terug, 42 gaven een foutpagina of een leeg antwoord, en 8 blokkeerden het verzoek met een 401 of 403.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Botcontroles" value="89" variant="coral" secondaryText="Blokkeerpagina's in plaats van echte inhoud" />
+
+  <StatCard label="Toegangsfouten" value="42" variant="gold" secondaryText="Foutpagina's of lege antwoorden bij het ophalen" />
+
+  <StatCard label="Geblokkeerde verzoeken" value="8" variant="default" secondaryText="HTTP 401 of 403 op de startpagina" />
+
+</div>
+
+<ProseText>In het oude model kregen die sites toch een score tussen 5 en 50, vaak een C of D. In werkelijkheid beoordeelde de scanner de blokkeerpagina of een leeg antwoord. Een score plakken op een pagina die je nooit hebt gezien, verbergt het echte probleem achter schijnnauwkeurigheid.</ProseText>
+
+<ProseText>Een botmuur werkt als een dichte winkeldeur. Je kunt de schappen binnen niet beoordelen als je niet voorbij het slot komt. Geverifieerde bots en ondertekende agents (via Web Bot Auth) komen soms door een botcontrole heen, maar een niet-geverifieerde agent die op een blokkeerpagina stuit, krijgt je koppen en gestructureerde data nooit te zien.</ProseText>
+
+<ProseText>Daarom is toegang nu een poort voordat de puntentelling begint. Geeft de startpagina een botcontrole, een blokkade of een foutpagina terug, dan probeert de scanner het na twee seconden nog een keer. Bij een tweede mislukking stopt de scan als <strong>niet meetbaar</strong>, zonder score, lettercijfer of plek in de ranglijst.</ProseText>
+
+<ProseText>Agents draaien bovendien vanaf cloud-IP-reeksen. Als je firewall hostingproviders standaard blokkeert, blokkeer je ook agents. Zet geverifieerde of ondertekende agents op je toelatingslijst, beperk botbescherming tot inlogpagina's, afrekenstromen en beheeromgevingen, en laat openbare pagina's zonder botcontrole een gewone 200 geven op een eenvoudig HTTP-verzoek.</ProseText>
+
+<ProseText>Lever daarnaast een geldige tekstversie van <InlineCode>robots.txt</InlineCode>. Volgens <TextLink href="https://www.rfc-editor.org/rfc/rfc9309" target="_blank">RFC 9309</TextLink> laat een leeg bestand of elke 4xx alle crawlers toe, en zegt een 5xx tegen crawlers dat ze niets mogen ophalen. Een HTML-blokkeerpagina op <InlineCode>/robots.txt</InlineCode> is ook geen geldig beleid.</ProseText>
+
+<ProseHeading level="h2" id="waarom-beveiligingsheaders-niet-in-de-score-thuishoren">Waarom beveiligingsheaders niet in de score thuishoren</ProseHeading>
+
+<ProseText>Elke productiesite hoort HTTPS te gebruiken en browser-beveiligingsheaders mee te sturen: HSTS, Content Security Policy, <InlineCode>X-Content-Type-Options</InlineCode>, framebeveiliging en <InlineCode>Referrer-Policy</InlineCode>. HTTPS blijft belangrijk om je site veilig op te halen, terwijl de andere headers bezoekers in een browser beschermen tegen clickjacking, MIME-sniffing en cross-site scripting.</ProseText>
+
+<ProseText>Browser-beveiligingsheaders zeggen weinig over de vraag of een AI-agent je site kan vinden, lezen of gebruiken. Van de 282 sites die onder beide versies een score kregen, gingen er 86 met 10 punten of meer omhoog. Bij 61 daarvan was het uit de score halen van zwakke beveiligingsheaders een van de oorzaken.</ProseText>
+
+<ProseText>In 2027-01 verhuizen deze browser-beveiligingsheaders (plus de HTTPS-controle) naar een apart paneel voor <strong>Webbeveiligingshygiëne</strong>. Je ziet ontbrekende headers nog steeds terug in je rapport, maar ze veranderen je score voor agentgereedheid niet meer.</ProseText>
+
+<ProseHeading level="h2" id="een-api-of-mcp-server-heb-je-alleen-nodig-als-agents-die-moeten-aanroepen">Een API of MCP-server heb je alleen nodig als agents die moeten aanroepen</ProseHeading>
+
+<ProseText>De meeste websites hebben geen openbare REST-API of MCP-server nodig. Een restaurant, een adviesbureau, een documentatiesite of een blog werkt prima voor AI-agents zodra de pagina's bereikbaar zijn, de HTML zonder zware JavaScript-bundel leesbaar is en de formulieren duidelijke labels hebben.</ProseText>
+
+<ProseText>In onze herberekening van 287 gescoorde sites boden er 215 geen API of MCP-server aan, en 72 wel. In het oude model golden de controles voor agentprotocollen ook voor sites zonder API of MCP-server.</ProseText>
+
+<ProseText>Onder 2027-01 telt <strong>Agent-interfaces</strong> alleen mee wanneer een site een REST-API aanbiedt (via een geldig OpenAPI- of Swagger-document, of een API-catalogus met een <InlineCode>service-desc</InlineCode>-link) of een MCP-server (via een MCP-serverkaart, een vermelding in een AI-catalogus of een werkend <InlineCode>/mcp</InlineCode>-endpoint). Biedt je site geen van beide aan, dan valt dat gewicht weg en berekenen we de score uit de overige categorieën.</ProseText>
+
+<ProseText>Zodra je wel een interface aanbiedt, proberen agents die aan te roepen, waardoor een kapotte interface erger is dan geen interface. Een OpenAPI-bestand zonder operaties (<InlineCode>paths: {}</InlineCode>) levert nog maar halve punten op. Een aangeboden MCP-server die met een fout antwoordt, of een serverkaart zonder endpoint, zakt voor de live-controle.</ProseText>
+
+<ProseText>Is de interface beveiligd (herkenbaar aan een 401 met <InlineCode>WWW-Authenticate</InlineCode> of OAuth-metadata), dan zijn voor volledige punten <TextLink href="https://www.rfc-editor.org/rfc/rfc9728" target="_blank">RFC 9728</TextLink>-metadata voor beveiligde bronnen nodig plus <TextLink href="https://www.rfc-editor.org/rfc/rfc8414" target="_blank">RFC 8414</TextLink>- of OpenID Connect-metadata voor de autorisatieserver met bijpassende <InlineCode>issuer</InlineCode>, <InlineCode>S256</InlineCode> en <InlineCode>scopes_supported</InlineCode>. Een enkel geldig document, of alleen OpenAPI-beveiligingsschema's, levert halve punten op.</ProseText>
+
+<ProseHeading level="h2" id="wat-wel-meetelt-in-de-score">Wat wel meetelt in de score: vier onderdelen</ProseHeading>
+
+<ProseText>Komt een site voorbij de toegangspoort, dan meet methodologie 2027-01 vier categorieën. Twee gelden altijd, en twee alleen wanneer je site dat onderdeel echt heeft.</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="Toegang en vindbaarheid" value="35%" variant="teal" secondaryText="Altijd gemeten" />
+
+  <StatCard label="Leesbare inhoud" value="35%" variant="teal" secondaryText="Altijd gemeten" />
+
+  <StatCard label="Interactie" value="15%" variant="default" secondaryText="Bij interactie" />
+
+  <StatCard label="Agent-interfaces" value="15%" variant="default" secondaryText="Als aangeboden" />
+
+</div>
+
+<ProseHeading level="h3" id="access-and-discovery">1. Toegang en vindbaarheid (35%)</ProseHeading>
+
+<ProseText>Kan een AI-crawler of ophalende agent je pagina's vinden en zien wat hij mag ophalen? Deze categorie controleert:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Regels voor AI-crawlers in <InlineCode>robots.txt</InlineCode></strong>: een blokkeerregel kost alleen punten als die echt je startpagina of een interne link vanaf de startpagina raakt, zodat het afschermen van <InlineCode>/admin</InlineCode> of <InlineCode>/intern</InlineCode> geen strafpunten meer oplevert.</li>
+
+  <li><strong>Meta-robots-regels</strong>: controleren of <InlineCode>noindex</InlineCode> of andere beperkingen niet per ongeluk openbare pagina's blokkeren.</li>
+
+  <li><strong>Geldige <InlineCode>robots.txt</InlineCode> en XML-sitemap</strong>: geldige opbouw en een bereikbare sitemap.</li>
+
+  <li><strong>Soft-404-hygiëne</strong>: een echte HTTP 404 teruggeven voor niet-bestaande URL's in plaats van een 200-pagina met de tekst "Niet gevonden".</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="readable-content">2. Leesbare inhoud (35%)</ProseHeading>
+
+<ProseText>Kan een agent uit je HTML direct de tekst halen en vaststellen wie de afzender van de site is? Deze categorie controleert:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Server-gerenderde inhoud</strong>: je hoofdtekst staat al in de eerste HTML-reactie, zodat agents die geen JavaScript uitvoeren geen lege schil krijgen.</li>
+
+  <li><strong>Basis van het document</strong>: een duidelijke <InlineCode>&lt;title&gt;</InlineCode>, een geldig <InlineCode>lang</InlineCode>-attribuut en een logische koppenstructuur.</li>
+
+  <li><strong>Semantische structuur</strong>: semantische regio's (<InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;nav&gt;</InlineCode>, <InlineCode>&lt;article&gt;</InlineCode>) met een eigen toegankelijk label zodra een regio vaker voorkomt.</li>
+
+  <li><strong>Afbeeldingen en links</strong>: beschrijvende alt-teksten en duidelijke linkteksten in plaats van algemeenheden als "klik hier".</li>
+
+  <li><strong>Site-identiteit en gestructureerde data</strong>: geldige Schema.org JSON-LD met een <InlineCode>Organization</InlineCode>- of <InlineCode>WebSite</InlineCode>-knooppunt waarvan de <InlineCode>url</InlineCode> op je eigen domein staat, aangevuld met relevante schematypen, entiteitskoppelingen en vertrouwenspagina's.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="interaction">3. Interactie (15%, als er interactie is)</ProseHeading>
+
+<ProseText>Browser-agents klikken op knoppen en vullen formulieren in namens bezoekers. Deze categorie telt alleen mee wanneer de pagina server-gerenderde inhoud en interactieve elementen heeft, en controleert:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Knopnamen en formulierlabels</strong>: elke knop heeft een toegankelijke naam en elk invoerveld een duidelijk label.</li>
+
+  <li><strong>Automatisch aanvullen en toetsenbord</strong>: standaard <InlineCode>autocomplete</InlineCode>-waarden waar die passen en werkende toetsenbordnavigatie.</li>
+
+  <li><strong>Widgetstatus en <InlineCode>aria-hidden</InlineCode></strong>: dynamische onderdelen geven hun status door en interactieve elementen zitten niet verborgen voor de toegankelijkheidsboom.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="agent-interfaces">4. Agent-interfaces (15%, als je er een aanbiedt)</ProseHeading>
+
+<ProseText>Wanneer je site een REST-API of MCP-server aanbiedt, controleert deze categorie of die in de praktijk ook werkt: een geldige OpenAPI-specificatie met echte operaties en gedocumenteerde parameters, een veilige live GET-controle, gestructureerde foutmeldingen, live MCP-verificatie en geldige RFC 9728- en RFC 8414-authenticatiemetadata (of halve punten voor een geldig document of OpenAPI-beveiligingsschema's) zodra inloggen vereist is.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Opkomende signalen zoals <InlineCode>llms.txt</InlineCode>, Markdown-inhoudsonderhandeling, Link-headers, A2A Agent Cards en API-catalogi blijven zichtbaar in je rapport in een apart paneel <strong>Opkomende praktijken</strong> met een eigen adoptiepercentage. Experimentele controles (waaronder WebMCP), beveiligingsheaders en AI-gebruiksvoorkeuren (<InlineCode>Content-Usage</InlineCode>, <InlineCode>__usage_ai-training</InlineCode>, <InlineCode>TDMRep</InlineCode>, <InlineCode>ai.txt</InlineCode>) tonen we apart, zonder invloed op je hoofdscore.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="een-2027-01-rapport-lezen">Een 2027-01-rapport lezen</ProseHeading>
+
+<ProseText>De schaal werkt met vijf banden: A vanaf 90, B vanaf 75, C vanaf 60, D vanaf 40 en F onder 40 (groen vanaf 75, oranje vanaf 60). Een scan die bij de toegangspoort stopt is <strong>niet meetbaar</strong> en krijgt geen score. Een enkele controle die een tijdslimiet raakte of niet gemeten kon worden is <strong>niet gemeten</strong> en telt nooit als onvoldoende; we laten die buiten de noemer, en als meer dan 25% van de punten in een verplichte categorie niet gemeten is, wordt de scan onvolledig, zonder score. Eerdere scans behouden hun oorspronkelijke score en methodologieversie, terwijl de openbare <TextLink href="/nl/rankings">ranglijst</TextLink> opnieuw begint met alleen 2027-01-scans. Bekijk het volledige overzicht van wijzigingen in de <TextLink href="/nl/methodology#changelog">wijzigingslijst van de methodologie</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="wat-je-als-eerste-op-je-eigen-site-kunt-controleren">Wat je als eerste op je eigen site kunt controleren</ProseHeading>
+
+<ProseText>Wil je deze week aan de slag om je site beter bruikbaar te maken voor AI-agents, loop dan deze vier stappen in volgorde langs:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Test gewone HTTP-toegang.</strong> Haal je startpagina en <InlineCode>/robots.txt</InlineCode> op zonder cookies of JavaScript. Beide horen zonder botcontrole een geldig antwoord te geven, en je <InlineCode>robots.txt</InlineCode> blokkeert alleen paden die je wilt afschermen.</li>
+
+  <li><strong>Bekijk de ruwe HTML.</strong> Open de paginabron voordat scripts draaien. Controleer of je hoofdtekst, <InlineCode>&lt;title&gt;</InlineCode>, <InlineCode>lang</InlineCode>-attribuut, koppenstructuur en <InlineCode>Organization</InlineCode>- of <InlineCode>WebSite</InlineCode>-JSON-LD (met een <InlineCode>url</InlineCode> op je eigen domein) er allemaal in staan.</li>
+
+  <li><strong>Loop knoppen en formulieren na.</strong> Zorg dat elk invoerveld een vast label heeft, elke knop een duidelijke toegankelijke naam heeft en geen enkel actief onderdeel binnen <InlineCode>aria-hidden="true"</InlineCode> staat.</li>
+
+  <li><strong>Controleer een aangeboden API of MCP-server.</strong> Publiceer je een OpenAPI-specificatie of een MCP-endpoint, test dan of het endpoint goed antwoordt, echte operaties beschrijft en RFC 9728- en RFC 8414-authenticatiemetadata aanbiedt als toegang is afgeschermd.</li>
+
+</ProseList>
+
+<ProseText>Een automatische score meet alleen wat je site publiceert, en vervangt niet het testen van een echte bezoekertaak met een agent. Toch maakt het scheiden van echte blokkades, browserhygiëne en optionele protocollen direct duidelijk waar je het beste begint. <TextLink href="/nl/">Scan je site opnieuw</TextLink> voor je 2027-01-rapport en de nieuwe ranglijst, of bekijk het volledige overzicht van wijzigingen in de <TextLink href="/nl/methodology#changelog">wijzigingslijst van de methodologie</TextLink>.</ProseText>

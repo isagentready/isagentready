@@ -1,0 +1,18 @@
+{
+  "name": "@isagentready/outcomes",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./imports": "./src/Imports.ts",
+    "./sources": "./src/Sources.ts",
+    "./envelope": "./src/Envelope.ts",
+    "./errors": "./src/Errors.ts",
+    "./timeline": "./src/Timeline.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/outbound-transport": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  }
+}

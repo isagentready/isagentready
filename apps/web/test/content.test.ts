@@ -1,0 +1,258 @@
+/**
+ * The blog content, the feeds, the sitemap and the Markdown negotiation, with local data only.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
+import { getPost, isPostFrontMatter, listPosts, relatedPosts } from "../src/blog/posts.ts";
+import { atomFeed } from "../src/server/feed.ts";
+import { prefersMarkdown } from "../src/server/site-markdown.ts";
+import { scanSitemap, sitemapIndex, staticSitemap } from "../src/server/sitemap.ts";
+import { sites } from "../src/shell/site.ts";
+import { parseFrontMatter } from "../vite-front-matter.ts";
+
+const contentDir = new URL("../content/blog/", import.meta.url);
+
+describe("blog content", () => {
+  it("has the same posts in both locales", () => {
+    const en = readdirSync(new URL("en/", contentDir)).toSorted();
+    const nl = readdirSync(new URL("nl/", contentDir)).toSorted();
+    expect(en).toEqual(nl);
+    expect(
+      listPosts("en")
+        .map((post) => `${post.slug}.mdx`)
+        .toSorted(),
+    ).toEqual(en);
+  });
+
+  it("has valid front matter in each file", () => {
+    for (const post of listPosts("en")) {
+      expect(isPostFrontMatter({ ...post, tags: [...post.tags] })).toBe(true);
+    }
+    expect(isPostFrontMatter({ slug: "x", title: "x" })).toBe(false);
+    expect(isPostFrontMatter({ ...listPosts("en")[0], publishedAt: "March 2026" })).toBe(false);
+  });
+
+  it("orders the posts newest first, with the Phoenix order for equal dates", () => {
+    const dates = listPosts("en").map((post) => post.publishedAt);
+    expect(dates).toEqual(dates.toSorted().toReversed());
+    const sameDay = listPosts("en").filter((post) => post.publishedAt === "2026-03-16");
+    expect(sameDay.map((post) => post.slug)).toEqual([
+      "content-negotiation-for-ai-agents-why-sentry-serves-markdown-over-html",
+      "vercel-agent-browser-why-a-cli-beats-mcp-for-browser-automation",
+    ]);
+  });
+
+  it("gives the Dutch metadata on the Dutch list", () => {
+    expect(getPost("nl", "what-is-ai-agent-readiness")?.title).toBe(
+      "Wat is AI agent readiness en waarom heeft je website het nodig?",
+    );
+  });
+
+  it("finds related posts by shared tags", () => {
+    const post = getPost("en", "what-is-webmcp-and-why-your-website-needs-it");
+    expect(post).toBeDefined();
+    const related = post === undefined ? [] : relatedPosts(post, 3);
+    expect(related).toHaveLength(3);
+    expect(related.every((other) => other.tags.some((tag) => post?.tags.includes(tag)))).toBe(true);
+  });
+
+  it("keeps checked posts on single-line elements, so MDX adds no paragraphs", () => {
+    for (const filePath of [
+      "en/what-is-webmcp-and-why-your-website-needs-it.mdx",
+      "en/what-is-ai-agent-readiness.mdx",
+      "nl/what-is-ai-agent-readiness.mdx",
+    ]) {
+      const file = readFileSync(new URL(filePath, contentDir), "utf8");
+      const body = file.split("---\n").slice(2).join("---\n");
+      const textLines = body
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line !== "" && !line.startsWith("<"));
+      expect(textLines).toEqual([]);
+    }
+  });
+
+  it("describes the four methodology 2027-01 categories in what-is-ai-agent-readiness", () => {
+    const validChartColors = new Set([
+      "discovery",
+      "search",
+      "protocols",
+      "semantics",
+      "security",
+      "coral",
+      "teal",
+      "cyan",
+      "gold",
+      "violet",
+      "sage",
+    ]);
+    for (const [locale, expected, forbidden] of [
+      [
+        "en",
+        [
+          "methodology 2027-01",
+          "Access and discovery (35%)",
+          "Readable content (35%)",
+          "Interaction (15%, when applicable)",
+          "Agent interfaces (15%, when advertised)",
+          "Experimental protocols",
+        ],
+        [
+          "five categories",
+          "five weighted categories",
+          "across 5 categories",
+          "name</inlinecode> and <inlinecode>url</inlinecode> match your own host",
+        ],
+      ],
+      [
+        "nl",
+        [
+          "methodologie 2027-01",
+          "Toegang en vindbaarheid (35%)",
+          "Leesbare inhoud (35%)",
+          "Interactie (15%, wanneer van toepassing)",
+          "Agent-interfaces (15%, wanneer aangeboden)",
+          "Experimentele protocollen",
+        ],
+        [
+          "vijf categorieën",
+          "vijf gewogen categorieën",
+          "across 5 categories",
+          "name</inlinecode> en <inlinecode>url</inlinecode> op je eigen domein",
+        ],
+      ],
+    ] as const) {
+      const post = getPost(locale, "what-is-ai-agent-readiness");
+      expect(post?.updatedAt).toBe("2026-12-07");
+
+      const file = readFileSync(
+        new URL(`${locale}/what-is-ai-agent-readiness.mdx`, contentDir),
+        "utf8",
+      );
+      const body = file.split("---\n").slice(2).join("---\n");
+      for (const phrase of expected) {
+        expect(body).toContain(phrase);
+      }
+      for (const phrase of forbidden) {
+        expect(body.toLowerCase()).not.toContain(phrase.toLowerCase());
+      }
+
+      const barMatch = /<SegmentedBar\b[^>]*segments=\{(\[[^\n]*?\])\}/.exec(body);
+      expect(barMatch).not.toBeNull();
+      const parsed: unknown = JSON.parse(barMatch?.[1] ?? "[]");
+      expect(Array.isArray(parsed)).toBe(true);
+      const segments = Array.isArray(parsed) ? parsed : [];
+      const values = segments.map((item: unknown) =>
+        typeof item === "object" && item !== null && "value" in item ? item.value : null,
+      );
+      const colors = segments.map((item: unknown) =>
+        typeof item === "object" &&
+        item !== null &&
+        "color" in item &&
+        typeof item.color === "string"
+          ? item.color
+          : "",
+      );
+      expect(values).toEqual([35, 35, 15, 15]);
+      expect(colors.every((color) => validChartColors.has(color))).toBe(true);
+    }
+  });
+});
+
+describe("feed", () => {
+  it("escapes the text and orders the entries like the posts", () => {
+    const posts = listPosts("en").slice(0, 2);
+    const feed = atomFeed("https://isagentready.com", "en", posts, "2026-12-02");
+    expect(
+      feed.startsWith(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">',
+      ),
+    ).toBe(true);
+    expect(feed).toContain(`<updated>${posts[0]?.publishedAt ?? ""}T00:00:00Z</updated>`);
+    expect(atomFeed("https://isagentready.com", "en", [], "2026-12-02")).toContain(
+      "<updated>2026-12-02T00:00:00Z</updated>",
+    );
+    const unsafe = atomFeed(
+      "https://isagentready.com",
+      "en",
+      posts.slice(0, 1).map((post) => ({ ...post, slug: "x", title: "<b>&\"'" })),
+      "2026-12-02",
+    );
+    expect(unsafe).toContain("<title>&lt;b&gt;&amp;&quot;&apos;</title>");
+  });
+});
+
+describe("sitemap", () => {
+  const input = {
+    site: sites.isagentready,
+    scannedDomains: Array.from({ length: 401 }, (_, index) => ({
+      domain: `site-${index}.example`,
+      completedAt: index === 0 ? "2026-11-30T10:00:00Z" : null,
+    })),
+    posts: listPosts("en"),
+    industrySlugs: ["news"],
+    toolPaths: ["/tools/robots-txt-tester"],
+    checkpointIds: ["ia.robots-txt"],
+  };
+
+  it("lists the static sitemap and one file per 400 scanned domains", () => {
+    const index = sitemapIndex(input);
+    expect(index).toContain("<loc>https://isagentready.com/sitemaps/static.xml</loc>");
+    expect(index).toContain(
+      "<loc>https://isagentready.com/sitemaps/scans-2.xml</loc><lastmod>2026-11-30</lastmod>",
+    );
+    expect(index).not.toContain("scans-3.xml");
+  });
+
+  it("gives each page in both locales with the hreflang alternates", () => {
+    const sitemap = staticSitemap(input);
+    expect(sitemap).toContain(
+      "<loc>https://isagentready.com/nl/methodology/checkpoints/ia.robots-txt</loc>",
+    );
+    expect(sitemap).toContain(
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://isagentready.com/en/rankings/news"/>',
+    );
+  });
+
+  it("leaves out the main site pages on webmcpaudit.com", () => {
+    const sitemap = staticSitemap({ ...input, site: sites.webmcpaudit, posts: [] });
+    expect(sitemap).not.toContain("/developers");
+    expect(sitemap).not.toContain("/blog");
+  });
+
+  it("gives a 404 for a scan page that does not exist", () => {
+    expect(scanSitemap(input, "scans-2.xml")).toContain("site-400.example");
+    expect(scanSitemap(input, "scans-3.xml")).toBeNull();
+    expect(scanSitemap(input, "scans-0.xml")).toBeNull();
+    expect(scanSitemap(input, "../etc.xml")).toBeNull();
+  });
+});
+
+describe("prefersMarkdown", () => {
+  it.each([
+    ["text/markdown", true],
+    ["text/markdown, text/html;q=0.5", true],
+    ["text/html, text/markdown", false],
+    ["text/markdown;q=0", false],
+    ["*/*", false],
+    [null, false],
+    ["text/html;q=0.5, text/markdown;q=0.5", false],
+    ["text/markdown;q=abc", false],
+  ])("%s gives %s", (accept, expected) => {
+    expect(prefersMarkdown(accept)).toBe(expected);
+  });
+});
+
+describe("parseFrontMatter", () => {
+  it("reads one JSON value per line", () => {
+    expect(
+      parseFrontMatter(
+        '---\nslug: "a"\ntags: ["x","y"]\nreadingTime: 6\n---\n\n<ProseText>Body</ProseText>\n',
+      ),
+    ).toEqual({ slug: "a", tags: ["x", "y"], readingTime: 6 });
+  });
+
+  it("gives no fields without front matter", () => {
+    expect(parseFrontMatter("<ProseText>Body</ProseText>\n")).toEqual({});
+  });
+});

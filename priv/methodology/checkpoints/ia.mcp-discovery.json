@@ -1,0 +1,79 @@
+{
+  "id": "ia.mcp-discovery",
+  "legacy_id": "4.4",
+  "ar_practice_ids": [
+    "AR-ACT-03",
+    "AR-ACT-10"
+  ],
+  "ar_mapping": "partial",
+  "name": "MCP discovery",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-03",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
+  "references": [
+    {
+      "title": "Model Context Protocol",
+      "url": "https://modelcontextprotocol.io",
+      "kind": "guide"
+    },
+    {
+      "title": "MCP specification",
+      "url": "https://spec.modelcontextprotocol.io",
+      "kind": "spec"
+    },
+    {
+      "title": "SEP-1649 server card",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish an MCP server card with serverInfo and a transport object.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /.well-known/mcp/server-card.json with serverInfo.name and a transport.",
+        "code_example": "{\n  \"serverInfo\": {\"name\": \"Example MCP\", \"version\": \"1.0.0\"},\n  \"transport\": {\"type\": \"streamable-http\", \"endpoint\": \"https://example.com/mcp\"}\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Link the MCP endpoint from llms.txt and the AI Catalog.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.mcp-discovery"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/mcp/server-card.json | jq -e '.serverInfo.name or .name'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "MCP-discovery",
+      "why": "Het Model Context Protocol (MCP) is de standaard om AI-assistenten met externe tools en data te verbinden. Een discoverydocument laat AI-systemen je MCP-server vinden en verbinden.",
+      "fix_summary": "Publiceer een MCP-servercard met serverInfo en een transport-object.",
+      "steps": [
+        "Maak /.well-known/mcp/server-card.json met serverInfo.name en een transport.",
+        "Link het MCP-endpoint vanuit llms.txt en de AI Catalog."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

@@ -1,0 +1,490 @@
+/**
+ * The audit workflow: the replacement of the Oban `AuditJob` on the
+ * dedicated `audits` queue.
+ *
+ * 1. `admit/<tick>`: wait in the audit queue for a free slot. The run stays
+ *    queued meanwhile. The audit queue is its own object with its own
+ *    slots, so audits never take a slot of the free scans.
+ * 2. `claim`: `claimAuditRun` starts the attempt of this instance.
+ * 3. `step/<n>/<try>`: one `auditStep` per activity: the first page and the
+ *    discovery, then one page per step, then the report. Each step renews
+ *    the slot. The network part runs in the audit runner container.
+ * 4. `skip/<n>`: a page that stopped the runner two times is recorded as
+ *    failed, and the crawl continues.
+ * 5. `end`: free the slot and stop the container.
+ *
+ * Every step is safe to repeat: the domain functions compare and set on
+ * the run status, the generation and the stored crawl position. Two
+ * instances of one run cannot both write a step.
+ */
+import type { BatchError, QueryError } from "@isagentready/db/Errors";
+import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import { SiteAudits } from "@isagentready/db/SiteAudits";
+import { auditTimeoutMillis } from "@isagentready/site-audits/engine";
+import {
+  auditStep,
+  claimAuditRun,
+  failAuditRun,
+  ReportStore,
+  skipAuditPage,
+} from "@isagentready/site-audits/runs";
+import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { Activity, DurableClock, Workflow, type WorkflowEngine } from "effect/workflow";
+import type { AdmissionPolicy, Admission } from "../scans/admission.ts";
+import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
+import {
+  AuditRunnerGateway,
+  defaultStepLimits,
+  remoteAuditEngine,
+  type StepLimits,
+} from "./engine.ts";
+
+/** The audit queue: the slots of the running audits and the audits that wait. */
+export class AuditAdmission extends Context.Service<
+  AuditAdmission,
+  {
+    readonly acquire: (
+      runId: string,
+      policy: AdmissionPolicy,
+      resume: boolean,
+    ) => Effect.Effect<Admission>;
+    readonly release: (runId: string) => Effect.Effect<void>;
+    /** `true` while a live workflow of the run holds a slot or a fresh queue entry. */
+    readonly holds: (runId: string, staleMs: number) => Effect.Effect<boolean>;
+    /** The place of a queued run in the audit queue (1 is next), or `null`. */
+    readonly place: (runId: string, staleMs: number) => Effect.Effect<number | null>;
+  }
+>()("@isagentready/api/AuditAdmission") {}
+
+export interface AuditPipelineSettings {
+  readonly limits: StepLimits;
+  /** The audits that run at the same time: the slots of the audit queue. */
+  readonly capacity: number;
+  /** The wait between two questions of a queued audit for a free slot. */
+  readonly queuePollMs: number;
+  /**
+   * The longest wait in the audit queue. Then the workflow claims the run
+   * and fails it, so the owner can retry it later.
+   */
+  readonly maxQueueWaitMs: number;
+  /** The wait before the next try when no runner is ready. */
+  readonly notReadyDelayMs: number;
+  /** The tries without a ready runner before the run fails. */
+  readonly maxNotReadyTries: number;
+  /**
+   * The most steps of one run: the first step, at most 500 pages, the
+   * report and a margin. A run that needs more fails.
+   */
+  readonly maxSteps: number;
+  /**
+   * The hard stop of one audit after its claim: the time budget of the
+   * crawl (60 minutes, `auditTimeoutMillis`) and one page deadline.
+   */
+  readonly auditDeadlineMs: number;
+}
+
+export const defaultAuditPipelineSettings: AuditPipelineSettings = {
+  limits: defaultStepLimits,
+  capacity: 1,
+  queuePollMs: 60_000,
+  maxQueueWaitMs: 24 * 3_600_000,
+  notReadyDelayMs: 15_000,
+  maxNotReadyTries: 40,
+  maxSteps: 520,
+  auditDeadlineMs: auditTimeoutMillis + defaultStepLimits.pageDeadlineMs,
+};
+
+export const AuditPipelineConfig = Context.Reference<AuditPipelineSettings>(
+  "@isagentready/api/AuditPipelineConfig",
+  { defaultValue: () => defaultAuditPipelineSettings },
+);
+
+/**
+ * The rules of the audit queue. A lease covers one step with a retry after
+ * a D1 or R2 error, the container start and a margin. Each step renews it.
+ * A queued audit that missed three questions leaves the queue.
+ */
+export const auditAdmissionPolicy = (settings: AuditPipelineSettings): AdmissionPolicy => ({
+  capacity: settings.capacity,
+  leaseMs: 2 * settings.limits.prepareDeadlineMs + settings.notReadyDelayMs + 90_000,
+  staleMs: 3 * settings.queuePollMs + 60_000,
+  maxQueued: 200,
+});
+
+const InfraError = Schema.Union([DatabaseError, LimitExceeded]);
+
+/** The audit workflow. One instance runs one attempt of one run. */
+export const AuditWorkflow = Workflow.make("SiteAudit", {
+  payload: {
+    runId: Schema.String,
+    generation: Schema.Int,
+    attempt: Schema.Int,
+    /** `<run id>-<generation>-<attempt>` (`workflowStart`). */
+    instanceId: Schema.String,
+  },
+  success: Schema.Void,
+  error: InfraError,
+  idempotencyKey: ({ instanceId }) => instanceId,
+});
+
+type AuditWorkflowPayload = typeof AuditWorkflow.payloadSchema.Type;
+
+/** A `BatchConflict` of a fail means that another writer finished the run first. */
+const asQueryError = <A, R>(
+  effect: Effect.Effect<A, BatchError, R>,
+): Effect.Effect<A | undefined, QueryError, R> =>
+  Effect.catchTag(effect, "@isagentready/db/BatchConflict", () => Effect.undefined);
+
+const isActive = (runId: string) =>
+  Effect.map(
+    Effect.flatMap(Effect.service(SiteAudits), (audits) => audits.getRunWithOrder(runId)),
+    (found) =>
+      Option.isSome(found) &&
+      (found.value.run.status === "queued" || found.value.run.status === "running"),
+  );
+
+const admitStep = (runId: string, tick: number) =>
+  Activity.make({
+    name: `admit/${tick}`,
+    success: AdmitOutcome,
+    error: InfraError,
+    execute: Effect.gen(function* () {
+      const admission = yield* AuditAdmission;
+      if (!(yield* isActive(runId))) {
+        yield* admission.release(runId);
+        return { _tag: "Inactive" as const };
+      }
+      return yield* admission.acquire(
+        runId,
+        auditAdmissionPolicy(yield* AuditPipelineConfig),
+        false,
+      );
+    }),
+  });
+
+/** Waits in the audit queue until the run has a slot. `Busy`: the longest wait ended or the queue is full. */
+const waitForSlot = (runId: string) =>
+  Effect.gen(function* () {
+    const settings = yield* AuditPipelineConfig;
+    return yield* waitInQueue({
+      ask: (tick) => withInfraRetry(admitStep(runId, tick), `admit/${tick}/retry`),
+      label: "",
+      pollMs: settings.queuePollMs,
+      maxWaitMs: settings.maxQueueWaitMs,
+    });
+  });
+
+const ClaimOutcome = Schema.Union([
+  Schema.TaggedStruct("Claimed", {}),
+  Schema.TaggedStruct("Stop", { reason: Schema.String }),
+]);
+
+const claimStep = (payload: AuditWorkflowPayload) =>
+  Activity.make({
+    name: "claim",
+    success: ClaimOutcome,
+    error: InfraError,
+    execute: Effect.map(
+      claimAuditRun(payload.runId, payload.attempt, payload.generation),
+      (outcome) =>
+        outcome.kind === "claimed"
+          ? { _tag: "Claimed" as const }
+          : { _tag: "Stop" as const, reason: outcome.reason },
+    ),
+  });
+
+const StepResult = Schema.Union([
+  Schema.TaggedStruct("Continue", {}),
+  Schema.TaggedStruct("Finished", { status: Schema.Literals(["completed", "failed"]) }),
+  Schema.TaggedStruct("Stop", { reason: Schema.String }),
+  /** The runner gave no result. `notReady`: no runner started. */
+  Schema.TaggedStruct("RunnerLost", { notReady: Schema.Boolean }),
+  /** The run lost its slot in the audit queue. */
+  Schema.TaggedStruct("Requeue", {}),
+]);
+type StepResult = typeof StepResult.Type;
+
+/** The hard stop of the audit: the run fails when its time since the claim passed the deadline. */
+const pastDeadline = (runId: string, deadlineMs: number) =>
+  Effect.gen(function* () {
+    const found = yield* (yield* SiteAudits).getRunWithOrder(runId);
+    const startedAt = Option.match(found, {
+      onNone: () => null,
+      onSome: (value) => value.run.started_at,
+    });
+    return startedAt !== null && (yield* Clock.currentTimeMillis) - startedAt > deadlineMs;
+  });
+
+const outcomeOf = (outcome: Effect.Success<ReturnType<typeof auditStep>>): StepResult => {
+  switch (outcome.kind) {
+    case "continue":
+      return { _tag: "Continue" };
+    case "finished":
+      return { _tag: "Finished", status: outcome.status };
+    case "stop":
+      return { _tag: "Stop", reason: outcome.reason };
+    default: {
+      const exhaustive: never = outcome;
+      return exhaustive;
+    }
+  }
+};
+
+/** One audit step. It renews the slot of the run first. */
+const runStep = (runId: string, name: string, generation: number) =>
+  Activity.make({
+    name,
+    success: StepResult,
+    error: InfraError,
+    execute: Effect.gen(function* () {
+      const settings = yield* AuditPipelineConfig;
+      const slot = yield* (yield* AuditAdmission).acquire(
+        runId,
+        auditAdmissionPolicy(settings),
+        true,
+      );
+      if (slot._tag !== "Granted") {
+        return { _tag: "Requeue" as const };
+      }
+      if (yield* pastDeadline(runId, settings.auditDeadlineMs)) {
+        yield* asQueryError(failAuditRun(runId, "timeout", generation));
+        return { _tag: "Finished" as const, status: "failed" as const };
+      }
+      return yield* auditStep(runId).pipe(
+        Effect.map(outcomeOf),
+        Effect.catchTags({
+          "@isagentready/site-audits/AuditEngineUnavailable": (error) =>
+            Effect.succeed<StepResult>({
+              _tag: "RunnerLost",
+              notReady: error.reason === "not_ready",
+            }),
+          // Another instance wrote this step first: the next step reads the crawl again.
+          "@isagentready/db/BatchConflict": () => Effect.succeed<StepResult>({ _tag: "Continue" }),
+        }),
+        Effect.provide(remoteAuditEngine(runId, settings.limits)),
+      );
+    }),
+  });
+
+const skipStep = (runId: string, index: number) =>
+  Activity.make({
+    name: `skip/${index}`,
+    success: StepResult,
+    error: InfraError,
+    execute: skipAuditPage(runId, "runner_stopped").pipe(
+      Effect.map(outcomeOf),
+      Effect.catchTag("@isagentready/db/BatchConflict", () =>
+        Effect.succeed({ _tag: "Continue" as const }),
+      ),
+    ),
+  });
+
+const failStep = (runId: string, reason: string, generation: number) =>
+  Activity.make({
+    name: `fail/${reason}`,
+    error: InfraError,
+    execute: Effect.asVoid(asQueryError(failAuditRun(runId, reason, generation))),
+  });
+
+/** Frees the slot and stops the container. A failure only logs: the lease frees the slot later. */
+const endStep = (runId: string) =>
+  Activity.make({
+    name: "end",
+    execute: Effect.gen(function* () {
+      yield* (yield* AuditAdmission).release(runId);
+      yield* (yield* AuditRunnerGateway).stop(runId);
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Audit end failed").pipe(Effect.annotateLogs({ runId, cause })),
+      ),
+    ),
+  });
+
+type StepServices = SiteAudits | ReportStore | AuditRunnerGateway | AuditAdmission;
+
+/**
+ * Runs the steps of a claimed run until it finishes. A step whose runner
+ * was not ready waits and runs again; a page that stopped the runner runs
+ * one more time and is then skipped.
+ */
+/** What the workflow does after one try of a step. */
+type Move = "next" | "end" | "again" | "wait" | "skip" | "give_up" | "requeue";
+
+/** The move after a try: a lost runner waits (not ready), runs again once, or is skipped. */
+const nextMove = (
+  result: StepResult,
+  stops: number,
+  notReady: number,
+  maxNotReadyTries: number,
+): Move => {
+  switch (result._tag) {
+    case "RunnerLost":
+      if (result.notReady) {
+        return notReady + 1 >= maxNotReadyTries ? "give_up" : "wait";
+      }
+      // A page that stopped the runner runs one more time; a not-ready wait does not count.
+      return stops === 0 ? "again" : "skip";
+    case "Requeue":
+      return "requeue";
+    case "Continue":
+      return "next";
+    case "Finished":
+    case "Stop":
+      return "end";
+    default: {
+      const exhaustive: never = result;
+      return exhaustive;
+    }
+  }
+};
+
+/** The end of a step: the next step, or the end of the run with the reason of a failure. */
+type StepEnd =
+  | { readonly _tag: "Next" }
+  | { readonly _tag: "End"; readonly failure: string | null };
+
+const next: StepEnd = { _tag: "Next" };
+const end = (failure: string | null): StepEnd => ({ _tag: "End", failure });
+
+/** One try of a step, and where it stands. */
+interface Try {
+  readonly payload: AuditWorkflowPayload;
+  readonly index: number;
+  readonly attempt: number;
+  readonly budget: { notReady: number };
+  readonly settings: AuditPipelineSettings;
+}
+
+/** `retry`: the step runs again. Any other value ends the step. */
+type TryEnd = StepEnd | "retry";
+
+const retry = Effect.succeed<TryEnd>("retry");
+
+/** The work of each move. */
+const moves: Readonly<
+  Record<
+    Move,
+    (
+      context: Try,
+    ) => Effect.Effect<
+      TryEnd,
+      DatabaseError | LimitExceeded,
+      StepServices | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    >
+  >
+> = {
+  next: () => Effect.succeed(next),
+  end: () => Effect.succeed(end(null)),
+  again: () => retry,
+  give_up: () => Effect.succeed(end("runner_unavailable")),
+  wait: (context) =>
+    Effect.andThen(
+      Effect.sync(() => {
+        context.budget.notReady += 1;
+      }),
+      Effect.as(
+        DurableClock.sleep({
+          name: `not-ready/${context.index}/${context.attempt}`,
+          duration: context.settings.notReadyDelayMs,
+          inMemoryThreshold: 0,
+        }),
+        "retry" as const,
+      ),
+    ),
+  requeue: (context) =>
+    Effect.map(waitForSlot(context.payload.runId), (slot): TryEnd => {
+      if (slot === "Granted") {
+        return "retry";
+      }
+      return end(slot === "Inactive" ? null : "queue_timeout");
+    }),
+  skip: (context) =>
+    Effect.map(
+      withInfraRetry(skipStep(context.payload.runId, context.index), `skip/${context.index}/retry`),
+      (skipped): TryEnd => (skipped._tag === "Continue" ? next : end(null)),
+    ),
+};
+
+/** The tries of one step, until it continues the crawl or ends the run. */
+const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notReady: number }) =>
+  Effect.gen(function* () {
+    const settings = yield* AuditPipelineConfig;
+    let stops = 0;
+    for (let attempt = 0; ; attempt += 1) {
+      const name = `step/${index}/${attempt}`;
+      const result = yield* withInfraRetry(
+        runStep(payload.runId, name, payload.generation),
+        `${name}/retry`,
+      );
+      const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
+      stops += move === "again" ? 1 : 0;
+      const outcome = yield* moves[move]({ payload, index, attempt, budget, settings });
+      if (outcome !== "retry") {
+        return outcome;
+      }
+    }
+  });
+
+/**
+ * Runs the steps of a claimed run until it finishes. The result is the
+ * reason of a failure, or `null`.
+ */
+const runSteps = (payload: AuditWorkflowPayload) =>
+  Effect.gen(function* () {
+    const settings = yield* AuditPipelineConfig;
+    const budget = { notReady: 0 };
+    for (let index = 0; index < settings.maxSteps; index += 1) {
+      const stepEnd = yield* tryStep(payload, index, budget);
+      if (stepEnd._tag === "End") {
+        return stepEnd.failure;
+      }
+    }
+    return "step_limit";
+  });
+
+/** The body of the audit workflow. */
+export const auditPipeline = (
+  payload: AuditWorkflowPayload,
+): Effect.Effect<
+  void,
+  DatabaseError | LimitExceeded,
+  StepServices | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+> =>
+  Effect.gen(function* () {
+    const slot = yield* waitForSlot(payload.runId);
+    if (slot === "Inactive") {
+      return;
+    }
+    // The slot and the container end also when a step fails after its retries. A durable sleep
+    // suspends the workflow with an interrupt: that is no end, so `end` does not run then.
+    yield* claimAndRun(payload, slot).pipe(
+      Effect.onError((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.void : endStep(payload.runId),
+      ),
+    );
+    yield* endStep(payload.runId);
+  });
+
+const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
+  Effect.gen(function* () {
+    const claim = yield* withInfraRetry(claimStep(payload), "claim/retry");
+    if (claim._tag === "Stop") {
+      yield* Effect.logInfo("Audit run skipped").pipe(
+        Effect.annotateLogs({ runId: payload.runId, reason: claim.reason }),
+      );
+      return;
+    }
+    // A run that waited the longest wait still fails visibly, so its owner can retry it.
+    const failure = slot === "Busy" ? "queue_timeout" : yield* runSteps(payload);
+    if (failure !== null) {
+      yield* withInfraRetry(
+        failStep(payload.runId, failure, payload.generation),
+        `fail/${failure}/retry`,
+      );
+    }
+  });

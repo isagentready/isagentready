@@ -1,0 +1,80 @@
+{
+  "id": "ia.trust-pages",
+  "legacy_id": "2.9",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Trust anchor pages",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+    "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+  },
+  "why": "Agents check about, contact and privacy pages to verify a business is legitimate and to answer contact questions before recommending it. Thin or missing trust pages read as an anonymous site.",
+  "references": [
+    {
+      "title": "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+      "kind": "guide"
+    },
+    {
+      "title": "Schema.org ContactPage",
+      "url": "https://schema.org/ContactPage",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Publish about, contact and privacy pages with real content and link them from each page.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Publish /about, /contact and /privacy with real text, an address and contact details.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Link the three pages from the footer of each page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Add ContactPage and AboutPage JSON-LD to the pages.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.trust-pages"
+    }
+  },
+  "verify": {
+    "command": "curl -s -o /dev/null -w '%{http_code}\\n' https://{domain}/contact",
+    "expect": "200 (run the same command for /about and /privacy)"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Vertrouwenspagina's",
+      "why": "Agents controleren about-, contact- en privacypagina's om te zien of een bedrijf legitiem is. Dunne of ontbrekende vertrouwenspagina's lijken op een anonieme site.",
+      "fix_summary": "Publiceer about-, contact- en privacypagina's met echte content en link ze vanaf elke pagina.",
+      "steps": [
+        "Publiceer /about, /contact en /privacy met echte tekst, een adres en contactgegevens.",
+        "Link de drie pagina's vanuit de footer van elke pagina.",
+        "Voeg ContactPage- en AboutPage-JSON-LD toe aan de pagina's."
+      ],
+      "verify_expect": "200 (voer hetzelfde commando uit voor /about en /privacy)"
+    }
+  }
+}

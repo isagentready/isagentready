@@ -1,0 +1,48 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vite-plus/test";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
+import { checkpointIndex202701, indexEnd, indexStart } from "../scripts/checkpoint-index.ts";
+import { ownedFiles, phoenixFiles, staticFiles } from "../scripts/static-files.ts";
+
+const root = fileURLToPath(new URL("../../..", import.meta.url));
+
+describe("static files", () => {
+  const isPublicExport = existsSync(join(root, ".public-export"));
+
+  it.skipIf(isPublicExport).each(phoenixFiles)("%s equals the Phoenix file", (file) => {
+    const copy = readFileSync(join(root, "apps/web/public", file));
+    const source = readFileSync(join(root, "priv/static", file));
+    expect(copy.equals(source)).toBe(true);
+  });
+
+  it.each(ownedFiles)("%s describes the methodology of new scans", (file) => {
+    const text = readFileSync(join(root, "apps/web/public", file), "utf8");
+    expect(text).toContain(`Methodology version: ${currentMethodologyVersion}`);
+    expect(text).toContain("4 weighted categories");
+    expect(text).toContain("F (0-39), D (40-59), C (60-74), B (75-89), A (90-100)");
+    expect(text).not.toMatch(/A\+|\(30%\)|5 categories|stable-core headline/u);
+  });
+
+  it("lists the checkpoints of the methodology of new scans in the index of llms-full.txt", () => {
+    const text = readFileSync(join(root, "apps/web/public/llms-full.txt"), "utf8");
+    const start = text.indexOf(indexStart);
+    const end = text.indexOf(indexEnd);
+    expect(start).toBeGreaterThan(-1);
+    expect(text.slice(start + indexStart.length + 1, end - 1)).toBe(checkpointIndex202701());
+    expect(text).not.toContain("2026-10-30");
+  });
+
+  // A copy that Git ignores exists only in the checkout that ran the sync script.
+  it("keeps no copy out of Git", () => {
+    const result = spawnSync(
+      "git",
+      ["check-ignore", "--no-index", ...staticFiles.map((file) => `apps/web/public/${file}`)],
+      { cwd: root, encoding: "utf8" },
+    );
+    expect(result.stdout).toBe("");
+    expect(result.status).toBe(1);
+  });
+});

@@ -1,0 +1,292 @@
+---
+slug: "build-for-agents-why-clis-are-the-new-distribution-channel"
+title: "Build for Agents: Why CLIs Are the New Distribution Channel"
+description: "Andrej Karpathy calls CLIs exciting because they are legacy technology that agents parse well. We cover CLIs, MCP servers and machine-readable docs."
+tags: ["ai-agents","agent-protocols","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-05"
+readingTime: 11
+order: 10
+---
+
+<ProseText>Last week Andrej Karpathy, the former Tesla AI director, posted about CLIs and drew nearly 2 million views. He argued that <strong>CLIs are exciting precisely because they are "legacy" technology</strong>. Conventions like stdin and stdout, flags, JSON output, and pipes were designed decades before AI agents existed, and agents turn out to use them well.</ProseText>
+
+<ProseText>His larger point was a question for every product builder: <em>"If you have any kind of product or service, think: can agents access and use them?"</em> If the answer is no, agents cannot use your product, and it may be missing from a fast-growing distribution channel for software. That question is the core of <TextLink href="/en/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>How agent-accessible is your product right now? <TextLink href="https://isagentready.com">Run a free AI agent readiness scan</TextLink> to check your MCP endpoints, structured data, agent protocols, and readiness score across <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="karpathy-thesis">Karpathy's thesis: legacy is an advantage</ProseHeading>
+
+<ProseText>In his demo, Karpathy asked Claude to install the Polymarket CLI (a Rust command-line tool for querying prediction markets) and build "any arbitrary dashboards or interfaces or logic." Three minutes later, Claude had a working terminal dashboard showing the highest-volume Polymarket contracts and their 24-hour price changes.</ProseText>
+
+<ProseText>The setup needed no API integration code, no auth flow, and no SDK, because the CLI prints structured data that the agent can read directly.</ProseText>
+
+<ProseText>He ran the same test with the GitHub CLI, and Claude browsed repositories, inspected issues, reviewed pull requests, and read code. By chaining standard command-line tools, it assembled workflows that would have taken a developer hours to build by hand.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"CLIs are super exciting precisely because they are a 'legacy' technology, which means AI agents can natively and easily use them, combine them, interact with them via the entire terminal toolkit." (Andrej Karpathy)</ProseText>
+
+</Callout>
+
+<ProseText>CLI conventions have stayed stable for decades: flags go in, text or JSON comes out on stdout, pipes connect commands, and <InlineCode>--help</InlineCode> documents the options. An agent can discover and chain commands without taking screenshots or parsing a DOM.</ProseText>
+
+<ProseHeading level="h2" id="agents-new-distribution">Agents are becoming a distribution channel</ProseHeading>
+
+<ProseText>Beyond CLIs, <strong>agents are becoming an important distribution channel for software.</strong> Some call structured interfaces like CLIs, MCP servers, and machine-readable docs, while browser agents can also navigate rendered marketing sites and onboarding flows. Products should support both programmatic and browser-based access.</ProseText>
+
+<ProseText>MCP went from zero to <strong>97 million monthly SDK downloads</strong> in twelve months, with over 10,000 active servers running. OpenAI, Google DeepMind, Microsoft, and Cloudflare have adopted it, and Anthropic donated the protocol to the Linux Foundation in December 2025. Running an MCP server is starting to look as routine as running a web server.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="MCP SDK DOWNLOADS" value="97M+/mo" variant="default" />
+
+  <StatCard label="ACTIVE MCP SERVERS" value="10,000+" variant="default" />
+
+  <StatCard label="ENTERPRISES WITH AI AGENTS" value="85%" variant="default" />
+
+</div>
+
+<ProseText>85% of enterprises are expected to have AI agents deployed. Browser agents may combine the DOM, the accessibility tree, and screenshots to use a GUI. Structured, programmatic access is valuable for reliable automation, and a CLI, an MCP endpoint, or machine-readable docs give agents a more deterministic path next to that browser interface.</ProseText>
+
+<ProseHeading level="h2" id="why-clis-work">Why CLIs suit AI agents</ProseHeading>
+
+<ProseText>Karpathy put "legacy" in quotes because he does not mean that CLIs are outdated. The traits that make CLIs look old (stable conventions, plain text I/O, predictable behavior) are why agents handle them so well.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Structured I/O" description="Reads stdin and writes JSON to stdout, so agents exchange data directly without GUI rendering or vision-model overhead." />
+
+  <AlertCard icon="ph-puzzle-piece-bold" iconColor="gold" title="Composable" description="Unix pipes let agents pass the output of one command straight into the next, turning small commands into larger workflows." />
+
+  <AlertCard icon="ph-book-open-bold" iconColor="coral" title="Self-describing" description="--help flags, man pages, and consistent flag conventions let agents discover capabilities at runtime without burning tokens on documentation." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="teal" title="Deterministic" description="The same input gives the same output, with no CSS layout shifts and no JavaScript hydration, so agents get predictable results." />
+
+</div>
+
+<ProseText>Justin Poehnelt, who builds Google Workspace tooling, recently wrote a guide to designing CLIs with agents as the primary user: "Human DX optimizes for discoverability and forgiveness. Agent DX optimizes for predictability and defense-in-depth." <strong>Those are different design targets.</strong></ProseText>
+
+<ProseText>He recommends accepting raw JSON payloads alongside convenience flags, and exposing runtime-queryable schemas so agents can inspect options without loading docs. He also suggests field masks to keep responses within a tight token budget, plus <InlineCode>--dry-run</InlineCode> flags for validation before execution. If you are building a CLI today, read his post in full.</ProseText>
+
+<ProseHeading level="h2" id="four-surfaces">The four agent-accessible interfaces</ProseHeading>
+
+<ProseText>Karpathy's post ends with a checklist, and I expand it into four interfaces where a product can expose machine-readable paths for compatible agents:</ProseText>
+
+<ProseHeading level="h3" id="surface-cli">1. Command-line interface (CLI)</ProseHeading>
+
+<ProseText>If your product has an API, it should have a CLI. The Polymarket CLI that Karpathy demoed is built in Rust, and agents can use it to query markets, place trades, and pull data from the terminal without an SDK.</ProseText>
+
+<ProseText>In practice, output JSON by default when stdout is not a TTY, add an explicit <InlineCode>--output json</InlineCode> flag, accept raw payload input alongside convenience flags, and include schema introspection commands so the tool describes itself.</ProseText>
+
+<ProseHeading level="h3" id="surface-mcp">2. MCP server</ProseHeading>
+
+<ProseText>I have written about <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> before. It gives AI systems a structured way to call external tools, and several major clients already support it. Running a server exposes a compatible tool interface, though client support, configuration, and authorization still decide whether agents actually call it.</ProseText>
+
+<ProseText>A <InlineCode>/.well-known/mcp.json</InlineCode> file publishes your endpoint metadata at a predictable path. Our scanner checks whether that discovery document is present and valid as an Agent Protocols signal. The check does not prove that a client discovered or used the endpoint.</ProseText>
+
+<ProseHeading level="h3" id="surface-docs">3. Machine-readable documentation</ProseHeading>
+
+<ProseText>Tutorial videos and interactive getting-started guides are less predictable for automated retrieval. Pair them with documentation that an agent can parse directly, such as Markdown, <InlineCode>llms.txt</InlineCode>, OpenAPI specs, and structured knowledge bases.</ProseText>
+
+<ProseText><InlineCode>llms.txt</InlineCode> (our checkpoint 1.4) is a single file at your domain root that tells AI models what your site does and how to navigate it. It works like <InlineCode>robots.txt</InlineCode> for comprehension instead of crawling, although clients decide whether to read it. Our scanner also checks for <strong>OpenAPI specs</strong> and <strong><TextLink href="/en/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink></strong> as published machine-readable interface signals.</ProseText>
+
+<ProseHeading level="h3" id="surface-protocols">4. Agent protocol endpoints</ProseHeading>
+
+<ProseText>Other protocols target separate jobs: <TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> handles browser-based interactions, <TextLink href="/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Google's A2A</TextLink> lets agents delegate tasks to each other, and <TextLink href="/en/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink> advertises what your agents can do. All of them publish structured metadata, and client support and use vary.</ProseText>
+
+<ProseText>In our scanner's <strong>Agent Protocols</strong> category, the stable core scores OpenAPI documentation and actionability, live OpenAPI and MCP verification, and structured API error responses. An A2A Agent Card counts as emerging bonus evidence and leaves the headline score unchanged, while WebMCP, form quality, and interactive surface evidence are experimental and unscored. All of these checks inspect published signals. They do not show whether an agent will use the product.</ProseText>
+
+<ProseHeading level="h2" id="competitive-dynamics">Competitive dynamics: what the evidence supports</ProseHeading>
+
+<ProseText>Publishing an MCP server gives compatible clients a structured integration path that you can test, document, and maintain. Its presence does not show how many clients will find it or whether they will use it successfully.</ProseText>
+
+<ProseText>Twenty years ago, companies that <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">invested in SEO early</TextLink> captured organic traffic that compounded for years. That history explains why teams may invest in machine-readable interfaces before demand is clear, but it does not establish an adoption curve for agent interfaces.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>You can test your machine-readable interfaces today. Future adoption and business impact have to be measured separately, because this scanner does not predict either one.</ProseText>
+
+</Callout>
+
+<ProseText>Goldman projects $780 billion in application software by 2030, with agents capturing 60%+ of that spend. That projection motivates experimentation with machine interfaces, but it does not tell you which products agents will use.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="APP SOFTWARE BY 2030" value="$780B" variant="default" />
+
+  <StatCard label="CAPTURED BY AGENTS" value="60%+" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="what-to-do-now">What to do right now</ProseHeading>
+
+<ProseText>Start with these five steps, ordered by impact:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Ship a CLI with JSON output.</strong> If your product has an API, wrap it in a CLI that accepts JSON input and prints structured JSON. That is usually the lowest-friction path to agent access, using <InlineCode>--output json</InlineCode> or auto-detecting when stdout is not a TTY.</li>
+
+  <li><strong>Deploy an MCP server.</strong> Use the official <TextLink href="https://github.com/modelcontextprotocol/typescript-sdk" target="_blank">TypeScript</TextLink> or <TextLink href="https://github.com/modelcontextprotocol/python-sdk" target="_blank">Python</TextLink> SDK to expose your core actions as MCP tools, and add <InlineCode>/.well-known/mcp.json</InlineCode> for discovery.</li>
+
+  <li><strong>Export docs in Markdown.</strong> Add an <InlineCode>llms.txt</InlineCode> file at your domain root, publish an OpenAPI spec, and serve your documentation as plain text or Markdown alongside rendered HTML.</li>
+
+  <li><strong>Add agents.json.</strong> Declare your AI agent capabilities in a machine-readable <InlineCode>agents.json</InlineCode> file so other agents know what your product can do.</li>
+
+  <li><strong>Measure your agent readiness.</strong> <TextLink href="https://isagentready.com">Scan your site</TextLink> to review all <CheckpointCount /> checkpoints covering crawler access, structured data, agent protocols, and security headers.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="isagentready-cli">We built a CLI too: isagentready</ProseHeading>
+
+<ProseText>Alongside our <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP server</TextLink> and <TextLink href="https://www.npmjs.com/package/@anthropic-ai/claude-code" target="_blank">Claude Code skill</TextLink>, I shipped <TextLink href="https://github.com/bartwaardenburg/isagentready-cli" target="_blank">isagentready</TextLink>, a CLI that scans websites for AI agent readiness straight from the terminal using the patterns above.</ProseText>
+
+<ProseText>Install it globally or run it directly with npx:</ProseText>
+
+<CodeBlock language="plain" code={"# Install globally\nnpm install -g isagentready\n\n# Or run directly\nnpx isagentready scan example.com"} />
+
+<ProseText>One command prints scores, letter grades, and a category breakdown across all <CheckpointCount /> checkpoints:</ProseText>
+
+<CodeBlock language="plain" title="isagentready scan example.com" code={"  A+  example.com  98/100\n  Scanned in 1.7s\n\n  Categories\n\n  ███████████████ 100%  AI Content Discovery (30% weight)\n  █████████████░░  89%  AI Search Signals (20% weight)\n  ███████████████ 100%  Content & Semantics (20% weight)\n  ███████████████ 100%  Agent Protocols (15% weight)\n  ███████████████ 100%  Security & Trust (15% weight)"} />
+
+<ProseText>Pass <InlineCode>--verbose</InlineCode> to inspect every checkpoint, or <InlineCode>--json</InlineCode> for machine-readable output. When stdout is piped, the CLI switches to JSON automatically:</ProseText>
+
+<CodeBlock language="plain" code={"# Piped → auto-JSON, no flag needed\nisagentready results example.com | jq '.overall_score'\n\n# Field masks to save token budget\nisagentready results example.com --fields domain,overall_score,letter_grade\n\n# Browse the rankings leaderboard\nisagentready rankings --grade high --json\n\n# Stream all rankings as NDJSON\nisagentready rankings --page-all --fields domain,overall_score | wc -l\n\n# Validate without hitting the API\nisagentready scan example.com --dry-run\n\n# Runtime schema introspection for agents\nisagentready schema scan"} />
+
+<ProseText>The CLI applies several patterns from Justin Poehnelt's guide: non-TTY auto-detection, an explicit <InlineCode>--output json\|text</InlineCode> override, field masks for tight context windows, <InlineCode>--dry-run</InlineCode> validation, NDJSON streaming, and a <InlineCode>schema</InlineCode> command for runtime introspection. It also includes a <InlineCode>CONTEXT.md</InlineCode> file with conventions and invariants that agents can read directly.</ProseText>
+
+<ProseText>Any AI agent (Claude Code, Cursor, or a custom pipeline) can install the CLI and scan sites, pull scores, and query rankings without opening a docs page. The same data is available through the <TextLink href="https://isagentready.com">web scanner</TextLink>, the <TextLink href="https://github.com/bartwaardenburg/isagentready-cli" target="_blank">CLI</TextLink>, and the <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP server</TextLink>, so humans can use the web UI while agents pick the CLI or MCP.</ProseText>
+
+<ProseHeading level="h2" id="scanner-alignment">How our scanner measures agent accessibility</ProseHeading>
+
+<ProseText>Parts of Karpathy's checklist overlap with published signals that our scanner checks. The table shows that limited overlap:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Agent interface</Eyebrow>
+
+        <Eyebrow as="th">Our checkpoints</Eyebrow>
+
+        <Eyebrow as="th">Category</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">MCP server and discovery</td>
+
+        <td>MCP server card and verified discovery</td>
+
+        <td>Agent Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Machine-readable docs</td>
+
+        <td>llms.txt (1.4), OpenAPI (4.5), agents.json (4.6)</td>
+
+        <td>Discovery + Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Structured data for agents</td>
+
+        <td>JSON-LD (2.1), Schema types (2.2), Entity linking (2.4)</td>
+
+        <td>AI Search Signals</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Crawler access</td>
+
+        <td>robots.txt (1.1), AI crawler directives (1.2), HTTP bot access (1.8)</td>
+
+        <td>AI Content Discovery</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Agent protocol stack</td>
+
+        <td>A2A Agent Card (emerging bonus), form quality, interactive surface coverage</td>
+
+        <td>Agent Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Security & trust</td>
+
+        <td>HTTPS (5.1), HSTS (5.3), CSP (5.4), CORS (5.7)</td>
+
+        <td>Security & Trust</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="paradigm-shift">What exists today</ProseHeading>
+
+<ProseText>Every format in this post exists today, and you can measure the signals your site publishes. Actual discovery, interaction, and task success need runtime evidence outside the static score.</ProseText>
+
+<ProseText>The web was built for human browsers, and automated clients now use several kinds of interface. Products can expose CLIs, MCP servers, and structured docs next to a GUI, without treating any single interface as proof of adoption.</ProseText>
+
+<ProseText>Karpathy ended his post with three words: <strong>"Build. For. Agents."</strong> Read it as a design guideline, not as a measured prediction about product use.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see which machine-readable signals your product already publishes? <TextLink href="https://isagentready.com">Run a free scan</TextLink> for measured stable-core coverage alongside clearly labeled emerging and experimental evidence.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://x.com/karpathy/status/2026360908398862478" target="_blank"> Andrej Karpathy on CLIs as agent-native interfaces, X </TextLink>: Original post on CLIs as "legacy" technology for AI agents (Feb 2026)</li>
+
+  <li><TextLink href="https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/" target="_blank"> You Need to Rewrite Your CLI for AI Agents, Justin Poehnelt </TextLink>: Detailed guide on agent-first CLI design patterns</li>
+
+  <li><TextLink href="https://github.com/jb41/web2cli" target="_blank"> web2cli: Every Website Is a Unix Command, GitHub </TextLink>: CLI tool turning websites into parseable commands for agents and humans</li>
+
+  <li><TextLink href="https://x.com/SuhailKakar/status/2026305257257775524" target="_blank"> Introducing Polymarket CLI, Suhail Kakar on X </TextLink>: The Rust-built CLI that sparked Karpathy's post</li>
+
+  <li><TextLink href="https://github.com/bartwaardenburg/isagentready-cli" target="_blank"> isagentready, GitHub </TextLink>: Open-source CLI for scanning AI agent readiness from the terminal</li>
+
+  <li><TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents"> IsAgentReady: What Is MCP? The Model Context Protocol for AI Agents </TextLink></li>
+
+  <li><TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it"> IsAgentReady: What Is WebMCP and Why Your Website Needs It </TextLink></li>
+
+  <li><TextLink href="/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication"> IsAgentReady: What Is Google's A2A Protocol? Agent-to-Agent Communication </TextLink></li>
+
+  <li><TextLink href="/en/blog/what-is-agents-json-advertising-ai-agent-capabilities"> IsAgentReady: What Is agents.json? Advertising AI Agent Capabilities </TextLink></li>
+
+  <li><TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> IsAgentReady: The State of AEO: Key Insights from Vercel's 2026 Report </TextLink></li>
+
+</ProseList>

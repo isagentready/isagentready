@@ -1,0 +1,43 @@
+# Local environment overrides
+.env
+.env.local
+.env.preview
+.env.production
+
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Logs and temporary output
+npm-debug.log
+/tmp/
+
+# IDE and editor state
+.cursor/
+.claude/
+*.code-workspace
+
+# TypeScript workspace
+node_modules/
+dist/
+coverage/
+.wrangler/
+
+# Alchemy state, local emulator data and build output
+/.alchemy/
+/apps/*/dist/
+/apps/*/.tanstack/
+/apps/*/.output/
+/apps/*/.alchemy/
+
+# Clash Display (ITF Free Font License) may not be redistributed.
+# `tooling/fonts/fetch-fonts.ts` downloads it to /.cache/fonts/, and
+# `tooling/rendering/embed-fonts.ts` writes font-data.ts from it.
+/.cache/
+/packages/ui/src/styles/fonts/clash-display/
+/packages/rendering/fonts/ClashDisplay-*
+/packages/rendering/src/font-data.ts
+
+# Local test and comparison output
+.scan-compare/
+packages/rendering/test/parity/out/

@@ -1,0 +1,73 @@
+{
+  "id": "ia.mcp-apps",
+  "legacy_id": "4.25",
+  "ar_practice_ids": [
+    "AR-ACT-05"
+  ],
+  "ar_mapping": "full",
+  "name": "MCP Apps UI resources",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-05",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "MCP Apps let an agent host show an interactive view of a tool result. The host can render the view only when the server links a ui:// resource and serves it as text/html;profile=mcp-app.",
+  "expected": "A tool with _meta.ui.resourceUri or a ui:// resource that reads as text/html;profile=mcp-app. The scanner sends one read-only JSON-RPC resources/read POST inside the verified 4.20 session. This is the only POST of the coverage checks.",
+  "references": [
+    {
+      "title": "MCP Apps extension (SEP-1865)",
+      "url": "https://github.com/modelcontextprotocol/ext-apps",
+      "kind": "spec"
+    },
+    {
+      "title": "agentready.org AR-ACT-05",
+      "url": "https://www.agentready.org/#act",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Link each tool view to a ui:// resource and serve it with the MCP App media type.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add _meta.ui.resourceUri with a ui:// URI to each tool that has a view.",
+        "code_example": "{\"name\": \"show_chart\", \"_meta\": {\"ui\": {\"resourceUri\": \"ui://charts/view\"}}}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Answer resources/read for that URI with mimeType text/html;profile=mcp-app and the HTML in text.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.mcp-apps"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "MCP Apps UI-resources",
+      "why": "Met MCP Apps kan een agent-host een interactieve weergave van een toolresultaat tonen. De host kan die weergave alleen renderen als de server een ui://-resource koppelt en die levert als text/html;profile=mcp-app.",
+      "fix_summary": "Koppel elke toolweergave aan een ui://-resource en lever die met het MCP App-mediatype.",
+      "steps": [
+        "Voeg _meta.ui.resourceUri met een ui://-URI toe aan elke tool met een weergave.",
+        "Beantwoord resources/read voor die URI met mimeType text/html;profile=mcp-app en de HTML in text."
+      ]
+    }
+  }
+}

@@ -1,0 +1,230 @@
+/**
+ * The API v1 shapes. Cases of `GET /api/v1/scan/:domain` in
+ * `scan_controller_test.exs` that the report shape decides.
+ */
+import * as Arr from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import { jsonSchemaOf } from "../src/json-schema.ts";
+import { CheckpointDefinition, FixStep } from "../src/schema.ts";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as Result from "effect/Result";
+import { describe, expect, it } from "@effect/vitest";
+import { buildV1, legacyScan, type V1Options, type V1Report, type V1Timing } from "../src/v1.ts";
+import { builder } from "./support/builder.ts";
+import { category, checkpoint, contractScan, reportScan } from "./support/scans.ts";
+import type { StoredScan } from "../src/stored-scan.ts";
+
+const timing: V1Timing = {
+  scan_duration_ms: 1200,
+  started_at: "2026-08-24T09:59:58.000000Z",
+  completed_at: "2026-08-24T10:00:00.000000Z",
+};
+
+const build = (scan: StoredScan, options: V1Options = {}): V1Report =>
+  Result.getOrThrow(buildV1(builder, scan, "example.com", timing, options));
+
+const checkpointsOf = (report: V1Report): ReadonlyArray<Fields> =>
+  Arr.flatMap(report.categories, (entry) => entry.checkpoints);
+
+type Fields = Readonly<Record<string, unknown>>;
+
+const withId = (items: ReadonlyArray<Fields>, id: string): Fields | undefined =>
+  Option.getOrUndefined(Arr.findFirst(items, (entry) => entry["id"] === id));
+
+const twoCategoryScan = (): StoredScan =>
+  reportScan({
+    categories: [
+      category({
+        category: "security",
+        weight: 15,
+        max_score: 10,
+        checkpoints: [
+          checkpoint({
+            checkpoint_id: "5.3",
+            name: "HSTS",
+            status: "fail",
+            max_score: 10,
+            details: "No HSTS header on %{host}.",
+            details_bindings: { host: "example.com" },
+            recommendation: "Add Strict-Transport-Security.",
+            why: "",
+            evidence_tier: "standard",
+            score_role: "core",
+          }),
+        ],
+      }),
+      category({
+        category: "discovery",
+        weight: 30,
+        max_score: 20,
+        score: 15,
+        checkpoints: [
+          checkpoint({
+            checkpoint_id: "1.1",
+            name: "robots.txt present",
+            status: "pass",
+            score: 10,
+            max_score: 10,
+            details: "Found robots.txt.",
+            evidence_tier: "standard",
+            score_role: "core",
+            profile_applicability: ["ai_search_visibility"],
+          }),
+          checkpoint({
+            checkpoint_id: "1.2",
+            name: "AI crawler directives",
+            status: "partial",
+            score: 5,
+            max_score: 10,
+            details: "GPTBot is blocked.",
+            recommendation: "Allow GPTBot.",
+            why: "AI crawlers read robots.txt.",
+            code_example: "User-agent: GPTBot",
+            evidence_tier: "standard",
+            score_role: "core",
+          }),
+        ],
+      }),
+    ],
+  });
+
+describe("serialize_scan_report", () => {
+  it("adds the canonical report without removing legacy fields", () => {
+    const report = build(twoCategoryScan());
+    expect(report["schema_version"]).toBe("3");
+    expect(report["report_url"]).toBe("/en/scan/example.com");
+    expect(report["scan_duration_ms"]).toBe(1200);
+    expect(report["completed_at"]).toBe(timing.completed_at);
+    expect(report["overall_score"]).toBe(70);
+    for (const entry of report.categories) {
+      expect(entry).toHaveProperty("category");
+      expect(entry).toHaveProperty("id", entry.category);
+      expect(entry).toHaveProperty("applicable");
+    }
+  });
+
+  it("sorts the categories by weight and keeps the labels", () => {
+    const report = build(twoCategoryScan());
+    expect(Arr.map(report.categories, (entry) => entry.category)).toEqual([
+      "discovery",
+      "security",
+    ]);
+    expect(report.categories[0]?.["label"]).toBe("AI Content Discovery");
+  });
+
+  it("keeps the API-only fields of each checkpoint and the canonical nullable fields", () => {
+    const checkpoints = checkpointsOf(build(twoCategoryScan()));
+    const pass = withId(checkpoints, "1.1");
+    expect(pass).toMatchObject({
+      status: "pass",
+      score: 10,
+      evidence_tier: "standard",
+      profile_applicability: ["ai_search_visibility"],
+      recommendation: null,
+      why: null,
+    });
+    expect(pass).not.toHaveProperty("code_example");
+    const partial = withId(checkpoints, "1.2");
+    expect(partial).toMatchObject({ code_example: "User-agent: GPTBot", why: expect.any(String) });
+    const fail = withId(checkpoints, "5.3");
+    expect(fail).toMatchObject({ checkpoint_id: "ia.hsts", legacy_id: "5.3" });
+    expect(fail).not.toHaveProperty("contract");
+  });
+
+  it("interpolates the stored details of a legacy checkpoint", () => {
+    const legacy = legacyScan(builder, twoCategoryScan(), "example.com", timing);
+    const security = Option.getOrUndefined(
+      Arr.findFirst(legacy.categories, (entry) => entry.category === "security"),
+    );
+    expect(security?.checkpoints[0]?.["details"]).toBe("No HSTS header on example.com.");
+    expect(security?.checkpoints[0]).not.toHaveProperty("why");
+  });
+
+  it("keeps only fail and partial checkpoints after the merge for checkpoints=failing", () => {
+    const report = build(twoCategoryScan(), { checkpoints: "failing" });
+    expect(
+      Arr.sort(
+        Arr.dedupe(Arr.map(checkpointsOf(report), (entry) => String(entry["status"]))),
+        Order.String,
+      ),
+    ).toEqual(["fail", "partial"]);
+    expect(report["issues"]).toEqual(build(twoCategoryScan())["issues"]);
+  });
+
+  it("adds the definition and the outcome for include=contract", () => {
+    const report = build(contractScan(), { includeContract: true });
+    const robots = withId(checkpointsOf(report), "1.1");
+    expect(robots?.["contract"]).toMatchObject({ id: "ia.robots-txt", status: "fail" });
+    expect(robots?.["contract"]).not.toHaveProperty("i18n");
+  });
+
+  it("projects a historical null applicability of a profile as false", () => {
+    const report = build(
+      reportScan({
+        profile_results: { ai_search_visibility: { score: 70, applicable: null } },
+      }),
+    );
+    const profiles = report["profiles"];
+    expect(profiles).toMatchObject({
+      ai_search_visibility: { applicable: false, completeness: "complete" },
+    });
+  });
+
+  it("keeps the deprecated browser task list, always empty", () => {
+    const report = build(reportScan());
+    expect(report.browser_tasks).toEqual([]);
+    expect(report["browser_journeys"]).toEqual({
+      experimental: true,
+      included_in_score: false,
+      evidence: [],
+    });
+  });
+});
+
+describe("serialize_scan", () => {
+  it("has no browser tasks and no v3 fields", () => {
+    const legacy = legacyScan(builder, twoCategoryScan(), "example.com", timing);
+    expect(legacy).not.toHaveProperty("browser_tasks");
+    expect(legacy).not.toHaveProperty("schema_version");
+  });
+
+  it("uses the stored duration, then the time between start and completion, then zero", () => {
+    const scan = twoCategoryScan();
+    const duration = (value: V1Timing): unknown =>
+      legacyScan(builder, scan, "example.com", value)["scan_duration_ms"];
+    expect(duration(timing)).toBe(1200);
+    expect(duration({ ...timing, scan_duration_ms: null })).toBe(2000);
+    expect(duration({ ...timing, scan_duration_ms: -1, started_at: null })).toBe(0);
+    expect(
+      duration({ ...timing, scan_duration_ms: null, started_at: "2026-08-24T10:00:05.000000Z" }),
+    ).toBe(0);
+  });
+});
+
+describe("the order of a nullable enum (ContractSchema)", () => {
+  it("keeps null first for the code language and last for the other enums, as Elixir", () => {
+    const step = jsonSchemaOf(FixStep);
+    const properties = Predicate.isObject(step["properties"]) ? step["properties"] : {};
+    const language = properties["language"];
+    expect(Predicate.isObject(language) ? language["enum"] : undefined).toEqual([
+      null,
+      "json",
+      "html",
+      "nginx",
+      "text",
+      "markdown",
+      "xml",
+      "javascript",
+    ]);
+    const definition = jsonSchemaOf(CheckpointDefinition);
+    const fields = Predicate.isObject(definition["properties"]) ? definition["properties"] : {};
+    const strength = fields["strength"];
+    expect(Predicate.isObject(strength) ? strength["enum"] : undefined).toEqual([
+      "MUST",
+      "SHOULD",
+      "MAY",
+      null,
+    ]);
+  });
+});

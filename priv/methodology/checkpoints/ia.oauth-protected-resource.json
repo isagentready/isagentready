@@ -1,0 +1,68 @@
+{
+  "id": "ia.oauth-protected-resource",
+  "legacy_id": "5.13",
+  "ar_practice_ids": [
+    "AR-ACT-01"
+  ],
+  "ar_mapping": "full",
+  "name": "OAuth protected resource",
+  "category": "security",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-01",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "OAuth Protected Resource Metadata (RFC 9728) tells agents which authorization servers issue tokens for your APIs.",
+  "references": [
+    {
+      "title": "RFC 9728: OAuth 2.0 Protected Resource Metadata",
+      "url": "https://datatracker.ietf.org/doc/html/rfc9728",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /.well-known/oauth-protected-resource with the resource and its authorization servers.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Serve the RFC 9728 metadata.",
+        "code_example": "{\n  \"resource\": \"https://api.example.com\",\n  \"authorization_servers\": [\"https://example.com\"],\n  \"bearer_methods_supported\": [\"header\"]\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Return WWW-Authenticate with resource_metadata on 401 responses.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.oauth-protected-resource"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/oauth-protected-resource | jq -e '.resource and .authorization_servers'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "OAuth protected resource",
+      "why": "OAuth Protected Resource Metadata (RFC 9728) vertelt agents welke autorisatieservers tokens voor je API's uitgeven.",
+      "fix_summary": "Publiceer /.well-known/oauth-protected-resource met de resource en de autorisatieservers.",
+      "steps": [
+        "Lever de RFC 9728-metadata.",
+        "Geef WWW-Authenticate met resource_metadata terug op 401-responses."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "id": "ia.dns-aid",
+  "legacy_id": "1.14",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "DNS-AID agent records",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
+    "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/"
+  },
+  "why": "DNS-AID publishes agent discovery pointers under the _agents DNS names. This checkpoint detects SVCB or HTTPS answers and accepts an index TXT fallback; it does not verify the advertised service.",
+  "references": [
+    {
+      "title": "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
+      "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 9460: SVCB and HTTPS resource records",
+      "url": "https://www.rfc-editor.org/rfc/rfc9460",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Publish an SVCB record for your agent index under _index._agents.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an SVCB record at _index._agents.<zone> that points to your agent index.",
+        "code_example": "_index._agents.example.com. 3600 IN SVCB 1 agents.example.com. alpn=h2",
+        "language": "text"
+      },
+      {
+        "order": 2,
+        "action": "Add _mcp._agents and _a2a._agents records only for protocols that you serve.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.dns-aid"
+    }
+  },
+  "verify": {
+    "command": "curl -sf -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=_index._agents.{domain}&type=SVCB' | jq -e '.Answer | length > 0'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "DNS-AID-agentrecords",
+      "why": "DNS-AID publiceert verwijzingen voor agentdiscovery onder de _agents-DNS-namen. Dit checkpoint zoekt SVCB- of HTTPS-antwoorden en accepteert een index-TXT als alternatief. Het controleert de geadverteerde service niet.",
+      "fix_summary": "Publiceer een SVCB-record voor je agentindex onder _index._agents.",
+      "steps": [
+        "Voeg een SVCB-record toe op _index._agents.<zone> dat naar je agentindex verwijst.",
+        "Voeg _mcp._agents- en _a2a._agents-records alleen toe voor protocollen die je aanbiedt."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "ia.webmcp-form-quality",
+  "legacy_id": "4.7",
+  "ar_practice_ids": [
+    "AR-ACT-07"
+  ],
+  "ar_mapping": "full",
+  "name": "Declarative form quality",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-07",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "High-quality declarative annotations help AI agents understand form purpose, field semantics, and expected input - reducing errors and improving tool invocation accuracy.",
+  "references": [
+    {
+      "title": "WebMCP specification",
+      "url": "https://webmachinelearning.github.io/webmcp/",
+      "kind": "guide"
+    },
+    {
+      "title": "WebMCP Chrome Early Preview",
+      "url": "https://developer.chrome.com/blog/webmcp-epp",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give each WebMCP form a clear tool name, a description and parameter descriptions.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Use a snake_case toolname that names the action.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add toolparamdescription and a label to each field.",
+        "code_example": "<form toolname=\"search_products\" tooldescription=\"Search products by keyword and category\">\n  <label for=\"q\">Query</label>\n  <input id=\"q\" name=\"q\" toolparamdescription=\"Search keywords\">\n</form>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.webmcp-form-quality"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Kwaliteit van declaratieve formulieren",
+      "why": "Goede declaratieve annotaties helpen AI-agents om het doel van een formulier, de velden en de verwachte input te begrijpen. Dat geeft minder fouten bij het aanroepen van tools.",
+      "fix_summary": "Geef elk WebMCP-formulier een duidelijke toolnaam, een beschrijving en parameterbeschrijvingen.",
+      "steps": [
+        "Gebruik een toolname in snake_case die de actie noemt.",
+        "Voeg toolparamdescription en een label toe aan elk veld."
+      ]
+    }
+  }
+}

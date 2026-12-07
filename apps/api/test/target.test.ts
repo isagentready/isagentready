@@ -1,0 +1,83 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
+import { publicDomain, scanTarget } from "../src/scans/target.ts";
+
+describe("publicDomain", () => {
+  it("normalizes a route domain as `PublicScanRoutes.normalize_domain/1`", () => {
+    expect(
+      Arr.map(
+        ["example.com", "WWW.Example.com", "https://www.example.com/x", " example.com "],
+        publicDomain,
+      ),
+    ).toEqual(["example.com", "example.com", "example.com", "example.com"]);
+    expect(publicDomain("")).toBeUndefined();
+  });
+});
+
+describe("scanTarget", () => {
+  it("normalizes a URL to the website origin and domain", () => {
+    expect(scanTarget("  Example.COM/path?q=1#x ")).toEqual({
+      ok: true,
+      url: "https://example.com/",
+      domain: "example.com",
+    });
+    expect(scanTarget("http://www.example.com:8080/a")).toEqual({
+      ok: true,
+      url: "http://example.com/",
+      domain: "example.com",
+    });
+    expect(scanTarget("HTTPS://Sub.Example.co.uk")).toEqual({
+      ok: true,
+      url: "https://sub.example.co.uk/",
+      domain: "sub.example.co.uk",
+    });
+  });
+
+  it("refuses the inputs that `validate_scan_url_format/1` refuses", () => {
+    const messages = Arr.map(
+      [
+        "",
+        "   ",
+        "ftp://example.com",
+        "javascript://example.com",
+        "localhost",
+        "http://localhost:4000",
+        "127.0.0.1",
+        "http://10.0.0.8/",
+        "192.168.1.1",
+        "http://[::1]/",
+        "nodot",
+        "https://exa mple.com",
+        `https://${Str.repeat(2050)("a")}.com`,
+        "https://user:pw@example.com",
+        "https://example.com:99999",
+      ],
+      (input) => {
+        const target = scanTarget(input);
+        return target.ok ? "ok" : target.message;
+      },
+    );
+    expect(messages).toEqual([
+      "Please enter a URL",
+      "Please enter a URL",
+      "URL must use http:// or https://",
+      "URL must use http:// or https://",
+      "Cannot scan local or private addresses",
+      "Cannot scan local or private addresses",
+      "Cannot scan local or private addresses",
+      "Cannot scan local or private addresses",
+      "Cannot scan local or private addresses",
+      "Cannot scan local or private addresses",
+      "Please enter a valid domain",
+      "Please enter a valid domain",
+      "URL is too long (max 2048 characters)",
+      "URL must not contain credentials",
+      "Please enter a valid domain",
+    ]);
+  });
+
+  it("lets a public IP literal through, as the DNS check of the runner decides", () => {
+    expect(scanTarget("8.8.8.8")).toEqual({ ok: true, url: "https://8.8.8.8/", domain: "8.8.8.8" });
+  });
+});

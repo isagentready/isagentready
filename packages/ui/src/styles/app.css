@@ -1,0 +1,1468 @@
+/* See the Tailwind configuration guide for advanced usage
+   https://tailwindcss.com/docs/configuration */
+
+@import "tailwindcss" source(none);
+@source "../";
+@source inline("ph-scan-duotone");
+@source inline("ph-arrows-left-right-duotone");
+@source inline("ph-bell-duotone");
+@source inline("ph-book-open-duotone");
+@source inline("ph-flask-duotone");
+@source inline("ph-code-duotone");
+@source inline("ph-info-duotone");
+@source inline("ph-folder-open-duotone");
+
+/* Phosphor Icons - "ph-#{ICON}" classes.
+   Weights: regular (default), -thin, -light, -bold, -fill, -duotone
+   Browse: https://phosphoricons.com */
+@plugin "./phosphor-icons.ts";
+
+/* daisyUI Tailwind Plugin. You can update this file by fetching the latest version with:
+   curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui.js
+   Make sure to look at the daisyUI changelog: https://daisyui.com/docs/changelog/ */
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* ============================================
+   IsAgentReady Design System
+   Bold. Warm. Data-rich. Distinctive.
+   NO AI SLOP - no purple gradients.
+   ============================================ */
+
+/* --- Dark Theme (prefersdark) --- */
+@plugin "daisyui/theme" {
+  name: "dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: "dark";
+  --color-base-100: oklch(14% 0.008 260);
+  --color-base-200: oklch(17% 0.01 255);
+  --color-base-300: oklch(21% 0.012 255);
+  --color-base-content: oklch(95% 0.005 260);
+  --color-primary: oklch(75% 0.17 170);
+  --color-primary-content: oklch(17% 0.01 255);
+  --color-secondary: oklch(82% 0.12 192);
+  --color-secondary-content: oklch(17% 0.01 255);
+  --color-accent: oklch(75% 0.15 55);
+  --color-accent-content: oklch(17% 0.01 255);
+  --color-neutral: oklch(25% 0.015 255);
+  --color-neutral-content: oklch(80% 0.01 260);
+  --color-info: oklch(82% 0.12 192);
+  --color-info-content: oklch(17% 0.01 255);
+  --color-success: oklch(75% 0.17 170);
+  --color-success-content: oklch(17% 0.01 255);
+  --color-warning: oklch(85% 0.18 85);
+  --color-warning-content: oklch(25% 0.06 65);
+  --color-error: oklch(68% 0.2 25);
+  --color-error-content: oklch(95% 0.01 25);
+  /* Tone text for tinted chips: the dark tones already read on a tint */
+  --success-strong: var(--color-success);
+  --warning-strong: var(--color-warning);
+  --error-strong: var(--color-error);
+  --info-strong: var(--color-info);
+  --accent-strong: var(--color-accent);
+  --focus-ring: oklch(78% 0.16 170);
+  --radius-selector: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 0px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* --- Light Theme (default) --- */
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  prefersdark: false;
+  color-scheme: "light";
+  --color-base-100: oklch(93% 0.01 80);
+  --color-base-200: oklch(97% 0.005 80);
+  --color-base-300: oklch(90% 0.012 80);
+  --color-base-content: oklch(20% 0.01 255);
+  --color-primary: oklch(43% 0.15 170);
+  --color-primary-content: oklch(100% 0 0);
+  --color-secondary: oklch(52% 0.12 196);
+  --color-secondary-content: oklch(100% 0 0);
+  --color-accent: oklch(60% 0.16 55);
+  --color-accent-content: oklch(100% 0 0);
+  --color-neutral: oklch(35% 0.01 255);
+  --color-neutral-content: oklch(98% 0 0);
+  --color-info: oklch(52% 0.12 196);
+  --color-info-content: oklch(100% 0 0);
+  --color-success: oklch(43% 0.14 170);
+  --color-success-content: oklch(100% 0 0);
+  --color-warning: oklch(47% 0.15 65);
+  --color-warning-content: oklch(25% 0.06 65);
+  --color-error: oklch(49% 0.22 25);
+  --color-error-content: oklch(100% 0 0);
+  /* Tone text for tinted chips: darker than the tone for 4.5:1 on a tint */
+  --success-strong: oklch(40% 0.12 170);
+  --warning-strong: oklch(45% 0.12 65);
+  --error-strong: oklch(45% 0.18 25);
+  --info-strong: oklch(45% 0.1 200);
+  --accent-strong: oklch(45% 0.14 55);
+  --focus-ring: oklch(31% 0.11 170);
+  --radius-selector: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 0px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Use the data attribute for dark mode */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* ============================================
+   Self-hosted fonts (@font-face)
+   Works in both main app and Storybook.
+   ============================================ */
+
+/* Clash Display - bold condensed display font. The ITF Free Font License does not allow
+   redistribution, so the repository has no copy: `tooling/fonts/fetch-fonts.ts` downloads the
+   files to `.cache/fonts/clash-display/` at install time. */
+@font-face {
+  font-family: "Clash Display";
+  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Clash Display";
+  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Clash Display";
+  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Clash Display";
+  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Metric-matched local fallbacks prevent layout shift while self-hosted fonts download. */
+@font-face {
+  font-family: "Clash Display Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
+  font-weight: 700;
+  font-style: normal;
+  size-adjust: 105.7%;
+  ascent-override: 84.2%;
+  descent-override: 23.7%;
+  line-gap-override: 8.5%;
+}
+@font-face {
+  font-family: "Clash Display Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  font-weight: 400 600;
+  font-style: normal;
+  size-adjust: 95%;
+  ascent-override: 94.7%;
+  descent-override: 26.3%;
+  line-gap-override: 9.5%;
+}
+
+/* DM Sans - variable body font (latin) */
+@font-face {
+  font-family: "DM Sans";
+  src: url("./fonts/dm-sans/DMSans-Variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("./fonts/dm-sans/DMSans-Variable-Italic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  font-weight: 400;
+  font-style: normal;
+  size-adjust: 102.55%;
+  ascent-override: 96.5%;
+  descent-override: 30.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial"), local("Liberation Sans");
+  font-weight: 500 600;
+  font-style: normal;
+  size-adjust: 104.3%;
+  ascent-override: 94.9%;
+  descent-override: 29.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
+  font-weight: 700;
+  font-style: normal;
+  size-adjust: 101.4%;
+  ascent-override: 97.6%;
+  descent-override: 30.6%;
+  line-gap-override: 0%;
+}
+
+/* JetBrains Mono - variable monospace font (latin) */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ============================================
+   Typography
+   ============================================ */
+
+@theme {
+  --font-display: "Clash Display", "Clash Display Fallback", system-ui, sans-serif;
+  --font-body: "DM Sans", "DM Sans Fallback", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Score colors - used directly, not through DaisyUI semantic */
+  --color-score-green: oklch(75% 0.17 170);
+  --color-score-orange: oklch(82% 0.17 85);
+  --color-score-red: oklch(68% 0.2 25);
+
+  /* Category colors */
+  --color-cat-discovery: oklch(65% 0.18 272);
+  --color-cat-search: oklch(75% 0.12 200);
+  --color-cat-protocols: oklch(82% 0.17 85);
+  --color-cat-semantics: oklch(75% 0.17 170);
+  --color-cat-security: oklch(68% 0.2 25);
+  --color-cat-training: oklch(82% 0.17 85);
+
+  /* Card accent fills: the same in both themes, with ink text on top.
+     Coral and violet have their own text token, so secondary text at the
+     /80 step keeps 4.5:1 contrast on them. */
+  --color-card-coral: #e8614d;
+  --color-card-coral-content: #000000;
+  --color-card-teal: #2dd4a8;
+  --color-card-cyan: #67e8f9;
+  --color-card-gold: #fbbf24;
+  --color-card-violet: #4c3af4;
+  --color-card-violet-content: #ffffff;
+
+  /* Ink: the near-black brand surface and the light text that sits on it */
+  --color-ink: #1a1d23;
+  --color-ink-content: #f0f0f0;
+}
+
+/* Theme-dependent tokens. The values live in the daisyUI theme blocks, so a
+   nested data-theme (for example a colored card) resolves its own value. */
+@theme inline {
+  --color-success-strong: var(--success-strong);
+  --color-warning-strong: var(--warning-strong);
+  --color-error-strong: var(--error-strong);
+  --color-info-strong: var(--info-strong);
+  --color-accent-strong: var(--accent-strong);
+  --color-focus-ring: var(--focus-ring);
+}
+
+.table :where(thead, tfoot) {
+  color: var(--color-base-content);
+}
+
+.bg-ink {
+  --focus-ring: oklch(78% 0.16 170);
+}
+
+@layer base {
+  :where(
+    a[href],
+    button,
+    summary,
+    input,
+    select,
+    textarea,
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+:is(.input, .select, .textarea):focus:not(:focus-visible),
+:is(.input, .select, .textarea):focus-within:not(:has(:focus-visible)) {
+  outline: none;
+}
+
+:is(
+  .btn,
+  .link,
+  .tab,
+  .collapse,
+  .card,
+  .checkbox,
+  .radio,
+  .toggle,
+  .range,
+  .input,
+  .select,
+  .textarea
+):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Base typography - set on both html and body to prevent
+   Tailwind's default --font-sans from leaking through */
+html,
+body {
+  font-family: var(--font-body);
+}
+
+@layer base {
+  /* Break long compound words (such as Dutch headings) at narrow viewports. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    overflow-wrap: break-word;
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 4;
+  }
+}
+
+/* ============================================
+   Custom utilities
+   ============================================ */
+
+:root {
+  --content-width-reading: 48rem;
+  --content-width-product: 72rem;
+}
+
+.content-reading,
+.content-product {
+  width: 100%;
+  margin-inline: auto;
+}
+
+.content-reading {
+  max-width: var(--content-width-reading);
+}
+
+.content-product {
+  max-width: var(--content-width-product);
+}
+
+.surface-default,
+.surface-elevated {
+  border: 1px solid oklch(from var(--color-base-content) l c h / 0.08);
+  border-radius: 1.25rem;
+}
+
+.surface-default {
+  background: oklch(from var(--color-base-200) l c h / 0.72);
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.03);
+}
+
+.surface-elevated {
+  background: oklch(from var(--color-base-200) l c h / 0.96);
+  box-shadow:
+    0 1px 2px oklch(0% 0 0 / 0.04),
+    0 18px 48px -28px oklch(0% 0 0 / 0.22);
+}
+
+@utility text-editorial-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 4;
+}
+
+/* Bold uppercase display style for headings */
+@utility text-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 4;
+}
+
+/* Card title style */
+@utility text-card-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 4;
+}
+
+/* Score number style */
+@utility text-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Caption/label style */
+@utility text-label {
+  font-family: var(--font-body);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* Monospace for technical content */
+@utility text-technical {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* ============================================
+   Button Animation System
+   Premium micro-interactions for all states.
+   ============================================ */
+
+/* Button transition - single shorthand avoids Tailwind variable
+   cascade issues with @layer(app) in the storybook context */
+@utility btn-transition {
+  transition-property:
+    transform, background-color, border-color, color, box-shadow, filter, opacity !important;
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+  position: relative;
+
+  /* Stable hit-area - prevents hover/active flicker at button edges during scale */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96) !important;
+    filter: brightness(0.92) !important;
+    box-shadow: none !important;
+    transition-duration: 60ms !important;
+  }
+
+  @apply press-reduced-motion;
+}
+
+/* The reduced motion rules of the press transitions */
+@utility press-reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+
+    &:active:not(:disabled) {
+      transform: none !important;
+      filter: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* Icon button transition - same easing, used on circular buttons */
+@utility icon-btn-transition {
+  transition-property:
+    transform, background-color, border-color, color, box-shadow, filter, opacity !important;
+  transition-duration: 180ms !important;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+  position: relative;
+
+  /* Stable hit-area - prevents hover/active flicker at button edges during scale */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.9) !important;
+    filter: brightness(0.88) !important;
+    box-shadow: none !important;
+    transition-duration: 60ms !important;
+  }
+
+  @apply press-reduced-motion;
+}
+
+/* Stretched link - makes the ::after overlay fill the nearest positioned parent (card).
+   Used on arrow_link when the entire card should be clickable. */
+@utility stretched-link {
+  position: static !important;
+
+  &::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 1 !important;
+  }
+
+  &:active:not(:disabled) {
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* Spinner entry - scale up + rotate in, then continuous spin */
+@keyframes spinner-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-180deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@utility animate-spinner-in {
+  animation:
+    spinner-in 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    spin 0.75s linear 300ms infinite;
+}
+
+/* Loading shimmer - light sweep across button surface */
+@keyframes btn-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility btn-loading-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    transparent 25%,
+    oklch(100% 0 0 / 0.07) 37%,
+    transparent 50%
+  );
+  background-size: 200% 100%;
+  animation: btn-shimmer 2.5s ease-in-out infinite;
+}
+
+/* CTA attention glow - visible idle breathing */
+@keyframes cta-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 6px -1px oklch(from var(--color-primary) l c h / 0.1),
+      0 0 0 0 oklch(from var(--color-primary) l c h / 0);
+  }
+  50% {
+    box-shadow:
+      0 4px 6px -1px oklch(from var(--color-primary) l c h / 0.1),
+      0 0 40px -4px oklch(from var(--color-primary) l c h / 0.25);
+  }
+}
+
+@utility animate-cta-glow {
+  animation: cta-glow 3s ease-in-out infinite;
+}
+
+/* ============================================
+   Card Animation System
+   Premium micro-interactions matching button system.
+   ============================================ */
+
+/* Card transition - matching btn-transition spring easing */
+@utility card-transition {
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 280ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
+  }
+}
+
+/* Card hover lift - subtle float-up with shadow */
+@utility card-hover-lift {
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 8px 25px -5px oklch(0% 0 0 / 0.08),
+      0 4px 10px -3px oklch(0% 0 0 / 0.04);
+  }
+  &:active {
+    transform: translateY(0px) scale(0.995);
+    box-shadow: 0 2px 6px -2px oklch(0% 0 0 / 0.06);
+    transition-duration: 75ms;
+  }
+}
+
+/* Popout floating card - layered depth + category glow + glass edge */
+@utility shadow-popout {
+  box-shadow:
+    inset 0 1px 0 0 oklch(100% 0 0 / 0.08),
+    inset 1px 0 0 0 oklch(100% 0 0 / 0.04),
+    0 0 0 1px oklch(0% 0 0 / 0.04),
+    0 4px 6px -1px oklch(0% 0 0 / 0.06),
+    0 12px 40px -4px oklch(0% 0 0 / 0.12),
+    0 8px 60px -8px oklch(from var(--glow, transparent) l c h / 0.1);
+}
+
+:is([data-theme="dark"] .shadow-popout, .dark .shadow-popout) {
+  box-shadow:
+    inset 0 1px 0 0 oklch(100% 0 0 / 0.08),
+    inset 1px 0 0 0 oklch(100% 0 0 / 0.04),
+    0 0 0 1px oklch(100% 0 0 / 0.06),
+    0 4px 6px -1px oklch(0% 0 0 / 0.25),
+    0 12px 40px -4px oklch(0% 0 0 / 0.45),
+    0 8px 60px -8px oklch(from var(--glow, transparent) l c h / 0.16);
+}
+
+/* Popout flip - position above (default) or below based on data-popout attribute.
+   JS sets data-popout="above"|"below" on mouseenter by measuring viewport space. */
+[data-popout-flip] .popout-content {
+  bottom: 100%;
+  margin-bottom: 0.375rem;
+  transform-origin: bottom;
+  --tw-translate-y: 0.25rem;
+}
+
+[data-popout-flip][data-popout="below"] .popout-content {
+  bottom: auto;
+  top: 100%;
+  margin-bottom: 0;
+  margin-top: 0.375rem;
+  transform-origin: top;
+  --tw-translate-y: -0.25rem;
+}
+
+[data-popout-flip][data-popout="below"] .popout-content .popout-glow {
+  order: -1;
+  transform: rotate(180deg);
+  margin-top: -1px;
+  margin-bottom: 0;
+}
+
+/* Card hover lift - dark variant with colored glow */
+@utility card-hover-lift-dark {
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 8px 25px -5px oklch(0% 0 0 / 0.3),
+      0 0 0 1px oklch(100% 0 0 / 0.04);
+  }
+  &:active {
+    transform: translateY(0px) scale(0.995);
+    box-shadow: 0 2px 6px -2px oklch(0% 0 0 / 0.2);
+    transition-duration: 75ms;
+  }
+}
+
+@utility card-icon-animate {
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Stat value count-up shimmer - number highlight flash on mount */
+@keyframes stat-value-flash {
+  0% {
+    opacity: 0.4;
+    filter: brightness(1.3);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@utility animate-stat-value {
+  animation: stat-value-flash 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ============================================
+   Data Display Animation System
+   Premium micro-interactions for score atoms.
+
+   Elements with [data-animate] start paused and
+   only play when .in-view is added by the
+   IntersectionObserver (see in-view.js).
+   ============================================ */
+
+/* Before in-view: suppress animations and hold start states.
+   Once .in-view is added by IntersectionObserver, the :not(.in-view)
+   selectors stop matching and the @utility animations take over. */
+
+/* Score number - start dimmed */
+[data-animate]:not(.in-view).animate-stat-value,
+[data-animate]:not(.in-view) .animate-stat-value {
+  animation: none !important;
+  opacity: 0.4;
+}
+
+/* Score bar fill - start at zero width */
+[data-animate]:not(.in-view).animate-bar-fill,
+[data-animate]:not(.in-view) .animate-bar-fill {
+  animation: none !important;
+  width: 0%;
+}
+
+/* Score number glow - text-shadow matching score color */
+@utility score-glow-green {
+  text-shadow:
+    0 0 20px oklch(75% 0.17 170 / 0.3),
+    0 0 40px oklch(75% 0.17 170 / 0.1);
+}
+@utility score-glow-orange {
+  text-shadow:
+    0 0 20px oklch(82% 0.17 85 / 0.3),
+    0 0 40px oklch(82% 0.17 85 / 0.1);
+}
+@utility score-glow-red {
+  text-shadow:
+    0 0 20px oklch(68% 0.2 25 / 0.3),
+    0 0 40px oklch(68% 0.2 25 / 0.1);
+}
+
+/* Score bar fill - animate width from 0 */
+@keyframes bar-fill {
+  from {
+    width: 0%;
+  }
+}
+
+@utility animate-bar-fill {
+  animation: bar-fill 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ============================================
+   Theme Transition - circular reveal
+   Uses View Transitions API for a smooth
+   clip-path circle animation from the toggle.
+   ============================================ */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Old snapshot sits underneath */
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+/* New snapshot sits on top, clip-path animated by JS */
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Theme toggle - isolated from the circular reveal */
+.theme-toggle-track {
+  view-transition-name: theme-toggle;
+}
+
+::view-transition-old(theme-toggle),
+::view-transition-new(theme-toggle) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================
+   App Header - Floating Glass Island
+   Centered floating pill with glass morphism,
+   segmented nav track, and JS-driven sliding
+   indicator (TabNavigation hook).
+   ============================================ */
+
+/* iOS safe area: push header content below notch/status bar */
+#app-header {
+  padding-top: 0.75rem;
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+/* Floating island container - base = light appearance */
+.nav-island {
+  display: flex;
+  align-items: stretch;
+  gap: 1rem;
+  padding: 1rem 1rem 1rem 1.25rem;
+  border-radius: 999px;
+  background: oklch(from var(--color-base-200) l c h / 0.5);
+  backdrop-filter: blur(20px);
+  /* Ring via box-shadow instead of border - no layout impact,
+     so mobile menu padding aligns pixel-perfectly. */
+  border: none;
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
+    0 2px 8px -2px oklch(0% 0 0 / 0.05),
+    0 8px 24px -4px oklch(0% 0 0 / 0.03);
+  transition:
+    background-color 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.nav-island[data-nav-compact="true"] {
+  width: 100%;
+}
+
+.nav-island[data-nav-compact="true"] [data-desktop-navigation] {
+  display: none !important;
+}
+
+.nav-island[data-nav-compact="true"] [data-mobile-nav-actions] {
+  display: flex !important;
+}
+
+/* Desktop - tighter padding + gap to fit at lg (1024px) */
+@media (min-width: 1024px) {
+  .nav-island {
+    gap: 0.75rem;
+    padding: 0.625rem 0.625rem 0.625rem 1.25rem;
+  }
+}
+
+/* Wider screens - relax spacing back */
+@media (min-width: 1280px) {
+  .nav-island {
+    gap: 1.5rem;
+    padding: 0.75rem 0.75rem 0.75rem 2rem;
+  }
+}
+
+/* Scrolled state - more opaque, deeper shadow */
+#app-header.nav-scrolled .nav-island {
+  background: oklch(from var(--color-base-200) l c h / 0.6);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.08),
+    0 4px 12px -2px oklch(0% 0 0 / 0.08),
+    0 16px 40px -8px oklch(0% 0 0 / 0.06);
+}
+
+/* Dark theme overrides */
+[data-theme="dark"] .nav-island {
+  background: oklch(from var(--color-base-100) l c h / 0.68);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.04),
+    0 2px 8px -2px oklch(0% 0 0 / 0.08),
+    0 8px 24px -4px oklch(0% 0 0 / 0.06);
+}
+
+[data-theme="dark"] #app-header.nav-scrolled .nav-island {
+  background: oklch(from var(--color-base-100) l c h / 0.6);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
+    0 4px 12px -2px oklch(0% 0 0 / 0.12),
+    0 16px 40px -8px oklch(0% 0 0 / 0.1);
+}
+
+/* ── Segmented Indicator ─────────────────────────── */
+/* Custom transition curve + dark-mode oklch(from ...) override.
+   All other styling is Tailwind on the <.tabs> component. */
+
+.segmented-indicator {
+  transition:
+    left 350ms cubic-bezier(0.34, 1.15, 0.64, 1),
+    top 350ms cubic-bezier(0.34, 1.15, 0.64, 1),
+    width 350ms cubic-bezier(0.34, 1.15, 0.64, 1),
+    height 350ms cubic-bezier(0.34, 1.15, 0.64, 1),
+    opacity 250ms ease;
+}
+
+[data-theme="dark"] .segmented-indicator {
+  background: oklch(from var(--color-base-content) l c h / 0.08);
+  box-shadow:
+    0 1px 2px oklch(0% 0 0 / 0.06),
+    inset 0 0.5px 0 oklch(100% 0 0 / 0.05);
+}
+
+/* ── Desktop resources disclosure ───────────────── */
+
+.nav-resources-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.nav-resources-trigger {
+  transition:
+    color 200ms ease,
+    background-color 200ms ease;
+}
+
+.nav-resources-caret {
+  transition: transform 200ms ease;
+}
+
+.nav-resources[open] .nav-resources-caret {
+  transform: rotate(180deg);
+}
+
+.nav-resources-panel {
+  background: oklch(from var(--color-base-100) l c h / 0.96);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.08),
+    0 18px 48px -16px oklch(0% 0 0 / 0.24);
+  backdrop-filter: blur(20px);
+}
+
+[data-theme="dark"] .nav-resources-panel {
+  background: oklch(from var(--color-base-200) l c h / 0.96);
+}
+
+/* ── Sub-Nav Panel ──────────────────────────────── */
+/* Slide-down search bar / breadcrumb below the nav island.
+   Absolutely positioned so it floats over page content without
+   pushing anything down. Uses CSS Grid 0fr → 1fr for smooth
+   height animation without hardcoded values. While it is open, the
+   <html> element extends its scroll padding past the pill (see
+   root.html.heex) so scroll targets do not land under the pill. */
+
+.sub-nav-panel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* Translate it entirely below the header */
+  transform: translateY(100%);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 350ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  padding: 0 1rem;
+}
+
+.sub-nav-panel.sub-nav-open {
+  grid-template-rows: 1fr;
+}
+
+.sub-nav-panel.sub-nav-open .sub-nav-bar {
+  pointer-events: auto;
+}
+
+.sub-nav-panel > .sub-nav-overflow {
+  overflow: hidden;
+}
+
+/* Content fade + slide: hidden by default, revealed with delay on open */
+.sub-nav-bar {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Glass pill - matches nav-island style */
+  margin: 0.375rem auto 0.75rem;
+  padding: 0;
+  max-width: 32rem;
+  border-radius: 999px;
+  background: oklch(from var(--color-base-200) l c h / 0.5);
+  backdrop-filter: blur(20px);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
+    0 2px 8px -2px oklch(0% 0 0 / 0.05);
+}
+
+.sub-nav-panel.sub-nav-open .sub-nav-bar {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 300ms cubic-bezier(0.16, 1, 0.3, 1) 80ms,
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+
+/* Breadcrumb pill tucked away while the reader scrolls down (SubNav hook) */
+.sub-nav-panel.sub-nav-open.sub-nav-tucked .sub-nav-bar {
+  opacity: 0;
+  transform: translateY(-0.75rem);
+  pointer-events: none;
+}
+
+/* Desktop - slightly narrower */
+@media (min-width: 1024px) {
+  .sub-nav-bar {
+    max-width: 28rem;
+  }
+}
+
+/* Mobile - compact breadcrumb, full-width search */
+@media (max-width: 1023px) {
+  .sub-nav-bar {
+    max-width: fit-content;
+  }
+
+  .sub-nav-bar:has(.sub-nav-search:not(.hidden)) {
+    max-width: 100%;
+    margin-left: 0.25rem;
+    margin-right: 0.25rem;
+  }
+}
+
+/* Scrolled state - more opaque */
+#app-header.nav-scrolled .sub-nav-bar {
+  background: oklch(from var(--color-base-200) l c h / 0.6);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.08),
+    0 4px 12px -2px oklch(0% 0 0 / 0.06);
+}
+
+/* Dark theme */
+[data-theme="dark"] .sub-nav-bar {
+  background: oklch(from var(--color-base-100) l c h / 0.68);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.04),
+    0 2px 8px -2px oklch(0% 0 0 / 0.06);
+}
+
+[data-theme="dark"] #app-header.nav-scrolled .sub-nav-bar {
+  background: oklch(from var(--color-base-100) l c h / 0.6);
+  box-shadow:
+    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
+    0 4px 12px -2px oklch(0% 0 0 / 0.08);
+}
+
+/* ── Mobile Menu ─────────────────────────────── */
+
+/* Staggered entrance animation for menu items */
+.mobile-menu-item {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.mobile-menu[style*="display: flex"] .mobile-menu-item {
+  animation: mobile-menu-slide-in 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(120ms + var(--menu-index, 0) * 80ms);
+}
+
+@keyframes mobile-menu-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Link hover - subtle lift with smooth spring */
+.mobile-menu-link {
+  transition:
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease;
+}
+
+.mobile-menu-link:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-island,
+  .segmented-indicator,
+  .nav-resources-trigger,
+  .nav-resources-caret,
+  .sub-nav-panel,
+  .sub-nav-bar,
+  .mobile-menu,
+  .mobile-menu-item,
+  .mobile-menu-link,
+  .mobile-menu-link * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .mobile-menu-item {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ============================================
+   Expandable Panel
+   CSS grid height animation with staggered fade.
+   Uses grid-template-rows 0fr → 1fr for smooth
+   height without hardcoded max-height values.
+   Used by expandable/1 atom and checkpoint_row/1.
+   ============================================ */
+
+.expandable-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.expandable-panel > .expandable-inner {
+  overflow: hidden;
+}
+
+.expandable-panel > .expandable-inner > * {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.expandable-open {
+  grid-template-rows: 1fr;
+}
+
+.expandable-open > .expandable-inner > * {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms,
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+
+/* ============================================
+   Completed Scan Disclosures
+   Native details/summary controls keep closed
+   descendants out of focus and accessibility
+   navigation while preserving scan context.
+   ============================================ */
+
+.result-disclosure > summary {
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.result-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.result-disclosure[open] > summary .result-disclosure-caret {
+  transform: rotate(180deg);
+}
+
+#result-header :is(a, button),
+#action-plan button,
+#quick-wins summary,
+#category-results summary,
+#detailed-report-request summary,
+#detailed-report-request button {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-disclosure-caret {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================
+   Code Block - Makeup syntax highlighting
+   Server-rendered code blocks with custom theme.
+   ============================================ */
+
+.code-block {
+  /* Syntax token colors - light theme */
+  --syntax-keyword: oklch(50% 0.16 55);
+  --syntax-module: oklch(48% 0.2 272);
+  --syntax-function: oklch(42% 0.15 170);
+  --syntax-string: oklch(42% 0.17 145);
+  --syntax-atom: oklch(52% 0.17 85);
+  --syntax-number: oklch(45% 0.14 220);
+  --syntax-comment: oklch(58% 0.01 260);
+  --syntax-operator: oklch(50% 0.08 55);
+  --syntax-punct: oklch(50% 0.01 260);
+  --syntax-tag: oklch(48% 0.2 25);
+  --syntax-text: oklch(25% 0.01 260);
+  --syntax-escape: oklch(52% 0.15 25);
+}
+
+/* Dark theme token overrides */
+[data-theme="dark"] .code-block {
+  --syntax-keyword: oklch(78% 0.15 55);
+  --syntax-module: oklch(72% 0.18 272);
+  --syntax-function: oklch(75% 0.17 170);
+  --syntax-string: oklch(78% 0.14 145);
+  --syntax-atom: oklch(82% 0.17 85);
+  --syntax-number: oklch(82% 0.12 200);
+  --syntax-comment: oklch(48% 0.01 260);
+  --syntax-operator: oklch(78% 0.08 55);
+  --syntax-punct: oklch(55% 0.01 260);
+  --syntax-tag: oklch(72% 0.2 25);
+  --syntax-text: oklch(90% 0.005 260);
+  --syntax-escape: oklch(82% 0.15 25);
+}
+
+.code-block pre.highlight {
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--syntax-text) !important;
+}
+
+.code-block pre.highlight code {
+  display: inline-block;
+  min-width: 100%;
+  box-sizing: border-box;
+  background: transparent !important;
+  padding: 1.125rem 3.5rem 1.125rem 1.25rem;
+  font-size: inherit;
+}
+
+.code-block pre.highlight.whitespace-pre-wrap code {
+  display: block;
+  width: 100%;
+  padding: 1.125rem 1.25rem;
+}
+
+.code-block-body[data-overflow-left="true"]::before,
+.code-block-body[data-overflow-right="true"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2.75rem;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.code-block-body[data-overflow-left="true"]::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    var(--color-base-200) 0%,
+    oklch(from var(--color-base-200) l c h / 0.85) 45%,
+    transparent 100%
+  );
+}
+
+.code-block-body[data-overflow-right="true"]::after {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    var(--color-base-200) 0%,
+    oklch(from var(--color-base-200) l c h / 0.85) 45%,
+    transparent 100%
+  );
+}
+
+/* Token colors use !important to win over PhoenixStorybook's unlayered
+   Monokai stylesheet - CSS Cascade Layers reverses !important priority,
+   so layered !important beats unlayered normal rules. */
+
+/* Keywords - warm amber */
+.code-block .k,
+.code-block .kd,
+.code-block .kn,
+.code-block .kr,
+.code-block .kp,
+.code-block .kc,
+.code-block .kt {
+  color: var(--syntax-keyword) !important;
+}
+
+/* Module/namespace names - violet */
+.code-block .nc,
+.code-block .nn {
+  color: var(--syntax-module) !important;
+}
+
+/* Function names - teal */
+.code-block .nf,
+.code-block .fm {
+  color: var(--syntax-function) !important;
+}
+
+/* Strings - green */
+.code-block .s,
+.code-block .s1,
+.code-block .s2,
+.code-block .sb,
+.code-block .sc,
+.code-block .sd,
+.code-block .sh,
+.code-block .sx,
+.code-block .sr,
+.code-block .dl {
+  color: var(--syntax-string) !important;
+}
+
+/* Atoms/symbols - gold */
+.code-block .ss,
+.code-block .na {
+  color: var(--syntax-atom) !important;
+}
+
+/* Numbers - cyan */
+.code-block .m,
+.code-block .mi,
+.code-block .mf,
+.code-block .mh,
+.code-block .mb,
+.code-block .mo,
+.code-block .il {
+  color: var(--syntax-number) !important;
+}
+
+/* Comments - muted */
+.code-block .c,
+.code-block .c1,
+.code-block .cm,
+.code-block .cs,
+.code-block .ch,
+.code-block .cp,
+.code-block .cpf {
+  color: var(--syntax-comment) !important;
+  font-style: italic;
+}
+
+/* Operators - amber accent */
+.code-block .o,
+.code-block .ow {
+  color: var(--syntax-operator) !important;
+}
+
+/* Punctuation - dimmed */
+.code-block .p {
+  color: var(--syntax-punct) !important;
+}
+
+/* HTML tags - coral */
+.code-block .nt {
+  color: var(--syntax-tag) !important;
+}
+
+/* String escapes and interpolation - coral accent */
+.code-block .se,
+.code-block .si {
+  color: var(--syntax-escape) !important;
+}
+
+/* Names (general) - base text */
+.code-block .n,
+.code-block .nv,
+.code-block .ni,
+.code-block .nb,
+.code-block .bp,
+.code-block .no {
+  color: var(--syntax-text) !important;
+}
+
+/* Errors - error red with subtle bg */
+.code-block .err {
+  color: var(--color-error) !important;
+  background: oklch(from var(--color-error) l c h / 0.1) !important;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* Copy button - floating bottom-right inside code block */
+.code-block-copy {
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+  backdrop-filter: blur(4px);
+}
+
+.code-block:hover .code-block-copy,
+.code-block-copy:focus-visible,
+.code-block-copy.copied {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .code-block-copy {
+    opacity: 1;
+  }
+}
+
+@keyframes copy-pop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Copy button (standalone) - copied feedback */
+button.copied {
+  background: oklch(from var(--color-success) l c h / 0.15) !important;
+  color: var(--color-success) !important;
+  animation: copy-pop 0.2s ease;
+}
+
+/* ============================================
+   Skeleton Shimmer
+   Replaces animate-pulse with a visible gradient
+   sweep that works on both dark and light themes.
+   Uses plain CSS class (not @utility) because
+   Tailwind v4 @utility doesn't support gradients.
+   ============================================ */
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-color: oklch(from var(--color-base-content) l c h / 0.07);
+  background-image: linear-gradient(
+    110deg,
+    transparent 30%,
+    oklch(from var(--color-base-content) l c h / 0.04) 40%,
+    transparent 55%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 2.5s ease-in-out infinite;
+  box-shadow: 0 0 6px 2px oklch(from var(--color-base-content) l c h / 0.04);
+}
+
+/* Keep every interaction immediate when the user asks for reduced motion.
+   This final cascade guard also covers custom utilities that use !important. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .mobile-menu {
+    transition: none !important;
+  }
+}

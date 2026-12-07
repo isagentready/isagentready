@@ -1,0 +1,32 @@
+{
+  "version": "2026-10-30",
+  "date": "2026-10-30",
+  "summary": "Clarifies the bounded evidence behind every AgentReady practice. Full and partial mappings describe a relation, not verified conformance. Weights, score roles and maximum points remain unchanged. Historical reports retain their original scores and outcomes; corrected measurements can change new scans. Scanner corrections cover crawler roles, Markdown mirrors, discovery links, sitemap references, status probes, MCP discovery, SDK versus CLI evidence, documentation code tags and authentication documentation. Documentation checks now apply to informational websites as well. No authentication, purchase or product task is executed.",
+  "introduced": [],
+  "revised": [
+    "1.1",
+    "1.2",
+    "1.3",
+    "1.7",
+    "1.8",
+    "1.9",
+    "1.13",
+    "4.20",
+    "4.21",
+    "4.23",
+    "4.26",
+    "4.28",
+    "4.29",
+    "4.30",
+    "5.14"
+  ],
+  "retired": [],
+  "scoring": {
+    "max_scores": {}
+  },
+  "i18n": {
+    "nl": {
+      "summary": "Verduidelijkt het begrensde bewijs achter elke AgentReady-practice. Volledige en gedeeltelijke koppelingen beschrijven een relatie, geen geverifieerde conformiteit. Gewichten, scorerollen en maximale punten blijven ongewijzigd. Historische rapporten behouden hun oorspronkelijke scores en uitkomsten; gecorrigeerde metingen kunnen nieuwe scans veranderen. Scannercorrecties betreffen crawlerrollen, Markdown-mirrors, ontdekkingslinks, sitemap-verwijzingen, statusprobes, MCP-ontdekking, SDK- versus CLI-bewijs, codetaaltags en authenticatiedocumentatie. Documentatiecontroles gelden nu ook voor informatieve websites. Er wordt geen authenticatie, aankoop of producttaak uitgevoerd."
+    }
+  }
+}

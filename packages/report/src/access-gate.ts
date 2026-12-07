@@ -1,0 +1,262 @@
+/**
+ * The access gate of methodology 2027-01 in the report.
+ *
+ * When the gate checkpoint fails, the scanner read a challenge, block or
+ * error page and not the site. This holds also when a checker failed too and
+ * the outcome is `incomplete`. Every checkpoint behind the gate then describes that page.
+ * So a not-measurable report carries only the access evidence: the blocker,
+ * the one remedy and the robots.txt policy. Every output (contract 4.0, the
+ * 3.2 and v1 views, the Markdown and prompt exports, the ranking projection)
+ * reads the scan through this module.
+ *
+ * Each blocker and each remedy is a message of the `scanner` catalog with
+ * bindings. A test checks that each message has an English and a Dutch text.
+ */
+import * as Arr from "effect/Array";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
+import { isContractV4Scan, storedCheckpoints } from "./generation.ts";
+import type { StoredCheckpoint, StoredScan } from "./stored-scan.ts";
+
+/** The outcome reasons of a failed gate. */
+export type GateReason = "access_challenge" | "access_blocked" | "access_error";
+
+/** The remedies of a failed gate. Each ends with a new scan. */
+export type GateRemedy = "allow_verified_agents" | "allow_ai_user_agents" | "serve_homepage";
+
+/** A message of the `scanner` catalog: its identifier and its English source text. */
+export interface GateMessage {
+  readonly id: string;
+  readonly msgid: string;
+}
+
+/** The blocker message of each kind of failed gate. */
+export const blockerMessages = {
+  challenge: {
+    id: "scanner_the_homepage_answered_the_scanner_with_1558ba29",
+    msgid:
+      "The homepage answered the scanner with a bot challenge. The scanner could not read the site, so the site has no score.",
+  },
+  blocked: {
+    id: "scanner_the_homepage_answered_the_scanner_with_187844b4",
+    msgid:
+      "The homepage answered the scanner with HTTP %{status}. The site blocks automated access, so the site has no score.",
+  },
+  status: {
+    id: "scanner_the_homepage_answered_the_scanner_with_8312fe8f",
+    msgid:
+      "The homepage answered the scanner with HTTP %{status}. The scanner could not read the site, so the site has no score.",
+  },
+  unreachable: {
+    id: "scanner_the_scanner_did_not_receive_the_975c6d08",
+    msgid:
+      "The scanner did not receive the homepage. The scanner could not read the site, so the site has no score.",
+  },
+} as const satisfies Readonly<Record<string, GateMessage>>;
+
+/** The message of each remedy. */
+export const remedyMessages = {
+  allow_verified_agents: {
+    id: "scanner_let_verified_agents_fetch_your_public_344dd1e4",
+    msgid:
+      "Let verified agents fetch your public pages without a CAPTCHA or JavaScript challenge. Keep your rate limits. Then scan the site again.",
+  },
+  allow_ai_user_agents: {
+    id: "scanner_allow_known_ai_user_agents_in_6b4e9c32",
+    msgid:
+      "Allow known AI user agents in your WAF or CDN rules, so that the homepage answers with HTTP 200. Then scan the site again.",
+  },
+  serve_homepage: {
+    id: "scanner_make_the_homepage_answer_bot_requests_853c7e3f",
+    msgid: "Make the homepage answer bot requests with HTTP 200. Then scan the site again.",
+  },
+} as const satisfies Readonly<Record<GateRemedy, GateMessage>>;
+
+const remedies: Readonly<Record<GateReason, GateRemedy>> = {
+  access_challenge: "allow_verified_agents",
+  access_blocked: "allow_ai_user_agents",
+  access_error: "serve_homepage",
+};
+
+/** The blocker of a failed gate, before the builder translates its message. */
+export interface GateBlocker {
+  readonly reason: GateReason;
+  readonly reason_code: string | null;
+  readonly http_status: number | null;
+  readonly message: GateMessage;
+  readonly bindings: Readonly<Record<string, string>>;
+  readonly remedy: GateRemedy;
+}
+
+const statusOf = (checkpoint: StoredCheckpoint): number | null => {
+  const observed = checkpoint.observed;
+  const status: unknown =
+    typeof observed === "object" && observed !== null && !Arr.isArray(observed)
+      ? Reflect.get(observed, "http_status")
+      : undefined;
+  return typeof status === "number" && Number.isInteger(status) && status >= 0 && status <= 999
+    ? status
+    : null;
+};
+
+const messageOf = (reason: GateReason, status: number | null): GateMessage => {
+  switch (reason) {
+    case "access_challenge":
+      return blockerMessages.challenge;
+    case "access_blocked":
+      return status === null ? blockerMessages.unreachable : blockerMessages.blocked;
+    case "access_error":
+      return status === null || status === 0 ? blockerMessages.unreachable : blockerMessages.status;
+    default: {
+      const exhaustive: never = reason;
+      return exhaustive;
+    }
+  }
+};
+
+/** The blocker of a failed gate with its outcome reason. */
+export const gateBlocker = (checkpoint: StoredCheckpoint, reason: GateReason): GateBlocker => {
+  const status = statusOf(checkpoint);
+  const message = messageOf(reason, status);
+  return {
+    reason,
+    reason_code: checkpoint.reason_code ?? null,
+    http_status: status,
+    message,
+    bindings: Str.includes("%{status}")(message.msgid) ? { status: String(status) } : {},
+    remedy: remedies[reason],
+  };
+};
+
+const gateId = version202701.gate.id;
+
+/** The stored gate checkpoint of a 2027-01 scan when it failed, else `undefined`. */
+export const failedGate = (scan: StoredScan): StoredCheckpoint | undefined => {
+  const gate = isContractV4Scan(scan) ? storedCheckpoints(scan).get(gateId) : undefined;
+  return gate?.status === "fail" ? gate : undefined;
+};
+
+/** The outcome reason of a failed gate, by its reason code, as the headline scoring gives it. */
+export const gateReasonOf = (gate: StoredCheckpoint): GateReason => {
+  const reason =
+    gate.reason_code == null ? undefined : version202701.gate.reasons.get(gate.reason_code);
+  return reason === "access_challenge" || reason === "access_blocked" ? reason : "access_error";
+};
+
+/**
+ * The checkpoints that an output of contract 3.2 keeps for a scan whose gate
+ * failed: the gate and the robots.txt evidence (1.1 and 1.2). The scanner
+ * fetches robots.txt on its own, so that evidence still describes the site.
+ */
+const evidenceBeforeGate: ReadonlyArray<string> = [gateId, "1.1", "1.2"];
+
+/** True when an output of a failed gate keeps the checkpoint. */
+export const isVisibleBehindFailedGate = (id: string): boolean =>
+  Arr.contains(evidenceBeforeGate, id);
+
+/**
+ * The stored scan that an output may show. A scan whose gate failed keeps
+ * only its gate and robots.txt checkpoints; every other row describes the
+ * page that blocked the scanner. Any other scan stays as it is.
+ */
+export const visibleScan = (scan: StoredScan): StoredScan =>
+  failedGate(scan) === undefined
+    ? scan
+    : {
+        ...scan,
+        categories: Arr.map(scan.categories, (category) => ({
+          ...category,
+          checkpoints: Arr.filter(category.checkpoints, (checkpoint) =>
+            isVisibleBehindFailedGate(checkpoint.checkpoint_id),
+          ),
+        })),
+      };
+
+/**
+ * The blocker sentence of a failed gate in the locale of a report, for the
+ * `access_blockers` of contract 3.2. `translate` fills the bindings.
+ */
+export const blockerAccessTitle = (
+  gate: StoredCheckpoint,
+  translate: (msgid: string, bindings: Readonly<Record<string, string>>) => string,
+): string => {
+  const blocker = gateBlocker(gate, gateReasonOf(gate));
+  return translate(blocker.message.msgid, blocker.bindings);
+};
+
+// ── The robots.txt policy ─────────────────────────────────────────────────
+
+const shortText = (limit: number) =>
+  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(limit));
+
+/** The most groups that the report shows. */
+const groupLimit = 20;
+
+/** The most directives of one group that the report shows. 1.2 records the same number. */
+const directiveLimit = 20;
+
+const storedRule = Schema.String.check(Schema.isPattern(/^(allow|disallow) \P{Cc}{0,256}$/u));
+
+/** One stored group of 1.2 (`policy_groups`), as the scanner writes it. */
+const StoredGroup = Schema.Struct({
+  user_agent: Schema.NullOr(shortText(128)),
+  agents: Schema.Array(shortText(128)),
+  rules: Schema.Array(storedRule),
+  rule_count: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+
+const decodeGroup = Schema.decodeUnknownOption(StoredGroup);
+
+/** One group of the robots.txt policy in the report. */
+export interface RobotsGroup {
+  readonly user_agent: string | null;
+  readonly agents: ReadonlyArray<string>;
+  readonly directives: ReadonlyArray<{
+    readonly directive: "allow" | "disallow";
+    readonly path: string;
+  }>;
+  readonly truncated: boolean;
+}
+
+/** The robots.txt groups of 1.2, and whether a stored group was left out. */
+export interface RobotsGroups {
+  readonly groups: ReadonlyArray<RobotsGroup>;
+  readonly truncated: boolean;
+}
+
+const directiveOf = (rule: string): RobotsGroup["directives"][number] =>
+  Str.startsWith("allow ")(rule)
+    ? { directive: "allow", path: Str.slice("allow ".length)(rule) }
+    : { directive: "disallow", path: Str.slice("disallow ".length)(rule) };
+
+/**
+ * The robots.txt groups that the AI crawlers follow, from the evidence of
+ * 1.2. A group with more rules than it shows is `truncated`. A stored value
+ * that is not a valid group drops out and makes the policy `truncated`.
+ */
+export const robotsGroups = (checkpoint: StoredCheckpoint | undefined): RobotsGroups => {
+  const observed = checkpoint?.observed;
+  const stored: unknown =
+    typeof observed === "object" && observed !== null && !Arr.isArray(observed)
+      ? Reflect.get(observed, "policy_groups")
+      : undefined;
+  const entries: ReadonlyArray<unknown> = Arr.isArray(stored) ? stored : [];
+  const groups = Arr.flatMap(entries, (value) => {
+    const group = decodeGroup(value);
+    return group._tag === "None" ? [] : [group.value];
+  });
+  const shown = Arr.take(groups, groupLimit);
+  return {
+    truncated: shown.length < entries.length,
+    groups: Arr.map(shown, (group) => {
+      const directives = Arr.map(Arr.take(group.rules, directiveLimit), directiveOf);
+      return {
+        user_agent: group.user_agent,
+        agents: Arr.take(group.agents, 64),
+        directives,
+        truncated: group.rule_count > directives.length,
+      };
+    }),
+  };
+};

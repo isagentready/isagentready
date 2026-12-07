@@ -1,0 +1,74 @@
+{
+  "id": "ia.heading-hierarchy",
+  "legacy_id": "3.2",
+  "ar_practice_ids": [
+    "AR-READ-03"
+  ],
+  "ar_mapping": "partial",
+  "name": "Heading hierarchy",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-03",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "AI agents use headings to build a content outline and determine topic hierarchy. A clear h1→h2→h3 structure helps AI systems extract and summarize your content accurately.",
+  "references": [
+    {
+      "title": "MDN Heading Elements",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements",
+      "kind": "guide"
+    },
+    {
+      "title": "W3C Using h1-h6 to identify headings",
+      "url": "https://www.w3.org/WAI/WCAG22/Techniques/html/H42",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Use one h1 and do not skip heading levels.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Give each page one h1 that names the main topic.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Use h2 for sections and h3 for subsections, without skipped levels.",
+        "code_example": "<h1>Pricing</h1>\n<h2>Plans</h2>\n<h3>Team plan</h3>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.heading-hierarchy"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Kophierarchie",
+      "why": "AI-agents gebruiken koppen om een outline te maken en de hierarchie van onderwerpen te bepalen. Een duidelijke h1-h2-h3-structuur helpt AI-systemen om content correct samen te vatten.",
+      "fix_summary": "Gebruik een h1 en sla geen kopniveaus over.",
+      "steps": [
+        "Geef elke pagina een h1 die het hoofdonderwerp noemt.",
+        "Gebruik h2 voor secties en h3 voor subsecties, zonder overgeslagen niveaus."
+      ]
+    }
+  }
+}

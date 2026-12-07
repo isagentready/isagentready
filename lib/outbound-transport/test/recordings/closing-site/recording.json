@@ -1,0 +1,3286 @@
+{
+  "clock": [
+    {
+      "id": 14,
+      "label": "agent_protocols.clock",
+      "started_us": 2062,
+      "value": -576460750934
+    },
+    {
+      "id": 15,
+      "label": "agent_protocols.clock",
+      "started_us": 2109,
+      "value": -576460750934
+    },
+    {
+      "id": 70,
+      "label": "agent_protocols.clock",
+      "started_us": 1054815,
+      "value": -576460749882
+    }
+  ],
+  "dns": [
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 1,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 116,
+        "result": "ok"
+      },
+      "started_us": 110
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 2,
+      "result": {
+        "addresses": [],
+        "at_us": 122,
+        "result": "ok"
+      },
+      "started_us": 119
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 5,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 994,
+        "result": "ok"
+      },
+      "started_us": 967
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 6,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 999,
+        "result": "ok"
+      },
+      "started_us": 984
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 7,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1001,
+        "result": "ok"
+      },
+      "started_us": 994
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 8,
+      "result": {
+        "addresses": [],
+        "at_us": 1003,
+        "result": "ok"
+      },
+      "started_us": 997
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 9,
+      "result": {
+        "addresses": [],
+        "at_us": 1012,
+        "result": "ok"
+      },
+      "started_us": 1001
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 10,
+      "result": {
+        "addresses": [],
+        "at_us": 1024,
+        "result": "ok"
+      },
+      "started_us": 1005
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 16,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2355,
+        "result": "ok"
+      },
+      "started_us": 2346
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 17,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2356,
+        "result": "ok"
+      },
+      "started_us": 2347
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 18,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2358,
+        "result": "ok"
+      },
+      "started_us": 2347
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 19,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2358,
+        "result": "ok"
+      },
+      "started_us": 2347
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 20,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2359,
+        "result": "ok"
+      },
+      "started_us": 2348
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 21,
+      "result": {
+        "addresses": [],
+        "at_us": 2371,
+        "result": "ok"
+      },
+      "started_us": 2365
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 22,
+      "result": {
+        "addresses": [],
+        "at_us": 2372,
+        "result": "ok"
+      },
+      "started_us": 2366
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 23,
+      "result": {
+        "addresses": [],
+        "at_us": 2372,
+        "result": "ok"
+      },
+      "started_us": 2366
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 24,
+      "result": {
+        "addresses": [],
+        "at_us": 2372,
+        "result": "ok"
+      },
+      "started_us": 2366
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 25,
+      "result": {
+        "addresses": [],
+        "at_us": 2376,
+        "result": "ok"
+      },
+      "started_us": 2367
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 31,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2522,
+        "result": "ok"
+      },
+      "started_us": 2500
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 32,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2523,
+        "result": "ok"
+      },
+      "started_us": 2501
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 33,
+      "result": {
+        "addresses": [],
+        "at_us": 2530,
+        "result": "ok"
+      },
+      "started_us": 2527
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 34,
+      "result": {
+        "addresses": [],
+        "at_us": 2531,
+        "result": "ok"
+      },
+      "started_us": 2527
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 37,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2741,
+        "result": "ok"
+      },
+      "started_us": 2733
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 38,
+      "result": {
+        "addresses": [],
+        "at_us": 2745,
+        "result": "ok"
+      },
+      "started_us": 2743
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 40,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 2775,
+        "result": "ok"
+      },
+      "started_us": 2773
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 41,
+      "result": {
+        "addresses": [],
+        "at_us": 2778,
+        "result": "ok"
+      },
+      "started_us": 2776
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 43,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3269,
+        "result": "ok"
+      },
+      "started_us": 3215
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 44,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3220,
+        "result": "ok"
+      },
+      "started_us": 3216
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 45,
+      "result": {
+        "addresses": [],
+        "at_us": 3252,
+        "result": "ok"
+      },
+      "started_us": 3221
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 46,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3274,
+        "result": "ok"
+      },
+      "started_us": 3253
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 47,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3317,
+        "result": "ok"
+      },
+      "started_us": 3254
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 48,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3280,
+        "result": "ok"
+      },
+      "started_us": 3254
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 50,
+      "result": {
+        "addresses": [],
+        "at_us": 3289,
+        "result": "ok"
+      },
+      "started_us": 3274
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 51,
+      "result": {
+        "addresses": [],
+        "at_us": 3284,
+        "result": "ok"
+      },
+      "started_us": 3282
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 52,
+      "result": {
+        "addresses": [],
+        "at_us": 3294,
+        "result": "ok"
+      },
+      "started_us": 3286
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 56,
+      "result": {
+        "addresses": [],
+        "at_us": 3322,
+        "result": "ok"
+      },
+      "started_us": 3320
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 58,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3528,
+        "result": "ok"
+      },
+      "started_us": 3524
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 59,
+      "result": {
+        "addresses": [],
+        "at_us": 3532,
+        "result": "ok"
+      },
+      "started_us": 3530
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 61,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3577,
+        "result": "ok"
+      },
+      "started_us": 3575
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 62,
+      "result": {
+        "addresses": [],
+        "at_us": 3580,
+        "result": "ok"
+      },
+      "started_us": 3578
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 64,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3710,
+        "result": "ok"
+      },
+      "started_us": 3699
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 65,
+      "result": {
+        "addresses": [],
+        "at_us": 3714,
+        "result": "ok"
+      },
+      "started_us": 3712
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 67,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 3889,
+        "result": "ok"
+      },
+      "started_us": 3887
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 68,
+      "result": {
+        "addresses": [],
+        "at_us": 3892,
+        "result": "ok"
+      },
+      "started_us": 3890
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 71,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1054985,
+        "result": "ok"
+      },
+      "started_us": 1054978
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 72,
+      "result": {
+        "addresses": [],
+        "at_us": 1054989,
+        "result": "ok"
+      },
+      "started_us": 1054987
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 74,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1056082,
+        "result": "ok"
+      },
+      "started_us": 1056075
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 75,
+      "result": {
+        "addresses": [],
+        "at_us": 1056087,
+        "result": "ok"
+      },
+      "started_us": 1056085
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 77,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1056562,
+        "result": "ok"
+      },
+      "started_us": 1056550
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 78,
+      "result": {
+        "addresses": [],
+        "at_us": 1056571,
+        "result": "ok"
+      },
+      "started_us": 1056564
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 80,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1056867,
+        "result": "ok"
+      },
+      "started_us": 1056862
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 81,
+      "result": {
+        "addresses": [],
+        "at_us": 1056873,
+        "result": "ok"
+      },
+      "started_us": 1056870
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 83,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1057191,
+        "result": "ok"
+      },
+      "started_us": 1057184
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 84,
+      "result": {
+        "addresses": [],
+        "at_us": 1057200,
+        "result": "ok"
+      },
+      "started_us": 1057193
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 86,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1057617,
+        "result": "ok"
+      },
+      "started_us": 1057611
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 87,
+      "result": {
+        "addresses": [],
+        "at_us": 1057623,
+        "result": "ok"
+      },
+      "started_us": 1057620
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 89,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058502,
+        "result": "ok"
+      },
+      "started_us": 1058402
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 90,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058526,
+        "result": "ok"
+      },
+      "started_us": 1058477
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 91,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058533,
+        "result": "ok"
+      },
+      "started_us": 1058500
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 92,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058534,
+        "result": "ok"
+      },
+      "started_us": 1058501
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 93,
+      "result": {
+        "addresses": [],
+        "at_us": 1058540,
+        "result": "ok"
+      },
+      "started_us": 1058506
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 96,
+      "result": {
+        "addresses": [],
+        "at_us": 1058561,
+        "result": "ok"
+      },
+      "started_us": 1058534
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 97,
+      "result": {
+        "addresses": [],
+        "at_us": 1058581,
+        "result": "ok"
+      },
+      "started_us": 1058539
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 98,
+      "result": {
+        "addresses": [],
+        "at_us": 1058582,
+        "result": "ok"
+      },
+      "started_us": 1058540
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 103,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058821,
+        "result": "ok"
+      },
+      "started_us": 1058676
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 104,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058822,
+        "result": "ok"
+      },
+      "started_us": 1058677
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 105,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058854,
+        "result": "ok"
+      },
+      "started_us": 1058779
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 106,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058887,
+        "result": "ok"
+      },
+      "started_us": 1058780
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 107,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058855,
+        "result": "ok"
+      },
+      "started_us": 1058780
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 108,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058855,
+        "result": "ok"
+      },
+      "started_us": 1058781
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 109,
+      "result": {
+        "addresses": [],
+        "at_us": 1058843,
+        "result": "ok"
+      },
+      "started_us": 1058832
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 110,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1058900,
+        "result": "ok"
+      },
+      "started_us": 1058852
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 112,
+      "result": {
+        "addresses": [],
+        "at_us": 1058904,
+        "result": "ok"
+      },
+      "started_us": 1058884
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 113,
+      "result": {
+        "addresses": [],
+        "at_us": 1058905,
+        "result": "ok"
+      },
+      "started_us": 1058885
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 114,
+      "result": {
+        "addresses": [],
+        "at_us": 1058906,
+        "result": "ok"
+      },
+      "started_us": 1058886
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 115,
+      "result": {
+        "addresses": [],
+        "at_us": 1058953,
+        "result": "ok"
+      },
+      "started_us": 1058887
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 116,
+      "result": {
+        "addresses": [],
+        "at_us": 1059005,
+        "result": "ok"
+      },
+      "started_us": 1058906
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 117,
+      "result": {
+        "addresses": [],
+        "at_us": 1059006,
+        "result": "ok"
+      },
+      "started_us": 1058907
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 124,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1059602,
+        "result": "ok"
+      },
+      "started_us": 1059584
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 125,
+      "result": {
+        "addresses": [],
+        "at_us": 1059608,
+        "result": "ok"
+      },
+      "started_us": 1059605
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 127,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1061396,
+        "result": "ok"
+      },
+      "started_us": 1061377
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 128,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1061387,
+        "result": "ok"
+      },
+      "started_us": 1061381
+    },
+    {
+      "family": "inet",
+      "host": "closing.test",
+      "id": 129,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 1061397,
+        "result": "ok"
+      },
+      "started_us": 1061389
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 130,
+      "result": {
+        "addresses": [],
+        "at_us": 1061398,
+        "result": "ok"
+      },
+      "started_us": 1061390
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 131,
+      "result": {
+        "addresses": [],
+        "at_us": 1061422,
+        "result": "ok"
+      },
+      "started_us": 1061400
+    },
+    {
+      "family": "inet6",
+      "host": "closing.test",
+      "id": 132,
+      "result": {
+        "addresses": [],
+        "at_us": 1061404,
+        "result": "ok"
+      },
+      "started_us": 1061401
+    }
+  ],
+  "duration_ms": 1063,
+  "format": "isagentready-scan-recording",
+  "format_version": 1,
+  "http": [
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 3,
+      "open": {
+        "at_us": 377,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 442,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/"
+      },
+      "request_number": 1,
+      "response_body": null,
+      "started_us": 142
+    },
+    {
+      "attempt": 1,
+      "closed": true,
+      "id": 4,
+      "open": {
+        "at_us": 549,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 569,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/"
+      },
+      "request_number": 1,
+      "response_body": null,
+      "started_us": 454
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 11,
+      "open": {
+        "at_us": 1312,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1345,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/about",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/about"
+      },
+      "request_number": 2,
+      "response_body": null,
+      "started_us": 1012
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 12,
+      "open": {
+        "at_us": 1194,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1286,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/contact",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/contact"
+      },
+      "request_number": 3,
+      "response_body": null,
+      "started_us": 1021
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 13,
+      "open": {
+        "at_us": 1211,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1306,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/privacy",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/privacy"
+      },
+      "request_number": 4,
+      "response_body": null,
+      "started_us": 1047
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 26,
+      "open": {
+        "at_us": 2856,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3053,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/api-catalog",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/api-catalog"
+      },
+      "request_number": 5,
+      "response_body": null,
+      "started_us": 2394
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 27,
+      "open": {
+        "at_us": 2899,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3149,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agent-card.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/agent-card.json"
+      },
+      "request_number": 6,
+      "response_body": null,
+      "started_us": 2394
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 28,
+      "open": {
+        "at_us": 2901,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3156,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/mcp.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/mcp.json"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 2395
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 29,
+      "open": {
+        "at_us": 2910,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3155,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/openapi.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/openapi.json"
+      },
+      "request_number": 8,
+      "response_body": null,
+      "started_us": 2395
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 30,
+      "open": {
+        "at_us": 2902,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3182,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agents.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/agents.json"
+      },
+      "request_number": 9,
+      "response_body": null,
+      "started_us": 2395
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 35,
+      "open": {
+        "at_us": 2902,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3195,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agent-skills/index.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/agent-skills/index.json"
+      },
+      "request_number": 10,
+      "response_body": null,
+      "started_us": 2557
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 36,
+      "open": {
+        "at_us": 1053993,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1054365,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/ai-catalog.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/ai-catalog.json"
+      },
+      "request_number": 11,
+      "response_body": null,
+      "started_us": 2558
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 39,
+      "open": {
+        "at_us": 1053992,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1054363,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/ask?query=what+does+this+site+offer&streaming=false",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/ask?query=what+does+this+site+offer&streaming=false"
+      },
+      "request_number": 12,
+      "response_body": null,
+      "started_us": 2750
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 42,
+      "open": {
+        "at_us": 1053984,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1054350,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/llms.txt",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/llms.txt"
+      },
+      "request_number": 13,
+      "response_body": null,
+      "started_us": 2782
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 49,
+      "open": {
+        "at_us": 3421,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3462,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/openapi.yaml",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/openapi.yaml"
+      },
+      "request_number": 14,
+      "response_body": null,
+      "started_us": 3271
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 53,
+      "open": {
+        "at_us": 3379,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3421,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/skills/index.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/skills/index.json"
+      },
+      "request_number": 15,
+      "response_body": null,
+      "started_us": 3294
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 54,
+      "open": {
+        "at_us": 3422,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3471,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agent.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/agent.json"
+      },
+      "request_number": 16,
+      "response_body": null,
+      "started_us": 3296
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 55,
+      "open": {
+        "at_us": 3509,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3544,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/mcp/server-card.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/mcp/server-card.json"
+      },
+      "request_number": 17,
+      "response_body": null,
+      "started_us": 3302
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 57,
+      "open": {
+        "at_us": 3461,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3477,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/agents.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/agents.json"
+      },
+      "request_number": 18,
+      "response_body": null,
+      "started_us": 3325
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 60,
+      "open": {
+        "at_us": 3655,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3678,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/swagger.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/swagger.json"
+      },
+      "request_number": 19,
+      "response_body": null,
+      "started_us": 3540
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 63,
+      "open": {
+        "at_us": 3683,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3703,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/mcp/server-cards.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/mcp/server-cards.json"
+      },
+      "request_number": 20,
+      "response_body": null,
+      "started_us": 3584
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 66,
+      "open": {
+        "at_us": 3832,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 3862,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/api-docs",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/api-docs"
+      },
+      "request_number": 21,
+      "response_body": null,
+      "started_us": 3729
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 69,
+      "open": {
+        "at_us": 3974,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 4012,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/openapi",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/openapi"
+      },
+      "request_number": 22,
+      "response_body": null,
+      "started_us": 3897
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 73,
+      "open": {
+        "at_us": 1055396,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1055446,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": {
+          "sha256": "7a53a85b4e408818dc12563fbea3857ddd3a74f7c9946c19f904534230c49415",
+          "size": 250
+        },
+        "headers": [
+          [
+            "content-length",
+            "250"
+          ],
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json, text/event-stream"
+          ],
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "mcp-protocol-version",
+            "2026-07-28"
+          ],
+          [
+            "mcp-method",
+            "server/discover"
+          ]
+        ],
+        "method": "POST",
+        "path": "/mcp",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/mcp"
+      },
+      "request_number": 23,
+      "response_body": null,
+      "started_us": 1055026
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 76,
+      "open": {
+        "at_us": 1056400,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1056473,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/oauth-authorization-server",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/oauth-authorization-server"
+      },
+      "request_number": 24,
+      "response_body": null,
+      "started_us": 1056103
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 79,
+      "open": {
+        "at_us": 1056728,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1056816,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/openid-configuration",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/openid-configuration"
+      },
+      "request_number": 25,
+      "response_body": null,
+      "started_us": 1056590
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 82,
+      "open": {
+        "at_us": 1057082,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1057131,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/oauth-protected-resource",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/oauth-protected-resource"
+      },
+      "request_number": 26,
+      "response_body": null,
+      "started_us": 1056885
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 85,
+      "open": {
+        "at_us": 1057339,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1057389,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/auth.md",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/auth.md"
+      },
+      "request_number": 27,
+      "response_body": null,
+      "started_us": 1057211
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 88,
+      "open": {
+        "at_us": 1057825,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1057885,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/robots.txt",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/robots.txt"
+      },
+      "request_number": 28,
+      "response_body": null,
+      "started_us": 1057636
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 99,
+      "open": {
+        "at_us": 1058831,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059003,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap.xml",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/sitemap.xml"
+      },
+      "request_number": 29,
+      "response_body": null,
+      "started_us": 1058560
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 100,
+      "open": {
+        "at_us": 1058889,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059120,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "text/markdown, text/plain;q=0.8, */*;q=0.1"
+          ]
+        ],
+        "method": "GET",
+        "path": "/",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/"
+      },
+      "request_number": 30,
+      "response_body": null,
+      "started_us": 1058582
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 101,
+      "open": {
+        "at_us": 1058864,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059182,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/llms-full.txt",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/llms-full.txt"
+      },
+      "request_number": 31,
+      "response_body": null,
+      "started_us": 1058598
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 102,
+      "open": {
+        "at_us": 1058888,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059183,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/AGENTS.md",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/AGENTS.md"
+      },
+      "request_number": 32,
+      "response_body": null,
+      "started_us": 1058599
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 111,
+      "open": {
+        "at_us": 1059006,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059363,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/isagentready-missing-xcpO2cpIrSkGyq1Y",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/isagentready-missing-xcpO2cpIrSkGyq1Y"
+      },
+      "request_number": 33,
+      "response_body": null,
+      "started_us": 1058853
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 118,
+      "open": {
+        "at_us": 1059756,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.closing.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.closing.test&type=SVCB"
+      },
+      "request_number": 34,
+      "response_body": null,
+      "started_us": 1058954
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 119,
+      "open": {
+        "at_us": 1059824,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_a2a._agents.closing.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_a2a._agents.closing.test&type=SVCB"
+      },
+      "request_number": 35,
+      "response_body": null,
+      "started_us": 1058955
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 120,
+      "open": {
+        "at_us": 1059854,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.closing.test&type=TXT",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.closing.test&type=TXT"
+      },
+      "request_number": 36,
+      "response_body": null,
+      "started_us": 1058956
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 121,
+      "open": {
+        "at_us": 1059747,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059837,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/isagentready-missing-Wd_ioPNJ_aIQniri",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/isagentready-missing-Wd_ioPNJ_aIQniri"
+      },
+      "request_number": 37,
+      "response_body": null,
+      "started_us": 1059005
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 122,
+      "open": {
+        "at_us": 1059905,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_mcp._agents.closing.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_mcp._agents.closing.test&type=SVCB"
+      },
+      "request_number": 38,
+      "response_body": null,
+      "started_us": 1059119
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 123,
+      "open": {
+        "at_us": 1059746,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059891,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/pricing",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/pricing"
+      },
+      "request_number": 39,
+      "response_body": null,
+      "started_us": 1059122
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 126,
+      "open": {
+        "at_us": 1059890,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1059922,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap_index.xml",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/sitemap_index.xml"
+      },
+      "request_number": 40,
+      "response_body": null,
+      "started_us": 1059619
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 133,
+      "open": {
+        "at_us": 1061708,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1061867,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/tdmrep.json",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/tdmrep.json"
+      },
+      "request_number": 41,
+      "response_body": null,
+      "started_us": 1061415
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 134,
+      "open": {
+        "at_us": 1061706,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1061794,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/http-message-signatures-directory",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/.well-known/http-message-signatures-directory"
+      },
+      "request_number": 42,
+      "response_body": null,
+      "started_us": 1061421
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 135,
+      "open": {
+        "at_us": 1061729,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 1061871,
+          "error": {
+            "inspect": "%Mint.TransportError{reason: :closed}",
+            "module": "Mint.TransportError",
+            "reason": "closed",
+            "term": "g3QAAAADdwZyZWFzb253BmNsb3NlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+          },
+          "events": [],
+          "result": "error"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "closing.test:43611"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/ai.txt",
+        "port": 43611,
+        "scheme": "http",
+        "url": "http://closing.test:43611/ai.txt"
+      },
+      "request_number": 43,
+      "response_body": null,
+      "started_us": 1061443
+    }
+  ],
+  "methodology_version": "2026-10-30",
+  "outcome": "ok",
+  "random": [
+    {
+      "bytes": 12,
+      "id": 94,
+      "label": "discovery.authenticity_missing_path",
+      "started_us": 1058526,
+      "value": "xcpO2cpIrSkGyq1Y"
+    },
+    {
+      "bytes": 12,
+      "id": 95,
+      "label": "discovery.soft_404_missing_path",
+      "started_us": 1058527,
+      "value": "Wd_ioPNJ_aIQniri"
+    }
+  ],
+  "recorded_at": "2026-12-02T12:42:50.795606Z",
+  "runtime": {
+    "elixir": "1.20.0",
+    "otp": "28"
+  },
+  "scanner_commit": null,
+  "tcp": [],
+  "url": "http://closing.test:43611/"
+}

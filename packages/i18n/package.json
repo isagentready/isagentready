@@ -1,0 +1,24 @@
+{
+  "name": "@isagentready/i18n",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./message-id": "./src/message-id.ts",
+    "./dynamic": "./src/dynamic.ts",
+    "./server": "./src/server.ts",
+    "./catalog-lookup": "./src/catalog-lookup.ts",
+    "./monitoring-text": "./src/monitoring-text.ts",
+    "./monitoring-copy": "./src/monitoring-copy.ts"
+  },
+  "scripts": {
+    "prepare": "node scripts/compile.ts",
+    "convert": "node scripts/convert-po.ts && node scripts/compile.ts",
+    "compile": "node scripts/compile.ts",
+    "convert:monitoring": "node scripts/convert-monitoring-copy.ts && node scripts/compile.ts"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "3.2.2",
+    "vite-plus": "catalog:"
+  }
+}

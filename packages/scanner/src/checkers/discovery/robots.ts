@@ -1,0 +1,832 @@
+/**
+ * Checkpoints 1.1 (robots.txt present) and 1.2 (AI crawler directives) of
+ * `DiscoveryChecker`, and the robots.txt helpers that the other checkpoints
+ * share.
+ */
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
+import type { CheckerRules } from "../../checker-rules.ts";
+import type { Checkpoint } from "../../checkpoint.ts";
+import { inspectReason } from "../../fetch-errors.ts";
+import type { TextResult } from "../../fetcher.ts";
+import {
+  type RobotBlocks,
+  type RobotRule,
+  effectiveRobotAccess,
+  isEffectiveDisallowPattern,
+  parseRobotsBlocks,
+  robotGroupForAgent,
+} from "../../helpers.ts";
+import { sameOrigin } from "../../origin.ts";
+import { asciiSpace } from "../../regex.ts";
+import { trim } from "../../elixir.ts";
+import type { Fetched } from "./fetch.ts";
+import { isHtmlErrorPage, jsonObjectOf, mediaType } from "./text.ts";
+import { discoveryPoints } from "./points.ts";
+
+/** `@ai_user_agents`: the AI crawler product tokens that the scanner evaluates. */
+export const aiUserAgents: ReadonlyArray<string> = [
+  "GPTBot",
+  "Google-Extended",
+  "ChatGPT-User",
+  "ClaudeBot",
+  "Amazonbot",
+  "Claude-User",
+  "Bytespider",
+  "CCBot",
+  "PerplexityBot",
+  "Applebot-Extended",
+  "meta-externalagent",
+  "Claude-SearchBot",
+  "OAI-SearchBot",
+];
+
+const trainingAgents: ReadonlyArray<string> = [
+  "GPTBot",
+  "Google-Extended",
+  "ClaudeBot",
+  "Bytespider",
+  "CCBot",
+  "Applebot-Extended",
+  "meta-externalagent",
+];
+
+/** `(@ai_user_agents -- @training_agents) ++ ["*", "Perplexity-User"]`. */
+const readinessAgents: ReadonlyArray<string> = [
+  ...Arr.filter(aiUserAgents, (agent) => !Arr.contains(trainingAgents, agent)),
+  "*",
+  "Perplexity-User",
+];
+
+const textPlain = (contentType: string): boolean => mediaType(contentType) === "text/plain";
+
+/** `extract_robots_body/1`: a 200 text/plain body that is not an HTML page, else `null`. */
+export const robotsBody = (result: Fetched<TextResult>): string | null =>
+  result.ok &&
+  result.value.status === 200 &&
+  textPlain(result.value.content_type) &&
+  !isHtmlErrorPage(result.value.body)
+    ? result.value.body
+    : null;
+
+/**
+ * The body of robots.txt under a 1.1 rule: Elixir reads only a 200
+ * text/plain body; RFC 9309 (section 2.2.2) lets crawlers parse any 2xx
+ * body that is no HTML page, whatever its media type.
+ */
+const robotsBodyUnder = (
+  result: Fetched<TextResult>,
+  rule: CheckerRules["robotsTxt"],
+): string | null => {
+  switch (rule) {
+    case "elixir":
+      return robotsBody(result);
+    case "rfc9309":
+      return result.ok &&
+        result.value.status >= 200 &&
+        result.value.status <= 299 &&
+        !isHtmlErrorPage(result.value.body)
+        ? result.value.body
+        : null;
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
+
+/** True for a body without a rule: only blank lines and comments (an empty robots.txt). */
+const isEmptyPolicy = (body: string): boolean =>
+  Arr.every(Str.split(body, "\n"), (line) => {
+    const content = trim(Str.split(line, "#")[0] ?? "");
+    return content === "";
+  });
+
+// ── 1.1 robots.txt present ────────────────────────────────────────────────
+
+const robotsWhy =
+  "robots.txt is the standard for telling crawlers what they can access. Search crawlers and training crawlers have separate policies; training opt-outs do not prevent agent readiness.";
+const robotsRefs = [
+  {
+    title: "Google robots.txt specification",
+    url: "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+  },
+  { title: "RFC 9309 - Robots Exclusion Protocol", url: "https://www.rfc-editor.org/rfc/rfc9309" },
+];
+
+const robotsCodeExample = (domain: string): string => `# /robots.txt
+User-agent: *
+Allow: /
+
+# Allow AI crawlers explicitly
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://${domain}/sitemap.xml`;
+
+const robotsBase = {
+  id: "1.1",
+  name: "robots.txt present",
+  why: robotsWhy,
+  references: robotsRefs,
+};
+
+const robotsContentFail = (
+  domain: string,
+  robotsUrl: string,
+  reasonCode: string,
+  details: string,
+  recommendation: string,
+): Checkpoint => ({
+  ...robotsBase,
+  status: "fail",
+  score: 0,
+  max_score: discoveryPoints["1.1"].max,
+  reason_code: reasonCode,
+  observed: { url: robotsUrl },
+  details,
+  recommendation,
+  code_example: robotsCodeExample(domain),
+});
+
+const uncertainRobots = (
+  details: string,
+  bindings: Readonly<Record<string, string>>,
+  domain: string,
+): Checkpoint => ({
+  ...robotsBase,
+  status: "partial",
+  score: discoveryPoints["1.1"].partial,
+  max_score: discoveryPoints["1.1"].max,
+  reason_code: "robots_txt_inconclusive",
+  observed: bindings,
+  details,
+  details_bindings: bindings,
+  recommendation:
+    "Retry the robots.txt check and confirm the server returns a stable text/plain response.",
+  code_example: robotsCodeExample(domain),
+});
+
+const robotsFound = (response: TextResult, baseUrl: string, domain: string): Checkpoint => {
+  const robotsUrl = `${baseUrl}/robots.txt`;
+  if (!textPlain(response.content_type)) {
+    return {
+      ...robotsBase,
+      status: "fail",
+      score: 0,
+      max_score: discoveryPoints["1.1"].max,
+      reason_code: "robots_txt_wrong_content_type",
+      observed: { url: robotsUrl, content_type: response.content_type },
+      details: "robots.txt returned non-text/plain content type: %{content_type}",
+      details_bindings: { content_type: response.content_type },
+      recommendation: "Ensure your web server serves /robots.txt with Content-Type: text/plain.",
+      code_example: robotsCodeExample(domain),
+    };
+  }
+  if (isHtmlErrorPage(response.body)) {
+    return robotsContentFail(
+      domain,
+      robotsUrl,
+      "robots_txt_html_error_page",
+      "robots.txt returned an HTML error page instead of valid robots.txt content.",
+      "Configure your web server to serve a valid robots.txt file at /robots.txt.",
+    );
+  }
+  if (parseRobotsBlocks(response.body).size === 0) {
+    return robotsContentFail(
+      domain,
+      robotsUrl,
+      "robots_txt_no_user_agent_group",
+      "robots.txt does not contain a parseable user-agent group.",
+      "Add at least one valid User-agent group with RFC 9309 Allow or Disallow rules.",
+    );
+  }
+  return {
+    ...robotsBase,
+    status: "pass",
+    score: discoveryPoints["1.1"].max,
+    max_score: discoveryPoints["1.1"].max,
+    details: "Valid robots.txt found at %{url}.",
+    details_bindings: { url: robotsUrl },
+    recommendation: null,
+    code_example: null,
+  };
+};
+
+const isClientError = (status: number): boolean =>
+  Number.isInteger(status) && status >= 400 && status <= 499;
+
+const isSuccess = (status: number): boolean =>
+  Number.isInteger(status) && status >= 200 && status <= 299;
+
+/**
+ * 1.1 under RFC 9309 (`robotsTxt: "rfc9309"`): a 2xx robots.txt with
+ * groups passes, a wrong media type is partial (section 2.2.2 lets crawlers
+ * parse it anyway), a 2xx body that is no robots.txt file fails with
+ * `robots_txt_not_a_policy`.
+ */
+const robotsFoundRfc9309 = (response: TextResult, baseUrl: string, domain: string): Checkpoint => {
+  if (!isHtmlErrorPage(response.body) && isEmptyPolicy(response.body)) {
+    // RFC 9309: a file without rules allows every crawler, as a missing file does.
+    return {
+      ...robotsBase,
+      status: "pass",
+      score: discoveryPoints["1.1"].max,
+      max_score: discoveryPoints["1.1"].max,
+      details: "robots.txt at %{url} has no rules, so RFC 9309 allows every crawler.",
+      details_bindings: { url: `${baseUrl}/robots.txt` },
+      recommendation: null,
+      code_example: null,
+    };
+  }
+  const robotsUrl = `${baseUrl}/robots.txt`;
+  if (isHtmlErrorPage(response.body)) {
+    return robotsContentFail(
+      domain,
+      robotsUrl,
+      "robots_txt_not_a_policy",
+      "robots.txt returned a page that is not a robots.txt file, for example an HTML or challenge page.",
+      "Serve a plain robots.txt file at /robots.txt to every crawler, also behind a CDN or WAF.",
+    );
+  }
+  const found = robotsFound({ ...response, content_type: "text/plain" }, baseUrl, domain);
+  if (found.status !== "pass" || textPlain(response.content_type)) {
+    return found;
+  }
+  return {
+    ...found,
+    status: "partial",
+    score: discoveryPoints["1.1"].partial,
+    reason_code: "robots_txt_wrong_content_type",
+    observed: { url: robotsUrl, content_type: response.content_type },
+    details:
+      "robots.txt has valid groups, but its content type is %{content_type}; crawlers parse it anyway.",
+    details_bindings: { content_type: response.content_type },
+    recommendation: "Ensure your web server serves /robots.txt with Content-Type: text/plain.",
+    code_example: robotsCodeExample(domain),
+  };
+};
+
+/** 1.1 under RFC 9309: the status rules of sections 2.3.1.3 and 2.3.1.4. */
+const checkRobotsTxtRfc9309 = (
+  response: TextResult,
+  baseUrl: string,
+  domain: string,
+): Checkpoint => {
+  const status = response.status;
+  if (isSuccess(status)) {
+    return robotsFoundRfc9309(response, baseUrl, domain);
+  }
+  if (isClientError(status)) {
+    return {
+      ...robotsBase,
+      status: "pass",
+      score: discoveryPoints["1.1"].max,
+      max_score: discoveryPoints["1.1"].max,
+      observed: { http_status: status },
+      details:
+        "robots.txt is unavailable (HTTP %{status}); RFC 9309 allows every crawler when the file is unavailable.",
+      details_bindings: { status: String(status) },
+      recommendation: null,
+      code_example: null,
+    };
+  }
+  if (status >= 500) {
+    return {
+      ...robotsBase,
+      status: "fail",
+      score: 0,
+      max_score: discoveryPoints["1.1"].max,
+      reason_code: "robots_txt_server_error",
+      observed: { http_status: status },
+      details:
+        "robots.txt returned HTTP %{status}; RFC 9309 tells crawlers to assume a complete disallow.",
+      details_bindings: { status: String(status) },
+      recommendation:
+        "Make /robots.txt answer with HTTP 200 or a 4xx status, never a server error.",
+      code_example: robotsCodeExample(domain),
+    };
+  }
+  return checkRobotsTxtElixir(response, baseUrl, domain);
+};
+
+/** `check_robots_txt/3`: checkpoint 1.1 under the rule of the version. */
+export const checkRobotsTxt = (
+  result: Fetched<TextResult>,
+  baseUrl: string,
+  domain: string,
+  rule: CheckerRules["robotsTxt"] = "elixir",
+): Checkpoint => {
+  // A transport error is partial under every rule.
+  if (!result.ok) {
+    return uncertainRobots(
+      "Fetching robots.txt was inconclusive: %{reason}.",
+      { reason: inspectReason(result.error) },
+      domain,
+    );
+  }
+  switch (rule) {
+    case "elixir":
+      return checkRobotsTxtElixir(result.value, baseUrl, domain);
+    case "rfc9309":
+      return checkRobotsTxtRfc9309(result.value, baseUrl, domain);
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
+
+/** `check_robots_txt/3` of Elixir for a response: checkpoint 1.1. */
+const checkRobotsTxtElixir = (
+  response: TextResult,
+  baseUrl: string,
+  domain: string,
+): Checkpoint => {
+  const status = response.status;
+  if (status === 200) {
+    return robotsFound(response, baseUrl, domain);
+  }
+  if (isClientError(status)) {
+    return {
+      ...robotsBase,
+      status: "skip",
+      score: 0,
+      max_score: 0,
+      details:
+        "robots.txt is unavailable (HTTP %{status}); RFC 9309 allows crawling when the file is unavailable.",
+      details_bindings: { status: String(status) },
+      recommendation: null,
+      code_example: null,
+    };
+  }
+  if (status >= 500) {
+    return uncertainRobots(
+      "robots.txt returned HTTP %{status}.",
+      { status: String(status) },
+      domain,
+    );
+  }
+  return {
+    ...robotsBase,
+    status: "fail",
+    score: 0,
+    max_score: discoveryPoints["1.1"].max,
+    reason_code: "robots_txt_missing",
+    observed: { http_status: status },
+    details: "robots.txt returned HTTP %{status}.",
+    details_bindings: { status: String(status) },
+    recommendation: "Create a robots.txt file at the root of your website.",
+    code_example: robotsCodeExample(domain),
+  };
+};
+
+// ── 1.2 AI crawler directives ─────────────────────────────────────────────
+
+const crawlersWhy =
+  "robots.txt determines which paths crawlers may fetch. This checkpoint measures effective crawl access for common AI user agents; it does not infer training consent.";
+const crawlersRefs = [
+  {
+    title: "Google robots.txt specification",
+    url: "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+  },
+  { title: "RFC 9309 - Robots Exclusion Protocol", url: "https://www.rfc-editor.org/rfc/rfc9309" },
+  { title: "OpenAI GPTBot documentation", url: "https://platform.openai.com/docs/bots/gptbot" },
+];
+const crawlersCodeExample = `# Cover current and future agents with the default policy.
+User-agent: *
+Allow: /
+
+# Training opt-outs do not block search or user-initiated fetching.
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /`;
+
+interface AgentClasses {
+  readonly allowed: ReadonlyArray<string>;
+  readonly disallowed: ReadonlyArray<string>;
+  readonly restricted: ReadonlyArray<string>;
+}
+
+/** `classify_agent_rules/6`: disallowed at the root, restricted on some path, or allowed. */
+const agentClass = (rules: ReadonlyArray<RobotRule>): keyof AgentClasses => {
+  const rootAccess = effectiveRobotAccess(rules, "/");
+  if (rootAccess === "disallow") {
+    return "disallowed";
+  }
+  const targeted = Arr.some(
+    rules,
+    ([directive, path]) => directive === "disallow" && isEffectiveDisallowPattern(rules, path),
+  );
+  return targeted ? "restricted" : "allowed";
+};
+
+/** `classify_ai_agents/2`. The fourth list (not mentioned) is always empty in Elixir. */
+const classifyAgents = (blocks: RobotBlocks, agents: ReadonlyArray<string>): AgentClasses => {
+  const classes = Arr.map(
+    agents,
+    (agent) => [agent, agentClass(robotGroupForAgent(blocks, agent)[1])] as const,
+  );
+  const of = (kind: keyof AgentClasses): ReadonlyArray<string> =>
+    Arr.map(
+      Arr.filter(classes, ([, value]) => value === kind),
+      ([agent]) => agent,
+    );
+  return { allowed: of("allowed"), disallowed: of("disallowed"), restricted: of("restricted") };
+};
+
+const crawlerCheckpoint = (
+  status: "pass" | "partial" | "fail" | "skip",
+  score: number,
+  details: string,
+  fields: Partial<Checkpoint>,
+): Checkpoint => ({
+  id: "1.2",
+  name: "AI crawler directives",
+  status,
+  score,
+  max_score: discoveryPoints["1.2"].max,
+  reason_code: null,
+  observed: {},
+  details,
+  why: crawlersWhy,
+  references: crawlersRefs,
+  ...fields,
+});
+
+const joined = (values: ReadonlyArray<string>): string => Arr.join(values, ", ");
+
+const mixedCheckpoint = (classes: AgentClasses): Checkpoint => {
+  const { allowed, disallowed, restricted } = classes;
+  const restrictedText =
+    restricted.length > 0
+      ? {
+          details:
+            "Mixed AI crawler policies. Effective access: %{allowed}. Disallowed: %{disallowed}. Partially restricted (%{restricted_count}): %{restricted}.",
+          bindings: { restricted_count: String(restricted.length), restricted: joined(restricted) },
+        }
+      : {
+          details:
+            "Mixed AI crawler policies. Effective access: %{allowed}. Disallowed: %{disallowed}.",
+          bindings: {},
+        };
+  return crawlerCheckpoint("fail", 0, restrictedText.details, {
+    reason_code: "ai_crawlers_some_disallowed",
+    observed: { allowed, disallowed, restricted },
+    details_bindings: {
+      disallowed: joined(disallowed),
+      ...restrictedText.bindings,
+      allowed: allowed.length === 0 ? "none" : joined(allowed),
+    },
+    recommendation:
+      "%{disallowed_count} AI crawlers are blocked. Consider allowing them to improve AI discoverability.",
+    recommendation_bindings: { disallowed_count: String(disallowed.length) },
+    code_example: crawlersCodeExample,
+  });
+};
+
+/**
+ * The most rules of one group that the 1.2 rule `crawlerPaths:
+ * "linked_paths"` reads. Above it the rule keeps the conservative result
+ * (covered), so a hostile robots.txt cannot make the check slow.
+ */
+export const linkedPathRuleLimit = 5_000;
+
+/**
+ * The most matcher work of the 1.2 rule for one robots.txt: the sum of
+ * pattern length times path length over every full match. Above it the rule
+ * keeps the conservative result (covered). A rule that starts with `*`
+ * matches every path, so the rule limit alone does not bound the work.
+ */
+export const linkedPathWorkBudget = 10_000_000;
+
+/** The matcher work that the 1.2 rule can still do for one robots.txt. */
+interface WorkBudget {
+  left: number;
+}
+
+/** The literal start of a rule path: the part before the first `*`, `$` or `%`. */
+const literalPrefix = (pattern: string): string => {
+  let end = 0;
+  while (
+    end < pattern.length &&
+    pattern[end] !== "*" &&
+    pattern[end] !== "$" &&
+    pattern[end] !== "%"
+  ) {
+    end += 1;
+  }
+  return Str.slice(pattern, 0, end);
+};
+
+/** A rule with its literal start. */
+type PrefixedRule = readonly [RobotRule, string];
+
+/**
+ * True when the rules disallow the path. A rule can match only a path that
+ * starts with its literal start, so the matcher reads only those rules. Each
+ * full match takes its work from the budget; past the budget the path counts
+ * as covered (the conservative result).
+ */
+const coversPath = (
+  rules: ReadonlyArray<PrefixedRule>,
+  path: string,
+  budget: WorkBudget,
+): boolean => {
+  const candidates = Arr.flatMap(rules, ([rule, prefix]) =>
+    Str.startsWith(path, prefix) ? [rule] : [],
+  );
+  budget.left -= Arr.reduce(
+    candidates,
+    0,
+    (total, [, pattern]) => total + pattern.length * (path.length + 1),
+  );
+  return (
+    budget.left < 0 ||
+    (candidates.length > 0 && effectiveRobotAccess(candidates, path) === "disallow")
+  );
+};
+
+/**
+ * The homepage and its same-origin links, for the 1.2 rule
+ * `crawlerPaths: "linked_paths"`: `covered` is true when robots.txt
+ * disallows one of the paths for the agent.
+ */
+export interface LinkedPaths {
+  readonly count: number;
+  readonly covered: (agent: string) => boolean;
+}
+
+/**
+ * 1.2 under `crawlerPaths: "linked_paths"`: a path restriction counts only
+ * for an agent whose disallowed paths cover the homepage or a page that it
+ * links.
+ */
+const linkedRestriction = (classes: AgentClasses, linked: LinkedPaths): Checkpoint => {
+  const covering = Arr.filter(classes.restricted, (agent) => linked.covered(agent));
+  return covering.length === 0
+    ? crawlerCheckpoint(
+        "pass",
+        discoveryPoints["1.2"].max,
+        "AI crawlers have path restrictions, but none covers the homepage or a page that it links.",
+        {
+          observed: { restricted: classes.restricted, linked_paths: linked.count },
+          recommendation: null,
+          code_example: null,
+        },
+      )
+    : directiveCheckpoint({ ...classes, restricted: covering }, null);
+};
+
+const directiveCheckpoint = (classes: AgentClasses, linked: LinkedPaths | null): Checkpoint => {
+  const { allowed, disallowed, restricted } = classes;
+  if (allowed.length === readinessAgents.length) {
+    return crawlerCheckpoint(
+      "pass",
+      discoveryPoints["1.2"].max,
+      "All %{count} evaluated AI crawlers have effective access.",
+      {
+        details_bindings: { count: String(readinessAgents.length) },
+        recommendation: null,
+        code_example: null,
+      },
+    );
+  }
+  if (disallowed.length === readinessAgents.length) {
+    return crawlerCheckpoint(
+      "fail",
+      0,
+      "All AI crawlers are explicitly disallowed: %{disallowed}.",
+      {
+        reason_code: "ai_crawlers_all_disallowed",
+        observed: { disallowed },
+        details_bindings: { disallowed: joined(disallowed) },
+        recommendation:
+          "Consider allowing AI crawlers to index your content by allowing search crawlers and user-initiated fetchers. Training opt-outs can remain in place.",
+        code_example: crawlersCodeExample,
+      },
+    );
+  }
+  if (disallowed.length === 0 && restricted.length === 0) {
+    return crawlerCheckpoint(
+      "pass",
+      discoveryPoints["1.2"].max,
+      "AI crawlers explicitly allowed: %{allowed}.",
+      {
+        details_bindings: { allowed: joined(allowed) },
+        recommendation: null,
+        code_example: null,
+      },
+    );
+  }
+  if (disallowed.length === 0 && linked !== null && restricted.length > 0) {
+    return linkedRestriction(classes, linked);
+  }
+  if (disallowed.length === 0) {
+    return crawlerCheckpoint(
+      "partial",
+      discoveryPoints["1.2"].partial,
+      "%{restricted_count} AI crawlers have targeted path restrictions: %{restricted}.",
+      {
+        reason_code: "ai_crawlers_path_restricted",
+        observed: { restricted, not_mentioned: [] },
+        details_bindings: {
+          restricted_count: String(restricted.length),
+          restricted: joined(restricted),
+        },
+        recommendation:
+          "Some AI crawlers have partial access restrictions. Consider adding explicit Allow: / directives to signal full crawling intent.",
+        code_example: crawlersCodeExample,
+      },
+    );
+  }
+  return mixedCheckpoint(classes);
+};
+
+/** The most rules of one group that 1.2 records in its evidence. */
+export const policyRuleLimit = 20;
+
+/**
+ * The most rules of all groups that 1.2 records. With the path limit, the
+ * groups stay inside the size limit of one checkpoint (`structureLimits`),
+ * so the limit never cuts a group.
+ */
+export const policyRuleBudget = 30;
+
+/** The longest rule path that 1.2 records. A longer rule counts in `rule_count` only. */
+export const policyPathLimit = 64;
+
+/**
+ * One robots.txt group in the evidence of 1.2: the AI crawlers that follow
+ * it and its first rules as `"<directive> <path>"`. `rule_count` counts every
+ * rule of the group, so a reader sees when rules are left out.
+ */
+interface PolicyGroup {
+  readonly user_agent: string | null;
+  readonly agents: ReadonlyArray<string>;
+  readonly rules: ReadonlyArray<string>;
+  readonly rule_count: number;
+}
+
+/**
+ * The groups that the readiness agents follow, in the order of the agents.
+ * Agents that follow the same group share one entry. `user_agent` is `null`
+ * for the agents that no group applies to. The groups share the rule budget
+ * in their order.
+ */
+const policyGroups = (blocks: RobotBlocks): ReadonlyArray<PolicyGroup> => {
+  const matched = Arr.map(readinessAgents, (agent) => {
+    const [name, rules] = robotGroupForAgent(blocks, agent);
+    return { agent, name, rules };
+  });
+  const names = Arr.dedupe(Arr.map(matched, (entry) => entry.name));
+  let budget = policyRuleBudget;
+  return Arr.flatMap(names, (name) => {
+    const members = Arr.filter(matched, (entry) => entry.name === name);
+    const rules = members[0]?.rules ?? [];
+    const shown = Arr.take(
+      Arr.filter(rules, ([, path]) => path.length <= policyPathLimit),
+      Math.min(policyRuleLimit, budget),
+    );
+    budget -= shown.length;
+    return members.length === 0
+      ? []
+      : [
+          {
+            user_agent: name,
+            agents: Arr.map(members, (entry) => entry.agent),
+            rules: Arr.map(shown, ([directive, path]) => `${directive} ${path}`),
+            rule_count: rules.length,
+          },
+        ];
+  });
+};
+
+/** The policy evidence of 1.2 under a rule: nothing more, or the groups. */
+const policyEvidence = (
+  blocks: RobotBlocks,
+  rule: CheckerRules["robotsEvidence"],
+): Readonly<Record<string, unknown>> => {
+  switch (rule) {
+    case "agent_classes":
+      return {};
+    case "policy_groups":
+      return { policy_groups: policyGroups(blocks) };
+    default: {
+      const exhaustive: never = rule;
+      return exhaustive;
+    }
+  }
+};
+
+/** `evaluate_ai_crawler_directives/1`: the readiness agents, with the training agents as evidence. */
+const evaluateDirectives = (
+  body: string,
+  paths: ReadonlyArray<string> | null,
+  evidence: CheckerRules["robotsEvidence"],
+): Checkpoint => {
+  const blocks = parseRobotsBlocks(body);
+  const budget: WorkBudget = { left: linkedPathWorkBudget };
+  // Crawlers that follow the same group get one decision.
+  const decided = new Map<ReadonlyArray<RobotRule>, boolean>();
+  const linked: LinkedPaths | null =
+    paths === null
+      ? null
+      : {
+          count: paths.length,
+          covered: (agent) => {
+            const [, rules] = robotGroupForAgent(blocks, agent);
+            const known = decided.get(rules);
+            if (known !== undefined) {
+              return known;
+            }
+            const prefixed = Arr.map(rules, (rule): PrefixedRule => [rule, literalPrefix(rule[1])]);
+            const covered =
+              rules.length > linkedPathRuleLimit ||
+              Arr.some(paths, (path) => coversPath(prefixed, path, budget));
+            decided.set(rules, covered);
+            return covered;
+          },
+        };
+  const checkpoint = directiveCheckpoint(classifyAgents(blocks, readinessAgents), linked);
+  const training = classifyAgents(blocks, trainingAgents);
+  const observed = checkpoint.observed;
+  return {
+    ...checkpoint,
+    observed: {
+      ...jsonObjectOf(observed),
+      training_disallowed: training.disallowed,
+      training_restricted: training.restricted,
+      evaluated_access_agents: readinessAgents,
+      ...policyEvidence(blocks, evidence),
+    },
+  };
+};
+
+const unavailablePolicy: Checkpoint = {
+  id: "1.2",
+  name: "AI crawler directives",
+  status: "skip",
+  score: 0,
+  max_score: 0,
+  details: "Crawl policy could not be measured because robots.txt evidence is uncertain.",
+  recommendation: "Retry the robots.txt check before drawing conclusions about crawler access.",
+  why: crawlersWhy,
+  code_example: crawlersCodeExample,
+  references: crawlersRefs,
+};
+
+/**
+ * `check_ai_crawler_directives/1`: checkpoint 1.2. `linkedPaths` holds the
+ * homepage path and the paths of its same-origin links under the rule
+ * `crawlerPaths: "linked_paths"`, else `null`.
+ */
+export const checkAiCrawlerDirectives = (
+  result: Fetched<TextResult>,
+  linkedPaths: ReadonlyArray<string> | null = null,
+  rule: CheckerRules["robotsTxt"] = "elixir",
+  evidence: CheckerRules["robotsEvidence"] = "agent_classes",
+): Checkpoint => {
+  if (result.ok && isClientError(result.value.status)) {
+    return crawlerCheckpoint(
+      "pass",
+      discoveryPoints["1.2"].max,
+      "robots.txt is unavailable, so RFC 9309 permits crawlers by default.",
+      { recommendation: null, code_example: null },
+    );
+  }
+  const body = robotsBodyUnder(result, rule);
+  return body === null ? unavailablePolicy : evaluateDirectives(body, linkedPaths, evidence);
+};
+
+// ── Sitemap directives ────────────────────────────────────────────────────
+
+const sitemapDirective = new RegExp(`^sitemap:${asciiSpace}*`, "i");
+
+/** `robots_sitemap_urls/2`: the same-origin `Sitemap:` URLs of robots.txt, in order. */
+export const robotsSitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+  body === null
+    ? []
+    : Arr.filter(
+        Arr.map(
+          Arr.filter(Arr.map(Str.split(body, "\n"), trim), (line) => sitemapDirective.test(line)),
+          (line) => trim(Str.replace(line, sitemapDirective, "")),
+        ),
+        (url) => url !== "" && sameOrigin(baseUrl, url),
+      );
+
+/** `sitemap_urls/2`: the robots.txt sitemaps, then `/sitemap.xml` and `/sitemap_index.xml`. */
+export const sitemapUrls = (baseUrl: string, body: string | null): ReadonlyArray<string> =>
+  Arr.dedupe([
+    ...robotsSitemapUrls(baseUrl, body),
+    `${baseUrl}/sitemap.xml`,
+    `${baseUrl}/sitemap_index.xml`,
+  ]);

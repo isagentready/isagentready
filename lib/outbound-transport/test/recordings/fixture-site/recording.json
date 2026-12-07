@@ -1,0 +1,5348 @@
+{
+  "clock": [
+    {
+      "id": 13,
+      "label": "agent_protocols.clock",
+      "started_us": 62702,
+      "value": -576460751079
+    },
+    {
+      "id": 14,
+      "label": "agent_protocols.clock",
+      "started_us": 69066,
+      "value": -576460751072
+    },
+    {
+      "id": 78,
+      "label": "agent_protocols.clock",
+      "started_us": 80000,
+      "value": -576460751061
+    }
+  ],
+  "dns": [
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 1,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 5835,
+        "result": "ok"
+      },
+      "started_us": 5825
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 2,
+      "result": {
+        "addresses": [],
+        "at_us": 5843,
+        "result": "ok"
+      },
+      "started_us": 5838
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 4,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 56727,
+        "result": "ok"
+      },
+      "started_us": 56716
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 5,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 56727,
+        "result": "ok"
+      },
+      "started_us": 56719
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 6,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 56728,
+        "result": "ok"
+      },
+      "started_us": 56719
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 7,
+      "result": {
+        "addresses": [],
+        "at_us": 56735,
+        "result": "ok"
+      },
+      "started_us": 56729
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 8,
+      "result": {
+        "addresses": [],
+        "at_us": 56736,
+        "result": "ok"
+      },
+      "started_us": 56732
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 9,
+      "result": {
+        "addresses": [],
+        "at_us": 56736,
+        "result": "ok"
+      },
+      "started_us": 56732
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 15,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 72763,
+        "result": "ok"
+      },
+      "started_us": 72759
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 16,
+      "result": {
+        "addresses": [],
+        "at_us": 72766,
+        "result": "ok"
+      },
+      "started_us": 72765
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 18,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 73140,
+        "result": "ok"
+      },
+      "started_us": 73136
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 19,
+      "result": {
+        "addresses": [],
+        "at_us": 73143,
+        "result": "ok"
+      },
+      "started_us": 73141
+    },
+    {
+      "family": "inet",
+      "host": "other.test",
+      "id": 21,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 73332,
+        "result": "ok"
+      },
+      "started_us": 73327
+    },
+    {
+      "family": "inet6",
+      "host": "other.test",
+      "id": 22,
+      "result": {
+        "addresses": [],
+        "at_us": 73338,
+        "result": "ok"
+      },
+      "started_us": 73333
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 24,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 73536,
+        "result": "ok"
+      },
+      "started_us": 73534
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 25,
+      "result": {
+        "addresses": [],
+        "at_us": 73539,
+        "result": "ok"
+      },
+      "started_us": 73537
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 27,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74045,
+        "result": "ok"
+      },
+      "started_us": 74022
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 28,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74045,
+        "result": "ok"
+      },
+      "started_us": 74023
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 29,
+      "result": {
+        "addresses": [],
+        "at_us": 74050,
+        "result": "ok"
+      },
+      "started_us": 74047
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 30,
+      "result": {
+        "addresses": [],
+        "at_us": 74050,
+        "result": "ok"
+      },
+      "started_us": 74047
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 33,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74167,
+        "result": "ok"
+      },
+      "started_us": 74149
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 34,
+      "result": {
+        "addresses": [],
+        "at_us": 74175,
+        "result": "ok"
+      },
+      "started_us": 74169
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 36,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74388,
+        "result": "ok"
+      },
+      "started_us": 74374
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 37,
+      "result": {
+        "addresses": [],
+        "at_us": 74392,
+        "result": "ok"
+      },
+      "started_us": 74389
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 39,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74449,
+        "result": "ok"
+      },
+      "started_us": 74445
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 40,
+      "result": {
+        "addresses": [],
+        "at_us": 74452,
+        "result": "ok"
+      },
+      "started_us": 74450
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 42,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74655,
+        "result": "ok"
+      },
+      "started_us": 74649
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 43,
+      "result": {
+        "addresses": [],
+        "at_us": 74659,
+        "result": "ok"
+      },
+      "started_us": 74656
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 45,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74671,
+        "result": "ok"
+      },
+      "started_us": 74667
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 46,
+      "result": {
+        "addresses": [],
+        "at_us": 74675,
+        "result": "ok"
+      },
+      "started_us": 74672
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 48,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74918,
+        "result": "ok"
+      },
+      "started_us": 74911
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 49,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 74930,
+        "result": "ok"
+      },
+      "started_us": 74919
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 50,
+      "result": {
+        "addresses": [],
+        "at_us": 74935,
+        "result": "ok"
+      },
+      "started_us": 74925
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 51,
+      "result": {
+        "addresses": [],
+        "at_us": 74941,
+        "result": "ok"
+      },
+      "started_us": 74934
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 54,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 75390,
+        "result": "ok"
+      },
+      "started_us": 75387
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 55,
+      "result": {
+        "addresses": [],
+        "at_us": 75393,
+        "result": "ok"
+      },
+      "started_us": 75391
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 57,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 75887,
+        "result": "ok"
+      },
+      "started_us": 75885
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 58,
+      "result": {
+        "addresses": [],
+        "at_us": 75890,
+        "result": "ok"
+      },
+      "started_us": 75888
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 60,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 76087,
+        "result": "ok"
+      },
+      "started_us": 76084
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 61,
+      "result": {
+        "addresses": [],
+        "at_us": 76090,
+        "result": "ok"
+      },
+      "started_us": 76088
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 63,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 76357,
+        "result": "ok"
+      },
+      "started_us": 76353
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 64,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 76357,
+        "result": "ok"
+      },
+      "started_us": 76354
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 65,
+      "result": {
+        "addresses": [],
+        "at_us": 76361,
+        "result": "ok"
+      },
+      "started_us": 76358
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 66,
+      "result": {
+        "addresses": [],
+        "at_us": 76361,
+        "result": "ok"
+      },
+      "started_us": 76359
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 69,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 76869,
+        "result": "ok"
+      },
+      "started_us": 76866
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 70,
+      "result": {
+        "addresses": [],
+        "at_us": 76871,
+        "result": "ok"
+      },
+      "started_us": 76870
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 72,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 77718,
+        "result": "ok"
+      },
+      "started_us": 77715
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 73,
+      "result": {
+        "addresses": [],
+        "at_us": 77720,
+        "result": "ok"
+      },
+      "started_us": 77719
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 75,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 78734,
+        "result": "ok"
+      },
+      "started_us": 78731
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 76,
+      "result": {
+        "addresses": [],
+        "at_us": 78736,
+        "result": "ok"
+      },
+      "started_us": 78735
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 79,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 89084,
+        "result": "ok"
+      },
+      "started_us": 89079
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 80,
+      "result": {
+        "addresses": [],
+        "at_us": 89088,
+        "result": "ok"
+      },
+      "started_us": 89085
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 82,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 89469,
+        "result": "ok"
+      },
+      "started_us": 89466
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 83,
+      "result": {
+        "addresses": [],
+        "at_us": 89472,
+        "result": "ok"
+      },
+      "started_us": 89470
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 85,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 89676,
+        "result": "ok"
+      },
+      "started_us": 89674
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 86,
+      "result": {
+        "addresses": [],
+        "at_us": 89679,
+        "result": "ok"
+      },
+      "started_us": 89677
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 88,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 89949,
+        "result": "ok"
+      },
+      "started_us": 89943
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 89,
+      "result": {
+        "addresses": [],
+        "at_us": 89952,
+        "result": "ok"
+      },
+      "started_us": 89950
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 91,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 92689,
+        "result": "ok"
+      },
+      "started_us": 92685
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 92,
+      "result": {
+        "addresses": [],
+        "at_us": 92691,
+        "result": "ok"
+      },
+      "started_us": 92690
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 94,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 92978,
+        "result": "ok"
+      },
+      "started_us": 92976
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 95,
+      "result": {
+        "addresses": [],
+        "at_us": 92981,
+        "result": "ok"
+      },
+      "started_us": 92979
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 97,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 93644,
+        "result": "ok"
+      },
+      "started_us": 93520
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 98,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 93676,
+        "result": "ok"
+      },
+      "started_us": 93633
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 99,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 93676,
+        "result": "ok"
+      },
+      "started_us": 93633
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 100,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 93676,
+        "result": "ok"
+      },
+      "started_us": 93634
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 102,
+      "result": {
+        "addresses": [],
+        "at_us": 93685,
+        "result": "ok"
+      },
+      "started_us": 93676
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 103,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 93686,
+        "result": "ok"
+      },
+      "started_us": 93677
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 104,
+      "result": {
+        "addresses": [],
+        "at_us": 93691,
+        "result": "ok"
+      },
+      "started_us": 93682
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 105,
+      "result": {
+        "addresses": [],
+        "at_us": 93691,
+        "result": "ok"
+      },
+      "started_us": 93682
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 106,
+      "result": {
+        "addresses": [],
+        "at_us": 93691,
+        "result": "ok"
+      },
+      "started_us": 93683
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 108,
+      "result": {
+        "addresses": [],
+        "at_us": 93727,
+        "result": "ok"
+      },
+      "started_us": 93692
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 113,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 94101,
+        "result": "ok"
+      },
+      "started_us": 94099
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 114,
+      "result": {
+        "addresses": [],
+        "at_us": 94104,
+        "result": "ok"
+      },
+      "started_us": 94102
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 116,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 94152,
+        "result": "ok"
+      },
+      "started_us": 94150
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 117,
+      "result": {
+        "addresses": [],
+        "at_us": 94157,
+        "result": "ok"
+      },
+      "started_us": 94153
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 119,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 94748,
+        "result": "ok"
+      },
+      "started_us": 94743
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 120,
+      "result": {
+        "addresses": [],
+        "at_us": 94751,
+        "result": "ok"
+      },
+      "started_us": 94749
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 123,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 94941,
+        "result": "ok"
+      },
+      "started_us": 94936
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 124,
+      "result": {
+        "addresses": [],
+        "at_us": 94951,
+        "result": "ok"
+      },
+      "started_us": 94943
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 126,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 94993,
+        "result": "ok"
+      },
+      "started_us": 94990
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 127,
+      "result": {
+        "addresses": [],
+        "at_us": 95009,
+        "result": "ok"
+      },
+      "started_us": 95002
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 129,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 95416,
+        "result": "ok"
+      },
+      "started_us": 95410
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 130,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 95416,
+        "result": "ok"
+      },
+      "started_us": 95411
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 131,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 95417,
+        "result": "ok"
+      },
+      "started_us": 95411
+    },
+    {
+      "family": "inet",
+      "host": "dns.google",
+      "id": 132,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 95417,
+        "result": "ok"
+      },
+      "started_us": 95411
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 133,
+      "result": {
+        "addresses": [],
+        "at_us": 95429,
+        "result": "ok"
+      },
+      "started_us": 95419
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 134,
+      "result": {
+        "addresses": [],
+        "at_us": 95430,
+        "result": "ok"
+      },
+      "started_us": 95419
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 135,
+      "result": {
+        "addresses": [],
+        "at_us": 95430,
+        "result": "ok"
+      },
+      "started_us": 95419
+    },
+    {
+      "family": "inet6",
+      "host": "dns.google",
+      "id": 136,
+      "result": {
+        "addresses": [],
+        "at_us": 95430,
+        "result": "ok"
+      },
+      "started_us": 95420
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 141,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 95696,
+        "result": "ok"
+      },
+      "started_us": 95693
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 142,
+      "result": {
+        "addresses": [],
+        "at_us": 95698,
+        "result": "ok"
+      },
+      "started_us": 95697
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 144,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 146659,
+        "result": "ok"
+      },
+      "started_us": 146653
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 145,
+      "result": {
+        "addresses": [],
+        "at_us": 146662,
+        "result": "ok"
+      },
+      "started_us": 146661
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 151,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 183439,
+        "result": "ok"
+      },
+      "started_us": 183430
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 152,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 183440,
+        "result": "ok"
+      },
+      "started_us": 183432
+    },
+    {
+      "family": "inet",
+      "host": "site.test",
+      "id": 153,
+      "result": {
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "at_us": 183442,
+        "result": "ok"
+      },
+      "started_us": 183433
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 154,
+      "result": {
+        "addresses": [],
+        "at_us": 183447,
+        "result": "ok"
+      },
+      "started_us": 183443
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 155,
+      "result": {
+        "addresses": [],
+        "at_us": 183448,
+        "result": "ok"
+      },
+      "started_us": 183444
+    },
+    {
+      "family": "inet6",
+      "host": "site.test",
+      "id": 156,
+      "result": {
+        "addresses": [],
+        "at_us": 183590,
+        "result": "ok"
+      },
+      "started_us": 183462
+    }
+  ],
+  "duration_ms": 186,
+  "format": "isagentready-scan-recording",
+  "format_version": 1,
+  "http": [
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 3,
+      "open": {
+        "at_us": 19104,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 34215,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "1198"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/html; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 1198,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/"
+      },
+      "request_number": 1,
+      "response_body": {
+        "sha256": "6438a2162dc2b98baae1d08cac020a61f80d5c16ba6b16e416691038c6d0498c",
+        "size": 1198
+      },
+      "started_us": 8610
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 10,
+      "open": {
+        "at_us": 57032,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 57219,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/about",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/about"
+      },
+      "request_number": 2,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 56755
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 11,
+      "open": {
+        "at_us": 57033,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 57208,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/contact",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/contact"
+      },
+      "request_number": 3,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 56756
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 12,
+      "open": {
+        "at_us": 57069,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 57302,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/privacy",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/privacy"
+      },
+      "request_number": 4,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 56756
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 17,
+      "open": {
+        "at_us": 73024,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 73264,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "http://other.test:42717/mcp-card.json"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/mcp.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/mcp.json"
+      },
+      "request_number": 5,
+      "response_body": null,
+      "started_us": 72783
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 20,
+      "open": {
+        "at_us": 73955,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74132,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "56"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "application/json; charset=utf-8"
+                ],
+                [
+                  "content-encoding",
+                  "gzip"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 56,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agent-card.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/agent-card.json"
+      },
+      "request_number": 6,
+      "response_body": {
+        "sha256": "d4311acbd131e20af459605417bbd3c98b57ef349a49c1d2188f8c811088a72c",
+        "size": 56
+      },
+      "started_us": 73152
+    },
+    {
+      "attempt": 1,
+      "closed": true,
+      "id": 23,
+      "open": {
+        "at_us": 73961,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74112,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "18"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "application/json; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 18,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "other.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/mcp-card.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://other.test:42717/mcp-card.json"
+      },
+      "request_number": 5,
+      "response_body": {
+        "sha256": "c04ab18e6ea42f6580a0a9f8da5d560d5e5a5ee13c45d27263e242befa64671d",
+        "size": 18
+      },
+      "started_us": 73344
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 26,
+      "open": {
+        "at_us": 74018,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74113,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/1"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/openapi.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/openapi.json"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 73543
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 31,
+      "open": {
+        "at_us": 74229,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74299,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/api-catalog",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/api-catalog"
+      },
+      "request_number": 8,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74058
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 32,
+      "open": {
+        "at_us": 74222,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74300,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agents.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/agents.json"
+      },
+      "request_number": 9,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74059
+    },
+    {
+      "attempt": 1,
+      "closed": true,
+      "id": 35,
+      "open": {
+        "at_us": 74416,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74616,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/2"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/hop/1",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/hop/1"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 74185
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 38,
+      "open": {
+        "at_us": 74468,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74550,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/agents.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/agents.json"
+      },
+      "request_number": 10,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74398
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 41,
+      "open": {
+        "at_us": 74530,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74609,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/agent-skills/index.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/agent-skills/index.json"
+      },
+      "request_number": 11,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74456
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 44,
+      "open": {
+        "at_us": 74742,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74832,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/skills/index.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/skills/index.json"
+      },
+      "request_number": 12,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74665
+    },
+    {
+      "attempt": 2,
+      "closed": true,
+      "id": 47,
+      "open": {
+        "at_us": 74759,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 74834,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/3"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/hop/2",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/hop/2"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 74679
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 52,
+      "open": {
+        "at_us": 75062,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 75127,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/ask?query=what+does+this+site+offer&streaming=false",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/ask?query=what+does+this+site+offer&streaming=false"
+      },
+      "request_number": 13,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 74947
+    },
+    {
+      "attempt": 3,
+      "closed": true,
+      "id": 53,
+      "open": {
+        "at_us": 75083,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 75364,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/4"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/hop/3",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/hop/3"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 74962
+    },
+    {
+      "attempt": 4,
+      "closed": true,
+      "id": 56,
+      "open": {
+        "at_us": 75763,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 75849,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/5"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/hop/4",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/hop/4"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 75398
+    },
+    {
+      "attempt": 5,
+      "closed": true,
+      "id": 59,
+      "open": {
+        "at_us": 75970,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 76040,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/hop/6"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/hop/5",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/hop/5"
+      },
+      "request_number": 7,
+      "response_body": null,
+      "started_us": 75894
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 62,
+      "open": {
+        "at_us": 76215,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 76275,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/openapi.yaml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/openapi.yaml"
+      },
+      "request_number": 14,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 76093
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 67,
+      "open": {
+        "at_us": 76714,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 76829,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/swagger.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/swagger.json"
+      },
+      "request_number": 15,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 76369
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 68,
+      "open": {
+        "at_us": 76737,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 76780,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "transfer-encoding",
+                  "chunked"
+                ],
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/plain; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "at_us": 79396,
+          "events": [
+            {
+              "offset": 0,
+              "size": 20000,
+              "type": "data"
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "at_us": 79415,
+          "events": [
+            {
+              "offset": 20000,
+              "size": 16178,
+              "type": "data"
+            }
+          ],
+          "result": "ok"
+        },
+        {
+          "at_us": 79421,
+          "events": [
+            {
+              "offset": 36178,
+              "size": 3822,
+              "type": "data"
+            },
+            {
+              "offset": 40000,
+              "size": 12354,
+              "type": "data"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/llms.txt",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/llms.txt"
+      },
+      "request_number": 16,
+      "response_body": {
+        "sha256": "4ecf66924d5eb7ff6097240d11738f7254da8e6c43e00b7d470fb316eac3885b",
+        "size": 52354
+      },
+      "started_us": 76370
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 71,
+      "open": {
+        "at_us": 77620,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 77680,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/api-docs",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/api-docs"
+      },
+      "request_number": 17,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 76876
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 74,
+      "open": {
+        "at_us": 78264,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 78280,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/openapi",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/openapi"
+      },
+      "request_number": 18,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 77725
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 77,
+      "open": {
+        "at_us": 79294,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 79468,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/ai-catalog.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/ai-catalog.json"
+      },
+      "request_number": 19,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 78741
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 81,
+      "open": {
+        "at_us": 89299,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 89413,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/oauth-authorization-server",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/oauth-authorization-server"
+      },
+      "request_number": 20,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 89094
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 84,
+      "open": {
+        "at_us": 89597,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 89630,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/openid-configuration",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/openid-configuration"
+      },
+      "request_number": 21,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 89479
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 87,
+      "open": {
+        "at_us": 89829,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 89871,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/oauth-protected-resource",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/oauth-protected-resource"
+      },
+      "request_number": 22,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 89682
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 90,
+      "open": {
+        "at_us": 90061,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 90144,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/auth.md",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/auth.md"
+      },
+      "request_number": 23,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 89959
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 93,
+      "open": {
+        "at_us": 92808,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 92915,
+          "events": [
+            {
+              "status": 301,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/robots-final.txt"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/robots.txt",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/robots.txt"
+      },
+      "request_number": 24,
+      "response_body": null,
+      "started_us": 92699
+    },
+    {
+      "attempt": 1,
+      "closed": true,
+      "id": 96,
+      "open": {
+        "at_us": 93063,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 93147,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "45"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/plain; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 45,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/robots-final.txt",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/robots-final.txt"
+      },
+      "request_number": 24,
+      "response_body": {
+        "sha256": "befa30284d46cf89ba3ab58ba65af7e987be472e9efcdd368c98cea0530e378b",
+        "size": 45
+      },
+      "started_us": 92985
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 107,
+      "open": {
+        "at_us": 93874,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94077,
+          "events": [
+            {
+              "status": 302,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/sitemap-2.xml"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap.xml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/sitemap.xml"
+      },
+      "request_number": 25,
+      "response_body": null,
+      "started_us": 93692
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 109,
+      "open": {
+        "at_us": 93875,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94292,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "60000"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/plain; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 24381,
+              "type": "data"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/llms-full.txt",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/llms-full.txt"
+      },
+      "request_number": 26,
+      "response_body": {
+        "sha256": "55a65ac80e9a425ae5677608fc0c08eb716589a1914ab5ea0712bc098204011f",
+        "size": 24381
+      },
+      "started_us": 93703
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 110,
+      "open": {
+        "at_us": 93876,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94041,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/index.md",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/index.md"
+      },
+      "request_number": 27,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 93706
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 111,
+      "open": {
+        "at_us": 93935,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94060,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "12"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/markdown; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 12,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/AGENTS.md",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/AGENTS.md"
+      },
+      "request_number": 28,
+      "response_body": {
+        "sha256": "ab527db80cc83d5efe33b497f0d713b8b5454aa04ed6670a42c0daa470623ff4",
+        "size": 12
+      },
+      "started_us": 93706
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 112,
+      "open": {
+        "at_us": 93936,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94600,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/isagentready-missing-Z7Nkza4DBfzOFvlX",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/isagentready-missing-Z7Nkza4DBfzOFvlX"
+      },
+      "request_number": 29,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 93748
+    },
+    {
+      "attempt": 1,
+      "closed": true,
+      "id": 115,
+      "open": {
+        "at_us": 94618,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94701,
+          "events": [
+            {
+              "status": 307,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/sitemap-3.xml"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap-2.xml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/sitemap-2.xml"
+      },
+      "request_number": 25,
+      "response_body": null,
+      "started_us": 94110
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 118,
+      "open": {
+        "at_us": 94655,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94702,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "1198"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "text/html; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 1198,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "text/markdown, text/plain;q=0.8, */*;q=0.1"
+          ]
+        ],
+        "method": "GET",
+        "path": "/",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/"
+      },
+      "request_number": 30,
+      "response_body": {
+        "sha256": "6438a2162dc2b98baae1d08cac020a61f80d5c16ba6b16e416691038c6d0498c",
+        "size": 1198
+      },
+      "started_us": 94160
+    },
+    {
+      "attempt": 2,
+      "closed": true,
+      "id": 121,
+      "open": {
+        "at_us": 94888,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 94959,
+          "events": [
+            {
+              "status": 308,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "0"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "location",
+                  "/sitemap-final.xml"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap-3.xml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/sitemap-3.xml"
+      },
+      "request_number": 25,
+      "response_body": null,
+      "started_us": 94755
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 125,
+      "open": {
+        "at_us": 95221,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 95280,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/isagentready-missing-2lzItuII_xzF0a9G",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/isagentready-missing-2lzItuII_xzF0a9G"
+      },
+      "request_number": 31,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 94969
+    },
+    {
+      "attempt": 3,
+      "closed": true,
+      "id": 128,
+      "open": {
+        "at_us": 95220,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 95281,
+          "events": [
+            {
+              "status": 200,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "118"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ],
+                [
+                  "content-type",
+                  "application/xml; charset=utf-8"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 118,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap-final.xml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/sitemap-final.xml"
+      },
+      "request_number": 25,
+      "response_body": {
+        "sha256": "dd967283c111c67c729e2380299047a1f8450c7c1f0608a69586efe958ba3c12",
+        "size": 118
+      },
+      "started_us": 95012
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 137,
+      "open": {
+        "at_us": 174977,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.site.test&type=SVCB"
+      },
+      "request_number": 32,
+      "response_body": null,
+      "started_us": 95444
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 138,
+      "open": {
+        "at_us": 174978,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_mcp._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_mcp._agents.site.test&type=SVCB"
+      },
+      "request_number": 33,
+      "response_body": null,
+      "started_us": 95445
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 139,
+      "open": {
+        "at_us": 174956,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_a2a._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_a2a._agents.site.test&type=SVCB"
+      },
+      "request_number": 34,
+      "response_body": null,
+      "started_us": 95445
+    },
+    {
+      "attempt": 0,
+      "closed": false,
+      "id": 140,
+      "open": {
+        "at_us": 174935,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.site.test&type=TXT",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.site.test&type=TXT"
+      },
+      "request_number": 35,
+      "response_body": null,
+      "started_us": 95445
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 143,
+      "open": {
+        "at_us": 95817,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 96445,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/pricing",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/pricing"
+      },
+      "request_number": 36,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 95702
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 146,
+      "open": {
+        "at_us": 146956,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 147026,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/sitemap_index.xml",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/sitemap_index.xml"
+      },
+      "request_number": 37,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 146676
+    },
+    {
+      "attempt": 1,
+      "closed": false,
+      "id": 147,
+      "open": {
+        "at_us": 175811,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_a2a._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_a2a._agents.site.test&type=SVCB"
+      },
+      "request_number": 34,
+      "response_body": null,
+      "started_us": 174979
+    },
+    {
+      "attempt": 1,
+      "closed": false,
+      "id": 148,
+      "open": {
+        "at_us": 175798,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.site.test&type=TXT",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.site.test&type=TXT"
+      },
+      "request_number": 35,
+      "response_body": null,
+      "started_us": 174981
+    },
+    {
+      "attempt": 1,
+      "closed": false,
+      "id": 149,
+      "open": {
+        "at_us": 175980,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_mcp._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_mcp._agents.site.test&type=SVCB"
+      },
+      "request_number": 33,
+      "response_body": null,
+      "started_us": 175012
+    },
+    {
+      "attempt": 1,
+      "closed": false,
+      "id": 150,
+      "open": {
+        "at_us": 175963,
+        "error": {
+          "inspect": "%Mint.TransportError{reason: :econnrefused}",
+          "module": "Mint.TransportError",
+          "reason": "econnrefused",
+          "term": "g3QAAAADdwZyZWFzb253DGVjb25ucmVmdXNlZHcKX19zdHJ1Y3RfX3caRWxpeGlyLk1pbnQuVHJhbnNwb3J0RXJyb3J3DV9fZXhjZXB0aW9uX193BHRydWU="
+        },
+        "result": "error",
+        "stage": "connect"
+      },
+      "recvs": [],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "dns.google"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/resolve?name=_index._agents.site.test&type=SVCB",
+        "port": 443,
+        "scheme": "https",
+        "url": "https://dns.google/resolve?name=_index._agents.site.test&type=SVCB"
+      },
+      "request_number": 32,
+      "response_body": null,
+      "started_us": 175013
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 157,
+      "open": {
+        "at_us": 183926,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 184174,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/ai.txt",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/ai.txt"
+      },
+      "request_number": 38,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 183463
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 158,
+      "open": {
+        "at_us": 184011,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 184231,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/http-message-signatures-directory",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/http-message-signatures-directory"
+      },
+      "request_number": 39,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 183558
+    },
+    {
+      "attempt": 0,
+      "closed": true,
+      "id": 159,
+      "open": {
+        "at_us": 184026,
+        "result": "ok"
+      },
+      "recvs": [
+        {
+          "at_us": 184172,
+          "events": [
+            {
+              "status": 404,
+              "type": "status"
+            },
+            {
+              "headers": [
+                [
+                  "date",
+                  "Wed, 02 Dec 2026 12:42:49 GMT"
+                ],
+                [
+                  "content-length",
+                  "9"
+                ],
+                [
+                  "vary",
+                  "accept-encoding"
+                ],
+                [
+                  "cache-control",
+                  "max-age=0, private, must-revalidate"
+                ]
+              ],
+              "type": "headers"
+            },
+            {
+              "offset": 0,
+              "size": 9,
+              "type": "data"
+            },
+            {
+              "type": "done"
+            }
+          ],
+          "result": "ok"
+        }
+      ],
+      "request": {
+        "address": "127.0.0.1",
+        "body": null,
+        "headers": [
+          [
+            "host",
+            "site.test:42717"
+          ],
+          [
+            "accept-encoding",
+            "identity"
+          ],
+          [
+            "user-agent",
+            "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "method": "GET",
+        "path": "/.well-known/tdmrep.json",
+        "port": 42717,
+        "scheme": "http",
+        "url": "http://site.test:42717/.well-known/tdmrep.json"
+      },
+      "request_number": 40,
+      "response_body": {
+        "sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+        "size": 9
+      },
+      "started_us": 183605
+    }
+  ],
+  "methodology_version": "2026-10-30",
+  "outcome": "ok",
+  "random": [
+    {
+      "bytes": 12,
+      "id": 101,
+      "label": "discovery.authenticity_missing_path",
+      "started_us": 93634,
+      "value": "Z7Nkza4DBfzOFvlX"
+    },
+    {
+      "bytes": 12,
+      "id": 122,
+      "label": "discovery.soft_404_missing_path",
+      "started_us": 94852,
+      "value": "2lzItuII_xzF0a9G"
+    }
+  ],
+  "recorded_at": "2026-12-02T12:42:49.711341Z",
+  "runtime": {
+    "elixir": "1.20.0",
+    "otp": "28"
+  },
+  "scanner_commit": null,
+  "tcp": [],
+  "url": "http://site.test:42717/"
+}

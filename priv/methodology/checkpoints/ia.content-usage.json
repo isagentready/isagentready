@@ -1,0 +1,78 @@
+{
+  "id": "ia.content-usage",
+  "legacy_id": "1.10",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Content-Usage preferences",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "AIPREF Content-Usage attachment draft (work in progress)",
+    "url": "https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-attach.html"
+  },
+  "why": "Content-Usage is an AIPREF working-group draft for declaring content-use preferences. It is descriptive preference metadata, not crawler access control.",
+  "references": [
+    {
+      "title": "AIPREF Content-Usage attachment draft (work in progress)",
+      "url": "https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-attach.html",
+      "kind": "guide"
+    },
+    {
+      "title": "AIPREF vocabulary draft (work in progress)",
+      "url": "https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-vocab.html",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9651 - Structured Field Values for HTTP",
+      "url": "https://www.rfc-editor.org/rfc/rfc9651",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Declare your content-use preferences with a Content-Usage rule in robots.txt or an HTTP header.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Decide your preferences for the AIPREF categories, for example train-ai and search.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add a Content-Usage line to robots.txt, or send a Content-Usage header.",
+        "code_example": "User-agent: *\nAllow: /\nContent-Usage: train-ai=n, search=y",
+        "language": "text"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.content-usage"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/robots.txt",
+    "expect": "A Content-Usage line with valid AIPREF vocabulary"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Content-Usage-voorkeuren",
+      "why": "Content-Usage is een AIPREF-draft om voorkeuren voor contentgebruik te declareren. Het is beschrijvende metadata, geen toegangscontrole voor crawlers.",
+      "fix_summary": "Declareer je voorkeuren voor contentgebruik met een Content-Usage-regel in robots.txt of een HTTP-header.",
+      "steps": [
+        "Bepaal je voorkeuren voor de AIPREF-categorieen, bijvoorbeeld train-ai en search.",
+        "Voeg een Content-Usage-regel toe aan robots.txt, of stuur een Content-Usage-header."
+      ],
+      "verify_expect": "Een Content-Usage-regel met geldige AIPREF-termen"
+    }
+  }
+}

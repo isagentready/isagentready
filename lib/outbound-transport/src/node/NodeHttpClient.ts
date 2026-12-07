@@ -1,0 +1,309 @@
+/**
+ * The `HttpClient` on Node sockets. A port of `OutboundTransport.MintClient`
+ * with the Mint HTTP/1 client in passive mode.
+ *
+ * The socket connects to the pinned address. It never resolves a name: the
+ * host is an IP literal, and the `lookup` function fails if Node calls it.
+ * HTTPS uses the URL host for SNI and for the certificate check. One `recv`
+ * is one read of the socket, as `Mint.HTTP.recv(conn, 0, timeout)`.
+ */
+import * as Str from "effect/String";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { isIP, type LookupFunction, Socket, connect as netConnect } from "node:net";
+import {
+  type ConnectionOptions,
+  type TLSSocket,
+  checkServerIdentity,
+  connect as tlsConnect,
+  getCACertificates,
+} from "node:tls";
+import {
+  type ClientReason,
+  type ClientStage,
+  type Connection,
+  HttpClient,
+  HttpClientError,
+  OtherReason,
+  PosixReason,
+  ProtocolReason,
+  type RequestSpec,
+  type ResponseEvent,
+  TlsReason,
+} from "../HttpClient.ts";
+import { type DecodeResult, makeHttp1Decoder } from "./Http1Decoder.ts";
+import { encodeRequest } from "./Http1Request.ts";
+
+/** Node error codes with another Erlang name. Erlang reports a reset as `closed`. */
+const posixNames: Readonly<Record<string, string>> = {
+  ECONNRESET: "closed",
+  EPIPE: "closed",
+  ERR_SOCKET_CLOSED: "closed",
+  ERR_STREAM_DESTROYED: "closed",
+  ERR_STREAM_WRITE_AFTER_END: "closed",
+};
+
+const tlsCodes =
+  /^(ERR_SSL_|ERR_TLS_|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_|HOSTNAME_MISMATCH|INVALID_PURPOSE|CERT_CHAIN_TOO_LONG)/;
+
+const errorCode = (cause: unknown): string | undefined =>
+  cause instanceof Error && "code" in cause && typeof cause.code === "string"
+    ? cause.code
+    : undefined;
+
+/** The Mint reason of a Node socket or TLS error. */
+export const nodeErrorReason = (cause: unknown): ClientReason => {
+  const code = errorCode(cause);
+  const message = cause instanceof Error ? cause.message : String(cause);
+  if (code === undefined) return new OtherReason({ detail: message });
+  const posix = posixNames[code];
+  if (posix !== undefined) return new PosixReason({ name: posix });
+  if (tlsCodes.test(code)) return new TlsReason({ detail: code });
+  if (/^E[A-Z0-9]+$/.test(code)) return new PosixReason({ name: Str.toLowerCase(code) });
+  return new OtherReason({ detail: code });
+};
+
+const clientError = (stage: ClientStage, reason: ClientReason): HttpClientError =>
+  new HttpClientError({ stage, reason });
+
+/** Node must not resolve a name: the transport pinned the address. */
+const refuseLookup: LookupFunction = (hostname, _options, callback) => {
+  callback(
+    Object.assign(new Error(`refused DNS lookup of ${hostname}`), { code: "ENOTFOUND" }),
+    "",
+    4,
+  );
+};
+
+/**
+ * The trusted certificate authorities: the store of the operating system,
+ * as `:public_key.cacerts_get/0` of the Elixir runtime, and the bundled
+ * Mozilla store of Node. The system store alone is not enough: on macOS
+ * `getCACertificates("system")` gives only the certificates that a user or
+ * an administrator added (16 on a test machine, against 118 bundled), and
+ * then every public site fails with `tls_error`.
+ */
+export const trustedCertificates = (
+  system: ReadonlyArray<string>,
+  bundled: ReadonlyArray<string>,
+): ReadonlyArray<string> => [...new Set([...system, ...bundled])];
+
+const systemCertificates = (): ReadonlyArray<string> =>
+  trustedCertificates(getCACertificates("system"), getCACertificates("bundled"));
+
+/** Options of the Node client. */
+interface NodeHttpClientOptions {
+  /** The trusted certificate authorities in PEM. The default is the system store. */
+  readonly certificateAuthorities?: ReadonlyArray<string>;
+}
+
+const tlsOptions = (spec: RequestSpec, options: NodeHttpClientOptions): ConnectionOptions => {
+  const ca = options.certificateAuthorities ?? systemCertificates();
+  return {
+    host: spec.address,
+    port: spec.port,
+    lookup: refuseLookup,
+    // Node refuses an IP address as the server name (RFC 6066).
+    ...(isIP(spec.hostname) === 0 ? { servername: spec.hostname } : {}),
+    checkServerIdentity: (_host, certificate) => checkServerIdentity(spec.hostname, certificate),
+    minVersion: "TLSv1.2",
+    maxVersion: "TLSv1.3",
+    ...(ca === undefined ? {} : { ca: [...ca] }),
+  };
+};
+
+/**
+ * What happened on the socket while no read waits. The listeners stay for
+ * the life of the socket, so an error never goes without a listener.
+ */
+interface SocketState {
+  failure: unknown;
+  ended: boolean;
+  notify: (() => void) | undefined;
+}
+
+interface OpenSocket {
+  readonly socket: Socket | TLSSocket;
+  readonly state: SocketState;
+}
+
+const watch = (socket: Socket): SocketState => {
+  const state: SocketState = { failure: undefined, ended: false, notify: undefined };
+  socket.on("error", (cause) => {
+    state.failure ??= cause;
+    state.notify?.();
+  });
+  const onEnd = (): void => {
+    state.ended = true;
+    state.notify?.();
+  };
+  socket.on("end", onEnd);
+  socket.on("close", onEnd);
+  return state;
+};
+
+const timeoutError = (stage: ClientStage): HttpClientError =>
+  clientError(stage, new PosixReason({ name: "timeout" }));
+
+/** Opens the socket. TCP connect and the TLS handshake share the connect timeout, as `:ssl.connect/4`. */
+const connectSocket = (
+  spec: RequestSpec,
+  options: NodeHttpClientOptions,
+): Effect.Effect<OpenSocket, HttpClientError> =>
+  Effect.callback<OpenSocket, HttpClientError>((resume) => {
+    const socket =
+      spec.scheme === "https"
+        ? tlsConnect(tlsOptions(spec, options))
+        : netConnect({ host: spec.address, port: spec.port, lookup: refuseLookup });
+    const state = watch(socket);
+    const readyEvent = spec.scheme === "https" ? "secureConnect" : "connect";
+    const cleanup = (): void => {
+      socket.removeListener(readyEvent, onReady);
+      socket.removeListener("error", onError);
+    };
+    const onReady = (): void => {
+      cleanup();
+      resume(Effect.succeed({ socket, state }));
+    };
+    const onError = (cause: unknown): void => {
+      cleanup();
+      state.failure = undefined;
+      socket.destroy();
+      resume(Effect.fail(clientError("connect", nodeErrorReason(cause))));
+    };
+    socket.once(readyEvent, onReady);
+    socket.once("error", onError);
+    // A timeout interrupts the wait: the socket closes.
+    return Effect.sync(() => {
+      cleanup();
+      socket.destroy();
+    });
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: spec.connectTimeoutMillis,
+      orElse: () => Effect.fail(timeoutError("connect")),
+    }),
+  );
+
+const writeAll = (socket: Socket, bytes: Uint8Array): Effect.Effect<void, HttpClientError> =>
+  Effect.callback<void, HttpClientError>((resume) => {
+    socket.write(bytes, (cause) => {
+      resume(
+        cause === null || cause === undefined
+          ? Effect.void
+          : Effect.fail(clientError("request", nodeErrorReason(cause))),
+      );
+    });
+  });
+
+/** The read side of one connection: socket events become reads of a passive socket. */
+const makeConnection = ({ socket, state }: OpenSocket, method: string): Connection => {
+  const decoder = makeHttp1Decoder(method);
+
+  /**
+   * Runs the decoder for one read. A defect of the decoder becomes a protocol
+   * error of the read, so it never escapes from a socket listener.
+   */
+  const decoded = (
+    run: () => DecodeResult,
+  ): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> =>
+    Effect.try({
+      try: run,
+      catch: () => clientError("recv", new ProtocolReason({ name: "decoder_failure" })),
+    }).pipe(
+      Effect.flatMap(({ events, error }) => {
+        if (error === undefined) return Effect.succeed(events);
+        socket.destroy();
+        return Effect.fail(clientError("recv", error));
+      }),
+      Effect.tapError(() => Effect.sync(() => socket.destroy())),
+    );
+
+  const failed = (reason: ClientReason): DecodeResult => ({ events: [], error: reason });
+
+  /** One read: data, the end of the stream, an error, or nothing yet. */
+  const readOnce = (): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> | undefined => {
+    if (decoder.closed()) return decoded(() => failed(new PosixReason({ name: "closed" })));
+    const chunk: unknown = socket.read();
+    if (chunk instanceof Uint8Array) return decoded(() => decoder.handleData(chunk));
+    if (state.failure !== undefined) {
+      const reason = nodeErrorReason(state.failure);
+      return decoded(() => {
+        decoder.handleClose();
+        return failed(reason);
+      });
+    }
+    if (state.ended || socket.readableEnded) return decoded(() => decoder.handleClose());
+    return undefined;
+  };
+
+  /** Waits for the next socket event that gives a read result. */
+  const waitForRead: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> = Effect.callback<
+    Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError>
+  >((resume) => {
+    const stop = (): void => {
+      state.notify = undefined;
+      socket.removeListener("readable", onReadable);
+    };
+    const onReadable = (): void => {
+      const next = readOnce();
+      if (next !== undefined) {
+        stop();
+        resume(Effect.succeed(next));
+      }
+    };
+    state.notify = onReadable;
+    socket.on("readable", onReadable);
+    return Effect.sync(stop);
+  }).pipe(Effect.flatten);
+
+  const recv = (
+    timeoutMillis: number,
+  ): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> =>
+    Effect.suspend(() => readOnce() ?? waitForRead).pipe(
+      Effect.timeoutOrElse({
+        duration: timeoutMillis,
+        orElse: () => Effect.fail(timeoutError("recv")),
+      }),
+    );
+
+  return { recv, close: Effect.sync(() => socket.destroy()) };
+};
+
+/** Encodes and writes the request on an open socket. */
+const sendRequest = (
+  spec: RequestSpec,
+  opened: OpenSocket,
+): Effect.Effect<Connection, HttpClientError> =>
+  Effect.gen(function* () {
+    const request = encodeRequest(spec);
+    if (typeof request === "string")
+      return yield* clientError("request", new ProtocolReason({ name: request }));
+    yield* writeAll(opened.socket, request);
+    return makeConnection(opened, spec.method);
+  });
+
+/**
+ * Connects and sends the request. Each step can be interrupted. A failure or
+ * an interruption after the connect closes the socket.
+ */
+const open = (
+  spec: RequestSpec,
+  options: NodeHttpClientOptions,
+): Effect.Effect<Connection, HttpClientError> =>
+  Effect.uninterruptibleMask((restore) =>
+    restore(connectSocket(spec, options)).pipe(
+      Effect.flatMap((opened) =>
+        restore(sendRequest(spec, opened)).pipe(
+          Effect.onError(() => Effect.sync(() => opened.socket.destroy())),
+        ),
+      ),
+    ),
+  );
+
+/** The client on Node `net` and `tls` sockets. */
+export const makeNodeHttpClient = (options: NodeHttpClientOptions = {}): HttpClient["Service"] =>
+  HttpClient.of({ open: (spec) => open(spec, options) });
+
+export const nodeHttpClientLayer: Layer.Layer<HttpClient> =
+  Layer.succeed(HttpClient)(makeNodeHttpClient());

@@ -1,0 +1,522 @@
+---
+slug: "seo-vs-aeo-how-traditional-search-differs-from-ai-optimization"
+title: "SEO vs AEO: hoe traditionele zoekmachineoptimalisatie verschilt van AI-optimalisatie"
+description: "SEO optimaliseert voor rankings en AEO voor citaties. We vergelijken beide, met het Princeton GEO-onderzoek, zero-click statistieken en praktische strategieen."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-13"
+readingTime: 12
+order: 17
+---
+
+<ProseText>Zoekoptimalisatie betekende lang hoger scoren in Google. Je deed zoekwoordenonderzoek, bouwde backlinks, optimaliseerde metatags en wachtte tot de blauwe links verkeer opleverden. Dat draaiboek werkte twintig jaar, maar het dekt niet meer alles.</ProseText>
+
+<ProseText>De opkomst van <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink>, Perplexity, <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">Google AI Overviews</TextLink> en <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">Claude</TextLink> heeft een parallel zoekecosysteem opgeleverd. Gebruikers krijgen directe antwoorden, samengesteld uit meerdere bronnen, zonder op een link te klikken. Het aandeel zero-click zoekopdrachten in Google steeg van 56% in 2024 naar 69% in 2025, en ChatGPT alleen al bedient meer dan 800 miljoen wekelijkse gebruikers. Voor een groeiend deel van de zoekopdrachten is de vraag nu ook "hoe word ik de bron die AI citeert?", naast "hoe scoor ik hoger?"</ProseText>
+
+<ProseText>Die verschuiving heeft een nieuw vakgebied opgeleverd, en de branche heeft er nog geen vaste naam voor. <strong>AEO (Answer Engine Optimization)</strong>, <strong>GEO (Generative Engine Optimization)</strong> en <strong>AIO (AI Optimization)</strong> worden door elkaar gebruikt. Ze beschrijven dezelfde taak, optimaliseren voor AI-gestuurd zoeken, en die taak vraagt een andere aanpak dan optimaliseren voor traditionele zoekmachines.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe jouw site ervoor staat, dan kun je <TextLink href="https://isagentready.com">een gratis AI-agent readiness scan doen</TextLink>. De scan controleert crawlertoegang, gestructureerde data, contentstructuur en agent-protocollen.</ProseText>
+
+</Callout>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="ZERO-CLICK ZOEKOPDRACHTEN 2025" value="69%" variant="default" />
+
+  <StatCard label="WEKELIJKSE CHATGPT-GEBRUIKERS" value="800M+" variant="default" />
+
+  <StatCard label="DAGELIJKSE GOOGLE-ZOEKOPDRACHTEN" value="8.5B" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="the-terminology">AEO, GEO en AIO: wat de termen betekenen</ProseHeading>
+
+<ProseText>Geen enkele term heeft gewonnen, dus je ziet ze alle drie door elkaar. Dit betekent elke term:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-chat-centered-text-bold" iconColor="teal" title="AEO" description="Answer Engine Optimization is de meest gebruikte term. Het doel is geciteerd worden door featured snippets, spraakassistenten en AI-chatbots." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="GEO" description="Generative Engine Optimization is bedacht door een onderzoeksteam van Princeton en richt zich op zichtbaarheid in AI-gegenereerde antwoorden van LLM's." />
+
+  <AlertCard icon="ph-globe-bold" iconColor="coral" title="AIO" description="AI Optimization is de overkoepelende term voor alle AI-gestuurde ontdekkingssystemen en omvat zowel AEO- als GEO-strategieën." />
+
+</div>
+
+<ProseText><strong>AEO</strong> is de meest gevestigde term en komt voor in publicaties van <TextLink href="https://adage.com/career-development/ad-age-encyclopedia/aa-answer-engine-optimization-aeo-definition/" target="_blank">Ad Age</TextLink>, <TextLink href="https://cxl.com/blog/answer-engine-optimization-aeo-the-comprehensive-guide/" target="_blank">CXL</TextLink> en <TextLink href="https://www.conductor.com/academy/answer-engine-optimization/" target="_blank">Conductor</TextLink>. <strong>GEO</strong> heeft een academische basis in een <TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">peer-reviewed paper van Princeton, Georgia Tech en het Allen Institute for AI</TextLink>, gepubliceerd op KDD 2024. <strong>AIO</strong> is de breedste term. Hij werkt als strategisch kader, maar is minder gangbaar in de praktijk.</ProseText>
+
+<ProseText>Dit artikel gebruikt <strong>AEO</strong> als hoofdterm, en de strategieën gelden voor elk label.</ProseText>
+
+<ProseHeading level="h2" id="fundamental-difference">Het kernverschil: rankings versus citaties</ProseHeading>
+
+<ProseText>Traditionele SEO mikt op een hogere <strong>positie in een lijst</strong>, terwijl AEO mikt op <strong>opname in een antwoord</strong>. Dat verschil bepaalt welke content je maakt en hoe je die structureert, en het verandert hoe je succes meet.</ProseText>
+
+<ProseText>Bij traditioneel zoeken crawlt Google je pagina, indexeert die en rangschikt hem ten opzichte van concurrerende pagina's voor een zoekopdracht, en het resultaat is een gerangschikte lijst. Positie 1 krijgt ruwweg 27% van de klikken en positie 10 ongeveer 2,5%, dus je doel is hoger in die lijst komen.</ProseText>
+
+<ProseText>Bij AI-zoeken haalt de zoekmachine informatie op uit meerdere bronnen, combineert die tot één antwoord en vermeldt optioneel welke bronnen zijn gebruikt. Er is geen "positie 1." Je content wordt geciteerd of niet. De zoekmachine rankt ook geen hele pagina's, maar indexeert en haalt <strong>sub-document snippets</strong> op (losse alinea's, zinnen of datapunten die specifieke delen van een vraag beantwoorden).</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Het Bing-team van Microsoft beschrijft het zo: "Ranking vindt nog steeds plaats, maar het gaat minder om het ordenen van hele pagina's en meer om welke stukken content een plek verdienen in het uiteindelijke antwoord." Ranking op paginaniveau maakt plaats voor selectie op snippetniveau, en dat is het belangrijkste verschil tussen SEO en AEO.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-traditional-seo-works">Hoe traditionele SEO werkt</ProseHeading>
+
+<ProseText>Traditionele SEO werkt volgens een model dat zoekmachines in twee decennia hebben verfijnd:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Crawling en indexering.</strong> Bots halen je pagina's op, volgen links en slaan de tekst op in een index.</li>
+
+  <li><strong>Zoekwoord-matching.</strong> Zodra iemand zoekt, koppelt de zoekmachine de zoekopdracht aan geïndexeerde pagina's.</li>
+
+  <li><strong>Rankingsignalen.</strong> Honderden factoren bepalen de volgorde, zoals backlinks, laadtijd, mobiele weergave, relevantie en domeinautoriteit.</li>
+
+  <li><strong>Output.</strong> De zoekmachine toont een gerangschikte lijst van 10 blauwe links per pagina, plus advertenties, snippets en kennispanelen.</li>
+
+  <li><strong>Succesmetriek.</strong> De metriek is de click-through rate (CTR) van de zoekresultatenpagina naar je website.</li>
+
+</ProseList>
+
+<ProseText>De SEO-tools zijn rond dit model gebouwd. Zoekwoordtools, rank trackers, backlink-analysers en technische audittools gaan er allemaal van uit dat het doel is om hoger in een gerangschikte lijst te komen, en voor traditioneel Google Search klopt die aanname nog steeds. Google verwerkt dagelijks 8,5 miljard zoekopdrachten en organisch zoeken blijft het grootste verkeerskanaal voor de meeste websites.</ProseText>
+
+<ProseHeading level="h2" id="how-ai-search-works">Hoe AI-zoekmachines bronnen selecteren</ProseHeading>
+
+<ProseText>AI-zoekmachines slaan de lijst met links over en <strong>genereren een antwoord</strong> door relevante passages op te halen, hun betrouwbaarheid te wegen en alles samen te voegen. Die pipeline verloopt in vijf stappen:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Query-begrip.</strong> NLP-modellen ontleden de vraag, bepalen de bedoeling en splitsen die vaak op in deelvragen.</li>
+
+  <li><strong>Retrieval.</strong> Het systeem doorzoekt zijn index of een live zoek-API op losse alinea's en datapunten in plaats van hele pagina's.</li>
+
+  <li><strong>Evaluatie.</strong> De zoekmachine beoordeelt elk gevonden snippet op relevantie, autoriteit, actualiteit en feitelijke consistentie.</li>
+
+  <li><strong>Synthese.</strong> Het LLM voegt informatie uit meerdere bronnen samen tot één antwoord.</li>
+
+  <li><strong>Citatie.</strong> Sommige AI-zoekmachines, zoals ChatGPT, Perplexity en Google AI Overviews, voegen inline citaties toe naar de bronnen die ze gebruikten.</li>
+
+</ProseList>
+
+<ProseText>Elk AI-platform pakt deze stappen anders aan. <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">Google AI Overviews</TextLink> gebruikt een <strong>query fan-out techniek</strong> die een vraag opsplitst in deelonderwerpen en tegelijk meerdere zoekopdrachten uitvoert. <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink> combineert een zoekindex (oorspronkelijk Bing, nu multi-source) met zijn getrainde kennis. Perplexity zoekt live op het web en geeft resultaten met transparante bronvermelding.</ProseText>
+
+<ProseText>Met andere woorden, jouw tekst dingt mee om <strong>het snippet te zijn dat een specifieke deelvraag beantwoordt</strong> binnen een groter samengesteld antwoord.</ProseText>
+
+<ProseHeading level="h2" id="key-differences">De belangrijkste verschillen: SEO versus AEO</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Dimensie</Eyebrow>
+
+        <Eyebrow as="th">Traditionele SEO</Eyebrow>
+
+        <Eyebrow as="th">AEO (AI Optimization)</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Doel</td>
+
+        <td>Hoger scoren in een lijst met links</td>
+
+        <td>Geciteerd worden in een samengesteld antwoord</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Eenheid van optimalisatie</td>
+
+        <td>Hele pagina's</td>
+
+        <td>Individuele alinea's en snippets</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Primaire platformen</td>
+
+        <td>Google, Bing, Yahoo</td>
+
+        <td>ChatGPT, Perplexity, Google AI Overviews, Claude</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Type zoekopdracht</td>
+
+        <td>Zoekwoord-gericht (1-3 woorden)</td>
+
+        <td>Conversationeel, natuurlijke taalvragen</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentformaat</td>
+
+        <td>Lange, zoekwoord-geoptimaliseerde teksten</td>
+
+        <td>Gestructureerde Q&A, bondige antwoorden, datarijk</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Succesmetriek</td>
+
+        <td>Rankings, CTR, organisch verkeer</td>
+
+        <td>Citaties, merkvermeldingen, snippet-opname</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gebruikersgedrag</td>
+
+        <td>Klikt door naar je website</td>
+
+        <td>Krijgt het antwoord zonder te klikken (zero-click)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Autoriteitssignaal</td>
+
+        <td>Backlinks en domeinautoriteit</td>
+
+        <td>E-E-A-T, citaties van vertrouwde bronnen, feitelijke nauwkeurigheid</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gestructureerde data</td>
+
+        <td>Nuttig voor rich snippets</td>
+
+        <td>Helpt AI-zoekmachines content te extraheren</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentversheid</td>
+
+        <td>Belangrijk voor nieuwszoekopdrachten</td>
+
+        <td>3,2x meer citaties voor content bijgewerkt binnen 30 dagen</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-seo-gets-right">Wat SEO goed doet (en nog steeds telt voor AEO)</ProseHeading>
+
+<ProseText>AEO breidt SEO uit en vervangt het niet. Veel SEO-basics blijven gelden, en sommige SEO-professionals stellen dat AEO simpelweg "goede SEO" is, verder doorgetrokken.</ProseText>
+
+<ProseText>Deze SEO-basis blijft nodig:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Technische gezondheid.</strong> Crawlbaarheid, snelle laadtijden, mobiele bruikbaarheid en juiste canonical tags. AI-crawlers hebben dit net zo nodig als Googlebot.</li>
+
+  <li><strong>Domeinautoriteit.</strong> Backlinks blijven de \#1 voorspeller van ChatGPT-citaties, waarbij sites met 350.000+ verwijzende domeinen 5x meer citaties krijgen dan sites met 2.500 domeinen.</li>
+
+  <li><strong>Contentkwaliteit.</strong> Goed onderzochte, nauwkeurige en volledige content is waar zowel Google als AI-zoekmachines uit putten.</li>
+
+  <li><strong>Crawltoegang.</strong> Als zoekmachine-bots je content niet kunnen bereiken, kunnen AI-bots dat ook niet. Robots.txt, CDN-regels en firewall-configuraties zijn voor beide belangrijk.</li>
+
+</ProseList>
+
+<ProseText>Traditionele SEO heeft ook een meetbare ROI die AEO nog niet kan evenaren. Branchebenchmarks schatten de ROI van organisch zoeken op 8x, en voor de meeste bedrijven blijft Google de belangrijkste verkeersbron. Houd je SEO-werk dus vast en voeg AEO eraan toe.</ProseText>
+
+<ProseHeading level="h2" id="what-changes-for-aeo">Wat verandert als je optimaliseert voor AI</ProseHeading>
+
+<ProseText>Bij deze zeven tactieken wijkt AEO af van traditionele SEO. Sommige bestonden nog niet in traditionele SEO, andere wegen zwaarder voor AI-zoekmachines.</ProseText>
+
+<ProseHeading level="h3" id="answer-first-content">1. Answer-first contentstructuur</ProseHeading>
+
+<ProseText>Bij SEO kon je het antwoord diep in een lang artikel verstoppen om de time-on-page en advertentie-impressies te verhogen. Bij AEO werkt dat tegen je. Een <TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">studie van 3 miljoen ChatGPT-antwoorden</TextLink> toonde aan dat <strong>44,2% van de citaties afkomstig is uit de eerste 30% van de content</strong>.</ProseText>
+
+<ProseText>Begin bij AEO met een <strong>direct antwoord van 40-60 woorden</strong> en zet de context en onderbouwing eronder.</ProseText>
+
+<ProseHeading level="h3" id="qa-headings">2. Vraaggebaseerde koppen</ProseHeading>
+
+<ProseText>Traditionele SEO-koppen zijn gericht op zoekwoorden, zoals "Domain Authority Metrics" of "Link Building Strategy." Schrijf koppen voor AEO als vragen, zoals "Hoe beïnvloedt domeinautoriteit AI-citaties?" of "Welke linkbuilding-strategieën werken voor AI-zoeken?"</ProseText>
+
+<ProseText><TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig (Growth Memo)</TextLink> vond dat <strong>78,4% van de ChatGPT-citaties gekoppeld aan vragen van H2-koppen kwam</strong>. ChatGPT behandelt een H2 doorgaans als een prompt en de alinea eronder als het antwoord. Een conversationele Q&A-opbouw hangt samen met ongeveer een verdubbeling van de kans op een citatie, vergeleken met zoekwoordkoppen.</ProseText>
+
+<ProseHeading level="h3" id="structured-data-critical">3. Gestructureerde data: machineleesbaar, en een sterke correlatie</ProseHeading>
+
+<ProseText>Bij traditionele SEO is gestructureerde data (schema markup) optioneel en levert het rich snippets op. Bij AEO maakt het je content machineleesbaar, waardoor AI-systemen die content makkelijker kunnen lezen en extraheren. Een <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">studie naar AI-zoekzichtbaarheid</TextLink> toonde aan dat <strong>6,2% van de voor ChatGPT zichtbare sites FAQPage-schema had versus slechts 0,8% van de niet-zichtbare sites</strong>, een verschil van bijna 8x. Dit is een correlatie. Geciteerde pagina's zijn vaak goed gestructureerd, maar het schema levert de citatie niet op zichzelf op.</ProseText>
+
+<ProseText>Gestructureerde data bestaat uit drie lagen:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Entiteitniveau-schema</strong> (wie en wat): Organization, Person, Product.</li>
+
+  <li><strong>Contentniveau-schema</strong> (hoe en waarom): Article, FAQPage, HowTo, Review.</li>
+
+  <li><strong>Relatieschema</strong> (verbanden): sameAs, about, isPartOf, mainEntityOfPage.</li>
+
+</ProseList>
+
+<ProseText>Toch gebruikt 31,2% van de websites helemaal geen gestructureerde data. <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">Onderzoek naar Google AI Overviews</TextLink> vond dat schema markup correleerde met een <strong>+73% selectiepercentage</strong> in Google AI Overviews, en dat <strong>96% van de AI Overview-citaties</strong> van bronnen met sterke E-E-A-T-signalen kwam. Beide zijn correlaties binnen Google AI Overviews, en ze tonen niet aan dat schema citaties veroorzaakt. Een <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs-studie</TextLink> uit 2026 onder 1.885 pagina's vond dat schema toevoegen de AI-zoekcitaties niet meetbaar veranderde. Wil je zien hoe gestructureerde data past in <TextLink href="/nl/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>, scan dan je huidige setup.</ProseText>
+
+<ProseHeading level="h3" id="statistics-and-citations">4. Statistieken en bronvermeldingen in je content</ProseHeading>
+
+<ProseText>De <TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">Princeton GEO-studie</TextLink> was het eerste peer-reviewed onderzoek naar AI-zoekoptimalisatie, en de onderzoekers testten specifieke contentstrategieën tegen een benchmark van 10.000 zoekopdrachten. De drie meest effectieve tactieken <strong>voegden allemaal verifieerbare informatie toe</strong>:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="BRONNEN CITEREN" value="+40%" variant="default" />
+
+  <StatCard label="CITATEN TOEVOEGEN" value="+35%" variant="default" />
+
+  <StatCard label="STATISTIEKEN TOEVOEGEN" value="+30%" variant="default" />
+
+</div>
+
+<ProseText>Deze tactieken leverden 30-40% meer zichtbaarheid op dan de basislijn, terwijl keyword stuffing <strong>10% slechter dan de basislijn</strong> presteerde. In deze benchmark hielp zoekwoorddichtheid niet, en verifieerbare, datarijke content wel.</ProseText>
+
+<ProseHeading level="h3" id="entity-richness">5. Entiteitrijkdom boven zoekwoorddichtheid</ProseHeading>
+
+<ProseText>Traditionele SEO richt zich op zoekwoorddichtheid en semantische variaties, en AEO richt zich op <strong>entiteiten</strong> zoals personen, merken, tools en plaatsen. Geciteerde tekst in ChatGPT-antwoorden bestond gemiddeld voor <strong>20,6% uit eigennamen</strong>, tegen 5-8% in gewone Engelstalige tekst.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="EIGENNAMEN IN GECITEERDE TEKST" value="20.6%" variant="default" />
+
+  <StatCard label="GEMIDDELDE ENGELSE TEKST" value="5-8%" variant="default" />
+
+</div>
+
+<ProseText>Schrijf "Stripe, Shopify en HubSpot gebruiken deze aanpak" in plaats van "veel bedrijven gebruiken deze aanpak." Specifieke entiteiten maken een tekst minder dubbelzinnig, en daardoor kan een AI-zoekmachine je beweringen makkelijker verifiëren en citeren.</ProseText>
+
+<ProseHeading level="h3" id="crawler-access">6. AI-crawlertoegang beheren</ProseHeading>
+
+<ProseText>SEO vereist toegang voor Googlebot, terwijl AEO toegang vereist voor meerdere AI-crawlers met elk eigen regels. OpenAI heeft er drie (OAI-SearchBot, GPTBot, ChatGPT-User), en Google gebruikt Googlebot voor AI Overviews. Anthropic heeft ClaudeBot voor training en een apart systeem voor Claude Search, en Perplexity gebruikt PerplexityBot.</ProseText>
+
+<ProseText>Vroeger regelde je in je <InlineCode>robots.txt</InlineCode> één relatie (met Google). Nu regel je er veel meer, en de regels blijven veranderen. Sinds december 2025 negeert OpenAI's ChatGPT-User bot <InlineCode>robots.txt</InlineCode> volledig wanneer een gebruiker zelf een pagina laat ophalen. Naast crawlertoegang laten opkomende agent-protocollen zoals <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> en <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> je gestructureerde functies direct aan AI-agents aanbieden.</ProseText>
+
+<ProseHeading level="h3" id="freshness-premium">7. De versheidspremie</ProseHeading>
+
+<ProseText>Contentversheid is belangrijk bij traditionele SEO, vooral voor nieuwszoekopdrachten. Bij AEO lijkt versheid voor <strong>meer soorten zoekopdrachten</strong> te gelden. Volgens Wellows-data (via Search Engine Land) hangt content die binnen 30 dagen is bijgewerkt samen met ongeveer <strong>3,2x meer AI-citaties</strong> dan verouderde content, een groter versheidseffect dan Google op de meeste soorten zoekopdrachten toepast.</ProseText>
+
+<ProseText>Voor AEO werkt een artikel eenmalig publiceren en laten liggen slecht. Regelmatige updates met actuele statistieken, recente voorbeelden en bijgewerkte datums laten AI-zoekmachines zien dat je content wordt onderhouden.</ProseText>
+
+<ProseHeading level="h2" id="measuring-success">Succes meten: hoe AEO-metrics verschillen</ProseHeading>
+
+<ProseText>Veel organisaties vinden dit moeilijk te meten. Traditionele SEO heeft volwassen tools (Google Search Console, Ahrefs, Semrush) en duidelijke metrics zoals rankings, verkeer, CTR en conversies, terwijl AEO-metrics nieuwer en lastiger te volgen zijn.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Metriek</Eyebrow>
+
+        <Eyebrow as="th">SEO</Eyebrow>
+
+        <Eyebrow as="th">AEO</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Primaire KPI</td>
+
+        <td>Organisch verkeersvolume</td>
+
+        <td>Aantal en frequentie van AI-citaties</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Zichtbaarheid</td>
+
+        <td>Zoekwoordrankings</td>
+
+        <td>Featured snippet-opnames + AI-vermeldingen</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Engagement</td>
+
+        <td>CTR, tijd op pagina, bouncepercentage</td>
+
+        <td>Merkzoekopdrachten, groei van direct verkeer</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Conversie</td>
+
+        <td>Doelrealisaties vanuit organisch</td>
+
+        <td>Indirecte conversies (AI-bezoeker naar direct bezoek naar conversie)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Tools</td>
+
+        <td>Search Console, Ahrefs, Semrush</td>
+
+        <td>Opkomend: OmniSEO, handmatig testen op AI-platformen</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText><strong>Dalend verkeer betekent niet altijd dalende impact.</strong> NerdWallet rapporteerde 35% omzetgroei ondanks een daling van 20% in siteverkeer. AI-antwoorden toonden de content van NerdWallet, en dat bouwde merkbekendheid op die later via directe bezoeken converteerde. Semrush ontdekte dat bezoekers die via AI-bronnen binnenkomen <strong>4,4x beter converteren</strong> dan traditioneel organisch verkeer.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="SITEVERKEER" value="-20%" variant="default" />
+
+  <StatCard label="OMZETGROEI" value="+35%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="the-zero-click-reality">De zero-click realiteit</ProseHeading>
+
+<ProseText>Deze verschuiving brengt een spanning mee. Als AI gebruikers direct het antwoord geeft, hebben ze minder reden om door te klikken naar je site, dus SEO levert klikken op terwijl AEO ze vaak vermindert.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ZERO-CLICK RATE (ZONDER AI OVERVIEW)" value="60%" animateTo={60} animateSuffix="%" variant="default" />
+
+  <StatCard label="ZERO-CLICK RATE (MET AI OVERVIEW)" value="83%" animateTo={83} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>Zoekopdrachten met een AI Overview komen uit op 83% zero-click tegen 60% bij gewone resultaten, en de CTR zakt van 15% naar 8%. Voor informatieve pagina's zoals doe-het-zelfgidsen, recepten en korte uitlegartikelen melden sommige uitgevers een verkeersdaling van 40-70%.</ProseText>
+
+<ProseText>Toch betekent zero-click niet zero waarde. Wanneer een AI-zoekmachine jouw merk als bron citeert, zien gebruikers je merk naast het antwoord. Het lastige is die zichtbaarheid te meten en te verzilveren.</ProseText>
+
+<ProseHeading level="h2" id="practical-strategy">Een praktische strategie: SEO en AEO samen inzetten</ProseHeading>
+
+<ProseText>Je hoeft niet te kiezen tussen SEO en AEO. Met vier stappen bedien je beide kanalen tegelijk:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-wall-bold" iconColor="teal" title="1. SEO-FUNDAMENT">
+
+    <ProseText>Houd je technische SEO op orde met snelle pagina's, mobiele bruikbaarheid, schone crawlpaden en logische interne links. Zowel Google als AI-zoekmachines leunen op die basis.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="2. GESTRUCTUREERDE DATA">
+
+    <ProseText>Voeg FAQPage, Article, HowTo en Organization schema toe zodat parsers je inhoud betrouwbaar lezen. Het verschil van bijna 8x in zichtbaarheid blijft een correlatie, en de Ahrefs-studie uit 2026 liet zien dat schema alleen geen extra citaties opleverde.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="coral" title="3. ANSWER-FIRST CONTENT">
+
+    <ProseText>Open belangrijke pagina's met vraaggebaseerde H2-koppen, zet het korte antwoord er direct onder en bouw daarna de onderbouwing met concrete data uit.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="4. AI-CRAWLERTOEGANG">
+
+    <ProseText>Loop je <InlineCode>robots.txt</InlineCode> na voor alle grote AI-crawlers en geef OAI-SearchBot, ClaudeBot, PerplexityBot en Googlebot toegang tot je content.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Werk content regelmatig bij.</strong> Het 3,2x versheidsverband wijst op minimaal elk kwartaal een herziening.</li>
+
+  <li><strong>Voeg statistieken en bronvermeldingen toe.</strong> De Princeton-studie toonde 30-40% meer zichtbaarheid door verifieerbare data.</li>
+
+  <li><strong>Gebruik specifieke entiteiten.</strong> Noem echte merken, tools en personen in plaats van vage omschrijvingen.</li>
+
+  <li><strong>Monitor beide kanalen.</strong> Volg traditionele rankings naast de frequentie van AI-citaties.</li>
+
+  <li><strong>Render kerncontent server-side.</strong> Fetch-only crawlers en non-rendered retrieval hebben de kerncontent nodig in server-side gerenderde HTML. Render-capable crawlers en browseragents kunnen JavaScript uitvoeren binnen productspecifieke limieten. Lees meer over <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe AI-agents je website zien via de accessibility tree</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Een <TextLink href="https://isagentready.com">gratis AI-agent readiness scan</TextLink> laat zien hoe je site scoort op SEO- en AEO-basisprincipes, waaronder crawlertoegang, gestructureerde data, semantische HTML, server-side rendering en contentstructuur.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="wrap-up">Samenvatting</ProseHeading>
+
+<ProseText>SEO en AEO werken als lagen. SEO blijft de basis voor zichtbaarheid op het web, en AEO bepaalt of AI-zoekmachines je content citeren wanneer ze antwoorden samenstellen voor de meer dan 800 miljoen mensen die ChatGPT wekelijks gebruiken.</ProseText>
+
+<ProseText>Bedrijven die deze transitie goed doorstaan houden hun SEO-basis sterk en passen hun contentstructuur, metadata en crawlertoegang aan voor AI-zoekmachines. Ze accepteren ook dat het verkeersvolume kan dalen terwijl de conversiekwaliteit stijgt. Voor het grotere plaatje kun je onze analyse van <TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">belangrijke inzichten uit Vercel's 2026 AEO-rapport</TextLink> lezen.</ProseText>
+
+<ProseText>De terminologie komt waarschijnlijk vanzelf tot rust. Of we het AEO, GEO of AIO noemen, is minder belangrijk dan de verschuiving zelf, en <strong>zoeken gaat van "wie scoort het hoogst" naar "wie wordt geciteerd als het antwoord."</strong> Organisaties die beide vragen meenemen in hun planning, staan er beter voor bij deze verschuiving.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">Princeton/Georgia Tech/Allen AI: GEO: Generative Engine Optimization</TextLink> (Peer-reviewed studie van KDD 2024 over contentstrategieën voor AI-zoekzichtbaarheid)</li>
+
+  <li><TextLink href="https://cxl.com/blog/answer-engine-optimization-aeo-the-comprehensive-guide/" target="_blank">CXL: Answer Engine Optimization (AEO), The Comprehensive Guide</TextLink> (Zero-click statistieken, zakelijke impactdata en AEO-strategiekader)</li>
+
+  <li><TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land: 3M ChatGPT Responses, 30M Citations</TextLink> (Contentstructuuranalyse van front-loading en Q&A-koppen)</li>
+
+  <li><TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows: 7K Queries, 485K Citations</TextLink> (Correlatiedata over domeinautoriteit en contentversheid)</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland: Structured Data and AI Search</TextLink> (FAQPage-schema zichtbaarheidscorrelatie, 6,2% vs 0,8%)</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/a-little-clarity-on-seo-geo-and-aeo/565522/" target="_blank">Search Engine Journal: A Little Clarity on SEO, GEO, and AEO</TextLink> (Sub-documentverwerking en debat over brancheterminologie)</li>
+
+  <li><TextLink href="https://firstpagesage.com/reports/top-generative-ai-chatbots" target="_blank">First Page Sage: Top Generative AI Chatbots by Market Share</TextLink> (Gebruiksstatistieken van ChatGPT en AI-platformen, februari 2026)</li>
+
+  <li><TextLink href="https://click-vision.com/zero-click-search-statistics" target="_blank">Click Vision: Zero Click Search Statistics 2026</TextLink> (Zero-click rates met en zonder AI Overviews)</li>
+
+  <li><TextLink href="https://www.position.digital/blog/ai-seo-statistics/" target="_blank">Position Digital: 100+ AI SEO Statistics for 2026</TextLink> (Overzicht van data over AI-zoekoptimalisatie)</li>
+
+  <li><TextLink href="https://adage.com/career-development/ad-age-encyclopedia/aa-answer-engine-optimization-aeo-definition/" target="_blank">Ad Age Encyclopedia: Answer Engine Optimization Definition</TextLink> (Standaard AEO-terminologie uit de branche)</li>
+
+</ProseList>

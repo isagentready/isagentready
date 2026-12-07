@@ -1,0 +1,220 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test } from "vite-plus/test";
+import { mountComparisonRadarChart } from "./comparison-radar-chart.ts";
+import { hostChart } from "./chart-host.ts";
+import { mountRadarChart } from "./radar-chart.ts";
+import { mountScoreGauge } from "./score-gauge.ts";
+import { mountSegmentedGauge } from "./segmented-gauge.ts";
+import { renderSparkline } from "./sparkline-chart.ts";
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+/** A chart container with a width, because happy-dom does no layout. */
+const container = (id: string, width = 400): HTMLElement => {
+  const element = document.createElement("div");
+  element.id = id;
+  Object.defineProperty(element, "clientWidth", { value: width });
+  document.body.appendChild(element);
+  return element;
+};
+
+const texts = (element: HTMLElement): ReadonlyArray<string> =>
+  [...element.querySelectorAll("text")].map((text) => text.textContent);
+
+const categories = [
+  { axis: "AI Discovery", value: 85, weight: 30, color: "discovery", band: "green" },
+  { axis: "Structured Data", value: 72, weight: 25, color: "search", band: "green" },
+  { axis: "Semantics", value: 60, weight: 15, color: "semantics", band: "orange" },
+  { axis: "Agent Protocols", value: 45, weight: 15, color: "api", band: "orange" },
+  { axis: "Security", value: 90, weight: 15, color: "security", band: "green" },
+];
+
+test("the score gauge draws the track, the value arc, the value and the grade", () => {
+  const element = container("gauge", 160);
+  const stop = mountScoreGauge(element, {
+    value: 82,
+    max: 100,
+    grade: "A",
+    band: "green",
+    size: "md",
+    color: "auto",
+    label: "Overall",
+    showValue: true,
+    showGrade: true,
+    animate: false,
+    trackColor: null,
+  });
+  expect(element.querySelectorAll("svg")).toHaveLength(1);
+  expect(element.querySelectorAll("path").length).toBeGreaterThanOrEqual(2);
+  expect(texts(element)).toEqual(expect.arrayContaining(["82", "A"]));
+  stop();
+});
+
+test("the segmented gauge draws one path for each segment with a value and a legend", () => {
+  const element = container("segmented", 240);
+  const stop = mountSegmentedGauge(element, {
+    segments: categories.map(({ axis, value, weight, color }) => ({
+      label: axis,
+      value,
+      max: 100,
+      weight,
+      color,
+    })),
+    size: "lg",
+    label: "example.com",
+    showValue: true,
+    showGrade: true,
+    showLegend: true,
+    animate: false,
+    trackColor: null,
+  });
+  expect(element.querySelectorAll("[clip-path] path")).toHaveLength(categories.length);
+  expect(texts(element)).toEqual(expect.arrayContaining(["AI Discovery", "Security"]));
+  expect(element.querySelector("circle")).not.toBeNull();
+  stop();
+});
+
+test("the segmented gauge draws nothing without segments", () => {
+  const element = container("segmented-empty", 240);
+  const stop = mountSegmentedGauge(element, {
+    segments: [],
+    size: "lg",
+    label: null,
+    showValue: true,
+    showGrade: false,
+    showLegend: false,
+    animate: false,
+    trackColor: null,
+  });
+  expect(element.querySelector("svg")).toBeNull();
+  stop();
+});
+
+test("the radar chart draws the polygon, a dot and a label for each axis", () => {
+  const element = container("radar", 320);
+  const stop = mountRadarChart(element, {
+    data: categories,
+    color: "teal",
+    height: 320,
+    compact: false,
+    showLabels: true,
+    showValues: true,
+    showWeights: true,
+    showGrid: true,
+    levels: 5,
+    wl: "weight",
+    wt: null,
+    fillOpacity: 0.2,
+    animate: false,
+  });
+  expect(texts(element)).toEqual(expect.arrayContaining(["AI Discovery", "85%", "30% weight"]));
+  expect(element.querySelectorAll("circle").length).toBeGreaterThanOrEqual(categories.length);
+  stop();
+});
+
+test("the compact radar chart without labels keeps a fixed size", () => {
+  const element = container("radar-compact", 0);
+  const stop = mountRadarChart(element, {
+    data: categories,
+    color: "coral",
+    height: 180,
+    compact: true,
+    showLabels: false,
+    showValues: false,
+    showWeights: false,
+    showGrid: false,
+    levels: 3,
+    wl: null,
+    wt: null,
+    fillOpacity: 0.2,
+    animate: true,
+  });
+  expect(element.querySelector("svg")?.getAttribute("width")).toBe("180");
+  expect(texts(element)).toEqual([]);
+  stop();
+});
+
+test("the radar chart needs three axes", () => {
+  const element = container("radar-small", 320);
+  const stop = mountRadarChart(element, {
+    data: categories.slice(0, 2),
+    color: "teal",
+    height: 320,
+    compact: false,
+    showLabels: true,
+    showValues: true,
+    showWeights: false,
+    showGrid: true,
+    levels: 5,
+    wl: null,
+    wt: null,
+    fillOpacity: 0.2,
+    animate: false,
+  });
+  expect(element.querySelector("svg")).toBeNull();
+  stop();
+});
+
+test("the comparison radar draws both values of each axis and a legend", () => {
+  const element = container("comparison", 400);
+  const stop = mountComparisonRadarChart(element, {
+    data1: categories,
+    data2: categories.map((datum) => ({ ...datum, value: datum.value - 20 })),
+    domain1: "example.com",
+    domain2: "example.org",
+    height: 360,
+    showLabels: true,
+    showValues: true,
+    showWeights: true,
+    showGrid: true,
+    levels: 5,
+    animate: false,
+  });
+  expect(texts(element)).toEqual(
+    expect.arrayContaining(["example.com", "example.org", "85% / 65%", "30% weight"]),
+  );
+  stop();
+});
+
+test("the sparkline draws the area, the line and the end dot", () => {
+  const element = container("spark", 200);
+  const stop = hostChart(
+    element,
+    {
+      data: [10, 20, 15, 30],
+      color: "teal",
+      height: 40,
+      showArea: true,
+      showEndDot: true,
+      strokeWidth: 2,
+      curve: "monotone",
+      animate: false,
+    },
+    renderSparkline,
+  );
+  expect(element.querySelectorAll("path")).toHaveLength(2);
+  expect(element.querySelector("circle")?.getAttribute("r")).toBe("3");
+  stop();
+});
+
+test("the sparkline needs two points and a width", () => {
+  const element = container("spark-empty", 0);
+  const stop = hostChart(
+    element,
+    {
+      data: [10, 20],
+      color: "teal",
+      height: 40,
+      showArea: false,
+      showEndDot: false,
+      strokeWidth: 2,
+      curve: "linear",
+      animate: true,
+    },
+    renderSparkline,
+  );
+  expect(element.querySelector("svg")).toBeNull();
+  stop();
+});

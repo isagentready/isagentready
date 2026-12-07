@@ -1,0 +1,79 @@
+{
+  "id": "ia.agent-checkout",
+  "legacy_id": "4.27",
+  "ar_practice_ids": [
+    "AR-ACT-08"
+  ],
+  "ar_mapping": "full",
+  "name": "Agent checkout",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-08",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Agents finish a purchase only when the checkout accepts an agent payment path. In the agentready.org study, agents completed Link checkouts correctly in most cases. The check looks for Stripe Link, Shared Payment Tokens or an ACP checkout_sessions endpoint, and never sends a POST.",
+  "expected": "A Stripe Link or Shared Payment Token marker at checkout, or checkout_sessions in /.well-known/acp.json",
+  "references": [
+    {
+      "title": "agentready.org AR-ACT-08",
+      "url": "https://www.agentready.org/#act",
+      "kind": "study"
+    },
+    {
+      "title": "Agentic Commerce Protocol",
+      "url": "https://www.agenticcommerce.dev",
+      "kind": "spec"
+    },
+    {
+      "title": "Stripe agentic commerce",
+      "url": "https://docs.stripe.com/agentic-commerce",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give agents a payment path at checkout.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Accept Stripe Link or Shared Payment Tokens on the checkout page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Declare the checkout_sessions endpoint in /.well-known/acp.json.",
+        "code_example": "{\"flows\": [\"checkout\"], \"capabilities\": {\"checkout\": {\"endpoint\": \"https://example.com/acp/checkout_sessions\"}}}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.agent-checkout"
+    }
+  },
+  "verify": {
+    "command": "curl -s https://{domain}/.well-known/acp.json | grep -q checkout_sessions",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Agent-checkout",
+      "why": "Agents ronden een aankoop alleen af als de checkout een betaalpad voor agents accepteert. In het onderzoek van agentready.org rondden agents Link-checkouts meestal juist af. De check zoekt Stripe Link, Shared Payment Tokens of een ACP-checkout_sessions-endpoint en stuurt nooit een POST.",
+      "fix_summary": "Geef agents een betaalpad bij de checkout.",
+      "steps": [
+        "Accepteer Stripe Link of Shared Payment Tokens op de checkoutpagina.",
+        "Declareer het checkout_sessions-endpoint in /.well-known/acp.json."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

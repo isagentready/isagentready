@@ -1,0 +1,364 @@
+/**
+ * Ports of `initiation_test.exs`, `scan_rate_limit_concurrency_test.exs`
+ * and the active scan cases of `job_lifecycle_test.exs`.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import { Scanning } from "@isagentready/db/Scanning";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
+import { initiateScans, type InitiationSettings } from "../src/scans/initiation.ts";
+import { defaultScanLimits, type ScanActor } from "../src/scans/quota.ts";
+import {
+  makeRecorder,
+  type Recorder,
+  type TestServices,
+  testServices,
+  unitsTaken,
+} from "./support/harness.ts";
+
+const settings = (limit = 100): InitiationSettings => ({
+  limits: { ...defaultScanLimits, scansPerIpPerHour: limit, scansPerSessionPerHour: limit },
+  startGraceMs: 60_000,
+});
+
+const actor: ScanActor = { kind: "ip", ip: "198.51.100.7" };
+const ipBucket = "scan:198.51.100.7";
+
+const scanCount = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql`SELECT count(*) AS n FROM scans`;
+  return Number(rows[0]?.["n"]);
+});
+
+const withRecorder = <A, E>(
+  body: (recorder: Recorder) => Effect.Effect<A, E, TestServices>,
+  options: { readonly failStart?: boolean } = {},
+) =>
+  Effect.gen(function* () {
+    const recorder = yield* makeRecorder;
+    return yield* body(recorder).pipe(Effect.provide(testServices(recorder, options)));
+  });
+
+/** A completed scan of a website, through the data layer. */
+const completedScanOf = (domain: string) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const website = yield* scanning.findOrCreateWebsite({ url: `https://${domain}/`, domain });
+    const [scan] = yield* scanning.createScans([{ kind: "new", websiteId: website.id }], {
+      methodologyVersion: "2026-10-30",
+    });
+    const id = scan?.id ?? "";
+    yield* scanning.markRunning(id);
+    yield* scanning.completeScan({
+      scanId: id,
+      overallScore: 50,
+      letterGrade: "C",
+      stableCoreScore: null,
+      categories: [],
+      ranking: {
+        overallScore: 50,
+        letterGrade: "C",
+        profileResults: null,
+        v1ProfileResults: null,
+        projectionVersion: 2,
+      },
+      documentSha256: new Uint8Array(32),
+    });
+    return id;
+  });
+
+describe("initiateScans", () => {
+  it.effect("invalid input consumes no capacity", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(initiateScans(["ftp://example.com"], actor, settings()));
+        expect(error).toMatchObject({
+          _tag: "@isagentready/api/ScanValidationFailed",
+          message: "URL must use http:// or https://",
+        });
+        expect(unitsTaken(recorder, ipBucket)).toBe(0);
+        expect(yield* scanCount).toBe(0);
+      }),
+    ),
+  );
+
+  it.effect("a genuinely new scan consumes one unit and starts its workflow", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const result = yield* initiateScans(["https://new.example.com/x?y"], actor, settings());
+        expect(result.unitsConsumed).toBe(1);
+        const [first] = result.scans;
+        expect(first?.state).toBe("created");
+        expect(first?.website.url).toBe("https://new.example.com/");
+        expect(first?.scan.status).toBe("pending");
+        expect(yield* Ref.get(recorder.started)).toEqual([first?.scan.id]);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("an active scan with a live workflow is reused without consuming capacity", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["active.example.com"], actor, settings());
+        const second = yield* initiateScans(["https://www.active.example.com"], actor, settings());
+        expect(second.unitsConsumed).toBe(0);
+        expect(second.scans[0]?.state).toBe("active");
+        expect(second.scans[0]?.scan.id).toBe(first.scans[0]?.scan.id);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("a recent completed scan is reused without consuming capacity", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const existing = yield* completedScanOf("cached.example.com");
+        const result = yield* initiateScans(["https://cached.example.com"], actor, settings());
+        expect(result).toMatchObject({ unitsConsumed: 0, scans: [{ state: "cooldown" }] });
+        expect(result.scans[0]?.scan.id).toBe(existing);
+        expect(unitsTaken(recorder, ipBucket)).toBe(0);
+      }),
+    ),
+  );
+
+  it.effect("duplicate normalized domains require and consume one unit", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const result = yield* initiateScans(
+          ["dup.example.com", "https://www.DUP.example.com/path", "http://dup.example.com"],
+          actor,
+          settings(),
+        );
+        expect(result.unitsConsumed).toBe(1);
+        expect(Arr.dedupe(Arr.map(result.scans, (scan) => scan.scan.id))).toHaveLength(1);
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("a comparison consumes units only for new scans", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        yield* completedScanOf("cmp-a.example.com");
+        const result = yield* initiateScans(
+          ["cmp-a.example.com", "cmp-b.example.com"],
+          actor,
+          settings(),
+        );
+        expect(Arr.map(result.scans, (scan) => scan.state)).toEqual(["cooldown", "created"]);
+        expect(result.unitsConsumed).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("insufficient comparison capacity consumes nothing and creates nothing", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(
+          initiateScans(["cap-a.example.com", "cap-b.example.com"], actor, settings(1)),
+        );
+        expect(error).toMatchObject({
+          _tag: "@isagentready/api/ScanRateLimited",
+          unitsRequired: 2,
+        });
+        expect(yield* scanCount).toBe(0);
+        expect(unitsTaken(recorder, ipBucket)).toBe(0);
+      }),
+    ),
+  );
+
+  it.effect("a workflow that does not start leaves the scan for the cron repair", () =>
+    withRecorder(
+      (recorder) =>
+        Effect.gen(function* () {
+          const result = yield* initiateScans(["nostart.example.com"], actor, settings());
+          expect(result.scans[0]?.state).toBe("created");
+          expect(result.unitsConsumed).toBe(1);
+          expect(yield* Ref.get(recorder.started)).toEqual([]);
+        }),
+      { failStart: true },
+    ),
+  );
+});
+
+describe("active scan integrity", () => {
+  it.effect("an active scan without a live workflow is replaced after the start grace", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["orphan.example.com"], actor, settings());
+        const orphanId = first.scans[0]?.scan.id ?? "";
+        yield* Ref.set(recorder.live, new Set());
+        yield* TestClock.adjust("2 minutes");
+        const second = yield* initiateScans(["orphan.example.com"], actor, settings());
+        expect(second.scans[0]?.state).toBe("created");
+        expect(second.scans[0]?.scan.id).not.toBe(orphanId);
+        const scanning = yield* Scanning;
+        const orphan = yield* scanning.getScan(orphanId);
+        expect(Option.map(orphan, (scan) => [scan.status, scan.error_message])).toEqual(
+          Option.some(["failed", "Scan had no executable background job and was replaced."]),
+        );
+        // `broadcast_replacement/2`: the replaced scan fails one time for its subscribers.
+        const updates = yield* Ref.get(recorder.updates);
+        expect(Arr.filter(updates, (entry) => entry.scanId === orphanId)).toEqual([
+          {
+            scanId: orphanId,
+            update: {
+              _tag: "Failed",
+              error: "Scan had no executable background job and was replaced.",
+            },
+          },
+        ]);
+        expect(unitsTaken(recorder, ipBucket)).toBe(2);
+      }),
+    ),
+  );
+
+  it.effect("a young pending scan counts as live before its workflow starts", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["young.example.com"], actor, settings());
+        yield* Ref.set(recorder.live, new Set());
+        const second = yield* initiateScans(["young.example.com"], actor, settings());
+        expect(second.scans[0]?.state).toBe("active");
+        expect(second.scans[0]?.scan.id).toBe(first.scans[0]?.scan.id);
+      }),
+    ),
+  );
+
+  it.effect("a young running scan counts as live while its workflow status lags", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["lagging.example.com"], actor, settings());
+        const scanId = first.scans[0]?.scan.id ?? "";
+        const scanning = yield* Scanning;
+        yield* scanning.markRunning(scanId);
+        // The workflow runs, but its status lookup does not show it yet.
+        yield* Ref.set(recorder.live, new Set());
+        const second = yield* initiateScans(["lagging.example.com"], actor, settings());
+        expect(second.scans[0]?.state).toBe("active");
+        expect(second.scans[0]?.scan.id).toBe(scanId);
+        expect(Option.map(yield* scanning.getScan(scanId), (scan) => scan.status)).toEqual(
+          Option.some("running"),
+        );
+      }),
+    ),
+  );
+
+  it.effect("capacity denial leaves a jobless active scan unchanged", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["deny.example.com"], actor, settings(1));
+        const orphanId = first.scans[0]?.scan.id ?? "";
+        yield* Ref.set(recorder.live, new Set());
+        yield* TestClock.adjust("2 minutes");
+        const error = yield* Effect.flip(initiateScans(["deny.example.com"], actor, settings(1)));
+        expect(error._tag).toBe("@isagentready/api/ScanRateLimited");
+        const scanning = yield* Scanning;
+        const orphan = yield* scanning.getScan(orphanId);
+        expect(Option.map(orphan, (scan) => scan.status)).toEqual(Option.some("pending"));
+      }),
+    ),
+  );
+});
+
+describe("scan quota concurrency", () => {
+  it.effect("concurrent requests for one domain create and charge exactly one scan", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const results = yield* Effect.all(
+          Arr.makeBy(8, () => initiateScans(["https://concurrent.example.com"], actor, settings())),
+          { concurrency: "unbounded" },
+        );
+        expect(Arr.dedupe(Arr.map(results, (result) => result.scans[0]?.scan.id))).toHaveLength(1);
+        expect(Arr.reduce(results, 0, (sum, result) => sum + result.unitsConsumed)).toBe(1);
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("concurrent distinct domains cannot exceed shared capacity", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const results = yield* Effect.all(
+          Arr.map(["capacity-a.example.com", "capacity-b.example.com"], (domain) =>
+            Effect.result(initiateScans([domain], actor, settings(1))),
+          ),
+          { concurrency: "unbounded" },
+        );
+        const created = Arr.filter(results, (result) => result._tag === "Success");
+        const limited = Arr.filter(
+          results,
+          (result) =>
+            result._tag === "Failure" &&
+            result.failure._tag === "@isagentready/api/ScanRateLimited",
+        );
+        expect([created.length, limited.length]).toEqual([1, 1]);
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("separate requests cannot exceed one shared unit", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const results = yield* Effect.all(
+          Arr.makeBy(6, (index) =>
+            Effect.result(initiateScans([`unit-${index}.example.com`], actor, settings(1))),
+          ),
+          { concurrency: "unbounded" },
+        );
+        expect(Arr.filter(results, (result) => result._tag === "Success")).toHaveLength(1);
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("different actors racing for one website plan again as reuse", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const other: ScanActor = { kind: "ip", ip: "203.0.113.9" };
+        const [a, b] = yield* Effect.all(
+          [
+            initiateScans(["race.example.com"], actor, settings()),
+            initiateScans(["race.example.com"], other, settings()),
+          ],
+          { concurrency: "unbounded" },
+        );
+        expect(a.scans[0]?.scan.id).toBe(b.scans[0]?.scan.id);
+        expect(a.unitsConsumed + b.unitsConsumed).toBe(1);
+        expect(unitsTaken(recorder, ipBucket) + unitsTaken(recorder, "scan:203.0.113.9")).toBe(1);
+      }),
+    ),
+  );
+});
+
+describe("scan quota windows", () => {
+  it.effect("a new hour window gives the units back", () =>
+    withRecorder(() =>
+      Effect.gen(function* () {
+        yield* initiateScans(["hour-a.example.com"], actor, settings(1));
+        const denied = yield* Effect.flip(
+          initiateScans(["hour-b.example.com"], actor, settings(1)),
+        );
+        expect(denied._tag).toBe("@isagentready/api/ScanRateLimited");
+        if (denied._tag === "@isagentready/api/ScanRateLimited") {
+          expect(denied.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+          expect(denied.retryAfterSeconds).toBeLessThanOrEqual(3600);
+        }
+        yield* TestClock.adjust("1 hour");
+        const later = yield* initiateScans(["hour-b.example.com"], actor, settings(1));
+        expect(later.scans[0]?.state).toBe("created");
+      }),
+    ),
+  );
+});

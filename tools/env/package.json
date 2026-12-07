@@ -1,0 +1,12 @@
+{
+  "name": "@isagentready/env-tool",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@isagentready/db": "workspace:*",
+    "@isagentready/monitoring": "workspace:*",
+    "@isagentready/rendering": "workspace:*",
+    "effect": "catalog:"
+  }
+}

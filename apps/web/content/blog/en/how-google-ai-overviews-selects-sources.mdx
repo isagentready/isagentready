@@ -1,0 +1,352 @@
+---
+slug: "how-google-ai-overviews-selects-sources"
+title: "How Google AI Overviews Selects Sources to Cite"
+description: "Google says AI Overviews have 'no special requirements'. We analyzed 500M+ keywords to see what gets cited, from query fan-out to E-E-A-T signals."
+tags: ["ai-agents","seo","google"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-06"
+readingTime: 11
+order: 19
+---
+
+<ProseText>Google AI Overviews now appear on roughly 30% of U.S. desktop searches, and mobile frequency is up 475% year-over-year. Because these summaries appear above the traditional organic links and cite specific websites, they change what a top ranking is worth.</ProseText>
+
+<ProseText>Google's official documentation states that "there are no additional requirements" to appear in AI Overviews, but third-party data adds detail. I compared the official sources with large-scale studies covering 500+ million keywords and 16 months of longitudinal data to see what correlates with being cited. This post is part of our series on how AI platforms select sources, next to our breakdowns of <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">how ChatGPT selects sources</TextLink> and <TextLink href="/en/blog/how-claude-selects-sources-to-cite">how Claude selects sources</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To check how well your pages support AI Overviews, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink> covering structured data, E-E-A-T signals, semantic HTML, and technical foundations.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="query-fan-out">The query fan-out technique</ProseHeading>
+
+<ProseText>The defining mechanism behind Google AI Overviews is <strong>query fan-out</strong>. Google's Gemini-backed pipeline splits a user's question into subtopics and runs multiple searches in parallel.</ProseText>
+
+<ProseText>As the <TextLink href="https://blog.google/products/search/ai-mode-search/" target="_blank">official Google blog</TextLink> explains:</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"AI Mode uses a query fan-out technique, breaking down your question into subtopics and issuing a multitude of queries simultaneously."</ProseText>
+
+</Callout>
+
+<ProseText>With its <TextLink href="https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/" target="_blank">Gemini 3 upgrade</TextLink>, Google says the model "more intelligently understands user intent" and "can find new content that it may have previously missed."</ProseText>
+
+<ProseText>A <TextLink href="https://searchengineland.com/ai-overview-fan-out-rankings-boost-citation-odds-study-466426" target="_blank">study analyzing 173,902 URLs and 33,000 fan-out queries</TextLink> measured how much that breadth matters:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="MAIN + FAN-OUT" value="51%" animateTo={51} animateSuffix="%" variant="default" />
+
+  <StatCard label="FAN-OUT BOOST" value="+49%" animateTo={49} animateSuffix="%" variant="default" />
+
+  <StatCard label="CORRELATION" value="0.77" variant="default" />
+
+</div>
+
+<ProseList type="ul">
+
+  <li>Pages ranking for both the main query <em>and</em> at least one fan-out query made up <strong>51% of AI Overview citations</strong>.</li>
+
+  <li>Ranking for fan-out queries made a page <strong>49% more likely to earn a citation</strong> than ranking for the head term alone.</li>
+
+  <li>Fan-out breadth showed a Spearman correlation of <strong>0.77</strong> with citation likelihood.</li>
+
+</ProseList>
+
+<ProseText>In practice, <strong>pages that cover related subtopics are cited more often</strong>. A page that answers the main question and the related angles is more likely to be cited than a page focused on a single keyword, which is the reverse of the single-keyword content that traditional SEO favored.</ProseText>
+
+<ProseHeading level="h2" id="organic-ranking-connection">The organic ranking connection</ProseHeading>
+
+<ProseText>Several large-scale studies find a clear link between organic rankings and AI Overview citations, though the strength of that link varies by study and by industry.</ProseText>
+
+<ProseHeading level="h3" id="studies-overview">What the studies found</ProseHeading>
+
+<ProseText>Looking across 500+ million keywords, <TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity</TextLink> found that <strong>97% of AI Overviews cite at least one source from the top 20 organic results</strong>, with the \#1 result showing up more than half the time.</ProseText>
+
+<ProseText>In a separate dataset, <TextLink href="https://originality.ai/blog/google-ranking-ai-citations-study" target="_blank">Originality.ai</TextLink> saw <strong>52% of AI Overview citations come from top-10 Google results</strong>, with the top-ranked document holding a 58% chance of being cited. By the top 30, nearly 90% of all citations are accounted for.</ProseText>
+
+<ProseText>Over a longer window, <TextLink href="https://www.brightedge.com/resources/weekly-ai-search-insights/rank-overlap-after-16-months-of-aio" target="_blank">BrightEdge's 16-month longitudinal study</TextLink> across 9 industries tracked citations from organically ranking pages rising from 32.3% to 54.5% (a 69% relative jump). Only <strong>16.7% of citations came from top-10 results</strong>, so positions 21-100 drove most of that overlap growth.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="FROM TOP 20" value="97%" animateTo={97} animateSuffix="%" variant="default" />
+
+  <StatCard label="NOT IN TOP 10" value="68%" animateTo={68} animateSuffix="%" variant="default" />
+
+  <StatCard label="YMYL OVERLAP" value="75%" animateTo={75} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText><strong>68% of cited pages didn't rank in the top 10</strong> for the main query or any fan-out query. In other words, a page outside the top 10 can still earn a citation.</ProseText>
+
+<ProseHeading level="h3" id="industry-variation">Industry variation in overlap</ProseHeading>
+
+<ProseText>BrightEdge's numbers split sharply by sector:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Healthcare, Education, B2B Tech, Insurance.</strong> Trust-sensitive YMYL topics showed 68-75% overlap between AI Overview citations and organic rankings.</li>
+
+  <li><strong>E-commerce.</strong> Overlap stayed at 22.9% and barely moved over 16 months.</li>
+
+  <li><strong>Restaurants and Travel.</strong> Both stayed under 24% overlap.</li>
+
+</ProseList>
+
+<Callout type="important">
+
+  <ProseText>In e-commerce, restaurants, and travel, organic rankings overlap little with AI Overview citations. Because ranking high is a weaker predictor there, structured data, entity richness, and thorough topic coverage deserve extra attention.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="official-vs-reality">What Google says versus what the data shows</ProseHeading>
+
+<ProseText>Google's <TextLink href="https://developers.google.com/search/docs/appearance/ai-features" target="_blank">official documentation</TextLink> keeps the eligibility rules brief:</ProseText>
+
+<ProseList type="ul">
+
+  <li>"There are no additional requirements to appear in AI Overviews or AI Mode."</li>
+
+  <li>"You don't need to create new machine readable files, AI text files, or markup."</li>
+
+  <li>"There's also no special schema.org structured data that you need to add."</li>
+
+  <li>To qualify, a page must be <strong>indexed and eligible to be shown in Google Search with a snippet</strong>.</li>
+
+</ProseList>
+
+<ProseText>Google requires <em>nothing special</em> on paper, yet independent datasets still show <em>clear patterns</em> among the pages that get cited most often.</ProseText>
+
+<ProseHeading level="h3" id="structured-data-impact">Structured data: +73% selection rate</ProseHeading>
+
+<ProseText>Even without an official requirement, <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows' analysis</TextLink> found that <strong>schema markup correlates with a +73% selection rate</strong> in AI Overviews. A <TextLink href="https://searchengineland.com/schema-ai-overviews-structured-data-visibility-462353" target="_blank">Search Engine Land analysis</TextLink> noted that "only the page with well-implemented schema appeared in an AI Overview and achieved the best organic ranking, suggesting that schema quality, not just its presence, may play a role."</ProseText>
+
+<Callout type="note">
+
+  <ProseText>A <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">2026 Ahrefs study</TextLink> of 1,885 pages found that adding schema did not measurably change AI-search citations, so read these figures as correlations (cited pages tend to be well-structured), not as schema causing citations on its own.</ProseText>
+
+</Callout>
+
+<ProseText>Google does not treat structured data as <em>required</em>. Even so, structured data is associated with stronger organic rankings (the main route to AI Overview citations), helps Google understand entities, and makes pages easier for machines to parse, and those factors tend to go with a higher chance of citation. A similar correlation appears on ChatGPT, where <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT research</TextLink> shows sites with FAQPage schema appear more often (roughly 6.2% vs 0.8%, about <strong>8× more likely to be cited</strong>), though that is a ChatGPT correlation, not a causal Google effect. Our <TextLink href="/en/blog/what-is-ai-agent-readiness">guide to AI agent readiness</TextLink> explains why structured data matters for all AI platforms.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="SELECTION RATE WITH STRUCTURED DATA" value="+73%" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="eeat-signals">E-E-A-T: 96% of citations come from strong signals</ProseHeading>
+
+<ProseText>In <TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows' research</TextLink>, <strong>96% of AI Overview citations correlate with sources that show strong E-E-A-T signals</strong> (Experience, Expertise, Authoritativeness, Trustworthiness). Since E-E-A-T is Google's own quality rubric, treat this as a correlation inside the cited set, not proof that one isolated signal triggers citations.</ProseText>
+
+<ProseList type="ul">
+
+  <li>Pages with named expert authors correlate with roughly <strong>3.2x more citations in Google AI Overviews</strong> than generic staff-written pieces (a correlational Google AI Overviews finding from <TextLink href="https://relixir.ai/blog/how-to-earn-citations-google-ai-overviews-schema-geo-strategies" target="_blank">Relixir</TextLink>).</li>
+
+  <li>Author schema linking articles to real experts in Google's Knowledge Graph can reinforce those authorship signals.</li>
+
+  <li>On YMYL topics like healthcare and finance, E-E-A-T verification matters more, and these industries show the highest overlap with organic rankings.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="entity-richness">Entity richness: 4.8x higher selection</ProseHeading>
+
+<ProseText>One Google AI Overviews analysis reports that pages containing <strong>15+ recognized entities correlate with roughly 4.8x higher selection</strong> (a correlational result, not a proven cause). Because Google's Knowledge Graph maps people, products, organizations, and concepts, content with dense, well-connected entities is easier for Google's AI to verify.</ProseText>
+
+<ProseText>Google's Livegraph system assigns confidence scores to every extracted triple (subject-predicate-object). Even well-written pages can get filtered out early if the system cannot link their claims back to verified Knowledge Graph entities.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ENTITY RICHNESS SELECTION BOOST" value="4.8x" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="content-format">Content format: answer units of 134-167 words</ProseHeading>
+
+<ProseText>Several structural patterns line up closely with how AI Overviews assemble summaries:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Self-contained answer units of 134-167 words</strong> perform best.</li>
+
+  <li>Pages organized with <strong>lists, tables, or FAQs</strong> match the layout of AI summaries.</li>
+
+  <li><strong>44.2% of citations correlate with the first 30% of text</strong> (<TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig, Growth Memo</TextLink>), so put the main point near the top.</li>
+
+  <li><strong>Multi-modal content</strong> combining text, images, and video shows a <strong>+156% selection rate</strong>.</li>
+
+  <li>Content scoring 8.5 out of 10 or higher on <strong>semantic completeness</strong> is 4.2x more likely to be cited.</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="WORDS PER ANSWER UNIT" value="134-167" variant="default" />
+
+  <StatCard label="FROM FIRST 30% OF PAGE" value="44.2%" animateTo={44} animateSuffix="%" variant="default" />
+
+  <StatCard label="MULTI-MODAL BOOST" value="+156%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="google-extended">The Google-Extended confusion</ProseHeading>
+
+<ProseText>Blocking <TextLink href="https://datadome.co/bots/google-extended/" target="_blank">Google-Extended</TextLink> in <InlineCode>robots.txt</InlineCode> does <strong>not</strong> stop your site from appearing in AI Overviews.</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Google-Extended</strong> is a robots.txt user-agent token used strictly for AI model training data.</li>
+
+  <li><strong>AI Overviews use standard Googlebot</strong> to crawl pages, not Google-Extended.</li>
+
+  <li>Blocking Google-Extended has <strong>no impact</strong> on search rankings, indexation, or AI Overview visibility.</li>
+
+  <li>Only blocking <strong>Googlebot itself</strong> removes your pages from Google Search and AI Overviews.</li>
+
+</ProseList>
+
+<ProseText><TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">Playwire's analysis</TextLink> confirms you can block training crawlers without losing AI search visibility. That policy could change, because as of early 2026, Google is <TextLink href="https://searchengineland.com/google-may-give-sites-a-way-to-opt-out-of-ai-search-generative-features-468063" target="_blank">exploring ways to let sites opt out</TextLink> of AI Overviews without leaving standard search.</ProseText>
+
+<ProseHeading level="h2" id="most-cited-domains">Most cited domains in AI Overviews</ProseHeading>
+
+<ProseText>Across 36 million AI Overviews and 46 million citations, the <TextLink href="https://surferseo.com/blog/ai-citation-report/" target="_blank">SurferSEO AI Citation Report</TextLink> found video out in front:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>YouTube</strong> (\~23.3%), the top cited domain across every vertical.</li>
+
+  <li><strong>Wikipedia</strong> (\~18.4%).</li>
+
+  <li><strong>Google.com</strong> (\~16.4%).</li>
+
+  <li><strong>Reddit, LinkedIn, Facebook</strong> round out the top tier.</li>
+
+</ProseList>
+
+<ProseText>Specialized domains such as NIH, Shopify, and ScienceDirect show up frequently within their niches, and AI Overviews spread citations <em>more evenly</em> across niche sites than ChatGPT does.</ProseText>
+
+<ProseText>A separate <TextLink href="https://www.semrush.com/blog/most-cited-domains-ai/" target="_blank">Semrush study</TextLink> of 150,000+ citations found the top 20 domains account for 66% of all citations. That is still concentrated, though it leaves room for specialized content.</ProseText>
+
+<ProseText>Query intent skews heavily informational as well. Tracking 10+ million keywords from January through November 2025, the <TextLink href="https://www.semrush.com/blog/semrush-ai-overviews-study/" target="_blank">Semrush AI Overviews study</TextLink> saw <strong>84% of AI Overviews appear for informational queries</strong>, 12.5% for transactional keywords (and climbing), and just 0.01% for local queries.</ProseText>
+
+<ProseHeading level="h2" id="ai-overviews-trigger-rate">When do AI Overviews appear?</ProseHeading>
+
+<ProseText>AI Overviews do not appear for every search, and the trigger rates show where optimization is most likely to matter:</ProseText>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity</TextLink>: <strong>30% of U.S. desktop keywords</strong> triggered AI Overviews (September 2025).</li>
+
+  <li>Mobile AI Overview frequency climbed <strong>475% year-over-year</strong>.</li>
+
+  <li>Trigger rates peaked at \~25% in July 2025, then settled back to 15.69% by November, suggesting Google is showing them more selectively.</li>
+
+  <li>Average AI Overview length dropped 70%, shrinking from \~5,300 to \~1,600 characters.</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="DESKTOP TRIGGER RATE" value="30%" animateTo={30} animateSuffix="%" variant="default" />
+
+  <StatCard label="YOY MOBILE GROWTH" value="475%" animateTo={475} animateSuffix="%" variant="default" />
+
+  <StatCard label="LENGTH REDUCTION" value="-70%" variant="default" />
+
+</div>
+
+<ProseText>Google also claims stronger engagement on the clicks it sends. On the <TextLink href="https://blog.google/products/search/ai-search-driving-more-queries-higher-quality-clicks/" target="_blank">official Google blog</TextLink>, it writes that "when people click from search results pages with AI Overviews, these clicks are higher quality (meaning, users are more likely to spend more time on the site)."</ProseText>
+
+<ProseHeading level="h2" id="what-you-can-do">What you can do today</ProseHeading>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-code-bold" iconColor="teal" title="1. Add quality schema">
+
+    <ProseText>Publish clean JSON-LD for Organization, Article, FAQPage, and Author entities. Accurate markup matters more than volume, and schema with errors may hurt.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-file-text-bold" iconColor="gold" title="2. Cover subtopics">
+
+    <ProseText>Answer related follow-up questions on the same page, since query fan-out favors pages that cover subtopics alongside the main query.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-user-circle-bold" iconColor="coral" title="3. Build E-E-A-T">
+
+    <ProseText>Include author bios, expert quotes, and verified entity links, as expert authorship correlates with 3.2x more citations.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-list-bullets-bold" iconColor="teal" title="4. Format for extraction">
+
+    <ProseText>Structure answers with lists, tables, FAQs, and self-contained blocks of 134-167 words that fit how AI Overviews summarize pages.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Front-load key information.</strong> Roughly 44% of citations come from the first third of a page.</li>
+
+  <li><strong>Use specific entities.</strong> Pages with 15+ recognized entities show 4.8x higher selection rates.</li>
+
+  <li><strong>Add images and video.</strong> Multi-modal pages show a +156% selection rate.</li>
+
+  <li><strong>Keep Googlebot allowed.</strong> Google-Extended is separate and safe to block if you want to opt out of training.</li>
+
+  <li><strong>Server-side render your content.</strong> Put core facts in the initial HTML source, as detailed in our guide on <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">how AI agents see your website</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>To check how your site scores across these factors, <TextLink href="https://isagentready.com">run your free AI agent readiness scan</TextLink>. It inspects structured data, semantic HTML, security headers, crawler access, and emerging agent protocols.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">What this means for your site</ProseHeading>
+
+<ProseText>Google's official advice is to "just do good SEO." The data suggests that this is necessary but not sufficient. Structured data, E-E-A-T signals, entity richness, comprehensive content, and clear formatting all correlate with higher citation rates, especially outside YMYL topics, where organic rankings overlap least with AI Overviews.</ProseText>
+
+<ProseText>The most useful finding is that <strong>68% of cited pages don't rank in the top 10</strong>, so a page stuck on Google's second page can still be cited in an AI Overview. For the wider contrast with traditional rankings, see our <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO vs AEO comparison</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.google.com/search/docs/appearance/ai-features" target="_blank">Google: AI Features and Your Website</TextLink> (Official documentation on AI Overviews requirements)</li>
+
+  <li><TextLink href="https://blog.google/products/search/ai-mode-search/" target="_blank">Google Blog: Expanding AI Overviews and AI Mode</TextLink> (Official description of the fan-out technique)</li>
+
+  <li><TextLink href="https://blog.google/products-and-platforms/products/search/gemini-3-search-ai-mode/" target="_blank">Google Blog: Gemini 3 in Search</TextLink> (Latest model upgrades for AI Overviews)</li>
+
+  <li><TextLink href="https://blog.google/products/search/ai-search-driving-more-queries-higher-quality-clicks/" target="_blank">Google Blog: AI in Search Driving Higher Quality Clicks</TextLink> (Click quality from AI Overviews)</li>
+
+  <li><TextLink href="https://searchengineland.com/ai-overview-fan-out-rankings-boost-citation-odds-study-466426" target="_blank">Search Engine Land: Fan-Out Rankings Study</TextLink> (173,902 URLs analysis)</li>
+
+  <li><TextLink href="https://www.seoclarity.net/research/ai-overviews-impact" target="_blank">seoClarity: AI Overviews Impact Study</TextLink> (500+ million keywords analysis)</li>
+
+  <li><TextLink href="https://originality.ai/blog/google-ranking-ai-citations-study" target="_blank">Originality.ai: Google Ranking and AI Citations</TextLink> (Organic ranking correlation)</li>
+
+  <li><TextLink href="https://www.brightedge.com/resources/weekly-ai-search-insights/rank-overlap-after-16-months-of-aio" target="_blank">BrightEdge: 16 Months of AI Overviews</TextLink> (Longitudinal overlap study by industry)</li>
+
+  <li><TextLink href="https://wellows.com/blog/google-ai-overviews-ranking-factors/" target="_blank">Wellows: Google AI Overviews Ranking Factors</TextLink> (Schema, E-E-A-T, and entity correlation)</li>
+
+  <li><TextLink href="https://relixir.ai/blog/how-to-earn-citations-google-ai-overviews-schema-geo-strategies" target="_blank">Relixir: How to Earn Citations in AI Overviews</TextLink> (Expert authorship impact)</li>
+
+  <li><TextLink href="https://surferseo.com/blog/ai-citation-report/" target="_blank">SurferSEO: AI Citation Report</TextLink> (36 million AI Overviews analyzed)</li>
+
+  <li><TextLink href="https://www.semrush.com/blog/most-cited-domains-ai/" target="_blank">Semrush: Most Cited Domains by AI</TextLink> (150,000+ citations analysis)</li>
+
+  <li><TextLink href="https://www.semrush.com/blog/semrush-ai-overviews-study/" target="_blank">Semrush: AI Overviews Study</TextLink> (10+ million keywords tracking)</li>
+
+  <li><TextLink href="https://searchengineland.com/schema-ai-overviews-structured-data-visibility-462353" target="_blank">Search Engine Land: Schema and AI Overviews Visibility</TextLink> (Schema quality impact)</li>
+
+  <li><TextLink href="https://datadome.co/bots/google-extended/" target="_blank">DataDome: Google-Extended Explained</TextLink> (Training vs. search crawler distinction)</li>
+
+</ProseList>

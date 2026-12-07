@@ -1,0 +1,2019 @@
+{
+ "source": "ResponseAuthenticity.parse_sitemap/1 with SweetXml 0.7.5 and xmerl on Elixir 1.20.5 and OTP 29",
+ "cases": [
+  {
+   "body": "<urlset><url><loc>https://example.com/é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "https://example.com/é",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset><url><loc>https://example.com/é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "https://example.com/é",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><urlé><loc>x</loc></urlé></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>a&amp;b</loc></sitemap><sitemap><loc> <![CDATA[c]]>d<!--x-->e </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a&b",
+     "cd",
+     "e"
+    ]
+   }
+  },
+  {
+   "body": "<sm:urlset xmlns:sm=\"x\"><sm:url><sm:loc>https://a/</sm:loc><sm:lastmod>2020-01-01</sm:lastmod></sm:url></sm:urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "https://a/",
+      "2020-01-01"
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<b>c</b>d</loc></url><x><url><loc>deep</loc></url></x></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "ad",
+      ""
+     ],
+     [
+      "deep",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": " <?xml version=\"1.0\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&foo;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#65;&#x42;</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "AB",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset a='1' a='2'><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<foo/>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_sitemap_root"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset><extra/>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset>trailing",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "﻿<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a]]>b</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></URLSET>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<Urlset><url><loc>x</loc></url></Urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_sitemap_root"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url/><url><lastmod>2020</lastmod></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "",
+      ""
+     ],
+     [
+      "",
+      "2020"
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<a:b:urlset xmlns:a=\"q\"><url><loc>x</loc></url></a:b:urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_sitemap_root"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x\u0001</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<!-- c --><urlset><url><loc>x</loc></url></urlset><!-- d -->",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><urlset><url><loc>https://example.com/é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "https://example.com/Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a&lt;b&gt;&quot;&apos;</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a<b>\"'",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc attr=\"a<b\">x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"windows-1252\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"latin1\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"us-ascii\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"utf-16\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"bogus\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"UTF8\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version='1.1' standalone='yes'?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" ?>\n<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml encoding=\"utf-8\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"2.0\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?XML version=\"1.0\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc ></url ></urlset   >",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc/></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc a=b>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc a=\"&amp;&#65;\">x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#0;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#xD800;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#X41;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a\r\nb\rc</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a\nb\nc",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><1a/></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x<?pi data?>y</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "xy",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url><urlset><url><loc>y</loc></url></urlset></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ],
+     [
+      "y",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\"><url><loc>x</loc><xhtml:link rel=\"alternate\" href=\"y\"/></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc><loc>y</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x<!-- c -->y</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "xy",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc><![CDATA[a<b]]></loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a<b",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url ><loc\n>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url a = \"1\"><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url a=\"1\"b=\"2\"><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><!DOCTYPEx><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "unsafe_xml_declaration"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset><broken",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a--b<!-- a--b --></loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&amp</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<:urlset><url><loc>x</loc></url></:urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_sitemap_root"
+    ]
+   }
+  },
+  {
+   "body": "<urlset:><url><loc>x</loc></url></urlset:>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_sitemap_root"
+    ]
+   }
+  },
+  {
+   "body": "<xml:urlset><url><loc>x</loc></url></xml:urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>   </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><x><sitemap><loc>a</loc><loc>b</loc></sitemap></x></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  {
+   "body": "<urlset> <url><loc> x </loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>�x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "�x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>😀</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "😀",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><!-- c --><?pi x?>\n<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset\n",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset/>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex/>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><urlset><url><loc>é€</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©â¬",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "﻿<?xml version=\"1.0\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><?xml-stylesheet href=\"a\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "é",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"ISO_8859-1\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"ascii\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"US-ASCII\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"ISO-8859-15\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"iso-10646-utf-1\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"utf-32\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"encoding=\"utf-8\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"maybe\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" standalone=\"no\" encoding=\"utf-8\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1 0\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml   version  =  \"1.0\"  ?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" foo=\"bar\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?pi?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><?xml version=\"1.0\"?><urlset/>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><?xml foo?><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset><?xml version=\"1.0\"?>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "\n<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "text<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#x1F600;&#65;&#000065;</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "😀AA",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#xFFFE;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#x110000;</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>￾</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a&#13;b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a\nb",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url ></urlset><!--",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset xmlns:=\"a\"><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset é=\"1\"><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a</loc></url></urlset>\u0001",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url><![CDATA[x]]></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<![CDATA[x]]><urlset/>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><lastmod> 2020-01-01 </lastmod><loc> x </loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      "2020-01-01"
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a</loc></url><url><loc>b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a",
+      ""
+     ],
+     [
+      "b",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>\n</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>\r\n</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> <!--c--></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--c--> </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--c-->\n</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> <x/></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><x/> </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>a<!--c--> </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> <!--c-->a</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "",
+     "a"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><?p?> </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> <?p?></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><x/> <x/></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> <![CDATA[]]></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><![CDATA[ ]]></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>\t</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     ""
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc> a </loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c--> b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "ab",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c--> <![CDATA[b]]></loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "ab",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c-->  \n b c</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "ab c",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c--><!--d--> b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "ab",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c--> &amp;b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a&b",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a<!--c-->&#32;b</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a b",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a&amp;b&amp;c</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "&b",
+     "&c"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>z<!--x-->a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "z",
+     "a",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><?p?>a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><x/>a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><![CDATA[q]]>a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "qa&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a&#65;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "Ab"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x--><![CDATA[q]]>b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "q",
+     "b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>a<!--x-->b&amp;c<!--y-->d&amp;e</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "b",
+     "&c",
+     "d",
+     "&e"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a&lt;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "<b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>a&amp;b<!--x--></loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a&b"
+    ]
+   }
+  },
+  {
+   "body": "<?xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xmlfoo a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?XmLs a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xm a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><?xml-x a?><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><?xmlfoo a?><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><!--x--><loc>a&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x--><![CDATA[q]]>&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "q",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a<![CDATA[q]]>b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "q",
+     "b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc>a<![CDATA[q]]>b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "aqb"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a\n&amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a<![CDATA[q]]><![CDATA[r]]>b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "q",
+     "r",
+     "b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->&amp;&amp;</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "&",
+     "&"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x-->a&#xa;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  {
+   "body": "<sitemapindex><sitemap><loc><!--x--> &amp;b</loc></sitemap></sitemapindex>",
+   "expected": {
+    "kind": "index",
+    "children": [
+     "&b"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><?xmlfoo a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><?xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><?XML-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><?xml-stylesheet a?></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "empty_sitemap"
+    ]
+   }
+  },
+  {
+   "body": "<!--c--><?xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": " <?xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xmlfoo?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"?><urlset><url><loc>x</loc></url></urlset><?xml-x a?>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset><?xmlfoo a?>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?XMLfoo a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?Xml-x a?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         encoding=\"ISO-8859-1\"?><urlset><url><loc>é</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "Ã©",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a&#9;b&#10;c&#xE000;d</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a\tb\ncd",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>a&#xD7FF;b&#xFFFD;</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "a퟿b�",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset a=\"1><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset a=1><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=1.0?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=utf-8?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x]</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x]",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x]]</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x]]",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x]]y</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x]]y",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url></urlset",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc></url><!x></urlset>",
+   "expected": {
+    "kind": "error",
+    "reasons": [
+     "invalid_xml"
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x</loc><loc/></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>&#x9;x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" standalone=\"yes\"?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\" ?><urlset><url><loc>x</loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x<?pi?></loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x<?pix?></loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "body": "<urlset><url><loc>x<?pi x x?></loc></url></urlset>",
+   "expected": {
+    "kind": "urlset",
+    "entries": [
+     [
+      "x",
+      ""
+     ]
+    ]
+   }
+  }
+ ]
+}

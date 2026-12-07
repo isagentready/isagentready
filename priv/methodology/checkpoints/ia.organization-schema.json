@@ -1,0 +1,77 @@
+{
+  "id": "ia.organization-schema",
+  "legacy_id": "2.2",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "full",
+  "name": "Organization / WebSite schema",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Organization and WebSite schemas establish the brand identity in the knowledge graph. AI systems use them to attribute content and to build entity relations.",
+  "references": [
+    {
+      "title": "Schema.org Organization",
+      "url": "https://schema.org/Organization",
+      "kind": "spec"
+    },
+    {
+      "title": "Schema.org WebSite",
+      "url": "https://schema.org/WebSite",
+      "kind": "spec"
+    },
+    {
+      "title": "Google Structured Data Guide",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add Organization and WebSite JSON-LD with name and url to the home page.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an Organization entity with name, url, logo and sameAs.",
+        "code_example": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"@id\": \"https://example.com/#organization\",\n  \"name\": \"Example\",\n  \"url\": \"https://example.com\",\n  \"logo\": \"https://example.com/logo.png\"\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Add a WebSite entity with name and url that refers to the Organization as publisher.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.organization-schema"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Organization- / WebSite-schema",
+      "why": "Organization- en WebSite-schema's leggen de merkidentiteit vast in de knowledge graph. AI-systemen gebruiken ze om content toe te schrijven en entiteitsrelaties te bouwen.",
+      "fix_summary": "Voeg Organization- en WebSite-JSON-LD met name en url toe aan de homepage.",
+      "steps": [
+        "Voeg een Organization-entiteit toe met name, url, logo en sameAs.",
+        "Voeg een WebSite-entiteit toe met name en url die naar de Organization verwijst als publisher."
+      ]
+    }
+  }
+}

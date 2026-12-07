@@ -1,0 +1,73 @@
+{
+  "id": "ia.agent-skills-index",
+  "legacy_id": "4.11",
+  "ar_practice_ids": [
+    "AR-ACT-06"
+  ],
+  "ar_mapping": "partial",
+  "name": "Agent Skills index",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-06",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "An Agent Skills index lets a site publish a list of agent skills with SHA-256 digests of the SKILL.md content. Agents can then install and verify the skills.",
+  "references": [
+    {
+      "title": "cloudflare/agent-skills-discovery-rfc",
+      "url": "https://github.com/cloudflare/agent-skills-discovery-rfc",
+      "kind": "guide"
+    },
+    {
+      "title": "agentskills.io",
+      "url": "https://agentskills.io",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /.well-known/agent-skills/index.json with a digest for each skill.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Write a SKILL.md for each task that agents do on your site.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "List the skills in the index with name, type, description, url and digest.",
+        "code_example": "{\n  \"version\": \"0.2.0\",\n  \"skills\": [{\n    \"name\": \"search-products\",\n    \"type\": \"skill-md\",\n    \"description\": \"Search the product catalog\",\n    \"url\": \"https://example.com/.well-known/agent-skills/search-products/SKILL.md\",\n    \"digest\": \"sha256:<64 hex>\"\n  }]\n}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.agent-skills-index"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/agent-skills/index.json | jq -e '.skills | length > 0'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Agent Skills-index",
+      "why": "Een Agent Skills-index laat een site een lijst van agentskills publiceren met SHA-256-digests van de SKILL.md-content. Agents kunnen de skills dan installeren en verifieren.",
+      "fix_summary": "Publiceer /.well-known/agent-skills/index.json met een digest per skill.",
+      "steps": [
+        "Schrijf een SKILL.md voor elke taak die agents op je site doen.",
+        "Zet de skills in de index met name, type, description, url en digest."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

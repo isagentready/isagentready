@@ -1,0 +1,289 @@
+/**
+ * The places where JavaScript and Elixir give different results. Each
+ * expectation is the Elixir result (measured on Elixir 1.20, OTP 28).
+ */
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Result from "effect/Result";
+import {
+  byteSize,
+  div,
+  downcase,
+  elixirMapEntries,
+  downcaseAscii,
+  length,
+  rem,
+  round,
+  slice,
+  takeBytes,
+  trim,
+  trimString,
+} from "../src/elixir.ts";
+import {
+  decodeJson,
+  decodeJsonLiterals,
+  isJsonArray,
+  isJsonObject,
+  JsonNumber,
+} from "../src/json.ts";
+import { truncateBytes } from "../src/text.ts";
+import { newUri, parseUri } from "../src/uri.ts";
+import { sanitizeUtf8 } from "../src/utf8.ts";
+import { repeat } from "./support/text.ts";
+
+const replacementCharacter = String.fromCharCode(0xfffd);
+
+// The formatter writes some escapes as literal characters, so the test builds them.
+const bom = String.fromCharCode(0xfeff);
+const zeroWidthSpace = String.fromCharCode(0x200b);
+const nbsp = String.fromCharCode(0xa0);
+const ideographicSpace = String.fromCharCode(0x3000);
+const lineSeparator = String.fromCharCode(0x2028);
+
+describe("String.trim/1", () => {
+  it("removes U+0085 and keeps U+FEFF and U+200B, unlike JavaScript trim()", () => {
+    expect(trim("\u0085x\u0085")).toBe("x");
+    expect(Str.trim("\u0085x\u0085")).toBe("\u0085x\u0085");
+    expect(trim(`${bom}x`)).toBe(`${bom}x`);
+    expect(Str.trim(`${bom}x`)).toBe("x");
+    expect(trim(`${zeroWidthSpace}x`)).toBe(`${zeroWidthSpace}x`);
+    expect(trim(`${nbsp}${ideographicSpace}x${lineSeparator}`)).toBe("x");
+  });
+
+  it("String.trim/2 removes a repeated unit", () => {
+    expect(trimString("__a_b__", "_")).toBe("a_b");
+    expect(trimString("nnn", "n")).toBe("");
+  });
+});
+
+describe("String.downcase/1", () => {
+  it("maps each code point on its own, without the final sigma rule", () => {
+    expect(downcase("ΣΑΣ ΑΣ")).toBe("σασ ασ");
+    expect(Str.toLowerCase("ΣΑΣ")).toBe("σας");
+    expect(downcase("İSTANBUL ẞ")).toBe("i̇stanbul ß");
+  });
+
+  it("String.downcase(value, :ascii) changes only A to Z", () => {
+    expect(downcaseAscii("ÄBC")).toBe("Äbc");
+  });
+});
+
+describe("String.length/1 and String.slice/3", () => {
+  it("count grapheme clusters, not UTF-16 code units", () => {
+    expect(length("👍🏽🇳🇱")).toBe(2);
+    expect("👍🏽🇳🇱".length).toBe(8);
+    expect(length("é")).toBe(1);
+    expect(length("a\r\nb")).toBe(3);
+    expect(slice("👍🏽👍🏽👍🏽", 1, 1)).toBe("👍🏽");
+  });
+});
+
+describe("Elixir map order", () => {
+  it("orders string keys by UTF-8 bytes, as a small Elixir map iterates", () => {
+    // Measured: Map.keys/1 of a map with these keys in the Docker image of the application.
+    const keys = ["b", "a", "é", "\uFFFF", "😀", "B", "aa", ""];
+    expect(
+      Arr.map(elixirMapEntries(Arr.map(keys, (key) => [key, 1] as const)), ([key]) => key),
+    ).toEqual(["", "B", "a", "aa", "b", "é", "\uFFFF", "😀"]);
+  });
+
+  it("accepts the entries of a Map", () => {
+    expect(
+      elixirMapEntries(
+        new Map([
+          ["z", 1],
+          ["y", 2],
+        ]),
+      ),
+    ).toEqual([
+      ["y", 2],
+      ["z", 1],
+    ]);
+  });
+});
+
+describe("byte_size/1", () => {
+  it("counts UTF-8 bytes", () => {
+    expect(byteSize("é😀")).toBe(6);
+    expect("é😀".length).toBe(3);
+  });
+
+  it("binary_slice keeps whole code points, and truncate_bytes stops before a split one", () => {
+    expect(takeBytes("aé", 2)).toBe("a");
+    expect(truncateBytes("aé€", 4)).toBe("aé");
+  });
+});
+
+describe("Kernel.round/1, div/2 and rem/2", () => {
+  it("rounds half away from zero, unlike Math.round", () => {
+    expect(round(-2.5)).toBe(-3);
+    expect(Math.round(-2.5)).toBe(-2);
+    expect(round(2.5)).toBe(3);
+  });
+
+  it("truncates integer division toward zero", () => {
+    expect(div(-7, 2)).toBe(-3);
+    expect(Math.floor(-7 / 2)).toBe(-4);
+    expect(rem(-7, 2)).toBe(-1);
+  });
+});
+
+describe("URI.parse/1 and URI.new/1", () => {
+  it("parse is lenient and keeps the host as written", () => {
+    expect(parseUri("HTTP://User@Ex.com:8080/p?q#f\nx")).toEqual({
+      scheme: "http",
+      userinfo: "User",
+      host: "Ex.com",
+      port: 8080,
+      path: "/p",
+      query: "q",
+      fragment: "f",
+    });
+    expect(parseUri("not a url").host).toBeUndefined();
+  });
+
+  it("new rejects what new URL() accepts", () => {
+    expect(newUri("https://exämple.com/")).toEqual({ ok: false, part: ":" });
+    expect(newUri("https://example.com/a b")).toEqual({ ok: false, part: ":" });
+    expect(newUri("https://example.com:99999/").ok).toBe(true);
+    expect(newUri("null")).toEqual({
+      ok: true,
+      uri: {
+        scheme: undefined,
+        userinfo: undefined,
+        host: undefined,
+        port: undefined,
+        path: "null",
+        query: undefined,
+        fragment: undefined,
+      },
+    });
+  });
+});
+
+describe("Jason.decode/1", () => {
+  it("keeps the first value of a repeated key, unlike JSON.parse", () => {
+    const decoded = decodeJson(`{"a":1,"a":2}`);
+    expect(Result.isSuccess(decoded) ? decoded.success : undefined).toEqual({ a: 1 });
+  });
+
+  it("keeps keys that name members of the object prototype, as Jason does", () => {
+    const decoded = decodeJson(
+      `{"constructor":1,"toString":"x","hasOwnProperty":true,"__proto__":{"x":1}}`,
+    );
+    const value = Result.isSuccess(decoded) ? decoded.success : null;
+    expect(isJsonObject(value) ? Reflect.ownKeys(value) : []).toEqual([
+      "constructor",
+      "toString",
+      "hasOwnProperty",
+      "__proto__",
+    ]);
+    expect(isJsonObject(value) ? value["__proto__"] : undefined).toEqual({ x: 1 });
+  });
+
+  it("gives no value for a missing key that names a prototype member", () => {
+    const decoded = decodeJson(`{"a":1}`);
+    const value = Result.isSuccess(decoded) ? decoded.success : null;
+    expect(isJsonObject(value) ? value["constructor"] : "not an object").toBeUndefined();
+  });
+
+  it("rejects an unpaired surrogate escape and a leading BOM", () => {
+    expect(Result.isFailure(decodeJson(`"\\ud800"`))).toBe(true);
+    expect(Result.isFailure(decodeJson(`${bom}{}`))).toBe(true);
+  });
+
+  it("rejects a float outside the double range and keeps an underflow as 0, as Jason does", () => {
+    for (const text of ["1e400", "-1e400", "1.5E400", "[1e309]"]) {
+      expect(Result.isFailure(decodeJson(text))).toBe(true);
+    }
+    const tiny = decodeJson("1e-400");
+    expect(Result.isSuccess(tiny) ? tiny.success : undefined).toBe(0);
+    const largest = decodeJson("1e308");
+    expect(Result.isSuccess(largest) ? largest.success : undefined).toBe(1e308);
+  });
+
+  it("decodes -0 as the integer 0", () => {
+    const decoded = decodeJson("-0");
+    expect(Result.isSuccess(decoded) ? Object.is(decoded.success, 0) : false).toBe(true);
+  });
+
+  it("drops the sign of a zero without a fraction before the exponent", () => {
+    // Measured with Jason: `-0e0` gives 0.0, `-0.0e0` gives -0.0.
+    const signless = decodeJson("[-0e0,-0E5,-0.0e0,-1e-400]");
+    expect(
+      Result.isSuccess(signless) && isJsonArray(signless.success)
+        ? Arr.map(signless.success, (value) => Object.is(value, -0))
+        : [],
+    ).toEqual([false, false, true, true]);
+  });
+
+  it("keeps each number literal and its kind in decodeJsonLiterals", () => {
+    const decoded = decodeJsonLiterals("[1.0,1,-0,12345678901234567890,-0e0,2.50]");
+    const numbers =
+      Result.isSuccess(decoded) && Arr.isArray(decoded.success) ? decoded.success : [];
+    expect(
+      Arr.map(numbers, (number) =>
+        number instanceof JsonNumber
+          ? [number.literal, number.isFloat, Object.is(number.value, -0)]
+          : [],
+      ),
+    ).toEqual([
+      ["1.0", true, false],
+      ["1", false, false],
+      ["-0", false, true],
+      ["12345678901234567890", false, false],
+      ["-0e0", true, false],
+      ["2.50", true, false],
+    ]);
+  });
+
+  it("decodes deep nesting without a stack overflow", () => {
+    expect(Result.isSuccess(decodeJson(`${repeat("[", 100_000)}${repeat("]", 100_000)}`))).toBe(
+      true,
+    );
+  });
+});
+
+describe(":unicode.characters_to_binary/1 in Fetcher.sanitize_text_body/1", () => {
+  it("replaces each invalid byte, where TextDecoder replaces a maximal subpart", () => {
+    const bytes = Uint8Array.from([0xe2, 0x82, 0x41]);
+    expect(sanitizeUtf8(bytes)).toBe(`${replacementCharacter}${replacementCharacter}A`);
+    expect(new TextDecoder().decode(bytes)).toBe(`${replacementCharacter}A`);
+  });
+
+  it("replaces an incomplete sequence at the end once", () => {
+    expect(sanitizeUtf8(Uint8Array.from([0x41, 0xf0, 0x80]))).toBe(`A${replacementCharacter}`);
+    expect(sanitizeUtf8(Uint8Array.from([0xed, 0xa0, 0x80]))).toBe(
+      `${replacementCharacter}${replacementCharacter}${replacementCharacter}`,
+    );
+  });
+});
+
+describe("String.slice/3 on a long text", () => {
+  it("reads only the clusters up to the end of the slice", () => {
+    const text = Str.repeat("中", 16_000_000);
+    const prefixed = `a${text}`;
+    // Reading a character makes V8 store each text as one flat string before the measurement.
+    expect([Str.charCodeAt(text, 1), Str.charCodeAt(prefixed, 1)]).toEqual([
+      Option.some(0x4e2d),
+      Option.some(0x4e2d),
+    ]);
+    const before = process.memoryUsage().heapUsed;
+    expect(slice(text, 0, 5)).toBe("中中中中中");
+    expect(slice(prefixed, 1, 2)).toBe("中中");
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(16_000_000);
+  });
+
+  it("keeps a cluster that a combining mark completes after the cut", () => {
+    expect(slice("ééx", 0, 1)).toBe("é");
+    expect(slice("ab", 0, 0)).toBe("");
+    expect(slice("ab", 0, -1)).toBe("");
+    expect(slice("abc", 1, 5)).toBe("bc");
+    expect(slice(`${Str.repeat("e\u0301", 40)}x`, 0, 30)).toBe(Str.repeat("e\u0301", 30));
+    expect(slice(Str.repeat("a\u0301\u0302\u0303", 100), 0, 99)).toBe(
+      Str.repeat("a\u0301\u0302\u0303", 99),
+    );
+  });
+});

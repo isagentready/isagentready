@@ -1,0 +1,67 @@
+{
+  "id": "ia.x402",
+  "legacy_id": "4.12",
+  "ar_practice_ids": [
+    "AR-ACT-08"
+  ],
+  "ar_mapping": "partial",
+  "name": "x402 payments",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-08",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "The x402 protocol uses HTTP 402 Payment Required responses so agents can negotiate micropayments before consuming a paid API. A commerce site that supports x402 lets agents transact without manual checkout.",
+  "references": [
+    {
+      "title": "x402 protocol",
+      "url": "https://www.x402.org",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Return HTTP 402 with an x402 payment challenge on paid endpoints.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Choose the paid endpoints and the price per call.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Return HTTP 402 with the x402 payment requirements when a request has no payment.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.x402"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "x402-betalingen",
+      "why": "Het x402-protocol gebruikt HTTP 402 Payment Required, zodat agents microbetalingen kunnen regelen voordat ze een betaalde API gebruiken. Agents betalen dan zonder handmatige checkout.",
+      "fix_summary": "Geef HTTP 402 met een x402-betaalchallenge terug op betaalde endpoints.",
+      "steps": [
+        "Kies de betaalde endpoints en de prijs per call.",
+        "Geef HTTP 402 met de x402-betaalvereisten terug als een request geen betaling heeft."
+      ]
+    }
+  }
+}

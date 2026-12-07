@@ -1,0 +1,79 @@
+{
+  "id": "ia.author-attribution",
+  "legacy_id": "2.8",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "partial",
+  "name": "Author attribution",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Author attribution gives agents and search engines a clear, machine-readable signal of who stands behind the content and links it to a known entity. This supports trust and provenance (E-E-A-T) and lets systems attribute the content to its author.",
+  "references": [
+    {
+      "title": "Schema.org Person",
+      "url": "https://schema.org/Person",
+      "kind": "spec"
+    },
+    {
+      "title": "Schema.org author property",
+      "url": "https://schema.org/author",
+      "kind": "spec"
+    },
+    {
+      "title": "Google E-E-A-T guidelines",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add a Person author with name and url to the JSON-LD of each editorial page.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an author property of type Person to the Article JSON-LD.",
+        "code_example": "\"author\": {\"@type\": \"Person\", \"name\": \"Jane Doe\", \"url\": \"https://example.com/team/jane\"}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Show the author name as visible text on the page.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.author-attribution"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Auteurvermelding",
+      "why": "Auteurvermelding geeft agents en zoekmachines een duidelijk, machineleesbaar signaal van wie achter de content staat. Dit ondersteunt vertrouwen en herkomst (E-E-A-T).",
+      "fix_summary": "Voeg een Person-auteur met name en url toe aan de JSON-LD van elke redactionele pagina.",
+      "steps": [
+        "Voeg een author-property van type Person toe aan de Article-JSON-LD.",
+        "Toon de naam van de auteur als zichtbare tekst op de pagina."
+      ]
+    }
+  }
+}

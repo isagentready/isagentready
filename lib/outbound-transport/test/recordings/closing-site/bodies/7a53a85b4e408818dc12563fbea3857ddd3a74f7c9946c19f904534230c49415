@@ -1,0 +1,1 @@
+{"id":1,"jsonrpc":"2.0","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"IsAgentReady","version":"1"},"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}

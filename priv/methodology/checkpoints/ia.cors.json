@@ -1,0 +1,68 @@
+{
+  "id": "ia.cors",
+  "legacy_id": "5.7",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "CORS",
+  "category": "security",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN: CORS",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+  },
+  "why": "CORS controls which origins can call your site from a browser. Public APIs need a deliberate CORS policy. A wildcard with credentials is not safe.",
+  "references": [
+    {
+      "title": "MDN: CORS",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Send a deliberate Access-Control-Allow-Origin on API responses and never combine * with credentials.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Allow only the origins that need browser access to the API.",
+        "code_example": "add_header Access-Control-Allow-Origin \"https://app.example.com\" always;",
+        "language": "nginx"
+      },
+      {
+        "order": 2,
+        "action": "Do not send Access-Control-Allow-Credentials: true with a * origin.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.cors"
+    }
+  },
+  "verify": {
+    "command": "curl -sI -H 'Origin: https://example.org' https://{domain}/",
+    "expect": "No Access-Control-Allow-Origin: * together with Access-Control-Allow-Credentials: true"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "CORS",
+      "why": "CORS bepaalt welke origins je site vanuit een browser mogen aanroepen. Publieke API's hebben een bewust CORS-beleid nodig. Een wildcard met credentials is niet veilig.",
+      "fix_summary": "Stuur een bewuste Access-Control-Allow-Origin op API-responses en combineer * nooit met credentials.",
+      "steps": [
+        "Sta alleen de origins toe die browsertoegang tot de API nodig hebben.",
+        "Stuur geen Access-Control-Allow-Credentials: true met een *-origin."
+      ],
+      "verify_expect": "Geen Access-Control-Allow-Origin: * samen met Access-Control-Allow-Credentials: true"
+    }
+  }
+}

@@ -1,0 +1,427 @@
+---
+slug: "how-ai-agents-see-your-website-the-accessibility-tree-explained"
+title: "Hoe AI-agents de accessibility tree van je website kunnen gebruiken"
+description: "Browseragents kunnen de DOM, accessibility tree en screenshots combineren. Lees hoe rollen en toegankelijke namen snapshot-afhankelijke agents helpen en wat een scan controleert."
+tags: ["ai-agents","web-standards","accessibility"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-04"
+updatedAt: "2026-10-06"
+readingTime: 12
+order: 11
+---
+
+<ProseText>Wanneer een browser een pagina rendert, bouwt hij naast de DOM ook een accessibility tree. Die boom bevat de rollen en toegankelijke namen van elementen zoals knoppen en formuliervelden, zodat compatibele browseragents kunnen herkennen waarmee ze kunnen werken.</ProseText>
+
+<ProseText>Browseragents kunnen de DOM, de accessibility tree en screenshots combineren. De tree is vooral nuttig voor snapshot-afhankelijke agents, terwijl andere agents ook visuele context gebruiken. Een leesbare tree is één onderdeel van AI agent readiness en bewijst op zichzelf niet dat een agent een taak afrondt.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten welke semantische signalen je site publiceert? <TextLink href="https://isagentready.com">Voer een gratis AI agent readiness scan uit</TextLink> en bekijk je semantische HTML, ARIA-gebruik en koppenstructuur. Die statische checks laten zien wat er in je markup staat, maar meten niet hoe een live agent een pagina verwerkt.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-ai-agents-actually-see-your-website">Hoe AI agents je website zien</ProseHeading>
+
+<ProseText>Browseragents kunnen drie representaties gebruiken om een pagina te begrijpen, en ze combineren die vaak. Elke optie heeft eigen afwegingen in kosten, snelheid en begrip:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-camera-bold" iconColor="coral" title="Visueel (screenshots)" description="De agent maakt een screenshot en stuurt die afbeelding naar een LLM. Dat kost veel tokens (~1.000+ per screenshot), is trager en loopt sneller stuk op dynamische content. Anthropic Computer Use en Google Project Mariner werken onder meer zo." />
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="DOM-parsing" description="De agent leest de ruwe HTML-broncode. De DOM bevat duizenden nodes met ruis, zoals inline styles, trackingscripts en decoratieve elementen. Een gemiddelde pagina levert 15.000+ tokens aan DOM op, waarvan het meeste niets met de taak te maken heeft." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="teal" title="Accessibility tree" description="Een compacte weergave met rollen, namen, statussen en beschrijvingen. Dezelfde DOM van 15.000+ tokens krimpt naar ~200-400 tokens, wat compatibele browseragents een zuinig gestructureerd signaal geeft." />
+
+</div>
+
+<ProseText>De accessibility tree werkt als een inhoudsopgave met de inhoud en acties van de pagina, terwijl DOM-parsing de volledige broncode vol ruis oplevert.</ProseText>
+
+<ProseHeading level="h2" id="what-is-the-accessibility-tree">Wat is de accessibility tree? Een technische uitleg</ProseHeading>
+
+<ProseText>De accessibility tree is een <strong>vereenvoudigde versie van de DOM die de browser automatisch opbouwt</strong>. Bij het renderen maakt een browser de DOM voor het scherm en de accessibility tree voor hulpmiddelen zoals schermlezers. Styling, layout en scripts vallen weg, zodat de semantische kern overblijft.</ProseText>
+
+<ProseText>Elk element in de accessibility tree heeft vier kernattributen:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-tag-bold" iconColor="teal" title="Rol" description="Geeft aan wat het element is, zoals een knop, link, kop, navigatie of formulierveld. De agent ziet zo welke interactie past." />
+
+  <AlertCard icon="ph-text-aa-bold" iconColor="coral" title="Naam" description="Het toegankelijke label uit zichtbare tekst, een aria-label of een alt-tekst. Hieraan herkent de agent wat het element doet." />
+
+  <AlertCard icon="ph-toggle-left-bold" iconColor="gold" title="Status" description="De actuele toestand, zoals aangevinkt, uitgevouwen of uitgeschakeld. Zo weet de agent of en hoe een bedieningselement reageert." />
+
+  <AlertCard icon="ph-info-bold" iconColor="default" title="Beschrijving" description="Extra context uit aria-describedby of een title-attribuut, als de naam alleen niet genoeg zegt." />
+
+</div>
+
+<ProseText>Zo ziet een standaard stuk HTML voor een navigatiemenu eruit:</ProseText>
+
+<CodeBlock language="html" code={"<nav class=\"bg-gray-800 shadow-lg p-4 flex items-center justify-between\">\n  <div class=\"flex items-center space-x-2\">\n    <img src=\"/logo.svg\" class=\"h-8 w-8\" alt=\"Acme Corp\">\n    <span class=\"text-white font-bold text-xl\">Acme Corp</span>\n  </div>\n  <div class=\"hidden md:flex space-x-6\">\n    <a href=\"/products\" class=\"text-gray-300 hover:text-white\n       transition-colors duration-200 font-medium\">Producten</a>\n    <a href=\"/pricing\" class=\"text-gray-300 hover:text-white\n       transition-colors duration-200 font-medium\">Prijzen</a>\n    <a href=\"/contact\" class=\"bg-blue-600 text-white px-4 py-2\n       rounded-lg hover:bg-blue-700 font-medium\">Contact</a>\n  </div>\n</nav>"} />
+
+<ProseText>En dit maakt de browser ervan in de accessibility tree:</ProseText>
+
+<CodeBlock language="plain" code={"navigation:\n  img \"Acme Corp\"\n  link \"Producten\"\n  link \"Prijzen\"\n  link \"Contact\""} />
+
+<ProseText>Alle visuele styling valt weg: geen CSS-klassen, hover-effecten, flex layouts of kleuren. Alleen de elementen met <em>betekenis</em> blijven over: een navigatie-landmark, een afbeelding met naam en drie links.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="GEMIDDELDE DOM-GROOTTE" value="15.000+" variant="default" />
+
+  <StatCard label="ACCESSIBILITY TREE-GROOTTE" value="~200-400" variant="default" />
+
+  <StatCard label="TOKENREDUCTIE" value="93%" animateTo={93} animateSuffix="%" variant="default" />
+
+  <StatCard label="KOSTEN PER INTERACTIE" value="~97%↓" variant="default" />
+
+</div>
+
+<ProseText>Die <strong>93% tokenreductie</strong> drukt de API-kosten en versnelt de verwerking, omdat het model minder irrelevante context hoeft te lezen. Hoe <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink> en <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">Claude</TextLink> hun bronnen kiezen, lees je in onze andere artikelen.</ProseText>
+
+<ProseHeading level="h2" id="which-ai-agent-frameworks-use-it">Welke AI agent-frameworks gebruiken de accessibility tree?</ProseHeading>
+
+<ProseText>Deze frameworks lezen de accessibility tree direct uit of combineren hem met andere invoer:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-play-bold" iconColor="teal" title="Playwright MCP" description="Microsofts officiële MCP-server voor browserautomatisering. Gebruikt browser.accessibility.snapshot() als standaardweergave, waardoor de accessibility tree de directe interface vormt." />
+
+  <AlertCard icon="ph-globe-bold" iconColor="coral" title="browser-use" description="Open-source framework (40k+ GitHub-sterren) dat de accessibility tree standaard inzet om pagina-elementen aan te spreken." />
+
+  <AlertCard icon="ph-compass-bold" iconColor="gold" title="OpenAI Atlas / Operator" description="OpenAI's webagent combineert de accessibility tree met visuele snapshots voor navigatie." />
+
+  <AlertCard icon="ph-desktop-bold" iconColor="default" title="Claude Computer Use" description="Anthropics computer use-aanpak combineert screenshots met data uit de accessibility tree om door pagina's te navigeren." />
+
+</div>
+
+<ProseText>Accessibility snapshots zijn een veelgebruikte gestructureerde interface in frameworks zoals Playwright MCP en agent-browser. De kwaliteit van je accessibility tree bepaalt mee hoe goed die frameworks met je pagina werken, en andere browseragents kunnen dat aanvullen met de DOM en screenshots.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>De <code>browser\_snapshot</code>-tool van Playwright MCP stuurt de accessibility tree terug, niet de ruwe DOM of een screenshot. Elke actie (klikken, typen of navigeren) wijst een element aan via een referentie uit die tree.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-research-accessible-means-better-ai-performance">Het onderzoek: toegankelijkheid en AI agent-prestaties</ProseHeading>
+
+<ProseText>De <strong>CHI 2026-studie</strong> "Is the Web Accessible for Web Agents?" testte wat er gebeurt wanneer AI agents tegen toegankelijkheidsbarrières aanlopen. Dit waren de slagingspercentages:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SLAGINGSPERCENTAGE STANDAARD" value="78,33%" animateTo={78} animateSuffix="%" variant="default" />
+
+  <StatCard label="SLAGINGSPERCENTAGE ALLEEN-TOETSENBORD" value="41,67%" animateTo={42} animateSuffix="%" variant="default" />
+
+  <StatCard label="SLAGINGSPERCENTAGE VERGROOT" value="28,33%" animateTo={28} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>In de standaardweergave rondden agents <strong>78,33%</strong> van de taken af. Met alleen toetsenbordnavigatie zakte dat naar <strong>41,67%</strong>, en bij een vergrote weergave bleef er nog <strong>28,33%</strong> over.</ProseText>
+
+<ProseText>Toegankelijkheidsfouten kunnen dus ook browseragents hinderen die op semantiek vertrouwen. Ontbrekende labels, elementen zonder toetsenbordbediening en onduidelijke semantiek verzwakken hun snapshots, ook als de DOM of een screenshot beschikbaar is.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Uit de CHI 2026-studie bleek ook dat AI agents vastlopen op dynamische content en op pop-ups en modals die de focus kapen. Dat zijn precies de patronen die al jaren als toegankelijkheidsfouten gelden.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-overlap-wcag-and-ai-agent-readiness">De overlap: WCAG en AI agent readiness</ProseHeading>
+
+<ProseText>Webtoegankelijkheid (WCAG) en AI agent readiness overlappen omdat schermlezers en compatibele browseragents op dezelfde semantische signalen steunen. Deze tabel koppelt elke praktijk aan het bijbehorende WCAG-criterium, het voordeel voor agents en ons scannercheckpoint:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Accessibility practice</Eyebrow>
+
+        <Eyebrow as="th">WCAG-criterium</Eyebrow>
+
+        <Eyebrow as="th">Voordeel voor AI agents</Eyebrow>
+
+        <Eyebrow as="th">Scannercheckpoint</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Semantische HTML-elementen</td>
+
+        <td>WCAG 1.3.1 (Info & Relaties)</td>
+
+        <td>Agent herkent paginaregio's en de rol van elk element</td>
+
+        <td>Semantische HTML (3.3)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Alt-tekst op afbeeldingen</td>
+
+        <td>WCAG 1.1.1 (Niet-tekstuele content)</td>
+
+        <td>Agent leest de betekenis van afbeeldingen zonder screenshots</td>
+
+        <td>Alt-tekst (3.5)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Koppenstructuur (H1-H6)</td>
+
+        <td>WCAG 1.3.1, 2.4.6 (Koppen & labels)</td>
+
+        <td>Agent volgt de opbouw en het verloop van je tekst</td>
+
+        <td>Koppenstructuur (3.2)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ARIA landmarks & labels</td>
+
+        <td>WCAG 4.1.2 (Naam, rol, waarde)</td>
+
+        <td>Agent vindt secties en interactieve elementen</td>
+
+        <td>ARIA landmarks (3.4)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Toetsenbordnavigatie</td>
+
+        <td>WCAG 2.1.1 (Toetsenbord)</td>
+
+        <td>Agent bedient elk element zonder muissimulatie</td>
+
+        <td>Formulierkwaliteit (4.6)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Formulierlabels</td>
+
+        <td>WCAG 1.3.1, 3.3.2 (Labels of instructies)</td>
+
+        <td>Agent weet welke invoer in welk veld hoort</td>
+
+        <td>Formulierkwaliteit (4.6), Interactive surfaces (4.8)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Beschrijvende linkteksten</td>
+
+        <td>WCAG 2.4.4 (Linkdoel)</td>
+
+        <td>Agent ziet waar een link heen gaat zonder hem te openen</td>
+
+        <td>Beschrijvende linkteksten (3.7)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Taalattribuut</td>
+
+        <td>WCAG 3.1.1 (Taal van pagina)</td>
+
+        <td>Agent verwerkt tekst in de juiste taal</td>
+
+        <td>Taalattribuut (3.6)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Onze <TextLink href="https://isagentready.com">IsAgentReady scanner</TextLink> meet een deel van deze signalen in <strong>Content & Semantics</strong>: semantische HTML, koppen, ARIA-landmarks, alt-tekst, taalattributen en linkteksten. De scanner start geen browseragent op en meet geen taakbegrip.</ProseText>
+
+<ProseHeading level="h2" id="the-aria-controversy">De ARIA-controverse: gebruik met voorzichtigheid</ProseHeading>
+
+<ProseText>ARIA (Accessible Rich Internet Applications) kan de accessibility tree aanvullen waar gewone HTML tekortschiet. In de accessibility-gemeenschap loopt een debat over te veel ARIA, en dat debat geldt ook voor AI agent readiness.</ProseText>
+
+<ProseText>De eerste regel van ARIA luidt vrij vertaald: <strong>"Gebruik geen ARIA als je native HTML kunt gebruiken."</strong> De <TextLink href="https://webaim.org/projects/million/" target="_blank">WebAIM Million-analyse</TextLink> laat zien waarom:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="FOUTEN MET ARIA AANWEZIG" value="57" animateTo={57} animateSuffix="" variant="default" />
+
+  <StatCard label="FOUTEN ZONDER ARIA" value="27" animateTo={27} animateSuffix="" variant="default" />
+
+</div>
+
+<ProseText>Pagina's met ARIA hebben gemiddeld <strong>57 toegankelijkheidsfouten</strong> tegenover <strong>27</strong> zonder ARIA, ruim het dubbele. Verkeerde ARIA maakt de accessibility tree <em>slechter</em> dan geen ARIA.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Toegankelijkheidsexpert Adrian Roselli waarschuwt tegen het toevoegen van ARIA-labels speciaal voor AI agents: "Adding ARIA may help the AI models but will absolutely hurt disabled users when you get it wrong. And you will get it wrong." Verkeerde ARIA schaadt zowel gebruikers met een beperking als de betrouwbaarheid van je accessibility tree.</ProseText>
+
+</Callout>
+
+<ProseText>OpenAI's documentatie voor webagents raadt ontwikkelaars aan om ARIA-attributen toe te voegen, maar Roselli noemt dat een gevaarlijke versimpeling. Deze volgorde werkt beter:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Begin met semantische HTML.</strong> Een <code>&lt;button&gt;</code> heeft geen <code>role="button"</code> nodig en een <code>&lt;nav&gt;</code> geen <code>role="navigation"</code>.</li>
+
+  <li><strong>Voeg ARIA alleen toe waar HTML tekortschiet.</strong> Bewaar het voor custom widgets, dynamische regio's en complexe interacties zonder native element.</li>
+
+  <li><strong>Test met echte schermlezers.</strong> Vertrouw niet alleen op de accessibility-inspector in DevTools.</li>
+
+  <li><strong>Houd het aantal ARIA-attributen klein.</strong> Elk overbodig attribuut is een extra kans op fouten.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-business-case">De businesscase: 95% van de top 1 miljoen websites heeft WCAG-fouten</ProseHeading>
+
+<ProseText>De cijfers uit de meest recente <TextLink href="https://webaim.org/projects/million/" target="_blank">WebAIM Million-analyse</TextLink> van de top 1 miljoen websites:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="WEBSITES MET WCAG-FOUTEN" value="94,8%" animateTo={95} animateSuffix="%" variant="default" />
+
+  <StatCard label="WEBSITES ZONDER WCAG-FOUTEN" value="5,2%" animateTo={5} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText><strong>94,8% van de top 1 miljoen websites heeft detecteerbare WCAG-fouten</strong>, en maar 5,2% slaagt voor de automatische check. Omdat die check alleen <em>automatisch</em> vindbare fouten telt, ligt het echte aantal waarschijnlijk hoger.</ProseText>
+
+<ProseText>De meest voorkomende fouten verzwakken de accessibility tree waar snapshot-afhankelijke browseragents op leunen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Ontbrekende alt-tekst op afbeeldingen</strong> (54,5% van de pagina's). Zonder alt-tekst verliezen afbeeldingen hun betekenis in de tree.</li>
+
+  <li><strong>Lege links</strong> (48,6%). De link mist een toegankelijke naam waaraan een agent de bestemming herkent.</li>
+
+  <li><strong>Ontbrekende formulierlabels</strong> (45,9%). Zonder veldnaam moet een agent gokken welke waarde waar hoort.</li>
+
+  <li><strong>Laag kleurcontrast</strong> (78,0%). Minder relevant voor AI agents.</li>
+
+  <li><strong>Ontbrekende documenttaal</strong> (17,1%). Agents kunnen je tekst dan in de verkeerde taal verwerken.</li>
+
+</ProseList>
+
+<ProseText>Betere toegankelijkheid geeft compatibele browseragents sterkere semantische signalen, al bewijst het niet dat je site als geheel klaar is voor AI agents. Nu 94,8% van de top 1 miljoen websites WCAG-fouten heeft, is er op de meeste sites ruimte voor verbetering.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe jouw site scoort op semantische signalen? Onze <TextLink href="https://isagentready.com">gratis scanner</TextLink> test <CheckpointCount /> checkpoints, waaronder semantische HTML, ARIA-landmarks, koppenstructuur en alt-tekst.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="practical-checklist">Praktische checklist: verbeter je accessibility tree</ProseHeading>
+
+<ProseText>Werk deze drie niveaus van boven naar beneden af om je accessibility tree op orde te brengen, zowel voor mensen met een beperking als voor browseragents:</ProseText>
+
+<ProseHeading level="h3" id="quick-wins">Niveau 1: snelle verbeteringen (deze week)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>Voeg alt-tekst toe aan alle afbeeldingen.</strong> Beschrijf inhoudelijke afbeeldingen en gebruik <code>alt=""</code> voor decoratieve plaatjes.</li>
+
+  <li><strong>Zet een <code>lang</code>-attribuut</strong> op je <code>&lt;html&gt;</code>-tag.</li>
+
+  <li><strong>Schrijf beschrijvende linkteksten.</strong> Vervang "klik hier" en "lees meer" door tekst die de bestemming noemt.</li>
+
+  <li><strong>Label alle formuliervelden.</strong> Koppel elk <code>&lt;input&gt;</code>-veld expliciet aan een <code>&lt;label&gt;</code>.</li>
+
+  <li><strong>Verwijder lege links en knoppen.</strong> Elk interactief element heeft een duidelijke toegankelijke naam nodig.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="structural-improvements">Niveau 2: structurele verbeteringen (deze maand)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>Gebruik semantische HTML-elementen.</strong> Kies <code>&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;article&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;aside&gt;</code>, <code>&lt;header&gt;</code> en <code>&lt;footer&gt;</code> in plaats van geneste <code>&lt;div&gt;</code>-structuren.</li>
+
+  <li><strong>Houd een logische koppenstructuur aan.</strong> Gebruik één <code>&lt;h1&gt;</code> en nest <code>&lt;h2&gt;</code>-<code>&lt;h6&gt;</code> zonder niveaus over te slaan.</li>
+
+  <li><strong>Zorg voor toetsenbordnavigatie.</strong> Alle interactieve elementen moeten via het toetsenbord bereikbaar en bedienbaar zijn.</li>
+
+  <li><strong>Kies native HTML waar het kan.</strong> Gebruik <code>&lt;button&gt;</code> in plaats van <code>&lt;div onclick&gt;</code> en <code>&lt;a href&gt;</code> in plaats van <code>&lt;span onclick&gt;</code>.</li>
+
+  <li><strong>Groepeer gerelateerde formuliervelden</strong> met <code>&lt;fieldset&gt;</code> en <code>&lt;legend&gt;</code>.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="advanced-optimization">Niveau 3: geavanceerde optimalisatie (dit kwartaal)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>Test met schermlezers.</strong> Gebruik VoiceOver (macOS en iOS), NVDA of JAWS (Windows). Daarmee test je de accessibility-weergave die snapshot-afhankelijke browseragents ook kunnen gebruiken, al dekt dat niet iedere agentrepresentatie.</li>
+
+  <li><strong>Zet ARIA-landmarks gericht in.</strong> Voeg ze alleen toe waar native HTML niet volstaat, en test na elke wijziging.</li>
+
+  <li><strong>Maak dynamische content zichtbaar in de tree.</strong> Gebruik <code>aria-live</code>-regio's voor blokken die asynchroon verversen.</li>
+
+  <li><strong>Maak formulieren voorspelbaar voor agents.</strong> Zorg voor duidelijke labels, een logische tabvolgorde en foutmeldingen die via <code>aria-describedby</code> aan velden vastzitten.</li>
+
+  <li><strong>Voeg agentprotocollen toe.</strong> Gebruik <TextLink href="https://isagentready.com/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> voor gestructureerde browserinteractie en <TextLink href="https://isagentready.com/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink> om je agent-capabilities te adverteren.</li>
+
+  <li><strong>Blijf je signalen meten.</strong> Gebruik onze <TextLink href="https://isagentready.com">scanner</TextLink> periodiek om te controleren of je accessibility tree bruikbare semantische signalen blijft leveren.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="conclusion">Eén accessibility tree, twee doelgroepen</ProseHeading>
+
+<ProseText>De accessibility tree verbindt webtoegankelijkheid met hoe browseragents pagina's lezen. Betere toegankelijkheid levert compatibele agents schonere semantische signalen op, zonder dat het de algemene AI agent readiness bewijst. Andere agents kunnen daarnaast de DOM, screenshots en andere signalen gebruiken.</ProseText>
+
+<ProseText><strong>94,8% van de top 1 miljoen websites</strong> heeft detecteerbare WCAG-fouten, en dat betekent zwakkere semantische signalen voor browseragents die accessibility snapshots gebruiken. De <strong>CHI 2026-studie</strong> laat zien dat toegankelijkheidsbarrières kunnen leiden tot lagere prestaties van AI agents, ook als er DOM- en screenshotcontext is.</ProseText>
+
+<ProseText>Nu 51% van het webverkeer geautomatiseerd is, helpen betere markup en structuur zowel mensen als snapshot-afhankelijke browseragents. Begin bij de snelle fouten, werk de structuur bij, en meet je voortgang met onze <TextLink href="https://isagentready.com">AI agent readiness scanner</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je je eigen site testen? <TextLink href="https://isagentready.com">Voer een gratis scan uit</TextLink> voor een rapport over <CheckpointCount /> checkpoints, waaronder semantische HTML, ARIA-gebruik en formulierkwaliteit. Zo zie je direct welke semantische signalen je site aan browseragents meegeeft.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank"> Imperva Bad Bot Report 2025 </TextLink>: Jaarlijks rapport over geautomatiseerd webverkeer: 51% van al het internetverkeer is geautomatiseerd</li>
+
+  <li><TextLink href="https://arxiv.org/abs/2501.13066" target="_blank"> "Is the Web Accessible for Web Agents?" (CHI 2026) </TextLink>: Wetenschappelijke studie over de impact van accessibility-barrières op AI agent-prestaties</li>
+
+  <li><TextLink href="https://webaim.org/projects/million/" target="_blank"> WebAIM Million: The 2025 Report on the Accessibility of the Top 1,000,000 Home Pages </TextLink>: Jaarlijkse analyse van WCAG-conformiteit: 94,8% faalpercentage</li>
+
+  <li><TextLink href="https://www.w3.org/TR/wai-aria-practices/" target="_blank"> WAI-ARIA Authoring Practices, W3C </TextLink>: De officiële ARIA-richtlijnen met de "eerste regel van ARIA"</li>
+
+  <li><TextLink href="https://github.com/nicofuentesg/web-accessibility-findings" target="_blank"> The Accessibility Tree, MDN Web Docs </TextLink>: Technische documentatie over hoe browsers de accessibility tree bouwen</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/docs/concepts/transports" target="_blank"> Playwright MCP, Microsoft </TextLink>: Documentatie over hoe Playwright MCP accessibility snapshots gebruikt</li>
+
+  <li><TextLink href="https://adrianroselli.com/" target="_blank"> Adrian Roselli: Accessibility Expert Blog </TextLink>: Kritische analyse van ARIA-overgebruik en AI agent-optimalisatie</li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/what-is-ai-agent-readiness"> IsAgentReady: Wat is AI Agent Readiness? </TextLink>: Introductie tot AI agent readiness en hoe het samenhangt met webtoegankelijkheid</li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/what-is-webmcp-and-why-your-website-needs-it"> IsAgentReady: Wat is WebMCP en waarom heeft je website het nodig </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities"> IsAgentReady: Wat is agents.json: AI agent-mogelijkheden adverteren </TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> IsAgentReady: The State of AEO: Belangrijkste inzichten uit Vercel's 2026 rapport </TextLink></li>
+
+</ProseList>

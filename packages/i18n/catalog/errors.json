@@ -1,0 +1,359 @@
+{
+  "domain": "errors",
+  "messages": [
+    {
+      "id": "errors_are_still_associated_with_this_entry_3f37be0d",
+      "context": null,
+      "msgid": "are still associated with this entry",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "zijn nog gekoppeld aan dit item"
+        ]
+      }
+    },
+    {
+      "id": "errors_can_t_be_blank_17987333",
+      "context": null,
+      "msgid": "can't be blank",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "mag niet leeg zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_does_not_match_confirmation_9a0e6743",
+      "context": null,
+      "msgid": "does not match confirmation",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "komt niet overeen met de bevestiging"
+        ]
+      }
+    },
+    {
+      "id": "errors_has_already_been_taken_9a8ebea6",
+      "context": null,
+      "msgid": "has already been taken",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "is al in gebruik"
+        ]
+      }
+    },
+    {
+      "id": "errors_has_an_invalid_entry_e5e7348f",
+      "context": null,
+      "msgid": "has an invalid entry",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "bevat een ongeldige invoer"
+        ]
+      }
+    },
+    {
+      "id": "errors_has_invalid_format_8666db2d",
+      "context": null,
+      "msgid": "has invalid format",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "heeft een ongeldig formaat"
+        ]
+      }
+    },
+    {
+      "id": "errors_is_invalid_060bd1d0",
+      "context": null,
+      "msgid": "is invalid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "errors_is_reserved_db514d1d",
+      "context": null,
+      "msgid": "is reserved",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "is gereserveerd"
+        ]
+      }
+    },
+    {
+      "id": "errors_is_still_associated_with_this_entry_f8bdb7d9",
+      "context": null,
+      "msgid": "is still associated with this entry",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "is nog gekoppeld aan dit item"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_accepted_a58ae1d4",
+      "context": null,
+      "msgid": "must be accepted",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet geaccepteerd worden"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_equal_to_number_6f4d7208",
+      "context": null,
+      "msgid": "must be equal to %{number}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet gelijk zijn aan %{number}"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_greater_than_number_aa83b110",
+      "context": null,
+      "msgid": "must be greater than %{number}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet groter zijn dan %{number}"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_greater_than_or_equal_d91e9bda",
+      "context": null,
+      "msgid": "must be greater than or equal to %{number}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet groter dan of gelijk zijn aan %{number}"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_less_than_number_55cfce4b",
+      "context": null,
+      "msgid": "must be less than %{number}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet kleiner zijn dan %{number}"
+        ]
+      }
+    },
+    {
+      "id": "errors_must_be_less_than_or_equal_a7474dc1",
+      "context": null,
+      "msgid": "must be less than or equal to %{number}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "moet kleiner dan of gelijk zijn aan %{number}"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_at_least_count_byte_3cb600b5",
+      "context": null,
+      "msgid": "should be at least %{count} byte(s)",
+      "plural": "should be at least %{count} byte(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet minstens %{count} byte zijn",
+          "moet minstens %{count} bytes zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_at_least_count_character_1c781454",
+      "context": null,
+      "msgid": "should be at least %{count} character(s)",
+      "plural": "should be at least %{count} character(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet minstens %{count} teken zijn",
+          "moet minstens %{count} tekens zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_at_most_count_byte_88b89def",
+      "context": null,
+      "msgid": "should be at most %{count} byte(s)",
+      "plural": "should be at most %{count} byte(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "mag maximaal %{count} byte zijn",
+          "mag maximaal %{count} bytes zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_at_most_count_character_463c90ce",
+      "context": null,
+      "msgid": "should be at most %{count} character(s)",
+      "plural": "should be at most %{count} character(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "mag maximaal %{count} teken zijn",
+          "mag maximaal %{count} tekens zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_count_byte_s_baaeef4f",
+      "context": null,
+      "msgid": "should be %{count} byte(s)",
+      "plural": "should be %{count} byte(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet %{count} byte zijn",
+          "moet %{count} bytes zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_be_count_character_s_79e4512e",
+      "context": null,
+      "msgid": "should be %{count} character(s)",
+      "plural": "should be %{count} character(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet %{count} teken zijn",
+          "moet %{count} tekens zijn"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_have_at_least_count_item_5ed9f50d",
+      "context": null,
+      "msgid": "should have at least %{count} item(s)",
+      "plural": "should have at least %{count} item(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet minstens %{count} item bevatten",
+          "moet minstens %{count} items bevatten"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_have_at_most_count_item_2bfcaca9",
+      "context": null,
+      "msgid": "should have at most %{count} item(s)",
+      "plural": "should have at most %{count} item(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "mag maximaal %{count} item bevatten",
+          "mag maximaal %{count} items bevatten"
+        ]
+      }
+    },
+    {
+      "id": "errors_should_have_count_item_s_4caceb5d",
+      "context": null,
+      "msgid": "should have %{count} item(s)",
+      "plural": "should have %{count} item(s)",
+      "translations": {
+        "en": [
+          "",
+          ""
+        ],
+        "nl": [
+          "moet %{count} item bevatten",
+          "moet %{count} items bevatten"
+        ]
+      }
+    }
+  ]
+}

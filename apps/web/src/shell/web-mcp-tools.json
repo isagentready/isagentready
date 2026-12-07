@@ -1,0 +1,591 @@
+{
+  "default": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Scan a website and return the current v3 measured-coverage report when cached results can be reused.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "Full website URL, including http or https.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "name": "scan_website"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get the latest v3 measured-coverage report without starting a new scan.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "Bare domain, for example example.com.",
+            "type": "string"
+          },
+          "only_failing": {
+            "description": "When true, each category lists only the checkpoints with the status fail or partial.",
+            "type": "boolean"
+          }
+        },
+        "required": ["domain"],
+        "type": "object"
+      },
+      "name": "get_scan_results"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get compact public rankings of the scored websites.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "grade_range": {
+            "enum": ["high", "mid", "low"],
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_rankings"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Compare two websites using complete scans and methodology-safe readiness deltas.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url_a": {
+            "description": "First full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          },
+          "url_b": {
+            "description": "Second full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url_a", "url_b"],
+        "type": "object"
+      },
+      "name": "compare_websites"
+    }
+  ],
+  "monitoring": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Scan a website and return the current v3 measured-coverage report when cached results can be reused.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "Full website URL, including http or https.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "name": "scan_website"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get the latest v3 measured-coverage report without starting a new scan.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "Bare domain, for example example.com.",
+            "type": "string"
+          },
+          "only_failing": {
+            "description": "When true, each category lists only the checkpoints with the status fail or partial.",
+            "type": "boolean"
+          }
+        },
+        "required": ["domain"],
+        "type": "object"
+      },
+      "name": "get_scan_results"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get compact public rankings of the scored websites.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "grade_range": {
+            "enum": ["high", "mid", "low"],
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_rankings"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Compare two websites using complete scans and methodology-safe readiness deltas.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url_a": {
+            "description": "First full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          },
+          "url_b": {
+            "description": "Second full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url_a", "url_b"],
+        "type": "object"
+      },
+      "name": "compare_websites"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read authorized monitoring history, including standards updates and readiness changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id"],
+        "type": "object"
+      },
+      "name": "get_monitoring_history"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read one authorized monitoring change report, including any standards update.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "run_id"],
+        "type": "object"
+      },
+      "name": "get_monitoring_diff"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read the authorized immutable monitoring policy currently applied to a site.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id"],
+        "type": "object"
+      },
+      "name": "get_monitoring_policy"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read the latest authorized monitoring outcome and see whether content, capabilities, or current standards require action.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id"],
+        "type": "object"
+      },
+      "name": "get_monitoring_status"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Set up owner monitoring and send a private email verification link.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "url": {
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url", "email"],
+        "type": "object"
+      },
+      "name": "setup_monitoring"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Change how often an owner-authorized site is checked.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule": {
+            "enum": ["daily", "weekly"],
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "schedule"],
+        "type": "object"
+      },
+      "name": "update_monitoring_schedule"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Pause owner-authorized monitoring after explicit confirmation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "confirm"],
+        "type": "object"
+      },
+      "name": "pause_monitoring"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Resume owner-authorized monitoring after explicit confirmation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "confirm"],
+        "type": "object"
+      },
+      "name": "resume_monitoring"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Queue a new ownership verification check after explicit confirmation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "confirm"],
+        "type": "object"
+      },
+      "name": "verify_monitoring_ownership"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Activate owner-authorized monitoring on a selected schedule after explicit confirmation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "enum": ["daily", "weekly"],
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": ["site_id", "schedule", "confirm"],
+        "type": "object"
+      },
+      "name": "activate_monitoring"
+    }
+  ],
+  "scan": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Scan a website and return the current v3 measured-coverage report when cached results can be reused.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "Full website URL, including http or https.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "name": "scan_website"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get the latest v3 measured-coverage report without starting a new scan.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "Bare domain, for example example.com.",
+            "type": "string"
+          },
+          "only_failing": {
+            "description": "When true, each category lists only the checkpoints with the status fail or partial.",
+            "type": "boolean"
+          }
+        },
+        "required": ["domain"],
+        "type": "object"
+      },
+      "name": "get_scan_results"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Get compact public rankings of the scored websites.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "grade_range": {
+            "enum": ["high", "mid", "low"],
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_rankings"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Compare two websites using complete scans and methodology-safe readiness deltas.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "url_a": {
+            "description": "First full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          },
+          "url_b": {
+            "description": "Second full public website URL.",
+            "pattern": "^https?://.+",
+            "type": "string"
+          }
+        },
+        "required": ["url_a", "url_b"],
+        "type": "object"
+      },
+      "name": "compare_websites"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Request a personalized PDF report through the verified-email delivery flow.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "company_name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          }
+        },
+        "required": ["domain", "email"],
+        "type": "object"
+      },
+      "name": "request_pdf_report"
+    }
+  ]
+}

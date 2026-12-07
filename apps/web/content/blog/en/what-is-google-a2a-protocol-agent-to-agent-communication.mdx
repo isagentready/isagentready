@@ -1,0 +1,744 @@
+---
+slug: "what-is-google-a2a-protocol-agent-to-agent-communication"
+title: "What Is Google's A2A Protocol? Agent-to-Agent Communication Explained"
+description: "Google's Agent-to-Agent (A2A) protocol lets AI agents find and work with each other. We cover the Agent Card, task lifecycle, A2A vs MCP and setup."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-20"
+readingTime: 10
+order: 15
+---
+
+<ProseText>In April 2025, Google introduced the Agent2Agent Protocol (A2A), an open standard that lets AI agents discover, talk to, and delegate tasks to other AI agents. While <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> connects an agent to tools, A2A connects agents to other agents so separate assistants can coordinate across enterprise workflows.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText><TextLink href="https://isagentready.com">Scan your website</TextLink> for a stable-core score when its evidence is complete. IsAgentReady reports an A2A Agent Card separately as emerging bonus evidence, so it does not change your headline score.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-a2a">What is the A2A protocol?</ProseHeading>
+
+<ProseText>The Agent2Agent Protocol (A2A) gives AI agents a shared language to communicate across vendors and frameworks. A Salesforce agent can ask an SAP agent to check inventory, or a travel-booking agent can coordinate with a payments agent, without either side knowing how the other works internally.</ProseText>
+
+<ProseText>Before A2A, multi-agent systems were largely proprietary. An agent built in LangChain could talk to other LangChain agents, while agents in Google's ADK or Amazon Bedrock remained out of reach. A2A replaces those silos with a vendor-neutral protocol built on existing web standards: <strong>HTTPS</strong> for transport, <strong>JSON-RPC 2.0</strong> for messaging, and <strong>Server-Sent Events (SSE)</strong> for streaming.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-swap-bold" iconColor="teal" title="INTEROPERABLE" description="Agents from different vendors and frameworks can find each other and hand off work." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="gold" title="SECURITY SCHEMES" description="Supports OAuth 2.0, API keys, OpenID Connect, and signed Agent Cards." />
+
+  <AlertCard icon="ph-open-ai-logo-bold" iconColor="coral" title="OPEN STANDARD" description="Governed by the Linux Foundation with 150+ supporting organizations." />
+
+</div>
+
+<ProseHeading level="h2" id="why-a2a-matters">Why A2A matters</ProseHeading>
+
+<ProseText>Enterprise software runs on specialized tools for CRM, ERP, HR, finance, and supply chain. More and more of these systems run AI agents, and those agents work in isolation. A customer service agent can look up an order, but it cannot ask the logistics agent for live shipping status. A procurement agent finds suppliers but cannot coordinate with the finance agent for budget approval.</ProseText>
+
+<ProseText>With A2A, agents share a standard protocol to:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Find each other</strong> through Agent Cards, machine-readable JSON files that list what an agent can do</li>
+
+  <li><strong>Delegate tasks</strong> across a defined lifecycle (submitted, working, completed, failed)</li>
+
+  <li><strong>Exchange mixed content</strong> including text, files, and structured data</li>
+
+  <li><strong>Stream progress</strong> in real time during long-running work</li>
+
+  <li><strong>Agree on authentication</strong> before exchanging any data</li>
+
+</ProseList>
+
+<ProseText>Gary Lerhaupt of Salesforce described the goal for orchestrating disconnected systems this way: <em>"The future of enterprise AI lies in agent-to-agent collaboration"</em>. A2A is an attempt to make that collaboration work without vendor lock-in.</ProseText>
+
+<ProseHeading level="h2" id="the-agent-card">The Agent Card: your agent's business card</ProseHeading>
+
+<ProseText>The core of A2A is the <strong>Agent Card</strong>, a JSON document at a well-known URL that tells a client agent what it needs to know before it talks to your agent.</ProseText>
+
+<ProseText>You host the Agent Card at <InlineCode>/.well-known/agent-card.json</InlineCode> (earlier versions of the spec used <InlineCode>/.well-known/agent.json</InlineCode>). The file declares:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Identity:</strong> name, description, provider, and version</li>
+
+  <li><strong>Service URL:</strong> the endpoint where the agent accepts tasks</li>
+
+  <li><strong>Capabilities:</strong> whether the agent supports streaming, push notifications, or extended cards</li>
+
+  <li><strong>Skills:</strong> specific tasks the agent can run, along with their input and output types</li>
+
+  <li><strong>Authentication:</strong> required security schemes (API key, OAuth 2.0, OpenID Connect, Mutual TLS)</li>
+
+  <li><strong>Input and output modes:</strong> supported MIME types for requests and responses</li>
+
+</ProseList>
+
+<ProseText>Here is what an Agent Card looks like in practice:</ProseText>
+
+<CodeBlock language="json" title="/.well-known/agent-card.json" code={"{\n  \"name\": \"Acme Inventory Agent\",\n  \"description\": \"Real-time inventory lookup and availability checking for Acme Corp products.\",\n  \"url\": \"https://agents.acme.com/inventory\",\n  \"provider\": {\n    \"organization\": \"Acme Corp\",\n    \"url\": \"https://acme.com\"\n  },\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\n    \"streaming\": true,\n    \"pushNotifications\": true\n  },\n  \"securitySchemes\": {\n    \"oauth2\": {\n      \"type\": \"oauth2\",\n      \"flows\": {\n        \"clientCredentials\": {\n          \"tokenUrl\": \"https://auth.acme.com/token\",\n          \"scopes\": {\n            \"inventory:read\": \"Read inventory levels\"\n          }\n        }\n      }\n    }\n  },\n  \"security\": [{ \"oauth2\": [\"inventory:read\"] }],\n  \"defaultInputModes\": [\"application/json\", \"text/plain\"],\n  \"defaultOutputModes\": [\"application/json\", \"text/plain\"],\n  \"skills\": [\n    {\n      \"id\": \"check-availability\",\n      \"name\": \"Check Product Availability\",\n      \"description\": \"Check real-time stock levels for a given SKU across all warehouses.\",\n      \"inputModes\": [\"application/json\"],\n      \"outputModes\": [\"application/json\"]\n    },\n    {\n      \"id\": \"reserve-stock\",\n      \"name\": \"Reserve Inventory\",\n      \"description\": \"Place a temporary hold on inventory for a pending order.\",\n      \"inputModes\": [\"application/json\"],\n      \"outputModes\": [\"application/json\"]\n    }\n  ]\n}"} />
+
+<Callout type="note">
+
+  <ProseText>Starting in A2A v0.3, you can <strong>cryptographically sign</strong> an Agent Card with JSON Web Signature (JWS) so client agents can verify who published it before connecting. That check matters in enterprise deployments where agents handle sensitive data.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-a2a-works">How A2A works: the task lifecycle</ProseHeading>
+
+<ProseText>Every A2A exchange follows three stages. The client agent must <strong>discover</strong> a suitable remote agent through its Agent Card, <strong>authenticate</strong> with it, and <strong>communicate</strong> by sending tasks that move through a defined lifecycle.</ProseText>
+
+<ProseHeading level="h3" id="step-1-discovery">Step 1: discovery</ProseHeading>
+
+<ProseText>The client agent fetches the Agent Card from the remote agent's well-known URL and checks its skills, capabilities, and auth requirements to decide whether it fits the current task.</ProseText>
+
+<ProseHeading level="h3" id="step-2-authentication">Step 2: authentication</ProseHeading>
+
+<ProseText>The client authenticates using whichever security scheme the Agent Card requires. A2A reuses the schemes from the OpenAPI specification:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API Key:</strong> simple token-based auth</li>
+
+  <li><strong>HTTP Bearer:</strong> JWT or opaque tokens</li>
+
+  <li><strong>OAuth 2.0:</strong> Authorization Code, Client Credentials, or Device Code flows</li>
+
+  <li><strong>OpenID Connect:</strong> identity-layer authentication</li>
+
+  <li><strong>Mutual TLS:</strong> certificate-based mutual authentication</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="step-3-communication">Step 3: task execution</ProseHeading>
+
+<ProseText>The client sends a message to the remote agent, which creates a <strong>Task</strong>, the central unit of work in A2A. Each task has a unique ID and moves through these states:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">State</Eyebrow>
+
+        <Eyebrow as="th">Description</Eyebrow>
+
+        <Eyebrow as="th">Terminal?</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><InlineCode>WORKING</InlineCode></td>
+
+        <td>Agent is actively processing the task</td>
+
+        <td>No</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>INPUT\_REQUIRED</InlineCode></td>
+
+        <td>Agent needs more information from the client</td>
+
+        <td>No</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>AUTH\_REQUIRED</InlineCode></td>
+
+        <td>Agent requires more authentication</td>
+
+        <td>No</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>COMPLETED</InlineCode></td>
+
+        <td>Task finished successfully</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>FAILED</InlineCode></td>
+
+        <td>Task hit an unrecoverable error</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>CANCELED</InlineCode></td>
+
+        <td>Client canceled the task</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td><InlineCode>REJECTED</InlineCode></td>
+
+        <td>Agent declined the task</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Tasks produce <strong>Artifacts</strong>, such as documents, data payloads, or files. Every artifact and message is built from <strong>Parts</strong>: TextPart for plain text, FilePart for binary data, and DataPart for structured JSON.</ProseText>
+
+<ProseHeading level="h3" id="streaming-and-push-notifications">Real-time updates: streaming and push notifications</ProseHeading>
+
+<ProseText>For long-running tasks, A2A gives you two ways to receive updates:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Streaming via SSE:</strong> the client opens a persistent connection and receives incremental updates as the task runs. The <InlineCode>SendStreamingMessage</InlineCode> method sends status changes and partial artifacts in real time.</li>
+
+  <li><strong>Push notifications via webhooks:</strong> for asynchronous workflows, the client registers a webhook URL and the remote agent POSTs status updates (<InlineCode>TaskStatusUpdateEvent</InlineCode>) and artifact deliveries (<InlineCode>TaskArtifactUpdateEvent</InlineCode>) to that endpoint.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="transport-protocols">Transport protocols</ProseHeading>
+
+<ProseText>A2A v0.3 supports three transport bindings so you can match what your infrastructure already uses:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Transport</Eyebrow>
+
+        <Eyebrow as="th">Best for</Eyebrow>
+
+        <Eyebrow as="th">Streaming</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>JSON-RPC 2.0</strong></td>
+
+        <td>Standard web integration, broad compatibility</td>
+
+        <td>SSE</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>gRPC</strong></td>
+
+        <td>High-throughput, low-latency microservice architectures</td>
+
+        <td>Native server-push</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>HTTP+JSON/REST</strong></td>
+
+        <td>Simple integrations, familiar REST patterns</td>
+
+        <td>SSE or polling</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText><strong>gRPC</strong> arrived in v0.3. It is a binary transport option with lower latency and smaller payloads, which helps distributed enterprise systems.</ProseText>
+
+<ProseHeading level="h2" id="a2a-vs-mcp">A2A vs MCP: how the two protocols fit together</ProseHeading>
+
+<ProseText>People often ask how A2A relates to Anthropic's <strong><TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">Model Context Protocol (MCP)</TextLink></strong>. In short, the two protocols solve different problems and are designed to work together.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">A2A</Eyebrow>
+
+        <Eyebrow as="th">MCP</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>Purpose</strong></td>
+
+        <td>Agent-to-agent collaboration</td>
+
+        <td>Agent-to-tool and resource access</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Direction</strong></td>
+
+        <td>Horizontal (peer-to-peer)</td>
+
+        <td>Vertical (agent-to-service)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Introduced</strong></td>
+
+        <td>April 2025 (Google)</td>
+
+        <td>Late 2024 (Anthropic)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Discovery</strong></td>
+
+        <td>Agent Card at well-known URL</td>
+
+        <td>Server capabilities handshake</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Task model</strong></td>
+
+        <td>Full lifecycle with states</td>
+
+        <td>Request-response tool calls</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Visibility</strong></td>
+
+        <td>Opaque: internal logic stays private</td>
+
+        <td>Transparent: tools publish their schema</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Multi-turn</strong></td>
+
+        <td>Built-in (INPUT\_REQUIRED state)</td>
+
+        <td>Not native</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Governance</strong></td>
+
+        <td>Linux Foundation</td>
+
+        <td>Anthropic (open source)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In one line, <strong>MCP connects an agent to tools and data sources</strong> such as databases, APIs, and file systems, while <strong>A2A connects agents to other agents</strong> for task delegation and collaboration.</ProseText>
+
+<ProseText>Take a procurement workflow. The procurement agent uses <strong>MCP</strong> to query internal databases for purchase history and budget data, then uses <strong>A2A</strong> to ask an external supplier agent for price comparisons and a finance agent for budget approval.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-wrench-bold" iconColor="teal" title="MCP: AGENT → TOOLS">
+
+    <ProseText>An agent connects to databases, APIs, and file systems to query a CRM, read documents, and call internal services. MCP is its <strong>toolbelt</strong>.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-users-bold" iconColor="gold" title="A2A: AGENT → AGENTS">
+
+    <ProseText>An agent delegates tasks to peers, asking a logistics agent for shipping estimates or a finance agent to process a payment. A2A is its <strong>network</strong>.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="who-backs-a2a">Who backs A2A?</ProseHeading>
+
+<ProseText>Enterprise backing for A2A grew over 2025:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>April 9, 2025:</strong> Google announces A2A with 50+ technology partners</li>
+
+  <li><strong>June 23, 2025:</strong> Google donates A2A to the Linux Foundation for vendor-neutral governance</li>
+
+  <li><strong>July 31, 2025:</strong> A2A v0.3 released with gRPC support, signed Agent Cards, and an enhanced Python SDK</li>
+
+  <li><strong>Q3 and Q4 2025:</strong> 150+ organizations back the protocol</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="linux-foundation-governance">Linux Foundation governance</ProseHeading>
+
+<ProseText>Moving the Agent2Agent project under the Linux Foundation turned A2A from a Google-led effort into a vendor-neutral standard backed by these founding members:</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="GOOGLE" value="Creator" variant="default" />
+
+  <StatCard label="AWS" value="Founding" variant="default" />
+
+  <StatCard label="MICROSOFT" value="Founding" variant="default" />
+
+  <StatCard label="SALESFORCE" value="Founding" variant="default" />
+
+  <StatCard label="SAP" value="Founding" variant="default" />
+
+  <StatCard label="SERVICENOW" value="Founding" variant="default" />
+
+  <StatCard label="CISCO" value="Founding" variant="default" />
+
+  <StatCard label="150+" value="Partners" variant="default" />
+
+</div>
+
+<ProseText>Other backers include technology companies (Atlassian, Box, Cohere, Intuit, LangChain, MongoDB, PayPal, UKG, Workday) and global consulting firms (Accenture, BCG, Capgemini, Cognizant, Deloitte, HCLTech, Infosys, KPMG, McKinsey, PwC, TCS, Wipro).</ProseText>
+
+<ProseHeading level="h2" id="current-adoption">Current adoption and implementations</ProseHeading>
+
+<ProseText>Several platforms already integrate A2A:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Salesforce Agentforce:</strong> integrating A2A so its agents can work with agents on other platforms</li>
+
+  <li><strong>SAP Joule:</strong> adding A2A to connect its enterprise assistant with external agents</li>
+
+  <li><strong>ServiceNow Agent Control Tower:</strong> adding A2A support for cross-platform workflows</li>
+
+  <li><strong>Google ADK:</strong> builds A2A directly into Google's Agent Development Kit, so ADK agents speak A2A out of the box</li>
+
+  <li><strong>Amazon Bedrock AgentCore:</strong> AWS documents A2A as a supported protocol contract for Bedrock agents</li>
+
+</ProseList>
+
+<ProseText>Reference implementations and SDKs are available in <strong>Python</strong> and <strong>Java</strong> (including a Quarkus integration).</ProseText>
+
+<Callout type="note">
+
+  <ProseText>These integrations show where A2A is available today. They do not measure adoption rates or forecast future use, and the scanner does not track enterprise deployments.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-to-implement-a2a">How to implement A2A</ProseHeading>
+
+<ProseText>Your setup depends on whether you <strong>expose an agent</strong> (server) or <strong>call other agents</strong> (client). The steps below cover the server side, where you make your agent discoverable and callable.</ProseText>
+
+<ProseHeading level="h3" id="step-1-create-agent-card">Step 1: create your Agent Card</ProseHeading>
+
+<ProseText>Host a JSON file at <InlineCode>/.well-known/agent-card.json</InlineCode> on your domain so other agents can discover your service:</ProseText>
+
+<CodeBlock language="json" title="/.well-known/agent-card.json" code={"{\n  \"name\": \"Your Agent Name\",\n  \"description\": \"Clear, concise description of what your agent does.\",\n  \"url\": \"https://yourdomain.com/a2a\",\n  \"provider\": {\n    \"organization\": \"Your Company\",\n    \"url\": \"https://yourdomain.com\"\n  },\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\n    \"streaming\": false,\n    \"pushNotifications\": false\n  },\n  \"securitySchemes\": {\n    \"apiKey\": {\n      \"type\": \"apiKey\",\n      \"in\": \"header\",\n      \"name\": \"X-API-Key\"\n    }\n  },\n  \"security\": [{ \"apiKey\": [] }],\n  \"defaultInputModes\": [\"application/json\"],\n  \"defaultOutputModes\": [\"application/json\"],\n  \"skills\": [\n    {\n      \"id\": \"your-skill-id\",\n      \"name\": \"Human-Readable Skill Name\",\n      \"description\": \"What this skill does and when to use it.\"\n    }\n  ]\n}"} />
+
+<ProseHeading level="h3" id="step-2-implement-endpoints">Step 2: implement the A2A endpoints</ProseHeading>
+
+<ProseText>At minimum, your A2A server needs three JSON-RPC methods:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>message/send</InlineCode>: receive a message from a client agent and create or update a task</li>
+
+  <li><InlineCode>tasks/get</InlineCode>: return the current state of a task by ID</li>
+
+  <li><InlineCode>tasks/cancel</InlineCode>: cancel an in-progress task</li>
+
+</ProseList>
+
+<ProseText>Optional methods cover streaming, listing, and webhooks:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>message/stream</InlineCode>: stream real-time updates over SSE</li>
+
+  <li><InlineCode>tasks/list</InlineCode>: list tasks for a given context</li>
+
+  <li><InlineCode>tasks/pushNotification/\*</InlineCode>: manage webhook subscriptions</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="step-3-handle-task-lifecycle">Step 3: handle the task lifecycle</ProseHeading>
+
+<ProseText>When a client sends a message, your server follows this sequence:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Validate authentication against your declared security schemes</li>
+
+  <li>Create a new Task with status <InlineCode>WORKING</InlineCode></li>
+
+  <li>Process the request, and set status to <InlineCode>INPUT\_REQUIRED</InlineCode> if you need more information</li>
+
+  <li>Generate Artifacts for your output and set status to <InlineCode>COMPLETED</InlineCode></li>
+
+  <li>If the request fails, set status to <InlineCode>FAILED</InlineCode> with a descriptive error message</li>
+
+</ProseList>
+
+<CodeBlock language="json" title="Example: JSON-RPC message/send request" code={"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"req-001\",\n  \"method\": \"message/send\",\n  \"params\": {\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"kind\": \"text\",\n          \"text\": \"Check availability for SKU-7890 in the EU warehouse\"\n        }\n      ]\n    }\n  }\n}"} />
+
+<CodeBlock language="json" title="Example: Completed task response" code={"{\n  \"jsonrpc\": \"2.0\",\n  \"id\": \"req-001\",\n  \"result\": {\n    \"id\": \"task-abc-123\",\n    \"status\": {\n      \"state\": \"completed\"\n    },\n    \"artifacts\": [\n      {\n        \"parts\": [\n          {\n            \"kind\": \"data\",\n            \"data\": {\n              \"sku\": \"SKU-7890\",\n              \"warehouse\": \"EU-AMS\",\n              \"available\": 342,\n              \"reserved\": 18\n            }\n          }\n        ]\n      }\n    ]\n  }\n}"} />
+
+<ProseHeading level="h2" id="expected-impact">What implementing A2A means for your website</ProseHeading>
+
+<ProseText>Implementing A2A has four practical consequences for a website:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="DISCOVERABILITY">
+
+    <ProseText>An Agent Card publishes claimed capabilities at a known URL, which does not prove that any client discovered or evaluated the service.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-plugs-connected-bold" iconColor="gold" title="INTEGRATION">
+
+    <ProseText>A2A standardizes interface metadata and task exchange, while actual compatibility still depends on the client, authentication, and implementation.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-chart-line-up-bold" iconColor="coral" title="EVIDENCE SCOPE">
+
+    <ProseText>Publishing A2A metadata does not predict traffic, adoption, or task success. You need runtime evidence to measure those outcomes.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-trophy-bold" iconColor="teal" title="IMPLEMENTATION FIT">
+
+    <ProseText>A2A fits services that run a real remote agent capability. Informational sites may have no reason to implement it.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>IsAgentReady checks for a valid Agent Card at <InlineCode>/.well-known/agent-card.json</InlineCode> and reports it as emerging bonus evidence that does not affect your headline score. WebMCP is experimental, non-scored evidence. Neither signal predicts adoption or task success.</ProseText>
+
+<ProseHeading level="h2" id="who-should-implement-a2a">Who should implement A2A?</ProseHeading>
+
+<ProseText>A2A does not fit every website. It fits services that have <strong>capabilities other agents would want to use</strong>, such as:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>SaaS platforms</strong> with APIs that other systems integrate with (CRM, ERP, HR, e-commerce)</li>
+
+  <li><strong>API providers</strong> offering data or services that AI agents can use (weather, payments, shipping, identity verification)</li>
+
+  <li><strong>AI service companies</strong> building specialized agents that need to work with other agents</li>
+
+  <li><strong>Enterprise software vendors</strong> whose products sit inside larger business workflows</li>
+
+  <li><strong>Marketplace operators</strong> where multiple parties need coordinated interactions</li>
+
+</ProseList>
+
+<ProseText>If your site is mostly informational (a blog, portfolio, or marketing site), A2A is less relevant. Focus on other AI readiness categories, such as <TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">structured data, semantic HTML, and content discovery</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>You do not need a full A2A server to start. Publishing an Agent Card first announces that your service exists and what it does, and you can add the task-handling endpoints later.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="security-considerations">Security considerations</ProseHeading>
+
+<ProseText>A2A includes these security features:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Opaque agents:</strong> remote agents keep their internal logic, memory, and implementation private and share only what the Agent Card declares.</li>
+
+  <li><strong>Signed Agent Cards:</strong> from v0.3 onward, you can sign Agent Cards with JWS (RFC 7515) so clients can verify the agent's identity and the card's integrity before connecting.</li>
+
+  <li><strong>Standard auth schemes:</strong> A2A follows OpenAPI security schemes, so teams can reuse their existing OAuth 2.0 and OIDC infrastructure.</li>
+
+  <li><strong>Zero-trust compatibility:</strong> the protocol supports mutual TLS and fits into enterprise zero-trust architectures.</li>
+
+  <li><strong>Task-level access control:</strong> each skill can declare its own security requirements for fine-grained permissions.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="timeline-and-roadmap">Timeline and roadmap</ProseHeading>
+
+<ProseText>Where the specification stands so far:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Date</Eyebrow>
+
+        <Eyebrow as="th">Milestone</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>April 2025</strong></td>
+
+        <td>Google announces A2A with 50+ partners and publishes the draft specification</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>June 2025</strong></td>
+
+        <td>Donated to the Linux Foundation; AWS, Microsoft, Cisco, Salesforce, SAP, and ServiceNow join as founding members</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>July 2025</strong></td>
+
+        <td>v0.3 released with gRPC support, signed Agent Cards, and Python SDK enhancements</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Late 2025</strong></td>
+
+        <td>Production-ready v1.0 expected with official SDKs for multiple languages</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Implementation focus</strong></td>
+
+        <td>Dynamic UX negotiation and streaming reliability</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>The protocol is still evolving. Expected changes include formal authorization schemes in Agent Cards, dynamic skill validation methods, and dynamic UX negotiation, such as adding audio or video in the middle of a conversation.</ProseText>
+
+<ProseHeading level="h2" id="getting-started">Getting started</ProseHeading>
+
+<ProseText>If you want to try A2A or prepare an endpoint, start here:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Publish an Agent Card:</strong> add a minimal <InlineCode>/.well-known/agent-card.json</InlineCode> that describes your service and skills, even before you build backend endpoints.</li>
+
+  <li><strong>Scan your website:</strong> run <TextLink href="https://isagentready.com" target="_blank">IsAgentReady</TextLink> to see how your site scores on agent protocol support.</li>
+
+  <li><strong>Read the spec:</strong> the <TextLink href="https://a2a-protocol.org/latest/specification/" target="_blank">official A2A specification</TextLink> covers transport bindings for JSON-RPC, gRPC, and REST.</li>
+
+  <li><strong>Try an SDK:</strong> Google provides Python and Java SDKs with sample implementations, and the <TextLink href="https://github.com/a2aproject/A2A" target="_blank">A2A GitHub repository</TextLink> has quickstarts.</li>
+
+  <li><strong>Check the Agent Card schema:</strong> learn the required and optional fields so your Agent Card is complete.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="conclusion">Where A2A stands</ProseHeading>
+
+<ProseText>A2A standardizes how AI agents work together. It defines an <strong>agent web</strong>, a network where agents discover each other, authenticate, and delegate tasks across organizational boundaries.</ProseText>
+
+<ProseText>Backing from the Linux Foundation, founding members including Google, AWS, Microsoft, Salesforce, SAP, and ServiceNow, and more than 150 participating organizations shows substantial standards activity. Standards activity alone does not guarantee adoption, though, so implement A2A when you have a real interoperability need.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://a2a-protocol.org/latest/specification/" target="_blank">A2A Protocol Specification</TextLink>: Official protocol specification with full technical details</li>
+
+  <li><TextLink href="https://developers.googleblog.com/en/a2a-a-new-era-of-agent-interoperability/" target="_blank">Announcing the Agent2Agent Protocol (A2A)</TextLink>: Google's original announcement blog post (April 2025)</li>
+
+  <li><TextLink href="https://cloud.google.com/blog/products/ai-machine-learning/agent2agent-protocol-is-getting-an-upgrade" target="_blank">Agent2Agent Protocol is Getting an Upgrade</TextLink>: Google Cloud blog on v0.3 updates</li>
+
+  <li><TextLink href="https://www.linuxfoundation.org/press/linux-foundation-launches-the-agent2agent-protocol-project-to-enable-secure-intelligent-communication-between-ai-agents" target="_blank">Linux Foundation Launches the Agent2Agent Protocol Project</TextLink>: Linux Foundation governance announcement</li>
+
+  <li><TextLink href="https://github.com/a2aproject/A2A" target="_blank">A2A GitHub Repository</TextLink>: Open source code, SDKs, and sample implementations</li>
+
+  <li><TextLink href="https://www.ibm.com/think/topics/agent2agent-protocol" target="_blank">What Is Agent2Agent (A2A) Protocol?</TextLink>: IBM's technical overview</li>
+
+  <li><TextLink href="https://auth0.com/blog/mcp-vs-a2a/" target="_blank">MCP vs A2A: A Guide to AI Agent Communication Protocols</TextLink>: Auth0's comparison of the two protocols</li>
+
+  <li><TextLink href="https://developers.googleblog.com/agents-adk-agent-engine-a2a-enhancements-google-io/" target="_blank">What's New with Agents: ADK, Agent Engine, and A2A Enhancements</TextLink>: Google I/O updates</li>
+
+  <li><TextLink href="https://www.infoworld.com/article/4032776/google-upgrades-agent2agent-protocol-with-grpc-and-enterprise-grade-security.html" target="_blank">Google Upgrades Agent2Agent Protocol with gRPC and Enterprise-Grade Security</TextLink>: InfoWorld analysis of v0.3</li>
+
+  <li><TextLink href="https://cloudwars.com/ai/google-advances-agent2agent-a2a-protocol-gains-microsoft-and-sap-backing/" target="_blank">Google Advances A2A Protocol, Gains Microsoft and SAP Backing</TextLink>: Cloud Wars coverage of enterprise adoption</li>
+
+</ProseList>

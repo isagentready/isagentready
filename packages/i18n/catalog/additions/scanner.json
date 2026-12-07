@@ -1,0 +1,5941 @@
+{
+  "domain": "scanner",
+  "messages": [
+    {
+      "id": "scanner_a_form_can_submit_without_a_0a73aeaa",
+      "context": null,
+      "msgid": "A form can submit without a confirmation step.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een formulier kan zonder bevestigingsstap worden verzonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_heading_has_no_text_7fe70ac4",
+      "context": null,
+      "msgid": "A heading has no text.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een kop heeft geen tekst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_page_answers_with_status_a5fa9be8",
+      "context": null,
+      "msgid": "A missing page answers with status 200.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een ontbrekende pagina antwoordt met status 200."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_page_redirects_to_another_42f545a2",
+      "context": null,
+      "msgid": "A missing page redirects to another origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een ontbrekende pagina verwijst door naar een andere origin."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_page_returns_an_unexpected_7eb0526c",
+      "context": null,
+      "msgid": "A missing page returns an unexpected status.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een ontbrekende pagina geeft een onverwachte status."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_redirect_breaks_the_redirect_rules_e0622c0c",
+      "context": null,
+      "msgid": "a redirect breaks the redirect rules",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een doorverwijzing breekt de doorverwijsregels"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_redirect_drops_https_53acd5f5",
+      "context": null,
+      "msgid": "a redirect drops HTTPS",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een doorverwijzing laat HTTPS vallen"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_redirect_is_not_valid_219668a9",
+      "context": null,
+      "msgid": "a redirect is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een doorverwijzing is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_redirect_leads_to_an_excluded_29e0f228",
+      "context": null,
+      "msgid": "a redirect leads to an excluded URL",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een doorverwijzing leidt naar een uitgesloten URL"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_redirect_of_a_post_request_51a54e34",
+      "context": null,
+      "msgid": "a redirect of a POST request is not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een doorverwijzing van een POST-verzoek is niet toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_robots_meta_tag_blocks_indexing_c24bb7cc",
+      "context": null,
+      "msgid": "A robots meta tag blocks indexing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een robots-metatag blokkeert indexering."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_robots_meta_tag_restricts_crawlers_3a12a5d0",
+      "context": null,
+      "msgid": "A robots meta tag restricts crawlers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een robots-metatag beperkt crawlers."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_sensitive_form_can_submit_without_dea7f9ca",
+      "context": null,
+      "msgid": "A sensitive form can submit without a confirmation step.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een gevoelig formulier kan zonder bevestigingsstap worden verzonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_server_card_tells_clients_where_f78ce23f",
+      "context": null,
+      "msgid": "A server card tells clients where to connect. The live check verifies the endpoint.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een serverkaart vertelt clients waar ze verbinding kunnen maken. De livecontrole verifieert het eindpunt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_tool_schema_is_not_valid_14d95eda",
+      "context": null,
+      "msgid": "a tool schema is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een toolschema is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_webmcp_tool_definition_is_not_a16c839c",
+      "context": null,
+      "msgid": "A WebMCP tool definition is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een WebMCP-tooldefinitie is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_access_and_discovery_d295a9ee",
+      "context": null,
+      "msgid": "Access and discovery",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toegang en vindbaarheid"
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_ap2_reference_uri_to_0ecc2377",
+      "context": null,
+      "msgid": "Add the AP2 reference URI to capabilities.extensions in the agent card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de referentie-URI van AP2 toe aan capabilities.extensions in de agentkaart."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_auth_metadata_0fffc9af",
+      "context": null,
+      "msgid": "Agent auth metadata",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Auth-metadata voor agents"
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_interfaces_dc97bf10",
+      "context": null,
+      "msgid": "Agent interfaces",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agent-interfaces"
+        ]
+      }
+    },
+    {
+      "id": "scanner_agents_can_only_read_the_task_0c6cb51f",
+      "context": null,
+      "msgid": "Agents can only read the task surface, not act on it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agents kunnen het taakoppervlak alleen lezen, niet gebruiken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agents_cannot_reach_a_task_surface_4150a1dc",
+      "context": null,
+      "msgid": "Agents cannot reach a task surface.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agents kunnen geen taakoppervlak bereiken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_have_path_restrictions_but_988c6c74",
+      "context": null,
+      "msgid": "AI crawlers have path restrictions, but none covers the homepage or a page that it links.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers hebben padbeperkingen, maar geen daarvan raakt de homepage of een pagina waarnaar die linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_usage_preferences_739c7490",
+      "context": null,
+      "msgid": "AI usage preferences",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-gebruiksvoorkeuren"
+        ]
+      }
+    },
+    {
+      "id": "scanner_all_other_agents_91bc7a86",
+      "context": null,
+      "msgid": "all other agents",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "alle andere agents"
+        ]
+      }
+    },
+    {
+      "id": "scanner_allow_known_ai_user_agents_in_6b4e9c32",
+      "context": null,
+      "msgid": "Allow known AI user agents in your WAF or CDN rules, so that the homepage answers with HTTP 200. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sta bekende AI-user-agents toe in je WAF- of CDN-regels, zodat de homepage met HTTP 200 antwoordt. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_an_agent_can_call_a_protected_f8aadbac",
+      "context": null,
+      "msgid": "An agent can call a protected API or MCP server without a person only when the site publishes machine-readable auth metadata.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een agent kan een beschermde API of MCP-server alleen zonder mens aanroepen als de site machineleesbare auth-metadata publiceert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_an_agent_can_read_the_ap2_d2d2ed17",
+      "context": null,
+      "msgid": "An agent can read the AP2 extension to discover payment support.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een agent kan de AP2-extensie lezen om te zien of de dienst betalingen ondersteunt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_an_entry_is_not_valid_02ed858b",
+      "context": null,
+      "msgid": "an entry is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een item is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_an_sdk_or_cli_is_only_9fcee791",
+      "context": null,
+      "msgid": "An SDK or CLI is only mentioned, not published.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een SDK of CLI wordt alleen genoemd, niet gepubliceerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_aria_hidden_hides_the_whole_page_45bcf39d",
+      "context": null,
+      "msgid": "aria-hidden hides the whole page body.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "aria-hidden verbergt de hele pagina-inhoud."
+        ]
+      }
+    },
+    {
+      "id": "scanner_browser_security_not_used_by_agents_b5e62fd2",
+      "context": null,
+      "msgid": "Browser security, not used by agents. It does not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Browserbeveiliging, niet gebruikt door agents. Het verandert de score niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_code_blocks_in_the_docs_do_73475348",
+      "context": null,
+      "msgid": "Code blocks in the docs do not name their language.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Codeblokken in de documentatie noemen hun taal niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_content_hidden_with_aria_hidden_can_99a4a8d5",
+      "context": null,
+      "msgid": "Content hidden with aria-hidden can still get keyboard focus.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Inhoud die met aria-hidden is verborgen, kan nog toetsenbordfocus krijgen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_cors_is_not_needed_here_9b94adf6",
+      "context": null,
+      "msgid": "CORS is not needed here",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "CORS is hier niet nodig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_drafts_with_low_adoption_they_do_7f653f5a",
+      "context": null,
+      "msgid": "Drafts with low adoption. They do not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Concepten met weinig adoptie. Ze veranderen de score niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_emerging_discovery_files_and_protocols_they_1c135b79",
+      "context": null,
+      "msgid": "Emerging discovery files and protocols. They do not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Opkomende discovery-bestanden en protocollen. Ze veranderen de score niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_emerging_practices_fdbaa6d7",
+      "context": null,
+      "msgid": "Emerging practices",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Opkomende praktijken"
+        ]
+      }
+    },
+    {
+      "id": "scanner_experimental_protocols_4d0a9dd0",
+      "context": null,
+      "msgid": "Experimental protocols",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Experimentele protocollen"
+        ]
+      }
+    },
+    {
+      "id": "scanner_form_fields_have_no_autocomplete_attribute_0146bdd9",
+      "context": null,
+      "msgid": "Form fields have no autocomplete attribute.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Formuliervelden hebben geen autocomplete-attribuut."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_the_organization_or_website_node_cfdbfd22",
+      "context": null,
+      "msgid": "Give the Organization or WebSite node the url of this site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef de Organization- of WebSite-node de url van deze site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_hsts_does_not_include_subdomains_1116164a",
+      "context": null,
+      "msgid": "HSTS does not include subdomains.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HSTS geldt niet voor subdomeinen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_interaction_26d58a69",
+      "context": null,
+      "msgid": "Interaction",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Interactie"
+        ]
+      }
+    },
+    {
+      "id": "scanner_it_has_too_many_entries_5d111127",
+      "context": null,
+      "msgid": "it has too many entries",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het heeft te veel items"
+        ]
+      }
+    },
+    {
+      "id": "scanner_it_redirects_to_another_origin_916eab7f",
+      "context": null,
+      "msgid": "it redirects to another origin",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het verwijst door naar een andere origin"
+        ]
+      }
+    },
+    {
+      "id": "scanner_it_redirects_to_another_site_48fb47de",
+      "context": null,
+      "msgid": "it redirects to another site",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het verwijst door naar een andere site"
+        ]
+      }
+    },
+    {
+      "id": "scanner_let_verified_agents_fetch_your_public_344dd1e4",
+      "context": null,
+      "msgid": "Let verified agents fetch your public pages without a CAPTCHA or JavaScript challenge. Keep your rate limits. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat geverifieerde agents je openbare pagina's ophalen zonder CAPTCHA of JavaScript-controle. Houd je rate limits. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_links_in_llms_txt_do_not_2a48014f",
+      "context": null,
+      "msgid": "Links in llms.txt do not load.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Links in llms.txt laden niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_llms_txt_has_no_links_to_799571f8",
+      "context": null,
+      "msgid": "llms.txt has no links to check.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "llms.txt heeft geen links om te controleren."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_robots_txt_answer_with_http_b66640eb",
+      "context": null,
+      "msgid": "Make /robots.txt answer with HTTP 200 or a 4xx status, never a server error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat /robots.txt antwoorden met HTTP 200 of een 4xx-status, nooit met een serverfout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_homepage_answer_bot_requests_853c7e3f",
+      "context": null,
+      "msgid": "Make the homepage answer bot requests with HTTP 200. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat de homepage botverzoeken met HTTP 200 beantwoorden. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_markdown_is_available_for_only_some_8af79a86",
+      "context": null,
+      "msgid": "Markdown is available for only some pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Markdown is maar voor een deel van de pagina's beschikbaar."
+        ]
+      }
+    },
+    {
+      "id": "scanner_name_the_endpoint_of_the_mcp_ef6ef823",
+      "context": null,
+      "msgid": "Name the endpoint of the MCP server in the transport of the server card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Noem het endpoint van de MCP-server in het transport van de serverkaart."
+        ]
+      }
+    },
+    {
+      "id": "scanner_nlweb_answers_over_http_only_not_9bf01793",
+      "context": null,
+      "msgid": "NLWeb answers over HTTP only, not over MCP.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "NLWeb antwoordt alleen via HTTP, niet via MCP."
+        ]
+      }
+    },
+    {
+      "id": "scanner_nlweb_answers_over_mcp_only_not_7fa7b991",
+      "context": null,
+      "msgid": "NLWeb answers over MCP only, not over HTTP.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "NLWeb antwoordt alleen via MCP, niet via HTTP."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_a2a_agent_card_was_found_f0847724",
+      "context": null,
+      "msgid": "No A2A agent card was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen A2A-agentkaart gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_agent_content_contracts_were_found_319a54da",
+      "context": null,
+      "msgid": "No agent content contracts were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn geen inhoudscontracten voor agents gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_agent_skills_index_was_found_32e3415a",
+      "context": null,
+      "msgid": "No agent skills index was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen index met agentskills gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_agentic_commerce_protocol_manifest_was_2cf2351a",
+      "context": null,
+      "msgid": "No Agentic Commerce Protocol manifest was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen Agentic Commerce Protocol-manifest gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_agents_json_file_was_found_2dd86805",
+      "context": null,
+      "msgid": "No agents.json file was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen agents.json-bestand gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_agents_md_file_was_found_7ad02256",
+      "context": null,
+      "msgid": "No AGENTS.md file was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen AGENTS.md-bestand gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_ap2_extension_was_found_da721f71",
+      "context": null,
+      "msgid": "No AP2 extension was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen AP2-extensie gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_api_catalog_was_found_9bb65a94",
+      "context": null,
+      "msgid": "No API catalog was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen API-catalogus gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_api_response_was_available_a867b60d",
+      "context": null,
+      "msgid": "no API response was available",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "er was geen API-antwoord beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_authentication_metadata_for_agents_was_577be4b1",
+      "context": null,
+      "msgid": "No authentication metadata for agents was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen authenticatiemetadata voor agents gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_author_is_named_b38d1e3e",
+      "context": null,
+      "msgid": "No author is named.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er wordt geen auteur genoemd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_change_date_was_found_66638c99",
+      "context": null,
+      "msgid": "No change date was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen wijzigingsdatum gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_checkout_markers_for_agents_were_57b6ae4f",
+      "context": null,
+      "msgid": "No checkout markers for agents were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn geen afrekenmarkeringen voor agents gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_commerce_surface_was_detected_626e985d",
+      "context": null,
+      "msgid": "No commerce surface was detected.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen commerceoppervlak gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_content_security_policy_header_was_7f816789",
+      "context": null,
+      "msgid": "No Content-Security-Policy header was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen Content-Security-Policy-header gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_content_usage_preference_is_declared_70c2286d",
+      "context": null,
+      "msgid": "No content usage preference is declared.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen voorkeur voor inhoudsgebruik opgegeven."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_dns_aid_records_were_found_db918223",
+      "context": null,
+      "msgid": "No DNS-AID records were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn geen DNS-AID-records gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_hsts_header_was_found_380fe322",
+      "context": null,
+      "msgid": "No HSTS header was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen HSTS-header gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_json_ld_structured_data_was_545bbbe5",
+      "context": null,
+      "msgid": "No JSON-LD structured data was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen JSON-LD-gestructureerde data gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_llms_txt_file_was_found_99c844bd",
+      "context": null,
+      "msgid": "No llms.txt file was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen llms.txt-bestand gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_mcp_server_card_was_found_eb46995c",
+      "context": null,
+      "msgid": "No MCP server card was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen MCP-serverkaart gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_nlweb_ask_endpoint_was_found_edc3f903",
+      "context": null,
+      "msgid": "No NLWeb ask endpoint was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen NLWeb-ask-eindpunt gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_oauth_metadata_was_found_5d0220bd",
+      "context": null,
+      "msgid": "No OAuth metadata was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen OAuth-metadata gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_openapi_document_was_found_28f947da",
+      "context": null,
+      "msgid": "No OpenAPI document was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen OpenAPI-document gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_openapi_document_was_found_55711d30",
+      "context": null,
+      "msgid": "no OpenAPI document was found",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "er is geen OpenAPI-document gevonden"
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_organization_structured_data_was_found_0e53b3fb",
+      "context": null,
+      "msgid": "No organization structured data was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen gestructureerde data voor de organisatie gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_pricing_page_was_found_111dafa2",
+      "context": null,
+      "msgid": "No pricing page was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen prijspagina gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_protected_resource_metadata_was_found_06509138",
+      "context": null,
+      "msgid": "No protected resource metadata was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen metadata van een beschermde resource gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_publication_or_change_date_was_aa9ed284",
+      "context": null,
+      "msgid": "No publication or change date was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen publicatie- of wijzigingsdatum gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_referrer_policy_header_was_found_9e2905fa",
+      "context": null,
+      "msgid": "No Referrer-Policy header was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen Referrer-Policy-header gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_sdk_or_cli_was_found_d5bec64c",
+      "context": null,
+      "msgid": "No SDK or CLI was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen SDK of CLI gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_structured_data_for_the_page_e285ceb5",
+      "context": null,
+      "msgid": "No structured data for the page type was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen gestructureerde data voor het paginatype gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_trust_pages_were_found_47ae4a03",
+      "context": null,
+      "msgid": "No trust pages were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn geen vertrouwenspagina's gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_universal_commerce_protocol_manifest_was_ccf163e2",
+      "context": null,
+      "msgid": "No Universal Commerce Protocol manifest was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen Universal Commerce Protocol-manifest gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_webmcp_tools_were_found_7375feac",
+      "context": null,
+      "msgid": "No WebMCP tools were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn geen WebMCP-tools gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_x402_payment_challenge_was_found_6a02f3fe",
+      "context": null,
+      "msgid": "No x402 payment challenge was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen x402-betaaluitdaging gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_x_content_type_options_header_0efa9e1e",
+      "context": null,
+      "msgid": "No X-Content-Type-Options header was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen X-Content-Type-Options-header gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_xml_sitemap_was_found_4baea7c7",
+      "context": null,
+      "msgid": "No XML sitemap was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is geen XML-sitemap gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_one_ai_crawler_has_targeted_path_591c7841",
+      "context": null,
+      "msgid": "One AI crawler has targeted path restrictions: %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Eén AI-crawler heeft gerichte padrestricties: %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_one_ai_crawler_has_targeted_path_da39afbc",
+      "context": null,
+      "msgid": "One AI crawler has targeted path restrictions: %{restricted}. Not mentioned (default allow): %{not_mentioned}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Eén AI-crawler heeft gerichte padrestricties: %{restricted}. Niet vermeld (standaard toegestaan): %{not_mentioned}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_one_ai_crawler_is_blocked_consider_c5035d4e",
+      "context": null,
+      "msgid": "One AI crawler is blocked. Consider allowing it to improve AI discoverability.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Eén AI-crawler is geblokkeerd. Overweeg die toe te staan om de AI-vindbaarheid te verbeteren."
+        ]
+      }
+    },
+    {
+      "id": "scanner_only_a_dns_aid_txt_record_345d8448",
+      "context": null,
+      "msgid": "Only a DNS-AID TXT record was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is alleen een DNS-AID-TXT-record gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_only_older_rate_limit_headers_were_53de8877",
+      "context": null,
+      "msgid": "Only older rate limit headers were found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er zijn alleen oudere rate-limitheaders gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_other_origins_are_not_allowed_0e00211b",
+      "context": null,
+      "msgid": "other origins are not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "andere origins zijn niet toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_our_probe_does_not_support_the_060af4fb",
+      "context": null,
+      "msgid": "our probe does not support the SSE transport safely",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "onze controle ondersteunt het SSE-transport niet veilig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_our_probe_does_not_support_this_20a34885",
+      "context": null,
+      "msgid": "our probe does not support this transport",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "onze controle ondersteunt dit transport niet"
+        ]
+      }
+    },
+    {
+      "id": "scanner_our_probe_does_not_support_this_62ffd571",
+      "context": null,
+      "msgid": "our probe does not support this request",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "onze controle ondersteunt dit verzoek niet"
+        ]
+      }
+    },
+    {
+      "id": "scanner_our_probe_does_not_support_this_9cb46b9b",
+      "context": null,
+      "msgid": "Our probe does not support this setup, so this was not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Onze controle ondersteunt deze opzet niet, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_our_probe_ran_out_of_time_feda862a",
+      "context": null,
+      "msgid": "Our probe ran out of time, so this was not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Onze controle had te weinig tijd, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_protected_resource_metadata_names_an_authorization_69a30c69",
+      "context": null,
+      "msgid": "Protected resource metadata names an authorization server with valid metadata, PKCE S256 and scopes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Protected resource metadata noemt een autorisatieserver met geldige metadata, PKCE S256 en scopes."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_protected_resource_metadata_rfc_9728_8b14b7d5",
+      "context": null,
+      "msgid": "Publish protected resource metadata (RFC 9728) for your origin that names an authorization server with RFC 8414 metadata, PKCE S256 and scopes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer protected resource metadata (RFC 9728) voor je origin die een autorisatieserver noemt met RFC 8414-metadata, PKCE S256 en scopes."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_the_server_card_in_an_20d52e9b",
+      "context": null,
+      "msgid": "Publish the server card in an AI catalog or at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer de serverkaart in een AI-catalogus of op het MCP-eindpunt gevolgd door /server-card."
+        ]
+      }
+    },
+    {
+      "id": "scanner_readable_content_6d4d8afe",
+      "context": null,
+      "msgid": "Readable content",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Leesbare inhoud"
+        ]
+      }
+    },
+    {
+      "id": "scanner_reading_a_resource_returned_an_error_c13dd636",
+      "context": null,
+      "msgid": "reading a resource returned an error",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het lezen van een resource gaf een fout"
+        ]
+      }
+    },
+    {
+      "id": "scanner_register_tools_with_document_modelcontext_registertool_11aabb36",
+      "context": null,
+      "msgid": "Register tools with document.modelContext.registerTool().",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Registreer gereedschappen met document.modelContext.registerTool()."
+        ]
+      }
+    },
+    {
+      "id": "scanner_repeated_landmarks_have_no_distinct_labels_953667b4",
+      "context": null,
+      "msgid": "Repeated landmarks have no distinct labels.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Herhaalde landmarks hebben geen eigen labels."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_at_url_has_no_32c377f0",
+      "context": null,
+      "msgid": "robots.txt at %{url} has no rules, so RFC 9309 allows every crawler.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt op %{url} heeft geen regels, dus RFC 9309 staat elke crawler toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_blocks_ai_crawlers_from_7b70ccfd",
+      "context": null,
+      "msgid": "robots.txt blocks AI crawlers from pages that the homepage links to.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt blokkeert AI-crawlers voor pagina's waar de homepage naar linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_blocks_some_ai_crawlers_d3b305e1",
+      "context": null,
+      "msgid": "robots.txt blocks some AI crawlers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt blokkeert een deel van de AI-crawlers."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_could_not_be_judged_8ebb4e50",
+      "context": null,
+      "msgid": "robots.txt could not be judged.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt kon niet worden beoordeeld."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_does_not_name_the_222950bf",
+      "context": null,
+      "msgid": "robots.txt does not name the sitemap.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt noemt de sitemap niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_excludes_the_url_393b63a9",
+      "context": null,
+      "msgid": "robots.txt excludes the URL",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt sluit de URL uit"
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_a_group_for_e2e4106d",
+      "context": null,
+      "msgid": "robots.txt has a group for the shared AI training token __usage_ai-training.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft een groep voor het gedeelde AI-trainingstoken __usage_ai-training."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_no_group_for_65a73751",
+      "context": null,
+      "msgid": "robots.txt has no group for the shared AI training token __usage_ai-training.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft geen groep voor het gedeelde AI-trainingstoken __usage_ai-training."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_no_user_agent_6dda4821",
+      "context": null,
+      "msgid": "robots.txt has no user-agent group.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft geen user-agentgroep."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_the_wrong_content_b22c7781",
+      "context": null,
+      "msgid": "robots.txt has the wrong content type.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft het verkeerde contenttype."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_valid_groups_but_fb4169e6",
+      "context": null,
+      "msgid": "robots.txt has valid groups, but its content type is %{content_type}; crawlers parse it anyway.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft geldige groepen, maar het contenttype is %{content_type}; crawlers lezen het bestand toch."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_is_unavailable_http_status_a862828d",
+      "context": null,
+      "msgid": "robots.txt is unavailable (HTTP %{status}); RFC 9309 allows every crawler when the file is unavailable.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt is niet beschikbaar (HTTP %{status}); RFC 9309 staat dan elke crawler toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_returned_a_page_that_df1012d1",
+      "context": null,
+      "msgid": "robots.txt returned a page that is not a robots.txt file, for example an HTML or challenge page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt gaf een pagina die geen robots.txt-bestand is, bijvoorbeeld een HTML- of challengepagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_returned_http_status_rfc_b3bd2cd4",
+      "context": null,
+      "msgid": "robots.txt returned HTTP %{status}; RFC 9309 tells crawlers to assume a complete disallow.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt gaf HTTP %{status}; volgens RFC 9309 nemen crawlers dan een volledige disallow aan."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_returns_a_page_not_b40e29fb",
+      "context": null,
+      "msgid": "robots.txt returns a page, not a policy.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt geeft een pagina terug, geen beleid."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_returns_a_server_error_c75df83d",
+      "context": null,
+      "msgid": "robots.txt returns a server error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt geeft een serverfout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_was_not_available_962d108b",
+      "context": null,
+      "msgid": "robots.txt was not available",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt was niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "scanner_semantic_structure_and_landmarks_de7e8b02",
+      "context": null,
+      "msgid": "Semantic structure and landmarks",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Semantische structuur en landmarks"
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_a_plain_robots_txt_file_6d82191d",
+      "context": null,
+      "msgid": "Serve a plain robots.txt file at /robots.txt to every crawler, also behind a CDN or WAF.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever op /robots.txt een gewoon robots.txt-bestand aan elke crawler, ook achter een CDN of WAF."
+        ]
+      }
+    },
+    {
+      "id": "scanner_shared_ai_training_token_9aae1a83",
+      "context": null,
+      "msgid": "Shared AI training token",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gedeeld AI-trainingstoken"
+        ]
+      }
+    },
+    {
+      "id": "scanner_shopify_webmcp_adapter_present_the_scanner_4b7ccbf7",
+      "context": null,
+      "msgid": "Shopify WebMCP adapter present. The scanner did not verify a tool definition.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Shopify WebMCP-adapter aanwezig. De scanner heeft geen gereedschapsdefinitie geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_site_identity_in_json_ld_914fa0f4",
+      "context": null,
+      "msgid": "Site identity in JSON-LD",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Site-identiteit in JSON-LD"
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_buttons_have_no_accessible_name_c3b758c4",
+      "context": null,
+      "msgid": "Some buttons have no accessible name.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige knoppen hebben geen toegankelijke naam."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_elements_are_hard_to_reach_fb8bf037",
+      "context": null,
+      "msgid": "Some elements are hard to reach with the keyboard.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige elementen zijn moeilijk bereikbaar met het toetsenbord."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_form_fields_have_no_label_b0870e1b",
+      "context": null,
+      "msgid": "Some form fields have no label.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige formuliervelden hebben geen label."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_images_have_no_alt_text_cd20252a",
+      "context": null,
+      "msgid": "Some images have no alt text.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige afbeeldingen hebben geen alt-tekst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_links_have_generic_text_a476da36",
+      "context": null,
+      "msgid": "Some links have generic text.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige links hebben algemene tekst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_trust_pages_are_missing_47bc9e13",
+      "context": null,
+      "msgid": "Some trust pages are missing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige vertrouwenspagina's ontbreken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_widgets_do_not_expose_their_fc4f1beb",
+      "context": null,
+      "msgid": "Some widgets do not expose their state.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige widgets tonen hun status niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_a2a_agent_card_is_incomplete_65ba05fd",
+      "context": null,
+      "msgid": "The A2A agent card is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De A2A-agentkaart is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_a2a_agent_card_is_not_aec53608",
+      "context": null,
+      "msgid": "The A2A agent card is not valid JSON.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De A2A-agentkaart is geen geldige JSON."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_a2a_agent_card_misses_required_ac111e0d",
+      "context": null,
+      "msgid": "The A2A agent card misses required fields.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De A2A-agentkaart mist verplichte velden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_a2a_agent_card_uses_an_510d09b5",
+      "context": null,
+      "msgid": "The A2A agent card uses an older version of the format.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De A2A-agentkaart gebruikt een oudere versie van het formaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_address_is_not_available_9cb8bde4",
+      "context": null,
+      "msgid": "the address is not available",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het adres is niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_address_is_private_369a5375",
+      "context": null,
+      "msgid": "the address is private",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het adres is privé"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_card_declares_ap2_in_1e6a1c8e",
+      "context": null,
+      "msgid": "The agent card declares AP2 in capabilities.extensions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De agentkaart vermeldt AP2 in capabilities.extensions."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_card_declares_ap2_in_ebfadf78",
+      "context": null,
+      "msgid": "The agent card declares AP2 in the legacy extensions field.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De agentkaart vermeldt AP2 in het oude veld extensions."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_index_has_entries_00d63039",
+      "context": null,
+      "msgid": "The agent skills index has entries that are not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De index met agentskills heeft ongeldige items."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_index_has_entries_5ac507a8",
+      "context": null,
+      "msgid": "The agent skills index has entries in an older format.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De index met agentskills heeft items in een ouder formaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_index_is_empty_3035cba2",
+      "context": null,
+      "msgid": "The agent skills index is empty.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De index met agentskills is leeg."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_index_lists_no_4b1782a1",
+      "context": null,
+      "msgid": "The agent skills index lists no skills.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De index met agentskills noemt geen skills."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_index_names_no_879ac351",
+      "context": null,
+      "msgid": "The agent skills index names no schema.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De index met agentskills noemt geen schema."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_agent_skills_use_an_older_1f8ac1dd",
+      "context": null,
+      "msgid": "The agent skills use an older file layout.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De agentskills gebruiken een oudere bestandsindeling."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_ai_catalog_check_failed_cause_4f3ddc2a",
+      "context": null,
+      "msgid": "The AI catalog check failed: %{cause}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De controle van de AI-catalogus is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_catalog_has_entries_that_7c80a4db",
+      "context": null,
+      "msgid": "The API catalog has entries that are not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus heeft ongeldige items."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_catalog_has_no_linkset_b7e55d5a",
+      "context": null,
+      "msgid": "The API catalog has no linkset.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus heeft geen linkset."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_document_uses_swagger_2_887bfbe1",
+      "context": null,
+      "msgid": "The API document uses Swagger 2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het API-document gebruikt Swagger 2.0."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_error_check_failed_cause_acb9fc11",
+      "context": null,
+      "msgid": "The API error check failed: %{cause}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De controle van de API-foutmeldingen is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_has_no_safe_get_a649ec79",
+      "context": null,
+      "msgid": "the API has no safe GET request without authentication",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API heeft geen veilig GET-verzoek zonder authenticatie"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_key_scheme_does_not_cb53bc24",
+      "context": null,
+      "msgid": "The API key scheme does not name its scopes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het API-sleutelschema noemt geen scopes."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_links_could_not_be_9d5c2baa",
+      "context": null,
+      "msgid": "The API links could not be verified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-links konden niet worden geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_api_server_is_on_another_4a143f8f",
+      "context": null,
+      "msgid": "the API server is on another origin",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API-server staat op een andere origin"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_authentication_metadata_for_agents_is_584e2ccc",
+      "context": null,
+      "msgid": "The authentication metadata for agents is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De authenticatiemetadata voor agents is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_authentication_setup_for_agents_is_9a279314",
+      "context": null,
+      "msgid": "The authentication setup for agents is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De authenticatie-inrichting voor agents is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_author_is_only_in_a_b3b5119c",
+      "context": null,
+      "msgid": "The author is only in a rel link.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De auteur staat alleen in een rel-link."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_author_is_only_in_a_c554ed30",
+      "context": null,
+      "msgid": "The author is only in a meta tag.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De auteur staat alleen in een metatag."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_behaviour_for_other_origins_could_8bb79c3d",
+      "context": null,
+      "msgid": "the behaviour for other origins could not be checked",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het gedrag voor andere origins kon niet worden gecontroleerd"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_capabilities_are_not_valid_d627b489",
+      "context": null,
+      "msgid": "the capabilities are not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de capabilities zijn ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_catalog_advertises_an_mcp_server_11d47300",
+      "context": null,
+      "msgid": "The catalog advertises an MCP server card, but the scanner could not read it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De catalogus vermeldt een MCP-serverkaart, maar de scanner kon die kaart niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_catalog_is_not_advertised_0cf836a1",
+      "context": null,
+      "msgid": "the catalog is not advertised",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de catalogus wordt niet aangekondigd"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_check_did_not_finish_in_4be45191",
+      "context": null,
+      "msgid": "The check did not finish in time.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De controle was niet op tijd klaar."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_check_did_not_finish_within_e4b1b466",
+      "context": null,
+      "msgid": "The check did not finish within its time limit, so it is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De controle was niet binnen de tijdslimiet klaar en is daarom niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_connection_broke_0b30093f",
+      "context": null,
+      "msgid": "the connection broke",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verbinding is verbroken"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_connection_failed_4e92eae3",
+      "context": null,
+      "msgid": "the connection failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verbinding is mislukt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_connection_is_not_open_cc0d5bd1",
+      "context": null,
+      "msgid": "the connection is not open",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verbinding is niet open"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_connection_timed_out_32f09ba1",
+      "context": null,
+      "msgid": "the connection timed out",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verbinding duurde te lang"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_connection_was_aborted_64c97dd4",
+      "context": null,
+      "msgid": "the connection was aborted",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verbinding is afgebroken"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_content_encoding_is_not_supported_41ba042b",
+      "context": null,
+      "msgid": "the content encoding is not supported",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de inhoudscodering wordt niet ondersteund"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_content_encoding_is_not_valid_ff3699eb",
+      "context": null,
+      "msgid": "the content encoding is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de inhoudscodering is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_content_length_is_not_valid_8229dfc8",
+      "context": null,
+      "msgid": "the content length is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de inhoudslengte is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_content_security_policy_allows_almost_602d3534",
+      "context": null,
+      "msgid": "The Content-Security-Policy allows almost everything.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Content-Security-Policy staat bijna alles toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_content_usage_preference_uses_an_51c89a26",
+      "context": null,
+      "msgid": "The content usage preference uses an older signal.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De voorkeur voor inhoudsgebruik gebruikt een ouder signaal."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_cors_check_failed_cause_4b8d81be",
+      "context": null,
+      "msgid": "The CORS check failed: %{cause}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De CORS-controle is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_cors_headers_change_without_a_52934049",
+      "context": null,
+      "msgid": "the CORS headers change without a Vary header",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de CORS-headers wisselen zonder Vary-header"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_cors_probe_could_not_run_f77e6fa0",
+      "context": null,
+      "msgid": "the CORS probe could not run",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de CORS-controle kon niet draaien"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_cache_scope_is_not_a10f4629",
+      "context": null,
+      "msgid": "the discovery cache scope is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de cachereikwijdte van de discovery is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_cache_time_is_not_198567b6",
+      "context": null,
+      "msgid": "the discovery cache time is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de cachetijd van de discovery is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_links_could_not_be_c2de5c54",
+      "context": null,
+      "msgid": "The discovery links could not be verified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De ontdekkingslinks konden niet worden geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_request_returned_an_error_bfc422d5",
+      "context": null,
+      "msgid": "the discovery request returned an error",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het discoveryverzoek gaf een fout"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_result_has_the_wrong_a85832d9",
+      "context": null,
+      "msgid": "the discovery result has the wrong type",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het discoveryresultaat heeft het verkeerde type"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_discovery_result_is_not_valid_39495c2c",
+      "context": null,
+      "msgid": "the discovery result is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het discoveryresultaat is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_document_is_not_valid_f71df01a",
+      "context": null,
+      "msgid": "the document is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het document is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_documentation_link_does_not_lead_ecf2a5f7",
+      "context": null,
+      "msgid": "The documentation link does not lead to a page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De documentatielink leidt niet naar een pagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_documentation_link_leads_to_a_20f7003c",
+      "context": null,
+      "msgid": "The documentation link leads to a missing page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De documentatielink leidt naar een pagina die niet bestaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_documentation_pages_answer_only_part_f5fc540b",
+      "context": null,
+      "msgid": "The documentation pages answer only part of the common questions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De documentatiepagina's beantwoorden maar een deel van de veelgestelde vragen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_documentation_pages_do_not_answer_48469454",
+      "context": null,
+      "msgid": "The documentation pages do not answer common questions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De documentatiepagina's beantwoorden veelgestelde vragen niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_domain_name_does_not_exist_f38609fc",
+      "context": null,
+      "msgid": "the domain name does not exist",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de domeinnaam bestaat niet"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_endpoint_is_missing_or_not_d600ab03",
+      "context": null,
+      "msgid": "the endpoint is missing or not safe to call",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het eindpunt ontbreekt of is niet veilig om aan te roepen"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_endpoint_needs_authentication_e6aa5602",
+      "context": null,
+      "msgid": "the endpoint needs authentication",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het eindpunt vraagt om authenticatie"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_entries_are_not_valid_204c15c7",
+      "context": null,
+      "msgid": "the entries are not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de items zijn ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_error_response_has_no_error_d3d187be",
+      "context": null,
+      "msgid": "the error response has no error fields or the wrong status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het foutantwoord heeft geen foutvelden of de verkeerde status"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_error_response_is_not_json_c50731ce",
+      "context": null,
+      "msgid": "the error response is not JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het foutantwoord is geen JSON"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_fallback_to_the_older_handshake_d676aedd",
+      "context": null,
+      "msgid": "the fallback to the older handshake gives an invalid status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de terugval naar de oudere handshake geeft een ongeldige status"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_faq_structured_data_does_not_f0f7166a",
+      "context": null,
+      "msgid": "The FAQ structured data does not match the visible questions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De FAQ-gestructureerde data komt niet overeen met de zichtbare vragen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_faq_structured_data_has_no_ec136972",
+      "context": null,
+      "msgid": "The FAQ structured data has no valid question and answer pairs.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De FAQ-gestructureerde data heeft geen geldige vraag-en-antwoordparen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_form_uses_tool_annotations_from_5d1dce6b",
+      "context": null,
+      "msgid": "The form uses tool annotations from the WebMCP explainer.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het formulier gebruikt gereedschapsannotaties uit de WebMCP-toelichting."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_get_request_without_authentication_failed_42ace81a",
+      "context": null,
+      "msgid": "the GET request without authentication failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het GET-verzoek zonder authenticatie is mislukt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_headings_skip_a_level_6c87a9b1",
+      "context": null,
+      "msgid": "The headings skip a level.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De koppen slaan een niveau over."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_answered_the_scanner_with_1558ba29",
+      "context": null,
+      "msgid": "The homepage answered the scanner with a bot challenge. The scanner could not read the site, so the site has no score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage gaf de scanner een botcontrole. De scanner kon de site niet lezen, dus de site krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_answered_the_scanner_with_187844b4",
+      "context": null,
+      "msgid": "The homepage answered the scanner with HTTP %{status}. The site blocks automated access, so the site has no score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage gaf de scanner HTTP %{status}. De site blokkeert geautomatiseerde toegang, dus de site krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_answered_the_scanner_with_8312fe8f",
+      "context": null,
+      "msgid": "The homepage answered the scanner with HTTP %{status}. The scanner could not read the site, so the site has no score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage gaf de scanner HTTP %{status}. De scanner kon de site niet lezen, dus de site krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_answers_with_a_bot_4dbd9186",
+      "context": null,
+      "msgid": "The homepage answers with a bot challenge.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage antwoordt met een botcontrole."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_does_not_link_to_15c1ab67",
+      "context": null,
+      "msgid": "The homepage does not link to developer documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage linkt niet naar ontwikkelaarsdocumentatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_refuses_automated_requests_324017d9",
+      "context": null,
+      "msgid": "The homepage refuses automated requests.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage weigert geautomatiseerde verzoeken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_returned_an_http_error_ab82b6ac",
+      "context": null,
+      "msgid": "The homepage returned an HTTP error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage gaf een HTTP-fout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_host_is_not_reachable_ae9f4522",
+      "context": null,
+      "msgid": "the host is not reachable",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de host is niet bereikbaar"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_hsts_max_age_is_not_a11e83c9",
+      "context": null,
+      "msgid": "The HSTS max-age is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De HSTS-max-age is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_hsts_max_age_is_too_346115d8",
+      "context": null,
+      "msgid": "The HSTS max-age is too short.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De HSTS-max-age is te kort."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_https_certificate_is_not_valid_3d1858cf",
+      "context": null,
+      "msgid": "The HTTPS certificate is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het HTTPS-certificaat is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_initialize_response_is_not_valid_e0a93342",
+      "context": null,
+      "msgid": "the initialize response is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord op initialize is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_json_rpc_envelope_is_not_8d9b32d5",
+      "context": null,
+      "msgid": "the JSON-RPC envelope is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de JSON-RPC-envelop is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_json_rpc_version_is_not_0e966289",
+      "context": null,
+      "msgid": "the JSON-RPC version is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de JSON-RPC-versie is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_lang_attribute_is_not_a_76e63ba2",
+      "context": null,
+      "msgid": "The lang attribute is not a valid language tag.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het lang-attribuut is geen geldige taalcode."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_live_api_check_failed_cause_d3502c75",
+      "context": null,
+      "msgid": "The live API check failed: %{cause}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De live API-controle is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_live_mcp_check_failed_cause_eb506439",
+      "context": null,
+      "msgid": "The live MCP check failed: %{cause}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De live MCP-controle is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_markdown_request_returned_an_http_e1986dc0",
+      "context": null,
+      "msgid": "The Markdown request returned an HTTP error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Markdown-verzoek gaf een HTTP-fout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_markdown_request_returned_html_e5785420",
+      "context": null,
+      "msgid": "The Markdown request returned HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Markdown-verzoek gaf HTML terug."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_markdown_response_has_the_wrong_0bf2f8d3",
+      "context": null,
+      "msgid": "The Markdown response has the wrong content type.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Markdown-antwoord heeft het verkeerde contenttype."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_markdown_version_could_not_be_94cbe225",
+      "context": null,
+      "msgid": "The Markdown version could not be fetched.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Markdown-versie kon niet worden opgehaald."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_at_url_fc1d7756",
+      "context": null,
+      "msgid": "The MCP server card at %{url} names a remote transport.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart op %{url} vermeldt een transport voor toegang op afstand."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_is_at_3f26db26",
+      "context": null,
+      "msgid": "The MCP server card is at an older path.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart staat op een ouder pad."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_is_incomplete_e5d48501",
+      "context": null,
+      "msgid": "The MCP server card is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_misses_required_3852bd81",
+      "context": null,
+      "msgid": "The MCP server card misses required fields.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart mist verplichte velden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_names_a_7a7a74a2",
+      "context": null,
+      "msgid": "The MCP server card names a transport or an endpoint that the scanner does not probe, so the live check is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart noemt een transport of endpoint dat de scanner niet test, dus de live controle is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_names_no_686eec55",
+      "context": null,
+      "msgid": "The MCP server card names no endpoint.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart noemt geen eindpunt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_card_names_no_dd266d7d",
+      "context": null,
+      "msgid": "The MCP server card names no endpoint, so an agent cannot reach the server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-serverkaart noemt geen endpoint, dus een agent kan de server niet bereiken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_has_no_ui_8db0953f",
+      "context": null,
+      "msgid": "The MCP server has no UI resources.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-server heeft geen UI-resources."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_media_type_is_wrong_288f462f",
+      "context": null,
+      "msgid": "the media type is wrong",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het mediatype is verkeerd"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_network_is_not_reachable_05766e5e",
+      "context": null,
+      "msgid": "the network is not reachable",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het netwerk is niet bereikbaar"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_nlweb_results_are_not_schema_7e9f9e54",
+      "context": null,
+      "msgid": "The NLWeb results are not schema.org objects.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De NLWeb-resultaten zijn geen schema.org-objecten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_oauth_metadata_is_incomplete_8118c984",
+      "context": null,
+      "msgid": "The OAuth metadata is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De OAuth-metadata is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_older_handshake_needs_unsafe_headers_aff05bd8",
+      "context": null,
+      "msgid": "the older handshake needs unsafe headers",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de oudere handshake vraagt om onveilige headers"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_could_not_be_1f4d8dfe",
+      "context": null,
+      "msgid": "The OpenAPI document could not be read.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het OpenAPI-document kon niet worden gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_has_no_operations_152da2ae",
+      "context": null,
+      "msgid": "The OpenAPI document has no operations.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het OpenAPI-document heeft geen operaties."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_operations_do_not_give_e3e0a429",
+      "context": null,
+      "msgid": "The OpenAPI operations do not give agents enough to act on.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De OpenAPI-operaties geven agents te weinig om mee te werken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_organization_or_website_node_names_035b0f4d",
+      "context": null,
+      "msgid": "The Organization or WebSite node names a url that is not on this site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Organization- of WebSite-node noemt een url die niet op deze site staat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_organization_structured_data_misses_properties_acc5b60d",
+      "context": null,
+      "msgid": "The organization structured data misses properties.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gestructureerde data voor de organisatie mist eigenschappen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_h1_heading_dbf5967d",
+      "context": null,
+      "msgid": "The page has no h1 heading.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen h1-kop."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_headings_7ace1073",
+      "context": null,
+      "msgid": "The page has no headings.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen koppen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_landmarks_904d667d",
+      "context": null,
+      "msgid": "The page has no landmarks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen landmarks."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_lang_attribute_5b9f95f6",
+      "context": null,
+      "msgid": "The page has no lang attribute.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen lang-attribuut."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_main_element_5ab8f2fd",
+      "context": null,
+      "msgid": "The page has no main element.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen main-element."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_meaningful_semantic_ee4c3833",
+      "context": null,
+      "msgid": "The page has no meaningful semantic regions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen betekenisvolle semantische regio's."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_protection_against_50db269c",
+      "context": null,
+      "msgid": "The page has no protection against framing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina is niet beschermd tegen insluiten in een frame."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_title_938ea320",
+      "context": null,
+      "msgid": "The page has no title.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen titel."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_webmcp_signal_82fa1183",
+      "context": null,
+      "msgid": "The page has no WebMCP signal, so WebMCP surface coverage does not apply.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen WebMCP-signaal, dus WebMCP-dekking is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_no_webmcp_signal_85b7557a",
+      "context": null,
+      "msgid": "The page has no WebMCP signal, so the auto-submit risk does not apply.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft geen WebMCP-signaal, dus het auto-submit-risico is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_has_too_few_landmarks_9e0fe30a",
+      "context": null,
+      "msgid": "The page has too few landmarks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina heeft te weinig landmarks."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_shows_questions_but_has_057b7159",
+      "context": null,
+      "msgid": "The page shows questions but has no FAQ structured data.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De pagina toont vragen maar heeft geen FAQ-gestructureerde data."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_title_is_empty_f096ccca",
+      "context": null,
+      "msgid": "The page title is empty.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is leeg."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_title_is_generic_f5f52f16",
+      "context": null,
+      "msgid": "The page title is generic.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is algemeen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_title_is_too_long_bdd01cfb",
+      "context": null,
+      "msgid": "The page title is too long.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is te lang."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_page_title_is_too_short_7699f3cd",
+      "context": null,
+      "msgid": "The page title is too short.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is te kort."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_paths_of_the_document_are_38d9bfac",
+      "context": null,
+      "msgid": "the paths of the document are not an object",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de paden van het document zijn geen object"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_payment_protocol_has_no_openapi_4a456c86",
+      "context": null,
+      "msgid": "The payment protocol has no OpenAPI document.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het betaalprotocol heeft geen OpenAPI-document."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_payment_protocol_has_no_payment_376ef1a7",
+      "context": null,
+      "msgid": "The payment protocol has no payment information.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het betaalprotocol heeft geen betaalinformatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_port_is_not_allowed_2960a54e",
+      "context": null,
+      "msgid": "the port is not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de poort is niet toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_preferences_that_the_site_declares_cf94966d",
+      "context": null,
+      "msgid": "The preferences that the site declares for AI use. They do not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De voorkeuren die de site opgeeft voor AI-gebruik. Ze veranderen de score niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_preflight_could_not_be_checked_23b62f5f",
+      "context": null,
+      "msgid": "the preflight could not be checked",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de preflight kon niet worden gecontroleerd"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_preflight_request_is_not_allowed_78290db9",
+      "context": null,
+      "msgid": "the preflight request is not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het preflightverzoek is niet toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_prices_are_not_in_the_99fb3d74",
+      "context": null,
+      "msgid": "The prices are not in the HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De prijzen staan niet in de HTML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_probe_response_is_not_valid_633b1f66",
+      "context": null,
+      "msgid": "the probe response is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord op de controle is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_protected_resource_metadata_is_incomplete_24c3ef61",
+      "context": null,
+      "msgid": "The protected resource metadata is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De metadata van de beschermde resource is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_protocol_header_does_not_match_f61951a4",
+      "context": null,
+      "msgid": "the protocol header does not match",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de protocolheader klopt niet"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_rate_limit_headers_are_not_bb01b1d2",
+      "context": null,
+      "msgid": "The rate limit headers are not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De rate-limitheaders zijn ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_rate_limit_headers_mix_two_e60af8c1",
+      "context": null,
+      "msgid": "The rate limit headers mix two formats.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De rate-limitheaders mengen twee formaten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_read_only_handshake_and_listing_9780e900",
+      "context": null,
+      "msgid": "the read-only handshake and listing failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de alleen-lezen handshake en lijst zijn mislukt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_reason_is_not_known_bb627774",
+      "context": null,
+      "msgid": "the reason is not known",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de reden is onbekend"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_redirects_form_a_loop_00c68052",
+      "context": null,
+      "msgid": "the redirects form a loop",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de doorverwijzingen vormen een lus"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_referrer_policy_sends_the_full_7bf1ca55",
+      "context": null,
+      "msgid": "The Referrer-Policy sends the full URL to other sites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Referrer-Policy stuurt de volledige URL naar andere sites."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_request_goes_to_another_site_c0404f2a",
+      "context": null,
+      "msgid": "the request goes to another site",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het verzoek gaat naar een andere site"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_request_needs_unsafe_protocol_headers_1ccd2256",
+      "context": null,
+      "msgid": "the request needs unsafe protocol headers",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het verzoek vraagt om onveilige protocolheaders"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_request_timed_out_8b9c529c",
+      "context": null,
+      "msgid": "the request timed out",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het verzoek duurde te lang"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_resource_read_result_is_not_95f0d27e",
+      "context": null,
+      "msgid": "the resource read result is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het resultaat van het lezen van een resource is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_body_is_not_valid_d60a9c22",
+      "context": null,
+      "msgid": "the response body is not valid or too large",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de inhoud van het antwoord is ongeldig of te groot"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_has_no_vary_origin_9584490d",
+      "context": null,
+      "msgid": "the response has no Vary: Origin header",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord heeft geen Vary: Origin-header"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_id_does_not_match_b3389549",
+      "context": null,
+      "msgid": "the response id does not match the request",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de id van het antwoord past niet bij het verzoek"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_is_not_valid_json_5a69fb16",
+      "context": null,
+      "msgid": "the response is not valid JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord is geen geldige JSON"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_is_too_large_859893aa",
+      "context": null,
+      "msgid": "the response is too large",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord is te groot"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_status_is_not_in_53f21177",
+      "context": null,
+      "msgid": "the response status is not in the document",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de antwoordstatus staat niet in het document"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_retry_after_header_is_missing_031574dc",
+      "context": null,
+      "msgid": "The Retry-After header is missing or not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Retry-After-header ontbreekt of is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_retry_after_header_is_not_ce32fa33",
+      "context": null,
+      "msgid": "The Retry-After header is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Retry-After-header is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_robots_txt_file_blocks_every_c9054aba",
+      "context": null,
+      "msgid": "The robots.txt file blocks every AI crawler.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het robots.txt-bestand blokkeert elke AI-crawler."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_load_the_2d8ba521",
+      "context": null,
+      "msgid": "The scanner could not load the homepage.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon de homepage niet laden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_the_62ad82c7",
+      "context": null,
+      "msgid": "The scanner did not receive the page, so the content-based checks have no page to read.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft de pagina niet ontvangen, dus de inhoudelijke controles hebben geen pagina om te lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_the_975c6d08",
+      "context": null,
+      "msgid": "The scanner did not receive the homepage. The scanner could not read the site, so the site has no score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft de homepage niet ontvangen. De scanner kon de site niet lezen, dus de site krijgt geen score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_no_mcp_server_d0d9d8ba",
+      "context": null,
+      "msgid": "The scanner found no MCP server card in a catalog or at a known card location.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond geen MCP-serverkaart in een catalogus of op een bekende locatie voor serverkaarten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scope_of_the_agent_tasks_d48c5d2f",
+      "context": null,
+      "msgid": "The scope of the agent tasks is not known.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De reikwijdte van de agenttaken is onbekend."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sdk_or_cli_information_is_ca19298b",
+      "context": null,
+      "msgid": "The SDK or CLI information is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De informatie over de SDK of CLI is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sdk_or_cli_publication_could_02a486a3",
+      "context": null,
+      "msgid": "The SDK or CLI publication could not be classified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De publicatie van de SDK of CLI kon niet worden ingedeeld."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_secure_connection_failed_e7fa521e",
+      "context": null,
+      "msgid": "the secure connection failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de beveiligde verbinding is mislukt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_accepts_an_unknown_method_c0bb575a",
+      "context": null,
+      "msgid": "the server accepts an unknown method",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server accepteert een onbekende methode"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_answered_but_its_resources_497d94b7",
+      "context": null,
+      "msgid": "the server answered, but its resources list is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server antwoordde, maar de lijst met resources is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_answered_but_its_tools_b6b96139",
+      "context": null,
+      "msgid": "the server answered, but its tools list is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server antwoordde, maar de lijst met tools is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_answered_with_an_event_15e7ebf5",
+      "context": null,
+      "msgid": "the server answered with an event stream",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server antwoordde met een eventstream"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_answers_errors_in_a_0f94b4a5",
+      "context": null,
+      "msgid": "the server answers errors in a non-standard way",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server beantwoordt fouten niet volgens de standaard"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_closed_the_connection_bb280dc0",
+      "context": null,
+      "msgid": "the server closed the connection",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server sloot de verbinding"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_html_has_little_visible_2b892877",
+      "context": null,
+      "msgid": "The server HTML has little visible text.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server-HTML heeft weinig zichtbare tekst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_html_has_no_visible_e8105350",
+      "context": null,
+      "msgid": "The server HTML has no visible text.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server-HTML heeft geen zichtbare tekst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_html_is_an_empty_484dc641",
+      "context": null,
+      "msgid": "The server HTML is an empty app shell.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server-HTML is een lege app-shell."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_names_no_protocol_version_619dad8c",
+      "context": null,
+      "msgid": "the server names no protocol version",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server noemt geen protocolversie"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_refused_the_connection_5a902fea",
+      "context": null,
+      "msgid": "the server refused the connection",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server weigerde de verbinding"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_rejects_the_initialized_notification_4a058c87",
+      "context": null,
+      "msgid": "the server rejects the initialized notification",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server weigert de initialized-melding"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_reset_the_connection_647ecc4b",
+      "context": null,
+      "msgid": "the server reset the connection",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server verbrak de verbinding"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_returned_a_response_that_148be7c6",
+      "context": null,
+      "msgid": "the server returned a response that is not JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server gaf een antwoord dat geen JSON is"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_returned_an_unexpected_http_dae6ca04",
+      "context": null,
+      "msgid": "the server returned an unexpected HTTP status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server gaf een onverwachte HTTP-status"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_returned_an_unexpected_media_8c03c522",
+      "context": null,
+      "msgid": "the server returned an unexpected media type",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server gaf een onverwacht mediatype"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_returned_an_unexpected_status_48fbf0d8",
+      "context": null,
+      "msgid": "the server returned an unexpected status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server gaf een onverwachte status"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_sends_a_session_header_d60b7cbc",
+      "context": null,
+      "msgid": "the server sends a session header that is not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server stuurt een sessieheader die niet is toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_url_is_not_valid_d50d466f",
+      "context": null,
+      "msgid": "the server URL is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server-URL is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_uses_a_protocol_version_9723e8a0",
+      "context": null,
+      "msgid": "the server uses a protocol version that our probe does not support",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server gebruikt een protocolversie die onze controle niet ondersteunt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_advertises_no_mcp_server_ff34a3aa",
+      "context": null,
+      "msgid": "The site advertises no MCP server, so live MCP verification does not apply.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site kondigt geen MCP-server aan, dus de live MCP-controle is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_does_not_serve_markdown_5a38cd9f",
+      "context": null,
+      "msgid": "The site does not serve Markdown on request.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site levert geen Markdown op verzoek."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_does_not_use_https_3ecace41",
+      "context": null,
+      "msgid": "The site does not use HTTPS.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site gebruikt geen HTTPS."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_has_a_protected_interface_eb2b1e54",
+      "context": null,
+      "msgid": "The site has a protected interface but publishes no auth metadata for its origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site heeft een beschermde interface, maar publiceert geen auth-metadata voor haar origin."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_has_no_robots_txt_adc1ec57",
+      "context": null,
+      "msgid": "The site has no robots.txt file.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site heeft geen robots.txt-bestand."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_has_no_task_interface_f4d3da82",
+      "context": null,
+      "msgid": "The site has no task interface, so agent task access does not apply.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site heeft geen taakinterface, dus taaktoegang voor agents is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_identity_points_to_another_e9bb4be6",
+      "context": null,
+      "msgid": "The site identity points to another origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site-identiteit verwijst naar een andere origin."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_publishes_its_mcp_server_7e077e5b",
+      "context": null,
+      "msgid": "The site publishes its MCP server card at the legacy location %{url}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site publiceert de MCP-serverkaart op de oude locatie %{url}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_publishes_part_of_the_a3e7a1cb",
+      "context": null,
+      "msgid": "The site publishes part of the auth metadata that an agent needs, but not a complete OAuth chain with PKCE S256 and scopes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site publiceert een deel van de auth-metadata die een agent nodig heeft, maar geen volledige OAuth-keten met PKCE S256 en scopes."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_site_throttled_the_request_for_a9ad7408",
+      "context": null,
+      "msgid": "The site throttled the request for a missing page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De site remde het verzoek voor een ontbrekende pagina af."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_specification_version_is_not_valid_6e16513e",
+      "context": null,
+      "msgid": "the specification version is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de specificatieversie is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_structured_data_entities_have_no_acd63ba3",
+      "context": null,
+      "msgid": "The structured data entities have no identifiers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De entiteiten in de gestructureerde data hebben geen identificatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_structured_data_for_the_page_ffcb8a74",
+      "context": null,
+      "msgid": "The structured data for the page type is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gestructureerde data voor het paginatype is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_structured_data_has_errors_8aee2fa4",
+      "context": null,
+      "msgid": "The structured data has errors.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gestructureerde data bevat fouten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_structured_data_has_no_links_0212a111",
+      "context": null,
+      "msgid": "The structured data has no links to other sources about the entity.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gestructureerde data linkt niet naar andere bronnen over de entiteit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_structured_data_has_small_errors_128e6c6b",
+      "context": null,
+      "msgid": "The structured data has small errors.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gestructureerde data bevat kleine fouten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_task_access_for_agents_could_dca15f35",
+      "context": null,
+      "msgid": "The task access for agents could not be verified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De taaktoegang voor agents kon niet worden geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_tool_definitions_have_security_issues_193a4400",
+      "context": null,
+      "msgid": "The tool definitions have security issues.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De tooldefinities hebben beveiligingsproblemen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_trust_manifest_is_on_another_11f50d1f",
+      "context": null,
+      "msgid": "the trust manifest is on another origin",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het vertrouwensmanifest staat op een andere origin"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_url_contains_credentials_bb0d373a",
+      "context": null,
+      "msgid": "the URL contains credentials",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de URL bevat inloggegevens"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_url_has_no_host_b8048138",
+      "context": null,
+      "msgid": "the URL has no host",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de URL heeft geen host"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_url_is_not_valid_f9d2a70e",
+      "context": null,
+      "msgid": "the URL is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de URL is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_url_is_outside_the_scope_1be918c5",
+      "context": null,
+      "msgid": "the URL is outside the scope of the check",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de URL valt buiten de reikwijdte van de controle"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_url_scheme_is_not_allowed_d1c4d7ab",
+      "context": null,
+      "msgid": "the URL scheme is not allowed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het URL-schema is niet toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_verification_failed_9c05b6ea",
+      "context": null,
+      "msgid": "the verification failed",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de verificatie is mislukt"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_webmcp_explainer_describes_declarative_forms_dc881f23",
+      "context": null,
+      "msgid": "The WebMCP explainer describes declarative forms. The specification removed them on 2026-10-08.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De WebMCP-toelichting beschrijft declaratieve formulieren. Sinds 2026-10-08 staan ze niet meer in de specificatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_webmcp_form_annotations_are_weak_9de509a8",
+      "context": null,
+      "msgid": "The WebMCP form annotations are weak.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De WebMCP-formulierannotaties zijn zwak."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_x_content_type_options_header_486fa03c",
+      "context": null,
+      "msgid": "The X-Content-Type-Options header is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De X-Content-Type-Options-header is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_xml_sitemap_failed_its_integrity_f5d05cfd",
+      "context": null,
+      "msgid": "The XML sitemap failed its integrity checks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De XML-sitemap slaagde niet voor de integriteitscontroles."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_xml_sitemap_is_not_valid_933be85b",
+      "context": null,
+      "msgid": "The XML sitemap is not valid.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De XML-sitemap is ongeldig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_there_are_too_many_redirects_daf3b1b7",
+      "context": null,
+      "msgid": "there are too many redirects",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "er zijn te veel doorverwijzingen"
+        ]
+      }
+    },
+    {
+      "id": "scanner_web_security_hygiene_7794a6ec",
+      "context": null,
+      "msgid": "Web security hygiene",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Webbeveiligingshygiëne"
+        ]
+      }
+    },
+    {
+      "id": "scanner_webmcp_covers_few_of_the_interactive_e71e307c",
+      "context": null,
+      "msgid": "WebMCP covers few of the interactive elements.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "WebMCP dekt weinig van de interactieve elementen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_webmcp_uses_an_older_syntax_c02be3b7",
+      "context": null,
+      "msgid": "WebMCP uses an older syntax.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "WebMCP gebruikt een oudere syntaxis."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_sequential_heading_levels_without_downward_2757a1ca",
+      "context": null,
+      "msgid": "Use sequential heading levels without downward skips (h1 -> h2 -> h3, not h1 -> h3), and give every heading meaningful text. Multiple meaningful h1 elements can represent independent sections. See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements for heading element documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik opeenvolgende kopniveaus zonder niveaus naar beneden over te slaan (h1 -> h2 -> h3, niet h1 -> h3), en geef elke kop betekenisvolle tekst. Meerdere betekenisvolle h1-elementen kunnen zelfstandige secties aanduiden. Zie https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements voor documentatie over koppen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_a_meaningful_main_region_with_b9b5d914",
+      "context": null,
+      "msgid": "Use a meaningful <main> region with a clear heading structure. Add other semantic regions only when they describe actual page content. See https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html for semantic HTML documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik een betekenisvolle <main>-regio met een duidelijke koppenstructuur. Voeg andere semantische regio’s alleen toe wanneer zij echte pagina-inhoud beschrijven. Zie https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html voor documentatie over semantische HTML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_associate_labels_with_all_form_inputs_20190952",
+      "context": null,
+      "msgid": "Associate labels with all form inputs using <label for=\"id\">, wrapping <label> elements, or aria-label/aria-labelledby attributes. AI agents rely on label associations to understand form field purposes. See https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html for WCAG guidelines.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Koppel labels aan alle formuliervelden met <label for=\"id\">, omliggende <label>-elementen of aria-label/aria-labelledby-attributen. AI-agents gebruiken labelkoppelingen om het doel van formuliervelden te begrijpen. Zie https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html voor WCAG-richtlijnen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_autocomplete_attributes_to_form_inputs_78a9ec78",
+      "context": null,
+      "msgid": "Add autocomplete attributes to form inputs so AI agents and browsers understand the expected data type. Use standard values like \"email\", \"name\", \"tel\", \"street-address\". See https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill for the full list.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg autocomplete-attributen toe aan formuliervelden zodat AI-agents en browsers het verwachte gegevenstype begrijpen. Gebruik standaardwaarden zoals \"email\", \"name\", \"tel\" en \"street-address\". Zie https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill voor de volledige lijst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_avoid_positive_tabindex_values_use_tabindex_72bc167e",
+      "context": null,
+      "msgid": "Avoid positive tabindex values (use tabindex=\"0\" or \"-1\" instead), use native interactive elements (<button>, <a>) instead of divs with onclick handlers, and add proper ARIA roles to custom interactive widgets. See https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html for WCAG focus order guidelines.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Vermijd positieve tabindex-waarden (gebruik tabindex=\"0\" of \"-1\"), gebruik standaard interactieve elementen (<button>, <a>) in plaats van divs met onclick-handlers, en geef eigen interactieve widgets de juiste ARIA-rollen. Zie https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html voor WCAG-richtlijnen voor focusvolgorde."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ensure_all_buttons_have_accessible_names_dd9242be",
+      "context": null,
+      "msgid": "Ensure all buttons have accessible names via text content, aria-label, aria-labelledby, or value attribute. AI agents cannot invoke unnamed buttons. See https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html for WCAG guidelines.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat alle knoppen een toegankelijke naam hebben via tekstinhoud, aria-label, aria-labelledby of een value-attribuut. AI-agents kunnen naamloze knoppen niet bedienen. Zie https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html voor WCAG-richtlijnen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_remove_aria_hidden_true_from_the_6cd0c586",
+      "context": null,
+      "msgid": "Remove aria-hidden=\"true\" from the <body> element immediately. This makes your entire page invisible to AI agents and assistive technology. See https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-hidden for documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verwijder aria-hidden=\"true\" direct van het <body>-element. Hierdoor wordt je volledige pagina onzichtbaar voor AI-agents en hulptechnologie. Zie https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-hidden voor documentatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ensure_no_focusable_elements_links_buttons_6bebf973",
+      "context": null,
+      "msgid": "Ensure no focusable elements (links, buttons, inputs) are inside aria-hidden=\"true\" containers. AI agents encounter these as invisible-yet-focusable controls, causing navigation confusion. Remove the focusable elements, remove the aria-hidden attribute, or add the inert attribute to the container. See https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-hidden for documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat er geen focusbare elementen (links, knoppen, invoervelden) binnen containers met aria-hidden=\"true\" staan. AI-agents zien deze als onzichtbare maar focusbare bedieningselementen, wat navigatie verstoort. Verwijder de focusbare elementen, verwijder aria-hidden of voeg het inert-attribuut toe aan de container. Zie https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-hidden voor documentatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_expose_dynamic_widget_state_with_aria_160a1bc7",
+      "context": null,
+      "msgid": "Expose dynamic widget state with aria-expanded, aria-selected, aria-checked, aria-current, aria-pressed, aria-controls, and aria-live or role=\"status\" for async updates.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak dynamische widgetstatus zichtbaar met aria-expanded, aria-selected, aria-checked, aria-current, aria-pressed, aria-controls en aria-live of role=\"status\" voor asynchrone updates."
+        ]
+      }
+    },
+    {
+      "id": "scanner_write_a_unique_descriptive_title_that_9f9a6490",
+      "context": null,
+      "msgid": "Write a unique, descriptive <title> that clearly identifies the page content (10-70 characters). AI agents use the title as the primary label when citing your page. See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title for documentation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Schrijf een unieke, beschrijvende <title> die de pagina-inhoud duidelijk aangeeft (10-70 tekens). AI-agents gebruiken de titel als primair label bij het citeren van je pagina. Zie https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title voor documentatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_a_valid_types_json_ld_75c1ac02",
+      "context": null,
+      "msgid": "Add a valid %{types} JSON-LD entity that describes this page's primary content.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een geldige %{types} JSON-LD-entiteit toe die de hoofdinhoud van deze pagina beschrijft."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_structured_json_error_responses_for_5c902654",
+      "context": null,
+      "msgid": "Return structured JSON error responses for every API path, including unknown ones: HTTP 404 with an application/problem+json (RFC 9457) or application/json body carrying type, title, status and detail. Agents cannot parse HTML error pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef gestructureerde JSON-foutantwoorden voor elk API-pad, inclusief onbekende paden: HTTP 404 met een application/problem+json (RFC 9457) of application/json body met type, title, status en detail. Agents kunnen geen HTML-foutpagina’s verwerken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_standards_valid_ratelimit_policy_and_de26e45a",
+      "context": null,
+      "msgid": "Return standards-valid RateLimit-Policy and RateLimit fields on responses where quota guidance is useful, such as near exhaustion. Use Retry-After on 429 responses and optionally retain legacy fields for older clients.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur geldige RateLimit-Policy- en RateLimit-headers mee bij antwoorden waar quotuminformatie helpt, zoals bijna bereikte limieten. Gebruik Retry-After bij 429-antwoorden en behoud eventueel oudere headers voor bestaande clients."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_developer_documentation_at_a_conventional_6950315a",
+      "context": null,
+      "msgid": "Publish developer documentation at a conventional path (/developers or /docs) covering authentication, endpoints, rate limits and example requests, and link it from the home page navigation or footer.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer ontwikkelaarsdocumentatie op een gangbaar pad (/developers of /docs) met uitleg over authenticatie, endpoints, rate limits en voorbeeldverzoeken, en link ernaar vanuit de navigatie of footer van de homepage."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_a_sep_1649_style_server_15a7833c",
+      "context": null,
+      "msgid": "Publish a SEP-1649 style server card with serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth metadata, and a short description or usage instructions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een server card volgens SEP-1649 met serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth-metadata en een korte beschrijving of gebruiksinstructies."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_stable_operationid_values_concise_descriptions_f10dda5f",
+      "context": null,
+      "msgid": "Add stable operationId values, concise descriptions, typed request/response schemas, and reusable typed error models so agents can call the API without guessing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg stabiele operationId-waarden, bondige beschrijvingen, getypeerde verzoek- en antwoordschema’s en herbruikbare foutmodellen toe zodat agents de API zonder gissen kunnen aanroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_top_level_schema_https_raw_ec618f6f",
+      "context": null,
+      "msgid": "Add top-level \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\" so the index is recognized as v0.2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg op het hoogste niveau \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\" toe zodat de index wordt herkend als v0.2.0."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_v0_2_0_add_74b02155",
+      "context": null,
+      "msgid": "Migrate to v0.2.0: add \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\", rename \"sha256\" to \"digest\" (prefix value with \"sha256:\"), and use type \"skill-md\" or \"archive\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar v0.2.0: voeg \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\" toe, hernoem \"sha256\" naar \"digest\" (met voorvoegsel \"sha256:\") en gebruik type \"skill-md\" of \"archive\"."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_a_unique_1_to_128_ae41bd23",
+      "context": null,
+      "msgid": "Use a unique 1 to 128 character WebMCP toolname, add a descriptive tooldescription, give every field a name and label, and add toolparamdescription to inputs.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik een unieke WebMCP-toolname van 1 tot 128 tekens, voeg een beschrijvende tooldescription toe, geef elk veld een name en label en voeg toolparamdescription toe aan invoervelden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_an_rfc_9651_dictionary_with_50f41fbf",
+      "context": null,
+      "msgid": "Use an RFC 9651 dictionary with exact train-ai or search labels and y or n token values.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik een RFC 9651-dictionary met de exacte labels train-ai of search en tokenwaarden y of n."
+        ]
+      }
+    },
+    {
+      "id": "scanner_keep_the_txt_fallback_and_add_55f59203",
+      "context": null,
+      "msgid": "Keep the TXT fallback and add a direct SVCB record under the _agents namespace for a service you expose. The current check awards full credit for SVCB presence; it does not validate its parameters or endpoint.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Behoud de TXT-fallback en voeg een direct SVCB-record toe onder de _agents-namespace voor een dienst die je aanbiedt. De huidige controle geeft volledige score voor de aanwezigheid van SVCB en valideert de parameters of het endpoint niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_a_valid_datemodified_property_or_0313681e",
+      "context": null,
+      "msgid": "Add a valid dateModified property or article:modified_time value.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een geldige dateModified-eigenschap of article:modified_time-waarde toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_a_valid_iso_8601_datemodified_e01caee3",
+      "context": null,
+      "msgid": "Publish a valid ISO 8601 dateModified or datePublished value for this editorial page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een geldige ISO 8601-waarde voor dateModified of datePublished voor deze redactionele pagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_remove_sensitive_data_align_names_with_cae533e2",
+      "context": null,
+      "msgid": "Remove sensitive data, align names with descriptions, add explicit readOnlyHint and untrustedContentHint values to imperative tools, use an AbortSignal for registration lifecycle, and keep tool exposure on trustworthy origins.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verwijder gevoelige gegevens, stem namen af op beschrijvingen, voeg expliciete readOnlyHint- en untrustedContentHint-waarden toe aan imperatieve tools, gebruik een AbortSignal voor de levenscyclus van registraties en beperk blootstelling tot vertrouwde origins."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_checker_could_not_complete_try_c8508d13",
+      "context": null,
+      "msgid": "This checker could not complete. Try scanning again later.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze controle kon niet worden voltooid. Probeer het later opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_heading_level_is_skipped_in_9c3002f4",
+      "context": null,
+      "msgid": "A heading level is skipped in the document order (for example, <h1> followed by <h3>).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er wordt een kopniveau overgeslagen in de documentvolgorde (bijvoorbeeld <h1> gevolgd door <h3>)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_heading_hierarchy_contains_empty_text_f7b965ed",
+      "context": null,
+      "msgid": "The heading hierarchy contains empty text content.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De koppenhiërarchie bevat koppen zonder tekstinhoud."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_meaningful_semantic_regions_found_empty_4bd05183",
+      "context": null,
+      "msgid": "No meaningful semantic regions found. Empty landmark tags do not describe usable content.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen betekenisvolle semantische regio’s gevonden. Lege landmark-tags beschrijven geen bruikbare inhoud."
+        ]
+      }
+    },
+    {
+      "id": "scanner_landmark_count_landmark_types_found_landmark_33ccc987",
+      "context": null,
+      "msgid": "%{landmark_count} landmark types found (%{landmark_types}). Native semantic landmarks need no redundant ARIA roles.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{landmark_count} landmark-typen gevonden (%{landmark_types}). Standaard semantische landmarks hebben geen dubbele ARIA-rollen nodig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_native_or_explicit_landmark_regions_8cffcb69",
+      "context": null,
+      "msgid": "No native or explicit landmark regions found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen standaard of expliciete landmark-regio’s gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_empty_title_element_found_382ada2a",
+      "context": null,
+      "msgid": "Empty <title> element found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Leeg <title>-element gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_generic_page_title_found_title_use_ff61fe60",
+      "context": null,
+      "msgid": "Generic page title found: \"%{title}\". Use a specific, descriptive title.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Algemene paginatitel gevonden: \"%{title}\". Gebruik een specifieke, beschrijvende titel."
+        ]
+      }
+    },
+    {
+      "id": "scanner_page_title_is_very_short_length_18804fce",
+      "context": null,
+      "msgid": "Page title is very short (%{length} chars): \"%{title}\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is erg kort (%{length} tekens): \"%{title}\"."
+        ]
+      }
+    },
+    {
+      "id": "scanner_page_title_is_descriptive_but_may_592a13a1",
+      "context": null,
+      "msgid": "Page title is descriptive but may be truncated in AI citations (%{length} chars).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De paginatitel is beschrijvend maar kan worden afgekapt in AI-citaties (%{length} tekens)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_labeled_total_form_inputs_have_associated_602b8f13",
+      "context": null,
+      "msgid": "%{labeled}/%{total} form inputs have associated labels (%{missing} missing).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{labeled}/%{total} formuliervelden hebben een gekoppeld label (%{missing} ontbreken)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_with_autocomplete_total_applicable_form_inputs_a02f4268",
+      "context": null,
+      "msgid": "%{with_autocomplete}/%{total} applicable form inputs have autocomplete attributes (%{missing} missing).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{with_autocomplete}/%{total} toepasselijke formuliervelden hebben autocomplete-attributen (%{missing} ontbreken)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_issue_count_keyboard_accessibility_issues_found_1e838353",
+      "context": null,
+      "msgid": "%{issue_count} keyboard accessibility issues found: %{issues}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{issue_count} problemen met toetsenbordtoegankelijkheid gevonden: %{issues}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_named_total_buttons_have_accessible_names_38d90fd8",
+      "context": null,
+      "msgid": "%{named}/%{total} buttons have accessible names (%{missing} missing).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{named}/%{total} knoppen hebben een toegankelijke naam (%{missing} ontbreken)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_aria_hidden_true_found_on_body_aef07cb9",
+      "context": null,
+      "msgid": "aria-hidden=\"true\" found on <body> element. This hides the entire page from AI agents and assistive technology.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "aria-hidden=\"true\" gevonden op het <body>-element. Dit verbergt de volledige pagina voor AI-agents en hulptechnologie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_count_focusable_element_s_found_inside_a196b521",
+      "context": null,
+      "msgid": "%{count} focusable element(s) found inside aria-hidden=\"true\" containers. These elements are invisible in the accessibility tree but can still receive focus.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{count} focusbare element(en) gevonden binnen containers met aria-hidden=\"true\". Deze elementen zijn onzichtbaar in de accessibility tree maar kunnen wel focus krijgen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_surface_page_has_no_matching_43ebbc7f",
+      "context": null,
+      "msgid": "This %{surface} page has no matching primary schema type.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze %{surface}-pagina heeft geen passend primair schematype."
+        ]
+      }
+    },
+    {
+      "id": "scanner_get_url_returned_http_http_status_332ca1e2",
+      "context": null,
+      "msgid": "GET %{url} returned HTTP %{http_status}; reason: %{reason}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "GET %{url} gaf HTTP %{http_status} terug; reden: %{reason}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_live_api_responses_carry_only_legacy_56e83886",
+      "context": null,
+      "msgid": "Live API responses carry only legacy rate-limit evidence (%{found}).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Live API-antwoorden bevatten alleen verouderde rate-limit-headers (%{found})."
+        ]
+      }
+    },
+    {
+      "id": "scanner_live_api_responses_contain_valid_and_4be9d323",
+      "context": null,
+      "msgid": "Live API responses contain valid and malformed RateLimit fields (%{found}).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Live API-antwoorden bevatten zowel geldige als ongeldige RateLimit-velden (%{found})."
+        ]
+      }
+    },
+    {
+      "id": "scanner_observed_ratelimit_fields_are_malformed_and_6d1b7730",
+      "context": null,
+      "msgid": "Observed RateLimit fields are malformed and cannot guide an agent.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De gevonden RateLimit-velden zijn ongeldig en helpen een agent niet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_home_page_does_not_link_ac0ec62e",
+      "context": null,
+      "msgid": "The home page does not link to developer documentation (/docs, /developers or /api).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage linkt niet naar ontwikkelaarsdocumentatie (/docs, /developers of /api)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_x402_protocol_uses_http_402_9cdb984d",
+      "context": null,
+      "msgid": "The x402 protocol uses HTTP 402 Payment Required responses so agents can negotiate micropayments before consuming a paid API. A commerce site that supports x402 lets agents transact without manual checkout.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het x402-protocol gebruikt HTTP 402 Payment Required-antwoorden zodat agents microbetalingen kunnen afhandelen voordat zij een betaalde API gebruiken. Een webshop die x402 ondersteunt laat agents afrekenen zonder handmatige checkout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_merchant_payments_protocol_mpp_extends_593fdb7e",
+      "context": null,
+      "msgid": "The Merchant Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Merchant Payments Protocol (MPP) breidt OpenAPI uit met x-payment-info op losse operaties zodat agents weten welke aanroepen betaald zijn en hoe zij die afrekenen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_valid_ucp_profile_at_url_69698461",
+      "context": null,
+      "msgid": "Found valid UCP profile at %{url}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geldig UCP-profiel gevonden op %{url}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_ucp_profile_found_at_well_54ae6c34",
+      "context": null,
+      "msgid": "No UCP profile found at /.well-known/ucp.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen UCP-profiel gevonden op /.well-known/ucp."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_valid_acp_discovery_document_at_205da291",
+      "context": null,
+      "msgid": "Found valid ACP discovery document at %{url}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geldig ACP-ontdekkingsdocument gevonden op %{url}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_acp_discovery_document_found_at_a0305b92",
+      "context": null,
+      "msgid": "No ACP discovery document found at /.well-known/acp.json.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen ACP-ontdekkingsdocument gevonden op /.well-known/acp.json."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_payments_protocol_ap2_declares_payment_546ee21f",
+      "context": null,
+      "msgid": "Agent Payments Protocol (AP2) declares payment capability via the A2A Agent Card. The canonical encoding is an entry in the `extensions` array whose `uri` references AP2; agents inspect this array to know your service can transact.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Agent Payments Protocol (AP2) meldt betaalmogelijkheden via de A2A Agent Card. De standaardnotatie is een item in de array `extensions` waarvan `uri` naar AP2 verwijst; agents lezen deze array om te zien of je dienst betalingen ondersteunt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_6f2d37c5",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar geen $schema op het hoogste niveau. Voeg het canonieke $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_ad1f4c1e",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_current_webmcp_declarative_tool_annotations_77e19ebe",
+      "context": null,
+      "msgid": "Found current WebMCP declarative tool annotations (toolname/tooldescription attributes on form elements).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Actuele declaratieve WebMCP-toolannotaties gevonden (toolname/tooldescription-attributen op formulierelementen)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_current_webmcp_imperative_api_usage_0c0ecad2",
+      "context": null,
+      "msgid": "Found current WebMCP Imperative API usage in inline scripts (document.modelContext.registerTool).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Actueel gebruik van de imperatieve WebMCP-API gevonden in inline scripts (document.modelContext.registerTool)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_valid_applicable_content_usage_preference_386d60f4",
+      "context": null,
+      "msgid": "A valid applicable Content-Usage preference was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geldige toepasselijke Content-Usage-voorkeur is gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_content_usage_evidence_was_present_but_2de15460",
+      "context": null,
+      "msgid": "Content-Usage evidence was present but no understood preference could be derived, so the preference is unknown.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er is Content-Usage-bewijs gevonden, maar er kon geen herkende voorkeur worden afgeleid, dus de voorkeur is onbekend."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_response_header_or_robots_txt_6fdb735c",
+      "context": null,
+      "msgid": "No response-header or robots.txt evidence was available for Content-Usage.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er was geen response-header of robots.txt-bewijs beschikbaar voor Content-Usage."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_only_a_txt_fallback_record_4cf3ec0d",
+      "context": null,
+      "msgid": "Found only a TXT fallback record for %{names}; the draft prefers SVCB records.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Alleen een TXT-fallbackrecord gevonden voor %{names}; de standaard geeft de voorkeur aan SVCB-records."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_valid_editorial_modification_date_is_a74275ca",
+      "context": null,
+      "msgid": "A valid editorial modification date is available.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geldige redactionele wijzigingsdatum is beschikbaar."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_valid_publication_date_is_available_7a12b5c6",
+      "context": null,
+      "msgid": "A valid publication date is available, but no valid modification date was found.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geldige publicatiedatum is beschikbaar, maar er is geen geldige wijzigingsdatum gevonden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_editorial_page_has_no_valid_b3b6cb9b",
+      "context": null,
+      "msgid": "This editorial page has no valid modification or publication date.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze redactionele pagina heeft geen geldige wijzigings- of publicatiedatum."
+        ]
+      }
+    },
+    {
+      "id": "scanner_fetching_robots_txt_was_inconclusive_reason_fc85c068",
+      "context": null,
+      "msgid": "Fetching robots.txt was inconclusive: %{reason}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het ophalen van robots.txt gaf geen uitsluitsel: %{reason}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_mixed_ai_crawler_policies_effective_access_ffc23883",
+      "context": null,
+      "msgid": "Mixed AI crawler policies. Effective access: %{allowed}. Disallowed: %{disallowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gemengd beleid voor AI-crawlers. Toegang toegestaan: %{allowed}. Geblokkeerd: %{disallowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_is_unavailable_so_rfc_9f9c7a97",
+      "context": null,
+      "msgid": "robots.txt is unavailable, so RFC 9309 permits crawlers by default.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt is niet beschikbaar, dus RFC 9309 staat crawlers standaard toe."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_verified_api_endpoint_permits_the_7aa3ef29",
+      "context": null,
+      "msgid": "The verified API endpoint permits the credential-free cross-origin probe.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+import { expect, it } from "@effect/vitest";
+import { reportEmail, verificationEmail } from "../src/Emails.ts";
+
+const context = {
+  to: "reader@example.com",
+  locale: "en",
+  year: 2026,
+  baseUrl: "https://reports.example",
+} as const;
+it("sends a localized verification action to the requested address", () => {
+  const mail = verificationEmail(context, "example");
+  expect(mail.to).toBe(context.to);
+  expect(mail.from.address).toBe("hello@send.isagentready.com");
+  expect(mail.subject).toBe("Verify your email - IsAgentReady.com");
+  expect(mail.text).toContain("Hi,");
+  expect(mail.text).toContain("24 hours");
+  expect(mail.html).toContain('href="https://reports.example/en/verify/example"');
+  expect(mail.html).toContain("ISAGENTREADY");
+  expect(mail.html).toContain("24 hours");
+  expect(mail.html).toContain('data-email-tone="primary"');
+  expect(verificationEmail({ ...context, locale: "nl" }, "example").subject).not.toBe(mail.subject);
+});
+it("adds the one-click URL and reports only complete score evidence", () => {
+  const report = {
+    domain: "sample.example",
+    score: 85,
+    grade: "A",
+    downloadPath: "/en/reports/example",
+  };
+  const mail = reportEmail(context, report, "optout");
+  expect(mail.subject).toContain("sample.example");
+  expect(mail.text).toContain("\n\n");
+  for (const link of [report.downloadPath, "/en/scan/sample.example", "/unsubscribe/optout"]) {
+    expect(mail.text).toContain(context.baseUrl + link);
+  }
+  const incomplete = reportEmail(context, { ...report, grade: null }, "optout");
+  expect(incomplete.html).toContain('data-score-band="neutral"');
+  expect(incomplete.html).toContain(">Score unavailable</p>");
+  expect(incomplete.html).not.toContain("Methodology grade:");
+  expect(incomplete.text).not.toContain("85/100");
+  expect(mail.text).toContain("85/100");
+  expect(mail.html).toContain("Methodology grade: A");
+  expect(mail.html).toContain('href="https://reports.example/en/reports/example"');
+  expect(mail.html).toContain('href="https://reports.example/en/scan/sample.example"');
+  expect(mail.headers).toEqual({
+    "List-Unsubscribe": "<https://reports.example/unsubscribe/optout>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  });
+  for (const [score, band] of [
+    [70, "success"],
+    [69, "warning"],
+    [40, "warning"],
+    [39, "danger"],
+    [null, "neutral"],
+  ] as const) {
+    const sample = reportEmail(context, { ...report, score }, "optout");
+    expect(sample.html).toContain(`data-score-band="${band}"`);
+    if (score === null) {
+      expect(sample.text).toContain("Score unavailable");
+      expect(sample.html).not.toContain("Methodology grade: A");
+    }
+  }
+});

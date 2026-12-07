@@ -1,0 +1,9 @@
+{
+  "story": "atoms/icon",
+  "groups": [
+    "\n          <span class=\"ph-house size-4\" id=\"icon-single-default\"></span>\n        ",
+    "\n          <span class=\"ph-house size-4\" id=\"icon-sizes-small\"></span>\n<span class=\"ph-house size-6\" id=\"icon-sizes-medium\"></span>\n<span class=\"ph-house size-8\" id=\"icon-sizes-large\"></span>\n        ",
+    "\n          <span class=\"ph-heart size-6\" id=\"icon-weights-regular\"></span>\n<span class=\"ph-heart-thin size-6\" id=\"icon-weights-thin\"></span>\n<span class=\"ph-heart-light size-6\" id=\"icon-weights-light\"></span>\n<span class=\"ph-heart-bold size-6\" id=\"icon-weights-bold\"></span>\n<span class=\"ph-heart-fill size-6\" id=\"icon-weights-fill\"></span>\n<span class=\"ph-heart-duotone size-6\" id=\"icon-weights-duotone\"></span>\n        ",
+    "\n          <span class=\"ph-check-circle-fill size-6 text-success\" id=\"icon-status-icons-success\"></span>\n<span class=\"ph-warning-fill size-6 text-warning\" id=\"icon-status-icons-warning\"></span>\n<span class=\"ph-x-circle-fill size-6 text-error\" id=\"icon-status-icons-error\"></span>\n<span class=\"ph-info-fill size-6 text-info\" id=\"icon-status-icons-info\"></span>\n        "
+  ]
+}

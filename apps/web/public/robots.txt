@@ -1,0 +1,64 @@
+User-agent: *
+Allow: /
+Disallow: /dev/
+Disallow: /health/
+
+# Content Signals (IETF draft draft-romm-aipref-contentsignals)
+# Declare AI content usage preferences for crawlers that respect this signal.
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+# Agentic Resource Discovery (ARD) capability manifest
+Agentmap: https://isagentready.com/.well-known/ai-catalog.json
+
+# AI crawlers
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: FacebookBot
+Allow: /
+
+Sitemap: https://isagentready.com/sitemap.xml
+
+# See also: https://isagentready.com/llms.txt

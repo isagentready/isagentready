@@ -1,0 +1,5 @@
+/* The design system styles, and the classes of the web app. */
+@import "@isagentready/ui/styles.css";
+@source "./";
+/* The blog posts use classes and icons that no other source uses, for example `my-8` below a grid. */
+@source "../content";

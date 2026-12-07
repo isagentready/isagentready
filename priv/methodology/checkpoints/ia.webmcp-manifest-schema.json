@@ -1,0 +1,49 @@
+{
+  "id": "ia.webmcp-manifest-schema",
+  "legacy_id": "4.8",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Manifest tool schema quality",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": null,
+  "why": "This checkpoint measured the tool schemas in a WebMCP manifest. It is retired with the manifest checkpoint. Old reports still show it.",
+  "references": [],
+  "fix": {
+    "summary": "Describe tool inputs with WebMCP parameter descriptions on the page.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add toolparamdescription to each annotated form field.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.webmcp-manifest-schema"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": "2026-08-27",
+    "replaced_by": "ia.webmcp-form-quality"
+  },
+  "i18n": {
+    "nl": {
+      "name": "Kwaliteit van toolschema's in het manifest",
+      "why": "Dit checkpoint mat de toolschema's in een WebMCP-manifest. Het is samen met het manifest-checkpoint gestopt. Oude rapporten tonen het nog.",
+      "fix_summary": "Beschrijf toolinput met WebMCP-parameterbeschrijvingen op de pagina.",
+      "steps": [
+        "Voeg toolparamdescription toe aan elk geannoteerd formulierveld."
+      ]
+    }
+  }
+}
