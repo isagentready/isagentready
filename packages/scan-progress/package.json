@@ -1,0 +1,12 @@
+{
+  "name": "@isagentready/scan-progress",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./messages": "./src/messages.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  }
+}

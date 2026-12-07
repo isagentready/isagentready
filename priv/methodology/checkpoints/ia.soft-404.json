@@ -1,0 +1,83 @@
+{
+  "id": "ia.soft-404",
+  "legacy_id": "1.13",
+  "ar_practice_ids": [
+    "AR-READ-02"
+  ],
+  "ar_mapping": "full",
+  "name": "Soft-404 hygiene",
+  "category": "discovery",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-02",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Agents and crawlers rely on a real 404 or 410 status to know a resource is missing. A 200 with the app shell (soft 404) makes them believe every probed path exists, pollutes indexes, and hides broken links from monitoring.",
+  "references": [
+    {
+      "title": "Google Search Central: soft 404 errors",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9110 section 15.5.5: 404 Not Found",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110#name-404-not-found",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Answer unknown paths with HTTP 404 or 410, not with HTTP 200 or a redirect.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Request a random path that does not exist and record the status.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Configure the server or the single-page app router to return 404 for unknown routes.",
+        "code_example": "location / {\n  try_files $uri $uri/ =404;\n}",
+        "language": "nginx"
+      },
+      {
+        "order": 3,
+        "action": "Do not redirect unknown paths to the home page.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.soft-404"
+    }
+  },
+  "verify": {
+    "command": "curl -s -o /dev/null -w '%{http_code}\\n' https://{domain}/isagentready-missing-check",
+    "expect": "404 or 410"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Soft-404-hygiene",
+      "why": "Agents en crawlers vertrouwen op een echte 404- of 410-status om te weten dat een resource ontbreekt. Een 200 met de app-shell (soft 404) laat ze denken dat elk pad bestaat, vervuilt indexen en verbergt kapotte links.",
+      "fix_summary": "Beantwoord onbekende paden met HTTP 404 of 410, niet met HTTP 200 of een redirect.",
+      "steps": [
+        "Vraag een willekeurig pad op dat niet bestaat en noteer de status.",
+        "Stel de server of de router van de single-page app zo in dat onbekende routes 404 geven.",
+        "Stuur onbekende paden niet door naar de homepage."
+      ],
+      "verify_expect": "404 of 410"
+    }
+  },
+  "expected": "HTTP 404 or 410 for a path that does not exist"
+}

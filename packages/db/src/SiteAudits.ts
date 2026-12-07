@@ -1,0 +1,540 @@
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import type { BatchError, QueryError } from "./Errors.ts";
+import { SiteAuditOrderRow, SiteAuditPageRow, SiteAuditRunRow, SiteAuditUrlRow } from "./Rows.ts";
+import { changed, makeDatabase, type DatabaseServices } from "./Sql.ts";
+
+/** The recheck window after the first completed run. Port of `@recheck_seconds`. */
+export const RECHECK_MS = 14 * 86_400_000;
+
+/** The attempt limit of a run. Port of `@max_attempts`. */
+export const MAX_ATTEMPTS = 3;
+
+/** A verified Stripe event, reduced to what the database needs. */
+export type PaymentEvent =
+  | {
+      readonly kind: "paid";
+      readonly eventId: string;
+      readonly checkoutId: string;
+      readonly paymentIntentId: string;
+    }
+  | { readonly kind: "expired"; readonly eventId: string; readonly checkoutId: string }
+  | { readonly kind: "refunded"; readonly eventId: string; readonly paymentIntentId: string }
+  | { readonly kind: "ignored"; readonly eventId: string };
+
+/** The effect of an event. A repeated event id changes nothing. */
+export interface EventResult {
+  readonly duplicate: boolean;
+  readonly order: Option.Option<SiteAuditOrderRow>;
+  readonly run: Option.Option<SiteAuditRunRow>;
+}
+
+/** A run and the discovered URLs of its current generation. */
+export interface CrawlRecord {
+  readonly run: SiteAuditRunRow;
+  readonly urls: ReadonlyArray<string>;
+}
+
+const CrawlUrlRow = SiteAuditUrlRow.mapFields((fields) => ({ url: fields.url }));
+const CrawlPageRow = SiteAuditPageRow.mapFields((fields) => ({ page: fields.page }));
+
+/** An order with its runs. */
+export interface OrderWithRuns {
+  readonly order: SiteAuditOrderRow;
+  readonly runs: ReadonlyArray<SiteAuditRunRow>;
+}
+
+/** Why a recheck is refused. Port of the conditions of `request_recheck/2`. */
+export const recheckRefusal = (
+  { order, runs }: OrderWithRuns,
+  now: number,
+): Option.Option<"not_paid" | "initial_not_completed" | "recheck_expired" | "recheck_used"> => {
+  if (order.status !== "paid") return Option.some("not_paid");
+  if (order.recheck_deadline === null) return Option.some("initial_not_completed");
+  if (order.recheck_deadline < now) return Option.some("recheck_expired");
+  if (Arr.some(runs, (run) => run.sequence === 2)) return Option.some("recheck_used");
+  return Option.none();
+};
+
+/** Why a retry is refused. Port of the conditions of `retry_run/2`. */
+export const retryRefusal = ({
+  order,
+  runs,
+}: OrderWithRuns): Option.Option<"not_paid" | "not_retryable" | "retry_limit"> => {
+  const last = Arr.last(runs);
+  if (order.status !== "paid") return Option.some("not_paid");
+  if (Option.isNone(last) || last.value.status !== "failed") return Option.some("not_retryable");
+  if (last.value.attempts >= MAX_ATTEMPTS) return Option.some("retry_limit");
+  return Option.none();
+};
+
+/** Why a claim is refused. Port of the conditions of `claim_execution/3`. */
+export const claimRefusal = (
+  run: SiteAuditRunRow,
+  order: SiteAuditOrderRow,
+  jobAttempt: number,
+  generation: number,
+): Option.Option<
+  | "stale_generation"
+  | "not_paid"
+  | "already_completed"
+  | "already_failed"
+  | "already_running"
+  | "retry_limit"
+> => {
+  if (run.generation !== generation) return Option.some("stale_generation");
+  if (order.status !== "paid") return Option.some("not_paid");
+  if (run.status === "completed") return Option.some("already_completed");
+  if (run.status === "failed") return Option.some("already_failed");
+  if (run.status === "running" && jobAttempt === 1) return Option.some("already_running");
+  if (run.attempts >= MAX_ATTEMPTS) return Option.some("retry_limit");
+  return Option.none();
+};
+
+const make = Effect.gen(function* () {
+  const db = yield* makeDatabase;
+  const random = yield* SecureRandom.SecureRandom;
+  const { sql } = db;
+
+  const runsOf = (orderId: string) =>
+    sql`SELECT * FROM site_audit_runs WHERE order_id = ${orderId} ORDER BY sequence`;
+
+  /** Port of the order insert of `create_checkout/3`. */
+  const createOrder = (input: {
+    readonly url: string;
+    readonly ownerHash: string;
+    readonly plan: string;
+    readonly amountCents: number;
+    readonly currency: string;
+    readonly maxPages: number;
+  }): Effect.Effect<SiteAuditOrderRow, QueryError> =>
+    Effect.gen(function* () {
+      const id = yield* random.uuidV4();
+      const now = yield* Clock.currentTimeMillis;
+      const rows = yield* db.run(
+        "siteAudits.createOrder",
+        sql`INSERT INTO site_audit_orders (id, url, owner_hash, plan, amount_cents, currency, max_pages,
+              status, inserted_at, updated_at)
+            VALUES (${id}, ${input.url}, ${input.ownerHash}, ${input.plan}, ${input.amountCents},
+              ${input.currency}, ${input.maxPages}, 'pending', ${now}, ${now})
+            RETURNING *`,
+      );
+      return yield* db.decodeOne("siteAudits.createOrder", SiteAuditOrderRow, rows);
+    });
+
+  /** Stores the Stripe checkout of a pending order once. Port of the update of `create_checkout/3`. */
+  const attachCheckout = (
+    orderId: string,
+    checkoutId: string,
+    checkoutUrl: string,
+  ): Effect.Effect<Option.Option<SiteAuditOrderRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "siteAudits.attachCheckout",
+        SiteAuditOrderRow,
+        sql`UPDATE site_audit_orders SET checkout_id = ${checkoutId}, checkout_url = ${checkoutUrl},
+              updated_at = ${now}
+            WHERE id = ${orderId} AND status = 'pending' AND checkout_id IS NULL RETURNING *`,
+      );
+    });
+
+  /** The order of an owner with its runs. Port of `get_order/2` after the token check. */
+  const getOwnedOrder = (
+    orderId: string,
+    ownerHash: string,
+  ): Effect.Effect<Option.Option<OrderWithRuns>, QueryError> =>
+    Effect.gen(function* () {
+      const results = yield* db.batch("siteAudits.getOwnedOrder", [
+        sql`SELECT * FROM site_audit_orders WHERE id = ${orderId} AND owner_hash = ${ownerHash}`,
+        sql`SELECT r.* FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
+            WHERE o.id = ${orderId} AND o.owner_hash = ${ownerHash} ORDER BY r.sequence`,
+      ]);
+      if (changed(results[0]) === 0) {
+        return Option.none();
+      }
+      return Option.some({
+        order: yield* db.decodeOne("siteAudits.getOwnedOrder", SiteAuditOrderRow, results[0]),
+        runs: yield* db.decodeAll("siteAudits.getOwnedOrder", SiteAuditRunRow, results[1]),
+      });
+    });
+
+  /** The order of a Stripe checkout session. Port of `session_order/1` without the lock. */
+  const getOrderByCheckout = (
+    checkoutId: string,
+  ): Effect.Effect<Option.Option<SiteAuditOrderRow>, QueryError> =>
+    db.first(
+      "siteAudits.getOrderByCheckout",
+      SiteAuditOrderRow,
+      sql`SELECT * FROM site_audit_orders WHERE checkout_id = ${checkoutId}`,
+    );
+
+  const eventStatements = (event: PaymentEvent, now: number, runId: string) => {
+    switch (event.kind) {
+      case "paid":
+        return [
+          sql`UPDATE site_audit_orders SET
+                status = CASE WHEN EXISTS (SELECT 1 FROM site_audit_events
+                  WHERE id = ${`refunded-payment:${event.paymentIntentId}`}) THEN 'refunded' ELSE 'paid' END,
+                paid_at = ${now}, payment_intent_id = ${event.paymentIntentId}, updated_at = ${now}
+              WHERE checkout_id = ${event.checkoutId} AND status = 'pending'`,
+          sql`INSERT INTO site_audit_runs (id, order_id, sequence, inserted_at, updated_at)
+              SELECT ${runId}, id, 1, ${now}, ${now} FROM site_audit_orders
+              WHERE checkout_id = ${event.checkoutId} AND status = 'paid' AND changes() = 1`,
+          sql`SELECT * FROM site_audit_orders WHERE checkout_id = ${event.checkoutId}`,
+        ];
+      case "expired":
+        return [
+          sql`UPDATE site_audit_orders SET status = 'expired', updated_at = ${now}
+              WHERE checkout_id = ${event.checkoutId} AND status = 'pending'`,
+          sql`SELECT * FROM site_audit_orders WHERE checkout_id = ${event.checkoutId}`,
+        ];
+      case "refunded":
+        return [
+          sql`INSERT INTO site_audit_events (id, inserted_at)
+              VALUES (${`refunded-payment:${event.paymentIntentId}`}, ${now}) ON CONFLICT DO NOTHING`,
+          sql`UPDATE site_audit_orders SET status = 'refunded', updated_at = ${now}
+              WHERE payment_intent_id = ${event.paymentIntentId}`,
+          sql`SELECT * FROM site_audit_orders WHERE payment_intent_id = ${event.paymentIntentId}`,
+        ];
+      case "ignored":
+        return [];
+    }
+  };
+
+  /**
+   * Applies a verified payment event in one batch. The event id insert and
+   * its assertion come first, so a repeated event changes nothing. The caller
+   * checks `payment_matches?/2` against the order before a `paid` event: the
+   * amount and the currency of an order never change.
+   * Port of `handle_webhook/2` and `apply_event/1`.
+   */
+  const applyEvent = (event: PaymentEvent): Effect.Effect<EventResult, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const runId = yield* random.uuidV4();
+      const result = yield* db
+        .checkedBatch("siteAudits.applyEvent", [
+          sql`INSERT INTO site_audit_events (id, inserted_at) VALUES (${event.eventId}, ${now})
+              ON CONFLICT DO NOTHING`,
+          db.assertChanged,
+          ...eventStatements(event, now, runId),
+          sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+        ])
+        .pipe(
+          Effect.asSome,
+          Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone),
+        );
+      if (Option.isNone(result)) {
+        return { duplicate: true, order: Option.none(), run: Option.none() };
+      }
+      const results = result.value;
+      const orderRows = event.kind === "ignored" ? [] : results[results.length - 2];
+      return {
+        duplicate: false,
+        order: Arr.head(yield* db.decodeAll("siteAudits.applyEvent", SiteAuditOrderRow, orderRows)),
+        run: Arr.head(
+          yield* db.decodeAll(
+            "siteAudits.applyEvent",
+            SiteAuditRunRow,
+            Arr.last(results).pipe(Option.getOrUndefined),
+          ),
+        ),
+      };
+    });
+
+  /**
+   * Creates the recheck run of an owned, paid order inside its window, once.
+   * `BatchConflict` means a condition failed: read the order and call
+   * `recheckRefusal`. Port of `request_recheck/2`.
+   */
+  const requestRecheck = (
+    orderId: string,
+    ownerHash: string,
+  ): Effect.Effect<SiteAuditRunRow, BatchError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const runId = yield* random.uuidV4();
+      const results = yield* db.checkedBatch("siteAudits.requestRecheck", [
+        sql`UPDATE site_audit_orders SET updated_at = ${now}
+            WHERE id = ${orderId} AND owner_hash = ${ownerHash} AND status = 'paid'
+              AND recheck_deadline IS NOT NULL AND recheck_deadline >= ${now}
+              AND NOT EXISTS (SELECT 1 FROM site_audit_runs WHERE order_id = ${orderId} AND sequence = 2)`,
+        db.assertChanged,
+        sql`INSERT INTO site_audit_runs (id, order_id, sequence, inserted_at, updated_at)
+            VALUES (${runId}, ${orderId}, 2, ${now}, ${now}) RETURNING *`,
+      ]);
+      return yield* db.decodeOne("siteAudits.requestRecheck", SiteAuditRunRow, results[2]);
+    });
+
+  /**
+   * Queues the last failed run of an owned, paid order again, under the
+   * attempt limit. `None` means a condition failed: read the order and call
+   * `retryRefusal`. Port of `retry_run/2`.
+   */
+  const retryRun = (
+    orderId: string,
+    ownerHash: string,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "siteAudits.retryRun",
+        SiteAuditRunRow,
+        sql`UPDATE site_audit_runs SET status = 'queued', error = NULL, generation = attempts,
+              crawl_state = NULL, crawl_position = 0, updated_at = ${now}
+            WHERE id = (SELECT id FROM site_audit_runs WHERE order_id = ${orderId}
+                ORDER BY sequence DESC LIMIT 1)
+              AND status = 'failed' AND attempts < ${MAX_ATTEMPTS}
+              AND EXISTS (SELECT 1 FROM site_audit_orders WHERE id = ${orderId}
+                AND owner_hash = ${ownerHash} AND status = 'paid')
+            RETURNING *`,
+      );
+    });
+
+  /**
+   * Starts one attempt of a run in one statement: the generation, the order
+   * status, the run status and the attempt limit. `None` means refused: read
+   * the run and the order and call `claimRefusal`. Port of `claim_execution/3`.
+   */
+  const claimRun = (
+    runId: string,
+    jobAttempt: number,
+    generation: number,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "siteAudits.claimRun",
+        SiteAuditRunRow,
+        sql`UPDATE site_audit_runs SET status = 'running', started_at = ${now},
+              attempts = attempts + 1, updated_at = ${now}
+            WHERE id = ${runId} AND generation = ${generation}
+              AND (status = 'queued' OR (status = 'running' AND ${jobAttempt} > 1))
+              AND attempts < ${MAX_ATTEMPTS}
+              AND EXISTS (SELECT 1 FROM site_audit_orders
+                WHERE id = site_audit_runs.order_id AND status = 'paid')
+            RETURNING *`,
+      );
+    });
+
+  /** A run and its order, to explain a refused claim. */
+  const getRunWithOrder = (
+    runId: string,
+  ): Effect.Effect<
+    Option.Option<{ readonly run: SiteAuditRunRow; readonly order: SiteAuditOrderRow }>,
+    QueryError
+  > =>
+    Effect.gen(function* () {
+      const results = yield* db.batch("siteAudits.getRunWithOrder", [
+        sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+        sql`SELECT o.* FROM site_audit_orders AS o JOIN site_audit_runs AS r ON r.order_id = o.id
+            WHERE r.id = ${runId}`,
+      ]);
+      if (changed(results[0]) === 0) {
+        return Option.none();
+      }
+      return Option.some({
+        run: yield* db.decodeOne("siteAudits.getRunWithOrder", SiteAuditRunRow, results[0]),
+        order: yield* db.decodeOne("siteAudits.getRunWithOrder", SiteAuditOrderRow, results[1]),
+      });
+    });
+
+  /** Port of `update_progress/2`. `None` means the run is not running. */
+  const updateProgress = (
+    runId: string,
+    progress: unknown,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const text = yield* db.json(progress);
+      return yield* db.first(
+        "siteAudits.updateProgress",
+        SiteAuditRunRow,
+        sql`UPDATE site_audit_runs SET progress = ${text}, updated_at = ${now}
+            WHERE id = ${runId} AND status = 'running' RETURNING *`,
+      );
+    });
+
+  /**
+   * Finishes a running run. The Workflow writes the report to R2 first. A
+   * completed first run opens the recheck window once. A stale generation or
+   * a run that is not running fails with `BatchConflict`.
+   * Port of `finish_run/3`, `complete_run/2` and `fail_run/3`.
+   */
+  const finishRun = (
+    runId: string,
+    outcome:
+      | { readonly status: "completed"; readonly reportSha256: Uint8Array }
+      | {
+          readonly status: "failed";
+          readonly error: string;
+          readonly reportSha256: Uint8Array | null;
+        },
+    generation?: number,
+  ): Effect.Effect<SiteAuditRunRow, BatchError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const error = outcome.status === "failed" ? outcome.error : null;
+      const results = yield* db.checkedBatch("siteAudits.finishRun", [
+        sql`UPDATE site_audit_runs SET status = ${outcome.status}, report_sha256 = ${outcome.reportSha256},
+              error = ${error}, completed_at = ${now}, updated_at = ${now}
+            WHERE id = ${runId} AND status = 'running'
+              AND (${generation ?? null} IS NULL OR generation = ${generation ?? null})`,
+        db.assertChanged,
+        sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
+            WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
+                AND sequence = 1 AND status = 'completed')
+              AND recheck_deadline IS NULL`,
+        sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+      ]);
+      return yield* db.decodeOne("siteAudits.finishRun", SiteAuditRunRow, results[3]);
+    });
+
+  /**
+   * The run and the discovered URLs of its current generation, in discovery
+   * order. A workflow step reads them before it continues the crawl.
+   */
+  const loadCrawl = (runId: string): Effect.Effect<Option.Option<CrawlRecord>, QueryError> =>
+    Effect.gen(function* () {
+      const results = yield* db.batch("siteAudits.loadCrawl", [
+        sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+        sql`SELECT u.url FROM site_audit_urls AS u JOIN site_audit_runs AS r
+              ON r.id = u.run_id AND r.generation = u.generation
+            WHERE u.run_id = ${runId} ORDER BY u.seq`,
+      ]);
+      if (changed(results[0]) === 0) {
+        return Option.none();
+      }
+      const run = yield* db.decodeOne("siteAudits.loadCrawl", SiteAuditRunRow, results[0]);
+      const urls = yield* db.decodeAll("siteAudits.loadCrawl", CrawlUrlRow, results[1]);
+      return Option.some({ run, urls: Arr.map(urls, (row) => row.url) });
+    });
+
+  /**
+   * Stores one crawl step in one batch: the new state, the progress, the
+   * page of the step and the newly discovered URLs. The step writes only
+   * while the run is running in `generation` at `position`; otherwise the
+   * batch fails with `BatchConflict`, and the step reads the crawl again.
+   * The first step (position 0) stores no page.
+   */
+  const saveCrawlStep = (input: {
+    readonly runId: string;
+    readonly generation: number;
+    readonly position: number;
+    readonly state: unknown;
+    readonly progress: unknown;
+    readonly page: unknown;
+    readonly newUrls: ReadonlyArray<{ readonly seq: number; readonly url: string }>;
+  }): Effect.Effect<void, BatchError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const state = yield* db.json(input.state);
+      const progress = yield* db.json(input.progress);
+      const page = input.page === null ? null : yield* db.json(input.page);
+      const chunks = yield* db.jsonChunks(input.newUrls);
+      yield* db.checkedBatch("siteAudits.saveCrawlStep", [
+        sql`UPDATE site_audit_runs SET crawl_state = ${state}, crawl_position = crawl_position + 1,
+              progress = ${progress}, updated_at = ${now}
+            WHERE id = ${input.runId} AND status = 'running' AND generation = ${input.generation}
+              AND crawl_position = ${input.position}`,
+        db.assertChanged,
+        ...(page === null
+          ? []
+          : [
+              sql`INSERT INTO site_audit_pages (run_id, generation, position, page, inserted_at)
+                  VALUES (${input.runId}, ${input.generation}, ${input.position}, ${page}, ${now})`,
+            ]),
+        ...Arr.map(
+          chunks,
+          (chunk) =>
+            sql`INSERT INTO site_audit_urls (run_id, generation, seq, url)
+                SELECT ${input.runId}, ${input.generation}, j.value ->> 'seq', j.value ->> 'url'
+                FROM json_each(${chunk}) AS j`,
+        ),
+      ]);
+    });
+
+  /** The stored pages of a generation, in crawl order. */
+  const crawlPages = (
+    runId: string,
+    generation: number,
+  ): Effect.Effect<ReadonlyArray<unknown>, QueryError> =>
+    Effect.map(
+      db.all(
+        "siteAudits.crawlPages",
+        CrawlPageRow,
+        sql`SELECT page FROM site_audit_pages WHERE run_id = ${runId} AND generation = ${generation}
+            ORDER BY position`,
+      ),
+      (rows) => Arr.map(rows, (row) => row.page),
+    );
+
+  /** Runs that wait for work, for the sweeper. Port of the scope of `Lifeline.rescue_jobs/0`. */
+  const unfinishedRuns: Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> = db.all(
+    "siteAudits.unfinishedRuns",
+    SiteAuditRunRow,
+    // A queued run of an order that is not paid (a refund before the claim) never starts.
+    sql`SELECT r.* FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
+        WHERE r.status = 'running' OR (r.status = 'queued' AND o.status = 'paid')
+        ORDER BY r.updated_at, r.id`,
+  );
+
+  /**
+   * Marks an access link as exchanged. The answer is `true` only for the
+   * first exchange of the token: the row of its SHA-256 did not exist.
+   */
+  const consumeAccessLink = (
+    tokenSha256: string,
+    orderId: string,
+  ): Effect.Effect<boolean, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const rows = yield* db.run(
+        "siteAudits.consumeAccessLink",
+        sql`INSERT INTO site_audit_access_links (token_sha256, order_id, redeemed_at)
+            VALUES (${tokenSha256}, ${orderId}, ${now})
+            ON CONFLICT DO NOTHING RETURNING token_sha256`,
+      );
+      return changed(rows) === 1;
+    });
+
+  /** The runs of an order. */
+  const runs = (orderId: string): Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> =>
+    db.all("siteAudits.runs", SiteAuditRunRow, runsOf(orderId));
+
+  return {
+    createOrder,
+    attachCheckout,
+    getOwnedOrder,
+    getOrderByCheckout,
+    applyEvent,
+    requestRecheck,
+    retryRun,
+    claimRun,
+    getRunWithOrder,
+    updateProgress,
+    finishRun,
+    unfinishedRuns,
+    runs,
+    loadCrawl,
+    saveCrawlStep,
+    crawlPages,
+    consumeAccessLink,
+  } as const;
+});
+
+/** Paid one-time site audits. Port of `Isagentready.SiteAudits`. */
+export class SiteAudits extends Context.Service<SiteAudits, Effect.Success<typeof make>>()(
+  "@isagentready/db/SiteAudits",
+) {
+  static readonly layer: Layer.Layer<SiteAudits, never, DatabaseServices> = Layer.effect(
+    SiteAudits,
+    make,
+  );
+}

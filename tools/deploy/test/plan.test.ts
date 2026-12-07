@@ -1,0 +1,115 @@
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  alchemyEnv,
+  commitSha,
+  deployPlan,
+  deploysNothing,
+  requireCleanTree,
+  resolveFallowProjectId,
+  waitCommand,
+} from "../src/plan.ts";
+
+/** Test values with the prefixes of the two key types. They are not keys of Fallow Cloud. */
+const FULL = "fallow_live_k1_plan-test-value";
+const INGEST = "fallow_pub_k1_plan-test-value";
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+
+/** The message of a failed effect, or null when it succeeds. */
+const failure = <A, E extends { readonly message: string }>(
+  effect: Effect.Effect<A, E>,
+): string | null =>
+  Effect.runSync(
+    Effect.match(effect, { onFailure: (error) => error.message, onSuccess: () => null }),
+  );
+
+describe("deployPlan", () => {
+  it("deploys without coverage when no key is set", () => {
+    expect(Effect.runSync(deployPlan({}))).toEqual({ _tag: "WithoutCoverage" });
+    expect(Effect.runSync(deployPlan({ FALLOW_API_KEY: "", FALLOW_INGEST_KEY: "" }))).toEqual({
+      _tag: "WithoutCoverage",
+    });
+  });
+
+  it("deploys with coverage when both keys have the correct prefix", () => {
+    const plan = Effect.runSync(deployPlan({ FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: INGEST }));
+    expect(plan._tag).toBe("WithCoverage");
+    if (plan._tag === "WithCoverage") {
+      expect(Redacted.value(plan.apiKey)).toBe(FULL);
+      expect(plan.endpoint).toBe("https://api.fallow.cloud");
+      expect(Redacted.isRedacted(plan.apiKey)).toBe(true);
+    }
+  });
+
+  it("refuses one key without the other, or a key of the wrong type", () => {
+    const cases = [
+      { FALLOW_API_KEY: FULL },
+      { FALLOW_INGEST_KEY: INGEST },
+      { FALLOW_API_KEY: INGEST, FALLOW_INGEST_KEY: INGEST },
+      { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: FULL },
+    ];
+    for (const variables of cases) {
+      const message = failure(deployPlan(variables));
+      expect(message).not.toBeNull();
+      expect(message).not.toContain("plan-test-value");
+    }
+  });
+});
+
+describe("requireCleanTree", () => {
+  it("accepts an empty status and refuses a changed or new file", () => {
+    expect(failure(requireCleanTree(""))).toBeNull();
+    expect(failure(requireCleanTree("\n"))).toBeNull();
+    expect(failure(requireCleanTree(" M alchemy.run.ts\n"))).toContain("alchemy.run.ts");
+    expect(failure(requireCleanTree("?? notes.txt\n"))).toContain("clean tree");
+  });
+});
+
+describe("commitSha", () => {
+  it("accepts only a full commit SHA", () => {
+    expect(Effect.runSync(commitSha(`${SHA}\n`))).toBe(SHA);
+    expect(failure(commitSha("0123abc"))).not.toBeNull();
+    expect(failure(commitSha(""))).not.toBeNull();
+  });
+});
+
+describe("waitCommand", () => {
+  it("names the project and the deployed SHA", () => {
+    expect(waitCommand(SHA)).toContain("--project-id=BartWaardenburg/isagentready.com");
+    expect(waitCommand(SHA, "isagentready/isagentready")).toContain(
+      "--project-id=isagentready/isagentready",
+    );
+    expect(waitCommand(SHA)).toContain(`--git-sha=${SHA}`);
+  });
+});
+
+describe("resolveFallowProjectId", () => {
+  it("reads FALLOW_PROJECT_ID from the environment and falls back to the default", () => {
+    expect(resolveFallowProjectId({})).toBe("BartWaardenburg/isagentready.com");
+    expect(resolveFallowProjectId({ FALLOW_PROJECT_ID: "isagentready/isagentready" })).toBe(
+      "isagentready/isagentready",
+    );
+  });
+});
+
+describe("deploysNothing", () => {
+  it("finds the flags that deploy nothing", () => {
+    expect(deploysNothing(["--stage", "production"])).toBe(false);
+    expect(deploysNothing(["--stage", "production", "--yes"])).toBe(false);
+    expect(deploysNothing(["--stage", "production", "--dry-run"])).toBe(true);
+    expect(deploysNothing(["--help"])).toBe(true);
+    expect(deploysNothing(["-h"])).toBe(true);
+  });
+});
+
+describe("alchemyEnv", () => {
+  it("gives the SHA and removes the full key and the copy of varlock", () => {
+    expect(alchemyEnv(SHA)).toEqual({
+      FALLOW_COMMIT_SHA: SHA,
+      FALLOW_API_KEY: undefined,
+      __VARLOCK_ENV: undefined,
+      _VARLOCK_ENV_KEY: undefined,
+    });
+  });
+});

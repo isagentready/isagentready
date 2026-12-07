@@ -1,0 +1,19 @@
+/* The styles of the design system, and the class names in the stories. */
+@import "../src/styles/app.css";
+@source "../stories";
+
+/* The sandbox of each story: the same layout as the Phoenix Storybook visual test page. */
+.psb-sandbox {
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: 5px;
+  padding: 5px;
+}
+
+/* A Phoenix example story renders its content directly on the page, without a sandbox. */
+.psb-sandbox.psb-example {
+  display: block;
+  padding: 0;
+}

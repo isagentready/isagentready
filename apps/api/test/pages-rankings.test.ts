@@ -1,0 +1,231 @@
+/**
+ * `GET /pages/{locale}/rankings[/{industry}]`: the view model of the rankings
+ * pages for the web app.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Str from "effect/String";
+import { TestClock } from "effect/testing";
+import { rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
+import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
+import { makeRecorder, testServices } from "./support/harness.ts";
+
+const BASE = "https://api.internal";
+const NOW = 1_800_000_000_000;
+
+const services = (recorder: Parameters<typeof testServices>[0], open: Ref.Ref<boolean>) =>
+  Layer.mergeAll(
+    testServices(recorder),
+    memoryRequestQuota(new Map()),
+    burstLimit(open),
+    faviconDoubles(),
+  );
+
+const run = <A, E>(body: Effect.Effect<A, E, Layer.Success<ReturnType<typeof services>>>) =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW);
+    const recorder = yield* makeRecorder;
+    const open = yield* Ref.make(true);
+    return yield* body.pipe(Effect.provide(services(recorder, open)));
+  });
+
+const get = (path: string) => serve(new Request(`${BASE}${path}`));
+
+const view = (path: string) =>
+  Effect.gen(function* () {
+    const response = yield* get(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body: unknown = yield* Effect.promise(() => response.json());
+    return body;
+  });
+
+describe("the rankings view model", () => {
+  it.effect("gives the rows, the statistics, the options and the top list", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("high.example", 82, NOW - 2_000, { category: "Finance" });
+        yield* rankedWebsite("low.example", 30, NOW - 1_000);
+        const body = yield* view("/pages/en/rankings");
+        expect(body).toMatchObject({
+          industry: null,
+          params: { page: 1, sort: "score_desc", category: null, grade: null, search: "" },
+          stats: { total: 2, average: 56, green: 1, greenMinimum: 75 },
+          total: 2,
+          pages: 1,
+          rows: [
+            { rank: 1, domain: "high.example", score: 82, grade: "A" },
+            { rank: 2, domain: "low.example", score: 30, grade: "D" },
+          ],
+          topList: { total: 2, domains: ["high.example", "low.example"] },
+          grades: [
+            { id: "high", label: "A-B", min: 75, max: 100, tone: "green" },
+            { id: "mid", label: "C", min: 60, max: 74, tone: "orange" },
+            { id: "low", label: "D-F", min: 0, max: 59, tone: "red" },
+          ],
+        });
+      }),
+    ),
+  );
+
+  it.effect("scopes an industry and gives the English msgids as labels", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("bank.example", 82, NOW - 2_000, { category: "Finance" });
+        yield* rankedWebsite("other.example", 60, NOW - 1_000);
+        const body = yield* view("/pages/nl/rankings/finance?grade=high");
+        expect(body).toMatchObject({
+          industry: { slug: "finance", label: "Finance" },
+          params: { grade: "high" },
+          stats: { total: 1 },
+          total: 1,
+          rows: [{ domain: "bank.example" }],
+          topList: null,
+        });
+      }),
+    ),
+  );
+
+  it.effect("ignores unknown values and bounds the search", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("ranked.example", 50, NOW - 1_000);
+        const body = yield* view(
+          `/pages/en/rankings?page=abc&sort=drop&category=evil&grade=%3Cb%3E&search=${Str.repeat(500)("A")}`,
+        );
+        expect(body).toMatchObject({
+          params: { page: 1, sort: "score_desc", category: null, grade: null },
+          rows: [],
+        });
+        expect(body).toHaveProperty("params.search", Str.repeat(100)("a"));
+      }),
+    ),
+  );
+
+  it.effect("labels a stored domain with invisible characters replaced, and keeps the domain", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("evil\u202Emoc.example", 82, NOW - 2_000);
+        const body = yield* view("/pages/en/rankings");
+        // The label shows the replacement; the link and the structured data keep the domain.
+        expect(body).toMatchObject({
+          rows: [{ domain: "evil\u202Emoc.example", label: "evil\uFFFDmoc.example" }],
+          topList: { domains: ["evil\u202Emoc.example"] },
+        });
+      }),
+    ),
+  );
+
+  it.effect("answers 404 for an unknown locale or industry", () =>
+    run(
+      Effect.gen(function* () {
+        expect((yield* get("/pages/de/rankings")).status).toBe(404);
+        expect((yield* get("/pages/en/rankings/not-an-industry")).status).toBe(404);
+      }),
+    ),
+  );
+
+  it.effect("uses the agent interfaces category by default on webmcpaudit.com", () =>
+    run(
+      Effect.gen(function* () {
+        const body = yield* view("/pages/en/rankings?site=webmcpaudit");
+        expect(body).toMatchObject({
+          params: { category: "agent-interfaces" },
+          defaultCategory: "agent-interfaces",
+        });
+        const all = yield* view("/pages/en/rankings?site=webmcpaudit&category=all");
+        expect(all).toMatchObject({ params: { category: null } });
+      }),
+    ),
+  );
+});
+
+describe("the home view model", () => {
+  it.effect("gives the statistics and the six best websites", () =>
+    run(
+      Effect.gen(function* () {
+        for (const [index, score] of [90, 82, 70, 60, 50, 30, 20].entries()) {
+          yield* rankedWebsite(`site${index}.example`, score, NOW - 1_000 * (index + 1));
+        }
+        const body = yield* view("/pages/en/home");
+        expect(body).toMatchObject({
+          stats: { total: 7, average: 57, green: 2, greenMinimum: 75 },
+          rows: [
+            { rank: 1, domain: "site0.example", score: 90 },
+            { rank: 2, domain: "site1.example", score: 82 },
+            { rank: 3, domain: "site2.example", score: 70 },
+            { rank: 4, domain: "site3.example", score: 60 },
+            { rank: 5, domain: "site4.example", score: 50 },
+            { rank: 6, domain: "site5.example", score: 30 },
+          ],
+          categories: [
+            { slug: "access-discovery" },
+            { slug: "readable-content" },
+            { slug: "interaction" },
+            { slug: "agent-interfaces" },
+          ],
+          grades: [{ id: "high" }, { id: "mid" }, { id: "low" }],
+        });
+        expect(body).toHaveProperty("rows.length", 6);
+      }),
+    ),
+  );
+
+  it.effect("gives empty statistics and no rows for an empty database", () =>
+    run(
+      Effect.gen(function* () {
+        const body = yield* view("/pages/nl/home");
+        expect(body).toMatchObject({ stats: { total: 0, average: 0, green: 0 }, rows: [] });
+      }),
+    ),
+  );
+
+  it.effect("answers 404 for an unknown locale", () =>
+    run(
+      Effect.gen(function* () {
+        expect((yield* get("/pages/de/home")).status).toBe(404);
+      }),
+    ),
+  );
+});
+
+describe("the compare view model", () => {
+  it.effect("gives the field errors of an invalid or repeated domain", () =>
+    run(
+      Effect.gen(function* () {
+        expect(yield* view("/pages/en/compare?a=&b=example.com")).toMatchObject({
+          state: "select",
+          domainA: "",
+          domainB: "example.com",
+          errorA: "Please enter a URL",
+          errorB: null,
+        });
+        expect(
+          yield* view("/pages/nl/compare?a=https%3A%2F%2Fwww.example.com&b=example.com"),
+        ).toMatchObject({
+          state: "select",
+          errorA: null,
+          errorB: "Voer twee verschillende domeinen in",
+        });
+        expect((yield* get("/pages/de/compare?a=a.example&b=b.example")).status).toBe(404);
+      }),
+    ),
+  );
+
+  it.effect("gives the status of each side when a scan is missing", () =>
+    run(
+      Effect.gen(function* () {
+        yield* rankedWebsite("ranked.example", 82, NOW - 2_000);
+        expect(
+          yield* view("/pages/en/compare?a=ranked.example&b=https%3A%2F%2Fnew.example%2Fpath"),
+        ).toEqual({
+          state: "pending",
+          a: { domain: "ranked.example", status: "completed" },
+          b: { domain: "new.example", status: "none" },
+        });
+      }),
+    ),
+  );
+});

@@ -1,0 +1,85 @@
+{
+  "id": "ia.docs-answer",
+  "legacy_id": "4.30",
+  "ar_practice_ids": [
+    "AR-READ-04",
+    "AR-FIND-02",
+    "AR-READ-05"
+  ],
+  "ar_mapping": "full",
+  "name": "Docs pages that answer",
+  "category": "agent_protocols",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-04",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Server-rendered docs, headings and tagged code help agents retrieve information. These structural checks do not establish that the page answers a user task accurately or completely.",
+  "expected": "Docs pages with HTTP 200, server-rendered text, a heading structure and language-tagged code blocks",
+  "references": [
+    {
+      "title": "agentready.org AR-READ-04",
+      "url": "https://www.agentready.org/#read",
+      "kind": "study"
+    },
+    {
+      "title": "agentready.org AR-READ-05",
+      "url": "https://www.agentready.org/#read",
+      "kind": "study"
+    }
+  ],
+  "fix": {
+    "summary": "Render docs pages on the server with headings and language-tagged code.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Render the docs text in the server HTML, with at least a few paragraphs per page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Give each page an h1 and h2 or h3 headings.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Tag each code block with its language.",
+        "code_example": "<pre><code class=\"language-bash\">curl https://api.example.com/v1/items</code></pre>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.docs-answer"
+    }
+  },
+  "verify": {
+    "command": "curl -sL https://{domain}/docs | grep -c 'class=\"language-'",
+    "expect": "a count above 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Docspagina's die antwoord geven",
+      "why": "Server-gerenderde docs, koppen en code met taaltags helpen agents informatie te vinden. Deze structuurchecks bewijzen niet dat de pagina een gebruikerstaak juist of volledig beantwoordt.",
+      "fix_summary": "Render docspagina's op de server met koppen en code met een taaltag.",
+      "steps": [
+        "Render de docstekst in de server-HTML, met minstens een paar alinea's per pagina.",
+        "Geef elke pagina een h1 en h2- of h3-koppen.",
+        "Tag elk codeblok met de taal."
+      ],
+      "verify_expect": "een aantal boven 0"
+    }
+  }
+}

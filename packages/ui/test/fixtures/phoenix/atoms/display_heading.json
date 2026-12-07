@@ -1,0 +1,6 @@
+{
+  "story": "atoms/display_heading",
+  "groups": [
+    "\n          <h1 id=\"display-heading-sizes-xl\" class=\"text-display text-5xl leading-tight\">\n  \n  IS YOUR WEBSITE READY FOR AI AGENTS?\n\n</h1>\n<h2 id=\"display-heading-sizes-lg\" class=\"text-display text-4xl leading-tight\">\n  \n  SCAN RESULTS\n\n</h2>\n<h3 id=\"display-heading-sizes-md\" class=\"text-display text-3xl\">\n  \n  RANKINGS\n\n</h3>\n<h4 id=\"display-heading-sizes-sm\" class=\"text-display text-xl\">\n  \n  CATEGORY BREAKDOWN\n\n</h4>\n<h4 id=\"display-heading-sizes-xs\" class=\"text-display text-lg\">\n  \n  AI TRAINING EXPOSURE\n\n</h4>\n        "
+  ]
+}

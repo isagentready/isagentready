@@ -1,0 +1,39 @@
+{
+  "name": "@isagentready/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/worker.ts",
+    "./http": "./src/http/Api.ts",
+    "./observability": "./src/config/observability.ts",
+    "./indexing": "./src/config/indexing.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@isagentready/benchmarks": "workspace:*",
+    "@isagentready/db": "workspace:*",
+    "@isagentready/discoverability": "workspace:*",
+    "@isagentready/i18n": "workspace:*",
+    "@isagentready/leads": "workspace:*",
+    "@isagentready/mail": "workspace:*",
+    "@isagentready/monitoring": "workspace:*",
+    "@isagentready/monitoring-page": "workspace:*",
+    "@isagentready/outbound-transport": "workspace:*",
+    "@isagentready/outcomes": "workspace:*",
+    "@isagentready/rankings-page": "workspace:*",
+    "@isagentready/rendering": "workspace:*",
+    "@isagentready/report": "workspace:*",
+    "@isagentready/scan-page": "workspace:*",
+    "@isagentready/scan-progress": "workspace:*",
+    "@isagentready/scan-runner": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "@isagentready/site-audits": "workspace:*",
+    "@isagentready/tools": "workspace:*",
+    "@resvg/resvg-wasm": "2.6.2",
+    "alchemy": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

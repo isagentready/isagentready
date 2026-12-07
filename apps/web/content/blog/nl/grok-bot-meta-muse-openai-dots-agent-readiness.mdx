@@ -1,0 +1,80 @@
+---
+slug: "grok-bot-meta-muse-openai-dots-agent-readiness"
+title: "Grok Bot, Meta Muse en OpenAI dots: is je website klaar?"
+description: "Wat Grok Bot, Meta Muse en OpenAI dots betekenen voor agent readiness. Een echte browserproef en praktische checks voor formulieren, login en taakvoltooiing."
+tags: ["ai-agents","getting-started","web-standards"]
+author: "Bart Waardenburg"
+publishedAt: "2026-10-06"
+readingTime: 6
+order: 0
+---
+
+<ProseText>Op 6 oktober 2026 gebruikten we Codex met Chrome-browserbediening voor een kleine taak op IsAgentReady: onze eigen website-URL invullen, de gratis scan starten en het rapport bekijken. De browser toonde een veld met de naam "Website URL" en een knop "Scan Now". Na het versturen konden we het domein op de resultaatpagina controleren en een gedateerde scansnapshot openen.</ProseText>
+
+<ProseText>Dat was één geslaagde proef in de browser. Een bezoek met een verlopen login of een betaling vraagt om een eigen test, want agent readiness omvat het afronden van de taak waarvoor je bezoeker komt, binnen de toestemming die die bezoeker echt heeft gegeven.</ProseText>
+
+<ProseHeading level="h2" id="personal-agents-use-websites">Grok Bot, Muse en dots voeren websitehandelingen uit</ProseHeading>
+
+<ProseText>Alle drie producten beschrijven persoonlijke agents die via websites kunnen werken. Hun documentatie beschrijft concreet gedrag waarop je je als website-eigenaar kunt voorbereiden, al volgt daaruit geen identieke browserbediening of ondersteuning voor dezelfde protocollen.</ProseText>
+
+<ProseHeading level="h3" id="grok-bot">Grok Bot gebruikt een blijvende cloudcomputer</ProseHeading>
+
+<ProseText>De <TextLink href="https://docs.x.ai/grok-bot/overview" target="_blank">Grok Bot-documentatie</TextLink> beschrijft een cloudcomputer met een browser en blijvende sessies. Bots gebruiken connectors waar die bestaan en anders computerbediening. Een website kan automatisering blokkeren, een sessie laten verlopen of een menselijke stap vragen, en de Bot geeft die stap dan terug aan de gebruiker.</ProseText>
+
+<ProseHeading level="h3" id="meta-muse">Meta Muse kan formulieren invullen en op toestemming wachten</ProseHeading>
+
+<ProseText>In de <TextLink href="https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/" target="_blank">aankondiging van Muse</TextLink> beschrijft Meta een eigen virtuele machine met browser. Muse kan formulieren invullen en doorwerken nadat de app sluit. Volgens Meta vraagt Muse toestemming voor gevoelige acties, zoals een e-mail versturen of een aankoop doen.</ProseText>
+
+<ProseHeading level="h3" id="openai-dots">OpenAI dots heeft een aparte browsersessie</ProseHeading>
+
+<ProseText>De <TextLink href="https://learn.chatgpt.com/docs/dots#signing-in-to-websites" target="_blank">loginhandleiding voor OpenAI dots</TextLink> licht toe dat de cloudbrowser eigen sessies gebruikt, los van de computer van de gebruiker. Een dot kan om een privélogin vragen of de gebruiker laten overnemen, en sommige sites blokkeren cloudbrowsers of vragen extra verificatie.</ProseText>
+
+<ProseText>In de praktijk kan de agent van een bezoeker aankomen zonder de login die op diens laptop al actief is. Behandel inloggen als onderdeel van de taak, met een manier om na de login verder te gaan, en zie een pauze voor toestemming als een geldig onderdeel van de uitvoering.</ProseText>
+
+<ProseHeading level="h2" id="what-agent-readiness-means">Readiness gaat door nadat de pagina is geladen</ProseHeading>
+
+<ProseText>Een productpagina kan prima leesbaar zijn terwijl het boekingsformulier lastig te bedienen is. Een vraag als "zoek een geschikte afspraak" wordt een reeks keuzes over beschikbaarheid en over welke handeling de bezoeker heeft toegestaan, dus elke stap moet genoeg informatie geven om door te gaan of een gerichte vraag te stellen.</ProseText>
+
+<ProseText>Begin bij de gewone interface. Geef elk veld een blijvend label, geef knoppen een naam die hun actie beschrijft, en houd verplichte invoer en validatiefouten zichtbaar op de pagina. Vereist een veld een bepaald datumformaat, zet dat formaat dan bij het veld zodat de agent een afgewezen waarde kan corrigeren.</ProseText>
+
+<ProseText>Onze <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">uitleg over de accessibility tree</TextLink> beschrijft hoe semantische markup bedieningselementen beschikbaar maakt voor tools die deze gebruiken. Browseragents kunnen ook screenshots gebruiken, en de bronnen hierboven bewijzen niet dat alle drie producten dezelfde weergave gebruiken, dus test met de agent die je bezoekers gebruiken.</ProseText>
+
+<ProseText>Toon na het versturen een duidelijk resultaat dat bij de gevraagde actie hoort. Een boekingsbevestiging moet de afspraak benoemen, en een mislukte aanvraag moet uitleggen wat de gebruiker kan corrigeren. Is na een time-out onduidelijk of de aanvraag gelukt is, geef de bezoeker dan een manier om de bestaande aanvraag te controleren voordat die opnieuw wordt verstuurd.</ProseText>
+
+<ProseHeading level="h2" id="our-browser-walkthrough">Wat onze browserproef liet zien</ProseHeading>
+
+<ProseText>We begonnen op de openbare Engelse homepage met de opdracht om <InlineCode>https://isagentready.com/en/</InlineCode> te scannen. Codex gebruikte het waargenomen veldlabel om de URL in te vullen en koos de knop "Scan Now" in de hoofdinhoud. Dat was nodig omdat de header ook een knop met dezelfde naam had. Tijdens de aanvraag was de formulierknop uitgeschakeld.</ProseText>
+
+<ProseText>De browser bereikte daarna het rapport voor isagentready.com. We controleerden het getoonde domein en de scangeschiedenis, die naar de <TextLink href="/nl/scan/isagentready.com/snapshots/04fabd35-ee92-4898-95db-6f3734b61eb2">scansnapshot van 6 oktober</TextLink> verwees. Daarmee konden we het gevraagde resultaat controleren, in plaats van een klik als succes te tellen.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Deze proef gebruikte Codex met Chrome-browserbediening op onze eigen openbare site. We testten één scan zonder login en niet Grok Bot, Muse of dots. De waarneming geldt voor die uitvoering met die invoer en sessie, en geeft geen succespercentage voor andere agents of websites.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="measure-task-completion">Meet een bezoekerstaak op je eigen website</ProseHeading>
+
+<ProseText>Kies een taak die je klanten uitvoeren en leg vooraf vast welk bewijs aantoont dat die is gelukt. Voor een afspraakaanvraag kan dat een bevestiging met de juiste datum en dienst zijn. Gebruik een testaccount en een sandbox als de flow een aankoop zou doen of een bericht zou versturen.</ProseText>
+
+<ProseList type="ol">
+
+  <li>Noteer de exacte opdracht, het agentproduct en de datum, plus de browseromgeving en of de sessie ingelogd start.</li>
+
+  <li>Laat de agent de site doorlopen met duidelijke grenzen voor acties die toestemming vragen, en noteer waar hij hulp vraagt.</li>
+
+  <li>Controleer het resultaat in het systeem dat het beheert, want een succesmelding alleen kan een foute afspraak of een onvolledige aanvraag missen.</li>
+
+  <li>Herhaal de test nadat je een waargenomen probleem hebt opgelost, en doe een aparte run met een verlopen sessie of validatiefout om ook het herstel te controleren.</li>
+
+</ProseList>
+
+<ProseText>Houd bezoeken die je aan een agent toeschrijft apart van afgeronde taken. Een browserbezoek bewijst geen conversie, en een verzoek in serverlogs identificeert het product niet altijd betrouwbaar. Om de impact op je bedrijf te meten, heb je een koppeling nodig met het werkelijke resultaat in je eigen systeem.</ProseText>
+
+<ProseHeading level="h2" id="scan-and-test">Gebruik een scan om te kiezen waar je begint</ProseHeading>
+
+<ProseText>IsAgentReady controleert technische signalen zoals veldlabels en knopnamen, plus gepubliceerde protocolinformatie. Een statische score beschrijft het bewijs dat de scanner heeft waargenomen. De experimentele bezoekerstests staan los van die score, dus een volledige boeking of checkout vraagt om een test van het echte proces.</ProseText>
+
+<ProseText>Stel je een API of tool beschikbaar, documenteer dan de invoer en vereiste autorisatie. Onze gidsen over <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> en <TextLink href="/nl/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026">WebMCP in compatibele browsersessies</TextLink> beschrijven die opties. Controleer de ondersteuning in het product en de omgeving die je test, voordat je van een van deze protocollen afhankelijk wordt.</ProseText>
+
+<ProseText><TextLink href="/nl/">Scan je website</TextLink>, kies daarna een belangrijke bezoekerstaak en loop die door tot een gecontroleerd resultaat. Bewaar de exacte opdracht en bevestiging als nulmeting, zodat je de volgende wijziging aan je formulier met dezelfde taak kunt testen.</ProseText>

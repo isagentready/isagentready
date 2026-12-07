@@ -1,0 +1,54 @@
+{
+  "name": "@isagentready/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./atoms/*": "./src/atoms/*.tsx",
+    "./cards/*": "./src/cards/*.tsx",
+    "./core/*": "./src/core/*.tsx",
+    "./features/*": "./src/features/*.tsx",
+    "./forms/*": "./src/forms/*.tsx",
+    "./layout/*": "./src/layout/*.tsx",
+    "./monitoring/*": "./src/monitoring/*.tsx",
+    "./charts": "./src/charts/charts.tsx",
+    "./link": "./src/lib/link.tsx",
+    "./helpers": "./src/lib/helpers.tsx",
+    "./styles.css": "./src/styles/app.css",
+    "./fonts": "./src/styles/fonts.ts",
+    "./format-date": "./src/lib/format-date.ts",
+    "./monitoring-format": "./src/monitoring/format.ts"
+  },
+  "scripts": {
+    "storybook": "storybook dev --port 6006 --no-open",
+    "build-storybook": "storybook build --output-dir storybook-static",
+    "capture-phoenix": "node scripts/capture-phoenix.ts",
+    "compare-screenshots": "node scripts/compare-screenshots.ts",
+    "bundle-size": "node scripts/bundle-size.ts"
+  },
+  "dependencies": {
+    "@isagentready/i18n": "workspace:*",
+    "d3": "7.9.0",
+    "motion": "14.9.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "@storybook/react-vite": "11.0.0",
+    "@tailwindcss/vite": "4.3.4",
+    "@types/d3": "7.4.3",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "daisyui": "5.0.35",
+    "happy-dom": "21.0.4",
+    "parse5": "8.1.1",
+    "pixelmatch": "8.0.0",
+    "playwright": "1.64.1",
+    "pngjs": "7.0.0",
+    "storybook": "11.0.0",
+    "tailwindcss": "4.3.4",
+    "vite-plus": "catalog:"
+  }
+}

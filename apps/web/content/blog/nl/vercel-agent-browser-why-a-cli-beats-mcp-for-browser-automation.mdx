@@ -1,0 +1,295 @@
+---
+slug: "vercel-agent-browser-why-a-cli-beats-mcp-for-browser-automation"
+title: "Vercel agent-browser: browserautomatisering via de CLI"
+description: "Vercel agent-browser automatiseert browsers via shellcommando's en accessibility-snapshots. Lees hoe refs werken en wanneer een CLI bij je agent past."
+tags: ["ai-agents","web-standards","accessibility"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-16"
+updatedAt: "2026-10-06"
+readingTime: 10
+order: 5
+---
+
+<ProseText>Vercel's <TextLink href="https://agent-browser.dev/" target="_blank">agent-browser</TextLink> is een CLI voor browserautomatisering, gemaakt voor agents met shelltoegang. Het commando <InlineCode>snapshot -i</InlineCode> geeft interactieve elementen terug met refs zoals <InlineCode>@e1</InlineCode>, die de agent daarna in een klikcommando kan gebruiken.</ProseText>
+
+<ProseText>Die lus van commando's en platte tekst geeft een agent compacte paginacontext zonder verbinding met een MCP-server. Of een CLI beter past dan MCP hangt af van je client en taak, dus meet tokenverbruik en doorlooptijd in je eigen workflow voordat je een gepubliceerde benchmark als algemene prestatiegarantie ziet.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je de accessibility-signalen op je eigen website bekijken? <TextLink href="https://isagentready.com">Doe een gratis AI agent readiness scan</TextLink> om semantische HTML en verwante browsersignalen te controleren. De scan draait geen agent-browser-taken en voorspelt geen navigatiesucces.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-context-window-tax">De belasting op je context window</ProseHeading>
+
+<ProseText>Browserautomatisering via MCP kost tokens voordat het werk begint. Community-benchmarks schatten dat een nieuwe Playwright MCP-sessie <strong>\~13.700 tokens</strong> aan tool-definities in het context window laadt, nog voordat de agent één pagina bezoekt. Chrome DevTools MCP zit naar verluidt hoger, met \~17.000 tokens, ruwweg 9% van een 200K context window.</ProseText>
+
+<ProseText>Ook elke actie kost iets. In een test van Engin Diri bij Pulumi was één klik-response van Playwright MCP <strong>12.891 tekens</strong> lang, terwijl dezelfde klik via agent-browser zes tekens teruggaf: <InlineCode>Done.</InlineCode> De cijfers verschuiven met de paginacomplexiteit, maar het verschil blijft groot.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="PLAYWRIGHT MCP KLIK-RESPONSE" value="12.891 tekens" variant="default" />
+
+  <StatCard label="AGENT-BROWSER KLIK-RESPONSE" value="6 tekens" variant="default" />
+
+  <StatCard label="PLAYWRIGHT MCP STARTUP TOKENS" value="~13.700" variant="default" />
+
+  <StatCard label="AGENT-BROWSER STARTUP TOKENS" value="0" variant="default" />
+
+</div>
+
+<ProseText>In een langere workflow loopt het verschil op. Benchmarks van derden schatten het tokenverbruik van een 10-staps flow over drie tools:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Tool</Eyebrow>
+
+        <Eyebrow as="th">Tokens (10-staps flow)</Eyebrow>
+
+        <Eyebrow as="th">Reductie vs Playwright MCP</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Playwright MCP</td>
+
+        <td>\~114.000</td>
+
+        <td>Baseline</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Chrome DevTools MCP</td>
+
+        <td>\~50.000</td>
+
+        <td>56%</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">agent-browser (CLI)</td>
+
+        <td>\~7.000</td>
+
+        <td>94%</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In die schatting verbruikt agent-browser 94% minder tokens dan Playwright MCP voor dezelfde 10-staps flow, waardoor er veel meer ruimte in het context window overblijft voor de taak zelf.</ProseText>
+
+<ProseHeading level="h2" id="how-agent-browser-works">Hoe agent-browser werkt</ProseHeading>
+
+<ProseText>agent-browser bestaat uit twee lagen: een <strong>Rust CLI</strong> die argumenten in minder dan een milliseconde verwerkt, en daarachter een <strong>native Rust daemon</strong> die zonder Node.js of Playwright direct met Chrome praat via CDP (Chrome DevTools Protocol). Omdat de daemon tussen aanroepen warm blijft via Unix domain sockets, start de browser niet bij elk commando opnieuw op. Je kunt Chrome ook vervangen door Lightpanda, een headless browser in Zig die volgens eigen benchmarks ruwweg 10x betere prestaties en 10x minder geheugengebruik claimt.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Rust CLI" description="Native binary die argumenten in minder dan een milliseconde verwerkt en met de daemon praat via Unix domain sockets (TCP op Windows)." />
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="Native Rust Daemon" description="Langlopend proces dat zonder Node.js of Playwright direct via CDP met Chrome praat. Het eerste commando kost ~500ms om op te starten, elk volgend commando blijft onder 100ms." />
+
+  <AlertCard icon="ph-browser-bold" iconColor="coral" title="Browser (CDP)" description="Stuurt Chrome aan via Chrome DevTools Protocol en werkt ook met Lightpanda, remote Chrome-instanties en cloud-browsers zoals Browserbase." />
+
+</div>
+
+<ProseText>Het eerste commando in een sessie kost ongeveer 500ms om de daemon te starten en de browser te openen. Elk commando daarna is binnen 100ms klaar. Bij Playwright MCP loopt elke actie via een volledige JSON-RPC round-trip met tool-schema's, parameters en uitgebreide response-objecten.</ProseText>
+
+<ProseHeading level="h3" id="snapshots-and-refs">Snapshots en refs: hoe agent-browser elementen aanwijst</ProseHeading>
+
+<ProseText>De kern van agent-browser is het <strong>snapshot + refs systeem</strong>. In plaats van CSS-selectors, XPath of volledige DOM-dumps leest agent-browser de <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">accessibility tree</TextLink> van de pagina uit, filtert op interactieve elementen en geeft elk element een vaste referentie.</ProseText>
+
+<CodeBlock language="plain" title="agent-browser snapshot -i" code={"button \"Sign In\" [ref=e1]\ntextbox \"Email\" [ref=e2]\ntextbox \"Password\" [ref=e3]\nlink \"Forgot password?\" [ref=e4]\nlink \"Create account\" [ref=e5]"} />
+
+<ProseText>Die snapshot bevat vijf elementen met vijf refs, zodat de agent <InlineCode>agent-browser click @e1</InlineCode> draait om op Sign In te klikken of <InlineCode>agent-browser fill @e2 "user@example.com"</InlineCode> om een e-mailadres in te vullen. Daar zijn geen CSS-selectors, pixelcoördinaten of vision-modellen voor nodig. Refs worden gekoppeld op accessibility role en name via CDP's Accessibility API, hetzelfde principe als <TextLink href="/nl/blog/playwright-from-test-runner-to-ai-agent-interface">Playwright's getByRole</TextLink>.</ProseText>
+
+<ProseText>Ter vergelijking geeft Playwright MCP dit terug voor een vergelijkbare pagina:</ProseText>
+
+<CodeBlock language="plain" title="Playwright MCP browser_snapshot" code={"- heading \"Welcome back\" [level=2]\n  - paragraph: \"Sign in to your account\"\n- form:\n  - textbox \"Email\" [required] (ref=s1e4)\n  - textbox \"Password\" [required] (ref=s1e5)\n  - button \"Sign in\" (ref=s1e6)\n- navigation:\n  - link \"Forgot password?\" (ref=s1e7)\n  - link \"Create account\" (ref=s1e8)\n  - link \"Terms of Service\" (ref=s1e9)\n  - link \"Privacy Policy\" (ref=s1e10)\n  ... (gaat door voor hele pagina)"} />
+
+<ProseText>Playwright MCP dumpt de volledige accessibility tree, inclusief elke kop, alinea, landmark en decoratieve node op de pagina. De vlag <InlineCode>-i</InlineCode> in agent-browser (interactive only) houdt alleen de elementen over waarop je kunt klikken, waarin je kunt typen of die je kunt schakelen. In tests van Engin Diri was een homepage-snapshot \~280 tekens lang met agent-browser tegenover \~8.247 met Playwright MCP, al hangen exacte aantallen af van de paginacomplexiteit.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="AGENT-BROWSER HOMEPAGE SNAPSHOT" value="~280 tekens" variant="default" />
+
+  <StatCard label="PLAYWRIGHT MCP HOMEPAGE SNAPSHOT" value="~8.247 tekens" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="the-accessibility-tree-again">De accessibility tree, opnieuw</ProseHeading>
+
+<ProseText>Ons eerdere artikel over <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe AI agents je website zien</TextLink> beschrijft de basis. De accessibility tree is een gestructureerde weergave van je pagina die de browser maakt, met roles, names, states en descriptions. agent-browser gebruikt die tree als interactie-interface en maakt er de refs mee. Andere browseragents kunnen de DOM, de accessibility tree en screenshots combineren.</ProseText>
+
+<ProseText>Het commando <InlineCode>snapshot</InlineCode> <em>is</em> rechtstreeks een query op de accessibility tree. Wie <InlineCode>agent-browser snapshot -i</InlineCode> aanroept, krijgt dezelfde tree die schermlezers gebruiken en die <TextLink href="/nl/blog/playwright-from-test-runner-to-ai-agent-interface">Playwright-tests opvragen met getByRole</TextLink>, maar dan als compacte tekst in plaats van YAML.</ProseText>
+
+<ProseText>Voor website-eigenaren verandert het advies dus niet. Een <code>&lt;div onclick&gt;</code> op de plek van een <code>&lt;button&gt;</code> verschijnt niet in de snapshot, formuliervelden zonder label verschijnen als <InlineCode>textbox ""</InlineCode> zonder aanwijzing wat erin moet, en navigatie van losse divs laat geen links achter voor de agent. Het zijn dezelfde regels als eerder, nu met een tool die 22.000+ GitHub-sterren heeft.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Omdat agent-browser refs oplost door Chrome's accessibility tree via CDP af te lopen op role en name, krijgt een element zonder juiste ARIA-role geen ref en kan de tool er niet via een ref mee werken. De kwaliteit van je semantische HTML bepaalt welke elementen agent-browser kan aanspreken.</ProseText>
+
+</Callout>
+
+<ProseText>Met <InlineCode>agent-browser screenshot --annotate</InlineCode> maak je die refs ook visueel zichtbaar door genummerde labels over elk interactief element te leggen. Dat werkt als visuele debugger voor de accessibility tree en laat een multimodaal model over de layout redeneren terwijl het dezelfde refs voor interactie gebruikt.</ProseText>
+
+<ProseHeading level="h2" id="less-is-more">Minder is meer: wat Vercel's D0-data laat zien</ProseHeading>
+
+<ProseText>Het ontwerp van agent-browser lijkt op de bevindingen van Vercel's eigen D0 text-to-SQL-onderzoek. Beide projecten komen van Vercel en geven de agent minder tools. In D0 vergeleek Vercel twee architecturen: een met 17 gespecialiseerde tools en een met 2 algemene tools.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="17-TOOL ARCHITECTUUR" value="80%" animateTo={80} animateSuffix="%" variant="default" />
+
+  <StatCard label="2-TOOL ARCHITECTUUR" value="100%" animateTo={100} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>De versie met 17 tools haalde een slagingspercentage van 80%, deed er 274,8 seconden over en verbruikte \~102.000 tokens. De versie met 2 tools haalde een <strong>slagingspercentage van 100%, deed er 77,4 seconden over en verbruikte \~61.000 tokens</strong>, dus met minder tools verbeterden alle drie de metingen.</ProseText>
+
+<ProseText>Het D0-team van Vercel vatte het zo samen: <em>"We were constraining reasoning because we didn't trust the model to reason."</em> Met 17 specifieke tools moest de agent bij elke stap de "juiste" kiezen, en met 2 flexibele tools zocht de agent zelf de aanpak uit. agent-browser past een vergelijkbaar idee toe op de browser door de uitvoer klein te houden.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Metriek</Eyebrow>
+
+        <Eyebrow as="th">17 Tools</Eyebrow>
+
+        <Eyebrow as="th">2 Tools</Eyebrow>
+
+        <Eyebrow as="th">Verbetering</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Slagingspercentage</td>
+
+        <td>80%</td>
+
+        <td>100%</td>
+
+        <td>+25%</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Uitvoeringstijd</td>
+
+        <td>274,8s</td>
+
+        <td>77,4s</td>
+
+        <td>3,5x sneller</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Tokenverbruik</td>
+
+        <td>\~102.000</td>
+
+        <td>\~61.000</td>
+
+        <td>37% minder</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Benodigde stappen</td>
+
+        <td>Baseline</td>
+
+        <td>42% minder</td>
+
+        <td>Eenvoudiger paden</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Dat sluit aan bij wat Andrej Karpathy betoogde over <TextLink href="/nl/blog/build-for-agents-why-clis-are-the-new-distribution-channel">CLI's als de ideale agent-interface</TextLink>. Een CLI werkt met flags, stdin en stdout zonder schema-onderhandeling of capability discovery. De agent draait een commando en leest de uitvoer, en agent-browser past dat toe op de browser met 50+ commando's, elk gericht op één actie en met weinig uitvoer.</ProseText>
+
+<ProseHeading level="h2" id="what-this-means-for-your-website">Wat dit betekent voor je website</ProseHeading>
+
+<ProseText>agent-browser documenteert integraties met Claude Code, Cursor, GitHub Copilot, OpenAI Codex, Google Gemini en andere agents die shellcommando's kunnen uitvoeren. Je kunt het installeren met <InlineCode>npm install -g agent-browser</InlineCode> zonder MCP-configuratie, maar die lijst met integraties meet niet hoeveel workflows de tool gebruiken en bewijst niet dat browsen slaagt.</ProseText>
+
+<ProseText>Dezelfde patronen die je site laten werken met <TextLink href="/nl/blog/playwright-from-test-runner-to-ai-agent-interface">Playwright MCP</TextLink> gelden hier: semantische HTML, duidelijke formulierlabels, accessible names op knoppen en links en een nette koppenstructuur. Met agent-browser is de feedbackloop kort. Als een agent <InlineCode>snapshot -i</InlineCode> op je homepage draait en twee refs terugkrijgt in plaats van twaalf, zie je waar het probleem zit.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="Elementen die een ref krijgen" description="Semantische knoppen, gelabelde formuliervelden, juiste nav-landmarks, duidelijke linktekst en ARIA waar HTML tekortschiet. Deze verschijnen in de snapshot en interactieve elementen krijgen een ref." />
+
+  <AlertCard icon="ph-eye-slash-bold" iconColor="coral" title="Elementen die mogelijk geen ref krijgen" description="Divs met onclick-handlers, icoonknoppen zonder label, velden met alleen een placeholder en links met 'klik hier'. Zulke patronen kunnen voorkomen dat interactieve elementen bruikbare refs krijgen." />
+
+</div>
+
+<ProseText>Onze scanner meet verwante gepubliceerde signalen. Checkpoints in de categorie <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">Content & Semantics</TextLink> controleren semantische HTML, koppenstructuur, alt-tekst, ARIA-gebruik, formulierlabels en duidelijke links. Die overlappen met de invoer voor accessibility-tree-snapshots, maar statische checks voeren agent-browser niet uit en voorspellen niet of die je site kan navigeren. SSR-detectie controleert apart of fetch-only crawlers en retrieval zonder rendering bruikbare initiële HTML krijgen.</ProseText>
+
+<ProseText>agent-browser levert een <InlineCode>AGENTS.md</InlineCode>-bestand en een <InlineCode>skills/</InlineCode>-map mee zodat coding agents de commandoset direct kunnen inlezen. De tool isoleert ook parallelle sessies met eigen sockets, cookies en ref-caches, zodat agents parallel kunnen werken zonder elkaar te storen. Met meerdere releases per dag en honderden open issues verandert het project snel.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Benieuwd wat je website laat zien in de accessibility tree? <TextLink href="https://isagentready.com">Doe een gratis scan</TextLink> om semantische HTML, formulierlabels, koppenstructuur en verwante gemeten signalen te controleren, zonder een uitkomst voor browsertaken te beloven.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://github.com/vercel-labs/agent-browser" target="_blank">vercel-labs/agent-browser op GitHub</TextLink> (22.000+ sterren, Apache-2.0, Rust CLI voor AI browser automation)</li>
+
+  <li><TextLink href="https://agent-browser.dev/" target="_blank">agent-browser.dev: Officiële Documentatie</TextLink> (commando's, architectuur en engine-ondersteuning voor Chrome en Lightpanda)</li>
+
+  <li><TextLink href="https://dev.to/chen_zhang_bac430bc7f6b95/why-vercels-agent-browser-is-winning-the-token-efficiency-war-for-ai-browser-automation-4p87" target="_blank">Why agent-browser Is Winning the Token Efficiency War (DEV Community)</TextLink> (benchmarkvergelijking van het tokenverbruik over een 10-staps flow)</li>
+
+  <li><TextLink href="https://www.pulumi.com/blog/self-verifying-ai-agents-vercels-agent-browser-in-the-ralph-wiggum-loop/" target="_blank">Self-Verifying AI Agents: agent-browser in Practice (Pulumi)</TextLink> (tokenvergelijking: 12.891 tekens voor Playwright MCP tegenover 6 tekens voor agent-browser per klik)</li>
+
+  <li><TextLink href="https://deepwiki.com/vercel-labs/agent-browser" target="_blank">DeepWiki: agent-browser Architectuuranalyse</TextLink> (native Rust daemon, snapshot + refs systeem, ref-resolutie via CDP)</li>
+
+  <li><TextLink href="https://vercel.com/blog/we-removed-80-percent-of-our-agents-tools" target="_blank">We Removed 80% of Our Agent's Tools (Vercel)</TextLink> (D0-onderzoek: 17 tools met 80% succes tegenover 2 tools met 100% succes)</li>
+
+  <li><TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">IsAgentReady: Hoe AI Agents je Website Zien (De Accessibility Tree Uitgelegd)</TextLink></li>
+
+  <li><TextLink href="/nl/blog/playwright-from-test-runner-to-ai-agent-interface">IsAgentReady: Playwright: Van Testrunner naar AI Agent-Interface</TextLink></li>
+
+  <li><TextLink href="/nl/blog/build-for-agents-why-clis-are-the-new-distribution-channel">IsAgentReady: Build for Agents: Waarom CLI's het Nieuwe Distributiekanaal Zijn</TextLink></li>
+
+</ProseList>

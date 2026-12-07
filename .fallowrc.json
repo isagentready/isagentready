@@ -1,0 +1,168 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.52.0",
+  "ignorePatterns": ["**/routeTree.gen.ts", "**/.alchemy/**", "apps/web/public/**"],
+  "supportEntry": [
+    "tooling/d1/local.ts",
+    "tools/env/src/stage-keys.ts",
+    "test/stack/lane.ts",
+    "tools/parity/src/run.ts"
+  ],
+  "entry": [
+    "alchemy.run.ts",
+    "test/stack/**/*.test.ts",
+    "tooling/oxlint/*.ts",
+    "apps/web/scripts/*.ts",
+    "tooling/rendering/embed-fonts.ts",
+    "tooling/transport/image-trust.ts",
+    "apps/api/contract/main.ts"
+  ],
+  "rulePacks": ["tooling/fallow/architecture.jsonc"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "tools",
+        "patterns": ["tools/benchmarks/**"]
+      },
+      {
+        "name": "deploy-tool",
+        "patterns": ["tools/deploy/**"]
+      },
+      {
+        "name": "other-tools",
+        "patterns": ["tools/**"]
+      },
+      {
+        "name": "test-lanes",
+        "patterns": ["test/replay/**", "test/selfscan/**"]
+      },
+      {
+        "name": "config",
+        "patterns": ["**/vite.config.ts"]
+      },
+      {
+        "name": "stack",
+        "patterns": ["alchemy.run.ts"]
+      },
+      {
+        "name": "stack-tests",
+        "patterns": ["test/stack/**"]
+      },
+      {
+        "name": "scanner-tests",
+        "patterns": ["packages/scanner/test/**"]
+      },
+      {
+        "name": "scanner",
+        "patterns": ["packages/scanner/**"]
+      },
+      {
+        "name": "monitoring",
+        "patterns": ["packages/monitoring/**"]
+      },
+      {
+        "name": "report",
+        "patterns": ["packages/report/**"]
+      },
+      {
+        "name": "scan-page",
+        "patterns": ["packages/scan-page/**"]
+      },
+      {
+        "name": "rendering",
+        "patterns": ["packages/rendering/**"]
+      },
+      {
+        "name": "packages",
+        "patterns": ["packages/*/**"]
+      },
+      {
+        "name": "lib",
+        "patterns": ["lib/*/**"]
+      },
+      {
+        "name": "app-entry",
+        "patterns": ["apps/*/src/*.ts", "apps/*/src/*.tsx"]
+      },
+      {
+        "name": "app-code",
+        "patterns": ["apps/*/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "scanner",
+        "allow": []
+      },
+      {
+        "from": "scanner-tests",
+        "allow": ["scanner", "lib"]
+      },
+      {
+        "from": "lib",
+        "allow": []
+      },
+      {
+        "from": "report",
+        "allow": ["scanner"]
+      },
+      {
+        "from": "scan-page",
+        "allow": ["report", "scanner", "packages"]
+      },
+      {
+        "from": "rendering",
+        "allow": ["scanner", "report"]
+      },
+      {
+        "from": "packages",
+        "allow": ["lib", "scanner"]
+      },
+      {
+        "from": "monitoring",
+        "allow": ["packages", "lib", "scanner"]
+      },
+      {
+        "from": "app-code",
+        "allow": ["scanner", "report", "rendering", "packages", "monitoring", "scan-page", "lib"],
+        "allowTypeOnly": ["app-entry"]
+      },
+      {
+        "from": "app-entry",
+        "allow": [
+          "app-code",
+          "scanner",
+          "report",
+          "rendering",
+          "packages",
+          "monitoring",
+          "scan-page",
+          "lib"
+        ]
+      },
+      {
+        "from": "stack",
+        "allow": ["app-entry", "deploy-tool"]
+      },
+      {
+        "from": "stack-tests",
+        "allow": ["stack", "app-code", "report", "rendering", "packages", "scan-page"]
+      },
+      {
+        "from": "test-lanes",
+        "allow": ["stack-tests", "app-code", "scanner", "lib"]
+      },
+      {
+        "from": "tools",
+        "allow": ["report", "packages", "lib"]
+      },
+      {
+        "from": "deploy-tool",
+        "allow": ["lib"]
+      }
+    ]
+  },
+  "audit": {
+    "gate": "all"
+  }
+}

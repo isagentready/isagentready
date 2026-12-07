@@ -1,0 +1,289 @@
+/** BarChart: vertical bars with rounded top corners, a stagger animation and a tooltip. */
+import {
+  color as parseColor,
+  easeElasticOut,
+  interpolate,
+  scaleBand,
+  select,
+  type ScaleBand,
+  type ScaleLinear,
+  type Selection,
+} from "d3";
+import { animateElement, duration } from "./animations.ts";
+import type { ChartRender } from "./chart-host.ts";
+import { pathTransition } from "./dom.ts";
+import { createTickFormatter } from "./formatters.ts";
+import { createBarGradient, createGlowFilter } from "./gradients.ts";
+import { computeExtent, linearScale } from "./scales.ts";
+import { getColor, getThemeColors, type ThemeColors } from "./theme.ts";
+import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
+
+type BarDatum = {
+  readonly label: string;
+  readonly value: number;
+  readonly active?: boolean | undefined;
+};
+
+type BarChartConfig = {
+  readonly data: ReadonlyArray<BarDatum>;
+  readonly color: string;
+  readonly height: number;
+  readonly showLabels: boolean;
+  readonly showValues: boolean;
+  readonly showGrid: boolean;
+  readonly animate: boolean;
+  readonly valueFormat: string;
+  readonly barRadius: number;
+};
+
+type Group = Selection<SVGGElement, unknown, null, undefined>;
+
+type Layout = {
+  readonly element: HTMLElement;
+  readonly config: BarChartConfig;
+  readonly g: Group;
+  readonly x: ScaleBand<string>;
+  readonly y: ScaleLinear<number, number>;
+  readonly innerWidth: number;
+  readonly innerHeight: number;
+  readonly barWidth: number;
+  readonly theme: ThemeColors;
+  readonly format: (value: number) => string;
+  readonly rotateLabels: boolean;
+};
+
+/** An SVG path of a rectangle with only the top corners rounded. */
+const roundedTopBar = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): string => {
+  if (height <= 0) {
+    return `M${x},${y + height} L${x + width},${y + height} Z`;
+  }
+  const corner = Math.min(radius, width / 2, height);
+  return [
+    `M${x},${y + height}`,
+    `L${x},${y + corner}`,
+    `Q${x},${y} ${x + corner},${y}`,
+    `L${x + width - corner},${y}`,
+    `Q${x + width},${y} ${x + width},${y + corner}`,
+    `L${x + width},${y + height}`,
+    "Z",
+  ].join(" ");
+};
+
+const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) ?? 0;
+
+const drawGrid = ({ g, y, innerWidth, theme }: Layout): void => {
+  g.selectAll(".grid-line")
+    .data(y.ticks(4))
+    .enter()
+    .append("line")
+    .attr("x1", 0)
+    .attr("x2", innerWidth)
+    .attr("y1", (tick) => y(tick))
+    .attr("y2", (tick) => y(tick))
+    .attr("stroke", theme.gridLine)
+    .attr("stroke-dasharray", "2,3");
+};
+
+const barFill = (layout: Layout, datum: BarDatum): string =>
+  datum.active === true ? `url(#${layout.element.id}-bar-grad)` : layout.theme.gridLine;
+const barFilter = (layout: Layout, datum: BarDatum): string =>
+  datum.active === true ? `url(#${layout.element.id}-glow)` : "none";
+
+const growBars = (
+  layout: Layout,
+  bars: Selection<SVGPathElement, BarDatum, SVGGElement, unknown>,
+  radius: number,
+): void => {
+  const { innerHeight, barWidth, y } = layout;
+  bars.attr("d", (datum) => roundedTopBar(left(layout, datum), innerHeight, barWidth, 0, radius));
+  bars.each((datum, index, nodes) => {
+    const node = nodes[index];
+    const target = innerHeight - y(datum.value);
+    const x = left(layout, datum);
+    if (node !== undefined) {
+      select(node)
+        .transition()
+        .duration(duration.slow)
+        .delay(index * duration.stagger)
+        .ease(easeElasticOut.amplitude(1.01).period(0.7))
+        .attrTween("d", () => {
+          const height = interpolate(0, target);
+          return (t) => roundedTopBar(x, innerHeight - height(t), barWidth, height(t), radius);
+        });
+    }
+  });
+};
+
+const drawBars = (layout: Layout, animate: boolean): void => {
+  const { element, config, g, innerHeight, barWidth, y } = layout;
+  const radius = Math.min(config.barRadius, barWidth / 2);
+  const bars = g
+    .selectAll<SVGPathElement, BarDatum>(".bar")
+    .data(config.data)
+    .enter()
+    .append("path")
+    .attr("class", "bar")
+    .attr("fill", (datum) => barFill(layout, datum))
+    .attr("cursor", "pointer")
+    .style("filter", (datum) => barFilter(layout, datum));
+  if (animate) {
+    growBars(layout, bars, radius);
+  } else {
+    bars.attr("d", (datum) =>
+      roundedTopBar(
+        left(layout, datum),
+        y(datum.value),
+        barWidth,
+        innerHeight - y(datum.value),
+        radius,
+      ),
+    );
+  }
+  bars
+    .on("mouseenter", (event: MouseEvent, datum) => {
+      pathTransition(event, 150)
+        ?.attr("fill", `url(#${element.id}-bar-grad)`)
+        .style("filter", `url(#${element.id}-glow)`);
+      const { x, y: top } = pointerIn(element, event);
+      showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
+    })
+    .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
+    .on("mouseleave", (event: MouseEvent, datum) => {
+      pathTransition(event, 200)
+        ?.attr("fill", barFill(layout, datum))
+        .style("filter", barFilter(layout, datum));
+      hideTooltip(element);
+    });
+};
+
+const drawValues = (layout: Layout, animate: boolean): void => {
+  const { g, config, barWidth, y, theme } = layout;
+  const labels = g
+    .selectAll(".value-label")
+    .data(config.data)
+    .enter()
+    .append("text")
+    .attr("class", "value-label")
+    .attr("x", (datum) => left(layout, datum) + barWidth / 2)
+    .attr("y", (datum) => y(datum.value) - 10)
+    .attr("text-anchor", "middle")
+    .attr("fill", theme.text)
+    .attr("font-size", "11px")
+    .attr("font-weight", "600")
+    .attr("font-family", "var(--font-body, sans-serif)")
+    .text((datum) => layout.format(datum.value));
+  if (animate) {
+    labels.attr("opacity", 0);
+    for (const node of labels.nodes()) {
+      animateElement(
+        node,
+        { opacity: ["0", "1"] },
+        { duration: duration.fast, delay: config.data.length * duration.stagger + 200 },
+      );
+    }
+  }
+};
+
+const drawLabels = (layout: Layout, barColor: string): void => {
+  const { g, config, barWidth, innerHeight, theme, rotateLabels } = layout;
+  const center = (datum: BarDatum): number => left(layout, datum) + barWidth / 2;
+  g.selectAll(".x-label")
+    .data(config.data)
+    .enter()
+    .append("text")
+    .attr("class", "x-label")
+    .attr("x", center)
+    .attr("y", innerHeight + 22)
+    .attr("text-anchor", rotateLabels ? "end" : "middle")
+    .attr("transform", (datum) =>
+      rotateLabels ? `rotate(-45, ${center(datum)}, ${innerHeight + 22})` : null,
+    )
+    .attr("fill", (datum) => (datum.active === true ? theme.text : theme.textMuted))
+    .attr("font-size", "11px")
+    .attr("font-weight", (datum) => (datum.active === true ? "700" : "400"))
+    .attr("font-family", "var(--font-body, sans-serif)")
+    .text((datum) => datum.label);
+  const dotY = rotateLabels ? innerHeight + 44 : innerHeight + 34;
+  for (const datum of config.data.filter((item) => item.active === true)) {
+    g.append("circle")
+      .attr("cx", center(datum))
+      .attr("cy", dotY)
+      .attr("r", 2.5)
+      .attr("fill", barColor);
+  }
+};
+
+export const renderBarChart: ChartRender<BarChartConfig> = (element, config, animateNow) => {
+  const containerWidth = element.clientWidth;
+  if (containerWidth <= 0) {
+    return;
+  }
+  const { data, showLabels, showValues, height } = config;
+  // An estimate of the bar width decides the label rotation before the layout.
+  const rotateLabels = showLabels && (containerWidth / data.length) * 0.65 < 50;
+  const margin = {
+    top: showValues ? 24 : 8,
+    right: 8,
+    bottom: showLabels ? (rotateLabels ? 70 : 40) : 8,
+    left: 8,
+  };
+  const innerWidth = containerWidth - margin.left - margin.right;
+  const innerHeight = height - margin.top - margin.bottom;
+  const barColor = getColor(config.color);
+  select(element).select("svg").remove();
+  const svg = select(element)
+    .append("svg")
+    .attr("width", containerWidth)
+    .attr("height", height)
+    .attr("viewBox", `0 0 ${containerWidth} ${height}`)
+    .style("overflow", "visible");
+  const defs = svg.append("defs");
+  createBarGradient(
+    defs,
+    `${element.id}-bar-grad`,
+    barColor,
+    parseColor(barColor)?.darker(0.5).formatHex() ?? barColor,
+  );
+  createGlowFilter(defs, `${element.id}-glow`, barColor, 6, 0.3);
+  const x = scaleBand<string>()
+    .domain(data.map((datum) => datum.label))
+    .range([0, innerWidth])
+    .padding(0.35);
+  const layout: Layout = {
+    element,
+    config,
+    g: svg.append("g").attr("transform", `translate(${margin.left}, ${margin.top})`),
+    x,
+    y: linearScale(
+      computeExtent(
+        data.map((datum) => datum.value),
+        0.15,
+        true,
+      ),
+      [innerHeight, 0],
+    ),
+    innerWidth,
+    innerHeight,
+    barWidth: x.bandwidth(),
+    theme: getThemeColors(element),
+    format: createTickFormatter(config.valueFormat),
+    rotateLabels,
+  };
+  const animate = animateNow && config.animate;
+  if (config.showGrid) {
+    drawGrid(layout);
+  }
+  drawBars(layout, animate);
+  if (showValues) {
+    drawValues(layout, animate);
+  }
+  if (showLabels) {
+    drawLabels(layout, barColor);
+  }
+};

@@ -1,0 +1,69 @@
+{
+  "id": "ia.a2a-agent-card",
+  "legacy_id": "4.3",
+  "ar_practice_ids": [
+    "AR-READ-06"
+  ],
+  "ar_mapping": "partial",
+  "name": "A2A Agent Card",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-06",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "The Agent2Agent (A2A) protocol enables autonomous agent-to-agent communication. An Agent Card at /.well-known/agent-card.json advertises the agent's capabilities and supported A2A interfaces.",
+  "references": [
+    {
+      "title": "A2A 1.0 specification",
+      "url": "https://a2a-protocol.org/latest/specification/",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Serve an A2A Agent Card with name, description, url, capabilities and supportedInterfaces.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /.well-known/agent-card.json with the required A2A 1.0 fields.",
+        "code_example": "{\n  \"name\": \"Example agent\",\n  \"description\": \"Answers questions about Example products\",\n  \"url\": \"https://example.com/a2a\",\n  \"version\": \"1.0.0\",\n  \"capabilities\": {\"streaming\": false},\n  \"supportedInterfaces\": [{\"url\": \"https://example.com/a2a\", \"protocolBinding\": \"JSONRPC\"}],\n  \"skills\": [{\"id\": \"search\", \"name\": \"Search\", \"description\": \"Search the catalog\"}]\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Serve the file as application/json with HTTP 200.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.a2a-agent-card"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and .url'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "A2A Agent Card",
+      "why": "Het Agent2Agent-protocol (A2A) maakt communicatie tussen agents mogelijk. Een Agent Card op /.well-known/agent-card.json beschrijft de mogelijkheden en de ondersteunde A2A-interfaces van de agent.",
+      "fix_summary": "Lever een A2A Agent Card met name, description, url, capabilities en supportedInterfaces.",
+      "steps": [
+        "Maak /.well-known/agent-card.json met de verplichte A2A 1.0-velden.",
+        "Lever het bestand als application/json met HTTP 200."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  },
+  "expected": "JSON document with name, description, url, capabilities"
+}

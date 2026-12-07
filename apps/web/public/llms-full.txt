@@ -1,0 +1,204 @@
+# IsAgentReady
+
+> AI Agent Readiness Scanner. Methodology version: 2027-01. A headline score from 4 weighted categories, behind an access gate, with three purpose profiles. Panels for emerging, experimental, hygiene, and usage preference evidence do not change the score.
+
+IsAgentReady helps website owners prepare for AI agents by scanning published technical signals and providing actionable recommendations. Those signals can support automated discovery and interpretation. The scanner does not run agent tasks or predict task success. This is the full context document; for the short index see /llms.txt.
+
+The scanner analyzes fetchable initial HTML without executing JavaScript. This is a crawler and non-rendered retrieval signal; it does not simulate every browser agent, which may also use the rendered DOM, accessibility tree, and screenshots.
+
+## Creator
+
+IsAgentReady was built by Bart Waardenburg, a Dutch full-stack engineer based in The Hague. It measures applicable web signals and reports a score, a grade, and purpose profiles. Weights and grade bands are versioned policy choices, and static scores do not predict agent task success.
+
+- LinkedIn: https://www.linkedin.com/in/bartwaardenburg
+- Website: https://waardenburg.dev
+- GitHub: https://github.com/BartWaardenburg
+
+## Pages
+
+- Homepage / Scanner: https://isagentready.com
+- Rankings: https://isagentready.com/rankings
+- Blog: https://isagentready.com/blog
+- About / Methodology: https://isagentready.com/about
+- Developer hub: https://isagentready.com/en/developers
+- RSS Feed: https://isagentready.com/feed.xml
+
+## Categories and what each one checks
+
+Methodology 2027-01 scores 4 weighted categories. An access gate comes first.
+
+### Access gate
+
+Whether the scanner can read the homepage at all. When the homepage answers with a bot challenge, a block (HTTP 401 or 403), or an error page, the scan is not measurable: it gets no score, no grade, and no rank. The report then shows only what blocked the scanner, the robots.txt policy, and one remedy: let verified agents in, then scan again.
+
+### 1. Access and discovery (35%)
+
+Whether AI crawlers and agents may reach and discover your content. Checks: robots.txt, AI crawler directives (a restriction counts only when it covers the homepage or a page that it links), meta robots tags, XML sitemap, and soft-404 hygiene (unknown paths must return a real 404).
+
+### 2. Readable content (35%)
+
+Whether agents can read and interpret the page. Checks: server-rendered content, heading hierarchy, document title, language attribute, semantic structure, image alt text, descriptive link texts, site identity schema, high-value Schema.org types, entity linking, schema validation, FAQPage schema, author attribution, and trust pages (reachable about, contact and privacy pages with real content).
+
+### 3. Interaction (15%)
+
+Whether agents can operate the interactive parts of the page. Checks: button names, aria-hidden misuse, form labels, autocomplete, keyboard navigation, and dynamic widget state. This category counts only for a page with interactive elements.
+
+### 4. Agent interfaces (15%)
+
+Whether an advertised machine interface works. Checks: OpenAPI, OpenAPI quality, live OpenAPI and MCP verification, structured API error responses, and agent auth metadata. This category counts only when the site advertises an API or MCP interface.
+
+### Panels that do not change the score
+
+- Emerging practices, with an adoption percentage: llms.txt, Markdown content negotiation, Link response headers (RFC 8288), content freshness, pricing page, A2A Agent Card, MCP discovery, MCP Server Card (SEP-1649), API Catalog (RFC 9727), Agent Skills index, AI Catalog, API rate-limit headers, developer docs link, MCP Apps, SDKs and CLI, agent task access, docs pages that answer, and CORS.
+- Experimental protocols: WebMCP, form quality and interactive surface coverage for WebMCP, x402, MPP, UCP, ACP, AP2, agent checkout, NLWeb, DNS-AID, tool definition security, and auto-submit risk.
+- Web security hygiene: HTTPS, HSTS, CSP, X-Content-Type-Options, frame protection, and Referrer-Policy. These protect browsers; agents do not use them.
+- AI usage preferences: training crawler blocking, Content Signals, the AI training token, TDMRep, and ai.txt.
+
+## Scoring
+
+- The headline score is the weighted average of the categories that apply to the site.
+- A category without an applicable checkpoint has no score and no weight.
+- Bonus, experimental, hygiene, and usage preference checks do not change the headline score.
+- Methodology version: 2027-01
+- Weights and grade bands are explicit versioned policy choices.
+- Static scores do not predict agent task success.
+- Letter grades use these bands: F (0-39), D (40-59), C (60-74), B (75-89), A (90-100)
+- Score colors: red (0-59), orange (60-74), green (75-100)
+- Stored scans of older methodology versions keep their own categories, weights, and grade bands.
+
+## Agent integration endpoints
+
+This site implements several agent discovery surfaces that it reports, so it also provides concrete examples.
+
+- MCP (Streamable HTTP): https://isagentready.com/mcp
+- MCP discovery: https://isagentready.com/.well-known/mcp.json
+- Experimental MCP Server Card: https://isagentready.com/mcp/server-card
+- A2A Agent Card: https://isagentready.com/.well-known/agent-card.json
+- Agents directory: https://isagentready.com/.well-known/agents.json
+- API Catalog (RFC 9727): https://isagentready.com/.well-known/api-catalog
+- Agent Skills index: https://isagentready.com/.well-known/agent-skills/index.json
+- OpenAPI spec: https://isagentready.com/openapi.json
+- JSON API base: https://isagentready.com/api/v1
+- Methodology (versioned spec): https://isagentready.com/api/v2/methodology
+- Methodology changelog: https://isagentready.com/api/v2/methodology/changelog
+- Checkpoint definitions: https://isagentready.com/api/v2/checkpoints
+- Scan with only the failing checkpoints and the full contract: https://isagentready.com/api/v1/scan/example.com?checkpoints=failing&include=contract
+- Agent guide: https://isagentready.com/AGENTS.md
+- Authentication: https://isagentready.com/auth.md
+- Developer hub: https://isagentready.com/en/developers
+
+## Tools
+
+- scan_website(url): scan a website for AI agent readiness
+- get_scan_results(domain, only_failing?): retrieve the latest cached scan for a domain
+- get_rankings(industry?, grade_range?, limit?): list ranked sites
+- compare_websites(url_a, url_b): start missing scans and compare methodology-compatible results
+- list_checkpoints(stage?, strength?, category?, ar?, version?, include_retired?): list checkpoint definitions
+- get_checkpoint(id, version?, domain?): one definition by stable or legacy id, with fix steps and a read-only verify command
+- get_methodology(version?, document?): the methodology spec, the scoring policy or the changelog
+- get_checkpoint_stats(id?, stage?, strength?, category?, ar?): aggregate pass, partial, fail and skip rates from the latest published benchmark
+- get_monitoring_history(site_id, limit?, before?): review past readiness and standards updates
+- get_monitoring_diff(site_id, run_id): inspect one readiness or standards change
+- get_monitoring_policy(site_id): read the expected baseline and requirements
+- get_monitoring_status(site_id): read the latest outcome and required action
+
+## Authentication
+
+Public scan, comparison, and ranking tools need no credentials. Owner monitoring reads require the one-time management token in the HTTP Authorization header. Remote MCP monitoring configuration stays read-only; setup and configuration use the owner API or the active WebMCP browser session. See https://isagentready.com/auth.md for details.
+
+## WebMCP browser tools
+
+Supported browsers receive the same scan, result, ranking, comparison, and monitoring read tools through `document.modelContext`. The browser surface additionally provides `setup_monitoring`, `update_monitoring_schedule`, `pause_monitoring`, `resume_monitoring`, `verify_monitoring_ownership`, `activate_monitoring`, and `request_pdf_report`.
+
+Monitoring changes use the active private browser session and never accept or return management tokens. Pause, resume, ownership verification, and activation require explicit confirmation. PDF requests preserve email verification and rate limiting, and return an async status without a signed download URL.
+
+## Monitoring
+
+Monitoring reports both site regressions and methodology changes. A `standards_update` explains newly introduced or revised practices, whether action is required, and which retired checkpoints no longer apply. This keeps owners current when AI agent techniques and best practices evolve, even when their content has not degraded.
+
+## Checkpoint contract
+
+Each scan checkpoint keeps its legacy `id` (for example `1.1`) and has a stable `checkpoint_id` (for example `ia.robots-txt`). The contract adds the agentready.org practice ids, the stage (find, read or act), the strength (MUST, SHOULD or MAY), the evidence type, the failure reason, fix steps with code examples, a read-only verify command, aggregate benchmark rates and the lifecycle. Stage, strength and evidence type never change a score. MCP resources: `isagentready://methodology/{version}` and `isagentready://checkpoints/{id}`.
+
+## Checkpoint index
+
+<!-- checkpoint-index:start -->
+Methodology 2027-01. One line per checkpoint: stable id, legacy id, name, stage, legacy priority, agentready.org practice ids, the JSON definition and strength source. Relations do not certify conformance; ar_strengths in the JSON lists normative levels.
+
+- ia.bot-accessibility (1.8) HTTP bot accessibility: stage find, strength MUST, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.bot-accessibility, strength source agentready
+- ia.ai-crawler-directives (1.2) AI crawler directives: stage find, strength MUST, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.ai-crawler-directives, strength source agentready
+- ia.meta-robots (1.5) Meta robots / X-Robots-Tag: stage find, strength MUST, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.meta-robots, strength source isagentready_policy
+- ia.robots-txt (1.1) robots.txt present: stage find, strength MUST, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.robots-txt, strength source agentready
+- ia.xml-sitemap (1.3) XML sitemap: stage find, strength SHOULD, AR AR-FIND-03, https://isagentready.com/api/v2/checkpoints/ia.xml-sitemap, strength source agentready
+- ia.soft-404 (1.13) Soft-404 hygiene: stage read, strength MUST, AR AR-READ-02, https://isagentready.com/api/v2/checkpoints/ia.soft-404, strength source agentready
+- ia.server-rendered-content (3.1) Server-side rendered content: stage read, strength MUST, AR AR-READ-01 AR-READ-03, https://isagentready.com/api/v2/checkpoints/ia.server-rendered-content, strength source agentready
+- ia.heading-hierarchy (3.2) Heading hierarchy: stage read, strength MUST, AR AR-READ-03, https://isagentready.com/api/v2/checkpoints/ia.heading-hierarchy, strength source isagentready_policy
+- ia.document-title (3.12) Document title: stage read, strength MUST, AR AR-READ-03, https://isagentready.com/api/v2/checkpoints/ia.document-title, strength source isagentready_policy
+- ia.lang-attribute (3.6) Language attribute: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.lang-attribute, strength source isagentready_policy
+- ia.semantic-structure (ia.semantic-structure) Semantic structure and landmarks: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.semantic-structure, strength source isagentready_policy
+- ia.image-alt (3.5) Image alt text: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.image-alt, strength source isagentready_policy
+- ia.link-text (3.7) Descriptive link texts: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.link-text, strength source isagentready_policy
+- ia.site-identity-schema (ia.site-identity-schema) Site identity in JSON-LD: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.site-identity-schema, strength source agentready
+- ia.high-value-schema (2.3) High-value schema types: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.high-value-schema, strength source agentready
+- ia.entity-linking (2.4) Entity linking via @id: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.entity-linking, strength source agentready
+- ia.schema-validation (2.6) Schema validation: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.schema-validation, strength source agentready
+- ia.faq-schema (2.7) FAQPage schema: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.faq-schema, strength source agentready
+- ia.author-attribution (2.8) Author attribution: stage read, strength SHOULD, AR AR-READ-08, https://isagentready.com/api/v2/checkpoints/ia.author-attribution, strength source isagentready_policy
+- ia.trust-pages (2.9) Trust anchor pages: stage read, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.trust-pages, strength source isagentready_policy
+- ia.button-names (3.13) Button accessible names: stage act, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.button-names, strength source isagentready_policy
+- ia.aria-hidden (3.14) aria-hidden misuse: stage read, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.aria-hidden, strength source isagentready_policy
+- ia.form-labels (3.9) Form label coverage: stage act, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.form-labels, strength source isagentready_policy
+- ia.form-autocomplete (3.10) Form field autocomplete: stage act, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.form-autocomplete, strength source isagentready_policy
+- ia.keyboard-navigation (3.11) Keyboard navigability: stage act, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.keyboard-navigation, strength source isagentready_policy
+- ia.widget-state (3.15) Dynamic widget state: stage act, strength SHOULD, AR none, https://isagentready.com/api/v2/checkpoints/ia.widget-state, strength source isagentready_policy
+- ia.openapi (4.5) OpenAPI / API docs: stage act, strength SHOULD, AR AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.openapi, strength source agentready
+- ia.openapi-quality (4.17) OpenAPI actionability quality: stage act, strength SHOULD, AR AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.openapi-quality, strength source agentready
+- ia.openapi-live (4.19) Live OpenAPI verification: stage act, strength SHOULD, AR AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.openapi-live, strength source agentready
+- ia.api-errors (4.22) API error responses: stage act, strength SHOULD, AR AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.api-errors, strength source isagentready_policy
+- ia.mcp-live (4.20) Live MCP verification: stage act, strength SHOULD, AR AR-ACT-03, https://isagentready.com/api/v2/checkpoints/ia.mcp-live, strength source agentready
+- ia.agent-auth-metadata (ia.agent-auth-metadata) Agent auth metadata: stage act, strength SHOULD, AR AR-ACT-01, https://isagentready.com/api/v2/checkpoints/ia.agent-auth-metadata, strength source agentready
+- ia.llms-txt (1.4) llms.txt: stage read, strength SHOULD, AR AR-READ-07, https://isagentready.com/api/v2/checkpoints/ia.llms-txt, strength source agentready
+- ia.markdown-negotiation (1.7) Content negotiation (text/markdown): stage read, strength MAY, AR AR-READ-09, https://isagentready.com/api/v2/checkpoints/ia.markdown-negotiation, strength source agentready
+- ia.link-headers (1.9) Link response headers: stage find, strength MAY, AR AR-FIND-04 AR-READ-06, https://isagentready.com/api/v2/checkpoints/ia.link-headers, strength source isagentready_policy
+- ia.content-freshness (1.6) Content freshness signals: stage find, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.content-freshness, strength source isagentready_policy
+- ia.pricing-page (1.15) First-party pricing page: stage read, strength SHOULD, AR AR-READ-11, https://isagentready.com/api/v2/checkpoints/ia.pricing-page, strength source agentready
+- ia.a2a-agent-card (4.3) A2A Agent Card: stage act, strength MAY, AR AR-READ-06, https://isagentready.com/api/v2/checkpoints/ia.a2a-agent-card, strength source isagentready_policy
+- ia.mcp-discovery (4.4) MCP discovery: stage act, strength MAY, AR AR-ACT-03 AR-ACT-10, https://isagentready.com/api/v2/checkpoints/ia.mcp-discovery, strength source isagentready_policy
+- ia.mcp-server-card (4.18) MCP server card quality: stage act, strength MAY, AR AR-ACT-04, https://isagentready.com/api/v2/checkpoints/ia.mcp-server-card, strength source agentready
+- ia.api-catalog (4.10) API Catalog (RFC 9727): stage act, strength SHOULD, AR AR-READ-06 AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.api-catalog, strength source agentready
+- ia.agent-skills-index (4.11) Agent Skills index: stage act, strength MAY, AR AR-ACT-06, https://isagentready.com/api/v2/checkpoints/ia.agent-skills-index, strength source isagentready_policy
+- ia.ai-catalog (4.21) AI Catalog: stage find, strength MAY, AR AR-FIND-04, https://isagentready.com/api/v2/checkpoints/ia.ai-catalog, strength source agentready
+- ia.api-rate-limits (4.23) API rate-limit headers: stage act, strength MAY, AR AR-ACT-02, https://isagentready.com/api/v2/checkpoints/ia.api-rate-limits, strength source isagentready_policy
+- ia.developer-docs-link (4.24) Developer docs discoverability: stage find, strength MAY, AR AR-FIND-02 AR-READ-04, https://isagentready.com/api/v2/checkpoints/ia.developer-docs-link, strength source isagentready_policy
+- ia.mcp-apps (4.25) MCP Apps UI resources: stage act, strength MAY, AR AR-ACT-05, https://isagentready.com/api/v2/checkpoints/ia.mcp-apps, strength source agentready
+- ia.sdk-cli (4.28) SDKs and CLI: stage act, strength SHOULD, AR AR-ACT-06, https://isagentready.com/api/v2/checkpoints/ia.sdk-cli, strength source agentready
+- ia.agent-task-access (4.29) Agent task access: stage act, strength MUST, AR AR-ACT-10, https://isagentready.com/api/v2/checkpoints/ia.agent-task-access, strength source agentready
+- ia.docs-answer (4.30) Docs pages that answer: stage read, strength SHOULD, AR AR-READ-04 AR-FIND-02 AR-READ-05, https://isagentready.com/api/v2/checkpoints/ia.docs-answer, strength source agentready
+- ia.cors (5.7) CORS: stage act, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.cors, strength source isagentready_policy
+- ia.webmcp-declarative (4.1) WebMCP declarative API: stage act, strength SHOULD, AR AR-ACT-07, https://isagentready.com/api/v2/checkpoints/ia.webmcp-declarative, strength source agentready
+- ia.webmcp-form-quality (4.7) Declarative form quality: stage act, strength SHOULD, AR AR-ACT-07, https://isagentready.com/api/v2/checkpoints/ia.webmcp-form-quality, strength source agentready
+- ia.interactive-surface-coverage (4.9) Interactive surface coverage: stage act, strength SHOULD, AR AR-ACT-07, https://isagentready.com/api/v2/checkpoints/ia.interactive-surface-coverage, strength source agentready
+- ia.x402 (4.12) x402 payments: stage act, strength MAY, AR AR-ACT-08, https://isagentready.com/api/v2/checkpoints/ia.x402, strength source isagentready_policy
+- ia.mpp (4.13) MPP (x-payment-info): stage act, strength MAY, AR AR-ACT-08, https://isagentready.com/api/v2/checkpoints/ia.mpp, strength source isagentready_policy
+- ia.ucp (4.14) UCP: stage act, strength MAY, AR AR-ACT-08 AR-READ-06, https://isagentready.com/api/v2/checkpoints/ia.ucp, strength source isagentready_policy
+- ia.acp-manifest (4.15) ACP manifest: stage act, strength MAY, AR AR-ACT-08 AR-READ-06, https://isagentready.com/api/v2/checkpoints/ia.acp-manifest, strength source isagentready_policy
+- ia.ap2 (4.16) AP2: stage act, strength MAY, AR AR-ACT-08, https://isagentready.com/api/v2/checkpoints/ia.ap2, strength source isagentready_policy
+- ia.nlweb-ask (4.26) NLWeb ask endpoint: stage act, strength MAY, AR AR-ACT-09, https://isagentready.com/api/v2/checkpoints/ia.nlweb-ask, strength source agentready
+- ia.agent-checkout (4.27) Agent checkout: stage act, strength MAY, AR AR-ACT-08, https://isagentready.com/api/v2/checkpoints/ia.agent-checkout, strength source agentready
+- ia.dns-aid (1.14) DNS-AID agent records: stage find, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.dns-aid, strength source isagentready_policy
+- ia.tool-definition-security (5.10) Tool definition security: stage act, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.tool-definition-security, strength source isagentready_policy
+- ia.auto-submit-risk (5.11) Auto-submit risk: stage act, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.auto-submit-risk, strength source isagentready_policy
+- ia.https (5.1) HTTPS: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.https, strength source isagentready_policy
+- ia.hsts (5.3) HSTS: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.hsts, strength source isagentready_policy
+- ia.csp (5.4) Content-Security-Policy: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.csp, strength source isagentready_policy
+- ia.x-content-type-options (5.5) X-Content-Type-Options: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.x-content-type-options, strength source isagentready_policy
+- ia.frame-protection (5.6) X-Frame-Options / frame-ancestors: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.frame-protection, strength source isagentready_policy
+- ia.referrer-policy (5.9) Referrer-Policy: stage read, strength MUST, AR none, https://isagentready.com/api/v2/checkpoints/ia.referrer-policy, strength source isagentready_policy
+- ia.training-crawler-blocking (te.2) Training crawler blocking: stage find, strength none, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.training-crawler-blocking, strength source none
+- ia.content-usage (te.6) Content-Usage preferences: stage find, strength MAY, AR none, https://isagentready.com/api/v2/checkpoints/ia.content-usage, strength source isagentready_policy
+- ia.ai-training-token (te.7) Shared AI training token: stage find, strength none, AR AR-FIND-01, https://isagentready.com/api/v2/checkpoints/ia.ai-training-token, strength source none
+- ia.tdmrep (te.3) TDMRep declaration: stage find, strength none, AR none, https://isagentready.com/api/v2/checkpoints/ia.tdmrep, strength source none
+- ia.ai-txt (te.4) ai.txt policy: stage find, strength none, AR none, https://isagentready.com/api/v2/checkpoints/ia.ai-txt, strength source none
+<!-- checkpoint-index:end -->
+
+AgentReady mappings describe relations, not verified conformance. The public v3 contract (contract_version 3.2, schema_version 3) exposes ar_assessment with per-practice scope, limitations and failed or unverified checks independently of grade. Evaluate Find, then Read, then Act. Expected answers, Act applicability and task execution remain unverified. strength_source distinguishes AR requirements from local priorities; ar_strengths gives each related practice its normative level. Historical reports retain their original measurements and scores.

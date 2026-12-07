@@ -1,0 +1,258 @@
+---
+slug: "the-responsive-design-moment-for-ai-agents"
+title: "Het responsive-designmoment voor AI-agents"
+description: "Het web ging van aparte m.dot-sites naar responsive design. AI agent readiness volgt hetzelfde pad, van aparte agent-API's naar een adaptieve contentlaag."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-17"
+readingTime: 11
+order: 3
+---
+
+<ProseText>In 2011 had je als website twee opties voor mobiel: een uitgeklede m.example.com, of helemaal niks. Desktop was de echte site, en mobiel was een bijproject met een eigen team, vaak onderhouden door een stagiair. Ethan Marcotte had net de term "responsive web design" bedacht in <TextLink href="https://alistapart.com/article/responsive-web-design/" target="_blank">A List Apart</TextLink>, maar de adoptie zat nog in de enkele procenten, en het idee dat één codebase zich aan elk schermformaat kon aanpassen klonk ambitieus.</ProseText>
+
+<ProseText>Die transitie duurde zo'n acht jaar. Tussen de iPhone-lancering in 2007 en Google's mobile-friendly ranking-update in april 2015 ging mobiel van nice-to-have naar rankingfactor. AI agent readiness lijkt nu in een vergelijkbare beginfase te zitten, en dit artikel betoogt dat het sneller kan gaan.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>51% van al het webverkeer is nu geautomatiseerd, volgens het <TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank">Imperva 2025 Bad Bot Report</TextLink>. Dat aandeel passeerde de 50%-grens voor het eerst in 2024.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-mdot-era">Het m.example.com-tijdperk</ProseHeading>
+
+<ProseText>Vóór responsive design maakte het web een fase door van aparte mobiele interfaces. Facebook had m.facebook.com en Google had mobile.google.com, en ook ESPN, BBC, Wikipedia en Amazon bouwden een tweede, simpelere versie van hun site voor telefoons. Dat werkte een paar jaar, en werd daarna moeilijk te onderhouden.</ProseText>
+
+<ProseText>Sites hadden twee codebases, twee sets content en twee URL-structuren. SEO leed eronder omdat Google moest uitzoeken welke versie het moest indexeren, gebruikers deelden mobiele links die op desktop niet werkten, en features liepen achter op mobiel omdat de capaciteit verdeeld was. Tegen 2013 was de m.dot-aanpak al op z'n retour.</ProseText>
+
+<ProseText>In 2012 gebruikte ongeveer 11% van de top 10.000 websites responsive design, volgens onderzoek van Guy Podjarny bij Akamai. Na Google's "Mobilegeddon"-update in 2015, die niet-mobielvriendelijke sites afstrafte, versnelde de adoptie. In 2016 meldde Google dat 85% van de pagina's in mobiele zoekresultaten aan de mobielvriendelijke criteria voldeed, en responsive design was een basisverwachting geworden.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="Responsive-adoptie (2012)" value="11%" variant="coral" />
+
+  <StatCard label="Mobielvriendelijk in Google (2016)" value="85%" variant="teal" />
+
+  <StatCard label="Jaren van iPhone tot baseline" value="~8" variant="gold" />
+
+</div>
+
+<ProseText>Te laat zijn had meetbare kosten. Adobe rapporteerde dat sites zonder mobiele optimalisatie na Mobilegeddon 12% minder organisch mobiel verkeer zagen, en sommige sites verloren tot 35% van hun mobiele zoekzichtbaarheid. Skinny Ties, een kleine retailer, zag de iPhone-omzet met 377,6% stijgen na een responsive redesign, en O'Neill Clothing zag 65,7% meer iPhone-transacties.</ProseText>
+
+<ProseHeading level="h2" id="where-we-are-now">Waar we nu staan</ProseHeading>
+
+<ProseText>AI agent readiness zit in z'n eigen m.dot-fase, en bedrijven die de verschuiving zien bouwen aparte agent-interfaces naast hun bestaande websites. Stripe bouwde een Agent Toolkit waarmee AI-agents Payment Links kunnen aanmaken en Stripe-objecten kunnen beheren via function calling. Salesforce lanceerde Agentforce en meldde 30% minder servicetickets en 88% snellere oplostijden. Sentry bouwde <TextLink href="/nl/blog/content-negotiation-for-ai-agents-why-sentry-serves-markdown-over-html">volledige content negotiation</TextLink> voor zijn docs, ingelogde pagina's en CLI-tools.</ProseText>
+
+<ProseText>Het protocol-ecosysteem groeit snel. Anthropic lanceerde MCP in november 2024. Zestien maanden later staan er 19.646 MCP-servers in registers en heeft de specificatie-repo 81.492 GitHub-sterren. OpenAI nam MCP over in maart 2025. Google lanceerde A2A in april 2025 met meer dan 50 technologiepartners, en de W3C publiceerde een conceptversie van de WebMCP-specificatie in maart 2026. Ook bieden 849 websites inmiddels een llms.txt-bestand aan voor AI-discovery.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="MCP-servers in ecosysteem" value="19.646" variant="teal" />
+
+  <StatCard label="A2A-lanceringspartners" value="50+" variant="coral" />
+
+  <StatCard label="llms.txt-adoptie" value="849" variant="gold" />
+
+  <StatCard label="JSON-LD-adoptie" value="53%" variant="default" />
+
+</div>
+
+<ProseText>Dit is opnieuw de m.dot-fase, met één interface voor mensen en één voor machines, twee sets documentatie en twee manieren om te ontdekken wat een dienst kan. Dat werkt voor nu, maar twee interfaces onderhouden wordt waarschijnlijk net zo duur als twee websites onderhouden was.</ProseText>
+
+<ProseHeading level="h2" id="the-convergence">De convergentie</ProseHeading>
+
+<ProseText>Responsive design loste het probleem van twee interfaces op door één interface zich aan z'n context te laten aanpassen. Media queries detecteerden de schermgrootte en dezelfde content paste zich aan, zodat een site één codebase en één set URL's had, zonder dubbel onderhoud.</ProseText>
+
+<ProseText>Agent readiness kan hetzelfde pad volgen. Aparte agent-API's, aangeplakte MCP-servers en losse llms.txt-bestanden lijken symptomen van een vroege fase. Een waarschijnlijk patroon op lange termijn is één contentlaag die meerdere soorten clients gebruiken.</ProseText>
+
+<ProseText>Een groot deel van de basis ligt er al. Volgens W3Techs gebruikt 53% van de websites JSON-LD voor gestructureerde data. Headless CMS'en ontkoppelden content jaren geleden van presentatie, en met content negotiation levert dezelfde URL HTML aan browsers en markdown aan agents. Dit zijn gevestigde webstandaarden, toegepast op een nieuw publiek.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Content negotiation is de dichtstbijzijnde tegenhanger van responsive media queries. Waar <InlineCode>@media (max-width: 768px)</InlineCode> de layout aanpast aan de schermgrootte, past <InlineCode>Accept: text/markdown</InlineCode> het contentformaat aan op de client. De URL en de data blijven gelijk, en de presentatie verandert.</ProseText>
+
+</Callout>
+
+<ProseText>In de enquête voor Accenture's Technology Vision 2025 is 78% van de bestuurders het erover eens dat digitale ecosystemen de komende drie tot vijf jaar net zo goed voor AI-agents als voor mensen gebouwd moeten worden, en zegt 77% dat AI-agents opnieuw gaan uitvinden hoe hun organisatie digitale systemen bouwt. Deze cijfers komen uit een enquête onder bestuurders, niet uit enthousiasme van ontwikkelaars.</ProseText>
+
+<ProseHeading level="h2" id="the-personal-layer">De persoonlijke LLM-laag</ProseHeading>
+
+<ProseText>Hier gaat de analogie verder dan responsive design. Responsive design liet één site werken op elk schermformaat, maar elke bezoeker kreeg nog steeds dezelfde layout, contentvolgorde en informatiehiërarchie. De enige variabele was de schermbreedte.</ProseText>
+
+<ProseText>Met AI-agents als tussenpersoon wordt de gebruiker de variabele (de voorkeuren, de context en de geschiedenis) in plaats van het apparaat. Stel dat je een productpagina bekijkt via je persoonlijke LLM-laag. Die toont de specs die voor jou relevant zijn, in het formaat dat jij prettig vindt, vergeleken met alternatieven die je al hebt overwogen, terwijl iemand anders dezelfde productdata met een andere presentatie ziet.</ProseText>
+
+<ProseText>Delen hiervan bestaan al in producten. Apple Intelligence verwerkt verzoeken op het apparaat en via Private Cloud Compute, en treedt op als tussenpersoon voor e-mail, berichten en webcontent. Google's Deep Research browst zelfstandig het web en maakt van z'n bevindingen gepersonaliseerde rapporten, en Microsoft Copilot onthoudt details over sessies heen. Dit zijn producten die al op honderden miljoenen apparaten draaien.</ProseText>
+
+<ProseText>Bill Gates voorspelde eind 2023 dat binnen vijf jaar iedereen een persoonlijke AI-agent heeft die de meeste websitebezoeken vervangt. "You'll never go to a search site again, you'll never go to a productivity site, you'll never go to Amazon," zei hij. Die tijdlijn is ambitieus, maar als agents meer van deze bezoeken overnemen, wordt de browser een van meerdere manieren om dezelfde onderliggende data te tonen.</ProseText>
+
+<ProseHeading level="h2" id="the-timeline">Sneller dan mobiel</ProseHeading>
+
+<ProseText>De mobiele transitie duurde zo'n acht jaar van katalysator tot baseline. De iPhone kwam uit in 2007. Responsive design werd standaard rond 2015-2016. Er zijn redenen om te verwachten dat de agent-transitie sneller gaat.</ProseText>
+
+<ProseText>Mobiel vereiste nieuwe infrastructuur: touchscreens, app stores, mobiele browsers en mobiele netwerken die echt webbrowsen aankonden. De agent-transitie bouwt voort op infrastructuur die al bestaat. API's zijn wijdverbreid, gestructureerde data staat op 53% van de websites en HTTP content negotiation is een 25 jaar oude spec. Wat nog ontbreekt is een andere denkwijze, van "mijn website is voor browsers" naar "mijn content is voor elke client die het nodig heeft."</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Mobiel Web Tijdperk</Eyebrow>
+
+        <Eyebrow as="th">Jaar</Eyebrow>
+
+        <Eyebrow as="th">AI Agent Tijdperk</Eyebrow>
+
+        <Eyebrow as="th">Jaar</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td>iPhone lanceert</td>
+
+        <td className="font-medium">2007</td>
+
+        <td>ChatGPT lanceert</td>
+
+        <td className="font-medium">Nov 2022</td>
+
+      </tr>
+
+      <tr>
+
+        <td>m.example.com sites verschijnen</td>
+
+        <td className="font-medium">2008-2009</td>
+
+        <td>Sites beginnen AI-crawlers te blokkeren</td>
+
+        <td className="font-medium">2023</td>
+
+      </tr>
+
+      <tr>
+
+        <td>"Responsive Web Design" bedacht</td>
+
+        <td className="font-medium">Mei 2010</td>
+
+        <td>MCP, llms.txt en agents.json verschijnen</td>
+
+        <td className="font-medium">2024-2025</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Bootstrap responsive framework</td>
+
+        <td className="font-medium">2011-2013</td>
+
+        <td>Agent-frameworks (MCP, A2A, WebMCP)</td>
+
+        <td className="font-medium">2024-2026</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Mobiel verkeer bereikt 15-20%</td>
+
+        <td className="font-medium">2012</td>
+
+        <td>Botverkeer overschrijdt 50%</td>
+
+        <td className="font-medium">2024</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Mobilegeddon (Google rankingpenalty)</td>
+
+        <td className="font-medium">Apr 2015</td>
+
+        <td>AI readiness ranking-impact?</td>
+
+        <td className="font-medium">2026-2027?</td>
+
+      </tr>
+
+      <tr>
+
+        <td>Responsive wordt baseline</td>
+
+        <td className="font-medium">2016-2017</td>
+
+        <td>Agent readiness wordt baseline?</td>
+
+        <td className="font-medium">2028-2029?</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Voor mobiel duurde de cyclus van katalysator tot baseline ongeveer acht jaar. Voor agents is het drieënhalf jaar geleden dat ChatGPT verscheen (november 2022). MCP ging in zestien maanden van nul naar 19.646 geregistreerde servers, en ChatGPT, Claude en veel grote IDE's ondersteunen het. De protocollaag lijkt snel te convergeren, maar de tabel hierboven laat alleen zien hoe de twee tijdlijnen naast elkaar liggen. Hij laat niet zien dat agents eerder de baseline bereiken.</ProseText>
+
+<ProseHeading level="h2" id="what-to-do-now">Wat je nu kunt doen</ProseHeading>
+
+<ProseText>Als je in 2012 een website bouwde, was overstappen op responsive de juiste keuze, en de Google-penalty drie jaar later was daarvoor niet de reden. Mobiel verkeer groeide, en twee aparte sites onderhouden was niet vol te houden. Bedrijven die vroeg overstapten kregen een betere mobiele ervaring, betere SEO en lagere onderhoudskosten.</ProseText>
+
+<ProseText>Dezelfde logica geldt nu. Je hoeft niet elk protocol te implementeren, maar je kunt je content wel behandelen als data die meerdere clients via verschillende interfaces gebruiken. In de praktijk gaat het om drie niveaus:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-lightning-bold" iconColor="teal" title="Quick wins" description="Voeg gestructureerde data toe (JSON-LD), serveer llms.txt, zorg dat je robots.txt AI-crawlers toelaat en gebruik server-side rendering. Dit is de tegenhanger van de viewport meta tag." />
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="gold" title="Structureel" description="Implementeer content negotiation voor belangrijke pagina's, gebruik semantische HTML en een correcte heading-hiërarchie, en voeg Schema.org-markup toe die verder gaat dan de basis. Dit is de tegenhanger van media queries." />
+
+  <AlertCard icon="ph-rocket-bold" iconColor="coral" title="Vooruitkijkend" description="Stel agent-compatibele API's beschikbaar en implementeer MCP- of A2A-discovery. Behandel je content als een datalaag in plaats van een paginalayout. Dit is de tegenhanger van de responsive-first mindset." />
+
+</div>
+
+<ProseHeading level="h2" id="the-pattern">Het patroon</ProseHeading>
+
+<ProseText>De mobiele verschuiving volgde een duidelijk verloop, en de agent-verschuiving kan dat herhalen. Er verschijnt een nieuw type client (mobiele browsers, AI-agents), en de eerste reactie is een aparte interface (m.dot-sites, aangeplakte agent-API's). Dat werkt een tijdje en wordt dan te complex om te onderhouden. Bij mobiel was het antwoord convergentie naar één contentbron met adaptieve presentatie.</ProseText>
+
+<ProseText>Responsive design liet zien dat één adaptieve site beter werkt dan aparte ervaringen. Bij agents gaat dezelfde gedachte een laag dieper. De site past de levering van content aan op de client die erom vraagt, en de layout is daar maar een deel van.</ProseText>
+
+<ProseText>Vroege responsive-adopters kregen een betere mobiele ervaring en lagere onderhoudskosten. Sites die vroeg één contentbron voor mensen en agents gebruiken, kunnen vergelijkbare besparingen zien, en het alternatief is een aparte agent-interface naast de hoofdsite blijven onderhouden.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten waar je site staat? <TextLink href="https://isagentready.com">Voer een gratis scan uit</TextLink> om te zien hoe je scoort op <CheckpointCount /> AI agent readiness checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://alistapart.com/article/responsive-web-design/" target="_blank">Ethan Marcotte: Responsive Web Design (A List Apart, mei 2010)</TextLink> (Het artikel dat de term bedacht)</li>
+
+  <li><TextLink href="https://www.imperva.com/resources/resource-library/reports/2025-bad-bot-report/" target="_blank">Imperva 2025 Bad Bot Report</TextLink> (Geautomatiseerd verkeer overschreed voor het eerst 51% van al het webverkeer)</li>
+
+  <li><TextLink href="https://www.accenture.com/us-en/insights/technology/technology-trends-2025" target="_blank">Accenture Technology Vision 2025</TextLink> (78% van de executives zegt dat ecosystemen net zoveel voor AI agents als voor mensen gebouwd moeten worden)</li>
+
+  <li><TextLink href="https://w3techs.com/technologies/details/da-jsonld" target="_blank">W3Techs: JSON-LD Usage Statistics</TextLink> (53% van de websites gebruikt JSON-LD gestructureerde data)</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/" target="_blank">Model Context Protocol (MCP) Specificatie</TextLink> (Anthropic's open standaard voor AI tool-integratie)</li>
+
+  <li><TextLink href="https://google.github.io/A2A/" target="_blank">Google A2A Protocol</TextLink> (Agent-to-Agent communicatiespecificatie)</li>
+
+  <li><TextLink href="https://webmachinelearning.github.io/webmcp/" target="_blank">WebMCP Draft Specificatie (W3C, maart 2026)</TextLink> (W3C community group draft voor browser-native agent tools)</li>
+
+  <li><TextLink href="https://llmstxt.org/" target="_blank">llms.txt Specificatie</TextLink> (Jeremy Howard's voorstel voor LLM-vriendelijke content discovery)</li>
+
+</ProseList>

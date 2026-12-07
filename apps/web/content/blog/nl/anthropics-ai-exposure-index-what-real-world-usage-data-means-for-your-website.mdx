@@ -1,0 +1,416 @@
+---
+slug: "anthropics-ai-exposure-index-what-real-world-usage-data-means-for-your-website"
+title: "Anthropic's AI Exposure Index: wat echte gebruiksdata betekent voor je website"
+description: "Anthropic's 'observed exposure'-metriek toont een kloof van 61 punten tussen AI-capaciteit en gebruik. We behandelen de data en wat het voor websites betekent."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-06"
+readingTime: 12
+order: 9
+---
+
+<ProseText>Op 5 maart 2026 publiceerde Anthropic <strong>"Labor Market Impacts of AI: A New Measure and Early Evidence"</strong>, een onderzoekspaper van Maxim Massenkoff en Peter McCrory. De paper introduceert de maatstaf "observed exposure", die vergelijkt hoe mensen AI op het werk gebruiken met hoe ze het in theorie zouden kunnen gebruiken. De kloof tussen die twee is groot, en de meest blootgestelde beroepen zijn kenniswerk dat grotendeels op het web plaatsvindt.</ProseText>
+
+<ProseText>De paper meet de arbeidsmarkt, niet websites. Bouw of beheer je een website, dan is het toch een nuttig kader voor één vraag: wat kan AI in theorie, en wat doet AI in de praktijk?</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten waar jouw site staat? <TextLink href="https://isagentready.com">Doe een gratis AI agent readiness scan</TextLink> en meet je website op <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="new-measure">Een nieuwe manier om de impact van AI te meten</ProseHeading>
+
+<ProseText>Eerdere pogingen om de impact van AI op banen te meten, leunden op beoordelingen van experts over de vraag of een LLM een taak <em>zou kunnen</em> versnellen. Het Anthropic-team combineerde in plaats daarvan drie databronnen:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>O\*NET Database.</strong> Taakdefinities van \~800 Amerikaanse beroepen.</li>
+
+  <li><strong>Anthropic Economic Index.</strong> Echte Claude-gebruikspatronen uit miljoenen gesprekken.</li>
+
+  <li><strong>Eloundou et al. (2023).</strong> Theoretische LLM-haalbaarheidsscores op de β-schaal (1 = volledig haalbaar, 0,5 = tools nodig, 0 = niet haalbaar).</li>
+
+</ProseList>
+
+<ProseText>Het resultaat is "observed exposure", een maatstaf die elke taak weegt op theoretische haalbaarheid, daadwerkelijke gebruiksfrequentie, werkrelevantie, automatiseringsniveau en het aandeel van de taak in het beroep. Omdat de maatstaf op Claude-gebruiksdata steunt, laat ze zien waar mensen AI in de praktijk gebruiken, naast waar dat zou kunnen.</ProseText>
+
+<ProseHeading level="h2" id="feasibility-gap">De haalbaarheidskloof: theorie versus praktijk</ProseHeading>
+
+<ProseText>In de data concentreert het Claude-gebruik zich op taken die als theoretisch haalbaar zijn beoordeeld, maar het dekt maar een deel daarvan:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="CLAUDE-TAKEN IN HAALBARE CATEGORIEËN" value="97%" animateTo={97} animateSuffix="%" variant="default" />
+
+  <StatCard label="GEBRUIK OP VOLLEDIG HAALBARE TAKEN" value="68%" animateTo={68} animateSuffix="%" variant="default" />
+
+  <StatCard label="GEBRUIK OP NIET-HAALBARE TAKEN" value="3%" animateTo={3} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>97% van waarvoor mensen Claude gebruiken, valt in categorieën die als theoretisch haalbaar zijn beoordeeld, maar de dekking binnen die categorieën is verre van volledig. Dat is de haalbaarheidskloof. Het gebruik zit waar AI als haalbaar is beoordeeld, en het bereikt maar een deel van de taken die AI in theorie aankan.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <DonutChart id="task-feasibility-distribution" segments={[{"label":"Volledig haalbaar (β=1)","value":68,"color":"teal"},{"label":"Toolondersteund (β=0,5)","value":29,"color":"gold"},{"label":"Niet haalbaar (β=0)","value":3,"color":"coral"}]} height={280} showLegend={true} showTotal={false} totalLabel="Taken" />
+
+</div>
+
+<ProseText>Anthropic meet taakblootstelling en waargenomen AI-gebruik in arbeidsmarktdata. De paper legt geen voorspelbaar adoptiepad voor websites vast en laat niet zien dat een gepubliceerd websignaal agentgebruik veroorzaakt. Webgereedheid heeft eigen bewijs nodig.</ProseText>
+
+<ProseHeading level="h2" id="exposure-by-occupation">Welke beroepen zijn het meest blootgesteld?</ProseHeading>
+
+<ProseText>De meest blootgestelde beroepen zijn grotendeels webgebaseerd kenniswerk, waarin mensen elke dag met websites, SaaS-tools en digitale platforms werken:</ProseText>
+
+<div className="my-8 not-prose">
+
+  <BarChart id="occupation-exposure" data={[{"active":true,"label":"Programmeurs","value":75},{"label":"Klantenservice","value":70},{"label":"Data-invoer","value":67},{"label":"Marktonderzoek","value":52},{"label":"Financ. analisten","value":45},{"label":"Verkopers","value":40},{"label":"QA-testers","value":35},{"label":"IT-support","value":28}]} color="teal" height={280} showValues={true} valueFormat="percent" barRadius={6} />
+
+</div>
+
+<ProseText>Computerprogrammeurs staan bovenaan met <strong>74,5% taakdekking</strong>. Dat betekent dat AI-gebruik ongeveer driekwart van hun werktaken dekt. Als front-end developer voel ik me hierdoor lichtelijk aangevallen. Klantenservicemedewerkers volgen met 70,1% en data-invoermedewerkers met 67,1%. Ongeveer <strong>30% van alle beroepen</strong> heeft nul AI-dekking, waaronder koks, monteurs, barkeepers en badmeesters. Hun werk is fysiek en laat zich niet copy-pasten.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Een aantal van de meest AI-blootgestelde beroepen bouwt, onderhoudt of gebruikt websites en webtools als onderdeel van het werk.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="theoretical-vs-observed">De adoptiekloof: theoretische versus daadwerkelijke blootstelling</ProseHeading>
+
+<ProseText>Een centrale bevinding van de paper is hoe ver het daadwerkelijke gebruik achterblijft bij wat AI in theorie kan. De grafiek vergelijkt per beroepsgroep wat AI <em>zou kunnen</em> doen met wat het <em>daadwerkelijk</em> doet:</ProseText>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="theoretical-vs-observed" series={[{"data":[{"x":"IT & Wiskunde","y":94},{"x":"Kantoor & Admin","y":90},{"x":"Zakelijk & Financieel","y":86},{"x":"Juridisch","y":82},{"x":"Onderwijs","y":72},{"x":"Zorg","y":58},{"x":"Verkoop","y":52},{"x":"Bouw","y":18}],"label":"Theoretische blootstelling","key":"theoretical","color":"coral","dashed":true},{"data":[{"x":"IT & Wiskunde","y":33},{"x":"Kantoor & Admin","y":22},{"x":"Zakelijk & Financieel","y":19},{"x":"Juridisch","y":15},{"x":"Onderwijs","y":11},{"x":"Zorg","y":8},{"x":"Verkoop","y":7},{"x":"Bouw","y":2}],"label":"Daadwerkelijke blootstelling","key":"observed","color":"teal"}]} height={300} showArea={true} showDots={true} curve="monotone" xType="category" yFormat="percent" />
+
+</div>
+
+<ProseText>IT & Wiskunde-beroepen hebben <strong>94% theoretische blootstelling maar slechts 33% daadwerkelijk</strong>, een kloof van 61 procentpunten. Die kloof ontstaat door juridische beperkingen, eisen aan software-integratie, verificatieprotocollen en beperkingen van modellen. Die beperkingen gelden voor de arbeidsmarktanalyse. Een websitescan kan los daarvan ontbrekende gestructureerde data, crawlerbeleid en machineleesbare interfaces signaleren, maar kan uit deze kloof geen adoptietraject afleiden.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="IT & WISKUNDE: THEORETISCH" value="94%" animateTo={94} animateSuffix="%" variant="default" />
+
+  <StatCard label="IT & WISKUNDE: DAADWERKELIJK" value="33%" animateTo={33} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="who-is-exposed">Wie zijn de blootgestelde werknemers?</ProseHeading>
+
+<ProseText>AI-blootgestelde werknemers zijn gemiddeld hoogopgeleid en goed betaald. De tabel vergelijkt hen met niet-blootgestelde werknemers:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Demografisch kenmerk</Eyebrow>
+
+        <Eyebrow as="th">Blootgestelde werknemers</Eyebrow>
+
+        <Eyebrow as="th">Niet-blootgestelde werknemers</Eyebrow>
+
+        <Eyebrow as="th">Verschil</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Vrouwelijke vertegenwoordiging</td>
+
+        <td>Hoger</td>
+
+        <td>Lager</td>
+
+        <td className="text-success">+16 pp</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gemiddeld inkomen</td>
+
+        <td>Hoger</td>
+
+        <td>Lager</td>
+
+        <td className="text-success">+47%</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Houders van mastertitel</td>
+
+        <td>17,4%</td>
+
+        <td>4,5%</td>
+
+        <td className="text-success">3,5x</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Westerse vertegenwoordiging</td>
+
+        <td>Hoger</td>
+
+        <td>Lager</td>
+
+        <td className="text-success">+11 pp</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Aziatische vertegenwoordiging</td>
+
+        <td>Hoger</td>
+
+        <td>Lager</td>
+
+        <td className="text-success">\~2x</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Blootgestelde werknemers verdienen gemiddeld <strong>47% meer</strong> en hebben <strong>3,5 keer vaker</strong> een mastertitel. De blootstelling is het hoogst in goedbetaalde beroepen met een hoog opleidingsniveau, niet in laaggeschoold werk, en een groot deel van dat werk draait op digitale tools en webplatforms.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <BarChart id="demographics-comparison" data={[{"active":true,"label":"Inkomenskloof","value":47},{"label":"Vrouw +pp","value":16},{"label":"Westers +pp","value":11},{"label":"Master (blootg.)","value":17},{"label":"Master (niet-bl.)","value":5}]} color="coral" height={240} showValues={true} valueFormat="number" />
+
+</div>
+
+<ProseHeading level="h2" id="employment-impact">Impact op werkgelegenheid: de eerste signalen</ProseHeading>
+
+<ProseText>De hoofdbevinding over werkgelegenheid is dat sterk blootgestelde werknemers <strong>geen systematische toename van werkloosheid</strong> laten zien sinds de lancering van ChatGPT eind 2022. Bij jongere werknemers is het patroon anders.</ProseText>
+
+<ProseHeading level="h3" id="bls-projections">BLS-groeiprognoses correleren met blootstelling</ProseHeading>
+
+<ProseText>De eigen werkgelegenheidsprognoses van het Bureau of Labor Statistics tot 2034 correleren met de daadwerkelijke AI-blootstelling:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="BLS-GROEIDALING PER 10pp DEKKING" value="-0,6pp" variant="default" />
+
+  <StatCard label="CORRELATIE MET ALLEEN THEORETISCH" value="Geen" variant="default" />
+
+</div>
+
+<ProseText>Voor elke 10 procentpunten extra daadwerkelijke AI-dekking dalen de groeiprognoses van het BLS met 0,6 procentpunt. Die correlatie verschijnt alleen bij de <em>daadwerkelijke</em> blootstelling, niet bij de theoretische blootstelling alleen.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"Eerdere voorspellingen over baanverlies, door offshoring, robots en handel, bleken minder ingrijpend dan verwacht. Dit raamwerk is ontworpen om methodologie vast te leggen voordat grote effecten zichtbaar worden." (Massenkoff & McCrory)</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="young-workers">Het signaal bij jonge werknemers</ProseHeading>
+
+<ProseText>Het duidelijkste teken van een effect gaat over jonge werknemers die instromen in blootgestelde beroepen. Werknemers van 22-25 jaar in AI-blootgestelde beroepen worden minder vaak aangenomen:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="DALING BAANVINDINGSPERCENTAGE" value="-0,5pp" variant="default" />
+
+  <StatCard label="REDUCTIE IN WERVINGSPERCENTAGE" value="14%" animateTo={14} animateSuffix="%" variant="default" />
+
+  <StatCard label="IMPACT OP WERKNEMERS BOVEN 25" value="Geen" variant="default" />
+
+</div>
+
+<ProseText>Sinds eind 2024 daalde het baanvindingspercentage voor jonge werknemers in blootgestelde beroepen met ongeveer <strong>0,5 procentpunt</strong>, een <strong>reductie van 14%</strong> in de instroom. Werknemers boven de 25 laten geen vergelijkbare daling zien. Dat sluit aan bij bevindingen van Brynjolfsson et al. Het patroon wijst erop dat bedrijven minder junioren aannemen terwijl bestaande werknemers hun baan houden, vermoedelijk omdat AI-tools taken overnemen die anders naar instapfuncties zouden gaan.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <LineChart id="young-worker-hiring" series={[{"data":[{"x":"Q4 2022","y":3.8},{"x":"Q2 2023","y":3.7},{"x":"Q4 2023","y":3.6},{"x":"Q2 2024","y":3.5},{"x":"Q4 2024","y":3.4},{"x":"Q2 2025","y":3.3},{"x":"Q4 2025","y":3.3}],"label":"Blootgesteld (22-25)","key":"exposed","color":"coral"},{"data":[{"x":"Q4 2022","y":3.6},{"x":"Q2 2023","y":3.6},{"x":"Q4 2023","y":3.5},{"x":"Q2 2024","y":3.5},{"x":"Q4 2024","y":3.5},{"x":"Q2 2025","y":3.5},{"x":"Q4 2025","y":3.4}],"label":"Niet-blootgesteld (22-25)","key":"unexposed","color":"teal"},{"data":[{"x":"Q4 2022","y":2.1},{"x":"Q2 2023","y":2.1},{"x":"Q4 2023","y":2.1},{"x":"Q2 2024","y":2.1},{"x":"Q4 2024","y":2.1},{"x":"Q2 2025","y":2.0},{"x":"Q4 2025","y":2.0}],"label":"Blootgesteld (25+)","key":"over25","color":"gold","dashed":true}]} height={300} showArea={false} showDots={true} showCrosshair={true} curve="monotone" xType="category" yFormat="percent" />
+
+</div>
+
+<ProseHeading level="h2" id="web-parallel">De parallel met webgereedheid</ProseHeading>
+
+<ProseText>De kloof uit het rapport gaat specifiek over beroepstaken. De vergelijking hieronder is een analogie voor website-audits, geen resultaat uit de dataset van Anthropic:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-chart-bar-bold" iconColor="coral" title="De arbeidsmarktkloof" description="Binnen IT & Wiskunde is 94% van de taken theoretisch automatiseerbaar, maar slechts 33% laat daadwerkelijk AI-gebruik zien. Juridische, softwarematige en verificatiedrempels vertragen de adoptie." />
+
+  <AlertCard icon="ph-globe-bold" iconColor="teal" title="De webgereedheidskloof" description="Het onderzoek van Anthropic meet geen websites. Ontbrekende gestructureerde data, geblokkeerde crawlers en afwezige machineleesbare interfaces zijn waarneembare gaten in de implementatie, geen bewijs van adoptie of taaksucces." />
+
+</div>
+
+<ProseText>De websitekolom hieronder is een analogie, geen bevinding uit het onderzoek van Anthropic:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Arbeidsmarktpatroon</Eyebrow>
+
+        <Eyebrow as="th">Grens van de website-audit</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Theoretische blootstelling (94%) vs daadwerkelijk (33%)</td>
+
+        <td>Aanwezigheid en geldigheid van gepubliceerde machineleesbare signalen</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Juridische en softwarematige drempels vertragen adoptie</td>
+
+        <td>Waarneembaar toegangsbeleid en dekking van gestructureerde data</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Meest blootgestelde functies zijn hoogopgeleid kenniswerk</td>
+
+        <td>Een statische scan bepaalt niet welke websitetypen worden geraakt</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Werving van jonge werknemers vertraagt in blootgestelde sectoren</td>
+
+        <td>Een statische scan meet geen taakvervanging</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">BLS voorspelt lagere groei voor blootgestelde beroepen</td>
+
+        <td>Een statische scan voorspelt geen zichtbaarheid</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Adoptie volgt haalbaarheid (β=1 taken eerst)</td>
+
+        <td>Een statische scan voorspelt geen adoptievolgorde</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="adoption-window">Wat het onderzoek niet vaststelt voor websites</ProseHeading>
+
+<ProseText>De kloof van Anthropic tussen theoretische blootstelling en waargenomen gebruik geldt voor beroepstaken. Je kunt de percentages niet op websites projecteren, en het onderzoek zegt niet dat de kloof moet sluiten.</ProseText>
+
+<ProseText>Het parallelle onderzoek van het Yale Budget Lab meldt dat een economiebrede verstoring nog niet zichtbaar is, terwijl de mix van beroepen verschuift. Zoals <TextLink href="https://fortune.com/2026/02/02/ai-labor-market-yale-budget-lab-ai-washing/" target="_blank">Fortune berichtte</TextLink>, gaat die bevinding over arbeidsmarkten. Het is context voor productplanning, geen bewijs dat een bepaalde websitewijziging de adoptie verbetert.</ProseText>
+
+<Callout type="warning">
+
+  <ProseText>Behandel machineleesbare webfuncties als testbare interfaces, niet als voorspelling. Meet of je ze correct publiceert, en gebruik daarna runtimebewijs om te leren of agents ze vinden of gebruiken.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-to-do">Wat dit betekent voor jouw website</ProseHeading>
+
+<ProseText>Voor website-eigenaren kan het rapport auditvragen opleveren zonder uitkomsten te voorspellen:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="Open de deur voor AI-crawlers" description="Controleer je crawlerbeleid en publiceer machineleesbare content waar die een gedocumenteerd publiek dient. Deze checks meten configuratie, geen toekomstig verkeer." />
+
+  <AlertCard icon="ph-code-bold" iconColor="coral" title="Maak je data machineleesbaar" description="JSON-LD en Schema.org zetten gestructureerde feiten in de eerste HTML. Een scanner kan controleren of ze er zijn, zonder te claimen dat ze agentgebruik veroorzaken." />
+
+  <AlertCard icon="ph-plugs-bold" iconColor="gold" title="Stel agentprotocollen beschikbaar" description="MCP-discovery en OpenAPI zijn meetbare interfacesignalen. A2A is opkomend bonusbewijs, en WebMCP blijft experimenteel en telt niet mee voor de score." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="default" title="Bouw vertrouwenssignalen op" description="HTTPS en beveiligingsheaders zijn meetbare webcontroles. De scanner rapporteert hun configuratie zonder vertrouwen of taaksucces te voorspellen." />
+
+</div>
+
+<ProseText>De scanner groepeert gerelateerde gepubliceerde signalen in vijf categorieën en houdt de scorerol van elk signaal expliciet:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>AI Content Discovery</strong> (30%): crawlertoegang, robots.txt, llms.txt en sitemaps. Zie <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">hoe ChatGPT bronnen selecteert</TextLink>.</li>
+
+  <li><strong>AI Search Signals</strong> (20%): JSON-LD, Schema.org, entity linking en FAQPage schema. Zie <TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">de Staat van AEO</TextLink>.</li>
+
+  <li><strong>Content & Semantics</strong> (20%): server-side rendering, koppenstructuur, semantische HTML en ARIA. Zie <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe agents je website zien</TextLink>.</li>
+
+  <li><strong>Agent Protocols</strong> (15%): MCP-discovery, OpenAPI en agents.json. Een A2A Agent Card telt als opkomend bonusbewijs zonder de hoofdscore te beïnvloeden, en WebMCP blijft experimenteel en ongescoord. Zie <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">wat is WebMCP</TextLink>.</li>
+
+  <li><strong>Security & Trust</strong> (15%): HTTPS, HSTS, CSP en beveiligingsheaders.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Gebruik een <TextLink href="https://isagentready.com">gratis AI agent readiness scan</TextLink> om de gemeten stabiele kerndekking te bekijken, naast apart gelabeld opkomend en experimenteel bewijs. De scan voorspelt geen adoptie.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="early-warning">Een early warning systeem voor banen, geen websiteprognose</ProseHeading>
+
+<ProseText>Anthropic positioneert dit onderzoek als een "early warning systeem" voor de impact op de arbeidsmarkt. De cijfers hieronder zijn binnen die context nuttig, maar ze voorspellen geen websiteverkeer, adoptie of taaksucces:</ProseText>
+
+<ProseList type="ul">
+
+  <li>AI-gebruik dekt 74,5% van de programmeertaken in de observed exposure-maatstaf.</li>
+
+  <li>Jonge werknemers worden minder vaak aangenomen in blootgestelde beroepen.</li>
+
+  <li>BLS-prognoses tonen lagere groei voor beroepen met een hogere daadwerkelijke blootstelling.</li>
+
+</ProseList>
+
+<ProseText>Gebruik het onderzoek om te volgen hoe mensen AI op het werk gebruiken. Controleer voor je eigen website de technische signalen die je publiceert, en verzamel runtimebewijs apart. Lees arbeidsmarktdata niet als bewijs van toekomstige uitkomsten op het web.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://www.anthropic.com/research/labor-market-impacts" target="_blank">Labor Market Impacts of AI: A New Measure and Early Evidence (Anthropic Research)</TextLink>. Massenkoff & McCrory (maart 2026). Primaire bron voor alle geciteerde statistieken.</li>
+
+  <li><TextLink href="https://cdn.sanity.io/files/4zrzovbb/website/e5f77fc0e77c0185110b5e4b909602791ae76eae.pdf" target="_blank">Appendix bij "Labor Market Impacts of AI" (Anthropic Research)</TextLink>. Methodologische details en aanvullende data.</li>
+
+  <li><TextLink href="https://www.anthropic.com/research/anthropic-economic-index-january-2026-report" target="_blank">Anthropic Economic Index: January 2026 Report (Anthropic Research)</TextLink>. De gebruiksdata achter de observed exposure-metriek.</li>
+
+  <li><TextLink href="https://budgetlab.yale.edu/research/evaluating-impact-ai-labor-market-novemberdecember-cps-update" target="_blank">Evaluating the Impact of AI on the Labor Market (Yale Budget Lab)</TextLink>. Onafhankelijke CPS-analyse die stabiliteit op het niveau van de hele economie laat zien.</li>
+
+  <li><TextLink href="https://www.bls.gov/opub/mlr/2025/article/incorporating-ai-impacts-in-bls-employment-projections.htm" target="_blank">Incorporating AI Impacts in BLS Employment Projections (Bureau of Labor Statistics)</TextLink>. Hoe het BLS rekening houdt met AI in beroepsgerichte groeiprognoses.</li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">IsAgentReady: De Staat van AEO: Belangrijkste Inzichten uit Vercel's 2026 Rapport</TextLink></li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">IsAgentReady: Hoe AI Agents je Website Zien: De Accessibility Tree Uitgelegd</TextLink></li>
+
+</ProseList>

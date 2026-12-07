@@ -1,0 +1,51 @@
+{
+  "name": "isagentready",
+  "private": true,
+  "homepage": "https://isagentready.com",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/isagentready/isagentready.git"
+  },
+  "type": "module",
+  "scripts": {
+    "prepare": "effect-tsgo unpatch --no-typescript --oxlint --tsrs && effect-tsgo patch --no-typescript --oxlint --tsrs && node tooling/fonts/fetch-fonts.ts && node tooling/rendering/embed-fonts.ts",
+    "check": "pnpm generate && vp check --deny-warnings",
+    "test": "pnpm generate && vp test",
+    "test:stack": "pnpm generate && vp test --config test/stack/vite.config.ts",
+    "fallow": "pnpm generate && fallow",
+    "fonts": "node tooling/fonts/fetch-fonts.ts && node tooling/rendering/embed-fonts.ts",
+    "generate": "node tooling/rendering/embed-fonts.ts && node packages/i18n/scripts/compile.ts",
+    "stack:dev": "pnpm generate && varlock run -- alchemy dev",
+    "stack:deploy": "pnpm generate && varlock run -- node tools/deploy/src/main.ts",
+    "stack:destroy": "varlock run -- node tools/deploy/src/destroy.ts",
+    "env:scan": "varlock scan",
+    "parity:scan": "node tools/parity/src/main.ts",
+    "api:contract": "pnpm generate && node apps/api/contract/main.ts",
+    "scan": "node tools/scan/src/main.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@alchemy.run/frontend-frameworks": "catalog:",
+    "@alchemy.run/test": "catalog:",
+    "@cloudflare/workers-types": "5.20261127.1",
+    "@effect/platform-bun": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "catalog:",
+    "@types/node": "26.6.11",
+    "fallow": "3.52.0",
+    "miniflare": "4.20260409.0",
+    "playwright": "1.64.1",
+    "varlock": "1.25.0",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "packageManager": "pnpm@11.28.5"
+}

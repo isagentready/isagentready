@@ -1,0 +1,264 @@
+---
+slug: "ai-crawlers-ignore-llms-txt-but-ai-agents-dont"
+title: "AI-crawlers negeren llms.txt, maar AI-agents niet"
+description: "Dries Buytaert meet dat geen AI-crawler llms.txt gebruikt. Crawlers scrapen data, agents voltooien taken. We behandelen welke coding agents het wel gebruiken."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-07"
+readingTime: 9
+order: 8
+---
+
+<ProseText>Dries Buytaert, oprichter van Drupal, publiceerde onlangs <TextLink href="https://dri.es/markdown-llms-txt-and-ai-crawlers" target="_blank"> een datagedreven analyse </TextLink> van llms.txt en markdown-adoptie door AI-crawlers. Hij vond dat <strong>nul AI-crawlers zijn llms.txt-bestand benaderden</strong>, dat markdown-pagina's het totale crawlverkeer met 7% verhoogden en dat geen enkele crawler HTTP content negotiation gebruikte. Hij noemde llms.txt "een oplossing op zoek naar een probleem."</ProseText>
+
+<ProseText>De data klopt, maar ze gaat over crawlers, terwijl de standaard voor agents bedoeld is.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Dries mat <strong>crawler</strong>-gedrag. Crawlers scrapen het web voor trainingsdata. llms.txt en content negotiation richten zich op <strong>agents</strong>, die pagina's ophalen om een taak voor een gebruiker uit te voeren.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-data">Wat de data laat zien</ProseHeading>
+
+<ProseText>Dries analyseerde zijn Cloudflare-logs nadat hij al zijn pagina's als markdown beschikbaar had gemaakt:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="AI-CRAWLERS DIE LLMS.TXT BEZOCHTEN" value="0" variant="default" />
+
+  <StatCard label="TOENAME CRAWLVERKEER DOOR .MD-PAGINA'S" value="+7%" variant="default" />
+
+  <StatCard label="CRAWLERS MET CONTENT NEGOTIATION" value="0" variant="default" />
+
+  <StatCard label="PAGINA'S GECRAWLD PER TERUGGESTUURDE CITATIE" value="1.241" variant="default" />
+
+</div>
+
+<ProseText>Over Acquia's volledige hosting-infrastructuur, een van de grootste Drupal-hostingplatformen, was llms.txt goed voor 0,001% van 400 miljoen verzoeken. Alle 52 verzoeken aan llms.txt kwamen van SEO-audittools, niet van AI-systemen.</ProseText>
+
+<ProseText>Leon Furze voerde een <TextLink href="https://leonfurze.com/2026/02/18/letting-the-robots-in/" target="_blank"> vergelijkbaar experiment </TextLink> uit op zijn WordPress-blog. Het resultaat was hetzelfde. Markdown- en HTML-pagina's werden ongeveer even vaak gecrawld, het verkeer veranderde niet meetbaar en llms.txt had geen zichtbaar effect op crawlergedrag.</ProseText>
+
+<ProseText>Zijn cijfers laten zien dat <strong>AI-crawlers llms.txt niet gebruiken</strong>. Een agentstandaard beoordelen aan de hand van crawlerlogs is als vrachtwagens tellen op een fietspad om te zien of fietsers het gebruiken.</ProseText>
+
+<ProseHeading level="h2" id="crawlers-vs-agents">Crawlers en agents hebben verschillende taken</ProseHeading>
+
+<ProseText>Dries' analyse gaat alleen over crawlers. Trainingscrawlers zijn één manier waarop AI-systemen webpagina's ophalen, en ze gedragen zich anders dan agents:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">AI-Crawlers</Eyebrow>
+
+        <Eyebrow as="th">AI-Agents</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Doel</td>
+
+        <td>Content scrapen voor trainingsdata</td>
+
+        <td>Een taak voltooien voor een specifieke gebruiker</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gedrag</td>
+
+        <td>Massaal crawlen, alles pakken</td>
+
+        <td>Gericht ophalen, alleen wat nodig is</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Token-efficiëntie</td>
+
+        <td>Irrelevant, data wordt offline verwerkt</td>
+
+        <td>Cruciaal, elke token kost tijd en geld</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentformaat</td>
+
+        <td>HTML is prima, ze strippen het toch</td>
+
+        <td>Markdown bespaart 80% aan tokens</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Discovery</td>
+
+        <td>Sitemaps, link crawling</td>
+
+        <td>llms.txt, content negotiation, tool-manifesten</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Voorbeelden</td>
+
+        <td>GPTBot, ClaudeBot, Google-Extended</td>
+
+        <td>Claude Code, Cursor, Windsurf, Bun</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>AI-crawlers verzamelen zoveel mogelijk van het web. Hun pipelines zijn jaren geleden gebouwd voor HTML-scraping, en een paar sites met raw markdown geven weinig reden om die setup te veranderen.</ProseText>
+
+<ProseText>AI-agents halen losse pagina's op om een specifieke taak af te ronden, waarbij elke token telt. Een blogpost van 20% inhoud en 80% navigatie-HTML verspilt het grootste deel van dat budget, precies het probleem dat markdown en llms.txt aanpakken.</ProseText>
+
+<ProseHeading level="h2" id="agents-already-use-it">Coding agents gebruiken deze standaarden al</ProseHeading>
+
+<ProseText>Buiten crawlerlogs gebruiken al meerdere agenttools deze standaarden:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Claude Code" description="De coding-agent van Anthropic stuurt Accept-headers met voorkeur voor markdown bij het ophalen van documentatie en zoekt naar llms.txt om relevante content op een site te vinden." />
+
+  <AlertCard icon="ph-package-bold" iconColor="gold" title="Bun" description="De JavaScript-runtime begon content negotiation-headers te sturen bij het ophalen van documentatiepagina's, met voorkeur voor markdown wanneer beschikbaar." />
+
+  <AlertCard icon="ph-cursor-click-bold" iconColor="coral" title="Cursor & Windsurf" description="AI-code-editors halen documentatie op om ontwikkelaars te helpen en profiteren van markdown die de structuur behoudt zonder HTML-ruis." />
+
+  <AlertCard icon="ph-cloud-bold" iconColor="default" title="Cloudflare" description="Heeft nu content negotiation en markdown-conversie in zijn betaalde abonnementen, wat erop wijst dat platformaanbieders vraag van agents zien." />
+
+</div>
+
+<ProseText>Sommige documentatieplatformen plaatsen al "agent-richtlijnen" op pagina's die agents naar llms.txt sturen voor discovery. De adoptie van content negotiation en llms.txt komt uit developer-tooling voor agents, niet uit trainingspipelines.</ProseText>
+
+<ProseHeading level="h2" id="industry-specific">Adoptie is branchespecifiek</ProseHeading>
+
+<ProseText>De adoptie van llms.txt en markdown ligt ook vooral bij <strong>developer-documentatie</strong>. Dries runt een persoonlijke blog, dus zijn logs vangen dat documentatieverkeer niet op.</ProseText>
+
+<ProseText>Coding agents halen vaak documentatie op. Claude Code zoekt library-API's op en Cursor controleert configuratieopties van frameworks. Op dat soort pagina's geldt:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Markdown-versies besparen de meeste tokens, omdat docs-pagina's veel navigatie en sidebars bevatten.</li>
+
+  <li>llms.txt geeft agents een samengesteld startpunt naar de belangrijkste pagina's.</li>
+
+  <li>Met content negotiation krijgen agents schone tekst zonder de UI-schil.</li>
+
+</ProseList>
+
+<ProseText>Vercel, Cloudflare, Stripe en andere developer-gerichte bedrijven hebben deze standaarden al geïmplementeerd. Het <TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> Vercel State of AEO-rapport </TextLink> beveelt llms.txt aan als onderdeel van zijn advies over AI-zichtbaarheid. Vercel heeft zelfs <TextLink href="https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents" target="_blank"> AEO-tracking voor coding agents </TextLink> gebouwd om deze adoptie te meten.</ProseText>
+
+<ProseHeading level="h2" id="why-crawlers-wont-use-it">Waarom crawlers llms.txt waarschijnlijk nooit gebruiken</ProseHeading>
+
+<ProseText>Vier redenen verklaren <em>waarom</em> crawlers llms.txt negeren:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Schaaleconomie</strong>. Crawlers verwerken miljarden pagina's, dus een aparte discovery-stap per domein voegt complexiteit toe voor weinig winst terwijl ze al sitemaps en linkgrafen hebben.</li>
+
+  <li><strong>Trainingsprikkels</strong>. Training profiteert van meer data, en een selectie van 20 pagina's in llms.txt werkt daartegen.</li>
+
+  <li><strong>Bestaande infrastructuur</strong>. HTML-scrapingpipelines zijn volwassen, dus ze opnieuw bouwen voor markdown heeft geen duidelijke business case.</li>
+
+  <li><strong>Inhoudscontrole</strong>. Een crawler krijgt meer context door alles op te halen, dus een samengestelde lijst levert hem niets op.</li>
+
+</ProseList>
+
+<ProseText>Het ontbreken van crawlerverkeer laat dus niet zien dat llms.txt faalt, alleen dat het niet voor crawlers is gebouwd.</ProseText>
+
+<ProseHeading level="h2" id="readiness-not-roi">Readiness gaat niet over de ROI van vandaag</ProseHeading>
+
+<ProseText>Dries sluit zijn artikel af met praktisch advies: focus op "helder schrijven, gezaghebbende content en tijdige publicatie" in plaats van op llms.txt. Voor een persoonlijke blog is dat verstandig advies, maar het laat agentverkeer buiten beeld.</ProseText>
+
+<ProseText>Je kunt een site op agentverkeer voorbereiden voordat dat verkeer in je logs zichtbaar is. Een llms.txt-bestand en markdown-responses toevoegen kost weinig, en meerdere agenttools vragen er al om.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien waar je site staat op alle agent readiness-signalen? <TextLink href="https://isagentready.com"> Doe een gratis AI agent readiness scan </TextLink> om je llms.txt naast de andere gemeten discovery- en semantieksignalen te controleren.</ProseText>
+
+</Callout>
+
+<ProseText>Coding agents lezen al documentatie voor veel ontwikkelaars, terwijl browsingagents zoals <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite"> ChatGPT Search </TextLink> en <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">Claude Search</TextLink> nog in ontwikkeling zijn. Sites met markdown en llms.txt zijn nu al goed leesbaar voor ze.</ProseText>
+
+<ProseHeading level="h2" id="what-to-implement">Wat je moet implementeren</ProseHeading>
+
+<ProseText>Deze vier stappen volgen de adoptie door agents, niet die door crawlers:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-file-text-bold" iconColor="teal" title="1. llms.txt">
+
+    <ProseText>Maak een samengesteld startpunt voor agents met je belangrijkste pagina's en korte beschrijvingen. Het kost weinig moeite en helpt elke agent die naar het bestand zoekt.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-arrows-left-right-bold" iconColor="gold" title="2. Content negotiation">
+
+    <ProseText>Serveer markdown wanneer agents erom vragen in de Accept-header. Cloudflare ondersteunt dit standaard, en markdown bespaart agents 80% aan token-overhead.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-tree-structure-bold" iconColor="coral" title="3. Gestructureerde data">
+
+    <ProseText>JSON-LD, Schema.org-types en FAQPage-schema maken je content machineleesbaar voor zowel crawlers als agents. <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite"> Geciteerde sites hebben veel vaker FAQPage-schema </TextLink> (een 8x correlatie), al vond een <TextLink href="https://ahrefs.com/blog/schema-ai-citations/"> Ahrefs-studie uit 2026 </TextLink> dat schema alleen citaties niet direct verandert.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-robot-bold" iconColor="default" title="4. Crawlertoegang">
+
+    <ProseText>Sta AI-crawlers toe in robots.txt. Blokkeer trainingsbots als je wilt, maar houd zoekbots open. Zonder toegang kunnen crawlers je content niet zien.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>De eerste twee stappen richten zich direct op agents, terwijl gestructureerde data en crawlertoegang zowel crawlers als agents helpen.</ProseText>
+
+<ProseHeading level="h2" id="the-bottom-line">Waar het op neerkomt</ProseHeading>
+
+<ProseText>De cijfers van Dries kloppen, en AI-crawlers gebruiken llms.txt niet. Een agentstandaard beoordelen aan de hand van crawlerlogs is als een API beoordelen aan de hand van paginaweergaven in een browser, omdat ze andere clients bedienen.</ProseText>
+
+<ProseText>Coding-assistenten, browsingagents en taakautomatiseringstools zijn de doelgroep waarvoor llms.txt en content negotiation zijn gebouwd. Hun verkeer is kleiner dan crawlerverkeer, maar zij zijn de clients die deze standaarden bedienen.</ProseText>
+
+<ProseText>Vraag je niet af of AI-crawlers llms.txt vandaag lezen, maar controleer of je site goed werkt voor de agents die je pagina's nu al ophalen.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://dri.es/markdown-llms-txt-and-ai-crawlers" target="_blank"> Dries Buytaert: Markdown, llms.txt, and AI Crawlers </TextLink> (Oorspronkelijke analyse van crawlergedrag met Cloudflare-logdata)</li>
+
+  <li><TextLink href="https://leonfurze.com/2026/02/18/letting-the-robots-in/" target="_blank"> Leon Furze: Letting the Robots In </TextLink> (Onafhankelijke replicatie op WordPress met vergelijkbare bevindingen)</li>
+
+  <li><TextLink href="https://llmstxt.org/" target="_blank"> llms.txt-specificatie </TextLink> (Het oorspronkelijke voorstel van Jeremy Howard)</li>
+
+  <li><TextLink href="https://vercel.com/blog/how-we-built-aeo-tracking-for-coding-agents" target="_blank"> Hoe Vercel AEO-tracking voor Coding Agents Bouwde </TextLink> (Vercel's aanpak om agent-adoptie te meten)</li>
+
+  <li><TextLink href="https://developers.cloudflare.com/agents/configuration/model-context-protocol/" target="_blank"> Cloudflare: Markdown for Agents </TextLink> (Content negotiation en markdown-transformatiefunctie)</li>
+
+  <li><TextLink href="https://isagentready.com/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> IsAgentReady: De Staat van AEO: Belangrijkste Inzichten uit Vercel's 2026 Rapport </TextLink></li>
+
+</ProseList>

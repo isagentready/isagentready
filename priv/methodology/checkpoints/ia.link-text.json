@@ -1,0 +1,72 @@
+{
+  "id": "ia.link-text",
+  "legacy_id": "3.7",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Descriptive link texts",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WCAG Link Purpose (In Context)",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+  },
+  "why": "AI agents use link text to understand navigation and discover related content. Generic text like 'click here' provides no context about where the link leads.",
+  "references": [
+    {
+      "title": "WCAG Link Purpose (In Context)",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
+      "kind": "spec"
+    },
+    {
+      "title": "MDN Anchor element",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Replace generic link texts with texts that name the target.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Find links with texts such as click here, read more or here.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Change the text so that it names the target page.",
+        "code_example": "<a href=\"/pricing\">See the pricing plans</a>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.link-text"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Beschrijvende linkteksten",
+      "why": "AI-agents gebruiken linktekst om navigatie te begrijpen en verwante content te vinden. Algemene tekst zoals 'klik hier' zegt niet waar de link heen gaat.",
+      "fix_summary": "Vervang algemene linkteksten door teksten die het doel noemen.",
+      "steps": [
+        "Zoek links met teksten zoals klik hier, lees meer of hier.",
+        "Wijzig de tekst zodat die de doelpagina noemt."
+      ]
+    }
+  }
+}

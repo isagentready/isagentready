@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node", "@cloudflare/workers-types", "vite-plus/client"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "ignoreEffectWarningsInTscExitCode": false,
+        "includeSuggestionsInTsc": false,
+        "diagnosticSeverity": {
+          "unstableApiUsage": "off",
+          "schemaClassMissingBrand": "off"
+        }
+      }
+    ]
+  },
+  "include": [
+    "alchemy.run.ts",
+    "vite.config.ts",
+    "apps",
+    "packages",
+    "lib",
+    "test/stack",
+    "tooling",
+    "tools"
+  ],
+  "exclude": ["**/node_modules", "**/dist", "**/.alchemy", "**/.output", "**/.tanstack"]
+}

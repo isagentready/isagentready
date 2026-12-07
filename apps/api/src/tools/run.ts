@@ -1,0 +1,246 @@
+/**
+ * The tool runs of the API Worker. Port of the event handlers of
+ * `RobotsTesterLive`, `LlmsTxtGeneratorLive` and `StructuredDataValidatorLive`.
+ *
+ * A paste run makes no outbound request, so it runs here, in the Worker,
+ * with the checked paste entry point and the quota on the counters.
+ *
+ * A fetch run sends requests to a URL that an anonymous visitor names. The
+ * Worker checks the target and spends the quota unit, in this order, as the
+ * LiveView did: an invalid target costs nothing. Then the tool runner
+ * container runs the checked entry point on the pinned transport. When no
+ * runner is ready in time, the run did not start, and the unit comes back.
+ */
+import { ToolRateLimited } from "@isagentready/tools/errors";
+import {
+  spendToolQuota,
+  type ToolAction,
+  type ToolCaller,
+  type ToolQuota,
+} from "@isagentready/tools/quota";
+import { testPastedRobots } from "@isagentready/tools/robots-tester";
+import { validatePastedInput } from "@isagentready/tools/structured-data-validator";
+import { parseTarget } from "@isagentready/tools/target";
+import {
+  toolFailure,
+  type LlmsReply,
+  type RobotsFetchPayload,
+  type RobotsPastePayload,
+  type RobotsReply,
+  type StructuredDataFetchPayload,
+  type StructuredDataPastePayload,
+  type StructuredDataReply,
+  type ToolError,
+  type ToolFailure,
+  type ToolRunOutcome,
+  type ToolRunRequest,
+  type LlmsDraftPayload,
+} from "@isagentready/tools/wire";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import type { ScanQuota } from "../scans/quota.ts";
+import { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
+import type { ToolRunnerError } from "./errors.ts";
+import { ToolRunLeases } from "./lease.ts";
+import { refundToolUnits, toolQuotaOnCounters } from "./quota.ts";
+
+/** The tool runner host in front of the container. The Worker binds it to the Durable Object. */
+export class ToolRunnerGateway extends Context.Service<
+  ToolRunnerGateway,
+  {
+    readonly run: (request: ToolRunRequest) => Effect.Effect<ToolRunOutcome, ToolRunnerError>;
+  }
+>()("@isagentready/api/ToolRunnerGateway") {}
+
+type Failed = { readonly _tag: "Failed"; readonly failure: ToolFailure };
+
+const failed = (failure: ToolFailure): Failed => ({ _tag: "Failed", failure });
+
+type Services = ScanQuota | SecureRandom.SecureRandom;
+
+/** The services of a fetch run. */
+type FetchServices = Services | ToolRunnerGateway | ToolRunLeases | ApiRateLimit;
+
+/**
+ * The seconds of a refusal of the burst limit: 20 fetches a minute per
+ * address, on the Rate Limiting binding of the API. It applies after the
+ * target check, so invalid input and pastes never meet it, as in Phoenix,
+ * which had no burst limit for the tools.
+ */
+const BURST_RETRY_SECONDS = 60;
+
+const newRequestId: Effect.Effect<string, never, SecureRandom.SecureRandom> = Effect.flatMap(
+  SecureRandom.SecureRandom,
+  (random) => random.uuidV4(),
+);
+
+/** Spends one unit of `action` on the counters. */
+const spend = (
+  action: ToolAction,
+  caller: ToolCaller,
+  requestId: string,
+): Effect.Effect<void, ToolRateLimited, ScanQuota> =>
+  spendToolQuota(action, caller).pipe(Effect.provide(toolQuotaOnCounters(requestId)));
+
+/**
+ * The answer to a failure of the runner host. A run that did not start gives
+ * its unit back; after the deadline the unit stays spent, because the site
+ * may have received requests.
+ */
+const runnerFailure = (
+  error: ToolRunnerError,
+  caller: ToolCaller,
+  requestId: string,
+): Effect.Effect<Failed, never, ScanQuota> => {
+  switch (error._tag) {
+    case "@isagentready/api/ToolRunnerUnavailable":
+      return Effect.as(refundToolUnits("fetch", caller, requestId), failed({ _tag: "ToolsBusy" }));
+    case "@isagentready/api/ToolRunDeadlineExceeded":
+      return Effect.succeed(failed({ _tag: "ToolTimeout" }));
+    case "@isagentready/api/ToolRunnerCrashed":
+      return Effect.as(
+        Effect.logWarning("Tool run crashed").pipe(Effect.annotateLogs({ error })),
+        failed({ _tag: "RunFailed" }),
+      );
+    default: {
+      const exhaustive: never = error;
+      return exhaustive;
+    }
+  }
+};
+
+/**
+ * One fetch run: target check, quota, then the container. `complete` picks
+ * the result of the expected kind from the outcome.
+ */
+const fetchRun = <A>(
+  caller: ToolCaller,
+  url: string,
+  request: ToolRunRequest,
+  complete: (outcome: ToolRunOutcome) => A | undefined,
+): Effect.Effect<
+  { readonly _tag: "Completed"; readonly result: A } | Failed,
+  never,
+  FetchServices
+> =>
+  Effect.gen(function* () {
+    const target = yield* Effect.result(parseTarget(url));
+    if (target._tag === "Failure") {
+      return failed(toolFailure(target.failure));
+    }
+    const limiter = yield* ApiRateLimit;
+    if (!(yield* limiter.allow(`tools:${caller.clientIp}`))) {
+      return failed({ _tag: "ToolRateLimited", retryAfterSeconds: BURST_RETRY_SECONDS });
+    }
+    const requestId = yield* newRequestId;
+    const leases = yield* ToolRunLeases;
+    if (!(yield* leases.acquire(caller.clientIp, requestId))) {
+      return failed({ _tag: "ToolsBusy" });
+    }
+    return yield* leasedRun(caller, requestId, request, complete).pipe(
+      Effect.ensuring(leases.release(caller.clientIp, requestId)),
+    );
+  });
+
+/** The quota and the run of a fetch, while its address holds the lease. */
+const leasedRun = <A>(
+  caller: ToolCaller,
+  requestId: string,
+  request: ToolRunRequest,
+  complete: (outcome: ToolRunOutcome) => A | undefined,
+): Effect.Effect<
+  { readonly _tag: "Completed"; readonly result: A } | Failed,
+  never,
+  ScanQuota | ToolRunnerGateway
+> =>
+  Effect.gen(function* () {
+    const spent = yield* Effect.result(spend("fetch", caller, requestId));
+    if (spent._tag === "Failure") {
+      return failed(toolFailure(spent.failure));
+    }
+    const gateway = yield* ToolRunnerGateway;
+    const outcome = yield* Effect.result(gateway.run(request));
+    if (outcome._tag === "Failure") {
+      return yield* runnerFailure(outcome.failure, caller, requestId);
+    }
+    const value = outcome.success;
+    if (value._tag === "Failed") {
+      return failed(value.failure);
+    }
+    if (value._tag === "Busy") {
+      // A fresh instance per run never answers Busy. If it does, the run did not start.
+      yield* refundToolUnits("fetch", caller, requestId);
+      return failed({ _tag: "ToolsBusy" });
+    }
+    const result = complete(value);
+    if (result === undefined) {
+      return yield* Effect.die(new Error(`The tool runner answered ${value._tag}`));
+    }
+    yield* Effect.logInfo("Tool run").pipe(
+      Effect.annotateLogs({ tool: request._tag, ...value.stats }),
+    );
+    return { _tag: "Completed" as const, result };
+  });
+
+/** `RobotsTesterLive` `fetch`. */
+export const robotsFetch = (
+  caller: ToolCaller,
+  payload: RobotsFetchPayload,
+): Effect.Effect<RobotsReply, never, FetchServices> =>
+  fetchRun(
+    caller,
+    payload.url,
+    { _tag: "RobotsFetch", caller, url: payload.url, path: payload.path },
+    (outcome) => (outcome._tag === "Robots" ? outcome.result : undefined),
+  );
+
+/** `LlmsTxtGeneratorLive` `fetch`. */
+export const llmsDraft = (
+  caller: ToolCaller,
+  payload: LlmsDraftPayload,
+): Effect.Effect<LlmsReply, never, FetchServices> =>
+  fetchRun(
+    caller,
+    payload.url,
+    { _tag: "LlmsDraft", caller, url: payload.url, pagesLabel: payload.pagesLabel },
+    (outcome) => (outcome._tag === "Llms" ? outcome.result : undefined),
+  );
+
+/** `StructuredDataValidatorLive` `fetch`. */
+export const structuredDataFetch = (
+  caller: ToolCaller,
+  payload: StructuredDataFetchPayload,
+): Effect.Effect<StructuredDataReply, never, FetchServices> =>
+  fetchRun(
+    caller,
+    payload.url,
+    { _tag: "StructuredDataFetch", caller, url: payload.url },
+    (outcome) => (outcome._tag === "StructuredData" ? outcome.result : undefined),
+  );
+
+/** A paste run in the Worker, with the paste quota on the counters. */
+const pasteRun = <A>(
+  run: Effect.Effect<A, ToolError, ToolQuota>,
+): Effect.Effect<{ readonly _tag: "Completed"; readonly result: A } | Failed, never, Services> =>
+  Effect.flatMap(newRequestId, (requestId) =>
+    run.pipe(
+      Effect.provide(toolQuotaOnCounters(requestId)),
+      Effect.map((result) => ({ _tag: "Completed" as const, result })),
+      Effect.catch((error) => Effect.succeed(failed(toolFailure(error)))),
+    ),
+  );
+
+/** `RobotsTesterLive` `paste`: in the Worker, with the paste quota. */
+export const robotsPaste = (
+  caller: ToolCaller,
+  payload: RobotsPastePayload,
+): Effect.Effect<RobotsReply, never, Services> =>
+  pasteRun(testPastedRobots({ caller, body: payload.body, path: payload.path }));
+
+/** `StructuredDataValidatorLive` `paste`: in the Worker, with the paste quota. */
+export const structuredDataPaste = (
+  caller: ToolCaller,
+  payload: StructuredDataPastePayload,
+): Effect.Effect<StructuredDataReply, never, Services> =>
+  pasteRun(validatePastedInput({ caller, body: payload.body }));

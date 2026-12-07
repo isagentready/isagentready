@@ -1,0 +1,32 @@
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import type { RuntimeContext } from "alchemy/RuntimeContext";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import { counterStoreOf } from "./counterStore.ts";
+import { acquireLease, releaseLease } from "./tools/lease.ts";
+
+/**
+ * The fetch run lease of one client address (`tools/lease.ts`). The object
+ * name is the address. The object runs one call at a time, so two runs of
+ * one address cannot both take a free lease.
+ */
+export class ToolRunLease extends Cloudflare.DurableObject<
+  ToolRunLease,
+  {
+    acquire: (leaseId: string) => Effect.Effect<boolean, never, RuntimeContext>;
+    release: (leaseId: string) => Effect.Effect<void, never, RuntimeContext>;
+  }
+>()("ToolRunLease") {}
+
+export const ToolRunLeaseLive = ToolRunLease.make(
+  Effect.map(Cloudflare.DurableObjectState, (state) =>
+    Effect.sync(() => {
+      const store = counterStoreOf(state.storage);
+      return {
+        acquire: (leaseId: string) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) => acquireLease(store, { leaseId, now })),
+        release: (leaseId: string) => releaseLease(store, leaseId),
+      };
+    }),
+  ),
+);

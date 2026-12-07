@@ -1,0 +1,505 @@
+{
+  "contact": {
+    "en": {
+      "heading": "Contact",
+      "intro": "IsAgentReady is built and operated by Bart Waardenburg from The Hague, the Netherlands. Questions about a scan, a report you would like corrected, monitoring for your own domain, the API and MCP server, or a collaboration: send a message through one of the channels below. You will normally hear back within two working days.",
+      "privacy_heading": "Privacy",
+      "privacy_body": "How scans, email addresses and analytics are handled is described in the privacy statement.",
+      "agents_heading": "For agents and integrations",
+      "agents_body": "Technical documentation lives in the developer hub. The API, the MCP server and the A2A interface are public and need no key; auth.md describes the authentication model. For outages or unexpected responses, a GitHub issue is the fastest route.",
+      "auth_link": "auth.md",
+      "developers_link": "Developer hub",
+      "reports_heading": "Correct or remove a report",
+      "reports_body": "Scans only analyse publicly reachable pages and the public discovery files of a domain. If you own a domain and want a report rescanned, removed from the public rankings, or deleted, let us know through one of the channels above and mention the domain. Ownership is verified with a DNS or file challenge, the same procedure monitoring uses.",
+      "channels_heading": "Channels",
+      "linkedin_label": "LinkedIn",
+      "linkedin_body": "For business enquiries, pilots and partnerships.",
+      "github_label": "GitHub",
+      "github_body": "For bugs in the CLI, the agent skills, or a finding in a report you believe is wrong: open an issue.",
+      "site_label": "Personal site",
+      "site_body": "Background, articles and other projects by the maker.",
+      "email_label": "Email"
+    },
+    "nl": {
+      "heading": "Contact",
+      "intro": "IsAgentReady wordt gebouwd en beheerd door Bart Waardenburg vanuit Den Haag. Vragen over een scan, een rapport dat je wilt laten corrigeren, monitoring van je eigen domein, de API en MCP-server, of een samenwerking: stuur een bericht via een van de kanalen hieronder. Je krijgt normaal gesproken binnen twee werkdagen antwoord.",
+      "privacy_heading": "Privacy",
+      "privacy_body": "Hoe we omgaan met scans, e-mailadressen en analytics staat in de privacyverklaring.",
+      "agents_heading": "Voor agents en integraties",
+      "agents_body": "Technische documentatie staat in de developer hub. De API, de MCP-server en de A2A-interface zijn publiek en vereisen geen sleutel; auth.md beschrijft het authenticatiemodel. Voor storingen of onverwachte responses is een GitHub-issue de snelste route.",
+      "auth_link": "auth.md",
+      "developers_link": "Developer hub",
+      "reports_heading": "Rapport corrigeren of verwijderen",
+      "reports_body": "Scans analyseren uitsluitend publiek bereikbare pagina's en de openbare discovery-bestanden van een domein. Ben je eigenaar van een domein en wil je dat een rapport opnieuw wordt gescand, uit de publieke rankings wordt gehaald of wordt verwijderd? Meld het via een van de kanalen hierboven met een verwijzing naar het domein. Eigendom wordt geverifieerd via een DNS- of bestandschallenge, dezelfde procedure als bij monitoring.",
+      "channels_heading": "Kanalen",
+      "linkedin_label": "LinkedIn",
+      "linkedin_body": "Voor zakelijke vragen, pilots en samenwerkingen.",
+      "github_label": "GitHub",
+      "github_body": "Voor bugs in de CLI, de agent skills of een onjuiste bevinding in een rapport: open een issue.",
+      "site_label": "Persoonlijke site",
+      "site_body": "Achtergrond, artikelen en andere projecten van de maker.",
+      "email_label": "E-mail"
+    }
+  },
+  "developer": {
+    "isagentready": {
+      "en": {
+        "ciWorkflow": "jobs:\n  readiness:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check the IsAgentReady monitoring status\n        env:\n          ISAGENTREADY_TOKEN: ${{ secrets.ISAGENTREADY_TOKEN }}\n          ISAGENTREADY_SITE_ID: ${{ secrets.ISAGENTREADY_SITE_ID }}\n        run: |\n          status=$(curl --silent --show-error --output status.json --write-out '%{http_code}' \\\n            --header \"Authorization: Bearer $ISAGENTREADY_TOKEN\" \\\n            \"https://isagentready.com/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/status\")\n          cat status.json\n          case \"$status\" in\n            200) echo \"Readiness policy passed.\" ;;\n            202) echo \"::notice::The next monitoring scan is still pending.\" ;;\n            412) echo \"::error::Readiness dropped below the monitoring policy.\"; exit 1 ;;\n            *) echo \"::error::The status check returned HTTP $status.\"; exit 1 ;;\n          esac\n\n  # Your existing deploy job. Add the needs line.\n  deploy:\n    needs: readiness\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # Your deploy steps stay here.\n",
+        "copy": {
+          "quick_start_heading": "Quick start",
+          "ci_heading": "Readiness checks in CI",
+          "subtitle": "Use IsAgentReady from your tooling while retaining control of the scan lifecycle.",
+          "sdk_heading": "JavaScript and TypeScript SDK",
+          "problem_body": "API errors use problem details with type, title, status, detail, and instance, while retaining legacy error and message fields.",
+          "probes_heading": "Run discoverability probes",
+          "api_body": "The OpenAPI specification documents requests and responses. Completed report fields are additive and versioned by methodology.",
+          "heading": "Developers",
+          "compatibility_body": "Public reports keep their stored methodology version. New report fields are additive, and deprecated integrations remain documented until a replacement is available.",
+          "fields_body": "The API, MCP, CLI and skills give the same fields for each checkpoint. An open checkpoint on the scan page shows the AR id, stage, strength, evidence type and fail rate. The checkpoint page shows all fields.",
+          "badge_body": "Show your grade in a README with the badge at /badge/example.com.svg. Every scan page gives Markdown and HTML snippets.",
+          "probes_usage": "You pick the model. Paste your API key and your management token at the silent read prompts, so they do not go into your shell history. Use PROVIDER=openai with OPENAI_API_KEY for OpenAI. Remove --dry-run to send the results. The script needs Node.js 20 or later. It reads the probe set from /api/v1/discoverability/probe-set.",
+          "probes_caveat": "Results are experimental. They do not count toward any score and do not prove a cause.",
+          "fields_heading": "Per-checkpoint data fields",
+          "errors_heading": "Rate limits and errors",
+          "errors_body": "Responses limited by quota include RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, and Retry-After. Reuse cached results before requesting another scan.",
+          "mcp_heading": "Install MCP",
+          "ci_body": "Stop a deploy when the readiness of your site drops. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
+          "cli_body": "Install the CLI and start a scan from the command line. Use the API to start scans, poll the returned URL, and read the completed canonical report.",
+          "sdk_registry": "SDK on npm (isagentready)",
+          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return identical JSON in the text fallback and structuredContent. The fixed ui://isagentready/score-report.html resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations.",
+          "auth_body": "Monitoring APIs require verified ownership and a management bearer token. Public scan, rankings, MCP, and A2A reads remain credential-free.",
+          "quick_start_body": "Choose your editor to add the MCP server, then install Agent Skills to fix the issues it finds.",
+          "ci_title": "Jobs for your deploy workflow",
+          "skills_body": "Agent Skills are listed at /.well-known/agent-skills/index.json.",
+          "compatibility_heading": "Compatibility",
+          "ci_secrets": "Store the management token and the site ID from the monitoring API as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID. A pending scan (HTTP 202) lets the job pass.",
+          "skills_heading": "Install Agent Skills",
+          "cli_heading": "CLI and scan API",
+          "a2a_body": "A2A retains its protocol-specific application/a2a+json errors; the JSON API uses problem details.",
+          "probes_body": "Run the official discoverability probes against Anthropic or OpenAI with your own API key. The script sends the results to your monitored site. IsAgentReady does not see your key and does not pay for AI calls.",
+          "protocol_heading": "MCP and A2A",
+          "sdk_body": "Use the SDK from your application. The public API needs no API key. Each call returns a result with ok and data, or ok and error.",
+          "fields": [
+            [
+              "id",
+              "Stable id, for example ia.robots-txt."
+            ],
+            [
+              "legacy_id",
+              "Old id from earlier scans, for example 1.1."
+            ],
+            [
+              "ar_practice_ids",
+              "The agentready.org practices that the checkpoint maps to."
+            ],
+            [
+              "stage",
+              "find, read or act."
+            ],
+            [
+              "strength",
+              "MUST, SHOULD, MAY or null."
+            ],
+            [
+              "evidence_type",
+              "measured_study, scanner_data or recommendation."
+            ],
+            [
+              "fix",
+              "Summary and steps with code examples."
+            ],
+            [
+              "verify",
+              "A command that checks the fix."
+            ],
+            [
+              "aggregate",
+              "The share of sites that pass or fail, with the benchmark version."
+            ],
+            [
+              "detail_url",
+              "The public checkpoint page."
+            ]
+          ]
+        },
+        "probeCommands": [
+          "curl -fsSLO https://isagentready.com/tools/discoverability-probe.mjs",
+          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model>",
+          "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
+          "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
+          "node discoverability-probe.mjs --dry-run"
+        ],
+        "sdkExample": "import { createClient } from \"isagentready/sdk\";\n\nconst client = createClient();\nconst checkpoint = await client.getCheckpoint(\"ia.robots-txt\");\n\nif (!checkpoint.ok) {\n  throw new Error(checkpoint.error.message);\n}\n\nconsole.log(checkpoint.data.fix?.summary);\n"
+      },
+      "nl": {
+        "ciWorkflow": "jobs:\n  readiness:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check the IsAgentReady monitoring status\n        env:\n          ISAGENTREADY_TOKEN: ${{ secrets.ISAGENTREADY_TOKEN }}\n          ISAGENTREADY_SITE_ID: ${{ secrets.ISAGENTREADY_SITE_ID }}\n        run: |\n          status=$(curl --silent --show-error --output status.json --write-out '%{http_code}' \\\n            --header \"Authorization: Bearer $ISAGENTREADY_TOKEN\" \\\n            \"https://isagentready.com/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/status\")\n          cat status.json\n          case \"$status\" in\n            200) echo \"Readiness policy passed.\" ;;\n            202) echo \"::notice::The next monitoring scan is still pending.\" ;;\n            412) echo \"::error::Readiness dropped below the monitoring policy.\"; exit 1 ;;\n            *) echo \"::error::The status check returned HTTP $status.\"; exit 1 ;;\n          esac\n\n  # Your existing deploy job. Add the needs line.\n  deploy:\n    needs: readiness\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # Your deploy steps stay here.\n",
+        "copy": {
+          "quick_start_heading": "Snel starten",
+          "ci_heading": "Gereedheidscontrole in CI",
+          "subtitle": "Gebruik IsAgentReady vanuit je tooling en behoud controle over de scanlevenscyclus.",
+          "sdk_heading": "JavaScript- en TypeScript-SDK",
+          "problem_body": "API-fouten gebruiken problemdetails met type, title, status, detail en instance, naast de bestaande velden error en message.",
+          "probes_heading": "Discoverability-probes uitvoeren",
+          "api_body": "De OpenAPI-specificatie beschrijft verzoeken en responses. Voltooide rapportvelden zijn additief en versiegebonden aan de methodologie.",
+          "heading": "Ontwikkelaars",
+          "compatibility_body": "Publieke rapporten behouden hun opgeslagen methodologieversie. Nieuwe rapportvelden zijn additief en afgeschafte integraties blijven gedocumenteerd totdat er een vervanging is.",
+          "fields_body": "De API, MCP, CLI en skills geven per checkpoint dezelfde velden. Een geopende checkpoint op de scanpagina toont de AR-id, de fase, de sterkte, het bewijstype en het faalpercentage. De checkpointpagina toont alle velden.",
+          "badge_body": "Toon je cijfer in een README met de badge op /badge/example.com.svg. Op elke scanpagina staan kant-en-klare Markdown- en HTML-snippets.",
+          "probes_usage": "Kies zelf het model. Plak je API-sleutel en je beheertoken bij de verborgen read-prompts, zodat ze niet in je shellgeschiedenis komen. Gebruik PROVIDER=openai met OPENAI_API_KEY voor OpenAI. Laat --dry-run weg om de resultaten te versturen. Het script heeft Node.js 20 of nieuwer nodig. Het leest de probeset uit /api/v1/discoverability/probe-set.",
+          "probes_caveat": "Resultaten zijn experimenteel. Ze tellen niet mee in een score en bewijzen geen oorzaak.",
+          "fields_heading": "Gegevens per checkpoint",
+          "errors_heading": "Snelheidslimieten en fouten",
+          "errors_body": "Gelimiteerde responses bevatten RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset en Retry-After. Hergebruik gecachte resultaten voordat je opnieuw scant.",
+          "mcp_heading": "MCP installeren",
+          "ci_body": "Stop een deploy als de gereedheid van je site daalt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
+          "cli_body": "Installeer de CLI en start een scan vanaf de opdrachtregel. Gebruik de API om scans te starten, de teruggegeven URL te pollen en het voltooide canonieke rapport op te halen.",
+          "sdk_registry": "SDK op npm (isagentready)",
+          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools leveren dezelfde JSON als tekstfallback en structuredContent. De vaste ui://isagentready/score-report.html-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties.",
+          "auth_body": "Monitoring-API's vereisen geverifieerd eigenaarschap en een beheer-bearertoken. Publieke scan-, ranking-, MCP- en A2A-reads blijven zonder credentials beschikbaar.",
+          "quick_start_body": "Kies je editor om de MCP-server toe te voegen en installeer daarna Agent Skills om gevonden problemen op te lossen.",
+          "ci_title": "Jobs voor je deploy-workflow",
+          "skills_body": "Agent Skills staan in /.well-known/agent-skills/index.json.",
+          "compatibility_heading": "Compatibiliteit",
+          "ci_secrets": "Zet het beheertoken en de site-ID uit de monitoring-API als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID. Een wachtende scan (HTTP 202) laat de job slagen.",
+          "skills_heading": "Agent Skills installeren",
+          "cli_heading": "CLI en scan-API",
+          "a2a_body": "A2A behoudt zijn protocolspecifieke application/a2a+json-fouten; de JSON API gebruikt problemdetails.",
+          "probes_body": "Voer de officiële discoverability-probes uit bij Anthropic of OpenAI met je eigen API-sleutel. Het script stuurt de resultaten naar je gemonitorde site. IsAgentReady ziet je sleutel niet en betaalt geen AI-aanroepen.",
+          "protocol_heading": "MCP en A2A",
+          "sdk_body": "Gebruik de SDK vanuit je applicatie. De publieke API heeft geen API-sleutel nodig. Elke aanroep geeft een resultaat met ok en data, of ok en error.",
+          "fields": [
+            [
+              "id",
+              "Vaste id, bijvoorbeeld ia.robots-txt."
+            ],
+            [
+              "legacy_id",
+              "Oude id uit eerdere scans, bijvoorbeeld 1.1."
+            ],
+            [
+              "ar_practice_ids",
+              "De agentready.org-practices die bij de checkpoint horen."
+            ],
+            [
+              "stage",
+              "find, read of act."
+            ],
+            [
+              "strength",
+              "MUST, SHOULD, MAY of null."
+            ],
+            [
+              "evidence_type",
+              "measured_study, scanner_data of recommendation."
+            ],
+            [
+              "fix",
+              "Samenvatting en stappen met codevoorbeelden."
+            ],
+            [
+              "verify",
+              "Een commando dat de oplossing controleert."
+            ],
+            [
+              "aggregate",
+              "Het deel van de sites dat slaagt of faalt, met de benchmarkversie."
+            ],
+            [
+              "detail_url",
+              "De publieke checkpointpagina."
+            ]
+          ]
+        },
+        "probeCommands": [
+          "curl -fsSLO https://isagentready.com/tools/discoverability-probe.mjs",
+          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model>",
+          "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
+          "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
+          "node discoverability-probe.mjs --dry-run"
+        ],
+        "sdkExample": "import { createClient } from \"isagentready/sdk\";\n\nconst client = createClient();\nconst checkpoint = await client.getCheckpoint(\"ia.robots-txt\");\n\nif (!checkpoint.ok) {\n  throw new Error(checkpoint.error.message);\n}\n\nconsole.log(checkpoint.data.fix?.summary);\n"
+      }
+    },
+    "webmcpaudit": {
+      "en": {
+        "ciWorkflow": "jobs:\n  readiness:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check the IsAgentReady monitoring status\n        env:\n          ISAGENTREADY_TOKEN: ${{ secrets.ISAGENTREADY_TOKEN }}\n          ISAGENTREADY_SITE_ID: ${{ secrets.ISAGENTREADY_SITE_ID }}\n        run: |\n          status=$(curl --silent --show-error --output status.json --write-out '%{http_code}' \\\n            --header \"Authorization: Bearer $ISAGENTREADY_TOKEN\" \\\n            \"https://isagentready.com/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/status\")\n          cat status.json\n          case \"$status\" in\n            200) echo \"Readiness policy passed.\" ;;\n            202) echo \"::notice::The next monitoring scan is still pending.\" ;;\n            412) echo \"::error::Readiness dropped below the monitoring policy.\"; exit 1 ;;\n            *) echo \"::error::The status check returned HTTP $status.\"; exit 1 ;;\n          esac\n\n  # Your existing deploy job. Add the needs line.\n  deploy:\n    needs: readiness\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # Your deploy steps stay here.\n",
+        "copy": {
+          "quick_start_heading": "Quick start",
+          "ci_heading": "Readiness checks in CI",
+          "subtitle": "Use IsAgentReady from your tooling while retaining control of the scan lifecycle.",
+          "sdk_heading": "JavaScript and TypeScript SDK",
+          "problem_body": "API errors use problem details with type, title, status, detail, and instance, while retaining legacy error and message fields.",
+          "probes_heading": "Run discoverability probes",
+          "api_body": "The OpenAPI specification documents requests and responses. Completed report fields are additive and versioned by methodology.",
+          "heading": "Developers",
+          "compatibility_body": "Public reports keep their stored methodology version. New report fields are additive, and deprecated integrations remain documented until a replacement is available.",
+          "fields_body": "The API, MCP, CLI and skills give the same fields for each checkpoint. An open checkpoint on the scan page shows the AR id, stage, strength, evidence type and fail rate. The checkpoint page shows all fields.",
+          "badge_body": "Show your grade in a README with the badge at /badge/example.com.svg. Every scan page gives Markdown and HTML snippets.",
+          "probes_usage": "You pick the model. Paste your API key and your management token at the silent read prompts, so they do not go into your shell history. Use PROVIDER=openai with OPENAI_API_KEY for OpenAI. Remove --dry-run to send the results. The script needs Node.js 20 or later. It reads the probe set from /api/v1/discoverability/probe-set.",
+          "probes_caveat": "Results are experimental. They do not count toward any score and do not prove a cause.",
+          "fields_heading": "Per-checkpoint data fields",
+          "errors_heading": "Rate limits and errors",
+          "errors_body": "Responses limited by quota include RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, and Retry-After. Reuse cached results before requesting another scan.",
+          "mcp_heading": "Install MCP",
+          "ci_body": "Stop a deploy when the readiness of your site drops. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
+          "cli_body": "Install the CLI and start a scan from the command line. Use the API to start scans, poll the returned URL, and read the completed canonical report.",
+          "sdk_registry": "SDK on npm (isagentready)",
+          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return identical JSON in the text fallback and structuredContent. The fixed ui://isagentready/score-report.html resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations.",
+          "auth_body": "Monitoring APIs require verified ownership and a management bearer token. Public scan, rankings, MCP, and A2A reads remain credential-free.",
+          "quick_start_body": "Choose your editor to add the MCP server, then install Agent Skills to fix the issues it finds.",
+          "ci_title": "Jobs for your deploy workflow",
+          "skills_body": "Agent Skills are listed at /.well-known/agent-skills/index.json.",
+          "compatibility_heading": "Compatibility",
+          "ci_secrets": "Store the management token and the site ID from the monitoring API as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID. A pending scan (HTTP 202) lets the job pass.",
+          "skills_heading": "Install Agent Skills",
+          "cli_heading": "CLI and scan API",
+          "a2a_body": "A2A retains its protocol-specific application/a2a+json errors; the JSON API uses problem details.",
+          "probes_body": "Run the official discoverability probes against Anthropic or OpenAI with your own API key. The script sends the results to your monitored site. IsAgentReady does not see your key and does not pay for AI calls.",
+          "protocol_heading": "MCP and A2A",
+          "sdk_body": "Use the SDK from your application. The public API needs no API key. Each call returns a result with ok and data, or ok and error.",
+          "fields": [
+            [
+              "id",
+              "Stable id, for example ia.robots-txt."
+            ],
+            [
+              "legacy_id",
+              "Old id from earlier scans, for example 1.1."
+            ],
+            [
+              "ar_practice_ids",
+              "The agentready.org practices that the checkpoint maps to."
+            ],
+            [
+              "stage",
+              "find, read or act."
+            ],
+            [
+              "strength",
+              "MUST, SHOULD, MAY or null."
+            ],
+            [
+              "evidence_type",
+              "measured_study, scanner_data or recommendation."
+            ],
+            [
+              "fix",
+              "Summary and steps with code examples."
+            ],
+            [
+              "verify",
+              "A command that checks the fix."
+            ],
+            [
+              "aggregate",
+              "The share of sites that pass or fail, with the benchmark version."
+            ],
+            [
+              "detail_url",
+              "The public checkpoint page."
+            ]
+          ]
+        },
+        "probeCommands": [
+          "curl -fsSLO https://webmcpaudit.com/tools/discoverability-probe.mjs",
+          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model> ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
+          "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
+          "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
+          "node discoverability-probe.mjs --dry-run"
+        ],
+        "sdkExample": "import { createClient } from \"isagentready/sdk\";\n\nconst client = createClient();\nconst checkpoint = await client.getCheckpoint(\"ia.robots-txt\");\n\nif (!checkpoint.ok) {\n  throw new Error(checkpoint.error.message);\n}\n\nconsole.log(checkpoint.data.fix?.summary);\n"
+      },
+      "nl": {
+        "ciWorkflow": "jobs:\n  readiness:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check the IsAgentReady monitoring status\n        env:\n          ISAGENTREADY_TOKEN: ${{ secrets.ISAGENTREADY_TOKEN }}\n          ISAGENTREADY_SITE_ID: ${{ secrets.ISAGENTREADY_SITE_ID }}\n        run: |\n          status=$(curl --silent --show-error --output status.json --write-out '%{http_code}' \\\n            --header \"Authorization: Bearer $ISAGENTREADY_TOKEN\" \\\n            \"https://isagentready.com/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/status\")\n          cat status.json\n          case \"$status\" in\n            200) echo \"Readiness policy passed.\" ;;\n            202) echo \"::notice::The next monitoring scan is still pending.\" ;;\n            412) echo \"::error::Readiness dropped below the monitoring policy.\"; exit 1 ;;\n            *) echo \"::error::The status check returned HTTP $status.\"; exit 1 ;;\n          esac\n\n  # Your existing deploy job. Add the needs line.\n  deploy:\n    needs: readiness\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      # Your deploy steps stay here.\n",
+        "copy": {
+          "quick_start_heading": "Snel starten",
+          "ci_heading": "Gereedheidscontrole in CI",
+          "subtitle": "Gebruik IsAgentReady vanuit je tooling en behoud controle over de scanlevenscyclus.",
+          "sdk_heading": "JavaScript- en TypeScript-SDK",
+          "problem_body": "API-fouten gebruiken problemdetails met type, title, status, detail en instance, naast de bestaande velden error en message.",
+          "probes_heading": "Discoverability-probes uitvoeren",
+          "api_body": "De OpenAPI-specificatie beschrijft verzoeken en responses. Voltooide rapportvelden zijn additief en versiegebonden aan de methodologie.",
+          "heading": "Ontwikkelaars",
+          "compatibility_body": "Publieke rapporten behouden hun opgeslagen methodologieversie. Nieuwe rapportvelden zijn additief en afgeschafte integraties blijven gedocumenteerd totdat er een vervanging is.",
+          "fields_body": "De API, MCP, CLI en skills geven per checkpoint dezelfde velden. Een geopende checkpoint op de scanpagina toont de AR-id, de fase, de sterkte, het bewijstype en het faalpercentage. De checkpointpagina toont alle velden.",
+          "badge_body": "Toon je cijfer in een README met de badge op /badge/example.com.svg. Op elke scanpagina staan kant-en-klare Markdown- en HTML-snippets.",
+          "probes_usage": "Kies zelf het model. Plak je API-sleutel en je beheertoken bij de verborgen read-prompts, zodat ze niet in je shellgeschiedenis komen. Gebruik PROVIDER=openai met OPENAI_API_KEY voor OpenAI. Laat --dry-run weg om de resultaten te versturen. Het script heeft Node.js 20 of nieuwer nodig. Het leest de probeset uit /api/v1/discoverability/probe-set.",
+          "probes_caveat": "Resultaten zijn experimenteel. Ze tellen niet mee in een score en bewijzen geen oorzaak.",
+          "fields_heading": "Gegevens per checkpoint",
+          "errors_heading": "Snelheidslimieten en fouten",
+          "errors_body": "Gelimiteerde responses bevatten RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset en Retry-After. Hergebruik gecachte resultaten voordat je opnieuw scant.",
+          "mcp_heading": "MCP installeren",
+          "ci_body": "Stop een deploy als de gereedheid van je site daalt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
+          "cli_body": "Installeer de CLI en start een scan vanaf de opdrachtregel. Gebruik de API om scans te starten, de teruggegeven URL te pollen en het voltooide canonieke rapport op te halen.",
+          "sdk_registry": "SDK op npm (isagentready)",
+          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools leveren dezelfde JSON als tekstfallback en structuredContent. De vaste ui://isagentready/score-report.html-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties.",
+          "auth_body": "Monitoring-API's vereisen geverifieerd eigenaarschap en een beheer-bearertoken. Publieke scan-, ranking-, MCP- en A2A-reads blijven zonder credentials beschikbaar.",
+          "quick_start_body": "Kies je editor om de MCP-server toe te voegen en installeer daarna Agent Skills om gevonden problemen op te lossen.",
+          "ci_title": "Jobs voor je deploy-workflow",
+          "skills_body": "Agent Skills staan in /.well-known/agent-skills/index.json.",
+          "compatibility_heading": "Compatibiliteit",
+          "ci_secrets": "Zet het beheertoken en de site-ID uit de monitoring-API als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID. Een wachtende scan (HTTP 202) laat de job slagen.",
+          "skills_heading": "Agent Skills installeren",
+          "cli_heading": "CLI en scan-API",
+          "a2a_body": "A2A behoudt zijn protocolspecifieke application/a2a+json-fouten; de JSON API gebruikt problemdetails.",
+          "probes_body": "Voer de officiële discoverability-probes uit bij Anthropic of OpenAI met je eigen API-sleutel. Het script stuurt de resultaten naar je gemonitorde site. IsAgentReady ziet je sleutel niet en betaalt geen AI-aanroepen.",
+          "protocol_heading": "MCP en A2A",
+          "sdk_body": "Gebruik de SDK vanuit je applicatie. De publieke API heeft geen API-sleutel nodig. Elke aanroep geeft een resultaat met ok en data, of ok en error.",
+          "fields": [
+            [
+              "id",
+              "Vaste id, bijvoorbeeld ia.robots-txt."
+            ],
+            [
+              "legacy_id",
+              "Oude id uit eerdere scans, bijvoorbeeld 1.1."
+            ],
+            [
+              "ar_practice_ids",
+              "De agentready.org-practices die bij de checkpoint horen."
+            ],
+            [
+              "stage",
+              "find, read of act."
+            ],
+            [
+              "strength",
+              "MUST, SHOULD, MAY of null."
+            ],
+            [
+              "evidence_type",
+              "measured_study, scanner_data of recommendation."
+            ],
+            [
+              "fix",
+              "Samenvatting en stappen met codevoorbeelden."
+            ],
+            [
+              "verify",
+              "Een commando dat de oplossing controleert."
+            ],
+            [
+              "aggregate",
+              "Het deel van de sites dat slaagt of faalt, met de benchmarkversie."
+            ],
+            [
+              "detail_url",
+              "De publieke checkpointpagina."
+            ]
+          ]
+        },
+        "probeCommands": [
+          "curl -fsSLO https://webmcpaudit.com/tools/discoverability-probe.mjs",
+          "export ISAGENTREADY_SITE_ID=<site-id> PROVIDER=anthropic MODEL=<model> ISAGENTREADY_BASE_URL=https://webmcpaudit.com",
+          "read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY",
+          "read -rs ISAGENTREADY_TOKEN && export ISAGENTREADY_TOKEN",
+          "node discoverability-probe.mjs --dry-run"
+        ],
+        "sdkExample": "import { createClient } from \"isagentready/sdk\";\n\nconst client = createClient();\nconst checkpoint = await client.getCheckpoint(\"ia.robots-txt\");\n\nif (!checkpoint.ok) {\n  throw new Error(checkpoint.error.message);\n}\n\nconsole.log(checkpoint.data.fix?.summary);\n"
+      }
+    }
+  },
+  "privacy": {
+    "en": {
+      "heading": "Privacy",
+      "intro": "IsAgentReady.com is operated by Bart Waardenburg, based in The Hague, the Netherlands. This statement describes which data the service processes, why, for how long, with which processors, and which rights you have under the GDPR. The service is designed to process as little personal data as possible: scanning requires no account and optional analytics run only with your consent.",
+      "sections": [
+        {
+          "title": "Private site audits and payments",
+          "body": "Paid site audits store the submitted website URL, payment identifiers, selected page limit and private page reports. Stripe processes the one-off payment; we do not store payment card details. A functional browser session or a saved private access link authorizes access to the report and its included recheck. Anyone who possesses that link can use these rights. Reports and payment records are retained without an automatic expiry; you can request deletion through the contact page, subject to applicable payment record obligations. Buying an audit does not subscribe you to a newsletter."
+        },
+        {
+          "title": "Website scans",
+          "body": "A scan only fetches publicly reachable pages and discovery files (such as robots.txt, sitemap.xml, llms.txt and /.well-known documents) of the submitted domain, the same way a crawler does. The results (scores, findings, recommendations, fetched headers and HTML fragments kept as evidence) are stored and are publicly visible in the report and the rankings. No credentials are used and forms are never submitted. Domain owners can have a report rescanned, removed from the rankings or deleted through the contact page; ownership is verified with a DNS or file challenge."
+        },
+        {
+          "title": "Emailed reports and leads",
+          "body": "When you request a PDF report we store your email address and, optionally, your company name to deliver the report and verify the address. Every email contains an unsubscribe link; unsubscribe links stay valid for 90 days. Your address is never sold or shared for third-party marketing. Deletion can be requested through the contact page."
+        },
+        {
+          "title": "Monitoring",
+          "body": "To monitor your own site, we process your confirmed email address, site-verification state, selected checks, scheduled checks, and email-delivery records. A random opaque session value in a functional cookie gives you private browser access and is revoked when you sign out. Operational emails provide private access and alert you only when an important selected result changes, recovers, or needs action. Monitoring setup does not enroll you in advertising or marketing. Optional webhook channels and outcome data that you add through the owner API remain private and can be deleted. Deleting monitoring removes its private history and pending setup data for that site."
+        },
+        {
+          "title": "Analytics and error tracking",
+          "body": "With your consent, PostHog measures public page visits and accepted browser scan requests and their viewed outcomes. Events contain a random session identifier, language, device category, public page type or blog slug, and a recognized referral service. Scanned domains, input values, email addresses, query strings and private access links are excluded. Private audit, monitoring and workspace pages are excluded. We do not enable session recordings, automatic click tracking, advertising or identified person profiles. PostHog necessarily receives your network address to deliver requests; geographic enrichment is disabled. Your choice is saved for 180 days. A random session identifier and temporary scan correlation are saved in this tab only after permission. You can withdraw permission through Analytics settings; Do Not Track and Global Privacy Control are honored. Application errors are recorded with Sentry; error reports can contain an IP address and request details and are deleted automatically after a limited period."
+        },
+        {
+          "title": "Technically necessary data",
+          "body": "The application sets one functional session cookie (_isagentready_key) to protect forms and to keep a per-browser scan quota. IP addresses are used briefly for rate limiting and security and are not kept as a profile. No advertising or tracking cookies are set."
+        },
+        {
+          "title": "Processors and hosting",
+          "body": "The application and database run on Fly.io in the Amsterdam region. PDF reports are stored in Tigris object storage (through Fly.io). Emails are sent through Resend. Analytics run on PostHog (EU hosting) and error tracking on Sentry. Data processing agreements apply to these providers and data is processed within the EU unless the provider documents otherwise."
+        },
+        {
+          "title": "Retention",
+          "body": "Scan results are retained to show history and rankings; stale and unfinished scans are cleaned up periodically. Lead data is kept while you are subscribed or until you request deletion. Monitoring data is kept for as long as the monitor exists. Unfinished monitoring setups expire after 24 hours, access links expire after 30 minutes, and expired records are deleted by an hourly cleanup. Analytics events are retained for up to one year. Server logs and error reports are deleted automatically after a limited period."
+        },
+        {
+          "title": "Your rights",
+          "body": "You have the right to access, rectify, erase, restrict and object, and to port the data you supplied yourself. Requests can be submitted through the contact page; we normally respond within two working days and at the latest within one month. You can also lodge a complaint with the Dutch Data Protection Authority (Autoriteit Persoonsgegevens)."
+        },
+        {
+          "title": "Changes",
+          "body": "This statement may change as the service changes. The date at the top marks the latest revision. Material changes for subscribed users are announced by email."
+        }
+      ],
+      "updated_label": "Last updated",
+      "contact_heading": "Contact",
+      "contact_body": "Questions about privacy, or want to submit a request? Use the contact page.",
+      "contact_link": "Go to contact"
+    },
+    "nl": {
+      "heading": "Privacy",
+      "intro": "IsAgentReady.com is een dienst van Bart Waardenburg, gevestigd in Den Haag, Nederland. Deze verklaring beschrijft welke gegevens de dienst verwerkt, waarom, hoe lang, met welke verwerkers, en welke rechten je hebt onder de AVG (GDPR). De dienst is ontworpen om zo min mogelijk persoonsgegevens te verwerken: scannen vereist geen account en optionele analytics werken alleen met jouw toestemming.",
+      "sections": [
+        {
+          "title": "Privéaudits en betalingen",
+          "body": "Betaalde siteaudits bewaren de opgegeven website-URL, betaalreferenties, gekozen paginalimiet en privérapporten per pagina. Stripe verwerkt de eenmalige betaling; wij bewaren geen betaalkaartgegevens. Een functionele browsersessie of bewaarde privélink geeft toegang tot het rapport en de inbegrepen hercontrole. Iedereen met die link kan deze rechten gebruiken. Rapporten en betaalgegevens worden zonder automatische vervaldatum bewaard. Je kunt verwijdering vragen via de contactpagina, met inachtneming van toepasselijke verplichtingen voor betaaladministratie. Een audit kopen schrijft je niet in voor een nieuwsbrief."
+        },
+        {
+          "title": "Scans van websites",
+          "body": "Een scan haalt uitsluitend publiek bereikbare pagina's en discovery-bestanden op (zoals robots.txt, sitemap.xml, llms.txt en /.well-known-documenten) van het opgegeven domein, op dezelfde manier als een crawler dat doet. De resultaten (scores, bevindingen, aanbevelingen, opgehaalde headers en fragmenten van de HTML die als bewijs dienen) worden opgeslagen en zijn publiek zichtbaar in het rapport en de rankings. Er worden geen inloggegevens gebruikt en formulieren worden nooit verzonden. Domeineigenaren kunnen via de contactpagina een rapport laten herscannen, uit de rankings halen of verwijderen; eigendom wordt geverifieerd via een DNS- of bestandschallenge."
+        },
+        {
+          "title": "Rapporten per e-mail en leads",
+          "body": "Als je een PDF-rapport aanvraagt, slaan we je e-mailadres en optioneel je bedrijfsnaam op om het rapport te kunnen sturen en je adres te verifieren. Elke e-mail bevat een afmeldlink; afmeldlinks blijven 90 dagen geldig. Je adres wordt niet verkocht of gedeeld voor marketing van derden. Verwijdering kun je aanvragen via de contactpagina."
+        },
+        {
+          "title": "Monitoring",
+          "body": "Om je eigen site te monitoren verwerken we je bevestigde e-mailadres, de status van de siteverificatie, je gekozen controles, geplande controles en gegevens over e-mailbezorging. Een willekeurige ondoorzichtige sessiewaarde in een functionele cookie geeft je privétoegang in de browser en wordt ingetrokken wanneer je uitlogt. Operationele e-mails geven privétoegang en waarschuwen alleen wanneer een belangrijk gekozen resultaat verandert, herstelt of aandacht nodig heeft. Monitoring instellen schrijft je niet in voor advertenties of marketing. Optionele webhookkanalen en uitkomstgegevens die je via de beheerders-API toevoegt blijven privé en kunnen worden verwijderd. Monitoring verwijderen wist de privégeschiedenis en openstaande instelgegevens voor die site."
+        },
+        {
+          "title": "Analytics en foutregistratie",
+          "body": "Met jouw toestemming meet PostHog bezoeken aan openbare pagina's, geaccepteerde scans in de browser en de bekeken resultaten daarvan. Gebeurtenissen bevatten een willekeurig sessienummer, taal, apparaatcategorie, openbaar paginatype of blogslug en een herkende verwijzingsdienst. Gescande domeinen, invoervelden, e-mailadressen, querystrings en privélinks worden uitgesloten. Privépagina's voor audits, monitoring en workspaces worden niet gemeten. We gebruiken geen sessieopnames, automatische klikregistratie, advertenties of geïdentificeerde persoonsprofielen. PostHog ontvangt je netwerkadres om verzoeken te verwerken; geografische verrijking is uitgeschakeld. Je keuze wordt 180 dagen bewaard. Een willekeurig sessienummer en tijdelijke scankoppeling worden alleen na toestemming in dit tabblad opgeslagen. Je kunt toestemming intrekken via Analyticsinstellingen; Do Not Track en Global Privacy Control worden gerespecteerd. Fouten in de applicatie worden geregistreerd met Sentry; foutmeldingen kunnen een IP-adres en request-gegevens bevatten en worden na een beperkte periode automatisch verwijderd."
+        },
+        {
+          "title": "Technisch noodzakelijke gegevens",
+          "body": "De applicatie zet een functionele sessiecookie (_isagentready_key) om formulieren te beveiligen en per browser een scanquotum bij te houden. IP-adressen worden kortstondig gebruikt voor rate limiting en beveiliging en niet als profiel bewaard. Er worden geen advertentie- of trackingcookies geplaatst."
+        },
+        {
+          "title": "Verwerkers en hosting",
+          "body": "De applicatie en database draaien bij Fly.io in de regio Amsterdam. PDF-rapporten worden opgeslagen in Tigris-objectopslag (via Fly.io). E-mails worden verzonden via Resend. Analytics via PostHog (EU-hosting) en foutregistratie via Sentry. Met deze partijen zijn verwerkersovereenkomsten van toepassing en gegevens worden binnen de EU verwerkt, tenzij de verwerker zelf anders documenteert."
+        },
+        {
+          "title": "Bewaartermijnen",
+          "body": "Scanresultaten worden bewaard om historie en rankings te kunnen tonen; verouderde en onvoltooide scans worden periodiek opgeruimd. Leadgegevens worden bewaard zolang je aangemeld bent of totdat je verwijdering vraagt. Monitoringdata wordt bewaard zolang de monitor bestaat. Onvoltooide monitoringinstellingen verlopen na 24 uur, toegangslinks na 30 minuten, en verlopen gegevens worden ieder uur verwijderd. Analyticsgebeurtenissen worden maximaal een jaar bewaard. Serverlogs en foutmeldingen worden na een beperkte periode automatisch verwijderd."
+        },
+        {
+          "title": "Jouw rechten",
+          "body": "Je hebt recht op inzage, correctie, verwijdering, beperking en bezwaar, en op overdracht van de gegevens die je zelf hebt aangeleverd. Verzoeken kun je indienen via de contactpagina; we reageren normaal gesproken binnen twee werkdagen en uiterlijk binnen een maand. Je kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens."
+        },
+        {
+          "title": "Wijzigingen",
+          "body": "Deze verklaring kan worden aangepast wanneer de dienst verandert. De datum bovenaan geeft de laatste wijziging aan. Wezenlijke wijzigingen voor aangemelde gebruikers worden per e-mail aangekondigd."
+        }
+      ],
+      "updated_label": "Laatst bijgewerkt",
+      "contact_heading": "Contact",
+      "contact_body": "Vragen over privacy of een verzoek indienen? Gebruik de contactpagina.",
+      "contact_link": "Naar contact"
+    }
+  },
+  "privacyLastUpdated": "2026-10-08"
+}

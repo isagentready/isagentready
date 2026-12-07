@@ -1,0 +1,72 @@
+{
+  "id": "ia.semantic-html",
+  "legacy_id": "3.3",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Semantic HTML elements",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN Semantics in HTML",
+    "url": "https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html"
+  },
+  "why": "Browser agents may combine the DOM, accessibility tree, and screenshots. Semantic elements like <main>, <nav>, and <article> provide durable structural meaning across those representations.",
+  "references": [
+    {
+      "title": "MDN Semantics in HTML",
+      "url": "https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html",
+      "kind": "guide"
+    },
+    {
+      "title": "W3C HTML5 Document Sections",
+      "url": "https://www.w3.org/TR/html52/sections.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Use main, nav, header, footer and article for the page structure.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Replace layout div elements with semantic elements.",
+        "code_example": "<header>...</header>\n<nav>...</nav>\n<main>\n  <article>...</article>\n</main>\n<footer>...</footer>",
+        "language": "html"
+      },
+      {
+        "order": 2,
+        "action": "Use one main element per page.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.semantic-html"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Semantische HTML-elementen",
+      "why": "Browseragents combineren de DOM, de accessibility tree en screenshots. Semantische elementen zoals <main>, <nav> en <article> geven blijvende structuur in al die weergaven.",
+      "fix_summary": "Gebruik main, nav, header, footer en article voor de paginastructuur.",
+      "steps": [
+        "Vervang layout-div-elementen door semantische elementen.",
+        "Gebruik een main-element per pagina."
+      ]
+    }
+  }
+}

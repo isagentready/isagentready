@@ -1,0 +1,8 @@
+{
+  "story": "page/header",
+  "groups": [
+    "\n          <header class=\"pb-4\">\n  <div>\n    <h1 class=\"text-lg font-semibold leading-8\">\n      \n  Scan Results\n\n    </h1>\n    \n  </div>\n  <div class=\"flex-none\"></div>\n</header>\n        ",
+    "\n          <header class=\"pb-4\">\n  <div>\n    <h1 class=\"text-lg font-semibold leading-8\">\n      \n  AI Readiness Report\n    </h1>\n    <p class=\"text-sm text-base-content/70\">\n      Detailed breakdown across 5 categories\n    </p>\n  </div>\n  <div class=\"flex-none\"></div>\n</header>\n        ",
+    "\n          <header class=\"flex items-center justify-between gap-6 pb-4\">\n  <div>\n    <h1 class=\"text-lg font-semibold leading-8\">\n      \n  Website Rankings\n    </h1>\n    <p class=\"text-sm text-base-content/70\">\n      Public leaderboard of AI agent readiness scores\n    </p>\n  </div>\n  <div class=\"flex-none\"><button class=\"btn btn-primary btn-sm\">Scan Website</button></div>\n</header>\n        "
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@isagentready/scan-page",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./model": "./src/model.ts",
+    "./build": "./src/build.ts",
+    "./stored": "./src/stored.ts"
+  },
+  "dependencies": {
+    "@isagentready/i18n": "workspace:*",
+    "@isagentready/report": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  }
+}

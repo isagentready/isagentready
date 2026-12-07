@@ -1,0 +1,422 @@
+[
+  {
+    "name": "lang: the last lang attribute in the open tag wins",
+    "html": "<html lang=\"en\" lang=\"nl\"><body><a href=\"/a\">Meer</a></body></html>"
+  },
+  {
+    "name": "lang: a value can hold >",
+    "html": "<html lang=\"en>x\"><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "lang: an unclosed value uses the next quote",
+    "html": "<html lang=\"en><body><p class='x'>Text</p></body></html>"
+  },
+  {
+    "name": "lang: unquoted value is missing",
+    "html": "<html lang=en><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "lang: upper case tag and attribute",
+    "html": "<HTML LANG=\"EN-us\"><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "lang: trailing newline in the value",
+    "html": "<html lang=\"en\n\"><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "lang: empty value then a later html tag",
+    "html": "<html lang=\"\"><html lang=\"de\"><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "lang: html start tags without >",
+    "html": "<html <html lang=\"en\""
+  },
+  {
+    "name": "lang: htmlx prefix",
+    "html": "<htmlx lang=\"en\"><body><p>x</p></body>"
+  },
+  {
+    "name": "lang: lang in a later attribute name",
+    "html": "<html data-lang=\"en\" xml:lang=\"nl\"><body>x</body></html>"
+  },
+  {
+    "name": "title: first of two titles",
+    "html": "<html lang=\"en\"><head><title>First descriptive title here</title><title>b</title></head><body>x</body></html>"
+  },
+  {
+    "name": "title: entities stay raw",
+    "html": "<html><head><title>Caf&eacute; &amp; Bar Products Overview</title></head></html>"
+  },
+  {
+    "name": "title: upper case tag",
+    "html": "<html><head><TITLE>Upper Case Title Page Name</TITLE></head></html>"
+  },
+  {
+    "name": "title: titlex prefix",
+    "html": "<html><head><titlex>abc</title></head></html>"
+  },
+  {
+    "name": "title: multi line with CRLF",
+    "html": "<html><head><title>\r\n  Line one\r\n  line two of the title\r\n</title></head></html>"
+  },
+  {
+    "name": "title: no closing tag",
+    "html": "<html><head><title>Never closed</head><body>x</body></html>"
+  },
+  {
+    "name": "title: Greek capitals",
+    "html": "<html><head><title>ΣΑΣ</title></head></html>"
+  },
+  {
+    "name": "title: generic in capitals",
+    "html": "<title>  WELCOME </title>"
+  },
+  {
+    "name": "title: exactly 70 characters",
+    "html": "<title>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</title>"
+  },
+  {
+    "name": "title: 71 grapheme clusters with emoji",
+    "html": "<title>👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽</title>"
+  },
+  {
+    "name": "ssr: bodyx prefix",
+    "html": "<html><bodyx><p>word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word </p></bodyx></html>"
+  },
+  {
+    "name": "ssr: two bodies",
+    "html": "<body>short</body><body>word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word </body>"
+  },
+  {
+    "name": "ssr: upper case root shell",
+    "html": "<html><body><DIV ID=\"ROOT\"></DIV><script src=a.js></script></body></html>"
+  },
+  {
+    "name": "ssr: next shell with text",
+    "html": "<body><div id=\"__next\"></div><p>tiny</p></body>"
+  },
+  {
+    "name": "ssr: empty noscript",
+    "html": "<body><noscript>   </noscript><p>Some text</p></body>"
+  },
+  {
+    "name": "ssr: noscript after body",
+    "html": "<body><p>Some text</p></body><noscript>Enable JavaScript</noscript>"
+  },
+  {
+    "name": "ssr: grapheme count",
+    "html": "<body><p>🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱🇳🇱éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé</p></body>"
+  },
+  {
+    "name": "ssr: entities count raw",
+    "html": "<body><p>&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;&amp;</p></body>"
+  },
+  {
+    "name": "ssr: unclosed script",
+    "html": "<body><p>Visible text</p><script>var a = \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</body>"
+  },
+  {
+    "name": "img: alt forms",
+    "html": "<body><img src=a><img\nalt=\"x\"><img alt='y' src=b><IMG ALT=\"\" SRC=c><imgx alt=\"z\"><img src=d alt=e></body>"
+  },
+  {
+    "name": "img: no closing >",
+    "html": "<body><img src=\"a\" alt=\"b\""
+  },
+  {
+    "name": "img: alt inside another attribute",
+    "html": "<body><img data-x=\" alt='q'\" src=a></body>"
+  },
+  {
+    "name": "keyboard: anchors and tags",
+    "html": "<body><a href=\"/x\">x</a><a  title=\"t\" href = \"/y\">y</a><a <a href=1>z</a><a name=x>n</a><button>b</button><button\n type=submit>c</button><buttonx>d</buttonx><input type=text><select><option>o</option></select><textarea></textarea></body>"
+  },
+  {
+    "name": "keyboard: tabindex values",
+    "html": "<body><button>b</button><div tabindex=\"0\">a</div><div tabindex=\"1\">b</div><div tabindex='007'>c</div><div tabindex=\"00\">d</div><div tabindex=\"-1\">e</div><div tabindex=\"2 \">f</div></body>"
+  },
+  {
+    "name": "keyboard: clickable divs",
+    "html": "<body><button>b</button><div onclick=\"a()\" tabindex=\"0\">a</div><div onclick=\"b()\" role=\"button\">b</div><div onclick=c role='link'>c</div><div\tonclick=\"d()\">d</div><span onkeydown=\"e()\">e</span><span onkeyup=\"f()\" role=\"tab\">f</span><div data-onclick=\"g\">g</div></body>"
+  },
+  {
+    "name": "keyboard: div without >",
+    "html": "<body><button>b</button><div onclick=\"x\""
+  },
+  {
+    "name": "buttons: names",
+    "html": "<body><button><span aria-label=\"Close\"></span></button><button><b> </b></button><input type=\"submit\"><input type='image' alt='x'><input type=\"reset\" aria-labelledby=\"l\"><div role=\"button\">Go</div><span role=\"button\"><i></i></span><a role=\"button\" title=\"Help\"></a><div role=\"button\">unclosed</span></body>"
+  },
+  {
+    "name": "buttons: role button without end tag",
+    "html": "<body><div role=\"button\">never closed</body>"
+  },
+  {
+    "name": "buttons: nested button elements",
+    "html": "<body><button>outer<button>inner</button></button></body>"
+  },
+  {
+    "name": "buttons: input type in another attribute",
+    "html": "<body><input data-type=\"submit\" value=\"x\"><input type = \"SUBMIT\" value=\"\"></body>"
+  },
+  {
+    "name": "aria-hidden: on body",
+    "html": "<html><body class=\"x\" aria-hidden=\"true\"><p>Text</p></body></html>"
+  },
+  {
+    "name": "aria-hidden: nested containers end at the first end tag",
+    "html": "<body><div aria-hidden=\"true\"><span aria-hidden=\"true\">x</span><a href=\"/a\">a</a><button>b</button></div></body>"
+  },
+  {
+    "name": "aria-hidden: focusable kinds",
+    "html": "<body><div aria-hidden='true'><a href=\"/x\">x</a><input type=\"text\"><select><option>a</option></select><textarea></textarea><span tabindex=\"0\">t</span></div></body>"
+  },
+  {
+    "name": "aria-hidden: unclosed container",
+    "html": "<body><div aria-hidden=\"true\"><a href=\"/x\">x</a>"
+  },
+  {
+    "name": "aria-hidden: upper case value",
+    "html": "<body><p aria-hidden=\"TRUE\"><a href=\"/x\">x</a></p></body>"
+  },
+  {
+    "name": "aria-hidden: attribute right after the bracket",
+    "html": "<body><aria-hidden=\"true\"><a href=\"/x\">x</a></aria-hidden></body>"
+  },
+  {
+    "name": "aria-hidden: empty end tag first",
+    "html": "<body><div aria-hidden=\"true\"><a href=\"/x\">x</></div></body>"
+  },
+  {
+    "name": "widgets: disclosure triggers",
+    "html": "<body><div aria-expanded=\"true\">a</div><button aria-expanded=\"false\" role=\"tab\">b</button><div aria-expanded=\"a>b\">c</div><x-y aria-expanded=\"1\">d</x-y><a_b aria-expanded=\"1\">e</a_b><details><summary>s</summary></details><dialog open>d</dialog></body>"
+  },
+  {
+    "name": "widgets: live regions and states",
+    "html": "<body><div aria-live=\"assertive\"></div><div aria-live=\"off\"></div><div role=\"log\"></div><div role=\"progressbar\"></div><button aria-pressed=\"true\" aria-controls=\"x\" aria-current=\"\">x</button><div role=\"tablist\"><div role=\"tab\" aria-selected=\"true\">t</div></div></body>"
+  },
+  {
+    "name": "widgets: empty expanded value",
+    "html": "<body><button aria-expanded=\"\">x</button><div role=\"status\">s</div></body>"
+  },
+  {
+    "name": "landmarks: found attributes",
+    "html": "<header>H</header><nav aria-label = 'Main'><a href=\"/\" aria-current=\"page\">Home</a></nav><main><h1>T</h1><div aria-describedby=\"d\">x</div></main><footer aria-hidden=\"false\">F</footer>"
+  },
+  {
+    "name": "landmarks: same label in another case is ambiguous",
+    "html": "<header>H</header><main>M</main><nav aria-label=\"Menu\">a</nav><nav aria-label=\"MENU\">b</nav>"
+  },
+  {
+    "name": "landmarks: labelledby cycle",
+    "html": "<header>H</header><main>M</main><nav id=\"a\" aria-labelledby=\"a b\">x</nav><span id=\"b\" aria-labelledby=\"a\">B</span><nav aria-labelledby=\"b\">y</nav>"
+  },
+  {
+    "name": "landmarks: labelledby chain",
+    "html": "<header>H</header><main>M</main><span id=\"c1\" aria-labelledby=\"c2\">one</span><span id=\"c2\" aria-labelledby=\"c3\">two</span><span id=\"c3\">three</span><nav aria-labelledby=\"c1\">x</nav><nav aria-labelledby=\"c2\">y</nav>"
+  },
+  {
+    "name": "landmarks: duplicate ids use the first element",
+    "html": "<span id=\"d\">First</span><span id=\"d\">Second</span><header>H</header><main>M</main><nav aria-labelledby=\"d\">x</nav><nav aria-label=\"first\">y</nav>"
+  },
+  {
+    "name": "landmarks: section and form roles",
+    "html": "<section aria-label=\"S\">s</section><form role=\"search\"><input aria-label=\"q\"></form><div role=\"region\">r</div><div role=\"complementary main\">c</div>"
+  },
+  {
+    "name": "landmarks: header inside main is not a banner",
+    "html": "<main><header>Inner</header><h1>T</h1></main><div><footer>Outer footer</footer></div>"
+  },
+  {
+    "name": "landmarks: text only in a comment",
+    "html": "<header><!-- x --></header><nav> &nbsp; </nav><main><img alt=\"Main image\"></main>"
+  },
+  {
+    "name": "landmarks: role tokens with tabs and Unicode spaces",
+    "html": "<div role=\"\tNAVIGATION x\">n</div><div role=\"x banner\">b</div><main>m</main>"
+  },
+  {
+    "name": "headings: nested and hidden kinds",
+    "html": "<h1>Top<h2>nested</h2></h1><div style=\"display:none\"><h2>Hidden</h2></div><h3 style=\"visibility: hidden !important ;\">x</h3><h2 aria-hidden=\" TRUE \">y</h2><h2>Shown</h2>"
+  },
+  {
+    "name": "headings: only image alt is empty",
+    "html": "<main><h1><img alt=\"Logo\"></h1><p>x</p></main>"
+  },
+  {
+    "name": "headings: separator characters",
+    "html": "<h1>᠎  </h1><h2>​</h2>"
+  },
+  {
+    "name": "headings: style that only mentions none",
+    "html": "<h1 style=\"display: block; color: none\">Title</h1><h2 style=\"display:none;x\">Gone</h2><h2 style=\"DISPLAY : NONE\">Gone too</h2>"
+  },
+  {
+    "name": "regions: main inside template and noscript",
+    "html": "<template><main><h1>T</h1></main></template><noscript><main><h1>N</h1></main></noscript><article><h2>A</h2></article>"
+  },
+  {
+    "name": "regions: nested mains",
+    "html": "<main><main><h1>Inner</h1></main></main>"
+  },
+  {
+    "name": "links: blank href and role overrides",
+    "html": "<html lang=\"en\"><a href=\" \">Click here</a><a href=\"/a\" role=\"link button\">Read more</a><a href=\"/b\" role=\"presentation\">Learn more</a><a href=\"/c\" role=\"tab\">More</a><a href=\"/d\" aria-label=\"Read more\">Descriptive text</a></html>"
+  },
+  {
+    "name": "links: image alt and hidden spans",
+    "html": "<html lang=\"en\"><a href=\"/a\"><img alt=\"Read more\"></a><a href=\"/b\"><span hidden>x</span>Here</a><a href=\"/c\"><span aria-hidden=\"true\">Click here</span>Pricing plans</a></html>"
+  },
+  {
+    "name": "links: labelledby text",
+    "html": "<html lang=\"en\"><span id=\"m\">Read   more</span><a href=\"/a\" aria-labelledby=\"m\">x</a><a href=\"/b\" aria-labelledby=\"missing\">Docs</a></html>"
+  },
+  {
+    "name": "links: Kelvin sign in Dutch",
+    "html": "<html lang=\"nl\"><a href=\"/a\">Klik hier</a><a href=\"/b\">Meer informatie</a></html>"
+  },
+  {
+    "name": "links: fifty five links",
+    "html": "<html lang=\"en\"><a href=\"/p0\">Read more</a><a href=\"/p1\">Page 1</a><a href=\"/p2\">Page 2</a><a href=\"/p3\">Page 3</a><a href=\"/p4\">Page 4</a><a href=\"/p5\">Read more</a><a href=\"/p6\">Page 6</a><a href=\"/p7\"></a><a href=\"/p8\">Page 8</a><a href=\"/p9\">Page 9</a><a href=\"/p10\">Read more</a><a href=\"/p11\">Page 11</a><a href=\"/p12\">Page 12</a><a href=\"/p13\">Page 13</a><a href=\"/p14\"></a><a href=\"/p15\">Read more</a><a href=\"/p16\">Page 16</a><a href=\"/p17\">Page 17</a><a href=\"/p18\">Page 18</a><a href=\"/p19\">Page 19</a><a href=\"/p20\">Read more</a><a href=\"/p21\"></a><a href=\"/p22\">Page 22</a><a href=\"/p23\">Page 23</a><a href=\"/p24\">Page 24</a><a href=\"/p25\">Read more</a><a href=\"/p26\">Page 26</a><a href=\"/p27\">Page 27</a><a href=\"/p28\"></a><a href=\"/p29\">Page 29</a><a href=\"/p30\">Read more</a><a href=\"/p31\">Page 31</a><a href=\"/p32\">Page 32</a><a href=\"/p33\">Page 33</a><a href=\"/p34\">Page 34</a><a href=\"/p35\">Read more</a><a href=\"/p36\">Page 36</a><a href=\"/p37\">Page 37</a><a href=\"/p38\">Page 38</a><a href=\"/p39\">Page 39</a><a href=\"/p40\">Read more</a><a href=\"/p41\">Page 41</a><a href=\"/p42\"></a><a href=\"/p43\">Page 43</a><a href=\"/p44\">Page 44</a><a href=\"/p45\">Read more</a><a href=\"/p46\">Page 46</a><a href=\"/p47\">Page 47</a><a href=\"/p48\">Page 48</a><a href=\"/p49\"></a><a href=\"/p50\">Read more</a><a href=\"/p51\">Page 51</a><a href=\"/p52\">Page 52</a><a href=\"/p53\">Page 53</a><a href=\"/p54\">Page 54</a></html>"
+  },
+  {
+    "name": "links: duplicate generic examples",
+    "html": "<html lang=\"en\"><a href=\"/a\">Read more</a><a href=\"/b\">Read more</a><a href=\"/c\">More</a><a href=\"/d\">here</a><a href=\"/e\">info</a></html>"
+  },
+  {
+    "name": "links: language with spaces",
+    "html": "<html lang=\"  EN-gb \"><a href=\"/a\">More</a></html>"
+  },
+  {
+    "name": "forms: controls in template and hidden parents",
+    "html": "<template><input type=\"text\"></template><div hidden><input type=\"text\"></div><input type=\"text\" style=\"display:none\"><input type=\"text\" aria-label=\" \">"
+  },
+  {
+    "name": "forms: label for empty and missing ids",
+    "html": "<label for=\"\">Name</label><input id=\"\" type=\"text\"><label for=\"x\">X</label><input id=\"x\" type=\"text\"><input id=\"x\" type=\"text\">"
+  },
+  {
+    "name": "forms: nested labels",
+    "html": "<label>Outer<label>Inner<input type=\"text\"></label></label><label>Two<input type=\"text\"><select><option>a</option></select></label>"
+  },
+  {
+    "name": "forms: type case and spaces",
+    "html": "<input type=\"HIDDEN\"><input type=\" hidden\"><input type=\"Submit\"><label>Name<input type=\"Hidden\"><input type=\"text\"></label>"
+  },
+  {
+    "name": "forms: labelledby own id",
+    "html": "<input id=\"self\" type=\"text\" aria-labelledby=\"self\"><span id=\"lab\">Lab</span><input id=\"me\" type=\"text\" aria-labelledby=\"me lab\">"
+  },
+  {
+    "name": "forms: labelledby hidden and template targets",
+    "html": "<template id=\"t\">Template text</template><script id=\"s\">var a</script><input type=\"text\" aria-labelledby=\"t\"><input type=\"text\" aria-labelledby=\"s\"><div id=\"h\" aria-hidden=\"true\">Hidden ok</div><input type=\"text\" aria-labelledby=\"h\">"
+  },
+  {
+    "name": "forms: wrapping label with hidden control",
+    "html": "<label>Email<input type=\"email\"><input type=\"hidden\" name=\"t\"></label><label>Phone<span hidden><input type=\"tel\"></span></label>"
+  },
+  {
+    "name": "autocomplete: token sequences",
+    "html": "<input type=\"text\" name=\"a1\" autocomplete=\"section-a shipping home email webauthn\"><input type=\"text\" name=\"a2\" autocomplete=\"section- email\"><input type=\"text\" name=\"a3\" autocomplete=\"home webauthn\"><input type=\"text\" name=\"a4\" autocomplete=\"billing cc-number\"><input type=\"text\" name=\"a5\" autocomplete=\"work tel webauthn\"><input type=\"text\" name=\"a6\" autocomplete=\"  Email  \"><input type=\"text\" name=\"a7\" autocomplete=\"email \"><input type=\"text\" name=\"a8\" autocomplete=\"section-x\"><input type=\"text\" name=\"a9\" autocomplete=\"shipping\">"
+  },
+  {
+    "name": "autocomplete: descriptors",
+    "html": "<input type=\"text\" name=\"user_name\"><input type=\"text\" name=\"e-mail\"><input type=\"text\" name=\"zipCode\"><input type=\"text\" name=\"CVV2\"><input type=\"text\" id=\"FULLName\"><input type=\"text\" name=\"fullName\"><input type=\"text\" name=\"promo_email\"><input type=\"text\" name=\"xMLHttpEmail\"><input name=\"birth-date\"><input type=\"TEXT\" name=\"city\">"
+  },
+  {
+    "name": "autocomplete: types",
+    "html": "<input type=\"email\"><input type=\"URL\"><input type=\" tel \"><input type=\"range\" name=\"email\"><input type=\"search\" name=\"email\"><input type=\"number\" name=\"postal\">"
+  },
+  {
+    "name": "malformed: nested forms and paragraphs",
+    "html": "<form><label>A<input type=\"text\"></label><form><input type=\"text\"></form></form><p>One<p>Two</p></p>"
+  },
+  {
+    "name": "malformed: table foster parenting",
+    "html": "<table><a href=\"/x\">Click here</a><tr><td><h1>In cell</h1></td></tr></table>"
+  },
+  {
+    "name": "malformed: unclosed heading and stray end tags",
+    "html": "<h1>Title</h3><h2>Next</h1></div></span><h4>Skip</h4>"
+  },
+  {
+    "name": "malformed: frameset",
+    "html": "<frameset><frame src=\"a\"></frameset>"
+  },
+  {
+    "name": "empty page",
+    "html": ""
+  },
+  {
+    "name": "whitespace page",
+    "html": " \n\t "
+  },
+  {
+    "name": "comment only",
+    "html": "<!-- only a comment -->"
+  },
+  {
+    "name": "labels: nested labelledby on a named element in a landmark label",
+    "html": "<header>H</header><main>M</main><span id=\"t\"><button aria-labelledby=\"u\">Inner text</button></span><span id=\"u\">Referenced</span><nav aria-labelledby=\"t\">x</nav><nav aria-label=\"Inner text\">y</nav>"
+  },
+  {
+    "name": "labels: nested labelledby on a named element in a form label",
+    "html": "<span id=\"t\"><a href=\"/x\" aria-labelledby=\"u\"></a></span><span id=\"u\">Email</span><input type=\"email\" aria-labelledby=\"t\">"
+  },
+  {
+    "name": "checks: a lang value without a closing quote",
+    "html": "<html lang=\"en><body><p>Text</p></body></html>"
+  },
+  {
+    "name": "checks: aria-hidden content with an anchor without href and href text later",
+    "html": "<html lang=\"en\"><body><div aria-hidden=\"true\"><a id=\"x\">Info about href</a></div><a href=\"/y\">Other page</a></body></html>"
+  },
+  {
+    "name": "checks: a body open tag with aria-hidden and no end",
+    "html": "<html lang=\"en\"><body aria-hidden=\"true\""
+  },
+  {
+    "name": "checks: a second body tag with aria-hidden",
+    "html": "<html lang=\"en\"><body class=\"a\"><p>x</p><body aria-hidden=\"true\"><p>y</p></body></html>"
+  },
+  {
+    "name": "checks: autocomplete username webauthn",
+    "html": "<form><input type=\"text\" name=\"username\" autocomplete=\"username webauthn\"></form>"
+  },
+  {
+    "name": "checks: autocomplete home email",
+    "html": "<form><input type=\"email\" name=\"email\" autocomplete=\"home email\"></form>"
+  },
+  {
+    "name": "checks: autocomplete with three tokens that do not end in webauthn",
+    "html": "<form><input type=\"email\" name=\"email\" autocomplete=\"home email extra\"></form>"
+  },
+  {
+    "name": "checks: four of five links are descriptive",
+    "html": "<html lang=\"en\"><body><a href=\"/a\">Pricing plans</a><a href=\"/b\">Contact sales</a><a href=\"/c\">Company history</a><a href=\"/d\">Security overview</a><a href=\"/e\">Click here</a></body></html>"
+  },
+  {
+    "name": "checks: labelledby words join with a space",
+    "html": "<span id=\"a\">Account</span><span id=\"b\">Settings</span><header>H</header><main>M</main><nav aria-labelledby=\"a b\">First</nav><nav aria-label=\"AccountSettings\">Second</nav>"
+  },
+  {
+    "name": "checks: labels that differ only in whitespace runs",
+    "html": "<header>H</header><main>M</main><nav aria-label=\"Main  site  nav\">First</nav><nav aria-label=\"Main site nav\">Second</nav>"
+  },
+  {
+    "name": "checks: several ambiguous landmark roles in source order",
+    "html": "<header>H</header><main>M</main><section aria-label=\"x\">R1</section><nav>N1</nav><section aria-label=\"x\">R2</section><nav>N2</nav><aside>C1</aside><aside>C2</aside>"
+  },
+  {
+    "name": "checks: aria-hidden content with a textarea",
+    "html": "<html lang=\"en\"><body><div aria-hidden=\"true\"><textarea name=\"q\">x</textarea></div></body></html>"
+  },
+  {
+    "name": "checks: aria-hidden content with a positive tabindex",
+    "html": "<html lang=\"en\"><body><div aria-hidden=\"true\"><span tabindex=\"0\">x</span></div></body></html>"
+  },
+  {
+    "name": "checks: a hidden element as a referenced child and as a direct reference",
+    "html": "<div id=\"t\"><span id=\"h\" hidden>Secret</span>Visible</div><header>H</header><main>M</main><nav aria-labelledby=\"t h\">First</nav><nav aria-label=\"Visible\">Second</nav>"
+  }
+]

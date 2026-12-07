@@ -1,0 +1,25 @@
+{
+  "name": "@isagentready/site-audits",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./errors": "./src/Errors.ts",
+    "./orders": "./src/Orders.ts",
+    "./stripe": "./src/Stripe.ts",
+    "./settings": "./src/Settings.ts",
+    "./runs": "./src/Runs.ts",
+    "./report": "./src/Report.ts",
+    "./engine": "./src/AuditEngine.ts",
+    "./access": "./src/Access.ts",
+    "./crypto": "./src/Crypto.ts",
+    "./report-storage": "./src/ReportStorage.ts",
+    "./report-objects": "./src/ReportObjects.ts",
+    "./stored-report": "./src/StoredReport.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "@isagentready/tools": "workspace:*",
+    "effect": "catalog:"
+  }
+}

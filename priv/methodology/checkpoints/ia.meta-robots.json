@@ -1,0 +1,73 @@
+{
+  "id": "ia.meta-robots",
+  "legacy_id": "1.5",
+  "ar_practice_ids": [
+    "AR-FIND-01"
+  ],
+  "ar_mapping": "partial",
+  "name": "Meta robots / X-Robots-Tag",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MUST",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-01",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or noai prevent AI systems from using your content.",
+  "references": [
+    {
+      "title": "Google - Robots meta tag and X-Robots-Tag",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag",
+      "kind": "guide"
+    },
+    {
+      "title": "MDN - Robots meta tag",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name#robots",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Remove restrictive robots directives from pages that agents must use.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Find noindex, nofollow, nosnippet, noai or noimageai in meta robots tags and in X-Robots-Tag headers.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Remove the directives from public pages, or set index and follow.",
+        "code_example": "<meta name=\"robots\" content=\"index, follow\">",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.meta-robots"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "No X-Robots-Tag header with noindex, noai or nosnippet"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Meta robots / X-Robots-Tag",
+      "why": "Meta robots-tags en X-Robots-Tag-headers sturen de indexering per pagina. Richtlijnen zoals noindex of noai houden AI-systemen weg van je content.",
+      "fix_summary": "Verwijder beperkende robots-richtlijnen van pagina's die agents moeten gebruiken.",
+      "steps": [
+        "Zoek noindex, nofollow, nosnippet, noai of noimageai in meta robots-tags en in X-Robots-Tag-headers.",
+        "Verwijder de richtlijnen van publieke pagina's, of zet index en follow."
+      ],
+      "verify_expect": "Geen X-Robots-Tag-header met noindex, noai of nosnippet"
+    }
+  }
+}

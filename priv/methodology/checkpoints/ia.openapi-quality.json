@@ -1,0 +1,70 @@
+{
+  "id": "ia.openapi-quality",
+  "legacy_id": "4.17",
+  "ar_practice_ids": [
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "full",
+  "name": "OpenAPI actionability quality",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-02",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "An OpenAPI document helps agents only when each operation is concrete. Agents need operationId, descriptions, typed parameters and response schemas to make a correct call.",
+  "references": [
+    {
+      "title": "OpenAPI Specification",
+      "url": "https://spec.openapis.org/oas/latest.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Give each operation an operationId, a description, typed parameters and response schemas.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a unique operationId and a description to each operation.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add a schema with a type to each parameter and each response.",
+        "code_example": "\"parameters\": [{\"name\": \"q\", \"in\": \"query\", \"required\": true, \"schema\": {\"type\": \"string\"}}]",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.openapi-quality"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/openapi.json | jq -e '[.paths[][] | objects | has(\"operationId\")] | all'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-08-29"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Bruikbaarheid van OpenAPI",
+      "why": "Een OpenAPI-document helpt agents alleen als elke operatie concreet is. Agents hebben operationId, beschrijvingen, getypeerde parameters en responseschema's nodig voor een correcte call.",
+      "fix_summary": "Geef elke operatie een operationId, een beschrijving, getypeerde parameters en responseschema's.",
+      "steps": [
+        "Voeg een unieke operationId en een beschrijving toe aan elke operatie.",
+        "Voeg aan elke parameter en elke response een schema met type toe."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

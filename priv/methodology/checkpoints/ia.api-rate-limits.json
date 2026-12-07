@@ -1,0 +1,81 @@
+{
+  "id": "ia.api-rate-limits",
+  "legacy_id": "4.23",
+  "ar_practice_ids": [
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "partial",
+  "name": "API rate-limit headers",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-02",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Rate-limit headers let agents pace themselves before they hit a 429, and document the quota alongside the API instead of in prose only.",
+  "references": [
+    {
+      "title": "Active Internet-Draft: RateLimit header fields for HTTP",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 9651: Structured Field Values for HTTP",
+      "url": "https://www.rfc-editor.org/rfc/rfc9651",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 6585 section 4: 429 Too Many Requests",
+      "url": "https://www.rfc-editor.org/rfc/rfc6585#section-4",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Send RateLimit and RateLimit-Policy headers on API responses.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add the IETF RateLimit and RateLimit-Policy headers to API responses.",
+        "code_example": "RateLimit-Policy: \"hourly\";q=100;w=3600\nRateLimit: \"hourly\";r=42;t=1800",
+        "language": "text"
+      },
+      {
+        "order": 2,
+        "action": "Add Retry-After to each 429 response.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.api-rate-limits"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/api/",
+    "expect": "RateLimit or RateLimit-Policy headers"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-25",
+    "revised": [
+      "2026-09-02",
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Rate-limit-headers van de API",
+      "why": "Rate-limit-headers laten agents hun tempo aanpassen voordat ze een 429 krijgen. Ze documenteren het quotum naast de API en niet alleen in tekst.",
+      "fix_summary": "Stuur RateLimit- en RateLimit-Policy-headers op API-responses.",
+      "steps": [
+        "Voeg de IETF-headers RateLimit en RateLimit-Policy toe aan API-responses.",
+        "Voeg Retry-After toe aan elke 429-response."
+      ],
+      "verify_expect": "Headers RateLimit of RateLimit-Policy"
+    }
+  }
+}

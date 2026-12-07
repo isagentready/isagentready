@@ -1,0 +1,3114 @@
+{
+  "functions": {
+    "acquisition_copy": {
+      "body": {
+        "en": "We track new AI techniques and best practices, check which ones matter for your site, and tell you whether you are already covered or need to adapt.",
+        "nl": "We volgen nieuwe AI-technieken en best practices, controleren welke voor jouw site relevant zijn en vertellen je of je al voldoet of iets moet aanpassen."
+      },
+      "bounded_promise": {
+        "en": "When guidance changes, we email what is new, why it matters, and what it means for your site. Scheduled checks also flag when an existing important result gets worse or recovers. This does not measure search rankings or traffic.",
+        "nl": "Bij nieuwe richtlijnen mailen we wat er is veranderd, waarom dat telt en wat het voor je site betekent. Geplande controles signaleren daarnaast wanneer een bestaand belangrijk resultaat verslechtert of herstelt. Dit meet geen zoekposities of verkeer."
+      },
+      "button": { "en": "Set up monitoring", "nl": "Monitoring instellen" },
+      "close_recovery": { "en": "Close recovery", "nl": "Herstel sluiten" },
+      "effort": {
+        "en": "About 5 minutes of hands-on time. Email delivery, site verification, and the first scan can take longer.",
+        "nl": "Ongeveer 5 minuten actief werk. E-mailbezorging, siteverificatie en de eerste scan kunnen langer duren."
+      },
+      "email_body": {
+        "en": "See what is new, why it matters, what is already covered, and what still needs to change.",
+        "nl": "Je ziet wat nieuw is, waarom het telt, wat al goed staat en welke aanpassing nog nodig is."
+      },
+      "email_label": {
+        "en": "Email for alerts and private access",
+        "nl": "E-mail voor meldingen en privétoegang"
+      },
+      "email_title": { "en": "A clear email update", "nl": "Duidelijke update per e-mail" },
+      "example_action": { "en": "Action needed", "nl": "Actie nodig" },
+      "example_attention": { "en": "Review", "nl": "Bekijken" },
+      "example_check_one": { "en": "Markdown for AI agents", "nl": "Markdown voor AI-agents" },
+      "example_check_two": {
+        "en": "Standardized tool description",
+        "nl": "Gestandaardiseerde toolbeschrijving"
+      },
+      "example_checks_label": { "en": "New practices", "nl": "Nieuwe praktijken" },
+      "example_delivery": {
+        "en": "Alert email accepted for sending",
+        "nl": "Melding per e-mail geaccepteerd voor verzending"
+      },
+      "example_delivery_label": { "en": "Notification", "nl": "Melding" },
+      "example_detail": {
+        "en": "Our readiness checks now cover new techniques. This site does not fully follow two of them yet.",
+        "nl": "Onze readiness-controles zijn bijgewerkt voor nieuwe technieken. Deze site volgt er twee nog niet volledig."
+      },
+      "example_label": {
+        "en": "Example guidance update",
+        "nl": "Voorbeeld van een richtlijnenupdate"
+      },
+      "example_next": { "en": "Tomorrow", "nl": "Morgen" },
+      "example_next_label": { "en": "Next check", "nl": "Volgende controle" },
+      "example_note": {
+        "en": "Illustrative example. A real update separates what is already covered from what needs action.",
+        "nl": "Voorbeeldweergave. Een echte update maakt onderscheid tussen wat al gedekt is en wat actie vraagt."
+      },
+      "example_site": { "en": "Monitored site", "nl": "Gemonitorde site" },
+      "example_status": {
+        "en": "2 new practices need attention",
+        "nl": "2 nieuwe praktijken vragen aandacht"
+      },
+      "explainer_eyebrow": { "en": "What you get", "nl": "Wat je krijgt" },
+      "explainer_heading": {
+        "en": "Stay current without tracking every AI development yourself",
+        "nl": "Blijf bij zonder elke AI-ontwikkeling zelf te volgen"
+      },
+      "eyebrow": { "en": "AI readiness monitoring", "nl": "Monitoring voor AI-readiness" },
+      "heading": {
+        "en": "Keep your website ready as AI agents evolve.",
+        "nl": "Blijf klaar voor AI-agents terwijl standaarden veranderen."
+      },
+      "help_expectation": {
+        "en": "You may need your domain provider or website developer. We will give them exact instructions.",
+        "nl": "Je hebt mogelijk hulp nodig van je domeinprovider of webontwikkelaar. We geven precies aan wat zij moeten doen."
+      },
+      "inbox_heading": { "en": "Check your inbox", "nl": "Controleer je inbox" },
+      "inbox_prefix": {
+        "en": "If this address can continue the setup, a private link is on its way to",
+        "nl": "Als dit adres de installatie kan voortzetten, is er een privélink onderweg naar"
+      },
+      "inbox_support": {
+        "en": "The link expires in 30 minutes. Check your spam folder if it does not arrive.",
+        "nl": "De link verloopt na 30 minuten. Controleer je spammap als de mail niet aankomt."
+      },
+      "privacy_line": {
+        "en": "We use your email only for private access and monitoring alerts.",
+        "nl": "We gebruiken je e-mailadres alleen voor privétoegang en monitoringmeldingen."
+      },
+      "recovery_body": {
+        "en": "Use a new email address. After confirmation, we will ask you to show that you manage the site again.",
+        "nl": "Gebruik een nieuw e-mailadres. Na bevestiging vragen we je opnieuw te laten zien dat je de site beheert."
+      },
+      "recovery_button": { "en": "Request recovery link", "nl": "Herstellink aanvragen" },
+      "recovery_email_label": {
+        "en": "New email for private access",
+        "nl": "Nieuw e-mailadres voor privétoegang"
+      },
+      "recovery_heading": {
+        "en": "Recover access with website verification",
+        "nl": "Toegang herstellen met siteverificatie"
+      },
+      "recovery_link": {
+        "en": "Lost access to existing monitoring?",
+        "nl": "Geen toegang meer tot bestaande monitoring?"
+      },
+      "recovery_sending": { "en": "Requesting recovery link...", "nl": "Herstellink aanvragen..." },
+      "resend": { "en": "Send a new link", "nl": "Nieuwe link sturen" },
+      "schedule_body": {
+        "en": "We check which new guidance is relevant and whether your site already follows it.",
+        "nl": "We controleren welke nieuwe richtlijnen relevant zijn en of je site ze al volgt."
+      },
+      "schedule_title": { "en": "Applied to your site", "nl": "Toegepast op jouw site" },
+      "sending": { "en": "Requesting private link...", "nl": "Privélink aanvragen..." },
+      "steps": [
+        { "en": "Confirm your email", "nl": "Bevestig je e-mailadres" },
+        { "en": "Confirm you manage the site", "nl": "Bevestig dat je de site beheert" },
+        { "en": "Choose your schedule and alerts", "nl": "Kies je ritme en meldingen" }
+      ],
+      "steps_heading": { "en": "How it works", "nl": "Zo werkt het" },
+      "trust_line": {
+        "en": "No password required. You will confirm your email before monitoring starts.",
+        "nl": "Geen wachtwoord nodig. Je bevestigt eerst je e-mailadres."
+      },
+      "url_label": { "en": "Website address", "nl": "Websiteadres" },
+      "watch_body": {
+        "en": "We update readiness checks as proven techniques and best practices evolve.",
+        "nl": "We werken de readiness-controles bij wanneer bewezen technieken en best practices veranderen."
+      },
+      "watch_title": { "en": "Current AI guidance", "nl": "Actuele AI-richtlijnen" }
+    },
+    "alert_schedule_copy": {
+      "activate": { "en": "Start monitoring", "nl": "Monitoring starten" },
+      "activating": { "en": "Starting monitoring...", "nl": "Monitoring starten..." },
+      "body": {
+        "en": "Choose how often we check your site against the latest readiness guidance and your saved starting point.",
+        "nl": "Kies hoe vaak we je site controleren tegen de nieuwste readiness-richtlijnen en je opgeslagen startpunt."
+      },
+      "confirmed_email": {
+        "en": "Confirmed email, read-only",
+        "nl": "Bevestigd e-mailadres, alleen-lezen"
+      },
+      "description": {
+        "en": "One scheduled check every day.",
+        "nl": "Elke dag één geplande controle."
+      },
+      "destination_label": { "en": "Alerts go to", "nl": "Meldingen gaan naar" },
+      "email_boundary": {
+        "en": "We do not email after every check. You hear from us when relevant guidance changes and when an important existing result needs attention or recovers.",
+        "nl": "We sturen niet na elke controle een e-mail. Je krijgt bericht bij nieuwe relevante richtlijnen en wanneer een belangrijk bestaand resultaat aandacht vraagt of herstelt."
+      },
+      "email_reasons": [
+        {
+          "en": "New or updated AI guidance is relevant to your site, whether you already comply or need action.",
+          "nl": "Nieuwe of bijgewerkte AI-richtlijnen zijn relevant voor je site, met of zonder benodigde actie."
+        },
+        {
+          "en": "A selected result drops below today's level.",
+          "nl": "Een gekozen resultaat wordt slechter dan het niveau van vandaag."
+        },
+        {
+          "en": "A result that got worse returns to its earlier level.",
+          "nl": "Een eerder verslechterd resultaat herstelt."
+        },
+        {
+          "en": "Site verification needs your attention.",
+          "nl": "De siteverificatie vraagt om je aandacht."
+        }
+      ],
+      "eyebrow": { "en": "Step 4, check frequency", "nl": "Stap 4, controlefrequentie" },
+      "frequency_label": { "en": "Choose a rhythm", "nl": "Kies een ritme" },
+      "frequency_note": {
+        "en": "These are scheduled checks, not continuous monitoring.",
+        "nl": "Dit zijn geplande controles, geen continue bewaking."
+      },
+      "heading": { "en": "How often should we check?", "nl": "Hoe vaak moeten we controleren?" },
+      "label": { "en": "Daily", "nl": "Dagelijks" },
+      "mobile_step": { "en": "Step 4 of 5", "nl": "Stap 4 van 5" },
+      "next_check_label": { "en": "Estimated next check", "nl": "Geschatte volgende controle" },
+      "next_check_prefix": { "en": "Around", "nl": "Rond" },
+      "progress_label": {
+        "en": "Monitoring setup progress",
+        "nl": "Voortgang monitoring instellen"
+      },
+      "steps": [
+        { "en": "Email confirmed", "nl": "E-mail bevestigd" },
+        { "en": "Site management confirmed", "nl": "Sitebeheer bevestigd" },
+        { "en": "Starting point chosen", "nl": "Startpunt gekozen" },
+        { "en": "Choose check frequency", "nl": "Controlefrequentie kiezen" },
+        { "en": "Monitoring active", "nl": "Monitoring actief" }
+      ],
+      "utc_note": {
+        "en": "We show your local time and keep UTC visible as a reference.",
+        "nl": "We tonen je lokale tijd en houden UTC zichtbaar als referentie."
+      },
+      "when_email": { "en": "When we email you", "nl": "Wanneer we je e-mailen" }
+    },
+    "descriptor_copy": {},
+    "existing_run_copy": {},
+    "first_check_copy": {
+      "body": {
+        "en": "Changes will appear here after the first scheduled check.",
+        "nl": "Wijzigingen verschijnen hier na de eerste geplande controle."
+      },
+      "do": { "en": "Weekly scheduled checks", "nl": "Wekelijkse geplande controles" },
+      "else": { "en": "Daily scheduled checks", "nl": "Dagelijkse geplande controles" },
+      "email_boundary": {
+        "en": "We will only email when an important selected result changes or needs action.",
+        "nl": "We e-mailen alleen wanneer een belangrijk geselecteerd resultaat verandert of aandacht nodig heeft."
+      },
+      "eyebrow": { "en": "Setup complete", "nl": "Installatie voltooid" },
+      "frequency_label": { "en": "Rhythm", "nl": "Ritme" },
+      "frequency_note": {
+        "en": "Not continuous monitoring and no email after every check.",
+        "nl": "Geen continue bewaking en geen e-mail na elke controle."
+      },
+      "heading": { "en": "Monitoring is active", "nl": "Monitoring is actief" },
+      "mobile_step": { "en": "Step 5 of 5", "nl": "Stap 5 van 5" },
+      "next_check_label": { "en": "First scheduled check", "nl": "Eerste geplande controle" },
+      "next_check_prefix": { "en": "Around", "nl": "Rond" },
+      "progress_label": {
+        "en": "Monitoring setup progress",
+        "nl": "Voortgang monitoring instellen"
+      },
+      "steps": [
+        { "en": "Email confirmed", "nl": "E-mail bevestigd" },
+        { "en": "Site management confirmed", "nl": "Sitebeheer bevestigd" },
+        { "en": "Starting point chosen", "nl": "Startpunt gekozen" },
+        { "en": "Alerts chosen", "nl": "Meldingen gekozen" },
+        { "en": "Monitoring active", "nl": "Monitoring actief" }
+      ],
+      "view_starting_result": { "en": "View starting result", "nl": "Startresultaat bekijken" }
+    },
+    "standards_update_copy": {
+      "boundary": {
+        "en": "No action is needed now. We will keep checking as AI techniques and best practices evolve.",
+        "nl": "Er is nu geen actie nodig. We blijven controleren wanneer AI-technieken en best practices veranderen."
+      },
+      "eyebrow": { "en": "New AI guidance", "nl": "Nieuwe AI-richtlijnen" },
+      "heading": { "en": "Your site is already up to date", "nl": "Je site is al bij" },
+      "intro": {
+        "en": "Your site already follows the %{practices_count} relevant new or updated practices.",
+        "nl": "Je site volgt de %{practices_count} relevante nieuwe of bijgewerkte praktijken al."
+      },
+      "outcome": { "en": "Already covered", "nl": "Al gedekt" }
+    },
+    "starting_point_copy": {
+      "alert_explanation": {
+        "en": "If a selected result drops below today's level, we will alert you. When it returns, we will send a recovery alert.",
+        "nl": "Daalt een gekozen resultaat onder het niveau van vandaag, dan mailen we je. Zodra het weer terug is, sturen we een herstelmelding."
+      },
+      "body": {
+        "en": "Choose the measurable results that should keep performing at today's level. The overall score only helps you recognize the scan.",
+        "nl": "Je kiest welke meetbare resultaten belangrijk blijven. De totaalscore helpt alleen om de scan te herkennen."
+      },
+      "eyebrow": { "en": "Step 3, starting point", "nl": "Stap 3, startpunt" },
+      "failed_ineligible": {
+        "en": "Improve this result before using it as a level to maintain.",
+        "nl": "Verbeter dit resultaat voordat je het gebruikt als niveau om vast te houden."
+      },
+      "fresh_scan_action": { "en": "Run a fresh scan", "nl": "Nieuwe scan uitvoeren" },
+      "heading": {
+        "en": "Choose the results you want future checks to match.",
+        "nl": "Kies de resultaten die toekomstige controles moeten evenaren."
+      },
+      "individual_checks": {
+        "en": "Choose individual results",
+        "nl": "Individuele resultaten kiezen"
+      },
+      "match_partial": {
+        "en": "We will alert you if this becomes worse than partial.",
+        "nl": "We melden het als dit resultaat slechter wordt dan gedeeltelijk."
+      },
+      "match_pass": {
+        "en": "We will alert you if this no longer passes fully.",
+        "nl": "We melden het als dit niet meer volledig slaagt."
+      },
+      "mobile_step": { "en": "Step 3 of 5", "nl": "Stap 3 van 5" },
+      "no_scan_body": {
+        "en": "We need one completed scan before we can compare future checks.",
+        "nl": "We hebben één afgeronde scan nodig voordat we toekomstige controles kunnen vergelijken."
+      },
+      "no_scan_heading": { "en": "Run one scan first", "nl": "Eerst één scan uitvoeren" },
+      "old_scan_body": {
+        "en": "Run a fresh scan so your starting point reflects the site as it is today.",
+        "nl": "Voer bij voorkeur een nieuwe scan uit, zodat je startpunt aansluit op de site van vandaag."
+      },
+      "old_scan_heading": {
+        "en": "This scan is older than 30 days.",
+        "nl": "Deze scan is ouder dan 30 dagen."
+      },
+      "open_scan_result": { "en": "Open full scan result", "nl": "Volledig scanresultaat openen" },
+      "other_scans": { "en": "Choose another scan", "nl": "Een andere scan kiezen" },
+      "private_return": {
+        "en": "You may close this page and return through your private link.",
+        "nl": "Je mag deze pagina sluiten en later terugkeren via je privélink."
+      },
+      "progress_label": {
+        "en": "Monitoring setup progress",
+        "nl": "Voortgang monitoring instellen"
+      },
+      "scan_failed_heading": {
+        "en": "This check produced no new result",
+        "nl": "Deze controle leverde geen nieuw resultaat op"
+      },
+      "scan_in_progress_label": { "en": "Scheduled check", "nl": "Geplande controle" },
+      "scan_queued": { "en": "Your starting scan is queued.", "nl": "Je startscan staat klaar." },
+      "scan_result_label": { "en": "Scan result", "nl": "Scanresultaat" },
+      "scan_running": { "en": "We are checking the site now.", "nl": "We controleren de site nu." },
+      "score_context": { "en": "context only", "nl": "alleen context" },
+      "selected_summary": {
+        "en": "%{count} useful results selected by default",
+        "nl": "%{count} bruikbare resultaten standaard gekozen"
+      },
+      "selection_label": { "en": "Choose results", "nl": "Resultaten kiezen" },
+      "steps": [
+        { "en": "Email confirmed", "nl": "E-mail bevestigd" },
+        { "en": "Site management confirmed", "nl": "Sitebeheer bevestigd" },
+        { "en": "Choose starting point", "nl": "Startpunt kiezen" },
+        { "en": "Choose check frequency", "nl": "Controlefrequentie kiezen" },
+        { "en": "Monitoring active", "nl": "Monitoring actief" }
+      ],
+      "try_scan_again": { "en": "Try again", "nl": "Opnieuw proberen" },
+      "unusable_body": {
+        "en": "At least one result needs to improve before this scan can become your starting point.",
+        "nl": "Minstens één resultaat moet eerst verbeteren voordat deze scan je startpunt kan worden."
+      },
+      "unusable_heading": {
+        "en": "No usable starting point yet",
+        "nl": "Nog geen bruikbaar startpunt"
+      },
+      "use_old_scan": { "en": "Use this older scan", "nl": "Deze oudere scan gebruiken" },
+      "use_other_scan": { "en": "Use", "nl": "Gebruiken" },
+      "use_previous_result": { "en": "Use previous result", "nl": "Vorig resultaat gebruiken" },
+      "use_starting_point": { "en": "Use this starting point", "nl": "Dit startpunt gebruiken" }
+    },
+    "verification_copy": {
+      "body": {
+        "en": "This keeps monitoring details private and prevents someone else from changing your alerts.",
+        "nl": "Zo blijven je monitoringgegevens privé en kan iemand anders je meldingen niet aanpassen."
+      },
+      "cancel_confirm": {
+        "en": "Cancel this setup and revoke its private access? You can start again later.",
+        "nl": "Deze installatie annuleren en de privétoegang intrekken? Je kunt later opnieuw beginnen."
+      },
+      "cancel_setup": { "en": "Cancel this setup", "nl": "Deze installatie annuleren" },
+      "check_domain": { "en": "Check domain setting", "nl": "Domeininstelling controleren" },
+      "check_file": { "en": "Check verification file", "nl": "Verificatiebestand controleren" },
+      "choice_eyebrow": { "en": "Choose what fits", "nl": "Kies wat bij je past" },
+      "choice_heading": { "en": "What can you change?", "nl": "Wat kun je aanpassen?" },
+      "completed_state": { "en": "Completed", "nl": "Voltooid" },
+      "confirmation_body": {
+        "en": "You will place one temporary verification value. It shows that you can arrange changes for this site.",
+        "nl": "Je plaatst één tijdelijke verificatiewaarde. Daarmee zien we dat je wijzigingen voor deze site kunt regelen."
+      },
+      "confirmation_title": {
+        "en": "This confirms control, not legal ownership",
+        "nl": "We bevestigen beheer, geen juridisch eigendom"
+      },
+      "copy_developer_handoff": {
+        "en": "Copy instructions for my developer",
+        "nl": "Kopieer instructies voor mijn ontwikkelaar"
+      },
+      "copy_failed": { "en": "Could not copy instructions", "nl": "Kopiëren is niet gelukt" },
+      "copy_file_path": { "en": "Copy file path", "nl": "Kopieer bestandspad" },
+      "copy_provider_handoff": {
+        "en": "Copy instructions for my domain provider",
+        "nl": "Kopieer instructies voor mijn domeinprovider"
+      },
+      "copy_public_url": { "en": "Copy public URL", "nl": "Kopieer openbaar adres" },
+      "copy_record_host": { "en": "Copy record name", "nl": "Kopieer recordnaam" },
+      "copy_record_type": { "en": "Copy record type", "nl": "Kopieer recordtype" },
+      "copy_verification_value": {
+        "en": "Copy verification value",
+        "nl": "Kopieer verificatiewaarde"
+      },
+      "current_state": { "en": "Current step", "nl": "Huidige stap" },
+      "developer_handoff": {
+        "en": "Copy instructions for my developer",
+        "nl": "Kopieer instructies voor mijn ontwikkelaar"
+      },
+      "do": {
+        "en": "Tell me when the file is public so I can return and check it.",
+        "nl": "Laat me weten wanneer het bestand openbaar is, zodat ik kan terugkeren en het controleren."
+      },
+      "domain_body": {
+        "en": "Add one verification record where your domain is managed. This does not change your website or email.",
+        "nl": "Voeg één verificatierecord toe waar je domein wordt beheerd. Dit verandert niets aan je website of e-mail."
+      },
+      "domain_choice": {
+        "en": "I can change domain settings",
+        "nl": "Ik kan domeininstellingen wijzigen"
+      },
+      "domain_examples": {
+        "en": "For example through Cloudflare, GoDaddy, Namecheap, or your registrar.",
+        "nl": "Bijvoorbeeld via Cloudflare, TransIP, GoDaddy of je registrar."
+      },
+      "domain_heading": { "en": "Add one domain setting", "nl": "Voeg één domeininstelling toe" },
+      "domain_method": { "en": "Through your domain provider", "nl": "Via je domeinprovider" },
+      "domain_timing": {
+        "en": "New domain settings can take time to appear. You can close this page and use your private link later.",
+        "nl": "Nieuwe domeininstellingen kunnen tijd nodig hebben om zichtbaar te worden. Je kunt deze pagina sluiten en later je privélink gebruiken."
+      },
+      "else": {
+        "en": "Tell me when the record is live so I can return and check it.",
+        "nl": "Laat me weten wanneer de instelling actief is, zodat ik kan terugkeren en haar controleren."
+      },
+      "expires_label": { "en": "Use before", "nl": "Te gebruiken tot" },
+      "eyebrow": { "en": "Site verification", "nl": "Siteverificatie" },
+      "file_content": { "en": "File content", "nl": "Bestandsinhoud" },
+      "file_path": { "en": "File path", "nl": "Bestandspad" },
+      "handoff_body": {
+        "en": "The copied note includes the purpose, exact values, expiry, and what to report back.",
+        "nl": "De gekopieerde tekst bevat het doel, alle exacte waarden, de vervaldatum en wat je terug moet horen."
+      },
+      "handoff_dns_method": { "en": "domain setting (TXT)", "nl": "domeininstelling (TXT)" },
+      "handoff_domain": { "en": "Domain: %{domain}", "nl": "Domein: %{domain}" },
+      "handoff_expiry_label": { "en": "Expiry", "nl": "Vervalt" },
+      "handoff_file_method": { "en": "website file", "nl": "websitebestand" },
+      "handoff_location": {
+        "en": "Location: %{handoff_location}",
+        "nl": "Locatie: %{handoff_location}"
+      },
+      "handoff_method_label": { "en": "Method", "nl": "Methode" },
+      "handoff_non_impact": {
+        "en": "This does not change the website or email.",
+        "nl": "Dit verandert niets aan de website of e-mail."
+      },
+      "handoff_purpose": {
+        "en": "Why: confirm that you manage this site",
+        "nl": "Waarom: bevestigen dat je deze site beheert"
+      },
+      "handoff_value_label": { "en": "Value", "nl": "Waarde" },
+      "heading": { "en": "Verify that you manage", "nl": "Bevestig dat je deze site beheert:" },
+      "host_copied": { "en": "Record name copied", "nl": "Recordnaam gekopieerd" },
+      "instructions_copied": { "en": "Instructions copied", "nl": "Instructies gekopieerd" },
+      "locale": { "en": "en", "nl": "nl" },
+      "mobile_step": { "en": "Step 2 of 5", "nl": "Stap 2 van 5" },
+      "not_sure": { "en": "Not sure?", "nl": "Niet zeker?" },
+      "not_sure_body": {
+        "en": "Choose domain settings if you can sign in to your domain provider. Choose the website if you or a developer can place files on the site.",
+        "nl": "Kies domeininstellingen als je bij je domeinprovider kunt inloggen. Kies de website als jij of een ontwikkelaar bestanden op de site kan plaatsen."
+      },
+      "path_copied": { "en": "File path copied", "nl": "Bestandspad gekopieerd" },
+      "progress_label": { "en": "Setup progress", "nl": "Voortgang installatie" },
+      "provider_handoff": {
+        "en": "Copy instructions for my domain provider",
+        "nl": "Kopieer instructies voor mijn domeinprovider"
+      },
+      "public_url": { "en": "Expected public URL", "nl": "Verwacht openbaar adres" },
+      "record_host": { "en": "Name or host", "nl": "Naam of host" },
+      "record_type": { "en": "Record type", "nl": "Type" },
+      "record_value": { "en": "Verification value", "nl": "Verificatiewaarde" },
+      "steps": [
+        { "en": "Email confirmed", "nl": "E-mail bevestigd" },
+        { "en": "Verify website", "nl": "Site verifiëren" },
+        { "en": "Choose starting point", "nl": "Startpunt kiezen" },
+        { "en": "Choose check frequency", "nl": "Controlefrequentie kiezen" },
+        { "en": "Monitoring active", "nl": "Monitoring actief" }
+      ],
+      "switch_body": {
+        "en": "This replaces the previous verification value. It does not change your website or email.",
+        "nl": "Dit vervangt de vorige verificatiewaarde. Het verandert niets aan je website of e-mail."
+      },
+      "switch_title": { "en": "You changed the method.", "nl": "Je hebt de methode gewijzigd." },
+      "type_copied": { "en": "Record type copied", "nl": "Recordtype gekopieerd" },
+      "url_copied": { "en": "Public URL copied", "nl": "Openbaar adres gekopieerd" },
+      "value_copied": { "en": "Verification value copied", "nl": "Verificatiewaarde gekopieerd" },
+      "website_body": {
+        "en": "Place a small text file at a specific public address on your website.",
+        "nl": "Plaats een klein tekstbestand op een specifiek openbaar adres op je website."
+      },
+      "website_choice": { "en": "I can change the website", "nl": "Ik kan de website wijzigen" },
+      "website_examples": {
+        "en": "By yourself or with help from a website developer.",
+        "nl": "Zelf of met hulp van een webontwikkelaar."
+      },
+      "website_heading": {
+        "en": "Place a small verification file",
+        "nl": "Plaats een klein verificatiebestand"
+      },
+      "website_method": { "en": "Through your website", "nl": "Via je website" }
+    }
+  },
+  "keys": [
+    {
+      "en": "Monitoring could not be started. Check your choices and try again.",
+      "key": "activation_failed",
+      "nl": "Monitoring kon niet worden gestart. Controleer de keuzes en probeer het opnieuw.",
+      "source": "localized"
+    },
+    {
+      "en": "Your confirmed email is no longer available. Request a new private link.",
+      "key": "activation_missing_verified_email",
+      "nl": "Je bevestigde e-mailadres is niet meer beschikbaar. Vraag een nieuwe privélink aan.",
+      "source": "localized"
+    },
+    {
+      "en": "Enter a valid email address.",
+      "key": "field_invalid_email",
+      "nl": "Vul een geldig e-mailadres in.",
+      "source": "localized"
+    },
+    {
+      "en": "Enter a public website address, such as https://example.com.",
+      "key": "field_invalid_url",
+      "nl": "Vul een openbaar websiteadres in, bijvoorbeeld https://example.com.",
+      "source": "localized"
+    },
+    {
+      "en": "Set up website monitoring",
+      "key": "monitoring_setup_title",
+      "nl": "Website monitoring instellen",
+      "source": "localized"
+    },
+    {
+      "en": "Monitoring workspace",
+      "key": "monitoring_workspace_title",
+      "nl": "Monitoringworkspace",
+      "source": "localized"
+    },
+    {
+      "en": "Your private setup access could not be verified.",
+      "key": "private_setup_error",
+      "nl": "Je privétoegang tot deze installatie kon niet worden bevestigd.",
+      "source": "localized"
+    },
+    {
+      "en": "Too many requests. Try again in a few minutes.",
+      "key": "rate_limited_request",
+      "nl": "Te veel aanvragen. Probeer het over een paar minuten opnieuw.",
+      "source": "localized"
+    },
+    {
+      "en": "You can request another link shortly.",
+      "key": "resend_wait",
+      "nl": "Je kunt binnenkort een nieuwe link aanvragen.",
+      "source": "localized"
+    },
+    {
+      "en": "The scan could not finish. We did not draw a new conclusion.",
+      "key": "scan_failed",
+      "nl": "De scan kon niet worden afgerond. We hebben geen nieuwe conclusie getrokken.",
+      "source": "localized"
+    },
+    {
+      "en": "Your scan is ready. Choose the results to monitor.",
+      "key": "scan_ready",
+      "nl": "Je scan is klaar. Kies de resultaten die je wilt monitoren.",
+      "source": "localized"
+    },
+    {
+      "en": "The scan could not be started. Please try again.",
+      "key": "scan_start_failed",
+      "nl": "De scan kon niet worden gestart. Probeer het opnieuw.",
+      "source": "localized"
+    },
+    {
+      "en": "Choose only results that are available in this scan.",
+      "key": "starting_point_invalid_selection",
+      "nl": "Kies alleen resultaten die in deze scan beschikbaar zijn.",
+      "source": "localized"
+    },
+    {
+      "en": "This starting point is no longer available. Choose another scan or start a new one.",
+      "key": "starting_point_unavailable_selection",
+      "nl": "Dit startpunt is niet meer beschikbaar. Kies een andere scan of start een nieuwe.",
+      "source": "localized"
+    },
+    {
+      "en": "Confirm site management before scheduled monitoring can begin.",
+      "key": "confirm_site_management_body",
+      "nl": "Bevestig dat je de site beheert voordat geplande monitoring kan beginnen.",
+      "source": "localized"
+    },
+    {
+      "en": "Choose the result that future scheduled checks should compare with.",
+      "key": "choose_starting_point_body",
+      "nl": "Kies het resultaat waarmee toekomstige controles worden vergeleken.",
+      "source": "localized"
+    },
+    {
+      "en": "New AI practices need attention",
+      "key": "new_ai_practices_need_attention",
+      "nl": "Nieuwe AI-praktijken vragen aandacht",
+      "source": "localized"
+    },
+    {
+      "en": "We updated our checks for new techniques and best practices. Your latest check found relevant work to do.",
+      "key": "new_ai_practices_need_attention_body",
+      "nl": "We hebben onze controles bijgewerkt voor nieuwe technieken en best practices. Je laatste controle laat zien dat er iets te doen is.",
+      "source": "localized"
+    },
+    {
+      "en": "AI guidance was updated",
+      "key": "ai_guidance_updated",
+      "nl": "AI-richtlijnen zijn bijgewerkt",
+      "source": "localized"
+    },
+    {
+      "en": "We updated our checks. Nothing new currently requires action for this site.",
+      "key": "ai_guidance_updated_body",
+      "nl": "We hebben onze controles bijgewerkt. Voor deze site is nu geen nieuwe actie nodig.",
+      "source": "localized"
+    },
+    {
+      "en": "Your site is up to date with new AI practices",
+      "key": "site_up_to_date_with_new_practices",
+      "nl": "Je site is bij met nieuwe AI-praktijken",
+      "source": "localized"
+    },
+    {
+      "en": "We updated our checks and your site already follows the relevant new guidance.",
+      "key": "site_up_to_date_with_new_practices_body",
+      "nl": "We hebben onze controles bijgewerkt en je site volgt de relevante nieuwe richtlijnen al.",
+      "source": "localized"
+    },
+    {
+      "bindings": [],
+      "key": "complete_monitoring_setup",
+      "msgid": "Complete monitoring setup",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "dashboard_eyebrow",
+      "msgid": "Monitoring overview",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "dashboard_title",
+      "msgid": "Monitoring for your site",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "operation_label",
+      "msgid": "Scheduled checking",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_result_label",
+      "msgid": "Selected-check result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "required_action_label",
+      "msgid": "What to do now",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "recent_changes",
+      "msgid": "Recent changes",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "tab_overview",
+      "msgid": "Overview",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "tab_history",
+      "msgid": "History",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "more_actions",
+      "msgid": "More actions",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "first_check_pending",
+      "msgid": "Changes will appear here after the first scheduled check.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_in_progress",
+      "msgid": "A scheduled check is in progress.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "healthy",
+      "msgid": "Selected checks are still on track.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "regression",
+      "msgid": "Selected checks got worse.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "recovered",
+      "msgid": "Selected checks are back on track.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "methodology_changed",
+      "msgid": "AI readiness guidance was updated.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "run_failed",
+      "msgid": "We could not check your site today.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "ownership_lost",
+      "msgid": "Site verification needs attention.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "paused",
+      "msgid": "Monitoring is paused.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "configure_alerts",
+      "msgid": "Email notifications need attention.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "confirm_site_management_body",
+      "msgid": "Confirm site management before scheduled monitoring can begin.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "choose_starting_point_body",
+      "msgid": "Choose the result that future scheduled checks should compare with.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "first_check_pending_body",
+      "msgid": "Your starting point is saved. The first scheduled check has not finished yet.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_in_progress_body",
+      "msgid": "There is no new conclusion yet. The dated previous result stays visible while this check finishes.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "healthy_body",
+      "msgid": "The latest completed check matched the levels you selected.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "regression_body",
+      "msgid": "At least one selected check is below its starting-point level.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "recovered_body",
+      "msgid": "Checks that were worse now match their starting-point levels again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "methodology_changed_body",
+      "msgid": "We checked the latest guidance against your site. This does not mean your site got worse.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "new_ai_practices_need_attention",
+      "msgid": "New AI practices need attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "new_ai_practices_need_attention_body",
+      "msgid": "We updated our checks for new techniques and best practices. Your latest check found relevant work to do.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "ai_guidance_updated",
+      "msgid": "AI guidance was updated",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "ai_guidance_updated_body",
+      "msgid": "We updated our checks. Nothing new currently requires action for this site.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "site_up_to_date_with_new_practices",
+      "msgid": "Your site is up to date with new AI practices",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "site_up_to_date_with_new_practices_body",
+      "msgid": "We updated our checks and your site already follows the relevant new guidance.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "run_failed_body",
+      "msgid": "No new conclusion was drawn. The dated last valid result remains available while we try again later.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "ownership_lost_body",
+      "msgid": "We can no longer confirm that you manage this site, so scheduled checks are stopped. This does not mean that your website was compromised.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "paused_body",
+      "msgid": "Scheduled checks and change emails are stopped until you resume.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "configure_alerts_body",
+      "msgid": "Scheduled checks can continue, but important changes cannot be emailed until an address is confirmed.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking_active",
+      "msgid": "Scheduled checks are active",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking_in_progress",
+      "msgid": "A scheduled check is in progress",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking_failed",
+      "msgid": "Today's check could not finish",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking_stopped",
+      "msgid": "Scheduled checks are stopped",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking_paused",
+      "msgid": "Scheduled checks are paused",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "result_on_track",
+      "msgid": "On track at the last valid check",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "result_needs_attention",
+      "msgid": "Some selected checks need attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "result_not_available",
+      "msgid": "No completed scheduled result yet",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "no_action",
+      "msgid": "No action is needed right now.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_result_action",
+      "msgid": "Review the changed result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_history_action",
+      "msgid": "Review what recovered",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_measurement_action",
+      "msgid": "Review the updated result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verify_again_action",
+      "msgid": "Confirm you still manage this site",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "resume_action",
+      "msgid": "Resume monitoring",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "view_result",
+      "msgid": "View this result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "view_previous_result",
+      "msgid": "View previous result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "view_starting_result",
+      "msgid": "View starting result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "code": "count = Map.get(args, :count, 0)\nngettext(\"1 selected check\", \"%{count} selected checks\", count)",
+      "key": "selected_checks_count",
+      "pattern": null,
+      "source": "other"
+    },
+    {
+      "bindings": [],
+      "key": "view_selected_checks",
+      "msgid": "View selected checks",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checked_daily",
+      "msgid": "Checked daily",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checked_weekly",
+      "msgid": "Checked weekly",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_schedule_not_set",
+      "msgid": "Check schedule not set",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_level_pass",
+      "msgid": "Starting level: Pass",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_level_partial",
+      "msgid": "Starting level: Partial",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_level_fail",
+      "msgid": "Starting level: Saved result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "last_valid_result",
+      "msgid": "Last valid result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "latest_check",
+      "msgid": "Latest check",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "next_check",
+      "msgid": "Next scheduled check",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "utc_fallback",
+      "msgid": "Times stay visible in UTC if local time is unavailable.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "notification_status",
+      "msgid": "Email status",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "notifications_ready",
+      "msgid": "Emails are ready for important changes",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "delivery_delivered",
+      "msgid": "Email accepted for sending",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "delivery_retrying",
+      "msgid": "At least one email delivery is being retried",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "delivery_failed",
+      "msgid": "At least one email could not be delivered",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "delivery_configure",
+      "msgid": "A confirmed email address is needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "delivery_meaning",
+      "msgid": "Email delivery does not change the website-check result above.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "empty_history",
+      "msgid": "No important changes since the starting point.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "timeline_meaning",
+      "msgid": "What this means",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "timeline_next",
+      "msgid": "Next step",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "no_timeline_action",
+      "msgid": "No action needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "completed_setup",
+      "msgid": "Setup complete",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "completed_setup_body",
+      "msgid": "Email, site verification, starting point, and schedule are configured.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "setup_needs_attention",
+      "msgid": "Setup needs attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "setup_needs_attention_body",
+      "msgid": "One or more required settings are not active. Follow the action shown on this page.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "settings",
+      "msgid": "Settings",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "schedule_settings",
+      "msgid": "Schedule",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "schedule_frequency_label",
+      "msgid": "Check frequency",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "notification_settings",
+      "msgid": "Notifications",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "when_we_email",
+      "msgid": "When we email you",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "email_reason_worse",
+      "msgid": "A selected result drops below its starting level.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "email_reason_recovered",
+      "msgid": "A result that got worse returns to its starting level.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "email_reason_measurement",
+      "msgid": "New or updated AI guidance is relevant to your site.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "email_reason_verification",
+      "msgid": "Site verification needs your attention.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "no_email_every_check",
+      "msgid": "We do not email after every check.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_settings",
+      "msgid": "Site verification",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "advanced_settings",
+      "msgid": "Advanced",
+      "pattern": null,
+      "source": "gettext"
+    },
+    { "bindings": [], "key": "daily", "msgid": "Daily", "pattern": null, "source": "gettext" },
+    { "bindings": [], "key": "weekly", "msgid": "Weekly", "pattern": null, "source": "gettext" },
+    {
+      "bindings": [],
+      "key": "save_schedule",
+      "msgid": "Save schedule",
+      "pattern": null,
+      "source": "gettext"
+    },
+    { "bindings": [], "key": "saving", "msgid": "Saving...", "pattern": null, "source": "gettext" },
+    {
+      "bindings": [],
+      "key": "pause_monitoring",
+      "msgid": "Pause monitoring",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_verification",
+      "msgid": "Check site verification now",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_confirmed",
+      "msgid": "Site management is confirmed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_lost",
+      "msgid": "Confirmation needs to be restored before settings can change.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "notification_recipient",
+      "msgid": "Important changes go to",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "change_email",
+      "msgid": "Change email address",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "new_email",
+      "msgid": "New email address",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "send_confirmation",
+      "msgid": "Send confirmation link",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "fresh_confirmation_needed",
+      "msgid": "For this sensitive change, first confirm the fresh link we send to your current email address.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "confirmation_sent",
+      "msgid": "Check your email to continue this sensitive change.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "no_confirmed_address",
+      "msgid": "No confirmed address",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "restore_notifications_action",
+      "msgid": "Confirm an email for notifications",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "settings_saved",
+      "msgid": "Settings saved.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "settings_locked",
+      "msgid": "Settings stay locked until site verification is restored.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "connected_services",
+      "msgid": "Connected services",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "connected_services_body",
+      "msgid": "Connected-service changes require a fresh email confirmation. No service credentials are shown here.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_imports",
+      "msgid": "Upload outcome data",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_imports_body",
+      "msgid": "Upload Search Console exports and crawler logs to compare outcomes with readiness changes. Only daily totals are kept. The uploaded files are not stored.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_search_console",
+      "msgid": "Search Console export",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_search_console_body",
+      "msgid": "Use the Dates.csv and Filters.csv files from one Search Console export.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_dates_file",
+      "msgid": "Dates.csv",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_filters_file",
+      "msgid": "Filters.csv",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_crawler_log",
+      "msgid": "Crawler log",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_crawler_log_body",
+      "msgid": "Use a CSV file with the columns occurred_at, client_ip, method, host, path, status, user_agent and referer.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [["megabytes", "megabytes"]],
+      "key": "outcome_file_limit",
+      "msgid": "CSV file, up to %{megabytes} MB.",
+      "pattern": "%{megabytes: megabytes}",
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_import_submit",
+      "msgid": "Import",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_import_list",
+      "msgid": "Your imports",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_imports_empty",
+      "msgid": "No imports yet.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [
+        ["from", "from"],
+        ["to", "to"]
+      ],
+      "key": "outcome_import_dates",
+      "msgid": "%{from} to %{to}",
+      "pattern": "%{from: from, to: to}",
+      "source": "gettext"
+    },
+    {
+      "bindings": [
+        ["accepted", "accepted"],
+        ["rejected", "rejected"]
+      ],
+      "key": "outcome_import_rows",
+      "msgid": "%{accepted} rows accepted, %{rejected} rows rejected.",
+      "pattern": "%{accepted: accepted, rejected: rejected}",
+      "source": "gettext"
+    },
+    {
+      "bindings": [["date", "date"]],
+      "key": "outcome_import_retained",
+      "msgid": "Kept until %{date}.",
+      "pattern": "%{date: date}",
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_import_delete",
+      "msgid": "Delete import",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_import_delete_confirm",
+      "msgid": "Delete this import and all of its daily totals? You cannot undo this.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_import_deleted",
+      "msgid": "The import is deleted.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_imported_search_console",
+      "msgid": "Search Console export imported.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_imported_crawler_log",
+      "msgid": "Crawler log imported.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_upload_too_large",
+      "msgid": "The file is too large.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_upload_not_accepted",
+      "msgid": "Choose a CSV file.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_upload_too_many_files",
+      "msgid": "Choose one file only.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_missing_files",
+      "msgid": "Choose both Search Console files before you import.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_missing_file",
+      "msgid": "Choose a crawler log file before you import.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_file_too_large",
+      "msgid": "The file is too large. Upload a shorter date range.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_too_much_data",
+      "msgid": "The file covers too many days or rows. Upload a shorter date range.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_invalid_header",
+      "msgid": "The columns do not match the expected export. Upload the file without changes.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_invalid_file",
+      "msgid": "The file could not be read. Upload the original CSV export without changes.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_other_site",
+      "msgid": "The file contains data for a different website.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_filters",
+      "msgid": "The Search Console export must use a search type filter and no query filter.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_duplicate",
+      "msgid": "This file is already imported.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_crawler_sources",
+      "msgid": "Crawler identity data is not available yet. Try again later.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_rate_limited",
+      "msgid": "Too many imports. Try again later.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "outcome_error_failed",
+      "msgid": "The import failed. Check the file and try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "supplemental_evidence",
+      "msgid": "Additional context",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "supplemental_evidence_body",
+      "msgid": "This optional context never changes the readiness result.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "supplemental_summary",
+      "msgid": "Extra activity and improvement context is available. It is kept separate from your website-check result.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "remove_monitoring",
+      "msgid": "Remove monitoring",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "remove_monitoring_body",
+      "msgid": "This removes private monitoring settings. Public scan results remain available.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "request_removal",
+      "msgid": "Confirm removal by email",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "remove_now",
+      "msgid": "Remove monitoring now",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "session_expired",
+      "msgid": "Your private access expired. Request a new private link.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "private_access_required",
+      "msgid": "Monitoring access required",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "request_private_link",
+      "msgid": "Request a new private link",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "sign_out",
+      "msgid": "Sign out",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_sign_in_heading",
+      "msgid": "Already have a workspace?",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_sign_in_body",
+      "msgid": "Use one private email link to see the websites you saved.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_heading",
+      "msgid": "Your monitoring workspace",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_benefit",
+      "msgid": "See and open the websites you monitor in one place.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_open_action",
+      "msgid": "Open my workspace",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_email_label",
+      "msgid": "Workspace email",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_access_accepted",
+      "msgid": "If a workspace is connected to that email, we sent a private sign-in link.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_sending",
+      "msgid": "Sending link...",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "save_to_workspace",
+      "msgid": "Save to my workspace",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "saved_to_workspace",
+      "msgid": "Saved to your workspace.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_sites_heading",
+      "msgid": "Your monitored websites",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_empty",
+      "msgid": "No websites are saved here yet.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_loading",
+      "msgid": "Loading your websites...",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_load_failed",
+      "msgid": "We could not load your websites. Refresh the page and try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_last_result",
+      "msgid": "Latest result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_back",
+      "msgid": "Back to workspace",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_add_site",
+      "msgid": "Monitor another website",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_open_site",
+      "msgid": "Open website monitoring",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_status",
+      "msgid": "Status",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_status_active",
+      "msgid": "Active",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_status_paused",
+      "msgid": "Paused",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_status_needs_confirmation",
+      "msgid": "Needs confirmation",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_status_setting_up",
+      "msgid": "Setup in progress",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_on_track",
+      "msgid": "On track",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_needs_attention",
+      "msgid": "Needs attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_not_available",
+      "msgid": "No completed result yet",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_in_progress",
+      "msgid": "Check in progress",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_failed",
+      "msgid": "Check could not finish",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_review_needed",
+      "msgid": "Review needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "workspace_result_no_change",
+      "msgid": "No change",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "legacy_access_summary",
+      "msgid": "Used monitoring before private email links?",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "legacy_access_link",
+      "msgid": "Connect it to email access",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "confirm_site_management",
+      "msgid": "Confirm you manage this site",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "choose_starting_point",
+      "msgid": "Choose your starting point",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "choose_check_frequency",
+      "msgid": "Choose how often to check",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "configure_notifications",
+      "msgid": "Confirm an email address",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "choose_notifications_and_frequency",
+      "msgid": "Finish monitoring setup",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "monitoring_active",
+      "msgid": "Monitoring is active",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_on_track",
+      "msgid": "Selected checks are still on track",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_need_attention",
+      "msgid": "Selected checks need attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_recovered",
+      "msgid": "Selected checks recovered",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "readiness_measurement_updated",
+      "msgid": "AI readiness guidance updated",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_check_could_not_finish",
+      "msgid": "Scheduled check could not finish",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "site_verification_needs_attention",
+      "msgid": "Site verification needs attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_needed",
+      "msgid": "Verification needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_point_needed",
+      "msgid": "Starting point needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "setup_incomplete",
+      "msgid": "Setup incomplete",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "first_check_scheduled",
+      "msgid": "First check scheduled",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "on_track",
+      "msgid": "On track",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "needs_attention",
+      "msgid": "Needs attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_needed",
+      "msgid": "Review needed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_could_not_finish",
+      "msgid": "Check could not finish",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "monitoring_paused",
+      "msgid": "Monitoring paused",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "site_management_confirmed",
+      "msgid": "Site management confirmed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_point_chosen",
+      "msgid": "Starting point chosen",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "email_notifications_active",
+      "msgid": "Email notifications active",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_checks_active",
+      "msgid": "Scheduled checks active",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_became_worse",
+      "msgid": "Selected checks got worse",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_below_starting_point",
+      "msgid": "Some selected checks are below the level you chose.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_meet_starting_point_again",
+      "msgid": "The affected checks match your starting point again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "comparison_waits_for_starting_point_review",
+      "msgid": "Review what is new, whether your site already follows it, and what needs action.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "no_new_selected_check_conclusion",
+      "msgid": "No new conclusion was drawn from this attempt.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_check_started",
+      "msgid": "A scheduled check started",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "results_will_appear_when_complete",
+      "msgid": "A result appears after the check finishes.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_check_completed",
+      "msgid": "Scheduled check completed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "selected_checks_remain_on_track",
+      "msgid": "The selected checks still match your starting point.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "site_confirmation_lost",
+      "msgid": "Site verification needs attention",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_checks_are_paused",
+      "msgid": "Checks are stopped until site management is confirmed again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "private_monitoring_can_continue",
+      "msgid": "Private monitoring can continue.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "starting_point_updated",
+      "msgid": "Starting point updated",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "future_checks_use_new_starting_point",
+      "msgid": "Future checks use the new starting point.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "check_frequency_changed",
+      "msgid": "Check frequency changed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "notification_settings_changed",
+      "msgid": "Notification settings changed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "future_changes_use_updated_notifications",
+      "msgid": "Future important changes use the updated notification settings.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_checks_will_not_run",
+      "msgid": "Scheduled checks will not run until monitoring resumes.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "monitoring_resumed",
+      "msgid": "Monitoring resumed",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "scheduled_checks_will_continue",
+      "msgid": "Scheduled checks will continue.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "private_access_updated",
+      "msgid": "Private access updated",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "future_private_links_use_updated_address",
+      "msgid": "Future private links use the updated email address.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_restore_heading",
+      "msgid": "Restore site verification",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_dns_instruction",
+      "msgid": "Keep this exact value in the domain setting below, then ask us to check again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_file_instruction",
+      "msgid": "Keep this exact value on the verification page below, then ask us to check again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_dns_location",
+      "msgid": "Name or host",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_file_location",
+      "msgid": "Expected public address",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_exact_value",
+      "msgid": "Verification value",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_checking",
+      "msgid": "Checking site verification now...",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_restored",
+      "msgid": "Site verification is restored.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_not_restored",
+      "msgid": "Site verification is not restored yet. Check the location and exact value, then try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_retrying",
+      "msgid": "The check is taking longer. We are still trying.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_still_checking",
+      "msgid": "We are still confirming site verification.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_unavailable",
+      "msgid": "We could not complete the verification check. The verification value was not rejected. Please try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_choose_method",
+      "msgid": "Choose where you want to place a fresh verification value. We show the exact location and value after your choice.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_choose_method_action",
+      "msgid": "Choose a verification method",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_choose_file",
+      "msgid": "I can change the website",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_choose_dns",
+      "msgid": "I can change domain settings",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_choice_heading",
+      "msgid": "What can you change?",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_domain_examples",
+      "msgid": "For example through Cloudflare, GoDaddy, Namecheap, or your registrar.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_website_examples",
+      "msgid": "By yourself or with help from a website developer.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_not_sure",
+      "msgid": "Not sure?",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_not_sure_body",
+      "msgid": "Choose domain settings if you can sign in to your domain provider. Choose the website if you or a developer can place files on the site.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_purpose",
+      "msgid": "Why: confirm that you manage this site",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_domain_label",
+      "msgid": "Domain",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_expiry",
+      "msgid": "Use before",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_non_impact",
+      "msgid": "This does not change your website or email.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_report_back_dns",
+      "msgid": "Tell me when the setting is live so I can return and check it.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_report_back_file",
+      "msgid": "Tell me when the file is public so I can return and check it.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_copy_location",
+      "msgid": "Copy location",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_copy_value",
+      "msgid": "Copy verification value",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_copy_handoff",
+      "msgid": "Copy all instructions",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_handoff_heading",
+      "msgid": "Pass this on",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_handoff_body",
+      "msgid": "Copy one complete note for your provider or developer.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_copy_success",
+      "msgid": "Copied",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_copy_failed",
+      "msgid": "Could not copy",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_method_replacement_warning",
+      "msgid": "Choosing another method replaces the current verification value. This does not change your website or email.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_method_ready",
+      "msgid": "Your fresh verification instructions are ready. Place the exact value, then check again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_method_failed",
+      "msgid": "Verification instructions could not be created. Please try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "saved",
+      "msgid": "Settings saved.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "resumed",
+      "msgid": "Monitoring resumed.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "checking",
+      "msgid": "We are checking site verification again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "failed",
+      "msgid": "This could not be saved. Please try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "policy_create_failed",
+      "msgid": "The policy could not be created.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "access_not_verified",
+      "msgid": "Monitoring access could not be verified.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verification_request_failed",
+      "msgid": "Site verification could not be checked. Please try again.",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_changes",
+      "msgid": "Review the changed result",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_history",
+      "msgid": "Review recent changes",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_starting_point",
+      "msgid": "Review your starting point",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "verify_site_again",
+      "msgid": "Confirm site management again",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "resume_monitoring",
+      "msgid": "Resume monitoring",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "review_notification_settings",
+      "msgid": "Review notifications",
+      "pattern": null,
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "future_checks_use_selected_frequency",
+      "msgid": "Future checks run daily.",
+      "pattern": "%{frequency: :every_day}",
+      "source": "gettext"
+    },
+    {
+      "bindings": [],
+      "key": "future_checks_use_selected_frequency",
+      "msgid": "Future checks run weekly.",
+      "pattern": "%{frequency: :every_week}",
+      "source": "gettext"
+    }
+  ],
+  "localized": [
+    {
+      "en": "Monitoring could not be started. Check your choices and try again.",
+      "nl": "Monitoring kon niet worden gestart. Controleer de keuzes en probeer het opnieuw."
+    },
+    {
+      "en": "Your confirmed email is no longer available. Request a new private link.",
+      "nl": "Je bevestigde e-mailadres is niet meer beschikbaar. Vraag een nieuwe privélink aan."
+    },
+    { "en": "Enter a valid email address.", "nl": "Vul een geldig e-mailadres in." },
+    {
+      "en": "Enter a public website address, such as https://example.com.",
+      "nl": "Vul een openbaar websiteadres in, bijvoorbeeld https://example.com."
+    },
+    { "en": "Set up website monitoring", "nl": "Website monitoring instellen" },
+    { "en": "Monitoring workspace", "nl": "Monitoringworkspace" },
+    {
+      "en": "Your private setup access could not be verified.",
+      "nl": "Je privétoegang tot deze installatie kon niet worden bevestigd."
+    },
+    {
+      "en": "Too many requests. Try again in a few minutes.",
+      "nl": "Te veel aanvragen. Probeer het over een paar minuten opnieuw."
+    },
+    {
+      "en": "You can request another link shortly.",
+      "nl": "Je kunt binnenkort een nieuwe link aanvragen."
+    },
+    {
+      "en": "The scan could not finish. We did not draw a new conclusion.",
+      "nl": "De scan kon niet worden afgerond. We hebben geen nieuwe conclusie getrokken."
+    },
+    {
+      "en": "Your scan is ready. Choose the results to monitor.",
+      "nl": "Je scan is klaar. Kies de resultaten die je wilt monitoren."
+    },
+    {
+      "en": "The scan could not be started. Please try again.",
+      "nl": "De scan kon niet worden gestart. Probeer het opnieuw."
+    },
+    {
+      "en": "Choose only results that are available in this scan.",
+      "nl": "Kies alleen resultaten die in deze scan beschikbaar zijn."
+    },
+    {
+      "en": "This starting point is no longer available. Choose another scan or start a new one.",
+      "nl": "Dit startpunt is niet meer beschikbaar. Kies een andere scan of start een nieuwe."
+    },
+    {
+      "en": "Confirm site management before scheduled monitoring can begin.",
+      "nl": "Bevestig dat je de site beheert voordat geplande monitoring kan beginnen."
+    },
+    {
+      "en": "Choose the result that future scheduled checks should compare with.",
+      "nl": "Kies het resultaat waarmee toekomstige controles worden vergeleken."
+    },
+    { "en": "New AI practices need attention", "nl": "Nieuwe AI-praktijken vragen aandacht" },
+    {
+      "en": "We updated our checks for new techniques and best practices. Your latest check found relevant work to do.",
+      "nl": "We hebben onze controles bijgewerkt voor nieuwe technieken en best practices. Je laatste controle laat zien dat er iets te doen is."
+    },
+    { "en": "AI guidance was updated", "nl": "AI-richtlijnen zijn bijgewerkt" },
+    {
+      "en": "We updated our checks. Nothing new currently requires action for this site.",
+      "nl": "We hebben onze controles bijgewerkt. Voor deze site is nu geen nieuwe actie nodig."
+    },
+    {
+      "en": "Your site is up to date with new AI practices",
+      "nl": "Je site is bij met nieuwe AI-praktijken"
+    },
+    {
+      "en": "We updated our checks and your site already follows the relevant new guidance.",
+      "nl": "We hebben onze controles bijgewerkt en je site volgt de relevante nieuwe richtlijnen al."
+    },
+    { "en": "Step 3, starting point", "nl": "Stap 3, startpunt" },
+    {
+      "en": "Choose the results you want future checks to match.",
+      "nl": "Kies de resultaten die toekomstige controles moeten evenaren."
+    },
+    {
+      "en": "Choose the measurable results that should keep performing at today's level. The overall score only helps you recognize the scan.",
+      "nl": "Je kiest welke meetbare resultaten belangrijk blijven. De totaalscore helpt alleen om de scan te herkennen."
+    },
+    {
+      "en": "If a selected result drops below today's level, we will alert you. When it returns, we will send a recovery alert.",
+      "nl": "Daalt een gekozen resultaat onder het niveau van vandaag, dan mailen we je. Zodra het weer terug is, sturen we een herstelmelding."
+    },
+    { "en": "Choose results", "nl": "Resultaten kiezen" },
+    { "en": "Monitoring setup progress", "nl": "Voortgang monitoring instellen" },
+    { "en": "Step 3 of 5", "nl": "Stap 3 van 5" },
+    { "en": "Email confirmed", "nl": "E-mail bevestigd" },
+    { "en": "Site management confirmed", "nl": "Sitebeheer bevestigd" },
+    { "en": "Choose starting point", "nl": "Startpunt kiezen" },
+    { "en": "Choose check frequency", "nl": "Controlefrequentie kiezen" },
+    { "en": "Monitoring active", "nl": "Monitoring actief" },
+    { "en": "Scheduled check", "nl": "Geplande controle" },
+    { "en": "Your starting scan is queued.", "nl": "Je startscan staat klaar." },
+    { "en": "We are checking the site now.", "nl": "We controleren de site nu." },
+    {
+      "en": "You may close this page and return through your private link.",
+      "nl": "Je mag deze pagina sluiten en later terugkeren via je privélink."
+    },
+    {
+      "en": "This check produced no new result",
+      "nl": "Deze controle leverde geen nieuw resultaat op"
+    },
+    { "en": "Try again", "nl": "Opnieuw proberen" },
+    { "en": "Use previous result", "nl": "Vorig resultaat gebruiken" },
+    { "en": "Run one scan first", "nl": "Eerst één scan uitvoeren" },
+    {
+      "en": "We need one completed scan before we can compare future checks.",
+      "nl": "We hebben één afgeronde scan nodig voordat we toekomstige controles kunnen vergelijken."
+    },
+    { "en": "This scan is older than 30 days.", "nl": "Deze scan is ouder dan 30 dagen." },
+    {
+      "en": "Run a fresh scan so your starting point reflects the site as it is today.",
+      "nl": "Voer bij voorkeur een nieuwe scan uit, zodat je startpunt aansluit op de site van vandaag."
+    },
+    { "en": "Run a fresh scan", "nl": "Nieuwe scan uitvoeren" },
+    { "en": "No usable starting point yet", "nl": "Nog geen bruikbaar startpunt" },
+    {
+      "en": "At least one result needs to improve before this scan can become your starting point.",
+      "nl": "Minstens één resultaat moet eerst verbeteren voordat deze scan je startpunt kan worden."
+    },
+    { "en": "Use this older scan", "nl": "Deze oudere scan gebruiken" },
+    { "en": "Use this starting point", "nl": "Dit startpunt gebruiken" },
+    { "en": "Scan result", "nl": "Scanresultaat" },
+    { "en": "context only", "nl": "alleen context" },
+    { "en": "Open full scan result", "nl": "Volledig scanresultaat openen" },
+    { "en": "Choose individual results", "nl": "Individuele resultaten kiezen" },
+    {
+      "en": "%{count} useful results selected by default",
+      "nl": "%{count} bruikbare resultaten standaard gekozen"
+    },
+    {
+      "en": "Improve this result before using it as a level to maintain.",
+      "nl": "Verbeter dit resultaat voordat je het gebruikt als niveau om vast te houden."
+    },
+    {
+      "en": "We will alert you if this no longer passes fully.",
+      "nl": "We melden het als dit niet meer volledig slaagt."
+    },
+    {
+      "en": "We will alert you if this becomes worse than partial.",
+      "nl": "We melden het als dit resultaat slechter wordt dan gedeeltelijk."
+    },
+    { "en": "Choose another scan", "nl": "Een andere scan kiezen" },
+    { "en": "Use", "nl": "Gebruiken" },
+    { "en": "Step 4, check frequency", "nl": "Stap 4, controlefrequentie" },
+    { "en": "How often should we check?", "nl": "Hoe vaak moeten we controleren?" },
+    {
+      "en": "Choose how often we check your site against the latest readiness guidance and your saved starting point.",
+      "nl": "Kies hoe vaak we je site controleren tegen de nieuwste readiness-richtlijnen en je opgeslagen startpunt."
+    },
+    {
+      "en": "We do not email after every check. You hear from us when relevant guidance changes and when an important existing result needs attention or recovers.",
+      "nl": "We sturen niet na elke controle een e-mail. Je krijgt bericht bij nieuwe relevante richtlijnen en wanneer een belangrijk bestaand resultaat aandacht vraagt of herstelt."
+    },
+    { "en": "When we email you", "nl": "Wanneer we je e-mailen" },
+    {
+      "en": "New or updated AI guidance is relevant to your site, whether you already comply or need action.",
+      "nl": "Nieuwe of bijgewerkte AI-richtlijnen zijn relevant voor je site, met of zonder benodigde actie."
+    },
+    {
+      "en": "A selected result drops below today's level.",
+      "nl": "Een gekozen resultaat wordt slechter dan het niveau van vandaag."
+    },
+    {
+      "en": "A result that got worse returns to its earlier level.",
+      "nl": "Een eerder verslechterd resultaat herstelt."
+    },
+    {
+      "en": "Site verification needs your attention.",
+      "nl": "De siteverificatie vraagt om je aandacht."
+    },
+    { "en": "Alerts go to", "nl": "Meldingen gaan naar" },
+    { "en": "Choose a rhythm", "nl": "Kies een ritme" },
+    {
+      "en": "These are scheduled checks, not continuous monitoring.",
+      "nl": "Dit zijn geplande controles, geen continue bewaking."
+    },
+    { "en": "Daily", "nl": "Dagelijks" },
+    { "en": "One scheduled check every day.", "nl": "Elke dag één geplande controle." },
+    { "en": "Weekly", "nl": "Wekelijks" },
+    { "en": "One scheduled check every week.", "nl": "Elke week één geplande controle." },
+    { "en": "Confirmed email, read-only", "nl": "Bevestigd e-mailadres, alleen-lezen" },
+    { "en": "Estimated next check", "nl": "Geschatte volgende controle" },
+    { "en": "Around", "nl": "Rond" },
+    {
+      "en": "We show your local time and keep UTC visible as a reference.",
+      "nl": "We tonen je lokale tijd en houden UTC zichtbaar als referentie."
+    },
+    { "en": "Start monitoring", "nl": "Monitoring starten" },
+    { "en": "Starting monitoring...", "nl": "Monitoring starten..." },
+    { "en": "Step 4 of 5", "nl": "Stap 4 van 5" },
+    { "en": "Starting point chosen", "nl": "Startpunt gekozen" },
+    { "en": "Setup complete", "nl": "Installatie voltooid" },
+    { "en": "Monitoring is active", "nl": "Monitoring is actief" },
+    {
+      "en": "Changes will appear here after the first scheduled check.",
+      "nl": "Wijzigingen verschijnen hier na de eerste geplande controle."
+    },
+    {
+      "en": "We will only email when an important selected result changes or needs action.",
+      "nl": "We e-mailen alleen wanneer een belangrijk geselecteerd resultaat verandert of aandacht nodig heeft."
+    },
+    { "en": "View starting result", "nl": "Startresultaat bekijken" },
+    { "en": "Rhythm", "nl": "Ritme" },
+    { "en": "Weekly scheduled checks", "nl": "Wekelijkse geplande controles" },
+    { "en": "Daily scheduled checks", "nl": "Dagelijkse geplande controles" },
+    {
+      "en": "Not continuous monitoring and no email after every check.",
+      "nl": "Geen continue bewaking en geen e-mail na elke controle."
+    },
+    { "en": "First scheduled check", "nl": "Eerste geplande controle" },
+    { "en": "Step 5 of 5", "nl": "Stap 5 van 5" },
+    { "en": "Alerts chosen", "nl": "Meldingen gekozen" },
+    {
+      "en": "Tell me when the file is public so I can return and check it.",
+      "nl": "Laat me weten wanneer het bestand openbaar is, zodat ik kan terugkeren en het controleren."
+    },
+    {
+      "en": "Tell me when the record is live so I can return and check it.",
+      "nl": "Laat me weten wanneer de instelling actief is, zodat ik kan terugkeren en haar controleren."
+    },
+    { "en": "en", "nl": "nl" },
+    { "en": "Site verification", "nl": "Siteverificatie" },
+    { "en": "Verify that you manage", "nl": "Bevestig dat je deze site beheert:" },
+    {
+      "en": "This keeps monitoring details private and prevents someone else from changing your alerts.",
+      "nl": "Zo blijven je monitoringgegevens privé en kan iemand anders je meldingen niet aanpassen."
+    },
+    {
+      "en": "This confirms control, not legal ownership",
+      "nl": "We bevestigen beheer, geen juridisch eigendom"
+    },
+    {
+      "en": "You will place one temporary verification value. It shows that you can arrange changes for this site.",
+      "nl": "Je plaatst één tijdelijke verificatiewaarde. Daarmee zien we dat je wijzigingen voor deze site kunt regelen."
+    },
+    { "en": "Cancel this setup", "nl": "Deze installatie annuleren" },
+    {
+      "en": "Cancel this setup and revoke its private access? You can start again later.",
+      "nl": "Deze installatie annuleren en de privétoegang intrekken? Je kunt later opnieuw beginnen."
+    },
+    { "en": "Setup progress", "nl": "Voortgang installatie" },
+    { "en": "Step 2 of 5", "nl": "Stap 2 van 5" },
+    { "en": "Completed", "nl": "Voltooid" },
+    { "en": "Current step", "nl": "Huidige stap" },
+    { "en": "Verify website", "nl": "Site verifiëren" },
+    { "en": "Choose what fits", "nl": "Kies wat bij je past" },
+    { "en": "What can you change?", "nl": "Wat kun je aanpassen?" },
+    { "en": "I can change domain settings", "nl": "Ik kan domeininstellingen wijzigen" },
+    {
+      "en": "For example through Cloudflare, GoDaddy, Namecheap, or your registrar.",
+      "nl": "Bijvoorbeeld via Cloudflare, TransIP, GoDaddy of je registrar."
+    },
+    { "en": "I can change the website", "nl": "Ik kan de website wijzigen" },
+    {
+      "en": "By yourself or with help from a website developer.",
+      "nl": "Zelf of met hulp van een webontwikkelaar."
+    },
+    { "en": "Not sure?", "nl": "Niet zeker?" },
+    {
+      "en": "Choose domain settings if you can sign in to your domain provider. Choose the website if you or a developer can place files on the site.",
+      "nl": "Kies domeininstellingen als je bij je domeinprovider kunt inloggen. Kies de website als jij of een ontwikkelaar bestanden op de site kan plaatsen."
+    },
+    { "en": "You changed the method.", "nl": "Je hebt de methode gewijzigd." },
+    {
+      "en": "This replaces the previous verification value. It does not change your website or email.",
+      "nl": "Dit vervangt de vorige verificatiewaarde. Het verandert niets aan je website of e-mail."
+    },
+    { "en": "Through your domain provider", "nl": "Via je domeinprovider" },
+    { "en": "Add one domain setting", "nl": "Voeg één domeininstelling toe" },
+    {
+      "en": "Add one verification record where your domain is managed. This does not change your website or email.",
+      "nl": "Voeg één verificatierecord toe waar je domein wordt beheerd. Dit verandert niets aan je website of e-mail."
+    },
+    { "en": "Record type", "nl": "Type" },
+    { "en": "Name or host", "nl": "Naam of host" },
+    { "en": "Verification value", "nl": "Verificatiewaarde" },
+    { "en": "Copy record type", "nl": "Kopieer recordtype" },
+    { "en": "Copy record name", "nl": "Kopieer recordnaam" },
+    { "en": "Copy verification value", "nl": "Kopieer verificatiewaarde" },
+    { "en": "Record type copied", "nl": "Recordtype gekopieerd" },
+    { "en": "Record name copied", "nl": "Recordnaam gekopieerd" },
+    { "en": "Verification value copied", "nl": "Verificatiewaarde gekopieerd" },
+    {
+      "en": "New domain settings can take time to appear. You can close this page and use your private link later.",
+      "nl": "Nieuwe domeininstellingen kunnen tijd nodig hebben om zichtbaar te worden. Je kunt deze pagina sluiten en later je privélink gebruiken."
+    },
+    { "en": "Use before", "nl": "Te gebruiken tot" },
+    {
+      "en": "Copy instructions for my domain provider",
+      "nl": "Kopieer instructies voor mijn domeinprovider"
+    },
+    { "en": "Check domain setting", "nl": "Domeininstelling controleren" },
+    { "en": "Through your website", "nl": "Via je website" },
+    { "en": "Place a small verification file", "nl": "Plaats een klein verificatiebestand" },
+    {
+      "en": "Place a small text file at a specific public address on your website.",
+      "nl": "Plaats een klein tekstbestand op een specifiek openbaar adres op je website."
+    },
+    { "en": "File path", "nl": "Bestandspad" },
+    { "en": "File content", "nl": "Bestandsinhoud" },
+    { "en": "Expected public URL", "nl": "Verwacht openbaar adres" },
+    { "en": "Copy file path", "nl": "Kopieer bestandspad" },
+    { "en": "Copy public URL", "nl": "Kopieer openbaar adres" },
+    { "en": "File path copied", "nl": "Bestandspad gekopieerd" },
+    { "en": "Public URL copied", "nl": "Openbaar adres gekopieerd" },
+    {
+      "en": "Copy instructions for my developer",
+      "nl": "Kopieer instructies voor mijn ontwikkelaar"
+    },
+    { "en": "Check verification file", "nl": "Verificatiebestand controleren" },
+    {
+      "en": "The copied note includes the purpose, exact values, expiry, and what to report back.",
+      "nl": "De gekopieerde tekst bevat het doel, alle exacte waarden, de vervaldatum en wat je terug moet horen."
+    },
+    {
+      "en": "Why: confirm that you manage this site",
+      "nl": "Waarom: bevestigen dat je deze site beheert"
+    },
+    { "en": "Domain: %{domain}", "nl": "Domein: %{domain}" },
+    { "en": "Location: %{handoff_location}", "nl": "Locatie: %{handoff_location}" },
+    {
+      "en": "This does not change the website or email.",
+      "nl": "Dit verandert niets aan de website of e-mail."
+    },
+    { "en": "Method", "nl": "Methode" },
+    { "en": "domain setting (TXT)", "nl": "domeininstelling (TXT)" },
+    { "en": "website file", "nl": "websitebestand" },
+    { "en": "Value", "nl": "Waarde" },
+    { "en": "Expiry", "nl": "Vervalt" },
+    { "en": "Instructions copied", "nl": "Instructies gekopieerd" },
+    { "en": "Could not copy instructions", "nl": "Kopiëren is niet gelukt" },
+    { "en": "AI readiness monitoring", "nl": "Monitoring voor AI-readiness" },
+    {
+      "en": "Keep your website ready as AI agents evolve.",
+      "nl": "Blijf klaar voor AI-agents terwijl standaarden veranderen."
+    },
+    {
+      "en": "We track new AI techniques and best practices, check which ones matter for your site, and tell you whether you are already covered or need to adapt.",
+      "nl": "We volgen nieuwe AI-technieken en best practices, controleren welke voor jouw site relevant zijn en vertellen je of je al voldoet of iets moet aanpassen."
+    },
+    {
+      "en": "When guidance changes, we email what is new, why it matters, and what it means for your site. Scheduled checks also flag when an existing important result gets worse or recovers. This does not measure search rankings or traffic.",
+      "nl": "Bij nieuwe richtlijnen mailen we wat er is veranderd, waarom dat telt en wat het voor je site betekent. Geplande controles signaleren daarnaast wanneer een bestaand belangrijk resultaat verslechtert of herstelt. Dit meet geen zoekposities of verkeer."
+    },
+    { "en": "Website address", "nl": "Websiteadres" },
+    { "en": "Email for alerts and private access", "nl": "E-mail voor meldingen en privétoegang" },
+    {
+      "en": "No password required. You will confirm your email before monitoring starts.",
+      "nl": "Geen wachtwoord nodig. Je bevestigt eerst je e-mailadres."
+    },
+    {
+      "en": "We use your email only for private access and monitoring alerts.",
+      "nl": "We gebruiken je e-mailadres alleen voor privétoegang en monitoringmeldingen."
+    },
+    { "en": "Set up monitoring", "nl": "Monitoring instellen" },
+    { "en": "Requesting private link...", "nl": "Privélink aanvragen..." },
+    {
+      "en": "Lost access to existing monitoring?",
+      "nl": "Geen toegang meer tot bestaande monitoring?"
+    },
+    {
+      "en": "Recover access with website verification",
+      "nl": "Toegang herstellen met siteverificatie"
+    },
+    {
+      "en": "Use a new email address. After confirmation, we will ask you to show that you manage the site again.",
+      "nl": "Gebruik een nieuw e-mailadres. Na bevestiging vragen we je opnieuw te laten zien dat je de site beheert."
+    },
+    { "en": "New email for private access", "nl": "Nieuw e-mailadres voor privétoegang" },
+    { "en": "Request recovery link", "nl": "Herstellink aanvragen" },
+    { "en": "Requesting recovery link...", "nl": "Herstellink aanvragen..." },
+    { "en": "Close recovery", "nl": "Herstel sluiten" },
+    { "en": "Check your inbox", "nl": "Controleer je inbox" },
+    {
+      "en": "If this address can continue the setup, a private link is on its way to",
+      "nl": "Als dit adres de installatie kan voortzetten, is er een privélink onderweg naar"
+    },
+    {
+      "en": "The link expires in 30 minutes. Check your spam folder if it does not arrive.",
+      "nl": "De link verloopt na 30 minuten. Controleer je spammap als de mail niet aankomt."
+    },
+    { "en": "Send a new link", "nl": "Nieuwe link sturen" },
+    { "en": "How it works", "nl": "Zo werkt het" },
+    {
+      "en": "About 5 minutes of hands-on time. Email delivery, site verification, and the first scan can take longer.",
+      "nl": "Ongeveer 5 minuten actief werk. E-mailbezorging, siteverificatie en de eerste scan kunnen langer duren."
+    },
+    { "en": "Confirm your email", "nl": "Bevestig je e-mailadres" },
+    { "en": "Confirm you manage the site", "nl": "Bevestig dat je de site beheert" },
+    { "en": "Choose your schedule and alerts", "nl": "Kies je ritme en meldingen" },
+    {
+      "en": "You may need your domain provider or website developer. We will give them exact instructions.",
+      "nl": "Je hebt mogelijk hulp nodig van je domeinprovider of webontwikkelaar. We geven precies aan wat zij moeten doen."
+    },
+    { "en": "Example guidance update", "nl": "Voorbeeld van een richtlijnenupdate" },
+    { "en": "Monitored site", "nl": "Gemonitorde site" },
+    { "en": "Action needed", "nl": "Actie nodig" },
+    { "en": "2 new practices need attention", "nl": "2 nieuwe praktijken vragen aandacht" },
+    {
+      "en": "Our readiness checks now cover new techniques. This site does not fully follow two of them yet.",
+      "nl": "Onze readiness-controles zijn bijgewerkt voor nieuwe technieken. Deze site volgt er twee nog niet volledig."
+    },
+    { "en": "New practices", "nl": "Nieuwe praktijken" },
+    { "en": "Markdown for AI agents", "nl": "Markdown voor AI-agents" },
+    { "en": "Standardized tool description", "nl": "Gestandaardiseerde toolbeschrijving" },
+    { "en": "Review", "nl": "Bekijken" },
+    { "en": "Notification", "nl": "Melding" },
+    {
+      "en": "Alert email accepted for sending",
+      "nl": "Melding per e-mail geaccepteerd voor verzending"
+    },
+    { "en": "Next check", "nl": "Volgende controle" },
+    { "en": "Tomorrow", "nl": "Morgen" },
+    {
+      "en": "Illustrative example. A real update separates what is already covered from what needs action.",
+      "nl": "Voorbeeldweergave. Een echte update maakt onderscheid tussen wat al gedekt is en wat actie vraagt."
+    },
+    { "en": "What you get", "nl": "Wat je krijgt" },
+    {
+      "en": "Stay current without tracking every AI development yourself",
+      "nl": "Blijf bij zonder elke AI-ontwikkeling zelf te volgen"
+    },
+    { "en": "Current AI guidance", "nl": "Actuele AI-richtlijnen" },
+    {
+      "en": "We update readiness checks as proven techniques and best practices evolve.",
+      "nl": "We werken de readiness-controles bij wanneer bewezen technieken en best practices veranderen."
+    },
+    { "en": "Applied to your site", "nl": "Toegepast op jouw site" },
+    {
+      "en": "We check which new guidance is relevant and whether your site already follows it.",
+      "nl": "We controleren welke nieuwe richtlijnen relevant zijn en of je site ze al volgt."
+    },
+    { "en": "A clear email update", "nl": "Duidelijke update per e-mail" },
+    {
+      "en": "See what is new, why it matters, what is already covered, and what still needs to change.",
+      "nl": "Je ziet wat nieuw is, waarom het telt, wat al goed staat en welke aanpassing nog nodig is."
+    },
+    { "en": "New AI guidance", "nl": "Nieuwe AI-richtlijnen" },
+    { "en": "What changed", "nl": "Wat nieuw is" },
+    { "en": "Needs attention", "nl": "Actie nodig" },
+    {
+      "en": "This does not mean your site got worse. Open the new result to see why this matters and what to change.",
+      "nl": "Dit betekent niet dat je site slechter is geworden. Bekijk het nieuwe resultaat om te zien waarom dit telt en wat je kunt aanpassen."
+    },
+    { "en": "Guidance updated", "nl": "Richtlijnen bijgewerkt" },
+    { "en": "No action", "nl": "Geen actie" },
+    {
+      "en": "The readiness guidance changed. Nothing new currently requires action for this site.",
+      "nl": "De readiness-richtlijnen zijn bijgewerkt. Voor deze site geldt nu geen nieuwe actie."
+    },
+    {
+      "en": "We will keep tracking new techniques and best practices.",
+      "nl": "We blijven nieuwe technieken en best practices volgen."
+    },
+    { "en": "Your site is already up to date", "nl": "Je site is al bij" },
+    { "en": "Already covered", "nl": "Al gedekt" },
+    {
+      "en": "Your site already follows the %{practices_count} relevant new or updated practices.",
+      "nl": "Je site volgt de %{practices_count} relevante nieuwe of bijgewerkte praktijken al."
+    },
+    {
+      "en": "No action is needed now. We will keep checking as AI techniques and best practices evolve.",
+      "nl": "Er is nu geen actie nodig. We blijven controleren wanneer AI-technieken en best practices veranderen."
+    },
+    {
+      "en": "%{total} relevant new or updated %{english_practice} checked. %{attention} still %{english_verb} attention.",
+      "nl": "%{total} relevante nieuwe of bijgewerkte %{dutch_practice} gecontroleerd. %{attention} %{dutch_verb} nog aandacht."
+    },
+    { "en": "Covered", "nl": "Al gedekt" }
+  ]
+}

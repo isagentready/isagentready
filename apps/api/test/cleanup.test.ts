@@ -1,0 +1,118 @@
+/** Ports of the stale cleanup cases of `job_lifecycle_test.exs`, plus the start repair. */
+import { describe, expect, it } from "@effect/vitest";
+import { Scanning } from "@isagentready/db/Scanning";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import { TestClock } from "effect/testing";
+import { cleanupScans, defaultCleanupSettings, STALE_MESSAGE } from "../src/scans/cleanup.ts";
+import { makeRecorder, type Recorder, type TestServices, testServices } from "./support/harness.ts";
+
+const pending = (domain: string) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const website = yield* scanning.findOrCreateWebsite({ url: `https://${domain}/`, domain });
+    const [scan] = yield* scanning.createScans([{ kind: "new", websiteId: website.id }], {
+      methodologyVersion: "2026-10-30",
+    });
+    return scan?.id ?? "";
+  });
+
+const statusOf = (scanId: string) =>
+  Effect.flatMap(Effect.service(Scanning), (scanning) =>
+    Effect.map(
+      scanning.getScan(scanId),
+      Option.map((scan) => [scan.status, scan.error_message]),
+    ),
+  );
+
+const run = <A, E>(body: (recorder: Recorder) => Effect.Effect<A, E, TestServices>) =>
+  Effect.gen(function* () {
+    const recorder = yield* makeRecorder;
+    return yield* body(recorder).pipe(Effect.provide(testServices(recorder)));
+  });
+
+describe("cleanupScans", () => {
+  it.effect("fails an old pending scan without a live workflow and stops it", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("stale.example.com");
+        yield* TestClock.adjust("6 minutes");
+        const result = yield* cleanupScans(defaultCleanupSettings);
+        expect(result).toEqual({ failed: 1, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["failed", STALE_MESSAGE]));
+        expect(yield* Ref.get(recorder.stopped)).toEqual([scanId]);
+        expect(yield* Ref.get(recorder.updates)).toEqual([
+          { scanId, update: { _tag: "Failed", error: STALE_MESSAGE } },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("keeps an old pending scan while its workflow is live", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("queued.example.com");
+        yield* Ref.set(recorder.live, new Set([scanId]));
+        yield* TestClock.adjust("6 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+      }),
+    ),
+  );
+
+  it.effect("starts the workflow of a pending scan whose start was lost", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("lost.example.com");
+        yield* TestClock.adjust("2 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 1 });
+        expect(yield* Ref.get(recorder.started)).toEqual([scanId]);
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+      }),
+    ),
+  );
+
+  it.effect("lets a running scan with a live workflow wait for a container, up to the limit", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("waiting.example.com");
+        const scanning = yield* Scanning;
+        yield* scanning.markRunning(scanId);
+        yield* Ref.set(recorder.live, new Set([scanId]));
+        yield* TestClock.adjust("10 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
+        yield* TestClock.adjust("25 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 1, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["failed", STALE_MESSAGE]));
+      }),
+    ),
+  );
+
+  it.effect("fails a running scan without a live workflow after the stale time", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("dead.example.com");
+        const scanning = yield* Scanning;
+        yield* scanning.markRunning(scanId);
+        yield* TestClock.adjust("4 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
+        yield* TestClock.adjust("2 minutes");
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 1, repaired: 0 });
+      }),
+    ),
+  );
+
+  it.effect("a scan that left the active states is not a candidate", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("race.example.com");
+        const scanning = yield* Scanning;
+        yield* TestClock.adjust("6 minutes");
+        yield* scanning.cancelScan(scanId);
+        expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["canceled", null]));
+      }),
+    ),
+  );
+});

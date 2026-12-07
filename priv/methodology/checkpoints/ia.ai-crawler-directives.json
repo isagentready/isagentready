@@ -1,0 +1,88 @@
+{
+  "id": "ia.ai-crawler-directives",
+  "legacy_id": "1.2",
+  "ar_practice_ids": [
+    "AR-FIND-01"
+  ],
+  "ar_mapping": "full",
+  "name": "AI crawler directives",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MUST",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-01",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "robots.txt determines which paths crawlers may fetch. This checkpoint measures effective crawl access for common AI user agents; it does not infer training consent.",
+  "references": [
+    {
+      "title": "Google robots.txt specification",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9309 - Robots Exclusion Protocol",
+      "url": "https://www.rfc-editor.org/rfc/rfc9309",
+      "kind": "spec"
+    },
+    {
+      "title": "OpenAI GPTBot documentation",
+      "url": "https://platform.openai.com/docs/bots/gptbot",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Let the common AI user agents fetch your public pages in robots.txt.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Find the rules in robots.txt that block AI user agents such as GPTBot, ClaudeBot and PerplexityBot.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add an explicit Allow group for each AI user agent that may fetch your public pages.",
+        "code_example": "User-agent: GPTBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /",
+        "language": "text"
+      },
+      {
+        "order": 3,
+        "action": "Keep Disallow rules only for private paths, for example /account.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.ai-crawler-directives"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/robots.txt",
+    "expect": "No Disallow: / rule applies to GPTBot, ClaudeBot or the * group"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02",
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "AI-crawlerrichtlijnen",
+      "why": "robots.txt bepaalt welke paden crawlers mogen ophalen. Dit checkpoint meet de toegang voor bekende AI-user-agents. Het zegt niets over toestemming voor training.",
+      "fix_summary": "Geef de bekende AI-user-agents in robots.txt toegang tot je publieke pagina's.",
+      "steps": [
+        "Zoek de regels in robots.txt die AI-user-agents zoals GPTBot, ClaudeBot en PerplexityBot blokkeren.",
+        "Voeg een expliciete Allow-groep toe voor elke AI-user-agent die je publieke pagina's mag ophalen.",
+        "Houd Disallow-regels alleen voor privepaden, bijvoorbeeld /account."
+      ],
+      "verify_expect": "Geen regel Disallow: / geldt voor GPTBot, ClaudeBot of de groep *"
+    }
+  }
+}

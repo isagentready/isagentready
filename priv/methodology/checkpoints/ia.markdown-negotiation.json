@@ -1,0 +1,87 @@
+{
+  "id": "ia.markdown-negotiation",
+  "legacy_id": "1.7",
+  "ar_practice_ids": [
+    "AR-READ-09"
+  ],
+  "ar_mapping": "full",
+  "name": "Content negotiation (text/markdown)",
+  "category": "discovery",
+  "stage": "read",
+  "strength": "MAY",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-09",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "AI agents fetch pages programmatically and benefit from machine-readable formats. Serving Markdown via Accept: text/markdown allows agents to consume structured content without HTML parsing overhead, saving up to 80% of tokens while preserving headings, links, and emphasis.",
+  "references": [
+    {
+      "title": "HTTP Content Negotiation - MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Content_negotiation",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9110 - HTTP Semantics: Content Negotiation",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110#name-content-negotiation",
+      "kind": "spec"
+    },
+    {
+      "title": "Cloudflare: Introducing Markdown for Agents",
+      "url": "https://blog.cloudflare.com/markdown-for-agents/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Return Markdown when a request sends Accept: text/markdown, and add Vary: Accept.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Generate a Markdown version of each content page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Return the Markdown version with Content-Type text/markdown when the Accept header asks for it.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Add Vary: Accept so that caches keep the two formats apart.",
+        "code_example": "Content-Type: text/markdown; charset=utf-8\nVary: Accept",
+        "language": "text"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.markdown-negotiation"
+    }
+  },
+  "verify": {
+    "command": "curl -s -o /dev/null -w '%{content_type}\\n' -H 'Accept: text/markdown' https://{domain}/",
+    "expect": "text/markdown"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Content negotiation (text/markdown)",
+      "why": "AI-agents halen pagina's programmatisch op en hebben baat bij machineleesbare formaten. Markdown via Accept: text/markdown bespaart tot 80% tokens en houdt koppen, links en nadruk intact.",
+      "fix_summary": "Geef Markdown terug als een request Accept: text/markdown stuurt, en voeg Vary: Accept toe.",
+      "steps": [
+        "Genereer een Markdown-versie van elke contentpagina.",
+        "Geef de Markdown-versie terug met Content-Type text/markdown als de Accept-header erom vraagt.",
+        "Voeg Vary: Accept toe, zodat caches de twee formaten gescheiden houden."
+      ],
+      "verify_expect": "text/markdown"
+    }
+  }
+}

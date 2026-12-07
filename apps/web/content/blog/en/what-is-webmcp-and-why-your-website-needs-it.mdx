@@ -1,0 +1,595 @@
+---
+slug: "what-is-webmcp-and-why-your-website-needs-it"
+title: "What Is WebMCP and Why Your Website Needs It"
+description: "WebMCP is the W3C proposal that exposes website functions to AI agents. It runs in ChatGPT's desktop browser and on Shopify. We cover the APIs and setup."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-17"
+updatedAt: "2026-11-26"
+readingTime: 10
+order: 16
+---
+
+<Callout type="note">
+
+  <ProseText>Rewritten on 27 August 2026 for the current spec (<InlineCode>document.modelContext</InlineCode>), the browser vendors' published positions, and the OpenAI and Shopify rollouts. It replaces the February version. For the August news itself, read <TextLink href="/en/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026">what changed in August 2026</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseText>The way <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">AI agents interact with websites</TextLink> is changing. Until recently, an agent that wanted to book a flight or search a catalog on your site had to read the accessibility tree or a screenshot, guess which button did what, click, wait, and repeat. WebMCP, a W3C proposal co-edited by engineers from Google and Microsoft, gives websites a standard way to expose their functionality as structured tools that an agent can call directly in the user's own browser session.</ProseText>
+
+<ProseText>In February this was only a Chrome flag and a draft spec, but since August real agents have started using it. OpenAI's ChatGPT desktop browser and Codex call WebMCP tools on pages that register them, Shopify switched tools on for every Liquid storefront, and Chrome and Edge run origin trials. WebKit formally opposes the proposal and Mozilla is neutral, so adoption is still far from settled.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Want to see where your site stands? <TextLink href="https://isagentready.com">Scan your website</TextLink> for a stable-core score when its evidence is complete. We report WebMCP separately as an experimental, non-scored check.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-webmcp">What WebMCP is</ProseHeading>
+
+<ProseText>WebMCP (Web Model Context Protocol) is a browser API developed in the W3C Web Machine Learning Community Group as a Draft Community Group Report. It lets a page register <strong>tools</strong>, which are named functions with a description, a JSON Schema for their input, and an <InlineCode>execute</InlineCode> callback. An agent running in or alongside the browser reads those definitions and calls the tools instead of clicking through the UI. Microsoft's Edge team proposed it in August 2025, and Google's Chrome team co-edits the spec.</ProseText>
+
+<ProseText>The name invites a misreading, so Patrick Brosset, one of its authors, clarified that the browser does not become an MCP server. WebMCP covers the primitives layer (the tool definitions) and leaves the protocol plumbing to the browser and the agent. In other words, you write JavaScript functions and describe their inputs, and you never implement MCP yourself.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="EDITORS" value="Google + Microsoft" variant="default" />
+
+  <StatCard label="STATUS" value="W3C CG draft" variant="default" />
+
+  <StatCard label="IN CHATGPT DESKTOP SINCE" value="25 Aug 2026" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="why-webmcp-matters">Why WebMCP matters</ProseHeading>
+
+<ProseText>In a typical browser-use session today, an agent takes a snapshot of the page, asks a model which element to click, clicks it, waits for the page to settle, and repeats, often dozens of times for one task. Each round trip costs tokens and can break on a moved button or a late-loading modal. To your server, that traffic looks just like a scraper.</ProseText>
+
+<ProseText>With WebMCP, the same task takes a single call. A shop that registers a <InlineCode>search\_products</InlineCode> tool gets a structured request and returns structured results, while the agent never touches a filter dropdown. You choose which functions exist and what inputs they accept. Everything runs in the visitor's browser session with the same cookies and authorization checks your buttons already use.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-lightning-bold" iconColor="teal" title="ONE STRUCTURED CALL">
+
+    <p className="text-sm text-base-content/70">A tool call replaces a loop of snapshots, clicks and waits, and returns data the agent can use directly.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="gold" title="YOU DEFINE THE TOOLS">
+
+    <p className="text-sm text-base-content/70">Only the functions you register exist for the agent. Nothing else on the page becomes a tool by accident.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-user-circle-bold" iconColor="coral" title="SAME SESSION, SAME CHECKS">
+
+    <p className="text-sm text-base-content/70">Tools run in the user's tab with the user's login, so your existing authentication and validation apply.</p>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>When the Chrome preview arrived, Christian Heilmann wrote that "agents have become first-class citizens of the world wide web." Agents can then work with the web's own infrastructure, and you as the site owner decide what is exposed.</ProseText>
+
+<ProseHeading level="h2" id="two-apis-declarative-vs-imperative">Two APIs: declarative and imperative</ProseHeading>
+
+<ProseText>WebMCP gives you two ways to declare tools, and you can mix them on the same page. You can annotate HTML forms with the declarative API, or register JavaScript callbacks with the imperative API.</ProseText>
+
+<ProseHeading level="h3" id="declarative-api">The declarative API: attributes on forms</ProseHeading>
+
+<ProseText>The declarative API is the quickest way to start because it needs no JavaScript. Add a few attributes to an existing form, and the browser turns that form into a tool definition agents can discover and fill in.</ProseText>
+
+<CodeBlock language="html" title="Declarative API: an HTML form with WebMCP attributes" code={"<form\n  id=\"search-flights\"\n  toolname=\"searchFlights\"\n  tooldescription=\"Search for available flights by origin, destination, and date\"\n  toolautosubmit=\"true\"\n>\n  <label for=\"origin\">From</label>\n  <input\n    type=\"text\"\n    id=\"origin\"\n    name=\"origin\"\n    required\n    toolparamdescription=\"Departure airport code (e.g. AMS, JFK, LHR)\"\n  />\n\n  <label for=\"destination\">To</label>\n  <input\n    type=\"text\"\n    id=\"destination\"\n    name=\"destination\"\n    required\n    toolparamdescription=\"Arrival airport code (e.g. CDG, SFO, NRT)\"\n  />\n\n  <label for=\"date\">Date</label>\n  <input\n    type=\"date\"\n    id=\"date\"\n    name=\"date\"\n    required\n    toolparamdescription=\"Departure date in YYYY-MM-DD format\"\n  />\n\n  <button type=\"submit\">Search Flights</button>\n</form>"} />
+
+<ProseText>The declarative API explainer describes these attributes:</ProseText>
+
+<ProseList type="ul">
+
+  <li><InlineCode>toolname</InlineCode>: the tool identifier, such as <InlineCode>searchFlights</InlineCode>.</li>
+
+  <li><InlineCode>tooldescription</InlineCode>: a plain-language summary of what the tool does, which the agent reads to decide when to call it.</li>
+
+  <li><InlineCode>toolparamdescription</InlineCode>: a note on each input so the agent knows what value to supply.</li>
+
+  <li><InlineCode>toolautosubmit</InlineCode>: an optional flag that lets the agent submit the form after filling it in.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>The explainer also proposes two additions to <InlineCode>SubmitEvent</InlineCode>: <InlineCode>agentInvoked</InlineCode>, a boolean that tells your submit handler whether an agent or a person submitted the form, and <InlineCode>respondWith()</InlineCode>, which returns structured output to the agent instead of navigating. Both are in the explainer and not in the main spec text, so treat both as the least settled part of the API.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="imperative-api">The imperative API: registering tools from JavaScript</ProseHeading>
+
+<ProseText>When a task does not fit a form, register a tool in JavaScript on <InlineCode>document.modelContext</InlineCode> with a name, a description, an input schema, optional annotations, and an <InlineCode>execute</InlineCode> callback. The getter moved from <InlineCode>navigator</InlineCode> to <InlineCode>document</InlineCode> in May 2026, because tools belong to a document and a window can outlive one. Chrome 150 deprecates the old location while keeping it as an alias, and OpenAI's browser uses the new one.</ProseText>
+
+<CodeBlock language="javascript" title="Imperative API: registering a tool on document.modelContext" code={"if (typeof document.modelContext?.registerTool === \"function\") {\n  const controller = new AbortController();\n\n  await document.modelContext.registerTool(\n    {\n      name: \"search_products\",\n      description: \"Search the product catalog by keyword, category and maximum price\",\n      inputSchema: {\n        type: \"object\",\n        properties: {\n          query: { type: \"string\", description: \"Search keywords\" },\n          category: {\n            type: \"string\",\n            description: \"Product category filter\",\n            enum: [\"electronics\", \"clothing\", \"home\", \"sports\"],\n          },\n          maxPrice: { type: \"number\", description: \"Maximum price in EUR\" },\n        },\n        required: [\"query\"],\n        additionalProperties: false,\n      },\n      annotations: { readOnlyHint: true },\n      execute: async ({ query, category, maxPrice }) => {\n        const params = new URLSearchParams({ q: query });\n        if (category) params.set(\"category\", category);\n        if (maxPrice) params.set(\"max_price\", String(maxPrice));\n        const res = await fetch(`/api/products?${params}`);\n        return { results: await res.json() };\n      },\n    },\n    { signal: controller.signal }\n  );\n\n  // Later, for example when the component unmounts:\n  // controller.abort(); // unregisters the tool\n}"} />
+
+<ProseText>The feature check is mandatory because <InlineCode>document.modelContext</InlineCode> is undefined outside the origin trials, the Chrome flag, Brave's experiment, and the ChatGPT browser. To remove a tool later, pass an <InlineCode>AbortSignal</InlineCode> in the options object, since the current spec has no other unregister API. Registering a second tool with an existing name rejects with <InlineCode>InvalidStateError</InlineCode>, so keep every tool name unique.</ProseText>
+
+<ProseText>The same interface includes <InlineCode>getTools()</InlineCode> to list registered tools and <InlineCode>executeTool()</InlineCode> to run one, which agents, extensions, and test harnesses use to inspect and call your tools. You can also pass an <InlineCode>exposedTo</InlineCode> list of origins in the options object to control which documents in the frame tree can see a tool.</ProseText>
+
+<ProseText>From Chrome 160, <InlineCode>getTools()</InlineCode> returns <InlineCode>Tool</InlineCode> objects instead of plain dictionaries, and the <InlineCode>window</InlineCode> field is now named <InlineCode>source</InlineCode>. Each <InlineCode>Tool</InlineCode> maps to one registration, so registering the same name again creates a new instance. Any harness that serializes the list has to copy the fields first because <InlineCode>JSON.stringify</InlineCode> on a <InlineCode>Tool</InlineCode> produces <InlineCode>\{\}</InlineCode>. Code that only registers tools needs no change, and the <TextLink href="https://github.com/webmachinelearning/webmcp/pull/348">spec change</TextLink> has the full details.</ProseText>
+
+<ProseHeading level="h3" id="which-api-to-choose">Which API should you use?</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">Declarative API</Eyebrow>
+
+        <Eyebrow as="th">Imperative API</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Implementation</td>
+
+        <td>HTML attributes on forms</td>
+
+        <td>JavaScript registration</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Best for</td>
+
+        <td>Search, contact, login, booking forms</td>
+
+        <td>Complex logic, multi-step workflows, API calls</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">JavaScript needed</td>
+
+        <td>No</td>
+
+        <td>Yes</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Dynamic behavior</td>
+
+        <td>Limited to form submission</td>
+
+        <td>Full async logic, API calls, state updates</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Response format</td>
+
+        <td>Form submit, optionally <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">respondWith()</code></td>
+
+        <td>Whatever <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">execute</code> returns</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Effort</td>
+
+        <td>Minutes per form</td>
+
+        <td>Hours per tool</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In practice, you will use both. Annotate the forms you already have, and use the imperative API for actions without a form.</ProseText>
+
+<ProseHeading level="h2" id="user-interaction-and-consent">Consent, confirmation and what the browser enforces</ProseHeading>
+
+<ProseText>The spec says very little about user consent. It restricts the API to secure contexts (HTTPS), gates access behind a <InlineCode>tools</InlineCode> permissions policy that defaults to <InlineCode>'self'</InlineCode>, lets you scope tools to specific origins with <InlineCode>exposedTo</InlineCode>, and supports a <InlineCode>readOnlyHint</InlineCode> annotation to mark tools that change no state. There is no built-in confirmation dialog and no API for a tool to ask the user a question mid-run.</ProseText>
+
+<ProseText>The agent handles confirmation itself. OpenAI gives every tool call a safety review, applies its normal confirmation rules to consequential actions like purchases, messages, deletions, or permission changes, and shows a "Site tools" panel with every definition and a log of calls. Its docs state that "website-provided tool definitions and results are untrusted content", which is the right stance. On your server, treat an agent call like any other request from a browser you do not control, with the same validation and authorization checks as a form post.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Set <InlineCode>readOnlyHint</InlineCode> only where it is true. It is the one signal an agent has to decide whether it can call a tool without asking, so a wrong hint on a tool that changes state is a bug you introduced yourself.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="discovery-page-and-site-level">Discovery: what exists and what does not</ProseHeading>
+
+<ProseText>Once an agent opens your page in a browser that supports WebMCP, it discovers every registered tool through <InlineCode>getTools()</InlineCode>. That per-page lookup is the only discovery mechanism in the spec.</ProseText>
+
+<ProseText>Site-level discovery, where an agent checks what your site can do before opening a page, is still an open discussion in the community group with no spec proposal. No browser or agent documents that it reads a manifest, and neither Shopify nor OpenAI publishes one. Our scanner used to award points for <InlineCode>/.well-known/webmcp.json</InlineCode>, and on 27 August we removed that check because there is no format to conform to and nothing reads it, including ChatGPT. As I covered in the <TextLink href="/en/blog/webmcp-live-in-chatgpt-and-codex-what-changed-august-2026#what-the-tools-look-like-from-the-outside">August post</TextLink>, your tools stay invisible to anything outside a WebMCP-capable browser.</ProseText>
+
+<ProseHeading level="h2" id="current-status-and-browser-support">Where WebMCP runs today</ProseHeading>
+
+<ProseText>WebMCP is a Draft Community Group Report and is not on the W3C standards track. Here is where support stands on 27 August 2026:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Where</Eyebrow>
+
+        <Eyebrow as="th">Status</Eyebrow>
+
+        <Eyebrow as="th">Notes</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Chrome</td>
+
+        <td>Origin trial from Chrome 149</td>
+
+        <td>Local testing via <code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">chrome://flags/\#enable-webmcp-testing</code>; Gemini in Chrome announced at I/O as a client, no date yet</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Edge</td>
+
+        <td>Origin trial, Edge 150</td>
+
+        <td>Microsoft co-edits the spec</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Brave</td>
+
+        <td>Experimental</td>
+
+        <td>Support in Leo AI chat</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ChatGPT desktop app</td>
+
+        <td>Live since 25 August 2026</td>
+
+        <td>Built-in browser, for ChatGPT Work and Codex, GPT-5.6 Sol and Terra</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Firefox</td>
+
+        <td>Position: neutral</td>
+
+        <td>Mozilla's interest is in the declarative variant; no implementation</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Safari</td>
+
+        <td>Position: oppose</td>
+
+        <td>WebKit cites privacy, security, API design and venue concerns; no implementation</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>Two platforms did more for adoption than any browser. On 5 August, Shopify switched WebMCP on for every Liquid storefront, adding ten tools from <InlineCode>search\_catalog</InlineCode> to <InlineCode>proceed\_to\_checkout</InlineCode> with nothing for merchants to install. On 6 August, Cloudflare opened a developer preview that injects a bridge script at the edge and registers tools on <InlineCode>document.modelContext</InlineCode> behind a single toggle. Google's own list of companies testing WebMCP, from I/O 2026, includes Expedia, Booking.com, Shopify, Credit Karma, TurboTax, Redfin, Etsy, Instacart, and Target.</ProseText>
+
+<ProseHeading level="h2" id="what-is-still-open">What is still open</ProseHeading>
+
+<ProseText>In February I mapped adoption as a browser-led timeline, and I got that wrong. Platforms and agent vendors are driving adoption while browsers follow. Four points remain open:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Standards track.</strong> Because WebMCP is still a Community Group report, WebKit's opposition makes moving it onto the W3C standards track harder.</li>
+
+  <li><strong>Safari.</strong> As long as WebKit opposes the proposal, Safari users have no WebMCP path, so agent vendors will probably keep DOM-driven fallbacks around for a long time.</li>
+
+  <li><strong>API churn.</strong> The getter moved once already, <InlineCode>getTools()</InlineCode> and <InlineCode>executeTool()</InlineCode> arrived in July and August, and Chrome 160 changes what <InlineCode>getTools()</InlineCode> returns. Chrome plans more breaking changes before a stable subset in early 2027. Feature-detect everything and keep the fallback shim.</li>
+
+  <li><strong>Discovery.</strong> Without a site-level discovery format, agents only learn about your tools once they visit your page, so search visibility still decides who gets found.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="how-to-implement-webmcp">How to implement WebMCP today</ProseHeading>
+
+<ProseText>You do not have to wait for broad browser support. The declarative API takes a few HTML attributes, the imperative API takes a small module, and browsers without WebMCP ignore both.</ProseText>
+
+<ProseHeading level="h3" id="step-1-annotate-forms">Step 1: annotate your existing forms</ProseHeading>
+
+<ProseText>Start with your main forms (search, contact, booking, or login) and add the attributes below. Each form takes a few minutes:</ProseText>
+
+<CodeBlock language="html" title="Search form with WebMCP attributes" code={"<form\n  action=\"/search\"\n  method=\"get\"\n  toolname=\"searchProducts\"\n  tooldescription=\"Search products by keyword. Returns matching products with prices and availability.\"\n>\n  <label for=\"q\">Search</label>\n  <input\n    type=\"search\"\n    id=\"q\"\n    name=\"q\"\n    required\n    toolparamdescription=\"Search keywords, for example: wireless headphones\"\n  />\n  <button type=\"submit\">Search</button>\n</form>"} />
+
+<ProseHeading level="h3" id="step-2-register-imperative-tools">Step 2: register imperative tools</ProseHeading>
+
+<ProseText>For functionality without a form, such as checking stock, comparing products or calculating shipping, register tools from a module:</ProseText>
+
+<CodeBlock language="javascript" title="Registering a read-only availability tool" code={"const mc = document.modelContext ?? navigator.modelContext; // shim while Chrome 150 keeps the alias\n\nif (typeof mc?.registerTool === \"function\") {\n  await mc.registerTool({\n    name: \"check_availability\",\n    description: \"Check whether a product is in stock at a store near a postal code\",\n    inputSchema: {\n      type: \"object\",\n      properties: {\n        productId: { type: \"string\", description: \"Product SKU or ID\" },\n        postalCode: { type: \"string\", description: \"Postal code for the store lookup\" },\n      },\n      required: [\"productId\"],\n      additionalProperties: false,\n    },\n    annotations: { readOnlyHint: true },\n    execute: async ({ productId, postalCode }) => {\n      const res = await fetch(`/api/availability/${encodeURIComponent(productId)}?postal=${encodeURIComponent(postalCode ?? \"\")}`);\n      if (!res.ok) {\n        return { error: \"Unknown product ID. Use the SKU shown on the product page.\" };\n      }\n      return await res.json();\n    },\n  });\n}"} />
+
+<ProseHeading level="h3" id="step-3-handle-agent-submissions">Step 3: handle agent submissions differently</ProseHeading>
+
+<ProseText>When an agent submits a form you probably want to return structured data instead of a redirect, and log the interaction separately. The declarative explainer's <InlineCode>SubmitEvent.agentInvoked</InlineCode> and <InlineCode>respondWith()</InlineCode> are for that:</ProseText>
+
+<CodeBlock language="javascript" title="Responding to an agent-invoked form submission" code={"document.getElementById(\"search-form\").addEventListener(\"submit\", (event) => {\n  if (!event.agentInvoked) {\n    return; // people get the normal navigation\n  }\n\n  event.preventDefault();\n  const formData = new FormData(event.target);\n  const results = performSearch(formData.get(\"q\"));\n\n  event.respondWith({ results, total: results.length });\n});"} />
+
+<ProseHeading level="h3" id="step-4-test-and-validate">Step 4: test in a real agent</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Open the page in the ChatGPT desktop app (ChatGPT Work or Codex) and check "Site tools" in the address bar to inspect every tool definition your page registered.</li>
+
+  <li>In Chrome, enable <InlineCode>chrome://flags/\#enable-webmcp-testing</InlineCode> and install the Model Context Tool Inspector extension to list and call tools by hand.</li>
+
+  <li>For production traffic, register for the Chrome origin trial (from Chrome 149) or the Edge origin trial (Edge 150).</li>
+
+  <li>Call every tool with wrong and missing inputs and verify that the error messages help an agent recover.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="what-you-get">What implementing WebMCP gets you</ProseHeading>
+
+<ProseText>Agents that support WebMCP can finish a task on your site instead of dropping out halfway through. Right now that covers ChatGPT's desktop browser, Brave's experiment, and any agent using the Chrome and Edge origin trials. I have not seen published conversion numbers yet, and I would be skeptical of any that showed up this early.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="TASKS THAT COMPLETE">
+
+    <p className="text-sm text-base-content/70">Search, availability and cart actions become one call each, with nothing to mis-click along the way.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-eye-bold" iconColor="gold" title="AGENTS READ YOUR WORDS">
+
+    <p className="text-sm text-base-content/70">The tool descriptions you write are what the agent believes your site can do. On Shopify, Shopify wrote them; everywhere else you do.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="coral" title="FEWER GUESSES ON YOUR PAGE">
+
+    <p className="text-sm text-base-content/70">Agents that use tools stop brute-forcing forms, which is better for your logs and your rate limits.</p>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-trophy-bold" iconColor="teal" title="A CALLABLE SITE">
+
+    <p className="text-sm text-base-content/70">Sites without tools are still driven through the UI. A callable site gives the agent a defined action where it would otherwise guess.</p>
+
+  </AlertCard>
+
+</div>
+
+<ProseText>Responsive design became standard in the mobile era, and it is still too early to tell whether agent-callable sites will follow the same path. The shops that got WebMCP from Shopify this month without any work are the first test of that idea.</ProseText>
+
+<ProseHeading level="h2" id="who-should-implement-webmcp">Who should implement WebMCP?</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>E-commerce:</strong> catalog search, product details, cart and checkout. On a stock Shopify Liquid theme you already have these; check what Shopify exposed on your behalf.</li>
+
+  <li><strong>Travel and hospitality:</strong> flight, hotel and rental search. Multi-step bookings work, but each step is a tool call on the page the agent is on, since there is no cross-page flow definition in the spec.</li>
+
+  <li><strong>SaaS platforms:</strong> account management, configuration, support tickets. Let agents perform administrative tasks through well-defined tools, with your existing permissions.</li>
+
+  <li><strong>Financial services:</strong> account lookups, transaction history, calculators. Mark read-only tools honestly and leave anything that moves money to the agent's confirmation flow.</li>
+
+  <li><strong>Healthcare:</strong> appointment scheduling, provider search, refill requests. Structured tools with clear input schemas reduce errors in workflows where a wrong click matters.</li>
+
+  <li><strong>Real estate:</strong> property search, mortgage calculators, viewing appointments.</li>
+
+  <li><strong>Content publishers:</strong> even read-only sites gain from the declarative API on their search form.</li>
+
+</ProseList>
+
+<ProseText>Start with your highest-traffic form. A search form with WebMCP attributes takes five minutes and makes your most important functionality callable.</ProseText>
+
+<ProseHeading level="h2" id="webmcp-vs-other-protocols">WebMCP vs other agent protocols</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Protocol</Eyebrow>
+
+        <Eyebrow as="th">Scope</Eyebrow>
+
+        <Eyebrow as="th">Where it runs</Eyebrow>
+
+        <Eyebrow as="th">Best for</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">WebMCP</td>
+
+        <td>Client-side tool exposure</td>
+
+        <td>In the browser (JavaScript)</td>
+
+        <td>Interactive websites, forms, SPAs</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">MCP</td>
+
+        <td>Server-side tool protocol</td>
+
+        <td>Backend servers</td>
+
+        <td>APIs, databases, backend services</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">A2A</td>
+
+        <td>Agent-to-agent communication</td>
+
+        <td>Between agents</td>
+
+        <td>Multi-agent orchestration</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">OpenAPI</td>
+
+        <td>API documentation</td>
+
+        <td>Backend servers</td>
+
+        <td>REST APIs, developer integrations</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium"><TextLink href="/en/blog/what-is-agents-json-advertising-ai-agent-capabilities"> agents.json </TextLink></td>
+
+        <td>Agent endpoint discovery</td>
+
+        <td>Static file</td>
+
+        <td>Listing available agent endpoints</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>These protocols cover different parts of the stack. WebMCP exposes actions inside the browser, <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> connects backend tools, <TextLink href="/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication">A2A</TextLink> coordinates work between agents, and OpenAPI documents your REST APIs.</ProseText>
+
+<ProseHeading level="h2" id="best-practices">Best practices</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><strong>Feature-detect, always.</strong> <InlineCode>document.modelContext</InlineCode> is undefined in most browsers today, and calling it without a check throws.</li>
+
+  <li><strong>Pick unique verb-based names.</strong> Use names like <InlineCode>search\_flights</InlineCode>, <InlineCode>book\_hotel</InlineCode>, or <InlineCode>submit\_ticket</InlineCode>, since a duplicate name rejects the registration.</li>
+
+  <li><strong>Write descriptions for someone who has never seen your site.</strong> That text is all the agent sees when deciding whether to call the tool.</li>
+
+  <li><strong>Keep the tool list short.</strong> Every registered tool uses context on every visit, so expose only the tasks people actually come for.</li>
+
+  <li><strong>Accept raw user input</strong> and normalize it yourself, including natural-language dates, flexible formats, and common typos.</li>
+
+  <li><strong>Return errors an agent can act on.</strong> Return a message like "Invalid airport code. Expected a 3-letter IATA code like AMS or JFK" instead of a bare 400.</li>
+
+  <li><strong>Set <InlineCode>readOnlyHint</InlineCode> honestly</strong>, and never use it to skip a confirmation the user would expect.</li>
+
+  <li><strong>Reuse your existing endpoints and checks.</strong> A tool is another entry point to logic you already run, so it needs the same authorization checks.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="getting-started">Getting started</ProseHeading>
+
+<ProseText>You do not need to build everything at once. Work through these steps in order of return on effort:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Add WebMCP attributes to your search form for the highest impact at the lowest effort.</li>
+
+  <li>Annotate your contact and login forms.</li>
+
+  <li>Register imperative, read-only tools for the lookups visitors ask about most, such as availability, pricing, and order status.</li>
+
+  <li>Open your site in the ChatGPT desktop app and check what "Site tools" shows an agent.</li>
+
+  <li>Add state-changing tools last, and verify that each one runs the same checks as the button it replaces.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText><TextLink href="https://isagentready.com">Run a scan on IsAgentReady</TextLink> to see your current Agent Protocols score. The scanner checks declarative annotations, <InlineCode>document.modelContext</InlineCode> registrations (including feature-detected adapters like Shopify's), form quality, and interactive surface coverage, then points you to what to fix first.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://webmachinelearning.github.io/webmcp/"> WebMCP specification </TextLink> (W3C Web Machine Learning Community Group draft, August 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/declarative-api-explainer.md"> WebMCP declarative API explainer </TextLink></li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md"> WebMCP implementation status </TextLink> (updated 26 August 2026)</li>
+
+  <li><TextLink href="https://github.com/webmachinelearning/webmcp/pull/184"> Move the modelContext getter to Document </TextLink> (merged 27 May 2026)</li>
+
+  <li><TextLink href="https://github.com/WebKit/standards-positions/issues/670"> WebKit standards position on WebMCP: oppose </TextLink> (June 2026)</li>
+
+  <li><TextLink href="https://github.com/mozilla/standards-positions/issues/1412"> Mozilla standards position on WebMCP: neutral </TextLink> (2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/blog/ai-webmcp-origin-trial"> Join the WebMCP origin trial </TextLink> (Chrome for Developers, June 2026)</li>
+
+  <li><TextLink href="https://developer.chrome.com/docs/ai/webmcp"> WebMCP developer guide </TextLink> (Chrome for Developers)</li>
+
+  <li><TextLink href="https://developer.chrome.com/blog/chrome-at-io26"> 15 updates from Google I/O 2026 </TextLink> (Chrome for Developers, list of companies experimenting with WebMCP)</li>
+
+  <li><TextLink href="https://patrickbrosset.com/articles/2026-02-23-webmcp-updates-clarifications-and-next-steps/"> WebMCP updates, clarifications, and next steps </TextLink> (Patrick Brosset, Microsoft, February 2026)</li>
+
+  <li><TextLink href="https://christianheilmann.com/2026/02/16/webmcp-a-much-needed-way-to-make-agents-play-with-rather-than-against-the-web/"> WebMCP: a much needed way to make agents play with rather than against the web </TextLink> (Christian Heilmann, February 2026)</li>
+
+  <li><TextLink href="https://learn.chatgpt.com/docs/webmcp"> Site tools, ChatGPT documentation </TextLink> (OpenAI, August 2026)</li>
+
+  <li><TextLink href="https://shopify.dev/changelog/webmcp-liquid-hydrogen"> WebMCP support for Liquid and Hydrogen storefronts </TextLink> (Shopify developer changelog, 5 August 2026)</li>
+
+  <li><TextLink href="https://blog.cloudflare.com/webmcp/"> Give any website a WebMCP interface </TextLink> (Cloudflare, 6 August 2026)</li>
+
+</ProseList>

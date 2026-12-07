@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="viz" viewBox="0 0 760 592" width="760" height="592" role="img" aria-label="Mean score change per class of site, by step">
+<style>
+  .viz { --surface: #ffffff; --text: #191919; --muted: #666666; --grid: #e4e4e4;
+    --series-1: #257de0; --series-2: #f47230; --seq-low: #cce3fd; --seq-high: #0f4a96; }
+  @media (prefers-color-scheme: dark) {
+    .viz { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --grid: #3a3a3a;
+      --series-1: #338ced; --series-2: #e76624; --seq-low: #1f2f45; --seq-high: #84b9f3; }
+  }
+  .bg { fill: var(--surface); }
+  .title { fill: var(--text); font: 600 15px system-ui, sans-serif; }
+  .label { fill: var(--text); font: 12px system-ui, sans-serif; }
+  .muted { fill: var(--muted); font: 11px system-ui, sans-serif; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .s1 { fill: var(--series-1); }
+  .s2 { fill: var(--series-2); }
+</style>
+<rect class="bg" x="0" y="0" width="760" height="592"/>
+<text class="title" x="16" y="24">Mean score change per class of site, by step</text>
+<line class="grid" x1="260" x2="260" y1="66" y2="552"/><text class="muted" x="260" y="568" text-anchor="middle">-15</text>
+<line class="grid" x1="339.3333333333333" x2="339.3333333333333" y1="66" y2="552"/><text class="muted" x="339.3333333333333" y="568" text-anchor="middle">-10</text>
+<line class="grid" x1="418.66666666666663" x2="418.66666666666663" y1="66" y2="552"/><text class="muted" x="418.66666666666663" y="568" text-anchor="middle">-5</text>
+<line class="grid" x1="498" x2="498" y1="66" y2="552"/><text class="muted" x="498" y="568" text-anchor="middle">0</text>
+<line class="grid" x1="577.3333333333333" x2="577.3333333333333" y1="66" y2="552"/><text class="muted" x="577.3333333333333" y="568" text-anchor="middle">+5</text>
+<line class="grid" x1="656.6666666666667" x2="656.6666666666667" y1="66" y2="552"/><text class="muted" x="656.6666666666667" y="568" text-anchor="middle">+10</text>
+<line class="grid" x1="736" x2="736" y1="66" y2="552"/><text class="muted" x="736" y="568" text-anchor="middle">+15</text>
+<rect class="s1" x="16" y="38" width="12" height="12" rx="2"/><text class="label" x="34" y="48">Security headers leave the headline</text>
+<rect class="s2" x="290" y="38" width="12" height="12" rx="2"/><text class="label" x="308" y="48">New categories, points, merges and weights (before the gate)</text>
+<text class="label" x="250" y="87" text-anchor="end">surfaces: website+api+auth+mcp (n=7)</text>
+
+<rect class="s2" x="498" y="86" width="22.213333333333367" height="10" rx="2"><title>surfaces: website+api+auth+mcp (n=7). New categories, points, merges and weights: 1.4 points</title></rect>
+<text class="label" x="250" y="117" text-anchor="end">surfaces: website+api+mcp (n=21)</text>
+<rect class="s1" x="498" y="104" width="6.346666666666692" height="10" rx="2"><title>surfaces: website+api+mcp (n=21). Security headers leave the headline: 0.4 points</title></rect>
+<rect class="s2" x="498" y="116" width="17.453333333333376" height="10" rx="2"><title>surfaces: website+api+mcp (n=21). New categories, points, merges and weights: 1.1 points</title></rect>
+<text class="label" x="250" y="147" text-anchor="end">surfaces: website+api (n=22)</text>
+<rect class="s1" x="498" y="134" width="25.386666666666656" height="10" rx="2"><title>surfaces: website+api (n=22). Security headers leave the headline: 1.6 points</title></rect>
+<rect class="s2" x="498" y="146" width="1.5866666666666447" height="10" rx="2"><title>surfaces: website+api (n=22). New categories, points, merges and weights: 0.1 points</title></rect>
+<text class="label" x="250" y="177" text-anchor="end">content: weak (n=134)</text>
+<rect class="s1" x="498" y="164" width="188.81333333333328" height="10" rx="2"><title>content: weak (n=134). Security headers leave the headline: 11.9 points</title></rect>
+<rect class="s2" x="342.50666666666666" y="176" width="155.49333333333334" height="10" rx="2"><title>content: weak (n=134). New categories, points, merges and weights: -9.8 points</title></rect>
+<text class="label" x="250" y="207" text-anchor="end">security headers: strong (n=154)</text>
+<rect class="s1" x="498" y="194" width="7.933333333333394" height="10" rx="2"><title>security headers: strong (n=154). Security headers leave the headline: 0.5 points</title></rect>
+<rect class="s2" x="498" y="206" width="26.973333333333358" height="10" rx="2"><title>security headers: strong (n=154). New categories, points, merges and weights: 1.7 points</title></rect>
+<text class="label" x="250" y="237" text-anchor="end">surfaces: website+commerce (n=11)</text>
+<rect class="s1" x="498" y="224" width="52.360000000000014" height="10" rx="2"><title>surfaces: website+commerce (n=11). Security headers leave the headline: 3.3 points</title></rect>
+<rect class="s2" x="498" y="236" width="12.693333333333385" height="10" rx="2"><title>surfaces: website+commerce (n=11). New categories, points, merges and weights: 0.8 points</title></rect>
+<text class="label" x="250" y="267" text-anchor="end">content: strong (n=208)</text>
+<rect class="s1" x="498" y="254" width="55.5333333333333" height="10" rx="2"><title>content: strong (n=208). Security headers leave the headline: 3.5 points</title></rect>
+<rect class="s2" x="498" y="266" width="22.213333333333367" height="10" rx="2"><title>content: strong (n=208). New categories, points, merges and weights: 1.4 points</title></rect>
+<text class="label" x="250" y="297" text-anchor="end">all: all sites (n=435)</text>
+<rect class="s1" x="498" y="284" width="85.67999999999995" height="10" rx="2"><title>all: all sites (n=435). Security headers leave the headline: 5.4 points</title></rect>
+<rect class="s2" x="498" y="296" width="3.1733333333332894" height="10" rx="2"><title>all: all sites (n=435). New categories, points, merges and weights: 0.2 points</title></rect>
+<text class="label" x="250" y="327" text-anchor="end">surfaces: website+api+auth (n=11)</text>
+<rect class="s1" x="498" y="314" width="44.42666666666673" height="10" rx="2"><title>surfaces: website+api+auth (n=11). Security headers leave the headline: 2.8 points</title></rect>
+<rect class="s2" x="498" y="326" width="46.01333333333332" height="10" rx="2"><title>surfaces: website+api+auth (n=11). New categories, points, merges and weights: 2.9 points</title></rect>
+<text class="label" x="250" y="357" text-anchor="end">surfaces: website+api+commerce+mcp (n=5)</text>
+<rect class="s1" x="498" y="344" width="53.946666666666715" height="10" rx="2"><title>surfaces: website+api+commerce+mcp (n=5). Security headers leave the headline: 3.4 points</title></rect>
+<rect class="s2" x="498" y="356" width="41.25333333333333" height="10" rx="2"><title>surfaces: website+api+commerce+mcp (n=5). New categories, points, merges and weights: 2.6 points</title></rect>
+<text class="label" x="250" y="387" text-anchor="end">surfaces: website+auth+commerce (n=6)</text>
+<rect class="s1" x="498" y="374" width="66.63999999999999" height="10" rx="2"><title>surfaces: website+auth+commerce (n=6). Security headers leave the headline: 4.2 points</title></rect>
+<rect class="s2" x="498" y="386" width="28.559999999999945" height="10" rx="2"><title>surfaces: website+auth+commerce (n=6). New categories, points, merges and weights: 1.8 points</title></rect>
+<text class="label" x="250" y="417" text-anchor="end">surfaces: website only (n=331)</text>
+<rect class="s1" x="498" y="404" width="109.48000000000002" height="10" rx="2"><title>surfaces: website only (n=331). Security headers leave the headline: 6.9 points</title></rect>
+<rect class="s2" x="490.06666666666666" y="416" width="7.933333333333337" height="10" rx="2"><title>surfaces: website only (n=331). New categories, points, merges and weights: -0.5 points</title></rect>
+<text class="label" x="250" y="447" text-anchor="end">surfaces: website+auth (n=15)</text>
+<rect class="s1" x="498" y="434" width="63.4666666666667" height="10" rx="2"><title>surfaces: website+auth (n=15). Security headers leave the headline: 4.0 points</title></rect>
+<rect class="s2" x="498" y="446" width="55.5333333333333" height="10" rx="2"><title>surfaces: website+auth (n=15). New categories, points, merges and weights: 3.5 points</title></rect>
+<text class="label" x="250" y="477" text-anchor="end">security headers: weak (n=131)</text>
+<rect class="s1" x="498" y="464" width="207.85333333333335" height="10" rx="2"><title>security headers: weak (n=131). Security headers leave the headline: 13.1 points</title></rect>
+<rect class="s2" x="412.32" y="476" width="85.68" height="10" rx="2"><title>security headers: weak (n=131). New categories, points, merges and weights: -5.4 points</title></rect>
+<text class="label" x="250" y="507" text-anchor="end">security headers: mixed (n=140)</text>
+<rect class="s1" x="498" y="494" width="93.61333333333334" height="10" rx="2"><title>security headers: mixed (n=140). Security headers leave the headline: 5.9 points</title></rect>
+<rect class="s2" x="498" y="506" width="50.77333333333331" height="10" rx="2"><title>security headers: mixed (n=140). New categories, points, merges and weights: 3.2 points</title></rect>
+<text class="label" x="250" y="537" text-anchor="end">content: mixed (n=93)</text>
+<rect class="s1" x="498" y="524" width="104.72000000000003" height="10" rx="2"><title>content: mixed (n=93). Security headers leave the headline: 6.6 points</title></rect>
+<rect class="s2" x="498" y="536" width="57.120000000000005" height="10" rx="2"><title>content: mixed (n=93). New categories, points, merges and weights: 3.6 points</title></rect>
+</svg>

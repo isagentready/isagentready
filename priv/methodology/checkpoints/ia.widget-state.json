@@ -1,0 +1,75 @@
+{
+  "id": "ia.widget-state",
+  "legacy_id": "3.15",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Dynamic widget state",
+  "category": "semantics",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WAI-ARIA Authoring Practices",
+    "url": "https://www.w3.org/WAI/ARIA/apg/"
+  },
+  "why": "Agents operate interactive widgets through the accessibility tree. Expandable panels, tabs, menus, switches, dialogs, and async status areas need explicit state so agents can tell what is open, selected, checked, current, or updating.",
+  "references": [
+    {
+      "title": "WAI-ARIA Authoring Practices",
+      "url": "https://www.w3.org/WAI/ARIA/apg/",
+      "kind": "guide"
+    },
+    {
+      "title": "MDN ARIA states and properties",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes",
+      "kind": "guide"
+    },
+    {
+      "title": "WCAG Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Expose the state of interactive widgets with ARIA state attributes.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add aria-expanded and aria-controls to disclosure buttons.",
+        "code_example": "<button aria-expanded=\"false\" aria-controls=\"filters\">Filters</button>\n<section id=\"filters\" hidden>...</section>",
+        "language": "html"
+      },
+      {
+        "order": 2,
+        "action": "Add aria-selected to tabs, aria-checked to switches and role=\"status\" to async messages.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.widget-state"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Status van dynamische widgets",
+      "why": "Agents bedienen interactieve widgets via de accessibility tree. Panelen, tabs, menu's, schakelaars, dialogen en statusgebieden hebben een expliciete status nodig, zodat agents zien wat open, gekozen of bezig is.",
+      "fix_summary": "Toon de status van interactieve widgets met ARIA-statusattributen.",
+      "steps": [
+        "Voeg aria-expanded en aria-controls toe aan uitklapknoppen.",
+        "Voeg aria-selected toe aan tabs, aria-checked aan schakelaars en role=\"status\" aan asynchrone meldingen."
+      ]
+    }
+  }
+}

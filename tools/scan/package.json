@@ -1,0 +1,12 @@
+{
+  "name": "@isagentready/scan-tool",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@isagentready/outbound-transport": "workspace:*",
+    "@isagentready/scan-runner": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  }
+}

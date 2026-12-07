@@ -1,0 +1,82 @@
+/**
+ * The inline theme script of the document head. A port of the script in `root.html.heex`.
+ * It runs before the first paint, so the page never shows the wrong theme. The script also
+ * handles the theme and locale events of the design system toggles.
+ */
+import { m } from "@isagentready/i18n";
+import { htmlSafeJson } from "./json.ts";
+
+const body = `
+  const html = document.documentElement;
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const read = () => { try { return localStorage.getItem("phx:theme"); } catch { return null; } };
+  const write = (value) => { try { value === null ? localStorage.removeItem("phx:theme") : localStorage.setItem("phx:theme", value); } catch {} };
+  const resolveTheme = (choice) => choice === "system" ? (mq.matches ? "dark" : "light") : choice;
+  const themeIcons = { system: "ph-desktop", light: "ph-sun", dark: "ph-moon" };
+  const syncIcons = (choice) => {
+    const icon = themeIcons[choice] || "ph-desktop";
+    document.querySelectorAll(".theme-toggle-track").forEach((btn) => {
+      const el = btn.querySelector("span");
+      if (!el) return;
+      Object.values(themeIcons).forEach((c) => el.classList.remove(c));
+      el.classList.add(icon);
+      btn.setAttribute("aria-label", LABELS[choice] || "Toggle theme");
+    });
+  };
+  const applyTheme = (choice) => {
+    html.setAttribute("data-theme-choice", choice);
+    write(choice === "system" ? null : choice);
+    html.setAttribute("data-theme", resolveTheme(choice));
+    syncIcons(choice);
+  };
+  applyTheme(read() || "system");
+  mq.addEventListener("change", () => { if (!read()) applyTheme("system"); });
+  window.addEventListener("storage", (e) => e.key === "phx:theme" && applyTheme(e.newValue || "system"));
+  const animateTheme = (choice, origin) => {
+    if (!document.startViewTransition || !origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      applyTheme(choice);
+      return;
+    }
+    const rect = origin.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const maxRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    html.style.setProperty("--theme-x", x + "px");
+    html.style.setProperty("--theme-y", y + "px");
+    html.style.setProperty("--theme-r", maxRadius + "px");
+    const transition = document.startViewTransition(() => applyTheme(choice));
+    transition.ready.then(() => {
+      html.animate(
+        { clipPath: ["circle(0px at var(--theme-x) var(--theme-y))", "circle(var(--theme-r) at var(--theme-x) var(--theme-y))"] },
+        { duration: 500, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
+      );
+    });
+  };
+  const origin = () => document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  const cycle = { system: "light", light: "dark", dark: "system" };
+  window.addEventListener("phx:cycle-theme", () => {
+    const current = html.getAttribute("data-theme-choice") || "system";
+    animateTheme(cycle[current] || "light", origin());
+  });
+  window.addEventListener("phx:set-theme", (e) => {
+    const theme = e.detail && e.detail.value;
+    if (theme === "system" || theme === "light" || theme === "dark") animateTheme(theme, origin());
+  });
+  window.addEventListener("phx:set-locale", (e) => {
+    const locale = e.detail && e.detail.value;
+    if (locale !== "en" && locale !== "nl") return;
+    const current = html.getAttribute("lang") || "en";
+    if (locale === current) return;
+    const pathname = window.location.pathname.replace(/^\\/(en|nl)/, "");
+    window.location.href = "/" + locale + (pathname || "/") + window.location.search + window.location.hash;
+  });
+`;
+
+/** The script text for the current locale. */
+export const themeScript = (): string =>
+  `(() => {
+  const LABELS = ${htmlSafeJson({
+    system: m.default_theme_system_7924d267(),
+    light: m.default_theme_light_7ea6d1aa(),
+    dark: m.default_theme_dark_89f12b5a(),
+  })};${body}})();`;

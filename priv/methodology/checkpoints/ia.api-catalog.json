@@ -1,0 +1,74 @@
+{
+  "id": "ia.api-catalog",
+  "legacy_id": "4.10",
+  "ar_practice_ids": [
+    "AR-READ-06",
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "full",
+  "name": "API Catalog (RFC 9727)",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-06",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "An API Catalog (RFC 9727 with an RFC 9264 linkset) gives agents one discovery endpoint for all APIs of the site. It links to OpenAPI documents, human docs and health endpoints.",
+  "references": [
+    {
+      "title": "RFC 9727 API Catalog",
+      "url": "https://datatracker.ietf.org/doc/rfc9727/",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 9264 Linkset",
+      "url": "https://datatracker.ietf.org/doc/rfc9264/",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Serve /.well-known/api-catalog as an application/linkset+json document.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create a linkset with one entry per API and service-desc, service-doc and status links.",
+        "code_example": "{\n  \"linkset\": [{\n    \"anchor\": \"https://example.com/api/v1\",\n    \"service-desc\": [{\"href\": \"https://example.com/openapi.json\", \"type\": \"application/openapi+json\"}],\n    \"service-doc\": [{\"href\": \"https://example.com/docs\", \"type\": \"text/html\"}]\n  }]\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Serve it at /.well-known/api-catalog with Content-Type application/linkset+json.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.api-catalog"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/api-catalog | jq -e '.linkset | length > 0'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "API Catalog (RFC 9727)",
+      "why": "Een API Catalog (RFC 9727 met een RFC 9264-linkset) geeft agents een discoverypunt voor alle API's van de site. Het linkt naar OpenAPI-documenten, docs en health-endpoints.",
+      "fix_summary": "Lever /.well-known/api-catalog als application/linkset+json-document.",
+      "steps": [
+        "Maak een linkset met een entry per API en links voor service-desc, service-doc en status.",
+        "Lever het op /.well-known/api-catalog met Content-Type application/linkset+json."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

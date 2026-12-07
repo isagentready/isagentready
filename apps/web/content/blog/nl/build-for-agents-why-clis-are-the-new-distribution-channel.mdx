@@ -1,0 +1,292 @@
+---
+slug: "build-for-agents-why-clis-are-the-new-distribution-channel"
+title: "Build for Agents: waarom CLI's het nieuwe distributiekanaal zijn"
+description: "Andrej Karpathy noemt CLI's interessant omdat het legacy-technologie is die agents goed parsen. We behandelen CLI's, MCP-servers en documentatie."
+tags: ["ai-agents","agent-protocols","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-03-05"
+readingTime: 11
+order: 10
+---
+
+<ProseText>Vorige week plaatste Andrej Karpathy, voormalig AI-directeur bij Tesla, een bericht over CLI's dat bijna 2 miljoen keer werd bekeken. Hij betoogde dat <strong>CLI's juist interessant zijn omdat het "legacy"-technologie is</strong>. Conventies zoals stdin en stdout, flags, JSON-output en pipes zijn tientallen jaren geleden ontworpen, ruim voordat er AI-agents bestonden, en agents blijken er goed mee overweg te kunnen.</ProseText>
+
+<ProseText>Zijn grotere punt was een vraag aan iedereen die een product bouwt: <em>"Als je een product of dienst hebt, denk dan: kunnen agents er toegang toe krijgen en het gebruiken?"</em> Als het antwoord nee is, kunnen agents je product niet gebruiken, en mis je mogelijk een snelgroeiend distributiekanaal voor software. Die vraag ligt aan de basis van <TextLink href="/nl/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Hoe goed kunnen agents nu met jouw product overweg? <TextLink href="https://isagentready.com">Doe een gratis AI agent readiness scan</TextLink> en bekijk je MCP-endpoints, gestructureerde data, agentprotocollen en score over <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="karpathy-thesis">Karpathy's these: legacy is een voordeel</ProseHeading>
+
+<ProseText>In zijn demo vroeg Karpathy aan Claude om de Polymarket CLI te installeren (een command-line tool in Rust voor voorspellingsmarkten) en daarna "willekeurige dashboards, interfaces of logica" te bouwen. Drie minuten later draaide er een terminal-dashboard met de meest verhandelde Polymarket-contracten en hun 24-uurs prijsveranderingen.</ProseText>
+
+<ProseText>Daar kwam geen API-integratiecode, geen auth-flow en geen SDK aan te pas, omdat de CLI gestructureerde data print waar de agent direct mee werkt.</ProseText>
+
+<ProseText>Daarna deed hij hetzelfde met de GitHub CLI. Claude bekeek repositories, inspecteerde issues, reviewde PR's en las code. Door bestaande command-line tools te combineren bouwde de agent workflows waar een ontwikkelaar met de hand uren mee bezig zou zijn.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>"CLI's zijn super interessant juist omdat het 'legacy' technologie is, wat betekent dat AI-agents ze native en gemakkelijk kunnen gebruiken, combineren en ermee kunnen interacteren via de volledige terminal-toolkit." (Andrej Karpathy)</ProseText>
+
+</Callout>
+
+<ProseText>CLI-conventies zijn al tientallen jaren niet veranderd: flags erin, tekst of JSON naar stdout, pipes ertussen en <InlineCode>--help</InlineCode> als beschrijving van de mogelijkheden. Een AI-agent ontdekt en koppelt zo commando's zonder screenshots te maken of een DOM te parsen.</ProseText>
+
+<ProseHeading level="h2" id="agents-new-distribution">Agents worden een distributiekanaal</ProseHeading>
+
+<ProseText>Naast CLI's <strong>worden agents een belangrijk distributiekanaal voor software.</strong> Sommige agents werken via gestructureerde interfaces zoals CLI's, MCP-servers en machineleesbare documentatie, terwijl browseragents ook door gerenderde marketingsites en onboarding-flows kunnen navigeren. Producten moeten daarom zowel programmatische als browsergebaseerde toegang ondersteunen.</ProseText>
+
+<ProseText>MCP groeide in twaalf maanden van nul naar <strong>97 miljoen maandelijkse SDK-downloads</strong>, met meer dan 10.000 actieve servers. OpenAI, Google DeepMind, Microsoft en Cloudflare hebben het protocol geadopteerd en Anthropic droeg het in december 2025 over aan de Linux Foundation. Een MCP-server draaien begint net zo normaal te worden als een webserver draaien.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="MCP SDK DOWNLOADS" value="97M+/mnd" variant="default" />
+
+  <StatCard label="ACTIEVE MCP SERVERS" value="10.000+" variant="default" />
+
+  <StatCard label="BEDRIJVEN MET AI AGENTS" value="85%" variant="default" />
+
+</div>
+
+<ProseText>Naar verwachting heeft 85% van de ondernemingen AI-agents in gebruik. Browseragents kunnen de DOM, de accessibility tree en screenshots combineren om een GUI te bedienen. Gestructureerde, programmatische toegang is waardevol voor betrouwbare automatisering, en een CLI, MCP-endpoint of machineleesbare documentatie geeft agents naast die browserinterface een voorspelbaarder pad.</ProseText>
+
+<ProseHeading level="h2" id="why-clis-work">Waarom CLI's geschikt zijn voor AI-agents</ProseHeading>
+
+<ProseText>Karpathy zette "legacy" tussen aanhalingstekens omdat hij niet bedoelt dat CLI's verouderd zijn. De eigenschappen die CLI's ouderwets doen lijken (vaste conventies, platte tekst-I/O en voorspelbaar gedrag) maken ze juist geschikt voor agents.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-terminal-bold" iconColor="teal" title="Gestructureerde I/O" description="Leest stdin en schrijft JSON naar stdout, zodat agents direct data uitwisselen zonder GUI-rendering of dure vision-modellen." />
+
+  <AlertCard icon="ph-puzzle-piece-bold" iconColor="gold" title="Composeerbaar" description="Met Unix-pipes sturen agents de output van het ene commando direct door naar het volgende, zodat kleine tools grote workflows vormen." />
+
+  <AlertCard icon="ph-book-open-bold" iconColor="coral" title="Zelfbeschrijvend" description="Met --help flags, man pages en consistente flag-conventies ontdekken agents mogelijkheden tijdens runtime zonder tokens te verspillen aan documentatie." />
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="teal" title="Deterministisch" description="Dezelfde input geeft dezelfde output, zonder CSS layout shifts of JavaScript-hydratie, dus agents krijgen voorspelbare resultaten." />
+
+</div>
+
+<ProseText>Justin Poehnelt, die Google Workspace-tooling bouwt, schreef onlangs een gids over CLI-ontwerp met AI-agents als primaire gebruiker: "Human DX optimaliseert voor vindbaarheid en vergevingsgezindheid. Agent DX optimaliseert voor voorspelbaarheid en gelaagde beveiliging." <strong>Dat zijn verschillende ontwerpdoelen.</strong></ProseText>
+
+<ProseText>Hij raadt aan om ruwe JSON-payloads naast gemaksflags te accepteren en schema's tijdens runtime opvraagbaar te maken, zodat agents opties kunnen controleren zonder documentatie te laden. Verder adviseert hij field masks om antwoorden klein te houden binnen het tokenbudget, plus <InlineCode>--dry-run</InlineCode> flags om acties vooraf te valideren.</ProseText>
+
+<ProseHeading level="h2" id="four-surfaces">De vier agent-toegankelijke interfaces</ProseHeading>
+
+<ProseText>Karpathy sluit zijn bericht af met een checklist. Ik werk die uit tot vier interfaces waarop een product machineleesbare paden voor compatibele agents kan publiceren:</ProseText>
+
+<ProseHeading level="h3" id="surface-cli">1. Command-line interface (CLI)</ProseHeading>
+
+<ProseText>Heeft je product een API, geef het dan ook een CLI. De Polymarket CLI uit Karpathy's demo is geschreven in Rust, en agents kunnen er vanuit de terminal markten mee bevragen, trades plaatsen en data ophalen zonder SDK.</ProseText>
+
+<ProseText>Geef in de praktijk standaard JSON terug zodra stdout geen TTY is, bied een expliciete <InlineCode>--output json</InlineCode> flag aan, accepteer ruwe payloads naast gemaksflags en bouw schema-introspectie in zodat de tool zichzelf beschrijft.</ProseText>
+
+<ProseHeading level="h3" id="surface-mcp">2. MCP-server</ProseHeading>
+
+<ProseText>Het <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">Model Context Protocol</TextLink> is een gestructureerde manier om AI-systemen aan externe tools te koppelen, en meerdere grote clients ondersteunen het al. Een eigen server biedt een compatibele toolinterface, al bepalen clientondersteuning, configuratie en autorisatie nog steeds of die interface wordt gebruikt.</ProseText>
+
+<ProseText>Met een bestand op <InlineCode>/.well-known/mcp.json</InlineCode> publiceer je endpointmetadata op een vaste plek. Onze scanner controleert of dat discovery-document aanwezig en geldig is als Agent Protocols-signaal. Dat bewijst niet dat een client het endpoint heeft ontdekt of gebruikt.</ProseText>
+
+<ProseHeading level="h3" id="surface-docs">3. Machineleesbare documentatie</ProseHeading>
+
+<ProseText>Tutorialvideo's en interactieve getting-started gidsen zijn minder voorspelbaar voor geautomatiseerd ophalen. Voeg daarom documentatie toe die agents direct kunnen parsen, zoals Markdown-bestanden, <InlineCode>llms.txt</InlineCode>, OpenAPI-specificaties en gestructureerde kennisbanken.</ProseText>
+
+<ProseText><InlineCode>llms.txt</InlineCode> (ons checkpoint 1.4) is een enkel bestand in de root van je domein dat AI-modellen vertelt wat je site doet en hoe ze erin kunnen navigeren. Het werkt als <InlineCode>robots.txt</InlineCode> voor begrip in plaats van crawling, al bepalen clients zelf of ze het lezen. Onze scanner controleert ook op <strong>OpenAPI-specificaties</strong> en <strong><TextLink href="/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink></strong> als gepubliceerde machineleesbare interfacesignalen.</ProseText>
+
+<ProseHeading level="h3" id="surface-protocols">4. Agent-protocolendpoints</ProseHeading>
+
+<ProseText>Andere protocollen dekken andere taken: <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> verzorgt browserinteracties, <TextLink href="/nl/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Google's A2A</TextLink> laat agents taken aan elkaar overdragen en <TextLink href="/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities">agents.json</TextLink> beschrijft wat je agents kunnen. Elk protocol publiceert gestructureerde metadata, en ondersteuning en gebruik verschillen per client.</ProseText>
+
+<ProseText>In onze categorie <strong>Agent Protocols</strong> meet de stabiele kern OpenAPI-documentatie en bruikbaarheid, live verificatie van OpenAPI en MCP, en gestructureerde API-foutreacties. Een A2A Agent Card telt als opkomend bonusbewijs zonder effect op de hoofdscore, terwijl WebMCP, formulierkwaliteit en interactieve oppervlakken experimenteel en ongescoord zijn. Deze checks registreren gepubliceerde signalen. Ze laten niet zien of een agent het product zal gebruiken.</ProseText>
+
+<ProseHeading level="h2" id="competitive-dynamics">Concurrentiedynamiek: wat het bewijs ondersteunt</ProseHeading>
+
+<ProseText>Een MCP-server biedt compatibele clients een gestructureerd integratiepad dat je kunt testen, documenteren en onderhouden. De aanwezigheid ervan zegt niet hoeveel clients het ontdekken of succesvol gebruiken.</ProseText>
+
+<ProseText>Twintig jaar geleden haalden bedrijven die <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">vroeg in SEO investeerden</TextLink> organisch verkeer binnen dat jarenlang bleef groeien. Die geschiedenis verklaart waarom teams vroeg in machineleesbare interfaces kunnen investeren, al legt ze geen adoptiecurve voor agentinterfaces vast.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Machineleesbare interfaces kun je vandaag al testen. Toekomstige adoptie en bedrijfsimpact meet je apart, want deze scanner voorspelt geen van beide.</ProseText>
+
+</Callout>
+
+<ProseText>Goldman raamt de markt voor applicatiesoftware op $780 miljard tegen 2030, waarbij agents 60%+ naar zich toe trekken. Die prognose geeft aanleiding om met machine-interfaces te experimenteren, maar zegt niet welke producten agents zullen gebruiken.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="APPLICATIESOFTWARE IN 2030" value="$780B" variant="default" />
+
+  <StatCard label="AANDEEL VAN AGENTS" value="60%+" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="what-to-do-now">Wat je nu kunt doen</ProseHeading>
+
+<ProseText>Begin met deze vijf stappen, op volgorde van impact:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Lever een CLI met JSON-output.</strong> Heeft je product een API, bouw er dan een CLI omheen die JSON accepteert en gestructureerde JSON teruggeeft. Dat is meestal de kortste route naar agenttoegang, met <InlineCode>--output json</InlineCode> of automatische detectie wanneer stdout geen TTY is.</li>
+
+  <li><strong>Zet een MCP-server op.</strong> Gebruik de officiële <TextLink href="https://github.com/modelcontextprotocol/typescript-sdk" target="_blank">TypeScript</TextLink>- of <TextLink href="https://github.com/modelcontextprotocol/python-sdk" target="_blank">Python</TextLink>-SDK om je kernacties als MCP-tools aan te bieden, en voeg <InlineCode>/.well-known/mcp.json</InlineCode> toe voor discovery.</li>
+
+  <li><strong>Exporteer docs in Markdown.</strong> Plaats een <InlineCode>llms.txt</InlineCode>-bestand in de root van je domein, publiceer een OpenAPI-spec en lever documentatie naast HTML ook aan als platte tekst of Markdown.</li>
+
+  <li><strong>Voeg agents.json toe.</strong> Beschrijf je AI-agentmogelijkheden in een machineleesbaar <InlineCode>agents.json</InlineCode>-bestand, zodat andere agents zien wat je product kan.</li>
+
+  <li><strong>Meet je agent readiness.</strong> <TextLink href="https://isagentready.com">Scan je site</TextLink> om alle <CheckpointCount /> checkpoints na te lopen voor crawlertoegang, gestructureerde data, agentprotocollen en security-headers.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="isagentready-cli">We bouwden zelf ook een CLI: isagentready</ProseHeading>
+
+<ProseText>Naast onze <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP-server</TextLink> en <TextLink href="https://www.npmjs.com/package/@anthropic-ai/claude-code" target="_blank">Claude Code skill</TextLink> hebben we <TextLink href="https://github.com/isagentready/isagentready-cli" target="_blank">isagentready</TextLink> gebouwd, een CLI die websites vanuit je terminal scant op AI agent readiness volgens de patronen hierboven.</ProseText>
+
+<ProseText>Installeer hem globaal of draai hem direct met npx:</ProseText>
+
+<CodeBlock language="plain" code={"# Globaal installeren\nnpm install -g isagentready\n\n# Of direct draaien\nnpx isagentready scan example.com"} />
+
+<ProseText>Eén commando toont scores, lettercijfers en een categorie-uitsplitsing over alle <CheckpointCount /> checkpoints:</ProseText>
+
+<CodeBlock language="plain" title="isagentready scan example.com" code={"  A+  example.com  98/100\n  Scanned in 1.7s\n\n  Categories\n\n  ███████████████ 100%  AI Content Discovery (30% weight)\n  █████████████░░  89%  AI Search Signals (20% weight)\n  ███████████████ 100%  Content & Semantics (20% weight)\n  ███████████████ 100%  Agent Protocols (15% weight)\n  ███████████████ 100%  Security & Trust (15% weight)"} />
+
+<ProseText>Geef <InlineCode>--verbose</InlineCode> mee voor elk afzonderlijk checkpoint, of <InlineCode>--json</InlineCode> voor machineleesbare uitvoer. Zodra stdout gepiped wordt, schakelt de CLI automatisch over op JSON:</ProseText>
+
+<CodeBlock language="plain" code={"# Gepiped → auto-JSON, geen flag nodig\nisagentready results example.com | jq '.overall_score'\n\n# Field masks om tokenbudget te besparen\nisagentready results example.com --fields domain,overall_score,letter_grade\n\n# Bekijk de rankings\nisagentready rankings --grade high --json\n\n# Stream alle rankings als NDJSON\nisagentready rankings --page-all --fields domain,overall_score | wc -l\n\n# Valideer zonder de API te raken\nisagentready scan example.com --dry-run\n\n# Runtime schema-introspectie voor agents\nisagentready schema scan"} />
+
+<ProseText>De CLI past meerdere patronen uit Justin Poehnelts gids toe: automatische non-TTY-detectie, een expliciete <InlineCode>--output json\|text</InlineCode>-override, field masks voor kleine contextvensters, <InlineCode>--dry-run</InlineCode> voor validatie, NDJSON-streaming en een <InlineCode>schema</InlineCode>-commando voor runtime-introspectie. Er zit ook een <InlineCode>CONTEXT.md</InlineCode>-bestand bij met conventies en regels die agents direct kunnen lezen.</ProseText>
+
+<ProseText>Elke AI-agent (Claude Code, Cursor of een eigen pipeline) kan de CLI installeren om sites te scannen, scores op te halen en rankings te bevragen zonder een documentatiepagina te lezen. Dezelfde data is bereikbaar via de <TextLink href="https://isagentready.com">webscanner</TextLink>, de <TextLink href="https://github.com/isagentready/isagentready-cli" target="_blank">CLI</TextLink> en de <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP-server</TextLink>. Mensen gebruiken de GUI, en agents kunnen de CLI of de MCP-server kiezen.</ProseText>
+
+<ProseHeading level="h2" id="scanner-alignment">Hoe onze scanner agent-toegankelijkheid meet</ProseHeading>
+
+<ProseText>Delen van Karpathy's checklist overlappen met gepubliceerde signalen die onze scanner meet. De tabel laat die beperkte overlap zien:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Agent-interface</Eyebrow>
+
+        <Eyebrow as="th">Onze checkpoints</Eyebrow>
+
+        <Eyebrow as="th">Categorie</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">MCP-server en discovery</td>
+
+        <td>MCP-serverkaart en geverifieerde discovery</td>
+
+        <td>Agent Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Machineleesbare docs</td>
+
+        <td>llms.txt (1.4), OpenAPI (4.5), agents.json (4.6)</td>
+
+        <td>Discovery + Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gestructureerde data voor agents</td>
+
+        <td>JSON-LD (2.1), Schema types (2.2), Entity linking (2.4)</td>
+
+        <td>AI Search Signals</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Crawlertoegang</td>
+
+        <td>robots.txt (1.1), AI crawler directives (1.2), HTTP bot access (1.8)</td>
+
+        <td>AI Content Discovery</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Agent protocol stack</td>
+
+        <td>A2A Agent Card (opkomend bonusbewijs), formulierkwaliteit, interactieve oppervlaktedekking</td>
+
+        <td>Agent Protocols</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Beveiliging & vertrouwen</td>
+
+        <td>HTTPS (5.1), HSTS (5.3), CSP (5.4), CORS (5.7)</td>
+
+        <td>Security & Trust</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="paradigm-shift">Wat er vandaag al is</ProseHeading>
+
+<ProseText>Alle formaten uit dit artikel bestaan vandaag al, en je kunt meten welke signalen je site publiceert. Werkelijke discovery, interactie en taaksucces vragen om runtimebewijs buiten de statische score.</ProseText>
+
+<ProseText>Het web is gebouwd voor menselijke browsers, en geautomatiseerde clients gebruiken nu meerdere soorten interfaces. Producten kunnen CLI's, MCP-servers en gestructureerde documentatie naast een GUI aanbieden, zonder één interface als bewijs van adoptie te behandelen.</ProseText>
+
+<ProseText>Karpathy sloot zijn bericht af met drie woorden: <strong>"Build. For. Agents."</strong> Lees dat als ontwerprichtlijn, niet als gemeten voorspelling over productgebruik.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien welke machineleesbare signalen je product publiceert? <TextLink href="https://isagentready.com">Doe een gratis scan</TextLink> voor gemeten stabiele-kerndekking met apart gelabeld opkomend en experimenteel bewijs.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://x.com/karpathy/status/2026360908398862478" target="_blank"> Andrej Karpathy over CLI's als agent-native interfaces, X </TextLink>: Originele post over CLI's als "legacy" technologie voor AI-agents (feb 2026)</li>
+
+  <li><TextLink href="https://justin.poehnelt.com/posts/rewrite-your-cli-for-ai-agents/" target="_blank"> You Need to Rewrite Your CLI for AI Agents, Justin Poehnelt </TextLink>: Gedetailleerde gids over agent-first CLI-ontwerppatronen</li>
+
+  <li><TextLink href="https://github.com/jb41/web2cli" target="_blank"> web2cli: Every Website Is a Unix Command, GitHub </TextLink>: CLI-tool die websites omzet naar parseerbare commando's voor agents en mensen</li>
+
+  <li><TextLink href="https://x.com/SuhailKakar/status/2026305257257775524" target="_blank"> Introductie Polymarket CLI, Suhail Kakar op X </TextLink>: De in Rust gebouwde CLI die Karpathy's post inspireerde</li>
+
+  <li><TextLink href="https://github.com/isagentready/isagentready-cli" target="_blank"> isagentready, GitHub </TextLink>: Open-source CLI voor het scannen van AI agent readiness vanuit de terminal</li>
+
+  <li><TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents"> IsAgentReady: Wat is MCP? Het Model Context Protocol voor AI Agents </TextLink></li>
+
+  <li><TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it"> IsAgentReady: Wat is WebMCP en waarom heeft je website het nodig </TextLink></li>
+
+  <li><TextLink href="/nl/blog/what-is-google-a2a-protocol-agent-to-agent-communication"> IsAgentReady: Wat is Google's A2A Protocol? Agent-naar-Agent Communicatie </TextLink></li>
+
+  <li><TextLink href="/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities"> IsAgentReady: Wat is agents.json? AI Agent-mogelijkheden adverteren </TextLink></li>
+
+  <li><TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report"> IsAgentReady: De Staat van AEO: Belangrijkste Inzichten uit Vercel's 2026 Rapport </TextLink></li>
+
+</ProseList>

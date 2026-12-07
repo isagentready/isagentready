@@ -1,0 +1,83 @@
+{
+  "id": "ia.nlweb-ask",
+  "legacy_id": "4.26",
+  "ar_practice_ids": [
+    "AR-ACT-09"
+  ],
+  "ar_mapping": "full",
+  "name": "NLWeb ask endpoint",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-09",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "NLWeb offers a site-specific answer interface through /ask and the same ask tool over MCP. This informational check observes the HTTP response and MCP tool listing; it does not execute the MCP tool or verify equivalent answers.",
+  "expected": "GET /ask?query=... returns schema.org results and a verified MCP session lists the same ask tool. Equivalent answer behavior remains unverified.",
+  "references": [
+    {
+      "title": "NLWeb",
+      "url": "https://github.com/nlweb-ai/NLWeb",
+      "kind": "spec"
+    },
+    {
+      "title": "agentready.org AR-ACT-09",
+      "url": "https://www.agentready.org/#act",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Serve NLWeb at /ask with schema.org results and expose the same ask tool over MCP.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Answer GET /ask?query=... with JSON that has a results array.",
+        "code_example": "{\"query_id\": \"q1\", \"results\": [{\"url\": \"https://example.com/shoe\", \"name\": \"Trail shoe\", \"schema_object\": {\"@type\": \"Product\", \"name\": \"Trail shoe\"}}]}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Give each result a schema.org object, and support streaming=false for a plain JSON answer.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Expose the same ask tool through a discoverable MCP server. A read-only tools/list response must include the ask tool.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.nlweb-ask"
+    }
+  },
+  "verify": {
+    "command": "curl -s 'https://{domain}/ask?query=what+does+this+site+offer&streaming=false' | jq -e '.results | length > 0'",
+    "expect": "The HTTP answer contains schema.org results. Also verify the MCP handshake and read-only tools/list response includes the ask tool. Listing the tool does not prove equivalent answers or successful execution."
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "NLWeb ask-endpoint",
+      "why": "NLWeb biedt een sitegebonden antwoordinterface via /ask en dezelfde ask-tool via MCP. Deze informatieve controle bekijkt het HTTP-antwoord en de MCP-toollijst; de MCP-tool wordt niet uitgevoerd en gelijke antwoorden worden niet geverifieerd.",
+      "fix_summary": "Lever NLWeb op /ask met schema.org-resultaten en bied dezelfde ask-tool via MCP aan.",
+      "steps": [
+        "Beantwoord GET /ask?query=... met JSON met een results-array.",
+        "Geef elk resultaat een schema.org-object, en ondersteun streaming=false voor een gewoon JSON-antwoord.",
+        "Bied dezelfde ask-tool aan via een vindbare MCP-server. Een tools/list-antwoord zonder schrijfacties moet de ask-tool bevatten."
+      ],
+      "verify_expect": "Het HTTP-antwoord bevat schema.org-resultaten. Controleer ook of de MCP-handshake slaagt en tools/list de ask-tool vermeldt. De toollijst bewijst geen gelijke antwoorden of geslaagde uitvoering."
+    }
+  }
+}

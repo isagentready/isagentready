@@ -1,0 +1,223 @@
+/**
+ * The request frame of the API Worker: the endpoint plugs and the pipeline
+ * plugs of the Phoenix router that act on each request.
+ *
+ * In order, as in `IsagentreadyWeb.Endpoint`:
+ * 1. `Plug.RequestId`: the `x-request-id` header.
+ * 2. `RequestLogger`: method and redacted path, then status and duration.
+ * 3. `RateLimiter`: the hourly request buckets (`rateLimit.ts`).
+ * 4. The router. An unknown path under `/api` is a `404` problem.
+ * 5. `LinkHeaders` of the `:api`, `:api_fallback`, `:well_known` and
+ *    `:agent_markdown` pipelines.
+ * 6. The default `cache-control` of `Plug.Conn`.
+ *
+ * Content negotiation (`accepts`) runs per endpoint (`negotiation.ts`),
+ * because Phoenix runs it only in the pipelines of the matched routes.
+ */
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
+import * as Result from "effect/Result";
+import * as Str from "effect/String";
+import { linkHeader } from "../../discovery/agentResources.ts";
+import { baseUrlOf, siteForHost } from "../../discovery/sites.ts";
+import { ParsedBody, parseBody } from "./body.ts";
+import { errorFormat } from "./negotiation.ts";
+import { unroutedAnswer } from "../unrouted.ts";
+import { apiNotFound, endpointError } from "./problem.ts";
+import { redactPath } from "./privacy.ts";
+import {
+  limitedResponse,
+  quotaHeaders,
+  rateRule,
+  RequestQuota,
+  RequestLimits,
+} from "./rateLimit.ts";
+import { REQUEST_ID_HEADER, requestId } from "./requestId.ts";
+
+/** The default of `Plug.Conn` for a response without its own `cache-control`. */
+export const DEFAULT_CACHE_CONTROL = "max-age=0, private, must-revalidate";
+
+/** The client address that Cloudflare saw (`RateLimiter.client_ip/1` read `fly-client-ip`). */
+export const clientIp = (request: HttpServerRequest.HttpServerRequest): string =>
+  request.headers["cf-connecting-ip"] ?? "unknown";
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof HttpServerError.HttpServerError && error.reason._tag === "RouteNotFound";
+
+/** The path as the client sent it: `conn.request_path`, the `instance` of a problem. */
+const pathOf = (request: HttpServerRequest.HttpServerRequest): string =>
+  Option.match(HttpServerRequest.toURL(request), {
+    onNone: () => request.url,
+    onSome: (url) => url.pathname,
+  });
+
+/**
+ * The path that the router matches: matrix suffix stripped, percent escapes
+ * decoded with `decodeURI` (preserving `%2F` inside one segment, as
+ * `FindMyWay` does), and repeated slashes collapsed. The guard, parser
+ * bypass, quota and pipeline rules use this path.
+ */
+export const routePath = (path: string): string => {
+  const withoutMatrix = Str.split(path, ";")[0] ?? path;
+  const decoded = Option.getOrElse(
+    Option.liftThrowable(decodeURI)(withoutMatrix),
+    () => withoutMatrix,
+  );
+  return Str.replaceAll(decoded, /\/{2,}/gu, "/");
+};
+
+const isApiPath = (path: string): boolean => Str.startsWith("/api/")(path) || path === "/api";
+
+/** The answer of the Phoenix endpoint to an exception in a controller. */
+const internalError = (request: HttpServerRequest.HttpServerRequest) =>
+  endpointError(500, "Internal Server Error", errorFormat(request.headers["accept"]) === "json");
+
+/**
+ * The response of the router. A path that no route takes gets the answer of
+ * Phoenix; a defect gets the `500` of the endpoint, and the log names only
+ * the kind of the defect.
+ */
+const route = <E, R>(
+  app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+  request: HttpServerRequest.HttpServerRequest,
+  path: string,
+): Effect.Effect<HttpServerResponse.HttpServerResponse, E, R> =>
+  app.pipe(
+    Effect.catchIf(isNotFound, () =>
+      Effect.succeed(
+        Option.getOrElse(unroutedAnswer(request.method, path), () =>
+          isApiPath(routePath(path))
+            ? apiNotFound(path)
+            : HttpServerResponse.text("Not Found", {
+                status: 404,
+                contentType: "text/plain; charset=utf-8",
+              }),
+        ),
+      ),
+    ),
+    Effect.catchDefect((defect) =>
+      Effect.as(
+        Effect.logError("Request failed").pipe(
+          Effect.annotateLogs({ defect: defectKind(defect), path: redactPath(path) }),
+        ),
+        internalError(request),
+      ),
+    ),
+  );
+
+/** The tag or the class name of a defect: never its message, which can hold request data. */
+const defectKind = (defect: unknown): string => {
+  if (Predicate.isObject(defect) && Predicate.isString(defect["_tag"])) {
+    return defect["_tag"];
+  }
+  return defect instanceof Error ? defect.name : typeof defect;
+};
+
+type Headers = Readonly<Record<string, string>>;
+
+/** The paths whose Phoenix pipeline adds the `Link` header. */
+const hasLinkHeader = (path: string): boolean =>
+  isApiPath(path) ||
+  Str.startsWith("/a2a/")(path) ||
+  path === "/mcp" ||
+  path === "/mcp/server-card" ||
+  Str.startsWith("/.well-known/")(path) ||
+  path === "/AGENTS.md" ||
+  path === "/auth.md";
+
+const linkHeaders = (path: string, request: HttpServerRequest.HttpServerRequest): Headers =>
+  hasLinkHeader(path) ? { link: linkHeader(baseUrlOf(siteForHost(request.headers["host"]))) } : {};
+
+/** The response of the router or of the quota, with the headers of the frame. */
+const respond = <E, R>(
+  app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+  request: HttpServerRequest.HttpServerRequest,
+  path: string,
+): Effect.Effect<
+  { readonly response: HttpServerResponse.HttpServerResponse; readonly headers: Headers },
+  E,
+  R | RequestQuota
+> =>
+  Effect.gen(function* () {
+    const matched = routePath(path);
+    const rule = rateRule(matched);
+    if (rule === undefined) {
+      return { response: yield* route(app, request, path), headers: linkHeaders(matched, request) };
+    }
+    const quotas = yield* RequestQuota;
+    const limit = (yield* RequestLimits)[rule.bucket];
+    const quota = yield* quotas.hit(`${rule.bucket}:${clientIp(request)}`, limit);
+    if (quota._tag === "Denied") {
+      yield* Effect.logWarning(`Rate limited bucket=${rule.bucket} path=${redactPath(path)}`);
+      return {
+        response: limitedResponse(path, request.headers, limit, quota.retryAfterSeconds),
+        headers: {},
+      };
+    }
+    const response = yield* route(app, request, path);
+    // A 429 of a handler is another limit; the hourly quota headers would say that quota remains.
+    const advertise = rule.advertise && response.status !== 429;
+    return {
+      response,
+      headers: {
+        ...(advertise ? quotaHeaders(limit, quota.remaining, quota.resetSeconds) : {}),
+        // Phoenix runs `accepts` before `LinkHeaders`: a `406` has no `Link`.
+        ...(response.status === 406 ? {} : linkHeaders(matched, request)),
+      },
+    };
+  });
+
+/** Adds the headers of the frame. A header of the handler wins, as a later `put_resp_header` does. */
+const withHeaders = (
+  response: HttpServerResponse.HttpServerResponse,
+  headers: Headers,
+): HttpServerResponse.HttpServerResponse =>
+  HttpServerResponse.setHeaders(
+    response,
+    Record.filter(headers, (_value, name) => response.headers[name] === undefined),
+  );
+
+/**
+ * Wraps the HTTP app of the Worker with the frame. `Plug.Parsers` runs
+ * before `RateLimiter` in the endpoint, so a body that the parsers refuse
+ * gets its answer before the quota and without the pipeline headers.
+ */
+export const frame = <E, R>(
+  app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  E,
+  Exclude<R, ParsedBody> | HttpServerRequest.HttpServerRequest | RequestQuota
+> =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const started = yield* Clock.currentTimeMillis;
+    const path = pathOf(request);
+    const id = yield* requestId(request.headers[REQUEST_ID_HEADER]);
+    yield* Effect.logInfo(`${request.method} ${redactPath(path)}`);
+    const body = yield* parseBody(request, routePath(path));
+    const { response, headers } = Result.isFailure(body)
+      ? { response: body.failure, headers: {} }
+      : yield* respond(
+          Effect.provideService(app, ParsedBody, { params: body.success }),
+          request,
+          path,
+        );
+    const finished = yield* Clock.currentTimeMillis;
+    yield* Effect.logInfo(`Sent ${response.status} in ${finished - started}ms`);
+    if (response.status === 101) {
+      // A WebSocket upgrade keeps the response of the Durable Object as it is.
+      return response;
+    }
+    return withHeaders(response, {
+      [REQUEST_ID_HEADER]: id,
+      "cache-control": DEFAULT_CACHE_CONTROL,
+      ...headers,
+    });
+  });

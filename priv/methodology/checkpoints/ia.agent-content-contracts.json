@@ -1,0 +1,81 @@
+{
+  "id": "ia.agent-content-contracts",
+  "legacy_id": "1.12",
+  "ar_practice_ids": [
+    "AR-READ-11",
+    "AR-ACT-01"
+  ],
+  "ar_mapping": "partial",
+  "name": "Agent content contracts",
+  "category": "discovery",
+  "stage": "read",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-11",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Agents need concise, stable contracts for high-friction product questions before they can act safely. auth.md explains authentication flows and token handling. pricing.md explains plan and billing constraints without forcing agents to scrape marketing pages.",
+  "references": [
+    {
+      "title": "llms.txt proposal",
+      "url": "https://llmstxt.org/",
+      "kind": "guide"
+    },
+    {
+      "title": "AGENTS.md convention",
+      "url": "https://agents.md/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /auth.md and /pricing.md when the site has sign-in or paid plans.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Write /auth.md with the auth flow, the scopes and the token lifetime.",
+        "code_example": "# Authentication\n\nUse OAuth 2.0 authorization code with PKCE S256.\nScopes: read, write.\nTokens expire after 1 hour.",
+        "language": "markdown"
+      },
+      {
+        "order": 2,
+        "action": "Write /pricing.md with each plan, its price, its limits and the billing period.",
+        "code_example": "# Pricing\n\n| Plan | Price | Limit |\n|---|---|---|\n| Free | 0 EUR | 100 calls/day |\n| Pro | 29 EUR/month | 10,000 calls/day |",
+        "language": "markdown"
+      },
+      {
+        "order": 3,
+        "action": "Link both files from llms.txt.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.agent-content-contracts"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/pricing.md",
+    "expect": "HTTP 200 with a Markdown body (run the same command for /auth.md)"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Agent-contentcontracten",
+      "why": "Agents hebben korte, stabiele contracten nodig voor lastige productvragen voordat ze veilig kunnen handelen. auth.md legt authenticatie en tokens uit. pricing.md legt plannen en facturatie uit zonder dat agents marketingpagina's moeten scrapen.",
+      "fix_summary": "Publiceer /auth.md en /pricing.md als de site inloggen of betaalde plannen heeft.",
+      "steps": [
+        "Schrijf /auth.md met de authflow, de scopes en de levensduur van tokens.",
+        "Schrijf /pricing.md met elk plan, de prijs, de limieten en de factuurperiode.",
+        "Link beide bestanden vanuit llms.txt."
+      ],
+      "verify_expect": "HTTP 200 met een Markdown-body (voer hetzelfde commando uit voor /auth.md)"
+    }
+  }
+}

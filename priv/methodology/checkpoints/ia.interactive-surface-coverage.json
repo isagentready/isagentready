@@ -1,0 +1,74 @@
+{
+  "id": "ia.interactive-surface-coverage",
+  "legacy_id": "4.9",
+  "ar_practice_ids": [
+    "AR-ACT-07"
+  ],
+  "ar_mapping": "full",
+  "name": "Interactive surface coverage",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-07",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Higher coverage of interactive surfaces with WebMCP annotations means AI agents can perform more actions on your site without screen scraping or brittle heuristics.",
+  "references": [
+    {
+      "title": "WebMCP specification",
+      "url": "https://webmachinelearning.github.io/webmcp/",
+      "kind": "guide"
+    },
+    {
+      "title": "WebMCP Chrome Early Preview",
+      "url": "https://developer.chrome.com/blog/webmcp-epp",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Annotate each important interactive form on the page with WebMCP.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "List the forms on the page that agents need for tasks.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add WebMCP annotations to each form in the list.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.interactive-surface-coverage"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-08-29"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Dekking van interactieve onderdelen",
+      "why": "Hoe meer interactieve onderdelen WebMCP-annotaties hebben, hoe meer acties AI-agents kunnen doen zonder screen scraping of fragiele heuristiek.",
+      "fix_summary": "Annoteer elk belangrijk interactief formulier op de pagina met WebMCP.",
+      "steps": [
+        "Maak een lijst van de formulieren op de pagina die agents voor taken nodig hebben.",
+        "Voeg WebMCP-annotaties toe aan elk formulier in de lijst."
+      ]
+    }
+  }
+}

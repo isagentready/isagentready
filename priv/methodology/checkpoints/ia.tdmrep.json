@@ -1,0 +1,66 @@
+{
+  "id": "ia.tdmrep",
+  "legacy_id": "te.3",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "TDMRep declaration",
+  "category": "training_exposure",
+  "stage": "find",
+  "strength": null,
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "W3C TDM Reservation Protocol",
+    "url": "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240202/"
+  },
+  "why": "The W3C TDM Reservation Protocol lets a site reserve text and data mining rights in a machine-readable file. This check reports if the file exists. It does not change the score.",
+  "references": [
+    {
+      "title": "W3C TDM Reservation Protocol",
+      "url": "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240202/",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /.well-known/tdmrep.json when you reserve text and data mining rights.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /.well-known/tdmrep.json with one entry per path pattern.",
+        "code_example": "[\n  {\"location\": \"/*\", \"tdm-reservation\": 1, \"tdm-policy\": \"https://example.com/tdm-policy.json\"}\n]",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Serve the file as application/json with HTTP 200.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.tdmrep"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/tdmrep.json | jq -e 'type == \"array\"'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "TDMRep-declaratie",
+      "why": "Het W3C TDM Reservation Protocol laat een site tekst- en datamining-rechten voorbehouden in een machineleesbaar bestand. Deze check meldt of het bestand bestaat. Het verandert de score niet.",
+      "fix_summary": "Publiceer /.well-known/tdmrep.json als je tekst- en datamining-rechten voorbehoudt.",
+      "steps": [
+        "Maak /.well-known/tdmrep.json met een entry per padpatroon.",
+        "Lever het bestand als application/json met HTTP 200."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

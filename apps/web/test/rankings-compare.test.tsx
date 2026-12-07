@@ -1,0 +1,721 @@
+/**
+ * The request helpers, the translation and the head of the rankings and compare pages, with
+ * local fixtures only.
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  isRedirect,
+  RouterContextProvider,
+} from "@tanstack/react-router";
+import { RankingsRouteView } from "../src/pages/rankings-page.tsx";
+import type { RankingsView } from "@isagentready/rankings-page/model";
+import { describe, expect, it } from "vite-plus/test";
+import { normalizeCompareDomain } from "../src/pages/compare-route.ts";
+import { rankingsHead } from "../src/pages/rankings-head.ts";
+import { isPastEnd, rankingsLoader } from "../src/pages/rankings-route.ts";
+import {
+  compareApiPath,
+  compareRequest,
+  isSameOrigin,
+  isWebMcpHost,
+  noticeQuery,
+  parseNotice,
+  startNotice,
+} from "../src/server/compare-request.ts";
+import { localizeView, rankingsApiPath, rankingsRequest } from "../src/server/rankings-request.ts";
+import { defaultShellConfig } from "../src/shell/context.ts";
+
+const view = (fields: Partial<RankingsView> = {}): RankingsView => ({
+  industry: null,
+  params: { page: 1, sort: "score_desc", category: null, grade: null, search: "" },
+  defaultCategory: null,
+  categories: [{ slug: "access-discovery", label: "Access and discovery" }],
+  grades: [{ id: "high", label: "A-B", min: 70, max: 100, tone: "green" }],
+  industries: [
+    { slug: "tech", label: "Tech" },
+    { slug: "finance", label: "Finance" },
+  ],
+  stats: { total: 30, average: 50, green: 10, greenMinimum: 70 },
+  total: 30,
+  pages: 2,
+  rows: [],
+  topList: { total: 30, domains: ['a"</script>.example'] },
+  ...fields,
+});
+
+const match = (locale: "en" | "nl", pathname: string) => ({
+  context: { locale, shell: defaultShellConfig },
+  pathname,
+});
+
+describe("rankingsRequest", () => {
+  it("keeps the known keys, bounds each value and drops the rest", () => {
+    const request = rankingsRequest({
+      locale: "de",
+      industry: "x".repeat(500),
+      site: "evil",
+      raw: { search: "y".repeat(5_000), page: "2", other: "z" },
+    });
+    expect(request.locale).toBe("en");
+    expect(request.site).toBe("isagentready");
+    expect(request.industry).toHaveLength(40);
+    expect(request.raw.search).toHaveLength(400);
+    expect(Object.keys(request.raw)).not.toContain("other");
+  });
+
+  it("encodes every value of the API path", () => {
+    expect(
+      rankingsApiPath({
+        locale: "nl",
+        industry: "a/../b?c",
+        site: "webmcpaudit",
+        raw: { search: "a&b=c#d", page: "2" },
+      }),
+    ).toBe("/pages/nl/rankings/a%2F..%2Fb%3Fc?page=2&search=a%26b%3Dc%23d&site=webmcpaudit");
+  });
+});
+
+describe("localizeView", () => {
+  it("translates the msgids and sorts the industries by the translated label", () => {
+    const localized = localizeView(view(), "nl");
+    expect(localized.categories[0]?.label).toBe("Toegang en vindbaarheid");
+    expect(localized.grades[0]?.label).toBe("A-B");
+    expect(localized.industries.map((industry) => industry.slug)).toEqual(["finance", "tech"]);
+  });
+});
+
+describe("the category tabs", () => {
+  it("links to the headline category in the current industry", () => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/en/rankings/tech"] }),
+    });
+    const data = view({
+      industry: { slug: "tech", label: "Tech" },
+      grades: [{ id: "mid", label: "C", min: 60, max: 74, tone: "orange" }],
+      rows: [
+        {
+          rank: 1,
+          domain: "test.example",
+          label: "test.example",
+          score: 72,
+          grade: "C",
+          methodologyVersion: "2027-01",
+          categories: [
+            {
+              slug: "access-discovery",
+              label: "Access and discovery",
+              score: 45,
+              weight: 35,
+              grade: "D",
+              highlights: [],
+            },
+          ],
+        },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", "/en/rankings/tech").context}
+          loaded={{ kind: "view", view: data }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(html).toContain("score-glow-orange");
+    expect(html).toContain('href="/en/rankings/tech?category=access-discovery"');
+    expect(html).toContain("Tech readiness rankings");
+    expect(html).not.toContain(">Discovery</span>");
+    const compactRow = html.split('<div class="lg:hidden">')[1]?.split("</li>")[0];
+    expect(compactRow).toContain(">Access and discovery</span>");
+    expect(html).not.toContain('href="/en/rankings" aria-current="page"');
+  });
+
+  it("shows the filter empty state and clears category when a category tab has no rows", () => {
+    const renderView = (url: string, fields: Partial<RankingsView>) => {
+      const router = createRouter({
+        routeTree: createRootRoute(),
+        history: createMemoryHistory({ initialEntries: [url] }),
+      });
+      return renderToStaticMarkup(
+        <RouterContextProvider router={router}>
+          <RankingsRouteView
+            context={match("en", url.split("?")[0] ?? "/en/rankings").context}
+            loaded={{ kind: "view", view: view(fields) }}
+          />
+        </RouterContextProvider>,
+      );
+    };
+
+    const emptyCategory = renderView("/en/rankings?category=agent-interfaces", {
+      params: {
+        page: 1,
+        sort: "score_desc",
+        category: "agent-interfaces",
+        grade: null,
+        search: "",
+      },
+      categories: [
+        { slug: "access-discovery", label: "Access and discovery" },
+        { slug: "agent-interfaces", label: "Agent interfaces" },
+      ],
+      stats: { total: 10, average: 70, green: 5, greenMinimum: 75 },
+      total: 0,
+      pages: 0,
+      rows: [],
+    });
+    const emptyResults = emptyCategory.split('id="rankings-results"')[1] ?? "";
+    expect(emptyResults).toContain("No websites match these filters");
+    expect(emptyResults).not.toContain("No rankings yet");
+    expect(emptyResults).toContain('href="/en/rankings"');
+
+    const emptyDefaultCategory = renderView("/en/rankings?search=none", {
+      defaultCategory: "agent-interfaces",
+      params: {
+        page: 1,
+        sort: "score_desc",
+        category: "agent-interfaces",
+        grade: null,
+        search: "none",
+      },
+      categories: [
+        { slug: "access-discovery", label: "Access and discovery" },
+        { slug: "agent-interfaces", label: "Agent interfaces" },
+      ],
+      stats: { total: 10, average: 70, green: 5, greenMinimum: 75 },
+      total: 0,
+      pages: 0,
+      rows: [],
+    });
+    const emptyDefaultResults = emptyDefaultCategory.split('id="rankings-results"')[1] ?? "";
+    expect(emptyDefaultResults).toContain("No websites match these filters");
+    expect(emptyDefaultResults).toContain('href="/en/rankings?category=all"');
+
+    const unscannedCategory = renderView("/en/rankings?category=agent-interfaces", {
+      params: {
+        page: 1,
+        sort: "score_desc",
+        category: "agent-interfaces",
+        grade: null,
+        search: "",
+      },
+      categories: [
+        { slug: "access-discovery", label: "Access and discovery" },
+        { slug: "agent-interfaces", label: "Agent interfaces" },
+      ],
+      stats: { total: 0, average: 0, green: 0, greenMinimum: 75 },
+      total: 0,
+      pages: 0,
+      rows: [],
+    });
+    expect(unscannedCategory.split('id="rankings-results"')[1] ?? "").toContain("No rankings yet");
+  });
+});
+
+describe("the result sets, the filter form and the rows", () => {
+  const headline = [
+    { slug: "access-discovery", label: "Access and discovery" },
+    { slug: "readable-content", label: "Readable content" },
+    { slug: "interaction", label: "Interaction" },
+    { slug: "agent-interfaces", label: "Agent interfaces" },
+  ];
+  const row = (rank: number, domain: string, slugs: ReadonlyArray<string>) => ({
+    rank,
+    domain,
+    label: domain,
+    score: 80,
+    grade: "A",
+    methodologyVersion: "2027-01",
+    categories: slugs.map((slug) => ({
+      slug,
+      label: headline.find((category) => category.slug === slug)?.label ?? slug,
+      score: 80,
+      weight: 15,
+      grade: "A",
+      highlights: [],
+    })),
+  });
+  const renderAt = (url: string, fields: Partial<RankingsView>): string => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: [url] }),
+    });
+    return renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", url).context}
+          loaded={{ kind: "view", view: view({ categories: headline, ...fields }) }}
+        />
+      </RouterContextProvider>,
+    );
+  };
+
+  it("shows the result sets as pills with the active set for assistive technology", () => {
+    const html = renderAt("/en/rankings", {});
+    const sets = html.split('id="ranking-lists"')[1]?.split("</nav>")[0] ?? "";
+    expect(sets).toMatch(/href="\/en\/rankings"[^>]*aria-current="page"/);
+    expect(sets).toContain("bg-base-100 text-base-content font-medium");
+    // The switch comes before the industry pills, and it looks different from them.
+    expect(html.indexOf('id="ranking-lists"')).toBeLessThan(html.indexOf('id="industry-nav"'));
+    expect(sets).not.toContain("bg-primary text-primary-content");
+    expect(sets).toContain('href="/en/rankings/not-measurable"');
+    expect(sets).not.toContain('class="link"');
+    const industry = renderAt("/en/rankings/tech", { industry: { slug: "tech", label: "Tech" } });
+    const industrySets = industry.split('id="ranking-lists"')[1]?.split("</nav>")[0] ?? "";
+    expect(industrySets).toMatch(/href="\/en\/rankings"[^>]*aria-current="true"/);
+  });
+
+  it("shows the submit button of the filter form only without JavaScript", () => {
+    const html = renderAt("/en/rankings", {});
+    const form = html.split('id="rankings-filter-form"')[1]?.split("</form>")[0] ?? "";
+    expect(form).toMatch(/<noscript><a|<noscript><button/);
+    expect(form.replace(/<noscript>.*?<\/noscript>/s, "")).not.toContain('type="submit"');
+  });
+
+  it("compacts industry filtering into a select inside the toolbar and moves industry links below results", () => {
+    const html = renderAt("/en/rankings", {
+      rows: [row(1, "alpha.example", ["access-discovery"])],
+    });
+    const beforeResults = html.split('id="rankings-results"')[0] ?? "";
+    expect(beforeResults).toContain('id="industry-filter"');
+    expect(beforeResults).toContain('name="industry"');
+    expect(beforeResults).not.toContain('id="industry-nav"');
+    expect(html.indexOf('id="rankings-results"')).toBeLessThan(html.indexOf('id="industry-nav"'));
+  });
+
+  it("keeps one column per headline category in each row", () => {
+    const html = renderAt("/en/rankings", {
+      rows: [
+        row(
+          1,
+          "full.example",
+          headline.map((category) => category.slug),
+        ),
+        row(2, "partial.example", ["access-discovery", "readable-content", "interaction"]),
+      ],
+    });
+    const list = html.split('id="rankings-results"')[1]?.split("</ol>")[0] ?? "";
+    const items = list.split("<li>").slice(1);
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      const desktop = item.split('<div class="lg:hidden">')[0] ?? "";
+      expect((desktop.match(/group\/chip relative flex-1|data-not-applicable/g) ?? []).length).toBe(
+        4,
+      );
+    }
+    expect(items[1]).toContain("Not applicable");
+    expect(items[1]).toContain("ph-cursor-click-duotone");
+  });
+
+  it("aligns compact category bars, hides hover popouts from assistive tech, adds focus rings and meets contrast", () => {
+    const html = renderAt("/en/rankings", {
+      total: 4234,
+      pages: 170,
+      rows: [
+        {
+          rank: 1,
+          domain: "alpha.example",
+          label: "alpha.example",
+          score: 95,
+          grade: "A",
+          methodologyVersion: "2027-01",
+          categories: [
+            {
+              slug: "access-discovery",
+              label: "Access and discovery",
+              score: 95,
+              weight: 35,
+              grade: "A",
+              highlights: [{ name: "robots.txt", status: "pass", score: 10, maxScore: 10 }],
+            },
+            {
+              slug: "interaction",
+              label: "Interaction",
+              score: 90,
+              weight: 15,
+              grade: "A",
+              highlights: [],
+            },
+          ],
+        },
+      ],
+    });
+    // Total count uses thousands separators matching the summary sentence.
+    expect(html).toContain("Showing 1–25 of 4,234 websites");
+    // Pagination counter meets the /65 contrast floor.
+    expect(html).not.toContain("text-base-content/30");
+    // Hover-only category popout is hidden from assistive technology.
+    expect(html).toMatch(
+      /data-popout-content=""[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-popout-content=""/,
+    );
+    // Ranking row links and pagination links have visible focus rings.
+    const rowLink = html.split("<li>")[1]?.split(">")[0] ?? "";
+    expect(rowLink).toContain("focus-visible:outline-2");
+    const nav = html.split('aria-label="Pagination"')[1]?.split("</nav>")[0] ?? "";
+    expect(nav).toContain("focus-visible:outline-2");
+    expect(nav).not.toContain("text-base-content/60");
+    expect(nav).not.toContain("text-base-content/50");
+    // Compact row category labels stretch so bars and scores align across 1-line and 2-line labels.
+    const compactRow = html.split('<div class="lg:hidden">')[1]?.split("</li>")[0] ?? "";
+    expect(compactRow).toContain("mt-auto");
+    expect(compactRow).not.toContain("text-base-content/50");
+    expect(compactRow).not.toContain("text-base-content/40");
+    // Inactive industry and category pills meet the /65 contrast floor.
+    const industryNav = html.split('id="industry-nav"')[1]?.split("</nav>")[0] ?? "";
+    expect(industryNav).not.toContain("text-base-content/50");
+  });
+
+  it("localizes pagination link labels in Dutch", async () => {
+    const { paraglideMiddleware } = await import("@isagentready/i18n/server");
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/nl/rankings"] }),
+    });
+    const response = await paraglideMiddleware(
+      new Request("https://isagentready.com/nl/rankings"),
+      () =>
+        new Response(
+          renderToStaticMarkup(
+            <RouterContextProvider router={router}>
+              <RankingsRouteView
+                context={match("nl", "/nl/rankings").context}
+                loaded={{
+                  kind: "view",
+                  view: view({
+                    categories: headline,
+                    total: 50,
+                    pages: 2,
+                    rows: [row(1, "alpha.example", ["access-discovery"])],
+                  }),
+                }}
+              />
+            </RouterContextProvider>,
+          ),
+        ),
+    );
+    const html = await response.text();
+    const nav = html.split('role="navigation"')[1]?.split("</nav>")[0] ?? "";
+    expect(nav).toContain('aria-label="Pagina 2 van 2"');
+    expect(nav).not.toContain('aria-label="Page 2"');
+  });
+
+  it("renders unranked lists with editorial heading, card rows, empty state and styled pagination", () => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/en/rankings/not-measurable?page=2"] }),
+    });
+    const listHtml = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", "/en/rankings/not-measurable").context}
+          loaded={{
+            kind: "unranked",
+            view: {
+              group: "not-measurable",
+              page: 2,
+              hasNext: true,
+              sites: [
+                {
+                  domain: "blocked.example",
+                  scanId: "scan-1",
+                  reason: "access_blocked",
+                  methodologyVersion: "2027-01",
+                },
+              ],
+            },
+          }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(listHtml).toContain("text-editorial-heading");
+    expect(listHtml).toContain("surface-default");
+    expect(listHtml).toContain("focus-visible:outline-2");
+    expect(listHtml).toContain("/en/scan/blocked.example/snapshots/scan-1");
+    expect(listHtml).toContain("The site blocked the scan.");
+    expect(listHtml).toContain('href="/en/rankings/not-measurable"');
+    expect(listHtml).toContain('href="/en/rankings/not-measurable?page=3"');
+    expect(listHtml).toContain('rel="prev"');
+    expect(listHtml).toContain('rel="next"');
+
+    const emptyHtml = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", "/en/rankings/historical").context}
+          loaded={{
+            kind: "unranked",
+            view: { group: "historical", page: 1, hasNext: false, sites: [] },
+          }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(emptyHtml).toContain("No websites in this list.");
+    expect(emptyHtml).toContain('href="/en/rankings"');
+    expect(emptyHtml).toContain("btn-primary");
+  });
+
+  it("shows a reset link when filters are active and distinguishes top three ranks", () => {
+    const unfiltered = renderAt("/en/rankings", {
+      categories: headline,
+      rows: [
+        row(1, "first.example", ["access-discovery"]),
+        row(2, "second.example", ["access-discovery"]),
+        row(3, "third.example", ["access-discovery"]),
+        row(4, "fourth.example", ["access-discovery"]),
+      ],
+      total: 4,
+      pages: 1,
+    });
+    expect(unfiltered).not.toContain("Show all websites");
+    // Ranks 1, 2 and 3 have distinct podium tones while rank 4 stays neutral.
+    expect(unfiltered).toContain("bg-warning/20 text-warning-strong");
+    expect(unfiltered).toContain("bg-info/15 text-info-strong");
+    expect(unfiltered).toContain("bg-primary/15 text-primary");
+    expect(unfiltered).toContain("gap-2 sm:gap-3");
+
+    const filtered = renderAt("/en/rankings?search=first&grade=a&category=access-discovery", {
+      categories: headline,
+      params: { ...view().params, search: "first", grade: "a", category: "access-discovery" },
+      rows: [row(1, "first.example", ["access-discovery"])],
+      total: 1,
+      pages: 1,
+    });
+    const results = filtered.split('id="rankings-results"')[1] ?? "";
+    expect(results).toContain("Show all websites");
+    expect(results).toContain('href="/en/rankings"');
+    expect(unfiltered).not.toContain("text-[11px]");
+
+    // On a site with a non-null defaultCategory, resetting filters returns to the default category.
+    const webmcpFiltered = renderAt("/en/rankings?search=first", {
+      defaultCategory: "agent-interfaces",
+      categories: headline,
+      params: { ...view().params, search: "first", category: "agent-interfaces" },
+      rows: [row(1, "first.example", ["access-discovery"])],
+      total: 1,
+      pages: 1,
+    });
+    const webmcpResults = webmcpFiltered.split('id="rankings-results"')[1] ?? "";
+    expect(webmcpResults).toContain('href="/en/rankings"');
+    expect(webmcpResults).not.toContain("category=all");
+  });
+});
+
+describe("isPastEnd", () => {
+  it("is true after the last page and after page 400, not on page 1 of an empty list", () => {
+    expect(isPastEnd(view({ params: { ...view().params, page: 3 } }))).toBe(true);
+    expect(isPastEnd(view({ params: { ...view().params, page: 2 } }))).toBe(false);
+    expect(isPastEnd(view({ pages: 0, total: 0 }))).toBe(false);
+    expect(isPastEnd(view({ pages: 400, params: { ...view().params, page: 401 } }))).toBe(true);
+  });
+
+  it("renders empty states for unknown industry and pages past the end instead of 404 or error", () => {
+    const renderLoaded = (
+      url: string,
+      loaded: Parameters<typeof RankingsRouteView>[0]["loaded"],
+    ) => {
+      const router = createRouter({
+        routeTree: createRootRoute(),
+        history: createMemoryHistory({ initialEntries: [url] }),
+      });
+      return renderToStaticMarkup(
+        <RouterContextProvider router={router}>
+          <RankingsRouteView
+            context={match("en", url.split("?")[0] ?? "/en/rankings").context}
+            loaded={loaded}
+          />
+        </RouterContextProvider>,
+      );
+    };
+
+    const unknownIndustry = renderLoaded("/en/rankings/not-an-industry", { kind: "not-found" });
+    expect(unknownIndustry).toContain("No rankings found for this industry");
+    expect(unknownIndustry).toContain("Show all websites");
+    expect(unknownIndustry).toContain('href="/en/rankings"');
+    expect(unknownIndustry).not.toContain("Could not load rankings");
+
+    const pastEndView = view({
+      params: { ...view().params, page: 3 },
+      pages: 2,
+      total: 30,
+      rows: [],
+    });
+    const pastEnd = renderLoaded("/en/rankings?page=3", { kind: "view", view: pastEndView });
+    expect(pastEnd).toContain("No more pages");
+    expect(pastEnd).toContain("Go to page 1");
+    expect(pastEnd).toContain('href="/en/rankings"');
+    expect(pastEnd).not.toContain("No rankings yet");
+
+    const pastEndHead = rankingsHead(match("en", "/en/rankings"), {
+      kind: "view",
+      view: pastEndView,
+    });
+    expect(pastEndHead.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+  });
+});
+
+describe("rankingsHead", () => {
+  const head = (fields: Partial<RankingsView>) =>
+    rankingsHead(match("en", "/en/rankings"), { kind: "view", view: view(fields) });
+
+  it("gives the canonical URL with the page and the ItemList of the top list", () => {
+    const result = head({ params: { ...view().params, page: 2, sort: "domain" } });
+    expect(result.links).toContainEqual(
+      expect.objectContaining({
+        rel: "canonical",
+        href: "https://isagentready.com/en/rankings?page=2",
+      }),
+    );
+    const scripts = JSON.stringify(result.scripts);
+    expect(scripts).toContain("ItemList");
+    expect(scripts).not.toContain("</script>");
+  });
+
+  it("does not index a search view", () => {
+    const result = head({ params: { ...view().params, search: "abc" } });
+    expect(result.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
+  });
+});
+
+describe("compare requests", () => {
+  it("normalizes the domain of /compare/:a as normalize_domain/1", () => {
+    expect(normalizeCompareDomain("  HTTPS://www.Example.com/path?q=1 ")).toBe("example.com");
+    expect(Array.from(normalizeCompareDomain("a".repeat(400)))).toHaveLength(253);
+  });
+
+  it("bounds the domains and encodes the API path", () => {
+    const request = compareRequest({ locale: "nl", a: "x".repeat(3_000), b: "b&c=d" });
+    expect(request.a).toHaveLength(2_048);
+    expect(compareApiPath({ ...request, a: "a.example" })).toBe(
+      "/pages/nl/compare?a=a.example&b=b%26c%3Dd",
+    );
+  });
+
+  it("accepts a POST of this site only", () => {
+    const post = (headers: Record<string, string>) =>
+      new Request("https://isagentready.com/en/compare/a.example/b.example", {
+        method: "POST",
+        headers,
+      });
+    expect(isSameOrigin(post({ "sec-fetch-site": "same-origin" }))).toBe(true);
+    expect(isSameOrigin(post({ "sec-fetch-site": "cross-site" }))).toBe(false);
+    expect(isSameOrigin(post({ origin: "https://isagentready.com" }))).toBe(true);
+    expect(isSameOrigin(post({ origin: "https://evil.example" }))).toBe(false);
+    expect(isSameOrigin(post({}))).toBe(false);
+  });
+
+  it("starts no scan on webmcpaudit.com", () => {
+    expect(
+      isWebMcpHost(new Request("https://webmcpaudit.com/en/compare/a.example/b.example")),
+    ).toBe(true);
+    expect(isWebMcpHost(new Request("https://www.webmcpaudit.com/en/compare/a/b"))).toBe(true);
+    expect(isWebMcpHost(new Request("https://isagentready.com/en/compare/a/b"))).toBe(false);
+  });
+});
+
+describe("the notice of a start of the scans", () => {
+  it("names the wait of a rate limit in minutes, as rate_limit_message/1", () => {
+    expect(
+      startNotice([
+        { status: 202, retryAfter: null },
+        { status: 429, retryAfter: 600 },
+      ]),
+    ).toEqual({ kind: "rate_limited", minutes: 10 });
+    expect(startNotice([{ status: 429, retryAfter: 30 }])).toEqual({
+      kind: "rate_limited",
+      minutes: 1,
+    });
+    expect(startNotice([{ status: 503, retryAfter: null }])).toEqual({ kind: "failed" });
+    expect(
+      startNotice([
+        { status: 202, retryAfter: 5 },
+        { status: 200, retryAfter: null },
+      ]),
+    ).toBeNull();
+    expect(startNotice([])).toBeNull();
+  });
+
+  it("travels in a bounded query", () => {
+    expect(noticeQuery({ kind: "rate_limited", minutes: 3 })).toBe("?start=rate_limited&minutes=3");
+    expect(parseNotice("rate_limited", "3")).toEqual({ kind: "rate_limited", minutes: 3 });
+    expect(parseNotice("rate_limited", "999999")).toEqual({ kind: "rate_limited", minutes: 1440 });
+    expect(parseNotice("rate_limited", "<b>")).toBeNull();
+    expect(parseNotice("failed", undefined)).toEqual({ kind: "failed" });
+    expect(parseNotice("evil", "1")).toBeNull();
+  });
+});
+
+describe("rankings industry query redirect sanitization", () => {
+  const ctx = { shell: defaultShellConfig, locale: "en" as const };
+
+  it("redirects valid industry slugs to their canonical path", async () => {
+    const result = await rankingsLoader({
+      locale: "en",
+      industry: null,
+      context: ctx,
+      raw: { industry: "News" },
+    });
+    expect(isRedirect(result)).toBe(true);
+    if (isRedirect(result)) {
+      expect(result.options.href).toBe("/en/rankings/news");
+    }
+  });
+
+  it("returns the unknown-industry empty state instead of redirecting on unsafe industry values", async () => {
+    for (const unsafe of [
+      "foo\r\nbar",
+      "../../en/monitoring/logout",
+      "foo/bar",
+      "news?grade=high",
+      "news#frag",
+    ]) {
+      const result = await rankingsLoader({
+        locale: "en",
+        industry: null,
+        context: ctx,
+        raw: { industry: unsafe },
+      });
+      expect(isRedirect(result), unsafe).toBe(false);
+      expect(result, unsafe).toEqual({ kind: "not-found", status: 200 });
+    }
+  });
+
+  it("collapses mobile filter selects behind a Filters button with active count and wraps category pills", () => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({
+        initialEntries: ["/en/rankings/news?grade=high&sort=newest"],
+      }),
+    });
+    const html = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", "/en/rankings/news?grade=high&sort=newest").context}
+          loaded={{
+            kind: "view",
+            view: view({
+              industry: { slug: "news", label: "News" },
+              params: {
+                page: 1,
+                sort: "newest",
+                category: "access-discovery",
+                grade: "high",
+                search: "",
+              },
+            }),
+          }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(html).toContain('id="rankings-filters-toggle"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="rankings-filter-controls"');
+    expect(html).toContain(">Filters<");
+    expect(html).toContain('data-active-filter-count=""');
+    expect(html).toContain(">4<");
+    expect(html).toContain('id="rankings-filter-controls" class="hidden lg:contents"');
+    expect(html).toContain('id="category-filter"');
+    expect(html).toContain("[mask-image:none]");
+  });
+});

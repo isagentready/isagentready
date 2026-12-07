@@ -1,0 +1,622 @@
+{
+  "spec": "agentready",
+  "spec_version": "2.0",
+  "url": "https://www.agentready.org/",
+  "license": "MIT",
+  "practices": [
+    {
+      "id": "AR-FIND-01",
+      "name": "Allow agents in robots.txt and bot protection",
+      "stage": "find",
+      "strength": "MUST",
+      "evidence": "scanner",
+      "stat": "About 88% of sites ship a robots.txt. About 1 in 10 blocks the major AI crawlers.",
+      "url": "https://www.agentready.org/#reachable",
+      "checkpoint_ids": [
+        "ia.ai-crawler-directives",
+        "ia.bot-accessibility",
+        "ia.meta-robots",
+        "ia.robots-txt",
+        "ia.training-crawler-blocking"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Laat agents toe in robots.txt en botbescherming",
+          "scope": "Robots-regels en HTTP-antwoorden vanaf de scanner met geselecteerde user-agent-strings.",
+          "limitations": "Toegang vanaf provider-IP-adressen, serverlogs, alle publieke pagina's en het verwachte antwoord zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Robots directives and HTTP responses from the scanner with selected user-agent strings.",
+        "limitations": "Provider IP access, server logs, every public page and the expected answer are not verified."
+      }
+    },
+    {
+      "id": "AR-FIND-02",
+      "name": "Publish the answer as first-party docs",
+      "stage": "find",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "82% of answers came from a fetched page. Docs pages were the source in 47% of the cases.",
+      "url": "https://www.agentready.org/#reachable",
+      "checkpoint_ids": [
+        "ia.developer-docs-link",
+        "ia.docs-answer"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Publiceer het antwoord als eigen docs",
+          "scope": "Documentatielinks, bemonsterde HTML en actualiteitssignalen.",
+          "limitations": "Canonieke bron, feitelijke juistheid, volledigheid en actuele antwoorden zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Documentation links, sampled HTML and freshness signals.",
+        "limitations": "Canonical authority, factual accuracy, completeness and current answers are not verified."
+      }
+    },
+    {
+      "id": "AR-FIND-03",
+      "name": "List pages in a sitemap.xml",
+      "stage": "find",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Agents fetched the sitemap directly in 4% of the runs.",
+      "url": "https://www.agentready.org/#reachable",
+      "checkpoint_ids": [
+        "ia.xml-sitemap"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Zet pagina's in een sitemap.xml",
+          "scope": "Sitemapantwoord, XML-structuur en vastgelegde robots-verwijzingen.",
+          "limitations": "Een sitemap op een geraden pad bewijst geen robots-verwijzing of volledige paginadekking. Historische scans kunnen verwijzingsbewijs missen."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Sitemap response, XML structure and robots references where recorded.",
+        "limitations": "A sitemap found at a guessed path does not prove a robots reference or complete page coverage. Historical scans may lack reference evidence."
+      }
+    },
+    {
+      "id": "AR-FIND-04",
+      "name": "Publish an AI Catalog and link it",
+      "stage": "find",
+      "strength": "MAY",
+      "evidence": "rec",
+      "stat": "Not measured. Most visits to discovery files came through links.",
+      "url": "https://www.agentready.org/#reachable",
+      "checkpoint_ids": [
+        "ia.ai-catalog",
+        "ia.link-headers"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Publiceer een AI Catalog en link ernaar",
+          "scope": "AI Catalog-antwoord, bronvermeldingen en vastgelegde ontdekkingslinks.",
+          "limitations": "Een catalogus op een geraden pad bewijst geen vindbaarheid via homepage-head en HTTP Link. Volledigheid van bronnen is niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "AI Catalog response, resource entries and recorded discovery links.",
+        "limitations": "A catalog at a guessed path does not prove homepage-head and HTTP Link discovery. Resource completeness is not verified."
+      }
+    },
+    {
+      "id": "AR-READ-01",
+      "name": "Fetchable without JavaScript",
+      "stage": "read",
+      "strength": "MUST",
+      "evidence": "study",
+      "stat": "Answers hidden behind JavaScript failed for plain-fetch clients.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.server-rendered-content"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Op te halen zonder JavaScript",
+          "scope": "Tekstomvang en structuur in de initiële HTML.",
+          "limitations": "Tekstomvang bewijst niet dat het verwachte antwoord aanwezig, juist of volledig is."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Text volume and structure in the initial HTML.",
+        "limitations": "Text volume does not verify that the expected answer is present, accurate or complete."
+      }
+    },
+    {
+      "id": "AR-READ-02",
+      "name": "Return real HTTP status codes",
+      "stage": "read",
+      "strength": "MUST",
+      "evidence": "rec",
+      "stat": "No statistic. A single-page app that returns 200 for each path misleads agents.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.soft-404"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Geef echte HTTP-statuscodes terug",
+          "scope": "Antwoorden op begrensde probes voor ontbrekende paden en toegankelijkheid, inclusief waargenomen throttling.",
+          "limitations": "Niet-waargenomen throttling en alle routes zijn onbekend. Historische scans onderscheiden geldige redirects of challengepagina's mogelijk niet."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Responses to bounded missing-path and accessibility probes, including observed throttling.",
+        "limitations": "Unobserved throttling behavior and every route are unknown. Historical scans may not distinguish valid redirects or challenge pages."
+      }
+    },
+    {
+      "id": "AR-READ-03",
+      "name": "Homepage in raw HTML",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Agents reached the homepage in 69% of the runs.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.document-title",
+        "ia.heading-hierarchy",
+        "ia.server-rendered-content"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Homepage in ruwe HTML",
+          "scope": "Initiële homepage-HTML, semantische structuur en vastgelegde navigatielinks.",
+          "limitations": "De verwachte antwoorden en volledigheid van routes naar relevante product-, docs- en prijspagina's zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Initial homepage HTML, semantic structure and recorded navigation links.",
+        "limitations": "The expected answers and completeness of routes to relevant product, docs and pricing pages are not verified."
+      }
+    },
+    {
+      "id": "AR-READ-04",
+      "name": "Docs pages that answer",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Agents reached docs pages in 83% of the runs.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.developer-docs-link",
+        "ia.docs-answer"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Docspagina's die antwoord geven",
+          "scope": "Status, tekstomvang, koppen en codetaalmarkeringen van bemonsterde docs.",
+          "limitations": "Deze heuristieken verifiëren geen juiste, volledige of actuele antwoorden op gebruikerstaken."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Sampled docs status, text volume, headings and code-language markers.",
+        "limitations": "These heuristics do not verify factual, complete or current answers to user tasks."
+      }
+    },
+    {
+      "id": "AR-READ-05",
+      "name": "Fenced code, language-tagged",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "61% of answers with code reused lines from a fetched page.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.docs-answer"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Codeblokken met een taallabel",
+          "scope": "Codetaalmarkeringen op bemonsterde documentatiepagina's.",
+          "limitations": "Dekking van elk fragment en juistheid van de opgegeven taal zijn niet geverifieerd. Historische scans kunnen een gedeeltelijke tagratio accepteren."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Code block language markers on sampled documentation pages.",
+        "limitations": "Coverage of every snippet and correctness of the declared language are not verified. Historical scans may accept a partial tagging ratio."
+      }
+    },
+    {
+      "id": "AR-READ-06",
+      "name": "Well-known discovery files",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Agents reached a .well-known path in about 23% of the runs.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.a2a-agent-card",
+        "ia.acp-manifest",
+        "ia.api-catalog",
+        "ia.link-headers",
+        "ia.ucp"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Well-known-bestanden voor vindbaarheid",
+          "scope": "Onafhankelijke algemene ontdekkingslinks vastgelegd door ia.link-headers (observed.discovery_links), ook op API-sites.",
+          "limitations": "API-specifieke Link-validatie en succesvolle fetches op geraden paden bewijzen geen algemene ontdekkingslinks. Historische scans zonder de onafhankelijke observatie blijven ongeverifieerd; dekking van elke relevante pagina is niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Independent general discovery-link observations recorded by ia.link-headers (observed.discovery_links), including on API sites.",
+        "limitations": "API-specific Link validation and successful guessed-path fetches do not prove general discovery links. Historical scans without the independent observation remain unverified; coverage of every relevant page is not verified."
+      }
+    },
+    {
+      "id": "AR-READ-07",
+      "name": "llms.txt",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Most llms.txt fetches came through links. 36% of readers fetched a listed page.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.llms-txt"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "llms.txt",
+          "scope": "llms.txt-antwoord, formaat en indexlinks.",
+          "limitations": "Indexkwaliteit, feitelijke beschrijvingen, antwoorden op bestemmingen en volledige ontdekkingslinks zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "llms.txt response, format and index links.",
+        "limitations": "Index quality, factual descriptions, destination answers and complete discovery linkage are not verified."
+      }
+    },
+    {
+      "id": "AR-READ-08",
+      "name": "JSON-LD",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "rec",
+      "stat": "No statistic. Repeat the key facts as visible text.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.author-attribution",
+        "ia.entity-linking",
+        "ia.faq-schema",
+        "ia.high-value-schema",
+        "ia.json-ld",
+        "ia.organization-schema",
+        "ia.schema-validation"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "JSON-LD",
+          "scope": "JSON-LD-syntaxis, schemavelden en gekoppelde entiteiten.",
+          "limitations": "Geldige JSON-LD bewijst geen overeenstemming met zichtbare tekst, feitelijke juistheid of dekking van kernpagina's."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "JSON-LD syntax, schema fields and linked entities.",
+        "limitations": "Valid JSON-LD does not verify parity with visible text, factual accuracy or coverage of key pages."
+      }
+    },
+    {
+      "id": "AR-READ-09",
+      "name": "Markdown mirror",
+      "stage": "read",
+      "strength": "MAY",
+      "evidence": "study",
+      "stat": "Agents asked for Markdown on 65% of web fetches.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.markdown-negotiation"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Markdown-versie van elke pagina",
+          "scope": "Vastgelegde Markdown-onderhandeling en antwoorden van alternatieve mirrors.",
+          "limitations": "Gelijkwaardige antwoorden in HTML en Markdown en mirrors voor elke kernpagina zijn niet geverifieerd. Historische scans kunnen alleen onderhandeling meten."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Recorded Markdown negotiation and alternate mirror responses.",
+        "limitations": "Equivalent answers in HTML and Markdown, and mirrors for every key page, are not verified. Historical scans may measure negotiation only."
+      }
+    },
+    {
+      "id": "AR-READ-11",
+      "name": "Pricing on a first-party page",
+      "stage": "read",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Pricing answers were correct in 60% of the cases from the site and in 37% from other sources.",
+      "url": "https://www.agentready.org/#read",
+      "checkpoint_ids": [
+        "ia.agent-content-contracts",
+        "ia.pricing-page"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Prijzen op een eigen pagina",
+          "scope": "HTML van een prijspagina op dezelfde origin en herkenbare prijsbedragen.",
+          "limitations": "Bedragen bewijzen geen volledige abonnementen, gratis variant, limieten, juiste prijzen of antwoord op een prijsvraag."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Same-origin pricing-page HTML and recognizable price amounts.",
+        "limitations": "Amounts do not prove complete plans, a free tier, limits, accurate pricing or an answer to a pricing question."
+      }
+    },
+    {
+      "id": "AR-ACT-01",
+      "name": "Auth an agent can finish",
+      "stage": "act",
+      "strength": "SHOULD",
+      "evidence": "scanner",
+      "stat": "About 1% of sites pass the OAuth metadata and PKCE checks.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.agent-auth-readiness",
+        "ia.agent-content-contracts",
+        "ia.oauth-discovery",
+        "ia.oauth-protected-resource"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Authenticatie die een agent kan afronden",
+          "scope": "Authenticatiemetadata, PKCE-declaraties en documentatiesignalen voor credentials.",
+          "limitations": "Er wordt geen sleutel aangemaakt en geen OAuth-, toestemmings- of aangemelde taak afgerond. Historische scans kunnen API-keydocumentatie missen."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Authentication metadata, PKCE declarations and documented credential hints.",
+        "limitations": "No key is created and no OAuth, consent or authenticated task is completed. Historical scans may omit API-key documentation."
+      }
+    },
+    {
+      "id": "AR-ACT-02",
+      "name": "Public API with a machine-readable contract",
+      "stage": "act",
+      "strength": "SHOULD",
+      "evidence": "study",
+      "stat": "Agents fetched openapi.json in 21% of the runs on sites that ship one.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.api-catalog",
+        "ia.api-errors",
+        "ia.api-rate-limits",
+        "ia.openapi",
+        "ia.openapi-live",
+        "ia.openapi-quality"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Publieke API met een machineleesbaar contract",
+          "scope": "OpenAPI-structuur, opgegeven antwoorden en begrensde alleen-lezen endpointprobes.",
+          "limitations": "Contractvolledigheid, autorisatie, schrijfacties en succesvolle producttaken zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "OpenAPI structure, declared responses and bounded read-only endpoint probes.",
+        "limitations": "Contract completeness, authorization, write operations and successful product tasks are not verified."
+      }
+    },
+    {
+      "id": "AR-ACT-03",
+      "name": "MCP server",
+      "stage": "act",
+      "strength": "SHOULD",
+      "evidence": "scanner",
+      "stat": "About 3% of sites ship a spec-grade MCP server.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.mcp-discovery",
+        "ia.mcp-live"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "MCP-server",
+          "scope": "MCP-ontdekking, initialisatie en vastgelegde toollijsten.",
+          "limitations": "Bruikbare tooluitvoering, afgeronde OAuth, registerpublicatie en taaksucces zijn niet geverifieerd. Historische scans kunnen een optionele server card vereisen."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "MCP discovery, initialization and listed tools where recorded.",
+        "limitations": "Useful tool execution, OAuth completion, registry publication and task success are not verified. Historical scans may require an optional server card."
+      }
+    },
+    {
+      "id": "AR-ACT-04",
+      "name": "Server cards for pre-connection discovery",
+      "stage": "act",
+      "strength": "MAY",
+      "evidence": "rec",
+      "stat": "No statistic. Emerging convention.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.mcp-server-card"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Server cards, vindbaar vóór het verbinden",
+          "scope": "Server-cardantwoord en metadatavelden.",
+          "limitations": "Hostondersteuning en succesvolle ontdekking vóór verbinding zijn niet geverifieerd; de cardconventie kan veranderen."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Server-card response and metadata fields.",
+        "limitations": "Host support and successful pre-connection discovery are not verified; the card convention can change."
+      }
+    },
+    {
+      "id": "AR-ACT-05",
+      "name": "MCP Apps",
+      "stage": "act",
+      "strength": "MAY",
+      "evidence": "rec",
+      "stat": "No statistic.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.mcp-apps"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "MCP Apps",
+          "scope": "MCP Apps-bronnen en UI-metadatasignalen.",
+          "limitations": "De weergave wordt niet in een host gerenderd; interacties, rechten en taakafronding zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "MCP Apps resource and UI metadata hints.",
+        "limitations": "The view is not rendered in a host and its interactions, permissions and task completion are not verified."
+      }
+    },
+    {
+      "id": "AR-ACT-06",
+      "name": "SDKs and a CLI",
+      "stage": "act",
+      "strength": "SHOULD",
+      "evidence": "rec",
+      "stat": "No statistic.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.agent-skills-index",
+        "ia.sdk-cli"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "SDK's en een CLI",
+          "scope": "SDK-registerlinks en CLI-installatie- of commandosignalen, indien onderscheiden in observaties.",
+          "limitations": "Een SDK bewijst geen CLI. Installatie, eerste aanroep en bruikbare taakuitvoering zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "SDK registry links and CLI installation or command hints, when distinguished in observations.",
+        "limitations": "An SDK does not prove a CLI. Installation, first-call behavior and useful task execution are not verified."
+      }
+    },
+    {
+      "id": "AR-ACT-07",
+      "name": "WebMCP",
+      "stage": "act",
+      "strength": "SHOULD",
+      "evidence": "rec",
+      "stat": "No statistic. W3C Community Group draft.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.interactive-surface-coverage",
+        "ia.webmcp-declarative",
+        "ia.webmcp-form-quality"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "WebMCP",
+          "scope": "WebMCP-bronannotaties en formulier-/toolstructuur.",
+          "limitations": "Broninspectie voert geen document.modelContext-tools uit en verifieert geen aangemelde browsertaken."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "WebMCP source annotations and form/tool structure.",
+        "limitations": "Source inspection does not execute document.modelContext tools or verify signed-in browser tasks."
+      }
+    },
+    {
+      "id": "AR-ACT-08",
+      "name": "Let agents pay",
+      "stage": "act",
+      "strength": "MAY",
+      "evidence": "study",
+      "stat": "Agents completed Link checkouts correctly in 92.3% of the cases.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.acp-manifest",
+        "ia.agent-checkout",
+        "ia.ap2",
+        "ia.mpp",
+        "ia.ucp",
+        "ia.x402"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Laat agents betalen",
+          "scope": "Betaalprotocolmetadata en checkoutbronmarkeringen.",
+          "limitations": "Er wordt geen betaling of checkout uitgevoerd. Toestemming, tokens, CAPTCHA-afhandeling en aankoopafronding zijn niet geverifieerd."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Payment-protocol metadata and checkout source markers.",
+        "limitations": "No payment or checkout is executed. Consent, tokens, CAPTCHA handling and purchase completion are not verified."
+      }
+    },
+    {
+      "id": "AR-ACT-09",
+      "name": "NLWeb ask endpoint",
+      "stage": "act",
+      "strength": "MAY",
+      "evidence": "rec",
+      "stat": "No statistic.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.nlweb-ask"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "NLWeb ask-endpoint",
+          "scope": "Begrensd NLWeb-askantwoord en signalen van resultaten met schemastructuur.",
+          "limitations": "Een ask-endpoint bewijst geen blootstelling van dezelfde tool via MCP, antwoordkwaliteit of volledige inhoudsdekking."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Bounded NLWeb ask response and schema-shaped result hints.",
+        "limitations": "An ask endpoint does not prove exposure of the same tool over MCP, answer quality or complete content coverage."
+      }
+    },
+    {
+      "id": "AR-ACT-10",
+      "name": "An MCP server or a CLI",
+      "stage": "act",
+      "strength": "MUST",
+      "evidence": "scanner",
+      "stat": "About 3% of sites ship a spec-grade MCP server.",
+      "url": "https://www.agentready.org/#act",
+      "checkpoint_ids": [
+        "ia.mcp-discovery",
+        "ia.agent-task-access"
+      ],
+      "i18n": {
+        "nl": {
+          "name": "Een MCP-server of een CLI",
+          "scope": "Vastgelegde MCP-toolontdekking of CLI-bewijs uit het checkpoint voor taaktoegang.",
+          "limitations": "Een vermelding of lege interface bewijst geen bruikbare taakinterface. Taakuitvoering en of agents taken op dit product moeten uitvoeren blijven onbekend. Ontbrekende optionele interfaces bewijzen geen informatieve site."
+        }
+      },
+      "verification": {
+        "coverage": "partial",
+        "scope": "Recorded MCP tool discovery or CLI evidence from the task-access checkpoint.",
+        "limitations": "A mention or empty interface does not prove a useful task surface. Task execution and whether agents are expected to act on this product remain unknown. Missing optional surfaces do not prove an informational site."
+      }
+    }
+  ]
+}

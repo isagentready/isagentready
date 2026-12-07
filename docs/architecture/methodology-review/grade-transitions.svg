@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="viz" viewBox="0 0 592 580" width="592" height="580" role="img" aria-label="Recorded sites by current grade and proposed outcome">
+<style>
+  .viz { --surface: #ffffff; --text: #191919; --muted: #666666; --grid: #e4e4e4;
+    --series-1: #257de0; --series-2: #f47230; --seq-low: #cce3fd; --seq-high: #0f4a96; }
+  @media (prefers-color-scheme: dark) {
+    .viz { --surface: #191919; --text: #efefef; --muted: #9c9c9c; --grid: #3a3a3a;
+      --series-1: #338ced; --series-2: #e76624; --seq-low: #1f2f45; --seq-high: #84b9f3; }
+  }
+  .bg { fill: var(--surface); }
+  .title { fill: var(--text); font: 600 15px system-ui, sans-serif; }
+  .label { fill: var(--text); font: 12px system-ui, sans-serif; }
+  .muted { fill: var(--muted); font: 11px system-ui, sans-serif; }
+  .grid { stroke: var(--grid); stroke-width: 1; }
+  .s1 { fill: var(--series-1); }
+  .s2 { fill: var(--series-2); }
+</style>
+<rect class="bg" x="0" y="0" width="592" height="580"/>
+<text class="title" x="16" y="24">Recorded sites by current grade and proposed outcome</text>
+<text class="muted" x="344" y="58" text-anchor="middle">Proposed outcome</text><text class="muted" x="16" y="82">Current grade</text>
+<text class="label" x="152" y="82" text-anchor="middle">A</text>
+<text class="label" x="216" y="82" text-anchor="middle">B</text>
+<text class="label" x="280" y="82" text-anchor="middle">C</text>
+<text class="label" x="344" y="82" text-anchor="middle">D</text>
+<text class="label" x="408" y="82" text-anchor="middle">F</text>
+<text class="label" x="472" y="82" text-anchor="middle">blocked</text>
+<text class="label" x="536" y="82" text-anchor="middle">incomplete</text>
+<text class="label" x="108" y="128" text-anchor="end">A+</text>
+<text class="label" x="108" y="192" text-anchor="end">A</text>
+<text class="label" x="108" y="256" text-anchor="end">B</text>
+<text class="label" x="108" y="320" text-anchor="end">C</text>
+<text class="label" x="108" y="384" text-anchor="end">D</text>
+<text class="label" x="108" y="448" text-anchor="end">F</text>
+<text class="label" x="108" y="512" text-anchor="end">no score</text>
+<rect x="121" y="93" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 69%, var(--seq-low)); stroke: var(--grid)"><title>Current A+ to proposal A: 48 sites</title></rect><text class="label" style="fill: var(--surface)" x="152" y="128" text-anchor="middle">48</text>
+<rect x="185" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal B: 0 sites</title></rect>
+<rect x="249" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal C: 0 sites</title></rect>
+<rect x="313" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal D: 0 sites</title></rect>
+<rect x="377" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal F: 0 sites</title></rect>
+<rect x="441" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal not measurable: 0 sites</title></rect>
+<rect x="505" y="93" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A+ to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="157" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 94%, var(--seq-low)); stroke: var(--grid)"><title>Current A to proposal A: 71 sites</title></rect><text class="label" style="fill: var(--surface)" x="152" y="192" text-anchor="middle">71</text>
+<rect x="185" y="157" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 52%, var(--seq-low)); stroke: var(--grid)"><title>Current A to proposal B: 33 sites</title></rect><text class="label" x="216" y="192" text-anchor="middle">33</text>
+<rect x="249" y="157" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A to proposal C: 0 sites</title></rect>
+<rect x="313" y="157" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A to proposal D: 0 sites</title></rect>
+<rect x="377" y="157" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A to proposal F: 0 sites</title></rect>
+<rect x="441" y="157" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A to proposal not measurable: 0 sites</title></rect>
+<rect x="505" y="157" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current A to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="221" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 28%, var(--seq-low)); stroke: var(--grid)"><title>Current B to proposal A: 12 sites</title></rect><text class="label" x="152" y="256" text-anchor="middle">12</text>
+<rect x="185" y="221" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 60%, var(--seq-low)); stroke: var(--grid)"><title>Current B to proposal B: 40 sites</title></rect><text class="label" style="fill: var(--surface)" x="216" y="256" text-anchor="middle">40</text>
+<rect x="249" y="221" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 24%, var(--seq-low)); stroke: var(--grid)"><title>Current B to proposal C: 8 sites</title></rect><text class="label" x="280" y="256" text-anchor="middle">8</text>
+<rect x="313" y="221" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current B to proposal D: 0 sites</title></rect>
+<rect x="377" y="221" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current B to proposal F: 0 sites</title></rect>
+<rect x="441" y="221" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current B to proposal not measurable: 0 sites</title></rect>
+<rect x="505" y="221" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current B to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="285" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current C to proposal A: 0 sites</title></rect>
+<rect x="185" y="285" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 45%, var(--seq-low)); stroke: var(--grid)"><title>Current C to proposal B: 27 sites</title></rect><text class="label" x="216" y="320" text-anchor="middle">27</text>
+<rect x="249" y="285" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 40%, var(--seq-low)); stroke: var(--grid)"><title>Current C to proposal C: 22 sites</title></rect><text class="label" x="280" y="320" text-anchor="middle">22</text>
+<rect x="313" y="285" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 21%, var(--seq-low)); stroke: var(--grid)"><title>Current C to proposal D: 5 sites</title></rect><text class="label" x="344" y="320" text-anchor="middle">5</text>
+<rect x="377" y="285" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 16%, var(--seq-low)); stroke: var(--grid)"><title>Current C to proposal F: 1 sites</title></rect><text class="label" x="408" y="320" text-anchor="middle">1</text>
+<rect x="441" y="285" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 38%, var(--seq-low)); stroke: var(--grid)"><title>Current C to proposal not measurable: 21 sites</title></rect><text class="label" x="472" y="320" text-anchor="middle">21</text>
+<rect x="505" y="285" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current C to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="349" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current D to proposal A: 0 sites</title></rect>
+<rect x="185" y="349" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current D to proposal B: 0 sites</title></rect>
+<rect x="249" y="349" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current D to proposal C: 0 sites</title></rect>
+<rect x="313" y="349" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 23%, var(--seq-low)); stroke: var(--grid)"><title>Current D to proposal D: 7 sites</title></rect><text class="label" x="344" y="384" text-anchor="middle">7</text>
+<rect x="377" y="349" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 53%, var(--seq-low)); stroke: var(--grid)"><title>Current D to proposal F: 34 sites</title></rect><text class="label" x="408" y="384" text-anchor="middle">34</text>
+<rect x="441" y="349" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 100%, var(--seq-low)); stroke: var(--grid)"><title>Current D to proposal not measurable: 76 sites</title></rect><text class="label" style="fill: var(--surface)" x="472" y="384" text-anchor="middle">76</text>
+<rect x="505" y="349" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current D to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="413" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current F to proposal A: 0 sites</title></rect>
+<rect x="185" y="413" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current F to proposal B: 0 sites</title></rect>
+<rect x="249" y="413" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current F to proposal C: 0 sites</title></rect>
+<rect x="313" y="413" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current F to proposal D: 0 sites</title></rect>
+<rect x="377" y="413" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 18%, var(--seq-low)); stroke: var(--grid)"><title>Current F to proposal F: 3 sites</title></rect><text class="label" x="408" y="448" text-anchor="middle">3</text>
+<rect x="441" y="413" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 31%, var(--seq-low)); stroke: var(--grid)"><title>Current F to proposal not measurable: 14 sites</title></rect><text class="label" x="472" y="448" text-anchor="middle">14</text>
+<rect x="505" y="413" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current F to proposal incomplete: 0 sites</title></rect>
+<rect x="121" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal A: 0 sites</title></rect>
+<rect x="185" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal B: 0 sites</title></rect>
+<rect x="249" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal C: 0 sites</title></rect>
+<rect x="313" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal D: 0 sites</title></rect>
+<rect x="377" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal F: 0 sites</title></rect>
+<rect x="441" y="477" width="62" height="62" rx="4" style="fill: var(--surface); stroke: var(--grid)"><title>Current none to proposal not measurable: 0 sites</title></rect>
+<rect x="505" y="477" width="62" height="62" rx="4" style="fill: color-mix(in oklab, var(--seq-high) 30%, var(--seq-low)); stroke: var(--grid)"><title>Current none to proposal incomplete: 13 sites</title></rect><text class="label" x="536" y="512" text-anchor="middle">13</text>
+</svg>

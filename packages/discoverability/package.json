@@ -1,0 +1,17 @@
+{
+  "name": "@isagentready/discoverability",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

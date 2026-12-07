@@ -1,0 +1,22 @@
+{
+  "name": "@isagentready/tools",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./errors": "./src/Errors.ts",
+    "./quota": "./src/Quota.ts",
+    "./target": "./src/Target.ts",
+    "./robots-tester": "./src/RobotsTester.ts",
+    "./llms-txt-generator": "./src/LlmsTxtGenerator.ts",
+    "./structured-data-validator": "./src/StructuredDataValidator.ts",
+    "./wire": "./src/Wire.ts"
+  },
+  "dependencies": {
+    "@isagentready/outbound-transport": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@isagentready/test-support": "workspace:*"
+  }
+}

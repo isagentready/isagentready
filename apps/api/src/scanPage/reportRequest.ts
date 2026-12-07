@@ -1,0 +1,139 @@
+/**
+ * The request of a PDF report from the scan page. Port of
+ * `Scanning.ReportRequestFlow.request/3` and the `Lead` changeset: the
+ * hourly limit per client address first, then the form check, the lead, the
+ * durable request and the e-mail. The response never tells whether an
+ * address or a report already exists.
+ */
+import type { QueryError } from "@isagentready/db/Errors";
+import { Leads } from "@isagentready/db/Leads";
+import { Scanning } from "@isagentready/db/Scanning";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
+import { RequestQuota } from "../http/frame/rateLimit.ts";
+import { publicDomain } from "../scans/target.ts";
+import { isFullUuid } from "./load.ts";
+import { ReportMailer } from "./services.ts";
+
+/** `leads_per_ip_per_hour` of `RateLimit`. */
+const LEADS_PER_IP_PER_HOUR = 20;
+
+const EMAIL_MAX = 254;
+const COMPANY_MAX = 255;
+const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** One error of a form field, as the `Lead` changeset gives it. */
+type FieldError =
+  | { readonly field: "email" | "company_name"; readonly code: "blank" }
+  | { readonly field: "email"; readonly code: "format" }
+  | { readonly field: "email" | "company_name"; readonly code: "too_long"; readonly count: number };
+
+interface ReportRequestInput {
+  readonly ip: string;
+  readonly scanId: string;
+  readonly domain: string;
+  readonly email: string;
+  readonly companyName: string;
+  readonly locale: string;
+  readonly source: "isagentready" | "webmcpaudit";
+}
+
+type ReportRequestOutcome =
+  | { readonly status: "verification_sent" }
+  | { readonly status: "rate_limited"; readonly retryAfterSeconds: number }
+  | { readonly status: "invalid"; readonly errors: ReadonlyArray<FieldError> }
+  | { readonly status: "not_found" }
+  | { readonly status: "delivery_failed" };
+
+const length = (value: string): number => Arr.fromIterable(value).length;
+
+/** `Lead.changeset/2`: `validate_required`, `validate_format` and `validate_length`. */
+const validateLead = (email: string, companyName: string): ReadonlyArray<FieldError> => {
+  const address = Str.toLowerCase(Str.trim(email));
+  const errors: Array<FieldError> = [];
+  if (address === "") {
+    errors.push({ field: "email", code: "blank" });
+  } else {
+    if (!emailFormat.test(address)) {
+      errors.push({ field: "email", code: "format" });
+    }
+    if (length(address) > EMAIL_MAX) {
+      errors.push({ field: "email", code: "too_long", count: EMAIL_MAX });
+    }
+  }
+  if (length(companyName) > COMPANY_MAX) {
+    errors.push({ field: "company_name", code: "too_long", count: COMPANY_MAX });
+  }
+  return errors;
+};
+
+const mailKind = (status: "pending" | "completed"): "verification" | "access" =>
+  status === "pending" ? "verification" : "access";
+
+/** Requests the report of one completed scan of the domain. */
+export const requestReport = (
+  input: ReportRequestInput,
+): Effect.Effect<
+  ReportRequestOutcome,
+  QueryError,
+  RequestQuota | Scanning | Leads | ReportMailer
+> =>
+  Effect.gen(function* () {
+    const quota = yield* RequestQuota;
+    const hit = yield* quota.hit(`lead:${input.ip}`, LEADS_PER_IP_PER_HOUR);
+    if (hit._tag === "Denied") {
+      return { status: "rate_limited", retryAfterSeconds: hit.retryAfterSeconds } as const;
+    }
+    const errors = validateLead(input.email, input.companyName);
+    if (errors.length > 0) {
+      return { status: "invalid", errors } as const;
+    }
+    const domain = publicDomain(input.domain);
+    if (domain === undefined || !isFullUuid(input.scanId)) {
+      return { status: "not_found" } as const;
+    }
+    const scanning = yield* Scanning;
+    const scan = yield* scanning.scanForDomain(domain, input.scanId, { completedOnly: true });
+    if (Option.isNone(scan)) {
+      return { status: "not_found" } as const;
+    }
+    const leads = yield* Leads;
+    const company = Str.trim(input.companyName);
+    const found = yield* leads
+      .findOrCreate({
+        email: Str.trim(input.email),
+        companyName: company === "" ? null : company,
+        source: input.source,
+      })
+      .pipe(
+        Effect.catchTag("@isagentready/email-address/InvalidEmailAddress", () =>
+          Effect.succeed(null),
+        ),
+      );
+    if (found === null) {
+      return { status: "invalid", errors: [{ field: "email", code: "format" }] } as const;
+    }
+    const request = yield* scanning.requestReport({
+      scanId: scan.value.id,
+      leadId: found.lead.id,
+      locale: input.locale,
+    });
+    const mailer = yield* ReportMailer;
+    const sent = yield* mailer
+      .send({
+        requestId: request.id,
+        kind: mailKind(request.status),
+        leadId: request.lead_id,
+        locale: request.locale,
+      })
+      .pipe(Effect.result);
+    if (sent._tag === "Failure") {
+      yield* Effect.logError("Could not enqueue report email").pipe(
+        Effect.annotateLogs({ reason: sent.failure.reason }),
+      );
+      return { status: "delivery_failed" } as const;
+    }
+    return { status: "verification_sent" } as const;
+  });

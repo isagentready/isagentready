@@ -1,0 +1,17 @@
+{
+  "name": "@isagentready/rankings-page",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./params": "./src/params.ts",
+    "./model": "./src/model.ts",
+    "./build": "./src/build.ts",
+    "./compare-model": "./src/compare-model.ts",
+    "./benchmark-model": "./src/benchmark-model.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  }
+}

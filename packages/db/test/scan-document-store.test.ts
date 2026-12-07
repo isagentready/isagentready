@@ -1,0 +1,91 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import {
+  DocumentBucket,
+  memoryBucket,
+  ScanDocumentStore,
+  scanDocumentKey,
+} from "../src/ScanDocumentStore.ts";
+
+const scanId = "00000002-0000-4000-8000-000000000001";
+const document = { scan_id: scanId, checkpoints: [{ id: "1.1", status: "pass" }], note: "é" };
+
+const withBucket = (objects: Map<string, Uint8Array>) =>
+  ScanDocumentStore.layer.pipe(Layer.provide(Layer.succeed(DocumentBucket, memoryBucket(objects))));
+
+const storeFrom = (layer: Layer.Layer<ScanDocumentStore>) =>
+  Effect.provide(Effect.service(ScanDocumentStore), layer);
+
+describe("ScanDocumentStore", () => {
+  it.effect("stores gzip JSON under scans/<id>.json and reads it back", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const store = yield* storeFrom(withBucket(objects));
+      const stored = yield* store.put(scanId, document);
+      const body = objects.get(scanDocumentKey(scanId));
+      // gzip magic bytes
+      expect(body?.[0]).toBe(0x1f);
+      expect(body?.[1]).toBe(0x8b);
+      expect(stored.sha256).toHaveLength(32);
+      expect(stored.storedBytes).toBe(body?.length);
+      expect(yield* store.get(scanId, stored.sha256)).toEqual(document);
+    }),
+  );
+
+  it.effect("keeps the first document when a step writes again", () =>
+    Effect.gen(function* () {
+      const store = yield* storeFrom(ScanDocumentStore.memory);
+      const first = yield* store.put(scanId, document);
+      const second = yield* store.put(scanId, { ...document, note: "retry" });
+      expect(second.sha256).toEqual(first.sha256);
+      expect(yield* store.get(scanId, first.sha256)).toEqual(document);
+    }),
+  );
+
+  // Two attempts of one step run at the same time with different documents.
+  // Both must return the checksum of the object that R2 keeps.
+  it.effect("keeps one document when two writes run at the same time", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const store = yield* storeFrom(withBucket(objects));
+      const [first, second] = yield* Effect.all(
+        [store.put(scanId, document), store.put(scanId, { ...document, note: "other" })],
+        { concurrency: 2 },
+      );
+      expect(second.sha256).toEqual(first.sha256);
+      expect(second.storedBytes).toBe(objects.get(scanDocumentKey(scanId))?.length);
+      // Either write can win the race. Both results name the object that won.
+      const stored = yield* store.get(scanId, first.sha256);
+      expect([document, { ...document, note: "other" }]).toContainEqual(stored);
+    }),
+  );
+
+  it.effect("rejects a document whose checksum differs from D1", () =>
+    Effect.gen(function* () {
+      const store = yield* storeFrom(ScanDocumentStore.memory);
+      yield* store.put(scanId, document);
+      const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
+      expect(error.reason).toBe("checksum_mismatch");
+    }),
+  );
+
+  it.effect("reports a missing document", () =>
+    Effect.gen(function* () {
+      const store = yield* storeFrom(ScanDocumentStore.memory);
+      const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
+      expect(error.reason).toBe("missing");
+    }),
+  );
+
+  it.effect("the SHA-256 is the digest of the uncompressed JSON", () =>
+    Effect.gen(function* () {
+      const store = yield* storeFrom(ScanDocumentStore.memory);
+      const stored = yield* store.put(scanId, { a: 1 });
+      const expected = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode('{"a":1}')),
+      );
+      expect(stored.sha256).toEqual(new Uint8Array(expected));
+    }),
+  );
+});

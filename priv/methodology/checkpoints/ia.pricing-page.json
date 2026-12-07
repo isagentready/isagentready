@@ -1,0 +1,81 @@
+{
+  "id": "ia.pricing-page",
+  "legacy_id": "1.15",
+  "ar_practice_ids": [
+    "AR-READ-11"
+  ],
+  "ar_mapping": "full",
+  "name": "First-party pricing page",
+  "category": "discovery",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-11",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "First-party pricing text gives agents a source for price questions. Detecting an amount does not verify complete plans, free tiers, limits or accurate answers.",
+  "expected": "A same-origin pricing page that returns HTTP 200 and shows prices in the server HTML",
+  "references": [
+    {
+      "title": "agentready.org AR-READ-11",
+      "url": "https://www.agentready.org/#read",
+      "kind": "study"
+    },
+    {
+      "title": "Schema.org Offer",
+      "url": "https://schema.org/Offer",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Serve a first-party pricing page with the prices in the server HTML.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Publish a pricing page on your own origin, for example /pricing, and link it from the home page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Render each price in the server HTML. Do not load prices with JavaScript only.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Add Offer schema to each plan.",
+        "code_example": "<script type=\"application/ld+json\">\n{\"@context\": \"https://schema.org\", \"@type\": \"Offer\", \"name\": \"Team\", \"price\": \"49\", \"priceCurrency\": \"EUR\"}\n</script>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.pricing-page"
+    }
+  },
+  "verify": {
+    "command": "curl -sL https://{domain}/pricing | grep -Eo '[$€£][0-9]+' | head -1",
+    "expect": "a price such as $19"
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Eigen prijspagina",
+      "why": "Prijstekst op een eigen pagina geeft agents een bron voor prijsvragen. Een gevonden bedrag verifieert geen volledige abonnementen, gratis varianten, limieten of juiste antwoorden.",
+      "fix_summary": "Lever een eigen prijspagina met de prijzen in de server-HTML.",
+      "steps": [
+        "Publiceer een prijspagina op je eigen origin, bijvoorbeeld /pricing, en link die vanaf de homepage.",
+        "Render elke prijs in de server-HTML. Laad prijzen niet alleen met JavaScript.",
+        "Voeg Offer-schema toe aan elk abonnement."
+      ],
+      "verify_expect": "een prijs zoals €19"
+    }
+  }
+}

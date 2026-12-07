@@ -1,0 +1,65 @@
+{
+  "id": "ia.form-autocomplete",
+  "legacy_id": "3.10",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Form field autocomplete",
+  "category": "semantics",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WHATWG Autofill",
+    "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill"
+  },
+  "why": "The autocomplete attribute tells AI agents and browsers what type of data a field expects (email, name, address). This semantic hint helps AI agents fill forms accurately without guessing field purposes from visual context.",
+  "references": [
+    {
+      "title": "WHATWG Autofill",
+      "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill",
+      "kind": "spec"
+    },
+    {
+      "title": "WCAG Identify Input Purpose",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Add autocomplete tokens to personal data fields.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add the matching WHATWG autocomplete token to each personal data field.",
+        "code_example": "<input name=\"email\" type=\"email\" autocomplete=\"email\">\n<input name=\"name\" autocomplete=\"name\">",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.form-autocomplete"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Autocomplete in formuliervelden",
+      "why": "Het autocomplete-attribuut vertelt AI-agents en browsers welk type data een veld verwacht (e-mail, naam, adres). Agents vullen formulieren dan correct in zonder te gokken.",
+      "fix_summary": "Voeg autocomplete-tokens toe aan velden met persoonsgegevens.",
+      "steps": [
+        "Voeg het passende WHATWG-autocomplete-token toe aan elk veld met persoonsgegevens."
+      ]
+    }
+  }
+}

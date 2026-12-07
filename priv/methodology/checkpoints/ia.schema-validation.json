@@ -1,0 +1,84 @@
+{
+  "id": "ia.schema-validation",
+  "legacy_id": "2.6",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "full",
+  "name": "Schema validation",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Search engines and AI systems ignore structured data that is not valid. Errors in the markup remove all of its value.",
+  "references": [
+    {
+      "title": "Schema.org Validator",
+      "url": "https://validator.schema.org/",
+      "kind": "guide"
+    },
+    {
+      "title": "Schema.org Getting Started",
+      "url": "https://schema.org/docs/gs.html",
+      "kind": "spec"
+    },
+    {
+      "title": "Google Structured Data Guide",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Fix JSON syntax errors and missing required properties in each JSON-LD block.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Run each JSON-LD block through a JSON parser and fix the syntax errors.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add @context and @type to each top-level entity.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Test the page with the IsAgentReady structured data validator.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.schema-validation"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Schemavalidatie",
+      "why": "Zoekmachines en AI-systemen negeren gestructureerde data die niet geldig is. Fouten in de markup nemen alle waarde weg.",
+      "fix_summary": "Herstel JSON-syntaxfouten en ontbrekende verplichte properties in elk JSON-LD-blok.",
+      "steps": [
+        "Haal elk JSON-LD-blok door een JSON-parser en herstel de syntaxfouten.",
+        "Voeg @context en @type toe aan elke entiteit op het hoogste niveau.",
+        "Test de pagina met de IsAgentReady structured data validator."
+      ]
+    }
+  }
+}

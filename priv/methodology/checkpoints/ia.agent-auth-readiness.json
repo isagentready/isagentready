@@ -1,0 +1,88 @@
+{
+  "id": "ia.agent-auth-readiness",
+  "legacy_id": "5.14",
+  "ar_practice_ids": [
+    "AR-ACT-01"
+  ],
+  "ar_mapping": "full",
+  "name": "Agent auth readiness",
+  "category": "security",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-01",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Agents need a documented way to obtain credentials with permissions suited to the task. Self-serve scoped API keys or delegated OAuth with discovery metadata and PKCE can provide that path. Documentation does not verify that authentication succeeds.",
+  "expected": "A documented self-serve API-key flow with named scopes, or discoverable OAuth metadata with PKCE S256, scopes and an authentication walkthrough.",
+  "references": [
+    {
+      "title": "RFC 8414: OAuth 2.0 Authorization Server Metadata",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8414",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 9728: OAuth 2.0 Protected Resource Metadata",
+      "url": "https://datatracker.ietf.org/doc/html/rfc9728",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 7636: PKCE",
+      "url": "https://datatracker.ietf.org/doc/html/rfc7636",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Document a scoped API-key flow or an OAuth flow with discovery metadata and PKCE S256.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "For API keys, explain where to create a key without manual approval and name the available scopes. For OAuth, publish the authorization server and protected resource metadata.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Explain what each scope permits. For OAuth, list scopes_supported and include S256 in code_challenge_methods_supported.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Publish /auth.md with the credential setup, narrowest usable scope and an authenticated request example for the supported flow.",
+        "code_example": "# Authentication for agents\n\nCreate an API key in the [dashboard](https://example.com/settings/api-keys) without manual approval.\n\n## Scopes\n- `catalog:read`: Read the catalog. Select this scope for catalog queries.\n\nSend the key in the Authorization header as a bearer token.\n\nExample: `curl -H \"Authorization: Bearer $API_KEY\" https://example.com/api/catalog`",
+        "language": "markdown"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.agent-auth-readiness"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/auth.md",
+    "expect": "The documentation explains self-serve API-key creation and named scopes, or an OAuth flow with discoverable metadata, PKCE S256 and scopes. This check does not attempt authentication."
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Auth-gereedheid voor agents",
+      "why": "Agents hebben een gedocumenteerde manier nodig om inloggegevens te verkrijgen met machtigingen die passen bij de taak. Dat kan met zelf aan te maken API-sleutels met scopes, of met gedelegeerde OAuth met vindbare metadata en PKCE. Documentatie bewijst niet dat authenticatie slaagt.",
+      "fix_summary": "Documenteer een API-sleutelflow met scopes of een OAuth-flow met vindbare metadata en PKCE S256.",
+      "steps": [
+        "Leg bij API-sleutels uit waar je zonder handmatige goedkeuring een sleutel aanmaakt en benoem de beschikbare scopes. Publiceer bij OAuth de metadata van de autorisatieserver en de beschermde resource.",
+        "Leg uit wat elke scope toestaat. Vermeld bij OAuth scopes_supported en voeg S256 toe aan code_challenge_methods_supported.",
+        "Publiceer /auth.md met het instellen van inloggegevens, de minimaal benodigde scope en een voorbeeld van een geauthenticeerd verzoek voor de ondersteunde flow."
+      ],
+      "verify_expect": "De documentatie beschrijft het zelf aanmaken van API-sleutels met benoemde scopes, of een OAuth-flow met vindbare metadata, PKCE S256 en scopes. Deze controle probeert geen authenticatie."
+    }
+  }
+}

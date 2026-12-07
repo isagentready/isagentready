@@ -1,0 +1,72 @@
+{
+  "id": "ia.landmarks-aria",
+  "legacy_id": "3.4",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Landmarks and ARIA",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "W3C Landmarks Pattern",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/"
+  },
+  "why": "ARIA landmarks help AI agents identify page regions (navigation, main content, footer). This is the same API used by screen readers and is increasingly used by AI browsing agents.",
+  "references": [
+    {
+      "title": "W3C Landmarks Pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/",
+      "kind": "guide"
+    },
+    {
+      "title": "MDN ARIA Roles",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give each page region a landmark and label repeated landmarks.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Make sure that each page has a main, a navigation and a contentinfo landmark.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add aria-label when a landmark type occurs more than once.",
+        "code_example": "<nav aria-label=\"Main\">...</nav>\n<nav aria-label=\"Footer\">...</nav>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.landmarks-aria"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Landmarks en ARIA",
+      "why": "ARIA-landmarks helpen AI-agents om paginagebieden te herkennen (navigatie, hoofdcontent, footer). Screenreaders gebruiken dezelfde API, en AI-browseragents steeds vaker ook.",
+      "fix_summary": "Geef elk paginagebied een landmark en label herhaalde landmarks.",
+      "steps": [
+        "Zorg dat elke pagina een main-, een navigation- en een contentinfo-landmark heeft.",
+        "Voeg aria-label toe als een landmarktype meer dan een keer voorkomt."
+      ]
+    }
+  }
+}

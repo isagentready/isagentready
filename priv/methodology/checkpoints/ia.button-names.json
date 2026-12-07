@@ -1,0 +1,63 @@
+{
+  "id": "ia.button-names",
+  "legacy_id": "3.13",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Button accessible names",
+  "category": "semantics",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WCAG Name, Role, Value",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+  },
+  "why": "AI agents invoke buttons by their accessible name in the accessibility tree. Without a discernible name, an AI agent cannot identify what a button does, making form submission and page interaction impossible.",
+  "references": [
+    {
+      "title": "WCAG Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+      "kind": "spec"
+    },
+    {
+      "title": "MDN button element",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give each button a text or an aria-label.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add visible text to each button, or an aria-label for icon buttons.",
+        "code_example": "<button type=\"button\" aria-label=\"Close dialog\"><svg aria-hidden=\"true\">...</svg></button>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.button-names"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Toegankelijke namen van knoppen",
+      "why": "AI-agents activeren knoppen via hun toegankelijke naam in de accessibility tree. Zonder naam weet een agent niet wat een knop doet.",
+      "fix_summary": "Geef elke knop een tekst of een aria-label.",
+      "steps": [
+        "Voeg zichtbare tekst toe aan elke knop, of een aria-label voor icoonknoppen."
+      ]
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "id": "ia.tool-definition-security",
+  "legacy_id": "5.10",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Tool definition security",
+  "category": "security",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WebMCP W3C Proposal",
+    "url": "https://webmachinelearning.github.io/webmcp/"
+  },
+  "why": "Tool definitions are visible to AI agents and may be cached or logged. Explicit trust metadata, bounded origin exposure, and lifecycle cancellation help agents invoke tools safely.",
+  "references": [
+    {
+      "title": "WebMCP W3C Proposal",
+      "url": "https://webmachinelearning.github.io/webmcp/",
+      "kind": "guide"
+    },
+    {
+      "title": "OWASP Sensitive Data Exposure",
+      "url": "https://owasp.org/www-project-web-security-testing-guide/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add trust annotations to WebMCP tools and keep secrets out of tool definitions.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add readOnlyHint and untrustedContentHint annotations to each tool.",
+        "code_example": "annotations: { readOnlyHint: true, untrustedContentHint: true }",
+        "language": "javascript"
+      },
+      {
+        "order": 2,
+        "action": "Remove tokens, internal URLs and personal data from tool names and descriptions.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Pass an AbortSignal so that the page can unregister tools.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.tool-definition-security"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Veiligheid van tooldefinities",
+      "why": "Tooldefinities zijn zichtbaar voor AI-agents en kunnen worden opgeslagen of gelogd. Expliciete vertrouwensmetadata, beperkte origin-blootstelling en annulering helpen agents om tools veilig te gebruiken.",
+      "fix_summary": "Voeg vertrouwensannotaties toe aan WebMCP-tools en houd geheimen uit tooldefinities.",
+      "steps": [
+        "Voeg de annotaties readOnlyHint en untrustedContentHint toe aan elke tool.",
+        "Verwijder tokens, interne URL's en persoonsgegevens uit toolnamen en beschrijvingen.",
+        "Geef een AbortSignal mee, zodat de pagina tools kan afmelden."
+      ]
+    }
+  }
+}

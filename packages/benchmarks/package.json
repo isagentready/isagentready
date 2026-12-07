@@ -1,0 +1,16 @@
+{
+  "name": "@isagentready/benchmarks",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./analyzer": "./src/Analyzer.ts",
+    "./waves": "./src/Waves.ts",
+    "./cli": "./src/Cli.ts",
+    "./errors": "./src/Errors.ts"
+  },
+  "dependencies": {
+    "@isagentready/db": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -1,0 +1,399 @@
+---
+slug: "how-chatgpt-chooses-which-websites-to-cite"
+title: "Hoe ChatGPT bronnen kiest en hoe je citaties controleert"
+description: "Lees wat OpenAI uitlegt over bronselectie, hoe je controleert of ChatGPT je website citeert en hoe je doorgeklikte bezoeken apart meet."
+tags: ["ai-agents","seo","chatgpt"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-10"
+updatedAt: "2026-10-06"
+readingTime: 10
+order: 18
+---
+
+<ProseText>ChatGPT Search weegt meerdere signalen mee bij het kiezen van bronnen, en OpenAI publiceert geen formule die een citatie garandeert. Wil je weten of jouw site voorbijkomt, bekijk dan de bronlinks in antwoorden zelf en meet doorgeklikte bezoeken apart in je analytics.</ProseText>
+
+<ProseText>De eigen documentatie van OpenAI gaat over crawlertoegang en verwijzingsparameters, terwijl externe citatiestudies verbanden laten zien. Die verbanden kunnen je helpen bij je content, maar vormen geen gegarandeerd recept voor een citatie. Zie <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">SEO vs AEO</TextLink> voor de bredere vergelijking met traditionele zoekoptimalisatie.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je de technische toegang voor ChatGPT Search controleren? <TextLink href="https://isagentready.com">Doe een gratis AI-agent readiness scan</TextLink> voor crawlertoegang en contentsignalen; citaties en verkeer via bronlinks meet je apart.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="check-chatgpt-citations">Kan ik zien wanneer ChatGPT mijn website citeert?</ProseHeading>
+
+<ProseText>Zelf antwoorden nalopen levert een steekproef op, nooit een volledig overzicht van elk antwoord waarin je site voorkomt. De <TextLink href="https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt" target="_blank">zoekgids van OpenAI</TextLink> laat zien hoe je inline-citaties en de bronnenlijst opent, waar ook relevante links kunnen staan die niet in het antwoord zelf zijn geciteerd.</ProseText>
+
+<ProseText>Houd een klein logboek bij en herhaal steeds dezelfde controle:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Kies vragen die je beoogde lezers stellen en houd vragen met je merknaam apart van merkloze vragen.</li>
+
+  <li>Stel elke vraag in een nieuwe chat met webzoekfunctie aan. Noteer de exacte vraag, datum, het model, de taal en of geheugen aanstond, zodat je verschillen later kunt duiden.</li>
+
+  <li>Bekijk de citaties in het antwoord, open de bronlinks en bewaar de geciteerde URL samen met het antwoord of een screenshot. Noteer merkvermeldingen zonder link apart, want een link die alleen in de bronnenlijst staat is geen citatie in het antwoord.</li>
+
+  <li>Herhaal dezelfde vragen op een vast ritme en noteer ook wanneer er geen citatie verschijnt. Eén test bevestigt alleen dat ene antwoord.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="chatgpt-referrals">Meet doorgeklikte bezoeken apart</ProseHeading>
+
+<ProseText>Volgens de <TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">publisher-FAQ van OpenAI</TextLink> krijgen verwijzende URL's de parameter <InlineCode>utm\_source=chatgpt.com</InlineCode> mee. Filter in je analytics op <InlineCode>chatgpt.com</InlineCode>, bekijk de landingspagina's over dezelfde periode en sluit je eigen testklikken uit. Zo meet je alleen toegeschreven bezoeken; citaties zonder klik blijven buiten beeld en je ziet niet of iemand op een inline-citatie of in de bronnenlijst klikte.</ProseText>
+
+<ProseText>Leg technische controles naast dat logboek. De <TextLink href="https://isagentready.com">IsAgentReady-scanner</TextLink> checkt gepubliceerde toegangs- en contentsignalen, maar detecteert geen ChatGPT-citaties of rankings, bewijst geen taaksucces van agents en garandeert geen opname. Een crawlerverzoek in serverlogs bevestigt alleen dat een pagina is opgehaald.</ProseText>
+
+<ProseHeading level="h2" id="the-search-infrastructure">De zoekinfrastructuur achter ChatGPT</ProseHeading>
+
+<ProseText>ChatGPT Search kan externe zoekproviders aanspreken om webpagina's op te halen. In de <TextLink href="https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt" target="_blank">zoekdocumentatie</TextLink> beschrijft OpenAI hoe een vraag wordt herschreven naar gerichte zoekopdrachten, soms gevolgd door vervolgzoekopdrachten.</ProseText>
+
+<ProseText>ChatGPT Search begon op de <TextLink href="https://www.thekeyword.co/news/openai-s-chatgpt-search-relies-on-bing-s-index" target="_blank">zoekindex van Bing</TextLink>, maar twee onafhankelijke studies uit medio 2025 vonden bewijs dat de betaalde versie ook Google Search-resultaten gebruikt. In mei 2025 voegde OpenAI ook <TextLink href="https://www.searchenginejournal.com/openai-quietly-adds-shopify-as-a-shopping-search-partner/550884/" target="_blank">Shopify toe als externe zoekprovider</TextLink> voor winkelvragen, zodat ChatGPT niet van één zoekbackend afhangt.</ProseText>
+
+<ProseHeading level="h2" id="three-crawlers">De drie crawlers die je moet kennen</ProseHeading>
+
+<ProseText>OpenAI draait drie webcrawlers met elk een eigen taak, en crawlertoegang beïnvloedt of OpenAI je pagina's voor zoekresultaten kan ophalen. Dit is het overzicht uit <TextLink href="https://developers.openai.com/api/docs/bots" target="_blank">de officiële crawler-documentatie van OpenAI</TextLink>:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="OAI-SEARCHBOT" description="Crawlt pagina's voor ChatGPT Search. Toegang laat OpenAI je paginacontent ophalen, maar garandeert op zichzelf geen citatie." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="GPTBOT" description="Crawlt pagina's voor AI-modeltraining. Je kunt deze blokkeren zonder je zichtbaarheid in ChatGPT Search te raken." />
+
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CHATGPT-USER" description="Haalt een pagina op verzoek op wanneer een gebruiker ChatGPT vraagt om een specifieke URL te bekijken." />
+
+</div>
+
+<ProseText>OAI-SearchBot en GPTBot <strong>delen crawldata</strong>, dus wanneer je site beide toelaat kan OpenAI één crawl hergebruiken in plaats van dubbele verzoeken te sturen.</ProseText>
+
+<Callout type="important">
+
+  <ProseText>OpenAI geeft aan dat <InlineCode>robots.txt</InlineCode>-regels mogelijk niet gelden voor verzoeken die gebruikers via ChatGPT-User starten, en die user agent stuurt zoekopname ook niet. Gebruik OAI-SearchBot-regels voor automatisch zoekcrawlen en zet authenticatie op privépagina's.</ProseText>
+
+</Callout>
+
+<ProseText>Deze <InlineCode>robots.txt</InlineCode>-configuratie laat alle drie de crawlers toe:</ProseText>
+
+<CodeBlock language="plain" title="robots.txt" code={"# ChatGPT search crawling\nUser-agent: OAI-SearchBot\nAllow: /\n\n# AI model training (optional - blocking this does NOT affect search)\nUser-agent: GPTBot\nAllow: /\n\n# User-initiated browsing (robots.txt may not apply)\nUser-agent: ChatGPT-User\nAllow: /"} />
+
+<ProseText>In de <TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">Publishers FAQ van OpenAI</TextLink> staat: "Any public website can appear in ChatGPT search." Omdat de crawlers los van elkaar werken, kun je in zoekresultaten verschijnen <em>zelfs als je je afmeldt voor AI-training</em> door GPTBot te blokkeren.</ProseText>
+
+<ProseHeading level="h2" id="domain-authority">Domeinautoriteit is de sterkste factor</ProseHeading>
+
+<ProseText>Een van de grootste studies naar ChatGPT-citaties komt van <TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows</TextLink> (7.785 zoekopdrachten, 485.000+ citaties). Daaruit bleek dat <strong>verwijzende domeinen (backlinks) de sterkste voorspeller zijn</strong> of ChatGPT een site citeert.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="2.500 VERW. DOMEINEN" value="1,6" variant="default" />
+
+  <StatCard label="350.000+ VERW. DOMEINEN" value="8,4" variant="default" />
+
+  <StatCard label="GEM. CITATIES/QUERY" value="~5" variant="default" />
+
+</div>
+
+<ProseText>Sites met 2.500 verwijzende domeinen haalden gemiddeld 1,6 citaties per zoekopdracht, tegenover sites met 350.000+ domeinen met gemiddeld 8,4, ongeveer vijf keer zoveel. Domeinverkeer volgde als tweede factor, maar dat verband werd pas zichtbaar bij heel hoge bezoekersaantallen.</ProseText>
+
+<ProseText>De <TextLink href="https://www.searchenginejournal.com/new-data-top-factors-influencing-chatgpt-citations/561954/" target="_blank">analyse van Search Engine Journal</TextLink> op dezelfde dataset bevestigt dat beeld: <strong>autoriteit op domeinniveau weegt zwaarder dan paginastatistieken</strong>. Anders gezegd telt de kracht van het domein zwaarder dan één losse pagina.</ProseText>
+
+<ProseText>Google-posities hangen wel samen met ChatGPT-citaties. Posities 1-45 haalden gemiddeld 5 citaties tegenover 3,1 voor posities 64-75. Waarschijnlijk sturen backlinks en autoriteit beide aan.</ProseText>
+
+<ProseHeading level="h2" id="long-tail-opportunity">Long tail-sites worden ook geciteerd</ProseHeading>
+
+<ProseText>Het <TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows-rapport</TextLink> laat zien dat de <strong>top 50 websites slechts 48% van alle vermeldingen pakken</strong>. De overige 52% gaat naar kleinere, gespecialiseerde sites, dus je hoeft geen Wikipedia te zijn om geciteerd te worden.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="TOP 50 DOMEINEN" value="48%" animateTo={48} animateSuffix="%" variant="default" />
+
+  <StatCard label="LONG TAIL" value="52%" animateTo={52} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>De <TextLink href="https://www.tryprofound.com/blog/ai-search-shift" target="_blank">Profound AI Search Shift-studie</TextLink> zag ook weinig overlap tussen ChatGPT-citaties en Google-resultaten, waaruit blijkt dat de <strong>bronselectie van ChatGPT grotendeels onafhankelijk</strong> is van Google. Een site die laag staat in Google kan dus toch citaties krijgen met voldoende autoriteit en een duidelijke structuur.</ProseText>
+
+<ProseHeading level="h2" id="content-structure">Hoe je content structureert voor ChatGPT-citaties</ProseHeading>
+
+<ProseText>Een studie van <TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig (Growth Memo)</TextLink>, gepubliceerd via <TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land</TextLink>, bekeek 3 miljoen ChatGPT-antwoorden en 30 miljoen citaties. De patronen hieronder beschrijven hoe geciteerde pagina's eruitzien; de studie bewijst niet dat ze citaties veroorzaken.</ProseText>
+
+<ProseHeading level="h3" id="front-load-information">Zet je belangrijkste informatie vooraan</ProseHeading>
+
+<ProseText><strong>44,2% van de citaties komt uit de eerste 30% van de content</strong>, met een duidelijke afname richting het einde van de pagina (een "ski-helling"-patroon). Informatie bovenaan wordt veel vaker geciteerd dan tekst onderaan, wat lijkt op een encyclopedische opening en afwijkt van de journalistieke "omgekeerde piramide".</ProseText>
+
+<ProseHeading level="h3" id="qa-heading-structure">Gebruik een vraag-en-antwoord-koppenstructuur</ProseHeading>
+
+<ProseText><strong>Geciteerde content leunt sterk op een Q&A-structuur.</strong> Van de citaties bij vragen kwam 78,4% uit H2-koppen, vaak een vraag met het directe antwoord in de alinea eronder. Koppen als vragen ("Hoe werkt X?" of "Wat is Y?") sluiten aan bij hoe mensen hun vragen aan ChatGPT stellen.</ProseText>
+
+<ProseHeading level="h3" id="entity-richness">Gebruik specifieke entiteiten</ProseHeading>
+
+<ProseText>Geciteerde tekst bevatte gemiddeld <strong>20,6% eigennamen</strong>, tegenover 5-8% in gewoon Engels. Concrete merken, tools, personen en plaatsnamen halen vaagheid weg en maken uitspraken controleerbaar, dus "Stripe, Shopify en HubSpot gebruiken deze aanpak" werkt beter dan "veel bedrijven gebruiken deze aanpak".</ProseText>
+
+<ProseHeading level="h3" id="balanced-tone">Stem toon en leesniveau af</ProseHeading>
+
+<ProseText>Geciteerde tekst clusterde rond een <strong>subjectiviteitsscore van 0,47</strong>, tussen droge feiten en mening in, op het niveau van analistencommentaar (feiten met duiding). Tekst op Flesch-Kincaid-leesniveau 16 werd vaker geciteerd dan dicht academisch proza op 19,1.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="CHATGPT-GECITEERDE BRONNEN" value="Niveau 16" variant="default" />
+
+  <StatCard label="NIET-GECITEERDE BRONNEN" value="Niveau 19,1" variant="default" />
+
+</div>
+
+<ProseHeading level="h3" id="optimal-length">Content- en sectielengte</ProseHeading>
+
+<ProseText>Het Wellows-rapport voegt deze contentpatronen toe:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Totale lengte.</strong> Artikelen onder 800 woorden hadden gemiddeld 3,2 citaties, terwijl stukken boven 2.900 woorden gemiddeld 5,1 citaties haalden.</li>
+
+  <li><strong>Sectielengte.</strong> Secties van 120-180 woorden tussen koppen presteerden het best (gemiddeld 4,6 citaties).</li>
+
+  <li><strong>Expertcitaten.</strong> Pagina's met expertcitaten haalden gemiddeld 4,1 citaties tegenover 2,4 zonder citaten.</li>
+
+  <li><strong>Statistische data.</strong> Content met 19+ datapunten haalde gemiddeld 5,4 citaties tegenover 2,8 bij minimale data.</li>
+
+  <li><strong>Versheid.</strong> Content die binnen 30 dagen is bijgewerkt hing samen met ongeveer <strong>3,2x meer citaties</strong> (Wellows).</li>
+
+</ProseList>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="WOORDEN = 3,2 CITATIES" value="800" variant="default" />
+
+  <StatCard label="WOORDEN = HOOGSTE DICHTHEID" value="1500-2000" variant="default" />
+
+  <StatCard label="WOORDEN = 5,1 CITATIES" value="2900+" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="structured-data">FAQPage schema en citaties</ProseHeading>
+
+<ProseText>Een <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">studie over ChatGPT-zichtbaarheid</TextLink> vond een groot verschil in het gebruik van gestructureerde data:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="MET FAQ SCHEMA" value="6,2%" animateTo={6} animateSuffix="%" variant="default" />
+
+  <StatCard label="ZONDER FAQ SCHEMA" value="0,8%" animateTo={1} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText><strong>6,2% van de voor ChatGPT zichtbare websites had FAQPage schema tegenover 0,8% van de niet-zichtbare sites</strong>, een verschil van 8x. Geciteerde sites hebben veel vaker FAQPage schema, maar de studie bewijst niet dat schema citaties oplevert. FAQPage maakt vraag en antwoord wel machineleesbaar en blijft een onderdeel van <TextLink href="/nl/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>.</ProseText>
+
+<ProseText>Een Ahrefs-studie uit 2026 (<TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">1.885 pagina's</TextLink>) zag dat schema toevoegen de AI-zoekcitaties niet meetbaar veranderde. Geciteerde pagina's zijn vaak goed gestructureerd, maar schema zelf lijkt niet de directe oorzaak.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Een vergelijkbaar beeld duikt op bij Google. In <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">onderzoek naar Google AI Overviews</TextLink> zag Wellows dat schema markup samenhangt met een <strong>+73% selectiepercentage</strong>, en dat <strong>96% van de AI Overview-citaties</strong> van bronnen met sterke E-E-A-T-signalen komt. Beide zijn correlaties uit Google AI Overviews, buiten ChatGPT, en geen van beide bewijst een oorzakelijk verband.</ProseText>
+
+</Callout>
+
+<ProseText>Voor webwinkels accepteert OpenAI gestructureerde <TextLink href="https://developers.openai.com/commerce/product-feeds/spec/" target="_blank">productfeeds</TextLink> (titel, beschrijving, afbeelding, merk, SKU, prijs, beschikbaarheid en GTIN) voor ChatGPT Shopping.</ProseText>
+
+<ProseHeading level="h2" id="most-cited-domains">Wie wordt het meest geciteerd?</ProseHeading>
+
+<ProseText>Meerdere studies maten welke domeinen de ChatGPT-citaties aanvoeren. De <TextLink href="https://ahrefs.com/blog/most-cited-domains-in-chatgpt/" target="_blank">Ahrefs-studie</TextLink> (9,6 miljoen zoekopdrachten) vond dat de meest geciteerde domeinen in de VS <strong>Reddit, Wikipedia, Amazon, Forbes en Business Insider</strong> zijn. ChatGPT citeert Wikipedia bij 16,3%, tegenover 12,5% op Perplexity en 8,4% op Google AI Overviews.</ProseText>
+
+<ProseText>De <TextLink href="https://www.tryprofound.com/blog/chatgpt-citation-sources" target="_blank">Profound-studie</TextLink> (730.000 gesprekken, Q4 2025) splitst dat verder uit:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Wikipedia verschijnt in <strong>\~1 op de 6 gesprekken</strong> met citaties (18%).</li>
+
+  <li>Reddit verschijnt in 13% van die gesprekken.</li>
+
+  <li>Reuters en NIH staan elk op 4%.</li>
+
+  <li><strong>Beurt 1 heeft 2,5x meer kans</strong> om citaties te triggeren dan beurt 10, en 4x meer dan beurt 20 in een gesprek.</li>
+
+</ProseList>
+
+<ProseText>Over alle AI-modellen samen zet de <TextLink href="https://www.visualcapitalist.com/ranked-the-most-cited-websites-by-ai-models/" target="_blank">analyse van Visual Capitalist en Ahrefs</TextLink> (78,6 miljoen zoekopdrachten) Reddit bovenaan met 40,1% citatiefrequentie, gevolgd door Wikipedia met 26,3%.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Omdat Reddit bovenaan staat, worden <strong>door gebruikers geschreven discussies</strong> vaak geciteerd. Voor bedrijven kan een actieve rol in echte communities (Reddit-threads, fora en reviewsites) naast de eigen site van belang zijn.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="chatgpt-vs-google">Hoe ChatGPT Search verschilt van Google</ProseHeading>
+
+<ProseText>De tabel hieronder zet beide naast elkaar op basis van de studies hierboven:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Factor</Eyebrow>
+
+        <Eyebrow as="th">Google Search</Eyebrow>
+
+        <Eyebrow as="th">ChatGPT Search</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Uitvoerformaat</td>
+
+        <td>Lijst van 10 blauwe links</td>
+
+        <td>Samengesteld antwoord met inline-citaties</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Bronconcentratie</td>
+
+        <td>Miljarden geïndexeerde pagina's</td>
+
+        <td>Top 50 domeinen krijgen 48% van de vermeldingen</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentversheid</td>
+
+        <td>Belangrijk voor nieuws</td>
+
+        <td>3,2x meer citaties voor content die binnen 30 dagen is bijgewerkt</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Brononafhankelijkheid</td>
+
+        <td>N.v.t.</td>
+
+        <td>Grotendeels onafhankelijk van Google-rankings</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Lager gerankte pagina's</td>
+
+        <td>Positie 10 krijgt \~2,5% clicks</td>
+
+        <td>Positie 10 krijgt \~4% citatiepercentage</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentformaat</td>
+
+        <td>Beloont diverse formats</td>
+
+        <td>Geeft voorkeur aan gestructureerde koppen, opsommingen, tabellen</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-you-can-do">Wat je vandaag kunt doen</ProseHeading>
+
+<ProseText>Op basis van het onderzoek hierboven staan deze acties op volgorde van bewijskracht:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="1. STA OAI-SEARCHBOT TOE">
+
+    <ProseText>Sta OAI-SearchBot toe zodat OpenAI je paginacontent voor zoeksamenvattingen kan ophalen; een geblokkeerde pagina kan in Atlas nog wel met titel en link verschijnen. Controleer je <InlineCode>robots.txt</InlineCode> en CDN-firewallregels.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="2. VOEG FAQPAGE SCHEMA TOE">
+
+    <ProseText>Geciteerde sites hebben het 8x vaker (6,2% tegenover 0,8%). Schema leverde in een gecontroleerde test geen extra citaties op, maar maakt je vraag-en-antwoord wel machineleesbaar.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="coral" title="3. ZET CONTENT VOORAAN">
+
+    <ProseText>Plaats je kernantwoord in het eerste derde deel, aangezien 44% van de citaties uit de eerste 30% van de tekst komt.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-question-bold" iconColor="teal" title="4. GEBRUIK Q&A-KOPPEN">
+
+    <ProseText>Schrijf H2's als echte vragen en geef het antwoord in de alinea direct eronder.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Voeg expertcitaten en statistieken toe.</strong> Content met 19+ datapunten haalde gemiddeld bijna 2x meer citaties.</li>
+
+  <li><strong>Houd secties rond 120-180 woorden.</strong> Die lengte tussen koppen presteerde het best in het Wellows-rapport.</li>
+
+  <li><strong>Werk pagina's regelmatig bij.</strong> Content die binnen 30 dagen is bijgewerkt hing samen met ongeveer 3,2x meer citaties.</li>
+
+  <li><strong>Noem specifieke entiteiten.</strong> Eigennamen, merknamen en toolnamen halen vaagheid weg.</li>
+
+  <li><strong>Render je pagina's server-side.</strong> Ga er niet van uit dat de crawlers van ChatGPT client-side JavaScript draaien. Lees meer over <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe AI-agents je website zien via de accessibility tree</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Controleer je gepubliceerde technische signalen met een <TextLink href="https://isagentready.com">gratis AI-agent readiness scan</TextLink>. Die kijkt naar crawlertoegang, semantische HTML en gestructureerde data; citaties en verkeer via bronlinks blijf je apart meten.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">Wat dit voor jouw site betekent</ProseHeading>
+
+<ProseText>In de studies hierboven combineren geciteerde sites <strong>hoge domeinautoriteit, heldere Q&A-structuur, gestructureerde data en recente updates</strong>. De citaties van ChatGPT zijn geen kopie van Google-rankings.</ProseText>
+
+<ProseText>Met 52% van de citaties buiten de top 50 kunnen gespecialiseerde sites zichtbaar worden zonder top-50-autoriteit. Voor het bredere beeld lees je <TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">de analyse van het AEO-rapport van Vercel uit 2026</TextLink>.</ProseText>
+
+<ProseText>Wil je andere AI-zoeksystemen vergelijken, lees dan ook hoe <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">Claude bronnen selecteert</TextLink> en <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">hoe Google AI Overviews bronnen selecteert</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://developers.openai.com/api/docs/bots" target="_blank">OpenAI Crawlers Documentation</TextLink>: Officiële crawlerspecificaties en robots.txt-richtlijnen.</li>
+
+  <li><TextLink href="https://help.openai.com/en/articles/12627856-publishers-and-developers-faq" target="_blank">OpenAI Publishers and Developers FAQ</TextLink>: Officiële richtlijnen voor zichtbaarheid in ChatGPT Search.</li>
+
+  <li><TextLink href="https://openai.com/index/introducing-chatgpt-search/" target="_blank">OpenAI: Introducing ChatGPT Search</TextLink>: Officiële lanceringsaankondiging.</li>
+
+  <li><TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows: 7K Queries, 485K Citations</TextLink>: Grootschalige ChatGPT-citatiestudie.</li>
+
+  <li><TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land: 3M ChatGPT Responses, 30M Citations</TextLink>: Analyse van contentstructuur.</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/new-data-top-factors-influencing-chatgpt-citations/561954/" target="_blank">Search Engine Journal: Top Factors Influencing ChatGPT Citations</TextLink>: Analyse van domeinautoriteit.</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland: Structured Data and AI Search</TextLink>: Correlatie tussen FAQPage schema en zichtbaarheid.</li>
+
+  <li><TextLink href="https://ahrefs.com/blog/most-cited-domains-in-chatgpt/" target="_blank">Ahrefs: 100 Most Cited Domains in ChatGPT</TextLink>: Analyse van 9,6 miljoen zoekopdrachten.</li>
+
+  <li><TextLink href="https://www.tryprofound.com/blog/chatgpt-citation-sources" target="_blank">Profound: How ChatGPT Sources the Web</TextLink>: Citatieanalyse van 730.000 gesprekken.</li>
+
+  <li><TextLink href="https://www.visualcapitalist.com/ranked-the-most-cited-websites-by-ai-models/" target="_blank">Visual Capitalist: Most Cited Websites by AI Models</TextLink>: Cross-platform analyse van 78,6 miljoen zoekopdrachten.</li>
+
+  <li><TextLink href="https://www.tryprofound.com/blog/ai-search-shift" target="_blank">Profound: AI Search Shift</TextLink>: Brononafhankelijkheid van ChatGPT ten opzichte van Google.</li>
+
+  <li><TextLink href="https://developers.openai.com/commerce/product-feeds/spec/" target="_blank">OpenAI: Product Feed Specification</TextLink>: Gestructureerde data voor ChatGPT Shopping.</li>
+
+</ProseList>

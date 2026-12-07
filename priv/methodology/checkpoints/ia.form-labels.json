@@ -1,0 +1,72 @@
+{
+  "id": "ia.form-labels",
+  "legacy_id": "3.9",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Form label coverage",
+  "category": "semantics",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WCAG Labels or Instructions",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+  },
+  "why": "AI agents interact with forms via the accessibility tree, which maps labels to inputs. Without proper label associations, AI agents cannot determine what data a form field expects, making form interaction unreliable or impossible.",
+  "references": [
+    {
+      "title": "WCAG Labels or Instructions",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
+      "kind": "spec"
+    },
+    {
+      "title": "MDN label element",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Give each form field a visible label that is linked with for and id.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a label element for each input, select and textarea.",
+        "code_example": "<label for=\"email\">Email</label>\n<input id=\"email\" name=\"email\" type=\"email\">",
+        "language": "html"
+      },
+      {
+        "order": 2,
+        "action": "Use aria-label only when a visible label is not possible.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.form-labels"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Dekking van formulierlabels",
+      "why": "AI-agents gebruiken formulieren via de accessibility tree, die labels aan inputs koppelt. Zonder labels weet een agent niet welke data een veld verwacht.",
+      "fix_summary": "Geef elk formulierveld een zichtbaar label dat met for en id is gekoppeld.",
+      "steps": [
+        "Voeg een label-element toe voor elke input, select en textarea.",
+        "Gebruik aria-label alleen als een zichtbaar label niet mogelijk is."
+      ]
+    }
+  }
+}

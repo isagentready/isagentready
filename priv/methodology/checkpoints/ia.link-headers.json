@@ -1,0 +1,92 @@
+{
+  "id": "ia.link-headers",
+  "legacy_id": "1.9",
+  "ar_practice_ids": [
+    "AR-FIND-04",
+    "AR-READ-06"
+  ],
+  "ar_mapping": "partial",
+  "name": "Link response headers",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-04",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "RFC 8288 Link headers let an established API advertise concrete machine-readable descriptions and documentation. This checkpoint never creates its own API applicability.",
+  "references": [
+    {
+      "title": "RFC 8288 - Web Linking",
+      "url": "https://www.rfc-editor.org/rfc/rfc8288",
+      "kind": "spec"
+    },
+    {
+      "title": "IANA Link Relations registry",
+      "url": "https://www.iana.org/assignments/link-relations/link-relations.xhtml",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9727 - API Catalog (`api-catalog` link relation)",
+      "url": "https://datatracker.ietf.org/doc/rfc9727/",
+      "kind": "spec"
+    },
+    {
+      "title": "RFC 9264 - Linkset media types",
+      "url": "https://www.rfc-editor.org/rfc/rfc9264",
+      "kind": "spec"
+    },
+    {
+      "title": "OpenAPI Specification",
+      "url": "https://spec.openapis.org/oas/latest.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Advertise your API catalog, service description or documentation with an RFC 8288 Link header.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add a Link header to the home page response that points to your API description.",
+        "code_example": "Link: </.well-known/api-catalog>; rel=\"api-catalog\", </openapi.json>; rel=\"service-desc\"",
+        "language": "text"
+      },
+      {
+        "order": 2,
+        "action": "Make sure that each linked resource returns HTTP 200.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.link-headers"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "A Link header with rel api-catalog, service-desc or service-doc"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02",
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Link-responseheaders",
+      "why": "RFC 8288 Link-headers laten een bestaande API naar machineleesbare beschrijvingen en documentatie verwijzen. Dit checkpoint maakt zelf geen API-toepasbaarheid.",
+      "fix_summary": "Verwijs met een RFC 8288 Link-header naar je API-catalogus, servicebeschrijving of documentatie.",
+      "steps": [
+        "Voeg aan de response van de homepage een Link-header toe die naar je API-beschrijving verwijst.",
+        "Zorg dat elke gelinkte resource HTTP 200 geeft."
+      ],
+      "verify_expect": "Een Link-header met rel api-catalog, service-desc of service-doc"
+    }
+  }
+}

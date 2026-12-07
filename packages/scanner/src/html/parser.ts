@@ -1,0 +1,220 @@
+/**
+ * The HTML parser of the scanner: the HTML5 tree builder of `parse5`, with a
+ * small read-only tree on top.
+ *
+ * `parse5` builds the tree that a browser builds. The adapter in this module
+ * copies that tree into `HtmlNode` values:
+ *
+ * - The parser runs with scripting off, as a crawler without JavaScript. A
+ *   `noscript` element holds elements, not one text node.
+ * - The children of a `template` element are the nodes of its content.
+ * - Tag and attribute names are ASCII lowercase, also in SVG and MathML. A
+ *   namespaced attribute keeps its prefix (`xlink:href`).
+ * - The doctype is not in the tree. Comments stay.
+ * - A text node is a string. The parser decodes character references,
+ *   changes CR LF and CR to LF, and joins adjacent text.
+ *
+ * Where this tree differs from the Mochiweb tree of Floki, the browser tree is
+ * correct. The port guide lists the known cases.
+ */
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
+import { type DefaultTreeAdapterTypes, parse, parseFragment as parse5Fragment } from "parse5";
+import { downcaseAscii } from "../elixir.ts";
+
+/** An element. `attributes` keeps the source order. The parser drops a duplicate name. */
+export interface HtmlElement {
+  readonly kind: "element";
+  readonly tag: string;
+  readonly attributes: ReadonlyArray<readonly [string, string]>;
+  readonly children: ReadonlyArray<HtmlNode>;
+}
+
+/** A comment. */
+export interface HtmlComment {
+  readonly kind: "comment";
+  readonly text: string;
+}
+
+/** A text node is a plain string. */
+export type HtmlNode = HtmlElement | HtmlComment | string;
+
+const isNodeList = (nodes: HtmlNode | ReadonlyArray<HtmlNode>): nodes is ReadonlyArray<HtmlNode> =>
+  Arr.isArray(nodes);
+
+/** One node or a list of nodes, as a list. The query functions accept both, as Floki does. */
+export const asNodes = (nodes: HtmlNode | ReadonlyArray<HtmlNode>): ReadonlyArray<HtmlNode> =>
+  isNodeList(nodes) ? nodes : [nodes];
+
+type Parse5Node = DefaultTreeAdapterTypes.ChildNode;
+
+const childrenOf = (
+  element: DefaultTreeAdapterTypes.Element | DefaultTreeAdapterTypes.Template,
+): ReadonlyArray<Parse5Node> => ("content" in element ? element.content : element).childNodes;
+
+const attributeName = (attribute: {
+  readonly name: string;
+  readonly prefix?: string | undefined;
+}): string =>
+  downcaseAscii(
+    attribute.prefix === undefined || attribute.prefix === ""
+      ? attribute.name
+      : `${attribute.prefix}:${attribute.name}`,
+  );
+
+/** A text node or a comment. `undefined` for the doctype and for a node that is neither. */
+const convertLeaf = (node: Parse5Node): HtmlNode | undefined => {
+  switch (node.nodeName) {
+    case "#text":
+      return "value" in node ? node.value : undefined;
+    case "#comment":
+      return "data" in node ? { kind: "comment", text: node.data } : undefined;
+    default:
+      return undefined;
+  }
+};
+
+const isParse5Element = (
+  node: Parse5Node,
+): node is DefaultTreeAdapterTypes.Element | DefaultTreeAdapterTypes.Template =>
+  node.nodeName !== "#text" &&
+  node.nodeName !== "#comment" &&
+  node.nodeName !== "#documentType" &&
+  "tagName" in node;
+
+/**
+ * The deepest element of a tree. The HTML parser of Chromium and WebKit has
+ * the same limit (`kMaximumHTMLParserDOMTreeDepth`): a node that would be a
+ * child of an element at this depth becomes the next sibling of that element.
+ * The limit bounds every walk from an element to its ancestors.
+ */
+export const maxTreeDepth = 512;
+
+/**
+ * The most nodes (elements, text nodes and comments) of a tree. The tree
+ * holds the first nodes in document order and drops the rest. The body limit
+ * of the fetcher (2,000,000 bytes) gives fewer nodes, so the limit applies
+ * only to other input.
+ */
+export const maxTreeNodes = 1_000_000;
+
+/** The nodes of one level that the conversion visits. */
+interface PendingLevel {
+  readonly sources: ReadonlyArray<Parse5Node>;
+  /** The list that gets the converted nodes. */
+  readonly target: Array<HtmlNode>;
+  /** The depth of the nodes in `target`. The roots have depth 1. */
+  readonly depth: number;
+  index: number;
+}
+
+/**
+ * Converts the nodes in document order with an explicit stack, not with
+ * recursion, because a page can nest elements very deep. An element goes into
+ * its list before its children, so a node past `maxTreeDepth` follows its
+ * element as a sibling, as in Chromium.
+ */
+const convertAll = (nodes: ReadonlyArray<Parse5Node>): ReadonlyArray<HtmlNode> => {
+  const roots: Array<HtmlNode> = [];
+  const stack: Array<PendingLevel> = [{ sources: nodes, target: roots, depth: 1, index: 0 }];
+  let count = 0;
+  for (let top = stack.at(-1); top !== undefined && count < maxTreeNodes; top = stack.at(-1)) {
+    const node = top.sources[top.index];
+    if (node === undefined) {
+      stack.pop();
+      continue;
+    }
+    top.index += 1;
+    if (isParse5Element(node)) {
+      const children: Array<HtmlNode> = [];
+      top.target.push({
+        kind: "element",
+        tag: downcaseAscii(node.tagName),
+        attributes: Arr.map(node.attrs, (attribute) => [attributeName(attribute), attribute.value]),
+        children,
+      });
+      stack.push(
+        top.depth < maxTreeDepth
+          ? { sources: childrenOf(node), target: children, depth: top.depth + 1, index: 0 }
+          : { sources: childrenOf(node), target: top.target, depth: top.depth, index: 0 },
+      );
+      count += 1;
+    } else {
+      const leaf = convertLeaf(node);
+      if (leaf !== undefined) {
+        top.target.push(leaf);
+        count += 1;
+      }
+    }
+  }
+  return roots;
+};
+
+/**
+ * The last parsed document. The checkers parse the same page many times, and
+ * a large page costs a lot to parse. The tree is read-only, so the callers
+ * share it.
+ */
+const lastDocument: { html: string | undefined; nodes: ReadonlyArray<HtmlNode> } = {
+  html: undefined,
+  nodes: [],
+};
+
+/**
+ * Parses a complete document, as `Floki.parse_document/1`. The parser accepts
+ * every string. The result holds the top-level comments and the `html` element.
+ */
+export const parseDocument = (html: string): ReadonlyArray<HtmlNode> => {
+  if (lastDocument.html !== html) {
+    lastDocument.nodes = convertAll(parse(html, { scriptingEnabled: false }).childNodes);
+    lastDocument.html = html;
+  }
+  return lastDocument.nodes;
+};
+
+/**
+ * Parses a fragment, as `Floki.parse_fragment/1`. The context is a `template`
+ * element, so the parser adds no `html`, `head` or `body` element.
+ */
+export const parseFragment = (html: string): ReadonlyArray<HtmlNode> =>
+  convertAll(parse5Fragment(html, { scriptingEnabled: false }).childNodes);
+
+type TreeNode = DefaultTreeAdapterTypes.Document | DefaultTreeAdapterTypes.ChildNode;
+
+/** The first `title` element under a parse5 node, depth first. */
+const firstTitle = (node: TreeNode): DefaultTreeAdapterTypes.Element | undefined => {
+  if (node.nodeName === "title" && "tagName" in node) {
+    return node;
+  }
+  if (!("childNodes" in node)) {
+    return undefined;
+  }
+  for (const child of node.childNodes) {
+    const found = firstTitle(child);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * The text of the raw content of a `title` element, as a browser shows it.
+ * The parser reads the content as `title` text, so it decodes the character
+ * references (`&amp;` becomes `&`) and reads no tags. Content with a closing
+ * `title` tag stays as it is.
+ */
+export const titleText = (raw: string): string => {
+  if (Str.includes("</title")(downcaseAscii(raw))) {
+    return raw;
+  }
+  const title = firstTitle(parse(`<title>${raw}</title>`, { scriptingEnabled: false }));
+  return title === undefined
+    ? raw
+    : Arr.join(
+        Arr.map(title.childNodes, (child) =>
+          "value" in child && child.nodeName === "#text" ? child.value : "",
+        ),
+        "",
+      );
+};

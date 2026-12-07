@@ -1,0 +1,36 @@
+# Gitleaks configuration for the public repository.
+# Extends the default ruleset and allowlists only verified synthetic test fixtures.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic Resend API key test values in unit tests"
+paths = [
+  '''apps/api/test/lead-mail-config\.test\.ts$''',
+  '''apps/api/test/monitoring-settings\.test\.ts$''',
+]
+regexes = ['''re_valid_12345''', '''re_test_0123456789''']
+
+[[allowlists]]
+description = "Synthetic signed token fixture in lead web tests"
+paths = ['''apps/web/test/leads\.test\.tsx$''']
+regexes = ['''v1\.lane-lead\.eyJwIjoidiJ9\.sig_0123456789abcdef''']
+
+[[allowlists]]
+description = "Base64 of literal string 'sensitive-user-id' used to test RateLimit header redaction"
+paths = [
+  '''packages/scanner/test/checkers/agent-protocols/support\.test\.ts$''',
+  '''packages/scanner/test/checkers/agent-protocols/api-hygiene\.test\.ts$''',
+]
+regexes = ['''c2Vuc2l0aXZlLXVzZXItaWQ=''']
+
+[[allowlists]]
+description = "Deterministic test fixture digest in monitoring reference JSON"
+paths = ['''packages/monitoring/test/fixtures/elixir-reference\.json$''']
+regexes = ['''LXEWQrcmsEQBYnyp-6wy9chTD7GQPMTbAiWHF5IaSIE''']
+
+[[allowlists]]
+description = "Synthetic PEM header string used to test secret-like payload rejection"
+paths = ['''packages/discoverability/test/fixtures/payload-reference\.json$''']
+regexes = ['''-----BEGIN RSA PRIVATE KEY-----''']

@@ -1,0 +1,312 @@
+/**
+ * The delivery of alerts: e-mail, webhook channels and MCP event callbacks.
+ * Port of `deliver_email/2` and `deliver_webhook/2` of
+ * `Isagentready.Monitoring`, and `Isagentready.Monitoring.Events.Delivery`.
+ *
+ * Trigger: one queue message per delivery id, from `evaluateRun` and from
+ * `recheckOwnership`. The send happens outside the database. A claim in the
+ * database (a marker or a lease of 120 seconds) lets one worker send at a
+ * time; the finish checks the claim again, so a late worker changes nothing.
+ *
+ * Retry: every function returns a `DeliveryStep`. `retry` asks the queue
+ * for another attempt after `delaySeconds`; `done` acknowledges the message.
+ * Each delivery has a cap: 5 attempts for e-mail, 8 for a webhook and for an
+ * MCP event. At the cap the delivery becomes `failed`. Elixir leaves a
+ * webhook delivery `pending` after its last attempt (a deliberate
+ * difference).
+ */
+import type * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import type * as Result from "effect/Result";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import type { QueryError } from "@isagentready/db/Errors";
+import { type McpDeliveryClaim, McpEvents } from "@isagentready/db/McpEvents";
+import { Monitoring } from "@isagentready/db/Monitoring";
+import type { MonitoredSiteRow, MonitoringRunRow } from "@isagentready/db/Rows";
+import { Scanning } from "@isagentready/db/Scanning";
+import { OutboundTransport } from "@isagentready/outbound-transport";
+import { postSignedWebhook } from "./Channels.ts";
+import { alertEmail } from "./Emails.ts";
+import { decryptSigningKey } from "./EventSecret.ts";
+import { type CallbackFailure, isUnsafeCallback, sendEvent } from "./McpWebhook.ts";
+import { MonitoringSecrets } from "./Secrets.ts";
+import { Mailer, MonitoringConfig } from "./Services.ts";
+import { isoMicros, type JsonObject } from "./Values.ts";
+import {
+  classifyWebhookResponse,
+  EMAIL_MAX_ATTEMPTS,
+  retryDelaySeconds,
+  WEBHOOK_MAX_ATTEMPTS,
+} from "./Webhook.ts";
+
+/** The next step of a delivery message. */
+export type DeliveryStep =
+  | { readonly kind: "done"; readonly status: "delivered" | "failed" | "skipped" | "final" }
+  | { readonly kind: "retry"; readonly delaySeconds: number };
+
+const done = (status: "delivered" | "failed" | "skipped" | "final"): DeliveryStep => ({
+  kind: "done",
+  status,
+});
+
+const retry = (delaySeconds: number): DeliveryStep => ({ kind: "retry", delaySeconds });
+
+/** The most attempts of an MCP event. Port of `@maximum_attempts`. */
+export const MCP_MAX_ATTEMPTS = 8;
+
+/** The lease of a claim. A message that meets a live claim waits this long. */
+const LEASE_SECONDS = 120;
+
+/** The step when the claim gave nothing: a final delivery ends, a live claim waits. */
+const unclaimed = (deliveryId: string): Effect.Effect<DeliveryStep, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    const row = yield* (yield* Monitoring).getDelivery(deliveryId);
+    return Option.isSome(row) && row.value.status === "pending"
+      ? retry(LEASE_SECONDS)
+      : done("final");
+  });
+
+const websiteDomain = (websiteId: string): Effect.Effect<string, QueryError, Scanning> =>
+  Effect.gen(function* () {
+    const website = yield* (yield* Scanning).getWebsite(websiteId);
+    return Option.match(website, { onNone: () => "", onSome: (row) => row.domain });
+  });
+
+/**
+ * Sends one alert e-mail. Port of `deliver_email/2`: a failed send counts
+ * an attempt; the fifth failed attempt is final.
+ */
+export const deliverEmail = (
+  deliveryId: string,
+): Effect.Effect<DeliveryStep, QueryError, Monitoring | Scanning | Mailer | MonitoringConfig> =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const claim = yield* monitoring.claimDelivery(deliveryId, "email");
+    if (Option.isNone(claim)) {
+      return yield* unclaimed(deliveryId);
+    }
+    const { delivery, channel, alert } = claim.value;
+    const site = Option.getOrNull(yield* monitoring.getSite(channel.monitored_site_id));
+    if (site === null) {
+      yield* monitoring.finishDelivery(claim.value, { status: "failed", error: "site_missing" });
+      return done("failed");
+    }
+    const email = yield* alertEmail({
+      to: channel.target,
+      alert,
+      site: { id: site.id, locale: site.locale },
+      domain: yield* websiteDomain(site.website_id),
+    });
+    const sent = yield* Effect.result(
+      (yield* Mailer).send({ ...email, idempotencyKey: delivery.id }),
+    );
+    if (sent._tag === "Success") {
+      yield* monitoring.finishDelivery(claim.value, { status: "delivered" });
+      return done("delivered");
+    }
+    const final = delivery.attempts >= EMAIL_MAX_ATTEMPTS;
+    yield* monitoring.finishDelivery(
+      claim.value,
+      final
+        ? { status: "failed", error: "email_delivery_failed" }
+        : { status: "retry", error: "email_delivery_failed" },
+    );
+    return final ? done("failed") : retry(retryDelaySeconds(delivery.attempts, null));
+  });
+
+/**
+ * Sends one signed webhook through the pinned transport. Port of
+ * `deliver_webhook/2`: 2xx delivers, 410 disables the channel, another 4xx
+ * fails, 408, 425, 429, 5xx and transport failures retry.
+ */
+export const deliverWebhook = (
+  deliveryId: string,
+): Effect.Effect<DeliveryStep, QueryError, Monitoring | OutboundTransport | MonitoringSecrets> =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const claim = yield* monitoring.claimDelivery(deliveryId, "webhook");
+    if (Option.isNone(claim)) {
+      return yield* unclaimed(deliveryId);
+    }
+    const { delivery, channel, alert } = claim.value;
+    const response = yield* postSignedWebhook(channel, {
+      eventId: alert.id,
+      kind: alert.kind,
+      payload: alert.payload,
+    });
+    const outcome = Option.match(response, {
+      onNone: () => ({ kind: "retry", retryAfterSeconds: null }) as const,
+      onSome: classifyWebhookResponse,
+    });
+    switch (outcome.kind) {
+      case "delivered":
+        yield* monitoring.finishDelivery(claim.value, { status: "delivered" });
+        return done("delivered");
+      case "disable":
+        yield* monitoring.finishDelivery(claim.value, {
+          status: "failed",
+          error: "receiver_gone",
+          disableChannel: true,
+        });
+        return done("failed");
+      case "failed":
+        yield* monitoring.finishDelivery(claim.value, {
+          status: "failed",
+          error: "permanent_response",
+        });
+        return done("failed");
+      case "retry": {
+        const error = Option.isNone(response) ? "transport_failed" : "retryable_response";
+        if (delivery.attempts >= WEBHOOK_MAX_ATTEMPTS) {
+          yield* monitoring.finishDelivery(claim.value, { status: "failed", error });
+          return done("failed");
+        }
+        yield* monitoring.finishDelivery(claim.value, { status: "retry", error });
+        return retry(retryDelaySeconds(delivery.attempts, outcome.retryAfterSeconds));
+      }
+    }
+  });
+
+/** The keys of a subscription: the current key and an unexpired previous key. Port of `signing_keys/3`. */
+const signingKeys = (
+  subscription: McpDeliveryClaim["subscription"],
+  now: number,
+): Effect.Effect<Option.Option<Arr.NonEmptyReadonlyArray<Uint8Array>>, never, MonitoringSecrets> =>
+  Effect.gen(function* () {
+    const ring = (yield* MonitoringSecrets).eventSecretKeys;
+    const current = yield* Effect.option(decryptSigningKey(ring, subscription.secret_ciphertext));
+    const previousCiphertext =
+      subscription.previous_secret_expires_at !== null &&
+      subscription.previous_secret_expires_at > now
+        ? subscription.previous_secret_ciphertext
+        : null;
+    if (previousCiphertext === null) {
+      return Option.map(current, (key): Arr.NonEmptyReadonlyArray<Uint8Array> => [key]);
+    }
+    const previous = yield* Effect.option(decryptSigningKey(ring, previousCiphertext));
+    return Option.zipWith(current, previous, (key, old): Arr.NonEmptyReadonlyArray<Uint8Array> => [
+      key,
+      old,
+    ]);
+  });
+
+const isTransientStatus = (status: number): boolean =>
+  status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
+
+/** The final status of a send, or `null` when the send may retry. Port of `finalize_response/4`. */
+const mcpSendStatus = (
+  sent: Result.Result<{ readonly status: number }, CallbackFailure>,
+): "delivered" | "failed" | null => {
+  if (sent._tag === "Failure") {
+    return isUnsafeCallback(sent.failure) ? "failed" : null;
+  }
+  if (sent.success.status >= 200 && sent.success.status <= 299) {
+    return "delivered";
+  }
+  return isTransientStatus(sent.success.status) ? null : "failed";
+};
+
+/** The event envelope of an alert. Port of `event/3`. */
+const mcpEvent = (
+  claim: McpDeliveryClaim,
+  site: MonitoredSiteRow,
+  run: MonitoringRunRow,
+): Effect.Effect<
+  { readonly eventId: string } & JsonObject,
+  QueryError,
+  Scanning | MonitoringConfig
+> =>
+  Effect.gen(function* () {
+    const config = yield* MonitoringConfig;
+    const domain = encodeURIComponent(yield* websiteDomain(site.website_id));
+    return {
+      eventId: claim.alert.id,
+      name: claim.subscription.event_name,
+      timestamp: isoMicros(claim.alert.inserted_at),
+      data: {
+        site_id: site.id,
+        run_id: claim.alert.run_id,
+        conclusion: run.conclusion ?? "",
+        severity: run.severity ?? "",
+        report_url: `${config.baseUrl}/${site.locale}/scan/${domain}`,
+      },
+      cursor: null,
+    };
+  });
+
+/** The site and the run of a claimed event, when the alert belongs to the subscription. */
+const mcpTarget = (
+  claim: McpDeliveryClaim,
+): Effect.Effect<
+  { readonly site: MonitoredSiteRow; readonly run: MonitoringRunRow } | null,
+  QueryError,
+  Monitoring
+> =>
+  Effect.gen(function* () {
+    const monitoring = yield* Monitoring;
+    const siteId = claim.subscription.monitored_site_id;
+    const site = Option.getOrNull(yield* monitoring.getSite(siteId));
+    const run = Option.getOrNull(yield* monitoring.getRun(siteId, claim.alert.run_id));
+    return site !== null && run !== null && eventMatches(claim, run) ? { site, run } : null;
+  });
+
+/** True when the alert belongs to the subscription. Port of `authorized?/4` beyond the claim. */
+const eventMatches = (
+  claim: McpDeliveryClaim,
+  run: { readonly monitored_site_id: string } | null,
+): boolean =>
+  run !== null &&
+  run.monitored_site_id === claim.subscription.monitored_site_id &&
+  claim.subscription.event_name === `monitoring.${claim.alert.kind}` &&
+  claim.alert.inserted_at >= claim.subscription.activated_at;
+
+/**
+ * Sends one MCP event. Port of `Events.Delivery.deliver/2`. The claim skips
+ * a subscription that may no longer receive events; this function also
+ * skips an alert of another site, another event name, or an alert from
+ * before the subscription. `attempt` is the attempt number of the queue
+ * message (1 for the first).
+ */
+export const deliverMcpEvent = (input: {
+  readonly deliveryId: string;
+  readonly attempt: number;
+}): Effect.Effect<
+  DeliveryStep,
+  QueryError,
+  McpEvents | Monitoring | Scanning | OutboundTransport | MonitoringSecrets | MonitoringConfig
+> =>
+  Effect.gen(function* () {
+    const events = yield* McpEvents;
+    const claimed = yield* events.claimDelivery(input.deliveryId);
+    if (Option.isNone(claimed)) {
+      const row = yield* events.getDelivery(input.deliveryId);
+      return Option.exists(row, (delivery) => delivery.status === "pending")
+        ? retry(LEASE_SECONDS)
+        : done("final");
+    }
+    const claim = claimed.value;
+    const target = yield* mcpTarget(claim);
+    if (target === null) {
+      yield* events.finishDelivery(claim, "skipped");
+      return done("skipped");
+    }
+    const { site, run } = target;
+    const keys = yield* signingKeys(claim.subscription, yield* Clock.currentTimeMillis);
+    if (Option.isNone(keys)) {
+      // A key that does not decrypt revokes the subscription.
+      yield* events.finishDelivery(claim, "failed", { revokeSubscription: true });
+      return done("failed");
+    }
+    const sent = yield* Effect.result(
+      sendEvent({
+        url: claim.subscription.callback_url,
+        subscriptionId: claim.subscription.id,
+        keys: keys.value,
+        event: yield* mcpEvent(claim, site, run),
+      }),
+    );
+    const status = mcpSendStatus(sent) ?? (input.attempt >= MCP_MAX_ATTEMPTS ? "failed" : null);
+    yield* events.finishDelivery(claim, status ?? "pending");
+    return status === null ? retry(retryDelaySeconds(input.attempt, null)) : done(status);
+  });

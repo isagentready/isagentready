@@ -1,0 +1,164 @@
+/**
+ * Port of `Isagentready.Scanning.Checkers.SecurityChecker`: Security & Trust
+ * (category 5, 15% weight).
+ *
+ * Twelve checkpoints: HTTPS (5.1), the security headers (5.3 to 5.6, 5.9),
+ * CORS of a verified API (5.7), WebMCP tool definition security (5.10),
+ * auto-submit risk (5.11) and the conditional auth checkpoints (5.12 to
+ * 5.14). The scanner imports only `securityChecker`.
+ */
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import type { Checker, CheckerInput } from "../checker.ts";
+import { advertise } from "../checker-rules.ts";
+import type { Checkpoint } from "../checkpoint.ts";
+import { trim } from "../elixir.ts";
+import type { Fetcher } from "../fetcher.ts";
+import { isJsonArray } from "../json.ts";
+import { labelExplainer, isCurrentDeclarative } from "./agent-protocols/web-mcp.ts";
+import { hasWebMcpSignal } from "./agent-protocols.ts";
+import { checkAgentAuthMetadata } from "./security/agent-auth-metadata.ts";
+import { extractBaseUrl, extractDomain } from "../helpers.ts";
+import { extractForms, parseHtml } from "../html-analyzer.ts";
+import { checkAuth, fetchAuthDocuments } from "./security/auth.ts";
+import { detectAuthSignals } from "./security/auth-signals.ts";
+import { checkCors } from "./security/cors.ts";
+import {
+  checkCsp,
+  checkFrameProtection,
+  checkHsts,
+  checkHttps,
+  checkReferrerPolicy,
+  checkXcto,
+} from "./security/headers.ts";
+import { checkAutosubmitRisk, checkToolDefinitionSecurity } from "./security/tools.ts";
+
+/** The security scheme types of the OpenAPI document, from the 4.5 evidence of `2027-01`. */
+const securitySchemesOf = (completed: CheckerInput["completed"]): ReadonlyArray<string> => {
+  const openapi = Arr.findFirst(
+    Arr.flatMap(completed, (category) => category.checkpoints),
+    (checkpoint) => checkpoint.id === "4.5",
+  );
+  const schemes =
+    openapi._tag === "Some" ? openapi.value.evidence?.["security_schemes"] : undefined;
+  return isJsonArray(schemes)
+    ? Arr.filter(schemes, (scheme): scheme is string => typeof scheme === "string")
+    : [];
+};
+
+/** A 401 with a non-empty `WWW-Authenticate` value: the page asks for credentials. */
+const pageAsksForCredentials = (input: CheckerInput): boolean => {
+  const challenge = input.headers["www-authenticate"];
+  return input.pageStatus === 401 && typeof challenge === "string" && trim(challenge) !== "";
+};
+
+/** 4.19 or 4.20 of this scan found that the interface answers 401. */
+const interfaceAsksForCredentials = (input: CheckerInput): boolean =>
+  Arr.some(
+    Arr.flatMap(input.completed, (category) => category.checkpoints),
+    (checkpoint) =>
+      (checkpoint.id === "4.20" && checkpoint.reason_code === "mcp_live_authentication_required") ||
+      (checkpoint.id === "4.19" && checkpoint.details_bindings?.["response_status"] === 401),
+  );
+
+/**
+ * The site protects an interface: the homepage or an interface answers 401,
+ * or the site publishes OAuth metadata (proposal: "a REST or MCP surface that
+ * answers 401 or advertises OAuth").
+ */
+const asksForCredentials = (input: CheckerInput): boolean =>
+  pageAsksForCredentials(input) || interfaceAsksForCredentials(input);
+
+/** 5.12 to 5.14, or the merged agent auth metadata checkpoint of `2027-01`. */
+const authCheckpoints = (
+  input: CheckerInput,
+  baseUrl: string,
+  authSignals: boolean,
+): Effect.Effect<ReadonlyArray<Checkpoint>, never, Fetcher> => {
+  switch (input.rules.authMetadata) {
+    case "split":
+      return checkAuth(baseUrl, input.headers, authSignals);
+    case "merged":
+      return Effect.gen(function* () {
+        const documents = yield* fetchAuthDocuments(baseUrl);
+        const checkpoint = yield* checkAgentAuthMetadata({
+          baseUrl,
+          oauth: documents.oauth?.doc,
+          resource: documents.resource,
+          finalUrl: input.fetchResult.final_url,
+          securitySchemes: securitySchemesOf(input.completed),
+        });
+        const protectedSite =
+          asksForCredentials(input) ||
+          documents.oauth !== undefined ||
+          documents.resource !== undefined;
+        return [protectedSite ? advertise(input.rules, checkpoint, ["auth"]) : checkpoint];
+      });
+    default: {
+      const exhaustive: never = input.rules.authMetadata;
+      return exhaustive;
+    }
+  }
+};
+
+/**
+ * 5.11 under `webMcpScope: "webmcp_signal"` (2027-01): it applies only to a
+ * page with a WebMCP signal (4.1), so a site that does not use the draft
+ * gets no result for it.
+ */
+const autosubmitRisk = (input: CheckerInput, checkpoint: Checkpoint): Checkpoint =>
+  input.rules.webMcpScope === "webmcp_signal" &&
+  !hasWebMcpSignal(Arr.flatMap(input.completed, (category) => category.checkpoints))
+    ? {
+        ...checkpoint,
+        status: "skip",
+        score: 0,
+        max_score: 0,
+        reason_code: null,
+        details: "The page has no WebMCP signal, so the auto-submit risk does not apply.",
+        details_bindings: null,
+        recommendation: null,
+      }
+    : checkpoint;
+
+export const securityChecker: Checker = {
+  category: "security",
+  check: (input) =>
+    Effect.gen(function* () {
+      const baseUrl = extractBaseUrl(input.url);
+      const domain = extractDomain(input.url);
+      const pageUrl = input.fetchResult.final_url;
+      // `HtmlAnalyzer.parse/1` accepts every string, so the document is never nil.
+      const doc = parseHtml(input.html) ?? [];
+      const authSignals = detectAuthSignals(input.headers, doc, pageUrl);
+      // 5.10 and 5.11 read the same forms; the label lookup of each field is costly.
+      const forms = extractForms(doc);
+      const declarative = input.rules.webMcpLabels === "explainer" && isCurrentDeclarative(doc);
+      // The CORS probe and the auth documents are independent fetches: run them at the same time.
+      const [cors, auth] = yield* Effect.all(
+        [
+          checkCors(pageUrl, domain, input.surfaces, input.apiEndpoint),
+          authCheckpoints(input, baseUrl, authSignals),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const checkpoints = [
+        checkHttps(input.fetchResult, domain),
+        checkHsts(input.headers),
+        checkCsp(input.headers),
+        checkXcto(input.headers),
+        checkFrameProtection(input.headers),
+        cors,
+        checkReferrerPolicy(input.headers),
+        labelExplainer(checkToolDefinitionSecurity(forms, input.html, input.headers), declarative),
+        labelExplainer(autosubmitRisk(input, checkAutosubmitRisk(forms)), declarative),
+        ...auth,
+      ];
+      return {
+        category: "security",
+        score: Arr.reduce(checkpoints, 0, (sum, checkpoint) => sum + checkpoint.score),
+        max_score: Arr.reduce(checkpoints, 0, (sum, checkpoint) => sum + checkpoint.max_score),
+        checkpoints,
+      };
+    }),
+};

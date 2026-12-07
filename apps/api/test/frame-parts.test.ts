@@ -1,0 +1,138 @@
+/**
+ * The parts of the request frame: the privacy rules of the logs, content
+ * negotiation, the rate rule of each path and the badge renderer.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import { neutralBadge, rankedBadge, rateLimitedBadge, renderBadge } from "../src/badge/badgeSvg.ts";
+import { linkHeader } from "../src/discovery/agentResources.ts";
+import { acceptsJson, errorFormat } from "../src/http/frame/negotiation.ts";
+import { redactPath, scrubUrl } from "../src/http/frame/privacy.ts";
+import { rateRule } from "../src/http/frame/rateLimit.ts";
+import { elixirBadges } from "./support/elixirBadges.ts";
+
+describe("redactPath (RequestPrivacy.redact_path/1)", () => {
+  it("removes a signed token and each segment after it", () => {
+    expect(redactPath("/en/verify/SFMyNTY.abc")).toBe("/en/verify/[FILTERED]");
+    expect(redactPath("/en//verify/SFMyNTY.abc")).toBe("/en/verify/[FILTERED]");
+    expect(redactPath("/unsubscribe/token/extra")).toBe("/unsubscribe/[FILTERED]");
+    // The internal download route of the rendering unit carries the report token too.
+    expect(redactPath("/internal/reports/download/r1.abc.1.mac")).toBe(
+      "/internal/reports/download/[FILTERED]",
+    );
+    expect(redactPath("/nl/reports/abc")).toBe("/nl/reports/[FILTERED]");
+    expect(redactPath("/en/monitoring/recovery/abc")).toBe("/en/monitoring/recovery/[FILTERED]");
+    expect(redactPath("/en/monitoring/email/verify/abc")).toBe(
+      "/en/monitoring/email/verify/[FILTERED]",
+    );
+    expect(redactPath("/en/verify%2Fabc")).toBe("/en/verify/[FILTERED]");
+  });
+
+  it("keeps each other path as it is", () => {
+    expect(redactPath("/api/v2/rankings")).toBe("/api/v2/rankings");
+    expect(redactPath("/en/verify")).toBe("/en/verify");
+    expect(redactPath("/de/verify/abc")).toBe("/de/verify/abc");
+    expect(redactPath("/bad%zz")).toBe("/bad%zz");
+  });
+
+  it("filters the value of each sensitive query key", () => {
+    expect(
+      scrubUrl(new URL("https://x.test/api/v1/x?management_token=abc&page=2&Email=a@b.c")),
+    ).toBe("/api/v1/x?management_token=%5BFILTERED%5D&page=2&Email=%5BFILTERED%5D");
+  });
+});
+
+describe('acceptsJson (accepts(conn, ["json"]))', () => {
+  it.each([
+    [undefined, undefined, true],
+    [undefined, "*/*", true],
+    [undefined, "application/json", true],
+    [undefined, "Application/JSON; charset=utf-8", true],
+    [undefined, "text/html, application/*;q=0.2", true],
+    [undefined, "text/html, */*;q=0.1", true],
+    [undefined, "text/html", false],
+    [undefined, "application/xml", false],
+    [undefined, "text/*", false],
+    [undefined, "nonsense", false],
+    ["json", "text/html", true],
+    ["html", "application/json", false],
+  ])("_format %s, Accept %s: %s", (format, accept, expected) => {
+    expect(acceptsJson(format, accept)).toBe(expected);
+  });
+});
+
+describe("errorFormat (render_errors of the endpoint)", () => {
+  it.each([
+    [undefined, "html"],
+    ["*/*", "html"],
+    ["application/json", "json"],
+    ["application/json, text/html", "json"],
+    ["text/html, application/json", "html"],
+    ["application/json, */*", "html"],
+  ])("Accept %s: %s", (accept, expected) => {
+    expect(errorFormat(accept)).toBe(expected);
+  });
+});
+
+describe("rateRule (RateLimiter.rate_check_path/2)", () => {
+  it.each([
+    ["/health", undefined],
+    ["/health/detailed", undefined],
+    ["/api/v2/rankings", { bucket: "api", advertise: true }],
+    ["/a2a/v1/tasks", { bucket: "api", advertise: true }],
+    ["/mcp", { bucket: "mcp", advertise: true }],
+    ["/mcp/server-card", undefined],
+    ["/.well-known/api-catalog", { bucket: "discovery", advertise: false }],
+    ["/sitemap.xml", { bucket: "discovery", advertise: false }],
+    ["/og/scan/example.com", { bucket: "api", advertise: false }],
+    ["/badge/example.com.svg", { bucket: "badge", advertise: false }],
+    ["/favicon/example.com", undefined],
+    ["/AGENTS.md", undefined],
+    ["/openapi.json", undefined],
+  ])("%s", (path, expected) => {
+    expect(rateRule(path)).toEqual(expected);
+  });
+});
+
+describe("the readiness badge (BadgeSVG)", () => {
+  it("renders the same bytes as the Phoenix application", () => {
+    expect(rankedBadge(87, "A")).toBe(elixirBadges.ranked);
+    expect(neutralBadge("not scanned")).toBe(elixirBadges.notScanned);
+    expect(rateLimitedBadge()).toBe(elixirBadges.rateLimited);
+  });
+
+  it("escapes the label and the value", () => {
+    const svg = renderBadge(`<a&"'>`, "x", "#fff");
+    expect(svg).toContain("&lt;a&amp;&quot;&#39;&gt;");
+    expect(svg).not.toContain("<a&");
+  });
+
+  it("colors a score by the bands of the ranked version (2027-01)", () => {
+    expect(rankedBadge(75, "B")).toContain('fill="#0C7B6B"');
+    expect(rankedBadge(74, "C")).toContain('fill="#A16207"');
+    expect(rankedBadge(60, "C")).toContain('fill="#A16207"');
+    expect(rankedBadge(59, "D")).toContain('fill="#C53030"');
+  });
+});
+
+describe("the Link header (AgentResources.link_header/1)", () => {
+  it("lists each resource with a relation in the order of the registry", () => {
+    expect(linkHeader("https://isagentready.com")).toBe(
+      Arr.join(
+        [
+          '<https://isagentready.com/.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
+          '<https://isagentready.com/.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"',
+          '<https://isagentready.com/openapi.json>; rel="service-desc"; type="application/openapi+json;version=3.0"',
+          '<https://isagentready.com/openapi.json>; rel="service-doc"; type="application/openapi+json;version=3.0"',
+          '<https://isagentready.com/sitemap.xml>; rel="sitemap"; type="application/xml"',
+          '<https://isagentready.com/llms.txt>; rel="describedby"; type="text/plain"',
+          '<https://isagentready.com/mcp/server-card>; rel="related"; type="application/mcp-server-card+json"',
+          '<https://isagentready.com/.well-known/mcp.json>; rel="related"; type="application/json"',
+          '<https://isagentready.com/.well-known/agent-card.json>; rel="related"; type="application/json"',
+          '<https://isagentready.com/.well-known/agent-skills/index.json>; rel="related"; type="application/json"',
+        ],
+        ", ",
+      ),
+    );
+  });
+});

@@ -1,0 +1,29 @@
+{
+  "name": "@isagentready/scan-runner",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/ScanRunner.ts",
+    "./errors": "./src/rpc/errors.ts",
+    "./outbound-runner": "./src/OutboundRunner.ts",
+    "./outbound-runtime": "./src/outboundRuntime.ts",
+    "./protocol": "./src/rpc/protocol.ts",
+    "./runtime": "./src/runtime.ts",
+    "./audit": "./src/AuditRunner.ts",
+    "./audit-protocol": "./src/audit/protocol.ts",
+    "./audit-runtime": "./src/auditRuntime.ts",
+    "./tool-runner": "./src/ToolRunner.ts",
+    "./tool-runtime": "./src/toolRuntime.ts",
+    "./transport-adapter": "./src/scan/transportAdapter.ts"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@fallow-cli/beacon": "0.11.2",
+    "@isagentready/coverage-instrument": "workspace:*",
+    "@isagentready/outbound-transport": "workspace:*",
+    "@isagentready/scanner": "workspace:*",
+    "@isagentready/site-audits": "workspace:*",
+    "@isagentready/tools": "workspace:*",
+    "effect": "catalog:"
+  }
+}

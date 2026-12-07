@@ -1,0 +1,82 @@
+{
+  "id": "ia.server-rendered-content",
+  "legacy_id": "3.1",
+  "ar_practice_ids": [
+    "AR-READ-01",
+    "AR-READ-03"
+  ],
+  "ar_mapping": "full",
+  "name": "Server-side rendered content",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-01",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "Fetch-only crawlers and non-rendered retrieval cannot depend on client-side JavaScript. Browser agents may combine the rendered DOM, accessibility tree, and screenshots. Meaningful server-rendered HTML keeps core content available across both access modes.",
+  "references": [
+    {
+      "title": "Build agent-friendly websites",
+      "url": "https://web.dev/articles/ai-agent-site-ux",
+      "kind": "guide"
+    },
+    {
+      "title": "Google JavaScript SEO basics",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Render the main content in the HTML response, without JavaScript.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Fetch the page without JavaScript and compare the text with the rendered page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Enable server-side rendering or static generation for the main content.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Keep headings, body text and links in the initial HTML.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.server-rendered-content"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/",
+    "expect": "The HTML response contains the main headings and body text"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Server-side gerenderde content",
+      "why": "Crawlers die alleen ophalen kunnen niet op client-side JavaScript vertrouwen. Browseragents combineren de DOM, de accessibility tree en screenshots. Betekenisvolle server-HTML houdt de kerncontent beschikbaar voor beide.",
+      "fix_summary": "Render de hoofdcontent in de HTML-response, zonder JavaScript.",
+      "steps": [
+        "Haal de pagina op zonder JavaScript en vergelijk de tekst met de gerenderde pagina.",
+        "Zet server-side rendering of statische generatie aan voor de hoofdcontent.",
+        "Houd koppen, bodytekst en links in de initiele HTML."
+      ],
+      "verify_expect": "Het HTML-antwoord bevat de hoofdkoppen en de tekst van de pagina"
+    }
+  },
+  "expected": "Meaningful text content in the initial HTML response"
+}

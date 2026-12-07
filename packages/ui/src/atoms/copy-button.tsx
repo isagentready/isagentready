@@ -1,0 +1,68 @@
+import { m } from "@isagentready/i18n";
+import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElement } from "react";
+import { copyToClipboard } from "../hooks/copy-to-clipboard.ts";
+import { mountOn } from "../hooks/use-dom-hook.ts";
+import { cx } from "../lib/cx.ts";
+
+type Size = "sm" | "md" | "lg";
+type Variant = "subtle" | "default" | "primary" | "ghost";
+
+export type CopyButtonProps = Omit<ComponentPropsWithoutRef<"button">, "className" | "children"> & {
+  /** The text to copy. */
+  readonly text: string;
+  /** The accessible label. The default is "Copy to clipboard". */
+  readonly label?: string | undefined;
+  readonly size?: Size | undefined;
+  /** `ghost` matches the ghost `IconButton` in a row of icon actions. */
+  readonly variant?: Variant | undefined;
+  readonly className?: string | undefined;
+};
+
+const variants: Readonly<Record<Variant, string>> = {
+  subtle:
+    "bg-base-content/10 text-base-content/60 hover:bg-base-content/20 hover:text-base-content",
+  default: "bg-base-200 text-base-content hover:bg-base-300",
+  primary: "bg-primary text-primary-content hover:brightness-105",
+  ghost: "bg-transparent text-base-content/50 hover:bg-base-content/[0.08] hover:text-base-content",
+};
+
+const sizes: Readonly<Record<Size, string>> = {
+  sm: "size-7 min-h-11 min-w-11 [&_span]:size-3.5",
+  md: "size-8 min-h-11 min-w-11 [&_span]:size-4",
+  lg: "size-10 min-h-11 min-w-11 [&_span]:size-5",
+};
+
+/** A button that copies a text. The check icon shows for two seconds after a copy. */
+export const CopyButton = ({
+  text,
+  label,
+  size = "md",
+  variant = "subtle",
+  className,
+  ...rest
+}: CopyButtonProps): ReactElement => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const generatedId = `copy-btn-${useId()}`;
+  useEffect(() => mountOn(ref, copyToClipboard), []);
+  return (
+    <button
+      {...rest}
+      ref={ref}
+      // The behaviour needs a stable id. Like the Phoenix hook id, it wins over an `id` prop.
+      id={generatedId}
+      type="button"
+      data-copy-text={text}
+      className={cx(
+        "inline-flex items-center justify-center rounded-full transition-colors duration-200 cursor-pointer",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+        variants[variant],
+        sizes[size],
+        className,
+      )}
+      aria-label={label ?? m.default_copy_to_clipboard_e429fa65()}
+    >
+      <span className="ph-copy" data-copy-icon="" />
+      <span className="ph-check text-success hidden" data-check-icon="" />
+    </button>
+  );
+};

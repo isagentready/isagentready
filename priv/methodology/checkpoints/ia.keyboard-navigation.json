@@ -1,0 +1,70 @@
+{
+  "id": "ia.keyboard-navigation",
+  "legacy_id": "3.11",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Keyboard navigability",
+  "category": "semantics",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN tabindex",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex"
+  },
+  "why": "AI agents navigate pages using keyboard-style interactions via the accessibility tree. Positive tabindex values break natural focus order, and missing focusable elements on interactive widgets prevent AI agents from discovering and operating controls.",
+  "references": [
+    {
+      "title": "MDN tabindex",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex",
+      "kind": "guide"
+    },
+    {
+      "title": "W3C Focus Order",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Remove positive tabindex values and make custom controls focusable.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Replace tabindex values above 0 with 0 or remove them.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Use native button and a elements, or add tabindex=\"0\" and a role to custom controls.",
+        "code_example": "<div role=\"button\" tabindex=\"0\">Open menu</div>",
+        "language": "html"
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.keyboard-navigation"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Toetsenbordnavigatie",
+      "why": "AI-agents navigeren via toetsenbordachtige interacties in de accessibility tree. Positieve tabindex-waarden breken de focusvolgorde, en widgets zonder focus zijn onvindbaar.",
+      "fix_summary": "Verwijder positieve tabindex-waarden en maak eigen controls focusbaar.",
+      "steps": [
+        "Vervang tabindex-waarden boven 0 door 0 of verwijder ze.",
+        "Gebruik native button- en a-elementen, of voeg tabindex=\"0\" en een role toe aan eigen controls."
+      ]
+    }
+  }
+}

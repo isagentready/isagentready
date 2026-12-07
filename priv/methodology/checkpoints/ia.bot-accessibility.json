@@ -1,0 +1,83 @@
+{
+  "id": "ia.bot-accessibility",
+  "legacy_id": "1.8",
+  "ar_practice_ids": [
+    "AR-FIND-01"
+  ],
+  "ar_mapping": "full",
+  "name": "HTTP bot accessibility",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MUST",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-01",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "HTTP probes with agent user-agent strings show how the sampled page responds from the scanner. They do not establish access from provider IPs or successful retrieval of the expected answer.",
+  "references": [
+    {
+      "title": "Cloudflare Bot Management documentation",
+      "url": "https://developers.cloudflare.com/bots/",
+      "kind": "guide"
+    },
+    {
+      "title": "Google crawlers and user agents overview",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Return HTTP 200 to legitimate bots and do not block them in the WAF or CDN.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Request the home page with a bot user agent and record the HTTP status.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "When the status is 401 or 403, add a WAF or CDN rule that allows known AI user agents.",
+        "code_example": "map $http_user_agent $is_ai_bot {\n  default       0;\n  \"~*GPTBot\"    1;\n  \"~*ClaudeBot\" 1;\n}",
+        "language": "nginx"
+      },
+      {
+        "order": 3,
+        "action": "Keep rate limits, but do not answer verified AI crawlers with a challenge page.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.bot-accessibility"
+    }
+  },
+  "verify": {
+    "command": "curl -s -o /dev/null -w '%{http_code}\\n' -A 'GPTBot/1.0' https://{domain}/",
+    "expect": "200"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "HTTP-toegankelijkheid voor bots",
+      "why": "HTTP-probes met agent-user-agent-strings tonen hoe de bemonsterde pagina reageert vanaf de scanner. Ze bewijzen geen toegang vanaf provider-IP-adressen of succesvolle opvraging van het verwachte antwoord.",
+      "fix_summary": "Geef legitieme bots HTTP 200 en blokkeer ze niet in de WAF of het CDN.",
+      "steps": [
+        "Vraag de homepage op met een bot-user-agent en noteer de HTTP-status.",
+        "Voeg bij status 401 of 403 een WAF- of CDN-regel toe die bekende AI-user-agents toestaat.",
+        "Houd rate limits, maar geef geverifieerde AI-crawlers geen challengepagina."
+      ],
+      "verify_expect": "200"
+    }
+  },
+  "expected": "HTTP 2xx for the home page"
+}

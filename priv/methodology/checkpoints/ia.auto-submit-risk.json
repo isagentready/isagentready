@@ -1,0 +1,65 @@
+{
+  "id": "ia.auto-submit-risk",
+  "legacy_id": "5.11",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Auto-submit risk",
+  "category": "security",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "WebMCP W3C Proposal",
+    "url": "https://webmachinelearning.github.io/webmcp/"
+  },
+  "why": "The toolautosubmit attribute allows AI agents to submit forms without user confirmation. This is safe for search/filter forms but risky for payment, account deletion, or password forms.",
+  "references": [
+    {
+      "title": "WebMCP W3C Proposal",
+      "url": "https://webmachinelearning.github.io/webmcp/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Remove toolautosubmit from forms with sensitive data.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Find forms with toolautosubmit and a password, payment or delete action.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Remove toolautosubmit from these forms so that the user confirms each submit.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.auto-submit-risk"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Risico van automatisch verzenden",
+      "why": "Het toolautosubmit-attribuut laat AI-agents formulieren verzenden zonder bevestiging. Dat is veilig voor zoek- en filterformulieren, maar riskant voor betalingen, accountverwijdering of wachtwoorden.",
+      "fix_summary": "Verwijder toolautosubmit van formulieren met gevoelige data.",
+      "steps": [
+        "Zoek formulieren met toolautosubmit en een wachtwoord-, betaal- of verwijderactie.",
+        "Verwijder toolautosubmit van deze formulieren, zodat de gebruiker elke verzending bevestigt."
+      ]
+    }
+  }
+}

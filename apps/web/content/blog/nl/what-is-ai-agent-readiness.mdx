@@ -1,0 +1,209 @@
+---
+slug: "what-is-ai-agent-readiness"
+title: "Wat is AI agent readiness en waarom heeft je website het nodig?"
+description: "AI-agents browsen, parsen en gebruiken websites. We leggen uit wat AI agent readiness is, waarom het uitmaakt en hoe je je website voorbereidt."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-01-27"
+updatedAt: "2026-12-07"
+readingTime: 7
+order: 21
+---
+
+<ProseText><TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink>, <TextLink href="/nl/blog/how-claude-selects-sources-to-cite">Claude</TextLink>, Perplexity en Google Gemini browsen al namens miljoenen gebruikers over het web. Ze lezen pagina's en doen iets met de content. Ze komen dus ook op jouw site, en de vraag is <em>wat ze daar aantreffen</em>.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Geen idee hoe je site ervoor staat? <TextLink href="https://isagentready.com">Scan je website</TextLink> om de vier categorieën hieronder te meten onder <TextLink href="/nl/methodology">methodologie 2027-01</TextLink>. Als je site door de toegangspoort komt en het gemeten bewijs compleet is, bevat het rapport een score en een lettercijfer. Anders legt het rapport uit waarom de scan niet meetbaar of onvolledig is.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-are-ai-agents">Wat zijn AI-agents?</ProseHeading>
+
+<ProseText>Een AI-agent is software die zelfstandig over het web navigeert, content leest en taken uitvoert. Een traditionele crawler indexeert alleen pagina's, maar een AI-agent kan:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Content interpreteren</strong> in context en bepalen waar een pagina over gaat.</li>
+
+  <li><strong>Instructies opvolgen</strong> van een gebruiker, zoals "vind het beste hotel in Amsterdam onder de &euro;150".</li>
+
+  <li><strong>Acties uitvoeren</strong> zoals formulieren invullen, producten vergelijken of gegevens ophalen.</li>
+
+  <li><strong>Meerdere stappen koppelen</strong> om een samengestelde taak af te maken.</li>
+
+</ProseList>
+
+<ProseText>Stel dat iemand zijn AI-assistent vraagt: "Wat doet IsAgentReady?". De agent opent je site, leest de pagina en schrijft een antwoord. Met een goed gestructureerde site is de kans groter dat het antwoord klopt. Zonder die structuur kan de agent je verkeerd weergeven of je site overslaan.</ProseText>
+
+<ProseHeading level="h2" id="why-ai-agent-readiness-matters">Waarom AI agent readiness ertoe doet</ProseHeading>
+
+<ProseText><TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">Traditionele SEO</TextLink> richt zich op zoekcrawlers en rankings. AI agent readiness omvat meer. Je site moet <strong>machine-leesbaar en bruikbaar</strong> zijn voor autonome agents die pagina's indexeren en er ook op handelen.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-eye-bold" iconColor="teal" title="ZICHTBAARHEID" description="Maak je content beschikbaar voor citatie in AI-zoekresultaten van Perplexity, Google AI Overviews en ChatGPT." />
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="gold" title="NAUWKEURIGHEID" description="Schema.org-markup en duidelijke koppen geven agents de informatie om je bedrijf correct te beschrijven." />
+
+  <AlertCard icon="ph-rocket-bold" iconColor="coral" title="TOEKOMSTBESTENDIG" description="Sites die zich nu voorbereiden, zijn klaar als het agent-verkeer groeit." />
+
+</div>
+
+<ProseHeading level="h2" id="the-four-categories-of-ai-agent-readiness">De vier categorieën van AI agent readiness</ProseHeading>
+
+<ProseText>Onder <TextLink href="/nl/methodology">methodologie 2027-01</TextLink> begint elke scan met een toegangspoort. Geeft de startpagina ook na een herpoging een botcontrole, een 401- of 403-blokkade of een foutpagina terug, dan stopt de scan als niet meetbaar zonder score of lettercijfer. Komt een site voorbij de poort, dan beoordeel ik vier gewogen categorieën. Twee gelden altijd, en twee alleen wanneer je site dat onderdeel heeft:</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="TOEGANG & VINDBAARHEID" value="35%" animateTo={35} animateSuffix="%" variant="teal" secondaryText="Altijd gemeten" />
+
+  <StatCard label="LEESBARE INHOUD" value="35%" animateTo={35} animateSuffix="%" variant="teal" secondaryText="Altijd gemeten" />
+
+  <StatCard label="INTERACTIE" value="15%" animateTo={15} animateSuffix="%" variant="default" secondaryText="Bij interactie" />
+
+  <StatCard label="AGENT-INTERFACES" value="15%" animateTo={15} animateSuffix="%" variant="default" secondaryText="Als aangeboden" />
+
+</div>
+
+<ProseHeading level="h3" id="access-and-discovery">1. Toegang en vindbaarheid (35%)</ProseHeading>
+
+<ProseText>Kunnen AI-crawlers en ophalende agents je pagina's vinden en zien wat ze mogen ophalen? Ik controleer:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Of je <InlineCode>robots.txt</InlineCode> geldig is volgens RFC 9309 (een geldig beleid, een leeg bestand of een 4xx slaagt; een HTML- of blokkeerpagina of een 5xx zakt).</li>
+
+  <li>Of regels voor AI-crawlers in <InlineCode>robots.txt</InlineCode> je startpagina of interne links daarop blokkeren (het blokkeren van <InlineCode>/admin</InlineCode> of andere besloten paden kost geen punten, tenzij je startpagina ernaar linkt).</li>
+
+  <li>Of meta-robots-regels openbare pagina's per ongeluk blokkeren.</li>
+
+  <li>Of je een geldige, bereikbare XML-sitemap publiceert.</li>
+
+  <li>Of niet-bestaande URL's een echte HTTP 404 teruggeven in plaats van een soft-404-pagina met status 200.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="readable-content">2. Leesbare inhoud (35%)</ProseHeading>
+
+<ProseText>Kan een agent uit je HTML direct de tekst halen en zien wie de afzender van de site is? Deze categorie brengt HTML-structuur en Schema.org-signalen samen:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Server-side rendering (SSR), zodat crawlers die geen JavaScript uitvoeren je hoofdtekst kunnen lezen.</li>
+
+  <li>Basis van het document: een duidelijke <InlineCode>&lt;title&gt;</InlineCode>, een geldig <InlineCode>lang</InlineCode>-attribuut en een logische koppenstructuur (h1 &rarr; h2 &rarr; h3).</li>
+
+  <li>Semantische HTML-regio's (<InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;nav&gt;</InlineCode>, <InlineCode>&lt;article&gt;</InlineCode>) met een eigen toegankelijk label zodra een regio vaker voorkomt.</li>
+
+  <li>Beschrijvende alt-teksten bij afbeeldingen en duidelijke linkteksten in plaats van algemene teksten.</li>
+
+  <li>Site-identiteit in JSON-LD: geldige Schema.org-data met een <InlineCode>Organization</InlineCode>- of <InlineCode>WebSite</InlineCode>-knooppunt met een <InlineCode>name</InlineCode> en een <InlineCode>url</InlineCode> op je eigen host.</li>
+
+  <li>Relevante Schema.org-typen (zoals Product, FAQPage of Article), entiteitskoppelingen, schemavalidatie, auteursvermelding en vertrouwenspagina's.</li>
+
+</ProseList>
+
+<ProseText>Een minimaal JSON-LD-voorbeeld voor site-identiteit ziet er zo uit:</ProseText>
+
+<CodeBlock language="json" title="JSON-LD" code={"{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"name\": \"Your Company\",\n  \"url\": \"https://yoursite.com\",\n  \"description\": \"What your company does in one sentence.\"\n}"} />
+
+<Callout type="warning">
+
+  <ProseText>Single-page applications die volledig op client-side JavaScript draaien, kunnen onzichtbaar zijn voor crawlers die alleen ophalen en voor niet-gerenderde retrieval. Browser-agents kunnen ze wel renderen, maar een falend script of resource kan belangrijke content alsnog verbergen. Zet de kerninformatie in de initiële HTML en test interactieve routes in een browser.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="interaction">3. Interactie (15%, wanneer van toepassing)</ProseHeading>
+
+<ProseText>Browser-agents klikken op knoppen en vullen formulieren in namens bezoekers. Deze categorie geldt alleen wanneer je pagina server-gerenderde inhoud en interactieve onderdelen heeft. Anders valt het gewicht weg uit de totaalscore. Wanneer de categorie geldt, controleer ik:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Toegankelijke namen op knoppen en vaste labels bij invoervelden.</li>
+
+  <li>Standaard <InlineCode>autocomplete</InlineCode>-attributen bij passende formuliervelden.</li>
+
+  <li>Werkende toetsenbordnavigatie langs interactieve onderdelen.</li>
+
+  <li>Dynamische widgetstatus en live-regio's, plus de controle dat actieve onderdelen niet verborgen zitten achter <InlineCode>aria-hidden</InlineCode>.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="agent-interfaces">4. Agent-interfaces (15%, wanneer aangeboden)</ProseHeading>
+
+<ProseText>De meeste websites hebben geen openbare API of MCP-server nodig. Deze categorie telt alleen mee wanneer je site een REST-API aanbiedt (via een parseerbaar OpenAPI- of Swagger-document, of een API-catalogus met een <InlineCode>service-desc</InlineCode>-link) of een <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP-server</TextLink> (via een MCP-serverkaart, een vermelding in een AI-catalogus of een werkend <InlineCode>/mcp</InlineCode>-endpoint). Bied je geen van beide aan, dan valt dit gewicht weg. Wanneer je wel een interface aanbiedt, controleer ik:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Een geldige OpenAPI-specificatie met echte operaties (een leeg <InlineCode>paths</InlineCode>-object levert halve punten op) en duidelijke parameterdocumentatie.</li>
+
+  <li>Live verificatie van een veilig GET-endpoint en gestructureerde foutmeldingen van de API.</li>
+
+  <li>Live verificatie van een aangeboden MCP-endpoint.</li>
+
+  <li>Authenticatiemetadata voor agents wanneer inloggen vereist is: RFC 9728-metadata voor beveiligde bronnen en RFC 8414- of OpenID Connect-metadata voor de autorisatieserver (of halve punten voor een geldig document of OpenAPI-beveiligingsschema's).</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>Wat gebeurt er met <InlineCode>llms.txt</InlineCode>, <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink>, <TextLink href="/nl/blog/what-is-google-a2a-protocol-agent-to-agent-communication">A2A Agent Cards</TextLink> en beveiligingsheaders? Onder methodologie 2027-01 staan ze nog steeds in je rapport, maar buiten de hoofdscore: opkomende signalen (waaronder <InlineCode>llms.txt</InlineCode>, Markdown-inhoudsonderhandeling, Link-headers, A2A en API-catalogi) staan in het paneel <strong>Opkomende praktijken</strong> met een eigen adoptiepercentage; WebMCP en commerce-protocollen staan in <strong>Experimentele protocollen</strong>; HTTPS, HSTS, CSP en verwante browserheaders staan onder <strong>Webbeveiligingshygiëne</strong>; en <InlineCode>Content-Usage</InlineCode>, <InlineCode>__usage_ai-training</InlineCode>, <InlineCode>TDMRep</InlineCode> en <InlineCode>ai.txt</InlineCode> staan bij <strong>AI-gebruiksvoorkeuren</strong>.</ProseText>
+
+</Callout>
+
+<ProseText>Wanneer alle vier categorieën van toepassing zijn, dragen ze met deze gewichten bij aan je totaalscore (als Interactie of Agent-interfaces niet van toepassing is, valt dat gewicht weg):</ProseText>
+
+<div className="my-8 not-prose">
+
+  <Card size="md">
+
+    <SegmentedBar id="blog-category-weights" segments={[{"label":"Toegang & vindbaarheid","value":35,"color":"discovery"},{"label":"Leesbare inhoud","value":35,"color":"semantics"},{"label":"Interactie","value":15,"color":"search"},{"label":"Agent-interfaces","value":15,"color":"protocols"}]} showValues={true} showPercent={true} height={40} />
+
+  </Card>
+
+</div>
+
+<ProseHeading level="h2" id="how-to-improve-your-score">Hoe je je score verbetert</ProseHeading>
+
+<ProseText>Je hoeft je site niet helemaal opnieuw op te bouwen. Begin met deze vier aanpassingen:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="OPEN PUBLIEKE TOEGANG">
+
+    <ProseText>Laat openbare pagina's een gewone HTTP 200 teruggeven zonder botcontroles, en zorg dat <InlineCode>robots.txt</InlineCode> je startpagina en interne links niet blokkeert.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-block-bold" iconColor="coral" title="ZORG VOOR SSR">
+
+    <ProseText>Zet je hoofdtekst, titel, taalattribuut en koppen in de initiële HTML in plaats van die alleen via JavaScript te laden.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="VOEG SITE-IDENTITEIT TOE">
+
+    <ProseText>Publiceer geldige Schema.org <InlineCode>Organization</InlineCode>- of <InlineCode>WebSite</InlineCode>-JSON-LD met je naam en een <InlineCode>url</InlineCode> op je eigen host.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="LABEL FORMULIEREN EN KNOPPEN">
+
+    <ProseText>Geef elk invoerveld een duidelijk label, geef elke knop een toegankelijke naam en houd actieve onderdelen buiten <InlineCode>aria-hidden</InlineCode>.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<Callout type="tip">
+
+  <ProseText>Begin met gewone HTTP-toegang, server-gerenderde HTML en site-identiteit in JSON-LD. Toegang en vindbaarheid en Leesbare inhoud vormen samen 70% van de score als alle vier categorieën gelden, en nog meer op sites zonder API of MCP-server.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="whats-next">Wat nu?</ProseHeading>
+
+<ProseText>AI agent readiness is geen eenmalige checklist, want de standaarden veranderen nog. Protocollen zoals WebMCP en A2A zijn volop in ontwikkeling, en wat vandaag best practice is, kan over zes maanden verouderd zijn.</ProseText>
+
+<ProseText>Scan je website regelmatig. Op dit blog schrijf ik over nieuwe standaarden, implementatiegidsen en aanpassingen in de scoringsmethodologie.</ProseText>

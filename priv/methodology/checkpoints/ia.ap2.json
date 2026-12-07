@@ -1,0 +1,66 @@
+{
+  "id": "ia.ap2",
+  "legacy_id": "4.16",
+  "ar_practice_ids": [
+    "AR-ACT-08"
+  ],
+  "ar_mapping": "partial",
+  "name": "AP2",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-08",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Agent Payments Protocol (AP2) declares payment capability via the A2A Agent Card. The canonical encoding is an entry in the `extensions` array whose `uri` references AP2; agents inspect this array to know your service can transact.",
+  "references": [
+    {
+      "title": "Google A2A Protocol",
+      "url": "https://a2a-protocol.org/latest/specification/",
+      "kind": "spec"
+    },
+    {
+      "title": "AP2 Agent Payments Protocol",
+      "url": "https://github.com/google/A2A/blob/main/docs/payments.md",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add an AP2 entry to the extensions array of the A2A Agent Card.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add an extensions entry with a uri that points to the AP2 specification.",
+        "code_example": "\"extensions\": [{\"uri\": \"https://google.github.io/A2A/extensions/ap2\", \"required\": false}]",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.ap2"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '[.extensions[]?.uri | test(\"ap2\")] | any'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "AP2",
+      "why": "Het Agent Payments Protocol (AP2) declareert betaalmogelijkheden via de A2A Agent Card. Een entry in de extensions-array met een uri naar AP2 vertelt agents dat je service kan afrekenen.",
+      "fix_summary": "Voeg een AP2-entry toe aan de extensions-array van de A2A Agent Card.",
+      "steps": [
+        "Voeg een extensions-entry toe met een uri die naar de AP2-specificatie verwijst."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

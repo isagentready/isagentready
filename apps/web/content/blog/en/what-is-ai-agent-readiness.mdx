@@ -1,0 +1,209 @@
+---
+slug: "what-is-ai-agent-readiness"
+title: "What Is AI Agent Readiness and Why Your Website Needs It"
+description: "AI agents now browse, parse and interact with websites. We explain what AI agent readiness means, why it matters and how to prepare your site."
+tags: ["ai-agents","web-standards","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-01-27"
+updatedAt: "2026-12-07"
+readingTime: 7
+order: 21
+---
+
+<ProseText><TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink>, <TextLink href="/en/blog/how-claude-selects-sources-to-cite">Claude</TextLink>, Perplexity, and Google Gemini already browse the web on behalf of millions of users, and they read pages and act on the content. They will visit your site, so the question is <em>what they will find</em> when they do.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Not sure where your site stands? <TextLink href="https://isagentready.com">Scan your website</TextLink> to measure the four categories below under <TextLink href="/en/methodology">methodology 2027-01</TextLink>. When your site passes the access gate and the measured evidence is complete, the report includes a score and a letter grade. Otherwise it explains why the scan is not measurable or incomplete.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-are-ai-agents">What are AI agents?</ProseHeading>
+
+<ProseText>An AI agent is software that browses the web on its own, reads content, and performs tasks. A traditional crawler only indexes pages, but an AI agent can:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Interpret content</strong> in context and work out what a page is about.</li>
+
+  <li><strong>Follow instructions</strong> from a user, such as "find me the best hotel in Amsterdam under &euro;150".</li>
+
+  <li><strong>Take actions</strong> like filling out forms, comparing products, or pulling specific data.</li>
+
+  <li><strong>Chain multiple steps</strong> together to finish a multi-part task.</li>
+
+</ProseList>
+
+<ProseText>Say someone asks their AI assistant "What does IsAgentReady do?". The agent opens your site, reads the page, and writes an answer. A well-structured site makes an accurate answer more likely. Without that structure, the agent may misrepresent you or skip your site.</ProseText>
+
+<ProseHeading level="h2" id="why-ai-agent-readiness-matters">Why AI agent readiness matters</ProseHeading>
+
+<ProseText><TextLink href="/en/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">Traditional SEO</TextLink> targets search crawlers and rankings. AI agent readiness covers more. Your site should be <strong>machine-readable and actionable</strong> for autonomous agents that index pages and also act on them.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-eye-bold" iconColor="teal" title="VISIBILITY" description="Make your content available for citation in AI search results from Perplexity, Google AI Overviews, and ChatGPT." />
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="gold" title="ACCURACY" description="Schema.org markup and clean headings give agents the facts they need to describe your business accurately." />
+
+  <AlertCard icon="ph-rocket-bold" iconColor="coral" title="FUTURE-PROOF" description="Sites that prepare now are ready as agent traffic grows." />
+
+</div>
+
+<ProseHeading level="h2" id="the-four-categories-of-ai-agent-readiness">The four categories of AI agent readiness</ProseHeading>
+
+<ProseText>Under <TextLink href="/en/methodology">methodology 2027-01</TextLink>, every scan first runs an access gate. If the homepage returns a bot challenge, a 401 or 403 block, or an error page after one retry, the scan stops as not measurable with no score or grade. Once a site passes the gate, I evaluate it across four weighted categories. Two always apply, and two apply only when your site has those elements:</ProseText>
+
+<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-8 not-prose">
+
+  <StatCard label="ACCESS & DISCOVERY" value="35%" animateTo={35} animateSuffix="%" variant="teal" secondaryText="Always scored" />
+
+  <StatCard label="READABLE CONTENT" value="35%" animateTo={35} animateSuffix="%" variant="teal" secondaryText="Always scored" />
+
+  <StatCard label="INTERACTION" value="15%" animateTo={15} animateSuffix="%" variant="default" secondaryText="When interactive" />
+
+  <StatCard label="AGENT INTERFACES" value="15%" animateTo={15} animateSuffix="%" variant="default" secondaryText="When advertised" />
+
+</div>
+
+<ProseHeading level="h3" id="access-and-discovery">1. Access and discovery (35%)</ProseHeading>
+
+<ProseText>Can AI crawlers and retrieval agents find your pages and see what they are allowed to fetch? I check:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Whether <InlineCode>robots.txt</InlineCode> is valid under RFC 9309 (a valid policy, an empty file, or a 4xx passes; an HTML or challenge page or a 5xx fails).</li>
+
+  <li>Whether AI crawler directives in <InlineCode>robots.txt</InlineCode> block your homepage or same-origin links on it (blocking <InlineCode>/admin</InlineCode> or other private paths does not reduce your score unless your homepage links to them).</li>
+
+  <li>Whether meta robots directives accidentally block public pages.</li>
+
+  <li>Whether you publish a valid, reachable XML sitemap.</li>
+
+  <li>Whether missing URLs return an actual HTTP 404 instead of a soft-404 page with status 200.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="readable-content">2. Readable content (35%)</ProseHeading>
+
+<ProseText>Once an agent fetches your HTML, can it read your content and tell who publishes the site? This category combines HTML structure and Schema.org signals:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Server-side rendering (SSR) so fetch-only crawlers can read your core text without running JavaScript.</li>
+
+  <li>Document basics: a clear <InlineCode>&lt;title&gt;</InlineCode>, a valid <InlineCode>lang</InlineCode> attribute, and a logical heading hierarchy (h1 &rarr; h2 &rarr; h3).</li>
+
+  <li>Semantic HTML landmarks (<InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;nav&gt;</InlineCode>, <InlineCode>&lt;article&gt;</InlineCode>) with distinct accessible labels when a landmark repeats.</li>
+
+  <li>Descriptive image alt text and clear link text instead of generic labels.</li>
+
+  <li>Site identity JSON-LD: valid Schema.org data with an <InlineCode>Organization</InlineCode> or <InlineCode>WebSite</InlineCode> node that has a <InlineCode>name</InlineCode> and a <InlineCode>url</InlineCode> on your own host.</li>
+
+  <li>High-value Schema.org types (such as Product, FAQPage, or Article), entity linking, schema validation, author attribution, and trust pages.</li>
+
+</ProseList>
+
+<ProseText>A minimal site identity JSON-LD example looks like this:</ProseText>
+
+<CodeBlock language="json" title="JSON-LD" code={"{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Organization\",\n  \"name\": \"Your Company\",\n  \"url\": \"https://yoursite.com\",\n  \"description\": \"What your company does in one sentence.\"\n}"} />
+
+<Callout type="warning">
+
+  <ProseText>Single-page applications that rely entirely on client-side JavaScript can be invisible to fetch-only crawlers and non-rendered retrieval. Browser agents may render them, but a failed script or resource can still hide important content. Keep the core information in the initial HTML, then test interactive flows in a browser.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h3" id="interaction">3. Interaction (15%, when applicable)</ProseHeading>
+
+<ProseText>Browser agents click buttons and fill out forms on behalf of users. This category applies only when your page has server-rendered content and interactive controls. Otherwise its weight leaves the total. When it applies, I check:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Accessible names on buttons and persistent labels on form fields.</li>
+
+  <li>Standard <InlineCode>autocomplete</InlineCode> attributes on applicable form fields.</li>
+
+  <li>Working keyboard navigation across interactive controls.</li>
+
+  <li>Dynamic widget state and live regions, plus making sure active controls are not hidden with <InlineCode>aria-hidden</InlineCode>.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="agent-interfaces">4. Agent interfaces (15%, when advertised)</ProseHeading>
+
+<ProseText>Most websites do not need a public API or MCP server. This category applies only when your site advertises a REST API (through a parsed OpenAPI or Swagger document, or an API catalog with a <InlineCode>service-desc</InlineCode> link) or an <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP server</TextLink> (through an MCP server card, an AI catalog entry, or a working <InlineCode>/mcp</InlineCode> endpoint). If you advertise neither, this weight leaves the total. When you do advertise an interface, I check:</ProseText>
+
+<ProseList type="ul">
+
+  <li>A valid OpenAPI specification with real operations (an empty <InlineCode>paths</InlineCode> object earns partial credit only) and clear parameter documentation.</li>
+
+  <li>Live verification of a safe GET endpoint and structured API error responses.</li>
+
+  <li>Live verification of an advertised MCP endpoint.</li>
+
+  <li>Agent authentication metadata when the interface requires auth: RFC 9728 protected resource metadata and RFC 8414 or OpenID Connect authorization server metadata (or partial credit for one valid document or OpenAPI security schemes).</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>What about <InlineCode>llms.txt</InlineCode>, <TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink>, <TextLink href="/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication">A2A Agent Cards</TextLink>, and security headers? Under methodology 2027-01 they still appear in your report, outside the headline score: emerging signals (including <InlineCode>llms.txt</InlineCode>, Markdown content negotiation, Link headers, A2A, and API catalogs) live in an <strong>Emerging practices</strong> panel with its own adoption percentage; WebMCP and commerce protocols appear in <strong>Experimental protocols</strong>; HTTPS, HSTS, CSP, and related browser headers sit in <strong>Web security hygiene</strong>; and <InlineCode>Content-Usage</InlineCode>, <InlineCode>__usage_ai-training</InlineCode>, <InlineCode>TDMRep</InlineCode>, and <InlineCode>ai.txt</InlineCode> appear under <strong>AI usage preferences</strong>.</ProseText>
+
+</Callout>
+
+<ProseText>When all four categories apply, they contribute to your overall score with these weights (if Interaction or Agent interfaces does not apply, its weight leaves the total):</ProseText>
+
+<div className="my-8 not-prose">
+
+  <Card size="md">
+
+    <SegmentedBar id="blog-category-weights" segments={[{"label":"Access & discovery","value":35,"color":"discovery"},{"label":"Readable content","value":35,"color":"semantics"},{"label":"Interaction","value":15,"color":"search"},{"label":"Agent interfaces","value":15,"color":"protocols"}]} showValues={true} showPercent={true} height={40} />
+
+  </Card>
+
+</div>
+
+<ProseHeading level="h2" id="how-to-improve-your-score">How to improve your score</ProseHeading>
+
+<ProseText>You do not need to rebuild your site from scratch. Start with these four changes:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="OPEN PUBLIC ACCESS">
+
+    <ProseText>Let public pages return HTTP 200 without bot challenges, and make sure <InlineCode>robots.txt</InlineCode> does not block your homepage or its links.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-block-bold" iconColor="coral" title="ENSURE SSR">
+
+    <ProseText>Put your main content, title, language attribute, and headings in the initial HTML instead of loading them only through JavaScript.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="ADD SITE IDENTITY JSON-LD">
+
+    <ProseText>Publish valid Schema.org <InlineCode>Organization</InlineCode> or <InlineCode>WebSite</InlineCode> JSON-LD with your name and a <InlineCode>url</InlineCode> on your own host.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-check-circle-bold" iconColor="teal" title="LABEL FORMS AND BUTTONS">
+
+    <ProseText>Give every form field a clear label, give every button an accessible name, and keep active controls out of <InlineCode>aria-hidden</InlineCode>.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<Callout type="tip">
+
+  <ProseText>Start with plain HTTP access, server-rendered HTML, and site identity JSON-LD. Access and discovery and Readable content together carry 70% of the score when all four categories apply, and more on sites without an API or MCP server.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="whats-next">What's next?</ProseHeading>
+
+<ProseText>AI agent readiness is not a one-time checklist, because the standards are still changing. Protocols like WebMCP and A2A are in active development, and today's best practice may be outdated in six months.</ProseText>
+
+<ProseText>Scan your website regularly. On this blog I write about new standards, implementation guides, and changes to the scoring methodology.</ProseText>

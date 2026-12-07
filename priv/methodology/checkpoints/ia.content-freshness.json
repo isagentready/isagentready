@@ -1,0 +1,79 @@
+{
+  "id": "ia.content-freshness",
+  "legacy_id": "1.6",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Content freshness signals",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "Schema.org dateModified property",
+    "url": "https://schema.org/dateModified"
+  },
+  "why": "Editorial pages can publish machine-readable modification and publication dates. This checkpoint validates those values only after the page is identified as editorial content.",
+  "references": [
+    {
+      "title": "Schema.org dateModified property",
+      "url": "https://schema.org/dateModified",
+      "kind": "spec"
+    },
+    {
+      "title": "Open Graph article:modified_time",
+      "url": "https://ogp.me/#type_article",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish machine-readable publication and modification dates on editorial pages.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add datePublished and dateModified to the Article JSON-LD of each editorial page.",
+        "code_example": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Article\",\n  \"datePublished\": \"2026-09-01\",\n  \"dateModified\": \"2026-10-01\"\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Add the Open Graph tag article:modified_time with the same date.",
+        "code_example": "<meta property=\"article:modified_time\" content=\"2026-10-01T09:00:00Z\">",
+        "language": "html"
+      },
+      {
+        "order": 3,
+        "action": "Update dateModified only when the content changes.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.content-freshness"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Signalen voor actualiteit",
+      "why": "Redactionele pagina's kunnen machineleesbare publicatie- en wijzigingsdatums publiceren. Dit checkpoint controleert die waarden alleen op redactionele content.",
+      "fix_summary": "Publiceer machineleesbare publicatie- en wijzigingsdatums op redactionele pagina's.",
+      "steps": [
+        "Voeg datePublished en dateModified toe aan de Article-JSON-LD van elke redactionele pagina.",
+        "Voeg de Open Graph-tag article:modified_time met dezelfde datum toe.",
+        "Wijzig dateModified alleen als de content verandert."
+      ]
+    }
+  }
+}

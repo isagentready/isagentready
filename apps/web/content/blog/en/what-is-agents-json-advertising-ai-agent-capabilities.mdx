@@ -1,0 +1,546 @@
+---
+slug: "what-is-agents-json-advertising-ai-agent-capabilities"
+title: "What Is agents.json? Advertising AI Agent Capabilities on Your Website"
+description: "agents.json is a machine-readable file that tells AI agents what your website can do, like robots.txt for actions. We cover the Wildcard spec and setup."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-27"
+readingTime: 10
+order: 13
+---
+
+<ProseText><InlineCode>robots.txt</InlineCode> has told crawlers for thirty years where they <em>cannot</em> go. AI agents browse, reason, and take action on their own. They need a file that says what they <em>can</em> do, and <InlineCode>agents.json</InlineCode> is one attempt to fill that gap.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To see how your site scores on agent discovery, including <InlineCode>agents.json</InlineCode>, <TextLink href="https://isagentready.com">run a free scan</TextLink> on IsAgentReady for recommendations across <CheckpointCount /> checkpoints.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-agents-json">What is agents.json?</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is a machine-readable JSON file that describes what AI agents can do on or with your website. Instead of listing restrictions like <InlineCode>robots.txt</InlineCode>, <InlineCode>agents.json</InlineCode> lists <strong>capabilities</strong>: the endpoints your site provides, the workflows an agent can run, how it authenticates, and which tools are available.</ProseText>
+
+<ProseText>No single standards body controls the concept. Several independent projects arrived at the same idea, placing a discoverable JSON file at <InlineCode>/.well-known/agents.json</InlineCode> so visiting agents can read what a domain supports. The best-known version is the <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">agents.json spec by Wildcard AI</TextLink>, an open-source project (v0.1.0) that extends OpenAPI with metadata for agents.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-megaphone-bold" iconColor="teal" title="ADVERTISE">
+
+    <ProseText>Tell agents which services, endpoints, and workflows your site provides.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="gold" title="DISCOVER">
+
+    <ProseText>One file at a well-known path lets an agent find your capabilities.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-plugs-connected-bold" iconColor="coral" title="CONNECT">
+
+    <ProseText>Document authentication methods and flows so agents know how to act.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="why-agents-json-matters">Why agents.json matters</ProseHeading>
+
+<ProseText>The web was built for humans who click links, and APIs for developers who write code. An AI agent is autonomous software that has to <strong>discover</strong> what a website can do, <strong>understand</strong> how to interact with it, and <strong>execute</strong> multi-step workflows without a human in the loop.</ProseText>
+
+<ProseText>Right now, an agent visiting your site has to read the HTML and guess at your endpoints, which breaks easily. An <InlineCode>agents.json</InlineCode> file removes that guesswork because <strong>you declare what agents can do</strong> up front.</ProseText>
+
+<ProseText>Handing an agent <InlineCode>agents.json</InlineCode> is like handing a diner a menu instead of sending them into the kitchen.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">Without agents.json</Eyebrow>
+
+        <Eyebrow as="th">With agents.json</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Discovery</td>
+
+        <td>Agent scrapes HTML and guesses endpoints</td>
+
+        <td>Structured list of all available capabilities</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Authentication</td>
+
+        <td>Agent tries common auth patterns</td>
+
+        <td>Explicit auth methods with scheme details</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Workflows</td>
+
+        <td>Agent must infer multi-step processes</td>
+
+        <td>Pre-defined flows with linked actions</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Error handling</td>
+
+        <td>Trial and error</td>
+
+        <td>Documented responses and constraints</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Reliability</td>
+
+        <td>Breaks when UI changes</td>
+
+        <td>Stable contract independent of UI</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="the-wildcard-specification">The Wildcard agents.json specification</ProseHeading>
+
+<ProseText>The most developed <InlineCode>agents.json</InlineCode> spec comes from <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard AI</TextLink>, a Y Combinator-backed startup focused on making APIs work for AI agents. Their spec (v0.1.0, Apache 2.0) builds on OpenAPI with three additions, described below.</ProseText>
+
+<ProseHeading level="h3" id="flows-and-links">Flows and links</ProseHeading>
+
+<ProseText>The Wildcard spec centers on <strong>flows</strong> (also called "chains") and <strong>links</strong>. A flow is a sequence of API calls that completes one task, and links pass the output from step 1 into the input of step 2.</ProseText>
+
+<CodeBlock language="json" title="agents.json: basic structure" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.example.com\",\n  \"info\": {\n    \"title\": \"Example API for Agents\",\n    \"description\": \"Manage orders and customers\"\n  },\n  \"chains\": {\n    \"create_order\": {\n      \"description\": \"Create a new order for an existing customer\",\n      \"agent_instructions\": \"Look up the customer first, then create the order\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/customers/search\",\n          \"method\": \"GET\",\n          \"parameters\": {\n            \"query\": \"$user_input.customer_name\"\n          }\n        },\n        {\n          \"endpoint\": \"/orders\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"customer_id\": \"$prev.results[0].id\",\n            \"items\": \"$user_input.items\"\n          }\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseText>The <InlineCode>create\_order</InlineCode> chain above defines a two-step workflow that searches for a customer and creates an order with that customer's ID. While <InlineCode>agent\_instructions</InlineCode> gives the LLM plain-language intent, the steps specify the exact API calls.</ProseText>
+
+<ProseHeading level="h3" id="authentication">Authentication</ProseHeading>
+
+<ProseText>The spec supports three auth schemes, with a fourth planned:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API key.</strong> Passed in a header, query parameter, or cookie.</li>
+
+  <li><strong>Bearer token.</strong> Standard OAuth 2.0 bearer tokens.</li>
+
+  <li><strong>Basic auth.</strong> A username and password pair.</li>
+
+  <li><strong>OAuth.</strong> Full OAuth flows (planned for v0.2).</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="design-principles">Design principles</ProseHeading>
+
+<ProseText>The Wildcard spec follows four principles:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Build on OpenAPI.</strong> Extend existing API documentation instead of replacing it.</li>
+
+  <li><strong>Optimize for LLMs.</strong> Structure the schema for machine parsing over human readability.</li>
+
+  <li><strong>Stay stateless.</strong> Agents manage their own orchestration. The spec defines <em>what</em> to do and leaves <em>how</em> to manage sessions to the agent.</li>
+
+  <li><strong>Leave existing APIs alone.</strong> Adding <InlineCode>agents.json</InlineCode> should work without changing your API endpoints.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>That stateless model contrasts with <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP (Model Context Protocol)</TextLink>, which runs on persistent connections between clients and servers. With <InlineCode>agents.json</InlineCode>, the agent handles context through its own architecture and RAG setup.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="agents-json-vs-other-formats">How agents.json compares to other discovery formats</ProseHeading>
+
+<ProseText>Several agent discovery files now exist on the web, and although they look similar at first glance, each one solves a different problem:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">File</Eyebrow>
+
+        <Eyebrow as="th">Backed by</Eyebrow>
+
+        <Eyebrow as="th">Purpose</Eyebrow>
+
+        <Eyebrow as="th">Discovery path</Eyebrow>
+
+        <Eyebrow as="th">Maturity</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">agents.json</td>
+
+        <td>Wildcard AI (YC)</td>
+
+        <td>Agent-to-API interaction contracts</td>
+
+        <td><InlineCode>/.well-known/agents.json</InlineCode></td>
+
+        <td>Early (v0.1.0)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">agent.json</td>
+
+        <td>Google (A2A)</td>
+
+        <td>Agent-to-agent communication</td>
+
+        <td><InlineCode>/.well-known/agent.json</InlineCode></td>
+
+        <td>Active (v0.2.5)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">mcp.json</td>
+
+        <td>Anthropic (MCP)</td>
+
+        <td>Tool and context server discovery</td>
+
+        <td>GitHub registry or local config</td>
+
+        <td>Growing ecosystem</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">ai-card.json</td>
+
+        <td>AI Card initiative</td>
+
+        <td>Unified AI service metadata</td>
+
+        <td><InlineCode>/.well-known/ai-card.json</InlineCode></td>
+
+        <td>Proposal stage</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h3" id="vs-a2a-agent-json">agents.json vs A2A's agent.json</ProseHeading>
+
+<ProseText>Google's <TextLink href="/en/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Agent-to-Agent (A2A) protocol</TextLink> puts an "Agent Card" at <InlineCode>/.well-known/agent.json</InlineCode> so agents can talk to other agents. That file describes <strong>what an agent is</strong> (its identity, skills, and supported modes), whereas agents.json describes <strong>what your API can do for an agent</strong> (its endpoints, workflows, and auth).</ProseText>
+
+<ProseHeading level="h3" id="vs-mcp">agents.json vs MCP</ProseHeading>
+
+<ProseText>Anthropic's <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">Model Context Protocol (MCP)</TextLink> opens a stateful connection between an AI model and external tools, which requires a running MCP server. Because agents.json is a static file, you can host it with no server at all. As <TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs notes</TextLink>, MCP "lacks a discoverability layer" and probably works best alongside a discovery file like agents.json.</ProseText>
+
+<ProseHeading level="h3" id="vs-openapi">agents.json vs OpenAPI</ProseHeading>
+
+<ProseText>OpenAPI documents APIs for human developers, and agents.json builds on top of it by adding <strong>flows</strong> for multi-step workflows, <strong>agent instructions</strong> in plain language for LLMs, and <strong>optimized schemas</strong> formatted for machine parsing. You keep your existing OpenAPI spec and layer <InlineCode>agents.json</InlineCode> over it.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="FOR AI AGENTS">
+
+    <ProseText><strong>agents.json</strong> describes what your API can do, with multi-step flows and plain-language instructions for LLMs.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="FOR DEVELOPERS">
+
+    <ProseText><strong>OpenAPI</strong> documents how your API works for developers, with type definitions, examples, and reference docs.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="related-initiatives">Related initiatives worth watching</ProseHeading>
+
+<ProseText>Wildcard is not the only group working on machine-readable agent files. Other proposals address adjacent parts of the problem:</ProseText>
+
+<ProseHeading level="h3" id="agent-permissions-json">agent-permissions.json</ProseHeading>
+
+<ProseText>The <TextLink href="https://github.com/las-wg/agent-permissions.json" target="_blank">Lightweight Agent Standards Working Group (LAS-WG)</TextLink> is building <InlineCode>agent-permissions.json</InlineCode>, a <TextLink href="https://arxiv.org/html/2601.02371" target="_blank">proposal published on arXiv</TextLink> for a "robots.txt-style permission manifest for web agents." While agents.json lists capabilities, this manifest sets <strong>permissions</strong> that specify what an agent is allowed to do on a page, down to individual HTML elements.</ProseText>
+
+<ProseText>The proposal separates resource-level rules, which machines can enforce (like "don't click this button"), from action-level guidelines, which are behavioral directives (like "use <em>\_bot</em> at the end of usernames when registering"). Agents can discover it through a <InlineCode>&lt;link rel="agent-permissions"&gt;</InlineCode> tag or at <InlineCode>/.well-known/agent-permissions.json</InlineCode>.</ProseText>
+
+<ProseHeading level="h3" id="json-agents-pam">JSON Agents (Portable Agent Manifest)</ProseHeading>
+
+<ProseText>The <TextLink href="https://jsonagents.org/" target="_blank">JSON Agents project</TextLink> defines a Portable Agent Manifest (PAM), a framework-agnostic format for describing AI agents themselves, including their capabilities, tools, runtimes, and governance policies. Where agents.json describes what your API provides to agents, PAM makes agent <em>definitions</em> portable across frameworks like LangChain, AutoGen, and MCP.</ProseText>
+
+<ProseHeading level="h3" id="ai-card">AI Card (unified AI service metadata)</ProseHeading>
+
+<ProseText>The <TextLink href="https://github.com/Agent-Card/ai-card" target="_blank">AI Card initiative</TextLink> aims to combine the growing set of discovery files into one standard at <InlineCode>/.well-known/ai-card.json</InlineCode>, listing metadata for every protocol a server supports (MCP, A2A, and custom APIs) in one place. It is still at proposal stage. If adopted, one entry point would replace several separate files.</ProseText>
+
+<ProseHeading level="h2" id="how-to-implement">How to implement agents.json</ProseHeading>
+
+<ProseText>Setting up agents.json with the Wildcard spec takes five steps:</ProseText>
+
+<ProseHeading level="h3" id="step-1-inventory">Step 1: Inventory your API capabilities</ProseHeading>
+
+<ProseText>List the endpoints you want AI agents to call, such as product search, order placement, account status checks, and appointment booking, focusing on tasks an agent would run for a user.</ProseText>
+
+<ProseHeading level="h3" id="step-2-define-flows">Step 2: Define agent flows</ProseHeading>
+
+<ProseText>For each user task, define the sequence of API calls and group related endpoints into named chains with clear descriptions and instructions an LLM can follow:</ProseText>
+
+<CodeBlock language="json" title="agents.json: e-commerce example" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.mystore.com/v1\",\n  \"info\": {\n    \"title\": \"MyStore API\",\n    \"description\": \"E-commerce API for product search, cart management, and checkout\"\n  },\n  \"auth\": {\n    \"type\": \"bearer\",\n    \"description\": \"OAuth 2.0 access token required for cart and checkout operations\"\n  },\n  \"chains\": {\n    \"search_products\": {\n      \"description\": \"Search the product catalog by keyword, category, or price range\",\n      \"agent_instructions\": \"Use this to help users find products. Supports filtering by category and price.\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/products/search\",\n          \"method\": \"GET\",\n          \"parameters\": {\n            \"q\": \"$user_input.query\",\n            \"category\": \"$user_input.category\",\n            \"min_price\": \"$user_input.min_price\",\n            \"max_price\": \"$user_input.max_price\"\n          }\n        }\n      ]\n    },\n    \"add_to_cart_and_checkout\": {\n      \"description\": \"Add a product to the cart and proceed to checkout\",\n      \"agent_instructions\": \"First add the item to the cart, then initiate checkout. Requires auth.\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/cart/items\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"product_id\": \"$user_input.product_id\",\n            \"quantity\": \"$user_input.quantity\"\n          }\n        },\n        {\n          \"endpoint\": \"/checkout\",\n          \"method\": \"POST\",\n          \"parameters\": {\n            \"cart_id\": \"$prev.cart_id\"\n          }\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseHeading level="h3" id="step-3-host-the-file">Step 3: Host the file</ProseHeading>
+
+<ProseText>Host your <InlineCode>agents.json</InlineCode> file at the well-known path on your domain:</ProseText>
+
+<CodeBlock language="plain" title="Discovery URL" code={"https://yourdomain.com/.well-known/agents.json"} />
+
+<ProseText>Serve it with <InlineCode>Content-Type: application/json</InlineCode>, and add CORS headers if agents will fetch it from other origins.</ProseText>
+
+<ProseHeading level="h3" id="step-4-reference-openapi">Step 4: Reference your OpenAPI spec</ProseHeading>
+
+<ProseText>If you already maintain an OpenAPI spec, link to it from <InlineCode>agents.json</InlineCode> so agents can read the full type definitions. Your flows define what to do, and OpenAPI describes how the API works:</ProseText>
+
+<CodeBlock language="json" title="agents.json: with OpenAPI reference" code={"{\n  \"apiVersion\": \"0.1.0\",\n  \"baseUrl\": \"https://api.example.com\",\n  \"info\": {\n    \"title\": \"Example API\",\n    \"openapi_spec\": \"https://api.example.com/openapi.json\"\n  },\n  \"chains\": {\n    \"get_user_profile\": {\n      \"description\": \"Retrieve a user profile by ID\",\n      \"agent_instructions\": \"Use this when the user wants to view profile information\",\n      \"steps\": [\n        {\n          \"endpoint\": \"/users/{user_id}\",\n          \"method\": \"GET\"\n        }\n      ]\n    }\n  }\n}"} />
+
+<ProseHeading level="h3" id="step-5-test-and-iterate">Step 5: Test and iterate</ProseHeading>
+
+<ProseText>Use the <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard Bridge SDK</TextLink> (Python 3.10+) to validate <InlineCode>agents.json</InlineCode> and test agent interactions:</ProseText>
+
+<CodeBlock language="python" title="Testing with Wildcard Bridge" code={"pip install wildcard-bridge\n\nfrom wildcard_bridge import AgentsJSON\n\n# Load and validate your spec\nspec = AgentsJSON.from_url(\"https://yourdomain.com/.well-known/agents.json\")\n\n# List available chains\nfor chain_name, chain in spec.chains.items():\n    print(f\"{chain_name}: {chain.description}\")"} />
+
+<ProseHeading level="h2" id="who-is-using-it">Who is using agents.json?</ProseHeading>
+
+<ProseText>According to the <TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs comparison</TextLink>, Wildcard has published agents.json files for major API providers including <strong>Resend</strong>, <strong>Alpaca</strong>, <strong>Slack</strong>, <strong>HubSpot</strong>, and <strong>Stripe</strong>. Wildcard created those files to demonstrate the format; the providers themselves do not maintain them.</ProseText>
+
+<ProseText>The financial data platform OpenBB has also adopted the format, publishing its own <TextLink href="https://docs.openbb.co/workspace/developers/json-specs/agents-json-reference" target="_blank">agents.json reference</TextLink> for AI agents that connect to its workspace.</ProseText>
+
+<Callout type="warning">
+
+  <ProseText><strong>Adoption is still early.</strong> Wildcard built the example files above as demos, and the API providers themselves do not maintain them. The format is still at v0.1.0, with a small community, so treat agents.json as an early convention.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="current-status-and-maturity">Current status and maturity</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is the <strong>least standardized</strong> of the agent discovery formats. Google backs A2A with a formal protocol spec and Anthropic backs MCP with a growing ecosystem, while agents.json is a community proposal driven by one startup.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SPEC VERSION" value="0.1.0" variant="default" />
+
+  <StatCard label="LICENSE" value="Apache 2.0" variant="default" />
+
+  <StatCard label="STATUS" value="Early" variant="default" />
+
+</div>
+
+<ProseText>These points show the current maturity of the format:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>No formal RFC.</strong> No IETF draft or W3C proposal exists for agents.json; it lives as an open-source project on GitHub.</li>
+
+  <li><strong>One main author.</strong> Wildcard AI maintains the specification, with limited outside contributions so far.</li>
+
+  <li><strong>No browser or platform support.</strong> No major AI platform (OpenAI, Google, Anthropic) officially reads agents.json files.</li>
+
+  <li><strong>Thin tooling.</strong> The Wildcard Bridge SDK is the primary tool, and few alternatives exist.</li>
+
+  <li><strong>Active development.</strong> The <TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">roadmap</TextLink> still lists memory management, field transformations, rate limiting, and conditional logic as future work.</li>
+
+</ProseList>
+
+<ProseText>Other groups (agent-permissions.json, JSON Agents, and AI Card) are working on related ideas. Whatever name the eventual standard takes, Wildcard's spec is the most concrete attempt so far at a "robots.txt for capabilities."</ProseText>
+
+<ProseHeading level="h2" id="the-new-complement-to-robots-txt">The new complement to robots.txt</ProseHeading>
+
+<ProseText>For thirty years, the contract between websites and bots ran one way: <strong>"Here's what you can't do."</strong> Site owners used <InlineCode>robots.txt</InlineCode> to block paths, throttle crawl rates, and keep bots off specific pages.</ProseText>
+
+<ProseText>AI agents need a second half to that contract. Alongside setting boundaries with robots.txt or agent-permissions.json, sites need a way to <strong>advertise capabilities</strong> so an agent booking a flight, comparing insurance quotes, or managing a subscription knows what actions are possible.</ProseText>
+
+<ProseText>One possible model splits discovery across four files:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong><InlineCode>robots.txt</InlineCode></strong> sets what crawlers <em>cannot</em> access (restrictions).</li>
+
+  <li><strong><InlineCode>llms.txt</InlineCode></strong> summarizes what your site <em>is about</em> for LLMs.</li>
+
+  <li><strong><InlineCode>agents.json</InlineCode></strong> lists what agents <em>can do</em> (capabilities and workflows).</li>
+
+  <li><strong><InlineCode>agent.json</InlineCode></strong> describes what your agent <em>is</em> for agent-to-agent communication.</li>
+
+</ProseList>
+
+<ProseText>Together, these files form a layered discovery system: access control, a content summary, structured interaction, and agent-to-agent communication.</ProseText>
+
+<ProseHeading level="h2" id="expected-evolution">Expected evolution</ProseHeading>
+
+<ProseText>From where these specs stand today, I expect them to develop along these lines:</ProseText>
+
+<ProseHeading level="h3" id="near-term">Near-term (2026)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Wildcard agents.json reaches v0.2 with OAuth support and conditional logic.</li>
+
+  <li>More API providers publish their own agents.json files, so Wildcard no longer has to do it for them.</li>
+
+  <li>LAS-WG's agent-permissions.json gains adoption alongside capability files.</li>
+
+  <li>AI platforms begin testing capability files during web browsing.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="medium-term">Medium-term (2026-2027)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>Competing formats begin to converge, possibly through AI Card or a similar effort.</li>
+
+  <li>Major AI platforms (OpenAI, Google, Anthropic) add official support for a capability discovery standard.</li>
+
+  <li>An IETF or W3C working group forms around agent-web interaction standards.</li>
+
+</ProseList>
+
+<ProseHeading level="h3" id="long-term">Long-term (2027+)</ProseHeading>
+
+<ProseList type="ul">
+
+  <li>A unified discovery standard takes shape, combining ideas from agents.json, A2A, and MCP.</li>
+
+  <li>Browsers add native handling for agent capability files, much like they handle <InlineCode>robots.txt</InlineCode>.</li>
+
+  <li>Agent-aware web frameworks generate capability files automatically from API definitions.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="who-should-implement">Who should implement agents.json?</ProseHeading>
+
+<ProseText>Because the spec is still early, <InlineCode>agents.json</InlineCode> pays off most for these teams:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API-first companies</strong> that want AI agents calling their endpoints reliably.</li>
+
+  <li><strong>SaaS platforms</strong> building agent integrations alongside MCP or A2A.</li>
+
+  <li><strong>E-commerce sites</strong> that want agents to search, compare, and transact on behalf of users.</li>
+
+  <li><strong>Developer tool providers</strong> whose APIs coding agents and AI assistants use frequently.</li>
+
+  <li><strong>Early adopters</strong> who want to be ready when AI platforms start to read capability files.</li>
+
+</ProseList>
+
+<ProseText>If you run a content site without APIs (a blog, portfolio, or informational site), <InlineCode>agents.json</InlineCode> is less relevant for you. Focus first on structured data, <InlineCode>llms.txt</InlineCode>, and <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">semantic HTML</TextLink>, which have broader support.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To see which discovery files fit your site, <TextLink href="https://isagentready.com">scan your website on IsAgentReady</TextLink> for a breakdown across AI Content Discovery, Agent Protocols, and the other categories.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="practical-checklist">Practical implementation checklist</ProseHeading>
+
+<ProseText>If you decide to try it, work through these steps:</ProseText>
+
+<ProseList type="ol">
+
+  <li>Start from your existing OpenAPI spec, or write one first.</li>
+
+  <li>Pick the 5-10 workflows agents are most likely to run.</li>
+
+  <li>Write chains with clear <InlineCode>agent\_instructions</InlineCode> for each workflow.</li>
+
+  <li>Declare your authentication scheme.</li>
+
+  <li>Host the file at <InlineCode>/.well-known/agents.json</InlineCode>.</li>
+
+  <li>Add CORS headers for cross-origin requests.</li>
+
+  <li>Validate the file with the Wildcard Bridge SDK.</li>
+
+  <li>Review and update it as the spec changes.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="the-bottom-line">The bottom line</ProseHeading>
+
+<ProseText><InlineCode>agents.json</InlineCode> is a proposal for a web where sites tell AI agents what they can do, so the agents do not have to guess. Right now, the spec is young, the community is small, and no major AI platform reads it officially.</ProseText>
+
+<ProseText>Whether it is worth your time depends on what you run. If you maintain an API that agents should call, experiment with it now. If you run a content site, start with structured data, semantic HTML, and <InlineCode>llms.txt</InlineCode>. In both cases, it helps to understand <TextLink href="/en/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink> and the idea of declaring capabilities as well as restrictions.</ProseText>
+
+<ProseText><InlineCode>robots.txt</InlineCode> told bots what they cannot do, and <InlineCode>agents.json</InlineCode> is an attempt to tell agents what they can.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://github.com/wild-card-ai/agents-json" target="_blank">Wildcard AI: agents.json GitHub Repository</TextLink>: Open-source specification (v0.1.0) for agent-API interaction contracts.</li>
+
+  <li><TextLink href="https://nordicapis.com/comparing-7-ai-agent-to-api-standards/" target="_blank">Nordic APIs: Comparing 7 AI Agent-to-API Standards</TextLink>: Comparison including agents.json, MCP, and A2A.</li>
+
+  <li><TextLink href="https://news.ycombinator.com/item?id=43243893" target="_blank">Hacker News: Show HN: Agents.json: OpenAPI Specification for LLMs</TextLink>: Community discussion on the agents.json specification.</li>
+
+  <li><TextLink href="https://www.kdjingpai.com/en/agentsjson/" target="_blank">agents.json: an open source specification for AI-API interaction</TextLink>: Overview of agents.json design and implementation.</li>
+
+  <li><TextLink href="https://github.com/las-wg/agent-permissions.json" target="_blank">LAS-WG: agent-permissions.json</TextLink>: Robots.txt-style permission manifest for web agents.</li>
+
+  <li><TextLink href="https://arxiv.org/html/2601.02371" target="_blank">Permission Manifests for Web Agents (arXiv)</TextLink>: Academic paper by the Lightweight Agent Standards Working Group.</li>
+
+  <li><TextLink href="https://jsonagents.org/" target="_blank">JSON Agents: Portable Agent Manifest Specification</TextLink>: Framework-agnostic agent description format.</li>
+
+  <li><TextLink href="https://github.com/Agent-Card/ai-card" target="_blank">AI Card: Unified AI Service Metadata Standard</TextLink>: Proposal for a unified agent discovery format.</li>
+
+  <li><TextLink href="https://docs.openbb.co/workspace/developers/json-specs/agents-json-reference" target="_blank">OpenBB: agents.json Reference</TextLink>: Real-world agents.json implementation for financial data.</li>
+
+  <li><TextLink href="https://a2a-protocol.org/latest/topics/agent-discovery/" target="_blank">A2A Protocol: Agent Discovery</TextLink>: Google's approach to agent discovery via Agent Cards.</li>
+
+  <li><TextLink href="https://medium.com/google-cloud/what-are-the-trends-in-agent-discoverability-and-interoperability-91865e098365" target="_blank">Google Cloud: Trends in Agent Discoverability and Interoperability</TextLink>: Overview of agent discovery formats.</li>
+
+  <li><TextLink href="https://noailabs.medium.com/from-robots-txt-to-agents-json-web-for-ai-agents-ff3d99faec6a" target="_blank">From robots.txt to agents.json: Web for AI-Agents</TextLink>: Vision for agents.json as the next step in web-bot contracts.</li>
+
+</ProseList>

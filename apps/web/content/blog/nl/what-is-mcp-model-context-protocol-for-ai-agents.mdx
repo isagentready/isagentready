@@ -1,0 +1,621 @@
+---
+slug: "what-is-mcp-model-context-protocol-for-ai-agents"
+title: "Wat is MCP? Hoe AI-assistenten tools en data gebruiken"
+description: "Model Context Protocol (MCP) verbindt AI-applicaties met tools en data via compatibele servers. Lees hoe clients, serverdiscovery en website-integratie werken."
+tags: ["ai-agents","web-standards","agent-protocols"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-24"
+updatedAt: "2026-10-06"
+readingTime: 10
+order: 14
+---
+
+<ProseText>Model Context Protocol (MCP) is een open protocol dat AI-applicaties via compatibele servers verbindt met externe tools en data. De MCP-client in een applicatie ontdekt wat een server aanbiedt en kan die tools aanroepen, binnen de toegangsregels van de server en de rechten van de applicatie.</ProseText>
+
+<ProseText>Met een MCP-server kun je als website-eigenaar acties via een API bereikbaar maken, ook wanneer er geen browsertab openstaat, terwijl <TextLink href="/nl/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> tools binnen een geopende pagina aanbiedt. In beide gevallen heb je een implementatie nodig die de client van de agent kan aanroepen.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten of jouw website MCP-discovery ondersteunt? <TextLink href="https://isagentready.com">Scan je site gratis</TextLink> om je MCP-endpoint, je andere agentprotocollen en je AI-agentgereedheid te controleren.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="what-is-mcp">Wat is MCP?</ProseHeading>
+
+<ProseText>Het <strong>Model Context Protocol</strong> geeft AI-applicaties één gedeelde interface voor externe databronnen en tools. Elke MCP-client kan via dat protocol praten met elke compatibele server, zodat bouwers geen aparte integratie meer hoeven te schrijven voor elke dienst.</ProseText>
+
+<ProseText>Anthropic bracht MCP uit in <strong>november 2024</strong>. Anthropic bouwde het omdat de eigen engineers steeds dezelfde integratiecode schreven voor Claude Desktop en diverse IDE's. Binnen een jaar haalden de SDK's 97 miljoen maandelijkse downloads, en MCP kreeg steun van de grote AI-platforms, waaronder OpenAI, Google DeepMind en Microsoft.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="SDK DOWNLOADS" value="97M+/mo" variant="default" />
+
+  <StatCard label="MCP SERVERS" value="10,000+" variant="default" />
+
+  <StatCard label="SPEC VERSION" value="2025-11-25" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="why-mcp-matters">Waarom MCP ertoe doet</ProseHeading>
+
+<ProseText>Vóór MCP had elke AI-applicatie maatwerkcode nodig voor elke externe dienst. Claude koppelen aan je GitHub-repositories, Slack-kanalen en Postgres-database betekende drie losse integraties, en ChatGPT dezelfde toegang geven betekende nog eens drie. Zo ontstond een <strong>M&times;N-probleem</strong>: M applicaties keer N tools, elk met eigen koppelingscode.</ProseText>
+
+<ProseText>MCP brengt dat terug tot een <strong>M+N-oplossing</strong>. Je bouwt één MCP-server voor je tool en elke compatibele client kan ermee overweg, terwijl elke client het protocol één keer implementeert om met elke server te praten. USB werkt net zo, want elke kant implementeert één standaardinterface één keer.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-plugs-connected-bold" iconColor="teal" title="Universeel" description="Schrijf één MCP-server voor je tool en elke compatibele client kan verbinden, zonder aparte integratie per app." />
+
+  <AlertCard icon="ph-lock-open-bold" iconColor="gold" title="Open standaard" description="Beheerd door de Agentic AI Foundation, een gericht fonds onder de Linux Foundation. Geen enkel bedrijf controleert het protocol." />
+
+  <AlertCard icon="ph-rocket-launch-bold" iconColor="coral" title="Ecosysteem" description="Meer dan 10.000 actieve MCP-servers en 97M+ maandelijkse SDK-downloads voor Python en TypeScript." />
+
+</div>
+
+<ProseHeading level="h2" id="how-mcp-works">Hoe MCP werkt</ProseHeading>
+
+<ProseText>MCP gebruikt een client-server-architectuur op basis van <strong>JSON-RPC 2.0</strong>, geïnspireerd door het Language Server Protocol (LSP) dat IDE-tooling standaardiseerde. Als je met LSP hebt gewerkt, herken je de drie rollen:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Hosts</strong> zijn de AI-applicaties die verbindingen opzetten, zoals Claude Desktop, Cursor en VS Code.</li>
+
+  <li><strong>Clients</strong> draaien binnen de host en onderhouden 1:1-verbindingen met servers.</li>
+
+  <li><strong>Servers</strong> stellen tools, data en mogelijkheden beschikbaar aan AI-modellen.</li>
+
+</ProseList>
+
+<ProseText>Een host-applicatie draait een of meer MCP-clients, elk verbonden met een eigen MCP-server. Vraag je Claude om "mijn GitHub-issues te controleren", dan stuurt de host dat verzoek via zijn MCP-client naar de GitHub MCP-server, die de actie uitvoert en het resultaat teruggeeft.</ProseText>
+
+<ProseHeading level="h3" id="server-primitives">Wat een server aanbiedt: tools, resources en prompts</ProseHeading>
+
+<ProseText>Een MCP-server kan drie soorten mogelijkheden aan een client aanbieden:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Tools</strong> zijn functies die het AI-model kan aanroepen om acties uit te voeren, zoals een database doorzoeken, een e-mail versturen of een bestand aanmaken. Het model bepaalt wanneer en hoe het ze gebruikt.</li>
+
+  <li><strong>Resources</strong> zijn alleen-lezen data die de server meegeeft als context, zoals bestanden, database-records en API-responses.</li>
+
+  <li><strong>Prompts</strong> zijn herbruikbare templates en workflows van de server die gebruikers kiezen om een interactie te structureren.</li>
+
+</ProseList>
+
+<ProseText>Clients kunnen omgekeerd ook mogelijkheden aan servers aanbieden:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Sampling</strong> laat een server via de client LLM-completions opvragen, wat recursieve agent-workflows ondersteunt.</li>
+
+  <li><strong>Roots</strong> laten een server opvragen binnen welke bestandssysteem- of URI-grenzen hij moet blijven.</li>
+
+  <li><strong>Elicitation</strong> laat een server tijdens de uitvoering om extra informatie bij de gebruiker vragen.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="transport-types">Transporttypen</ProseHeading>
+
+<ProseText>MCP kent twee standaard transporten, en de plek waar je server draait bepaalt welke past.</ProseText>
+
+<ProseHeading level="h3" id="stdio-transport">stdio: lokale procescommunicatie</ProseHeading>
+
+<ProseText>Bij het <strong>stdio</strong>-transport start de client de MCP-server als een lokaal subproces en verloopt de communicatie via standaard input en output. Dit is de eenvoudigste opzet voor lokale tools zoals bestandssystemen, databases en development-utilities.</ProseText>
+
+<CodeBlock language="json" title="Claude Desktop config met stdio-server" code={"{\n  \"mcpServers\": {\n    \"filesystem\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-filesystem\", \"/Users/me/projects\"]\n    }\n  }\n}"} />
+
+<ProseHeading level="h3" id="streamable-http">Streamable HTTP: communicatie met remote servers</ProseHeading>
+
+<ProseText>Het <strong>Streamable HTTP</strong>-transport verving het oudere HTTP+SSE-transport in de spec-revisie van 2025-03-26. Remote servers kunnen daarmee meerdere clients over het netwerk afhandelen. De server biedt één HTTP-endpoint voor POST- en GET-requests en gebruikt optioneel Server-Sent Events (SSE) om responses te streamen.</ProseText>
+
+<ProseText>Daardoor is MCP relevant voor <strong>webplatforms en SaaS-producten</strong>. Gebruikers hoeven geen lokaal proces te draaien. Je host een MCP-server op een URL zoals <InlineCode>https://api.example.com/mcp</InlineCode>, en compatibele clients verbinden op afstand.</ProseText>
+
+<ProseText>Streamable HTTP voegt het volgende toe:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Sessiebeheer</strong> via <InlineCode>Mcp-Session-Id</InlineCode>-headers voor stateful interacties.</li>
+
+  <li><strong>Hervatbaarheid</strong> via SSE event-ID's, zodat een client na een verbroken verbinding opnieuw kan aanhaken zonder berichten kwijt te raken.</li>
+
+  <li><strong>Meerdere gelijktijdige verbindingen</strong> van verschillende clients naar dezelfde server.</li>
+
+  <li><strong>Beveiligingseisen</strong>, waaronder Origin-headervalidatie om DNS-rebindingaanvallen tegen te gaan.</li>
+
+</ProseList>
+
+<Callout type="note">
+
+  <ProseText>Als je eerder het HTTP+SSE-transport uit de spec van 2024-11-05 hebt gebouwd, geeft de MCP-specificatie een <strong>backwards compatibility-gids</strong> voor de overstap naar Streamable HTTP. Clients controleren welk transport een server ondersteunt door eerst een POST-request te sturen.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="mcp-discovery">Discovery: <InlineCode>/.well-known/mcp.json</InlineCode></ProseHeading>
+
+<ProseText>Zodra een MCP-server op afstand draait, moeten clients hem op een domein kunnen vinden. De voorgestelde aanpak is een <strong>well-known discovery-endpoint</strong> op <InlineCode>/.well-known/mcp.json</InlineCode> dat de MCP-servers en endpoints van het domein opsomt.</ProseText>
+
+<CodeBlock language="json" title="/.well-known/mcp.json" code={"{\n  \"version\": \"1.0\",\n  \"servers\": [\n    {\n      \"name\": \"primary\",\n      \"description\": \"Main API server for example.com\",\n      \"endpoint\": \"https://mcp.example.com/v1\"\n    },\n    {\n      \"name\": \"analytics\",\n      \"description\": \"Analytics data access\",\n      \"endpoint\": \"https://mcp.example.com/analytics\"\n    }\n  ]\n}"} />
+
+<ProseText>Dat bestand werkt net als <InlineCode>robots.txt</InlineCode> voor crawlers of <InlineCode>/.well-known/openid-configuration</InlineCode> voor OAuth, zodat clients diensten vinden zonder handmatige configuratie. Voeg CORS-headers (<InlineCode>Access-Control-Allow-Origin: \*</InlineCode>) toe als browserclients het bestand moeten kunnen lezen.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Het discovery-formaat wordt nog afgerond via MCP Enhancement Proposals (SEP-1649 en SEP-1960). Je kunt het bestand nu al publiceren en bijwerken zodra de specificatie vastligt.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="who-backs-mcp">Wie staat achter MCP?</ProseHeading>
+
+<ProseText>MCP is geen project van één bedrijf meer. Op <strong>9 december 2025</strong>, precies een jaar na de lancering, doneerde Anthropic het protocol aan de <strong>Agentic AI Foundation (AAIF)</strong>, een gericht fonds onder de Linux Foundation. Anthropic, Block en OpenAI richtten de AAIF samen op, met steun van Google, Microsoft, AWS, Cloudflare en Bloomberg.</ProseText>
+
+<ProseText>Naast MCP beheert de AAIF twee andere projecten van het eerste uur:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Goose</strong> (van Block), een open-source AI-agentframework</li>
+
+  <li><strong>AGENTS.md</strong> (van OpenAI), een standaard om agent-capabilities in repositories te beschrijven</li>
+
+</ProseList>
+
+<ProseText>De <TextLink href="/nl/blog/what-is-agents-json-advertising-ai-agent-capabilities"> agents.json-specificatie </TextLink> behandelt een verwant onderwerp. Ze geeft websites een vaste manier om hun AI-agentmogelijkheden en ondersteunde protocollen bekend te maken.</ProseText>
+
+<ProseText>MCP valt nu onder de Linux Foundation, die ook Linux, Kubernetes en PyTorch onderbrengt. Geen enkel bedrijf bepaalt de koers.</ProseText>
+
+<ProseHeading level="h2" id="current-adoption">Huidige adoptie</ProseHeading>
+
+<ProseText>RedMonk noemde MCP "de snelst geadopteerde standaard" die het ooit volgde en beschreef een S-curve-adoptiepatroon dat lijkt op de snelle marktverzadiging van Docker. De tabel toont de belangrijkste mijlpalen:</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Datum</Eyebrow>
+
+        <Eyebrow as="th">Mijlpaal</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>Nov 2024</strong></td>
+
+        <td>Anthropic brengt MCP uit met Python- en TypeScript-SDK's. Vroege adopters: Block, Apollo, Zed, Replit, Codeium, Sourcegraph.</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Mrt 2025</strong></td>
+
+        <td>OpenAI adopteert MCP in de Agents SDK, Responses API en ChatGPT Desktop.</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Apr 2025</strong></td>
+
+        <td>Google DeepMind bevestigt MCP-ondersteuning in aankomende Gemini-modellen.</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Mei 2025</strong></td>
+
+        <td>Microsoft en GitHub treden toe tot het MCP steering committee op Build 2025.</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Nov 2025</strong></td>
+
+        <td>Grote spec-update (2025-11-25): async tasks, verbeterde OAuth, elicitation, server-iconen, tool calling in sampling.</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Dec 2025</strong></td>
+
+        <td>Anthropic doneert MCP aan de Agentic AI Foundation onder de Linux Foundation.</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>De meeste grote AI-codingtools en -assistenten ondersteunen MCP al:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Claude Desktop &amp; Claude Code</strong> ondersteunen MCP standaard sinds dag één.</li>
+
+  <li><strong>ChatGPT</strong> kreeg in maart 2025 volledige MCP-ondersteuning van OpenAI.</li>
+
+  <li><strong>Cursor</strong> gebruikt MCP voor tool-use en context.</li>
+
+  <li><strong>VS Code + GitHub Copilot</strong> roept in agent-modus externe tools aan via MCP tijdens het programmeren.</li>
+
+  <li><strong>Windsurf (Codeium)</strong> ondersteunt MCP-servers in AI-codeerworkflows.</li>
+
+  <li><strong>Gemini</strong> heeft MCP-ondersteuning voor contextbewuste agentinteracties, bevestigd door Google DeepMind.</li>
+
+  <li><strong>Microsoft Copilot</strong> ondersteunt MCP binnen het Copilot-ecosysteem.</li>
+
+  <li><strong>Zed, Cline, Replit en Continue.dev</strong> werken eveneens met MCP-servers.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="mcp-ecosystem">Het MCP-ecosysteem</ProseHeading>
+
+<ProseText>Meer dan <strong>10.000 actieve MCP-servers</strong> zijn publiek beschikbaar, voor onder meer developer-tools en enterprise-dataplatforms. De community onderhoudt meerdere registries en directories waar je servers voor jouw use case kunt vinden.</ProseText>
+
+<ProseText>Veelgebruikte categorieën zijn:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Developer-tools:</strong> GitHub, GitLab, Jira, Linear, Sentry</li>
+
+  <li><strong>Data &amp; databases:</strong> PostgreSQL, MongoDB, Snowflake, BigQuery</li>
+
+  <li><strong>Productiviteit:</strong> Google Drive, Slack, Notion, Confluence</li>
+
+  <li><strong>Infrastructuur:</strong> AWS, Cloudflare, Docker, Kubernetes</li>
+
+  <li><strong>Web &amp; zoeken:</strong> Brave Search, Firecrawl, Puppeteer, Playwright</li>
+
+  <li><strong>Design:</strong> Figma, Blender</li>
+
+</ProseList>
+
+<ProseText>De officiële SDK's zijn geschreven in <strong>TypeScript</strong> en <strong>Python</strong>, aangevuld met community-SDK's voor Go, Rust, Java, C\#, Ruby en meer. Installeer <InlineCode>@modelcontextprotocol/sdk</InlineCode> voor TypeScript of <InlineCode>mcp</InlineCode> voor Python (inclusief het high-level framework <InlineCode>FastMCP</InlineCode>).</ProseText>
+
+<ProseHeading level="h2" id="whats-evolving">Wat er verandert in de MCP-spec</ProseHeading>
+
+<ProseText>De specificatie van november 2025 (versie 2025-11-25) voegde het volgende toe:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Async tasks.</strong> Duurzame request-tracking met polling en uitgestelde resultaten, zodat langlopende acties geen open verbinding hoeven vast te houden.</li>
+
+  <li><strong>URL mode elicitation.</strong> Servers sturen gebruikers naar een browser-URL voor gevoelige flows zoals OAuth-authenticatie of betalingen, zodat credentials veilig blijven.</li>
+
+  <li><strong>Verbeterde OAuth.</strong> Ondersteuning voor OpenID Connect Discovery, incrementele scope-consent en Client ID Metadata Documents die registratie per server overbodig maken.</li>
+
+  <li><strong>Server-iconen.</strong> Icoon-metadata voor tools, resources en prompts, zodat ze in client-UI's beter vindbaar zijn.</li>
+
+  <li><strong>Tool calling in sampling.</strong> Servers kunnen tooldefinities meesturen wanneer ze LLM-completions opvragen, wat complexere agentic workflows ondersteunt.</li>
+
+  <li><strong>Geformaliseerd bestuur.</strong> Werkgroepen, interessegroepen, SDK-tiering en richtlijnen voor community-communicatie.</li>
+
+</ProseList>
+
+<ProseText>De community werkt aan gestandaardiseerde serverdiscovery via <InlineCode>/.well-known/mcp.json</InlineCode>, betere autorisatiepatronen voor enterprise-omgevingen en diepere integratie met andere agentprotocollen.</ProseText>
+
+<ProseHeading level="h2" id="how-to-implement-mcp">MCP implementeren</ProseHeading>
+
+<ProseText>Met de officiële SDK's kost een minimale MCP-server weinig code. De voorbeelden hieronder stellen één weertool beschikbaar aan een AI-assistent.</ProseText>
+
+<ProseHeading level="h3" id="typescript-server">Een MCP-server bouwen in TypeScript</ProseHeading>
+
+<CodeBlock language="typescript" title="MCP-server met een weer-tool" code={"import { McpServer } from \"@modelcontextprotocol/sdk/server/mcp.js\";\nimport { StdioServerTransport } from \"@modelcontextprotocol/sdk/server/stdio.js\";\nimport { z } from \"zod\";\n\nconst server = new McpServer({\n  name: \"weather\",\n  version: \"1.0.0\"\n});\n\nserver.tool(\n  \"get-weather\",\n  \"Get current weather for a city\",\n  { city: z.string().describe(\"City name\") },\n  async ({ city }) => {\n    const response = await fetch(\n      `https://api.weather.example.com/current?city=${city}`\n    );\n    const data = await response.json();\n    return {\n      content: [{\n        type: \"text\",\n        text: `Weather in ${city}: ${data.temperature}°C, ${data.condition}`\n      }]\n    };\n  }\n);\n\nconst transport = new StdioServerTransport();\nawait server.connect(transport);"} />
+
+<ProseHeading level="h3" id="python-server">Een MCP-server bouwen in Python</ProseHeading>
+
+<ProseText>De Python SDK bundelt <strong>FastMCP</strong>, een high-level framework waarmee je nog minder boilerplate schrijft:</ProseText>
+
+<CodeBlock language="python" title="MCP-server met FastMCP" code={"from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP(\"weather\")\n\n@mcp.tool()\nasync def get_weather(city: str) -> str:\n    \"\"\"Get current weather for a city.\"\"\"\n    response = await fetch_weather(city)\n    return f\"Weather in {city}: {response.temperature}°C, {response.condition}\"\n\nif __name__ == \"__main__\":\n    mcp.run()"} />
+
+<ProseHeading level="h3" id="add-discovery">MCP-discovery toevoegen aan je website</ProseHeading>
+
+<ProseText>Host je een remote MCP-server, publiceer dan een discovery-bestand zodat clients je server kunnen vinden:</ProseText>
+
+<CodeBlock language="json" title="/.well-known/mcp.json" code={"{\n  \"version\": \"1.0\",\n  \"servers\": [\n    {\n      \"name\": \"your-platform\",\n      \"description\": \"Access your platform data and tools via MCP\",\n      \"endpoint\": \"https://api.yourplatform.com/mcp\"\n    }\n  ]\n}"} />
+
+<ProseText>Serveer die JSON op <InlineCode>/.well-known/mcp.json</InlineCode> met de juiste CORS-headers, zodat clients met discovery-ondersteuning zonder handmatige configuratie kunnen verbinden.</ProseText>
+
+<ProseHeading level="h2" id="expected-impact">Wat MCP implementeren betekent voor je platform</ProseHeading>
+
+<ProseText>Een MCP-server voor je platform of API heeft vier belangrijke voordelen:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-users-bold" iconColor="teal" title="Bereik">
+
+    <ProseText>Elke MCP-compatibele AI-assistent kan je tools aanroepen, waaronder Claude, ChatGPT, Gemini, Cursor en VS Code.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="Minder integratiewerk">
+
+    <ProseText>Je bouwt en onderhoudt één MCP-server voor elke compatibele client, zonder losse integratie per AI-platform.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-shield-check-bold" iconColor="coral" title="Vertrouwen en beveiliging">
+
+    <ProseText>De MCP-specificatie omvat gebruikerstoestemming, OAuth-flows, Origin-validatie en gestructureerde permissies.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-trend-up-bold" iconColor="teal" title="Brede steun">
+
+    <ProseText>Anthropic, OpenAI, Google, Microsoft en andere AI-bedrijven steunen het protocol, en de Linux Foundation beheert het.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseHeading level="h2" id="mcp-vs-a2a">MCP vs A2A: hoe ze elkaar aanvullen</ProseHeading>
+
+<ProseText>Het <strong>Agent-to-Agent (A2A)</strong>-protocol van Google bedient een andere laag dan MCP. De twee standaarden lossen aparte problemen op en concurreren niet met elkaar.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">MCP</Eyebrow>
+
+        <Eyebrow as="th">A2A</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>Doel</strong></td>
+
+        <td>Verbindt een AI-model met tools en data</td>
+
+        <td>Maakt communicatie tussen agents mogelijk</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Richting</strong></td>
+
+        <td>Verticaal: AI naar capabilities</td>
+
+        <td>Horizontaal: agent naar agent</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Analogie</strong></td>
+
+        <td>Een werknemer die gereedschap uit een gereedschapskist gebruikt</td>
+
+        <td>Werknemers die samenwerken aan een gedeeld project</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Ontwikkeld door</strong></td>
+
+        <td>Anthropic (nu Linux Foundation)</td>
+
+        <td>Google Cloud</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Use case</strong></td>
+
+        <td>Een database bevragen, een API aanroepen, bestanden lezen</td>
+
+        <td>Taken delegeren tussen gespecialiseerde agents</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>In de praktijk kan een agentsysteem <strong>beide</strong> gebruiken. Elke agent bereikt zijn tools en databronnen via MCP op de verticale as, terwijl agents elkaar vinden en samenwerken via A2A op de horizontale as.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Wil je weten hoe A2A werkt en hoe je het implementeert? Lees het artikel over <TextLink href="/blog/what-is-google-a2a-protocol-agent-to-agent-communication">Google's Agent-to-Agent Protocol</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="mcp-vs-webmcp">MCP vs WebMCP: server-side en browsertools</ProseHeading>
+
+<ProseText>MCP verbindt AI-modellen met backend-tools en data, terwijl <strong>WebMCP</strong> hetzelfde doet in de browser. WebMCP (Web Model Context Protocol) is een W3C-voorstel van Google en Microsoft waarmee websites gestructureerde tools aanbieden die browser-agents rechtstreeks kunnen ontdekken en aanroepen, zonder backend-server.</ProseText>
+
+<ProseText>Beide protocollen werken op dezelfde manier. Je definieert tools met namen, beschrijvingen en inputschema's zodat AI-agents ze kunnen aanroepen.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Aspect</Eyebrow>
+
+        <Eyebrow as="th">MCP</Eyebrow>
+
+        <Eyebrow as="th">WebMCP</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td><strong>Draait op</strong></td>
+
+        <td>Backend-servers (lokaal of remote)</td>
+
+        <td>Client-side in de browser (JavaScript)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Transport</strong></td>
+
+        <td>stdio of Streamable HTTP</td>
+
+        <td>Browser API's (<code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">navigator.modelContext</code>)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Geschikt voor</strong></td>
+
+        <td>API's, databases, backend-services</td>
+
+        <td>Interactieve websites, formulieren, SPA's</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Discovery</strong></td>
+
+        <td><code className="bg-base-content/8 px-1 py-0.5 rounded text-xs">/.well-known/mcp.json</code></td>
+
+        <td>Alleen op paginaniveau (tools worden gevonden zodra de pagina open is; nog geen discovery op siteniveau in de spec)</td>
+
+      </tr>
+
+      <tr>
+
+        <td><strong>Ondersteund door</strong></td>
+
+        <td>Linux Foundation (Anthropic, OpenAI, Google, Microsoft)</td>
+
+        <td>W3C (Google, Microsoft)</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText>MCP opent je <em>backend</em> (databases, API's, infrastructuur), terwijl WebMCP je <em>frontend</em> ontsluit (een productcatalogus doorzoeken, een boekingsformulier invullen, beschikbaarheid checken). Een reissite kan een MCP-server voor de boekings-API combineren met WebMCP-tools waarmee browser-agents direct in de UI vluchten zoeken en boeken.</ProseText>
+
+<ProseText>Omdat ze elk een ander pad bedienen, kunnen AI-agents je platform bij gebruik van beide bereiken via een backend-integratie of vanuit een browsersessie.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Lees meer over de declaratieve en imperatieve API's van WebMCP, browserondersteuning en implementatiestappen in <TextLink href="/blog/what-is-webmcp-and-why-your-website-needs-it">Wat is WebMCP en waarom je website het nodig heeft</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="who-should-implement-mcp">Voor wie is MCP interessant?</ProseHeading>
+
+<ProseText>Elk team dat data of functionaliteit beschikbaar stelt, kan een MCP-server aanbieden:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>API-aanbieders.</strong> Verpak je een REST- of GraphQL-API als MCP-server, dan kan elke MCP-compatibele AI-assistent je dienst aanroepen. Platforms zoals Stripe en Twilio zijn logische kandidaten voor MCP.</li>
+
+  <li><strong>Dataplatforms.</strong> Databases, analysetools en datawarehouses kunnen query-interfaces aanbieden zodat AI-modellen rechtstreeks gestructureerde data kunnen lezen.</li>
+
+  <li><strong>SaaS-producten.</strong> Met een MCP-server naast je REST-endpoints werken klanten vanuit hun AI-assistent met je product zonder zelf koppelingscode te schrijven.</li>
+
+  <li><strong>Developer-tools.</strong> CI/CD-platforms, monitoringtools en infrastructuurdiensten kunnen operationele acties beschikbaar stellen voor AI-ondersteunde DevOps-workflows.</li>
+
+  <li><strong>Contentplatforms.</strong> CMS-systemen, documentatiesites en kennisbanken kunnen content als MCP-resources aanbieden. Weten <TextLink href="/nl/blog/how-claude-selects-sources-to-cite"> hoe AI-modellen zoals Claude bronnen selecteren </TextLink> kan helpen om die resources goed te structureren.</li>
+
+  <li><strong>Enterprise-systemen.</strong> CRM's, ERP's en interne tools kunnen AI-assistenten via MCP gecontroleerde toegang geven tot bedrijfsdata, met de OAuth- en permissieregels uit het protocol.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="getting-started">Aan de slag met MCP</ProseHeading>
+
+<ProseText>Zo maak je je platform MCP-compatibel:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Kies een SDK.</strong> Begin met de officiële <TextLink href="https://github.com/modelcontextprotocol/typescript-sdk" target="_blank"> TypeScript SDK </TextLink> of <TextLink href="https://github.com/modelcontextprotocol/python-sdk" target="_blank"> Python SDK </TextLink> (met FastMCP als je minder boilerplate wilt).</li>
+
+  <li><strong>Definieer je tools.</strong> Kies de belangrijkste acties en queries van je platform; elk API-endpoint is een mogelijke MCP-tool.</li>
+
+  <li><strong>Kies een transport.</strong> Gebruik stdio voor lokale dev-tools en Streamable HTTP voor remote servers en productieservers.</li>
+
+  <li><strong>Voeg authenticatie toe.</strong> Gebruik voor remote servers de OAuth 2.0-flows uit de MCP-autorisatiespec. De update van november 2025 voegde Client ID Metadata Documents toe om de registratie te vereenvoudigen.</li>
+
+  <li><strong>Publiceer discovery-metadata.</strong> Serveer een <InlineCode>/.well-known/mcp.json</InlineCode>-bestand met je MCP-server-endpoints.</li>
+
+  <li><strong>Test met echte clients.</strong> Koppel je server aan Claude Desktop, Cursor of VS Code om te controleren dat hij met verschillende MCP-hosts werkt.</li>
+
+</ProseList>
+
+<ProseHeading level="h2" id="conclusion">Waar MCP nu staat</ProseHeading>
+
+<ProseText>In iets meer dan een jaar ging MCP van een intern Anthropic-experiment naar een protocol dat OpenAI, Google, Microsoft en anderen ondersteunen, onder beheer van de Linux Foundation. Het past in de bredere verschuiving van <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">traditionele SEO naar AI Engine Optimization</TextLink>, waarin een machineleesbaar platform net zo belangrijk is als een menselijk leesbaar platform.</ProseText>
+
+<ProseText>Beheer je een API of een SaaS-platform, dan is MCP inmiddels een van de voornaamste manieren waarop AI-assistenten verbinding maken met je tools. Zoals de TypeScript- en Python-voorbeelden hierboven laten zien, kost een eerste werkende server weinig code.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://modelcontextprotocol.io" target="_blank"> Model Context Protocol - Officiële documentatie </TextLink> (protocoloverzicht, handleidingen en specificatie)</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/specification/2025-11-25" target="_blank"> MCP Specificatie 2025-11-25 </TextLink> (huidige protocolspecificatie met architectuur, features en beveiligingsmodel)</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/specification/2025-03-26/basic/transports" target="_blank"> MCP Transports Specificatie </TextLink> (stdio en Streamable HTTP transportdetails)</li>
+
+  <li><TextLink href="https://modelcontextprotocol.io/specification/2025-11-25/changelog" target="_blank"> MCP Specificatie Changelog </TextLink> (wijzigingen in de specificatierelease van november 2025)</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/model-context-protocol" target="_blank"> Introducing the Model Context Protocol - Anthropic </TextLink> (oorspronkelijke aankondiging uit november 2024)</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/donating-the-model-context-protocol-and-establishing-of-the-agentic-ai-foundation" target="_blank"> Donating MCP to the Agentic AI Foundation - Anthropic </TextLink> (donatie aan de Linux Foundation in december 2025)</li>
+
+  <li><TextLink href="https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation" target="_blank"> Agentic AI Foundation Announcement - Linux Foundation </TextLink> (oprichting van de AAIF met MCP, Goose en AGENTS.md)</li>
+
+  <li><TextLink href="https://www.pento.ai/blog/a-year-of-mcp-2025-review" target="_blank"> A Year of MCP: From Internal Experiment to Industry Standard - Pento </TextLink> (tijdlijn van het eerste jaar van MCP)</li>
+
+  <li><TextLink href="https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/1147" target="_blank"> .well-known/mcp Discovery Discussion - GitHub </TextLink> (community-discussie over het MCP-server-discoveryformaat)</li>
+
+  <li><TextLink href="https://github.com/modelcontextprotocol/typescript-sdk" target="_blank"> MCP TypeScript SDK - GitHub </TextLink> (officiële TypeScript SDK voor het bouwen van MCP-servers en -clients)</li>
+
+  <li><TextLink href="https://github.com/modelcontextprotocol/python-sdk" target="_blank"> MCP Python SDK - GitHub </TextLink> (officiële Python SDK met het FastMCP-framework)</li>
+
+  <li><TextLink href="https://workos.com/blog/mcp-2025-11-25-spec-update" target="_blank"> MCP 2025-11-25 Spec Update - WorkOS </TextLink> (analyse van async tasks, OAuth-verbeteringen en enterprise-features)</li>
+
+  <li><TextLink href="https://www.clarifai.com/blog/mcp-vs-a2a-clearly-explained" target="_blank"> MCP vs A2A Clearly Explained - Clarifai </TextLink> (vergelijking van MCP- en A2A-protocollen)</li>
+
+  <li><TextLink href="https://github.blog/open-source/maintainers/mcp-joins-the-linux-foundation-what-this-means-for-developers-building-the-next-era-of-ai-tools-and-agents/" target="_blank"> MCP Joins the Linux Foundation - GitHub Blog </TextLink> (perspectief van GitHub op de MCP-bestuursovergang)</li>
+
+</ProseList>

@@ -1,0 +1,66 @@
+{
+  "id": "ia.ai-txt",
+  "legacy_id": "te.4",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "ai.txt policy",
+  "category": "training_exposure",
+  "stage": "find",
+  "strength": null,
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "Spawning ai.txt",
+    "url": "https://site.spawning.ai/spawning-ai-txt"
+  },
+  "why": "ai.txt is an informal convention for a site policy on AI use. Few agents read it. This check reports if the file exists and does not change the score.",
+  "references": [
+    {
+      "title": "Spawning ai.txt",
+      "url": "https://site.spawning.ai/spawning-ai-txt",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /ai.txt only when you also keep robots.txt and Content-Usage rules aligned with it.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Write your AI use policy in /ai.txt as plain text.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Make sure that robots.txt and Content-Usage say the same.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.ai-txt"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/ai.txt",
+    "expect": "HTTP 200 with a plain-text policy"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "ai.txt-beleid",
+      "why": "ai.txt is een informele conventie voor een sitebeleid over AI-gebruik. Weinig agents lezen het. Deze check meldt of het bestand bestaat en verandert de score niet.",
+      "fix_summary": "Publiceer /ai.txt alleen als je robots.txt- en Content-Usage-regels er ook op afstemt.",
+      "steps": [
+        "Schrijf je beleid voor AI-gebruik in /ai.txt als platte tekst.",
+        "Zorg dat robots.txt en Content-Usage hetzelfde zeggen."
+      ],
+      "verify_expect": "HTTP 200 met een beleid in platte tekst"
+    }
+  }
+}

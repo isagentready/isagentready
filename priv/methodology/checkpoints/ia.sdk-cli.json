@@ -1,0 +1,78 @@
+{
+  "id": "ia.sdk-cli",
+  "legacy_id": "4.28",
+  "ar_practice_ids": [
+    "AR-ACT-06"
+  ],
+  "ar_mapping": "full",
+  "name": "SDKs and CLI",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-06",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "SDK links and CLI installation examples help agents find an interface. An SDK reference does not prove a CLI, and source hints do not verify installation or task execution.",
+  "expected": "An SDK-labeled package registry link and separately documented CLI installation instructions. Installation and task execution remain unverified.",
+  "references": [
+    {
+      "title": "agentready.org AR-ACT-06",
+      "url": "https://www.agentready.org/#act",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish an SDK and a CLI, with separate installation and first-call examples.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Publish an SDK in a package registry and label its registry link as an SDK in your docs.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Document the CLI separately, including its installation command and a first-call example.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Link both the SDK and CLI documentation from llms.txt.",
+        "code_example": "## Tools\n- [SDK](https://www.npmjs.com/package/@example/sdk): SDK package and usage examples\n- [CLI](https://example.com/docs/cli): `npm install -g @example/cli`, then `example --help`",
+        "language": "markdown"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.sdk-cli"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/llms.txt",
+    "expect": "Follow both documentation links. Check that the SDK has a labeled registry link and the CLI has its own installation command. This does not verify installation or task execution."
+  },
+  "lifecycle": {
+    "introduced": "2026-10-22",
+    "revised": [
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "SDK's en CLI",
+      "why": "SDK-links en CLI-installatievoorbeelden helpen agents een interface te vinden. Een SDK-verwijzing bewijst geen CLI en bronsignalen verifiëren geen installatie of taakuitvoering.",
+      "fix_summary": "Publiceer een SDK en een CLI, elk met installatie-instructies en een eerste gebruiksvoorbeeld.",
+      "steps": [
+        "Publiceer een SDK in een package-registry en benoem de registry-link als SDK in je documentatie.",
+        "Documenteer de CLI afzonderlijk, met het installatiecommando en een eerste gebruiksvoorbeeld.",
+        "Link naar de documentatie van zowel de SDK als de CLI vanuit llms.txt."
+      ],
+      "verify_expect": "Volg beide documentatielinks. Controleer of de SDK een benoemde registry-link heeft en de CLI een eigen installatiecommando. Dit verifieert geen installatie of taakuitvoering."
+    }
+  }
+}

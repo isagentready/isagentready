@@ -1,0 +1,1069 @@
+{
+  "domain": "methodology",
+  "messages": [
+    {
+      "id": "methodology_a_standard_or_expert_guidance_only_4876d9fe",
+      "context": null,
+      "msgid": "A standard or expert guidance only.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Alleen een standaard of advies van experts."
+        ]
+      }
+    },
+    {
+      "id": "methodology_a_study_measured_the_effect_on_568cc1e8",
+      "context": null,
+      "msgid": "A study measured the effect on agents.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een onderzoek heeft het effect op agents gemeten."
+        ]
+      }
+    },
+    {
+      "id": "methodology_act_d7ff2701",
+      "context": null,
+      "msgid": "Act",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Handelen"
+        ]
+      }
+    },
+    {
+      "id": "methodology_agentready_org_practices_0ffb32c9",
+      "context": null,
+      "msgid": "agentready.org practices",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "agentready.org-practices"
+        ]
+      }
+    },
+    {
+      "id": "methodology_agentready_org_spec_version_895d3bf9",
+      "context": null,
+      "msgid": "agentready.org spec %{version}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "agentready.org spec %{version}"
+        ]
+      }
+    },
+    {
+      "id": "methodology_agentready_requirement_c0eac358",
+      "context": null,
+      "msgid": "AgentReady requirement",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AgentReady requirement"
+        ],
+        "nl": [
+          "AgentReady-vereiste"
+        ]
+      }
+    },
+    {
+      "id": "methodology_agents_can_fetch_and_parse_the_39b0e8e4",
+      "context": null,
+      "msgid": "Agents can fetch and parse the content without JavaScript.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agents kunnen de content ophalen en lezen zonder JavaScript."
+        ]
+      }
+    },
+    {
+      "id": "methodology_agents_can_finish_tasks_through_forms_050aacb4",
+      "context": null,
+      "msgid": "Agents can finish tasks through forms, APIs, MCP and auth.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agents kunnen taken afronden via formulieren, API's, MCP en auth."
+        ]
+      }
+    },
+    {
+      "id": "methodology_agents_can_reach_the_site_and_c1dfc83e",
+      "context": null,
+      "msgid": "Agents can reach the site and discover its pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Agents kunnen de site bereiken en de pagina's vinden."
+        ]
+      }
+    },
+    {
+      "id": "methodology_aligned_with_d0efaf83",
+      "context": null,
+      "msgid": "Aligned with",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Afgestemd op"
+        ]
+      }
+    },
+    {
+      "id": "methodology_an_ar_must_is_required_when_d21c0e02",
+      "context": null,
+      "msgid": "An AR MUST is required when applicable. A local MUST is an IsAgentReady priority. Neither label proves task success.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "An AR MUST is required when applicable. A local MUST is an IsAgentReady priority. Neither label proves task success."
+        ],
+        "nl": [
+          "Een AR-MOET is verplicht wanneer van toepassing. Een lokale MOET is een IsAgentReady-prioriteit. Geen van beide labels bewijst taaksucces."
+        ]
+      }
+    },
+    {
+      "id": "methodology_ar_mapping_3a290c62",
+      "context": null,
+      "msgid": "AR mapping",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AR-koppeling"
+        ]
+      }
+    },
+    {
+      "id": "methodology_ar_strengths_come_from_agentready_org_2b95d0fe",
+      "context": null,
+      "msgid": "AR strengths come from agentready.org. Local priorities, including security headers and document titles, come from IsAgentReady policy. The ar_strengths field lists each mapped practice's normative strength. Mapping and priority never change score weights.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AR strengths come from agentready.org. Local priorities, including security headers and document titles, come from IsAgentReady policy. The ar_strengths field lists each mapped practice's normative strength. Mapping and priority never change score weights."
+        ],
+        "nl": [
+          "AR-sterktes komen van agentready.org. Lokale prioriteiten, waaronder beveiligingsheaders en documenttitels, komen uit IsAgentReady-beleid. Het veld ar_strengths geeft de normatieve sterkte van elke gekoppelde practice. Koppelingen en prioriteiten veranderen geen scoregewichten."
+        ]
+      }
+    },
+    {
+      "id": "methodology_benchmark_version_count_sites_1531af3b",
+      "context": null,
+      "msgid": "Benchmark %{version}, %{count} sites",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Benchmark %{version}, %{count} sites"
+        ]
+      }
+    },
+    {
+      "id": "methodology_bonus_bf556a26",
+      "context": null,
+      "msgid": "Bonus",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Bonus"
+        ]
+      }
+    },
+    {
+      "id": "methodology_changelog_ca46b7d7",
+      "context": null,
+      "msgid": "Changelog",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Wijzigingen"
+        ]
+      }
+    },
+    {
+      "id": "methodology_checkpoint_data_json_56acb240",
+      "context": null,
+      "msgid": "Checkpoint data (JSON)",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Checkpointdata (JSON)"
+        ]
+      }
+    },
+    {
+      "id": "methodology_checkpoints_7542a476",
+      "context": null,
+      "msgid": "Checkpoints",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Checkpoints"
+        ]
+      }
+    },
+    {
+      "id": "methodology_core_1053fe18",
+      "context": null,
+      "msgid": "Core",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Kern"
+        ]
+      }
+    },
+    {
+      "id": "methodology_current_version_version_0cd0a48f",
+      "context": null,
+      "msgid": "Current version %{version}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Huidige versie %{version}"
+        ]
+      }
+    },
+    {
+      "id": "methodology_details_6ed9c8a3",
+      "context": null,
+      "msgid": "Details",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Details"
+        ]
+      }
+    },
+    {
+      "id": "methodology_direct_relation_03d73a7e",
+      "context": null,
+      "msgid": "Direct relation",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Direct relation"
+        ],
+        "nl": [
+          "Directe relatie"
+        ]
+      }
+    },
+    {
+      "id": "methodology_each_checkpoint_has_a_stable_id_e2441cab",
+      "context": null,
+      "msgid": "Each checkpoint has a stable id, a stage, a strength and an evidence type. The spec part tells what agents need. The scoring policy tells how we score it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Elk checkpoint heeft een vaste id, een fase, een sterkte en een type bewijs. De spec vertelt wat agents nodig hebben. Het scorebeleid vertelt hoe we dat scoren."
+        ]
+      }
+    },
+    {
+      "id": "methodology_evaluate_find_then_read_then_act_cdd3ad4c",
+      "context": null,
+      "msgid": "Evaluate Find, then Read, then Act. Act applies when agents are expected to perform product tasks. Missing optional interfaces do not prove an informational site. Expected answers and task success remain unverified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Evaluate Find, then Read, then Act. Act applies when agents are expected to perform product tasks. Missing optional interfaces do not prove an informational site. Expected answers and task success remain unverified."
+        ],
+        "nl": [
+          "Beoordeel eerst Vinden, dan Lezen en dan Handelen. Handelen geldt wanneer agents producttaken moeten uitvoeren. Ontbrekende optionele interfaces bewijzen geen informatieve site. Verwachte antwoorden en taaksucces blijven ongeverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "methodology_evidence_source_0290c087",
+      "context": null,
+      "msgid": "Evidence source",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Bron van het bewijs"
+        ]
+      }
+    },
+    {
+      "id": "methodology_expected_expect_e3078f87",
+      "context": null,
+      "msgid": "Expected: %{expect}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verwacht: %{expect}"
+        ]
+      }
+    },
+    {
+      "id": "methodology_find_c62a34f0",
+      "context": null,
+      "msgid": "Find",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Vinden"
+        ]
+      }
+    },
+    {
+      "id": "methodology_grouped_by_stage_371e3f9e",
+      "context": null,
+      "msgid": "Grouped by stage",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gegroepeerd per fase"
+        ]
+      }
+    },
+    {
+      "id": "methodology_how_isagentready_checks_websites_for_ai_c4f701ca",
+      "context": null,
+      "msgid": "How IsAgentReady checks websites for AI agents: stages, checkpoints, evidence and scoring.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Hoe IsAgentReady websites controleert voor AI-agents: fases, checkpoints, bewijs en score."
+        ]
+      }
+    },
+    {
+      "id": "methodology_how_our_checkpoints_map_to_the_3a59282d",
+      "context": null,
+      "msgid": "How our checkpoints map to the open spec",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Hoe onze checkpoints aansluiten op de open spec"
+        ]
+      }
+    },
+    {
+      "id": "methodology_how_to_fix_it_c6a57080",
+      "context": null,
+      "msgid": "How to fix it",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zo los je het op"
+        ]
+      }
+    },
+    {
+      "id": "methodology_how_to_read_a_checkpoint_f2f0f8e3",
+      "context": null,
+      "msgid": "How to read a checkpoint",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zo lees je een checkpoint"
+        ]
+      }
+    },
+    {
+      "id": "methodology_info_a6760a47",
+      "context": null,
+      "msgid": "Info",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Info"
+        ]
+      }
+    },
+    {
+      "id": "methodology_informational_41f01aaa",
+      "context": null,
+      "msgid": "Informational",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Informatief"
+        ]
+      }
+    },
+    {
+      "id": "methodology_informational_no_score_effect_7c0b35e0",
+      "context": null,
+      "msgid": "Informational, no score effect",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Informatief, geen effect op de score"
+        ]
+      }
+    },
+    {
+      "id": "methodology_introduced_53b66054",
+      "context": null,
+      "msgid": "Introduced",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toegevoegd"
+        ]
+      }
+    },
+    {
+      "id": "methodology_isagentready_priority_465c2285",
+      "context": null,
+      "msgid": "IsAgentReady priority",
+      "plural": null,
+      "translations": {
+        "en": [
+          "IsAgentReady priority"
+        ],
+        "nl": [
+          "IsAgentReady-prioriteit"
+        ]
+      }
+    },
+    {
+      "id": "methodology_mapping_lifecycle_and_references_98917ca2",
+      "context": null,
+      "msgid": "Mapping, lifecycle and references",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Koppeling, levenscyclus en bronnen"
+        ]
+      }
+    },
+    {
+      "id": "methodology_may_02c377e8",
+      "context": null,
+      "msgid": "MAY",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "MAG"
+        ]
+      }
+    },
+    {
+      "id": "methodology_measured_study_b55c8dde",
+      "context": null,
+      "msgid": "Measured study",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gemeten onderzoek"
+        ]
+      }
+    },
+    {
+      "id": "methodology_methodology_0d8d520a",
+      "context": null,
+      "msgid": "Methodology",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Methodologie"
+        ]
+      }
+    },
+    {
+      "id": "methodology_methodology_version_0502a0c2",
+      "context": null,
+      "msgid": "Methodology version",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Methodologieversie"
+        ]
+      }
+    },
+    {
+      "id": "methodology_must_fe87b35a",
+      "context": null,
+      "msgid": "MUST",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "MOET"
+        ]
+      }
+    },
+    {
+      "id": "methodology_no_ar_practice_795ded7c",
+      "context": null,
+      "msgid": "No AR practice",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen AR-practice"
+        ]
+      }
+    },
+    {
+      "id": "methodology_optional_absence_alone_is_not_a_1bc1acb2",
+      "context": null,
+      "msgid": "Optional. Absence alone is not a conformance failure.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Optional. Absence alone is not a conformance failure."
+        ],
+        "nl": [
+          "Optioneel. Alleen het ontbreken hiervan schendt de conformiteit niet."
+        ]
+      }
+    },
+    {
+      "id": "methodology_policy_information_2c5ae623",
+      "context": null,
+      "msgid": "Policy information",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Policy information"
+        ],
+        "nl": [
+          "Beleidsinformatie"
+        ]
+      }
+    },
+    {
+      "id": "methodology_policy_information_it_has_no_strength_8b23e33a",
+      "context": null,
+      "msgid": "Policy information. It has no strength.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beleidsinformatie. Dit heeft geen sterkte."
+        ]
+      }
+    },
+    {
+      "id": "methodology_profile_checkpoint_mapping_f5786608",
+      "context": null,
+      "msgid": "Profile checkpoint mapping",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Checkpoints per profiel"
+        ]
+      }
+    },
+    {
+      "id": "methodology_rate_of_the_scanned_sites_where_cabb39ec",
+      "context": null,
+      "msgid": "%{rate} of the scanned sites where this applies fail it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{rate} van de gescande sites waar dit geldt, faalt hierop."
+        ]
+      }
+    },
+    {
+      "id": "methodology_read_66329e47",
+      "context": null,
+      "msgid": "Read",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lezen"
+        ]
+      }
+    },
+    {
+      "id": "methodology_recommendation_221be054",
+      "context": null,
+      "msgid": "Recommendation",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Aanbeveling"
+        ]
+      }
+    },
+    {
+      "id": "methodology_recommended_by_the_mapped_ar_practice_62208b5d",
+      "context": null,
+      "msgid": "Recommended by the mapped AR practice or by our local policy. Check the strength source.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Recommended by the mapped AR practice or by our local policy. Check the strength source."
+        ],
+        "nl": [
+          "Aanbevolen door de gekoppelde AR-practice of door ons lokale beleid. Controleer de bron van de sterkte."
+        ]
+      }
+    },
+    {
+      "id": "methodology_retired_91c70c10",
+      "context": null,
+      "msgid": "Retired",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gestopt"
+        ]
+      }
+    },
+    {
+      "id": "methodology_revised_f2794f85",
+      "context": null,
+      "msgid": "Revised",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Herzien"
+        ]
+      }
+    },
+    {
+      "id": "methodology_run_a_new_scan_for_this_863040ff",
+      "context": null,
+      "msgid": "Run a new scan for this checkpoint:",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Start een nieuwe scan voor dit checkpoint:"
+        ]
+      }
+    },
+    {
+      "id": "methodology_scanner_data_ff70c7c9",
+      "context": null,
+      "msgid": "Scanner data",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Scannerdata"
+        ]
+      }
+    },
+    {
+      "id": "methodology_scanner_data_shows_adoption_or_failure_74ce0096",
+      "context": null,
+      "msgid": "Scanner data shows adoption or failure.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Scannerdata toont gebruik of falen."
+        ]
+      }
+    },
+    {
+      "id": "methodology_score_role_7d2ddb31",
+      "context": null,
+      "msgid": "Score role",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Rol in de score"
+        ]
+      }
+    },
+    {
+      "id": "methodology_scored_a2774751",
+      "context": null,
+      "msgid": "Scored",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Telt mee"
+        ]
+      }
+    },
+    {
+      "id": "methodology_scores_do_not_certify_agentready_conformance_aed1792a",
+      "context": null,
+      "msgid": "Scores do not certify AgentReady conformance. Mappings describe a relation to a practice, not complete verification.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scores do not certify AgentReady conformance. Mappings describe a relation to a practice, not complete verification."
+        ],
+        "nl": [
+          "Scores bewijzen geen AgentReady-conformiteit. Koppelingen beschrijven een relatie met een practice, geen volledige verificatie."
+        ]
+      }
+    },
+    {
+      "id": "methodology_scoring_document_json_577a2562",
+      "context": null,
+      "msgid": "Scoring document (JSON)",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Scoredocument (JSON)"
+        ]
+      }
+    },
+    {
+      "id": "methodology_scoring_policy_276ffaf2",
+      "context": null,
+      "msgid": "Scoring policy",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Scorebeleid"
+        ]
+      }
+    },
+    {
+      "id": "methodology_should_3e42a140",
+      "context": null,
+      "msgid": "SHOULD",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "ZOU MOETEN"
+        ]
+      }
+    },
+    {
+      "id": "methodology_stages_be7ee844",
+      "context": null,
+      "msgid": "Stages",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Fases"
+        ]
+      }
+    },
+    {
+      "id": "methodology_strength_and_evidence_ca42a118",
+      "context": null,
+      "msgid": "Strength and evidence",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sterkte en bewijs"
+        ]
+      }
+    },
+    {
+      "id": "methodology_supporting_relation_d73c392e",
+      "context": null,
+      "msgid": "Supporting relation",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Supporting relation"
+        ],
+        "nl": [
+          "Ondersteunende relatie"
+        ]
+      }
+    },
+    {
+      "id": "methodology_test_it_with_the_free_tool_ee20f317",
+      "context": null,
+      "msgid": "Test it with the free tool",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Test het met de gratis tool"
+        ]
+      }
+    },
+    {
+      "id": "methodology_the_score_uses_weights_and_points_68c66ca5",
+      "context": null,
+      "msgid": "The score uses weights and points that are separate from the spec. Only core checkpoints change the overall score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De score gebruikt gewichten en punten die los staan van de spec. Alleen kerncheckpoints veranderen de totaalscore."
+        ]
+      }
+    },
+    {
+      "id": "methodology_the_spec_f37afee5",
+      "context": null,
+      "msgid": "The spec",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De spec"
+        ]
+      }
+    },
+    {
+      "id": "methodology_this_checkpoint_is_retired_since_date_f4c4caf6",
+      "context": null,
+      "msgid": "This checkpoint is retired since %{date}. New scans do not check it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Dit checkpoint is gestopt sinds %{date}. Nieuwe scans controleren het niet."
+        ]
+      }
+    },
+    {
+      "id": "methodology_verify_0c32eb9e",
+      "context": null,
+      "msgid": "Verify",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleren"
+        ]
+      }
+    },
+    {
+      "id": "methodology_version_history_946384a9",
+      "context": null,
+      "msgid": "Version history",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Versiegeschiedenis"
+        ]
+      }
+    },
+    {
+      "id": "methodology_version_version_579c32cc",
+      "context": null,
+      "msgid": "Version %{version}",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Versie %{version}"
+        ]
+      }
+    },
+    {
+      "id": "methodology_weights_and_grades_b9599773",
+      "context": null,
+      "msgid": "Weights and grades",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gewichten en cijfers"
+        ]
+      }
+    },
+    {
+      "id": "methodology_which_checkpoints_count_toward_each_readiness_834ffebd",
+      "context": null,
+      "msgid": "Which checkpoints count toward each readiness profile",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Welke checkpoints meetellen voor elk gereedheidsprofiel"
+        ]
+      }
+    },
+    {
+      "id": "methodology_why_it_matters_a013e77a",
+      "context": null,
+      "msgid": "Why it matters",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Waarom het belangrijk is"
+        ]
+      }
+    }
+  ]
+}

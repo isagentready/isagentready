@@ -1,0 +1,247 @@
+/**
+ * String and number functions with the semantics of the Elixir standard
+ * library. Use them where the JavaScript built-in gives a different result.
+ * The port guide lists each trap with an example.
+ */
+import * as Option from "effect/Option";
+import * as Str from "effect/String";
+import * as Arr from "effect/Array";
+
+/**
+ * The characters that `String.trim/1` removes (measured on Elixir 1.20).
+ * JavaScript `trim()` also removes U+FEFF and keeps U+0085.
+ */
+const whitespaceClass =
+  "\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+
+const leadingWhitespace = new RegExp(`^[${whitespaceClass}]+`);
+const whitespaceCharacter = new RegExp(`^[${whitespaceClass}]$`);
+
+/** Returns true for a character that `String.trim/1` removes. */
+export const isElixirWhitespace = (character: string): boolean =>
+  whitespaceCharacter.test(character);
+
+/**
+ * The end of the text without trailing whitespace. A loop from the end, not
+ * the regex `[\s]+$`, which takes quadratic time on a long inner whitespace run.
+ */
+const trailingEnd = (value: string): number => {
+  let end = value.length;
+  while (end > 0 && isElixirWhitespace(value[end - 1] ?? "")) {
+    end -= 1;
+  }
+  return end;
+};
+
+/** `String.trim_trailing/1`. */
+export const trimTrailing = (value: string): string => Str.slice(value, 0, trailingEnd(value));
+
+/** `String.trim_leading/1`. */
+export const trimLeading = (value: string): string => Str.replace(value, leadingWhitespace, "");
+
+/** `String.trim/1`. */
+export const trim = (value: string): string => trimLeading(trimTrailing(value));
+
+/**
+ * `String.trim/2` with a string to remove: removes each leading and trailing
+ * occurrence of `characters` as a whole unit.
+ */
+export const trimString = (value: string, characters: string): string => {
+  if (characters === "") {
+    return value;
+  }
+  let start = 0;
+  let end = value.length;
+  while (Str.startsWith(value, characters, start) && start < end) {
+    start += characters.length;
+  }
+  while (end - characters.length >= start && Str.endsWith(value, characters, end)) {
+    end -= characters.length;
+  }
+  return Str.slice(value, start, end);
+};
+
+/**
+ * `String.downcase/1`. JavaScript `toLowerCase()` maps a final capital sigma
+ * to U+03C2. Elixir maps each code point on its own, so this function does too.
+ */
+export const downcase = (value: string): string => {
+  if (isAscii(value)) {
+    return Str.toLowerCase(value);
+  }
+  let result = "";
+  for (const character of value) {
+    result += Str.toLowerCase(character);
+  }
+  return result;
+};
+
+/** `String.upcase/1`, code point by code point. */
+export const upcase = (value: string): string => {
+  let result = "";
+  for (const character of value) {
+    result += Str.toUpperCase(character);
+  }
+  return result;
+};
+
+/** `String.downcase(value, :ascii)`: changes `A` to `Z` only. */
+export const downcaseAscii = (value: string): string => {
+  let result = "";
+  for (const character of value) {
+    result += character >= "A" && character <= "Z" ? Str.toLowerCase(character) : character;
+  }
+  return result;
+};
+
+/** True when every character is ASCII (`String.ascii_printable?` is stricter; this is the byte check). */
+export const isAscii = (value: string): boolean => {
+  for (const character of value) {
+    if (character > "\u007f") {
+      return false;
+    }
+  }
+  return true;
+};
+
+/**
+ * The separators of `String.split/1`: Unicode white space without the
+ * no-break spaces U+00A0, U+2007 and U+202F (measured on Elixir 1.20). One
+ * class with one quantifier, so the split is linear.
+ */
+const splitSeparators =
+  /[\t\n\v\f\r \u0085\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]+/u;
+
+/** `String.split/1`: the words of a text, without empty words. */
+export const splitWords = (value: string): ReadonlyArray<string> =>
+  Arr.filter(Str.split(value, splitSeparators), (word) => word !== "");
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** `String.graphemes/1`. */
+export const graphemes = (value: string): ReadonlyArray<string> =>
+  Array.from(segmenter.segment(value), (segment) => segment.segment);
+
+/** `String.length/1` counts grapheme clusters, not UTF-16 code units. */
+export const length = (value: string): number => {
+  if (isAscii(value)) {
+    return Str.replace(value, /\r\n/g, "\n").length;
+  }
+  return graphemes(value).length;
+};
+
+/**
+ * The first `end` clusters of `value`. The function segments a window at the
+ * start of the text and doubles it until the window holds more than `end`
+ * clusters. A boundary before the last cluster of a window is final, because
+ * a boundary depends only on the text before it and the character after it.
+ * A short slice of a long text so reads only the start.
+ */
+const leadingClusters = (value: string, end: number): string => {
+  let window = Math.max(end * 4, 64);
+  for (;;) {
+    const prefix = window >= value.length ? value : Str.slice(value, 0, window);
+    let count = 0;
+    let stop = 0;
+    for (const segment of segmenter.segment(prefix)) {
+      if (count === end) {
+        count += 1;
+        break;
+      }
+      count += 1;
+      stop = segment.index + segment.segment.length;
+    }
+    if (count > end || prefix === value) {
+      return Str.slice(value, 0, stop);
+    }
+    window *= 2;
+  }
+};
+
+/** `String.slice/3` with a start and a count of grapheme clusters. */
+export const slice = (value: string, start: number, count: number): string => {
+  if (start >= 0) {
+    return Arr.join(graphemes(leadingClusters(value, start + Math.max(count, 0))).slice(start), "");
+  }
+  const clusters = graphemes(value);
+  const from = start < 0 ? Math.max(clusters.length + start, 0) : start;
+  return Arr.join(clusters.slice(from, from + Math.max(count, 0)), "");
+};
+
+/** `byte_size/1` of the UTF-8 encoding. */
+export const byteSize = (value: string): number => {
+  let size = 0;
+  for (const character of value) {
+    if (character < "\u0080") {
+      size += 1;
+    } else if (character < "\u0800") {
+      size += 2;
+    } else {
+      size += character.length === 2 ? 4 : 3;
+    }
+  }
+  return size;
+};
+
+/** `binary_slice(value, 0, maxBytes)` without a split UTF-8 sequence at the end. */
+export const takeBytes = (value: string, maxBytes: number): string => {
+  if (value.length <= maxBytes / 3 || byteSize(value) <= maxBytes) {
+    return value;
+  }
+  let size = 0;
+  let index = 0;
+  for (const character of value) {
+    const characterSize = byteSize(character);
+    if (size + characterSize > maxBytes) {
+      break;
+    }
+    size += characterSize;
+    index += character.length;
+  }
+  return Str.slice(value, 0, index);
+};
+
+/** `Kernel.round/1`: rounds half away from zero. `Math.round(-2.5)` gives -2, Elixir gives -3. */
+export const round = (value: number): number =>
+  value < 0 ? -Math.round(-value) : Math.round(value);
+
+/** `Kernel.div/2`: integer division that truncates toward zero. */
+export const div = (dividend: number, divisor: number): number => Math.trunc(dividend / divisor);
+
+/** `Kernel.rem/2`: the remainder has the sign of the dividend, as `%` in JavaScript. */
+export const rem = (dividend: number, divisor: number): number => dividend % divisor;
+
+/** Compares two strings by code point, which is the byte order of their UTF-8 forms. */
+const codePoints = (value: string): ReadonlyArray<number> =>
+  Array.from(value, (character) => Option.getOrElse(Str.codePointAt(0)(character), () => 0));
+
+export const compareCodePoints = (left: string, right: string): number => {
+  const leftPoints = codePoints(left);
+  const rightPoints = codePoints(right);
+  for (const [index, point] of leftPoints.entries()) {
+    const other = rightPoints[index];
+    if (other === undefined) {
+      return 1;
+    }
+    if (point !== other) {
+      return point - other;
+    }
+  }
+  return leftPoints.length - rightPoints.length;
+};
+
+/**
+ * The iteration order of an Elixir map with string keys, for output that a
+ * checker builds from a map (for example `Enum.map(dictionary, ...)`).
+ *
+ * A map of up to 32 keys iterates in key order: binaries compare by byte, so
+ * `"B"` comes before `"a"` and U+FFFF before U+1F600 (a JavaScript sort puts
+ * U+1F600 first). A larger map iterates in hash order, which the port does not
+ * reproduce. This function then also sorts by key (see the port guide).
+ * `Map`, a JSON object and `Record` keep insertion order, so use this
+ * function where the order is visible in a result.
+ */
+export const elixirMapEntries = <V>(
+  entries: Iterable<readonly [string, V]>,
+): ReadonlyArray<readonly [string, V]> =>
+  [...entries].sort(([left], [right]) => compareCodePoints(left, right));

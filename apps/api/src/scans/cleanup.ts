@@ -1,0 +1,154 @@
+/**
+ * The cron sweep of the scan pipeline. Port of `StaleScanCleanupJob` and
+ * `Scanning.cleanup_stale_scans/1`, plus the repair that the Oban outbox
+ * made unnecessary: a pending scan whose workflow did not start.
+ *
+ * - A pending scan without a live workflow gets its workflow after
+ *   `repairAfterMs`. After `staleAfterMs` it fails, as in Elixir.
+ * - A pending scan with a live workflow waits in the queue. It is not stale.
+ * - A running scan without a live workflow fails after `staleAfterMs`.
+ * - A running scan with a live workflow can wait for a container. It fails
+ *   only after `liveRunningLimitMs`, the longest time that a workflow can
+ *   keep a scan running.
+ *
+ * Each failure is a conditional write: a scan that moved on after the read
+ * stays as it is. The sweep then stops the container and the workflow.
+ */
+import type { ScanRow } from "@isagentready/db/Rows";
+import { STALE_SCAN_TIMEOUT_MS, Scanning } from "@isagentready/db/Scanning";
+import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { ScanControl, stopQuietly } from "./cancel.ts";
+import { ScanWorkflows } from "./initiation.ts";
+import { ProgressSink } from "./pipeline.ts";
+
+/** The `error_message` of `cleanup_stale_scan/2`. */
+export const STALE_MESSAGE =
+  "Scan was stuck, timed out, and its background job was cancelled. Try again.";
+
+interface CleanupSettings {
+  readonly repairAfterMs: number;
+  readonly staleAfterMs: number;
+  readonly liveRunningLimitMs: number;
+  readonly batchSize: number;
+  /** The most pages of `batchSize` candidates that one run reads. */
+  readonly maxPages: number;
+}
+
+/**
+ * The live limit covers 40 waits of 15 seconds for a container and three
+ * attempts of 150 seconds, with a margin. A queued scan waits as pending, so
+ * the queue wait does not count. A running scan that lost its lease waits
+ * at the front of the queue, for one scan at most (inferred).
+ */
+export const defaultCleanupSettings: CleanupSettings = {
+  repairAfterMs: 60_000,
+  staleAfterMs: STALE_SCAN_TIMEOUT_MS,
+  liveRunningLimitMs: 30 * 60_000,
+  batchSize: 100,
+  maxPages: 20,
+};
+
+interface CleanupResult {
+  readonly failed: number;
+  readonly repaired: number;
+}
+
+const failStale = (scanId: string, timeoutMs: number) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const failed = yield* scanning.failStaleScan(scanId, timeoutMs);
+    if (Option.isNone(failed)) {
+      return false;
+    }
+    const progress = yield* ProgressSink;
+    const control = yield* ScanControl;
+    yield* progress.publish(scanId, { _tag: "Failed", error: STALE_MESSAGE });
+    yield* stopQuietly(control, scanId);
+    return true;
+  });
+
+type SweepAction =
+  | { readonly _tag: "Keep" }
+  | { readonly _tag: "Repair" }
+  | { readonly _tag: "Fail"; readonly timeoutMs: number };
+
+/** The action for one candidate. The table in the module comment gives the rules. */
+const sweepAction = (
+  scan: ScanRow,
+  live: boolean,
+  now: number,
+  settings: CleanupSettings,
+): SweepAction => {
+  const since = scan.status === "pending" ? scan.inserted_at : (scan.started_at ?? scan.updated_at);
+  const age = now - since;
+  if (live) {
+    return scan.status === "running" && age > settings.liveRunningLimitMs
+      ? { _tag: "Fail", timeoutMs: settings.liveRunningLimitMs }
+      : { _tag: "Keep" };
+  }
+  if (age > settings.staleAfterMs) {
+    return { _tag: "Fail", timeoutMs: settings.staleAfterMs };
+  }
+  return scan.status === "pending" ? { _tag: "Repair" } : { _tag: "Keep" };
+};
+
+/** Runs the action of one candidate. The result counts a failure and a repair. */
+const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) =>
+  Effect.gen(function* () {
+    const workflows = yield* ScanWorkflows;
+    const action = sweepAction(scan, yield* workflows.isLive(scan.id), now, settings);
+    switch (action._tag) {
+      case "Fail":
+        return { failed: (yield* failStale(scan.id, action.timeoutMs)) ? 1 : 0, repaired: 0 };
+      case "Repair":
+        return { failed: 0, repaired: (yield* Effect.isSuccess(workflows.start(scan.id))) ? 1 : 0 };
+      case "Keep":
+        return { failed: 0, repaired: 0 };
+      default: {
+        const exhaustive: never = action;
+        return exhaustive;
+      }
+    }
+  });
+
+/** One run of the cron job. */
+export const cleanupScans = (
+  settings: CleanupSettings,
+): Effect.Effect<
+  CleanupResult,
+  DatabaseError | LimitExceeded,
+  Scanning | ScanWorkflows | ScanControl | ProgressSink
+> =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const now = yield* Clock.currentTimeMillis;
+    const totals = { failed: 0, repaired: 0 };
+    let after: { readonly updatedAt: number; readonly id: string } | undefined;
+    // Kept rows (a live workflow that waits for a container) must not hide
+    // the rows behind them, so the job reads page after page.
+    for (let page = 0; page < settings.maxPages; page += 1) {
+      const candidates = yield* scanning.staleScans({
+        timeoutMs: settings.repairAfterMs,
+        limit: settings.batchSize,
+        after,
+      });
+      for (const scan of candidates) {
+        const counts = yield* handleCandidate(scan, now, settings);
+        totals.failed += counts.failed;
+        totals.repaired += counts.repaired;
+      }
+      const last = Arr.last(candidates);
+      if (last._tag === "None" || candidates.length < settings.batchSize) {
+        break;
+      }
+      after = { updatedAt: last.value.updated_at, id: last.value.id };
+    }
+    if (totals.failed > 0 || totals.repaired > 0) {
+      yield* Effect.logInfo("Scan cleanup").pipe(Effect.annotateLogs(totals));
+    }
+    return totals;
+  });

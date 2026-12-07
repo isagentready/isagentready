@@ -1,0 +1,522 @@
+---
+slug: "seo-vs-aeo-how-traditional-search-differs-from-ai-optimization"
+title: "SEO vs AEO: How Traditional Search Optimization Differs from AI Optimization"
+description: "SEO optimizes for rankings and AEO optimizes for citations. We compare the two, with the Princeton GEO study, zero-click statistics and practical strategies."
+tags: ["ai-agents","seo","getting-started"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-13"
+readingTime: 12
+order: 17
+---
+
+<ProseText>Search optimization used to mean ranking higher on Google. You researched keywords, built backlinks, optimized meta tags, and waited for the blue links to deliver traffic. That playbook worked for twenty years, but it no longer covers everything.</ProseText>
+
+<ProseText>The rise of <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink>, Perplexity, <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">Google AI Overviews</TextLink>, and <TextLink href="/en/blog/how-claude-selects-sources-to-cite">Claude</TextLink> has created a parallel search ecosystem. Users get direct answers, combined from multiple sources, without clicking a link. Zero-click Google searches rose from 56% in 2024 to 69% in 2025, and ChatGPT alone serves over 800 million weekly users. For a growing share of queries, you ask "how do I rank?" and also "how do I become the source that AI cites?"</ProseText>
+
+<ProseText>That shift has created a new discipline, and the industry has not settled on a name for it. <strong>AEO (Answer Engine Optimization)</strong>, <strong>GEO (Generative Engine Optimization)</strong>, and <strong>AIO (AI Optimization)</strong> are all in use. They describe the same task, optimizing for AI-powered search, and that task needs a different approach than optimizing for traditional search engines.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>To check where your site stands, <TextLink href="https://isagentready.com">run a free AI agent readiness scan</TextLink>. It inspects crawler access, structured data, content structure, and agent protocols.</ProseText>
+
+</Callout>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="ZERO-CLICK SEARCHES 2025" value="69%" variant="default" />
+
+  <StatCard label="CHATGPT WEEKLY USERS" value="800M+" variant="default" />
+
+  <StatCard label="DAILY GOOGLE SEARCHES" value="8.5B" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="the-terminology">AEO, GEO, and AIO: what the labels mean</ProseHeading>
+
+<ProseText>No single term has won yet, and you will see all three used interchangeably. This is what each one means:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-chat-centered-text-bold" iconColor="teal" title="AEO" description="Answer Engine Optimization is the most common label. It focuses on earning citations in featured snippets, voice assistants, and AI chatbots." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="GEO" description="Generative Engine Optimization was coined by a Princeton research team. It focuses on visibility in AI-generated responses from LLMs." />
+
+  <AlertCard icon="ph-globe-bold" iconColor="coral" title="AIO" description="AI Optimization is the umbrella term for all AI-driven discovery systems. It includes both AEO and GEO strategies." />
+
+</div>
+
+<ProseText><strong>AEO</strong> is the most established term, and it appears in publications from <TextLink href="https://adage.com/career-development/ad-age-encyclopedia/aa-answer-engine-optimization-aeo-definition/" target="_blank">Ad Age</TextLink>, <TextLink href="https://cxl.com/blog/answer-engine-optimization-aeo-the-comprehensive-guide/" target="_blank">CXL</TextLink>, and <TextLink href="https://www.conductor.com/academy/answer-engine-optimization/" target="_blank">Conductor</TextLink>. <strong>GEO</strong> has an academic basis in a <TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">peer-reviewed paper from Princeton, Georgia Tech, and the Allen Institute for AI</TextLink>, published at KDD 2024. <strong>AIO</strong> is the broadest term. It works as a strategic framework but is less common in practice.</ProseText>
+
+<ProseText>This article uses <strong>AEO</strong> as the main term, and the strategies apply whichever label you prefer.</ProseText>
+
+<ProseHeading level="h2" id="fundamental-difference">The core difference: rankings versus citations</ProseHeading>
+
+<ProseText>Traditional SEO aims for a higher <strong>position in a list</strong>, whereas AEO aims for <strong>inclusion in an answer</strong>. That difference shapes what content you create and how you structure it, and it changes how you measure success.</ProseText>
+
+<ProseText>In traditional search, Google crawls your page, indexes it, and ranks it against competing pages for a given query, and the output is a ranked list. Position 1 gets roughly 27% of clicks and position 10 gets about 2.5%, so your job is to climb that list.</ProseText>
+
+<ProseText>In AI search, the engine retrieves information from multiple sources, combines it into one answer, and optionally cites where it got it. There is no "position 1." Your content is either cited or left out. The engine also does not rank whole pages. It indexes and retrieves <strong>sub-document snippets</strong> (individual paragraphs, sentences, or data points that answer specific parts of a question).</ProseText>
+
+<Callout type="important">
+
+  <ProseText>Microsoft's Bing team describes it this way: "Ranking still happens, but it's less about ordering entire pages and more about which pieces of content earn a place in the final answer." The move from page-level ranking to snippet-level selection is the main difference between SEO and AEO.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-traditional-seo-works">How traditional SEO works</ProseHeading>
+
+<ProseText>Search engines have refined the traditional SEO loop over two decades:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Crawling and indexing.</strong> Bots fetch your pages, follow links, and store the content in an index.</li>
+
+  <li><strong>Keyword matching.</strong> When someone searches, the engine matches the query against indexed pages.</li>
+
+  <li><strong>Ranking signals.</strong> Hundreds of factors set the final order, including backlinks, page speed, mobile layout, relevance, and domain authority.</li>
+
+  <li><strong>Output.</strong> The engine displays a ranked list of 10 blue links per page, plus ads, snippets, and knowledge panels.</li>
+
+  <li><strong>Success metric.</strong> The metric is click-through rate (CTR) from the search results page to your website.</li>
+
+</ProseList>
+
+<ProseText>The SEO tool ecosystem is built around this model. Keyword research tools, rank trackers, backlink analyzers, and technical audit tools all assume the goal is to climb a ranked list, and for traditional Google Search that assumption still holds. Google processes 8.5 billion searches daily, and organic search remains the largest traffic channel for most websites.</ProseText>
+
+<ProseHeading level="h2" id="how-ai-search-works">How AI search engines select sources</ProseHeading>
+
+<ProseText>AI search engines skip the list of links and <strong>generate an answer</strong> directly by retrieving passages, judging their reliability, and combining them into one reply. The pipeline runs in five steps:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Query understanding.</strong> NLP models parse the question, infer what the user wants, and often split it into smaller sub-queries.</li>
+
+  <li><strong>Retrieval.</strong> The system queries its index or a live search API for individual passages and data points instead of whole pages.</li>
+
+  <li><strong>Evaluation.</strong> The engine scores each retrieved snippet for relevance, authority, freshness, and factual consistency.</li>
+
+  <li><strong>Synthesis.</strong> The LLM merges facts from multiple sources into a single written answer.</li>
+
+  <li><strong>Citation.</strong> Some AI engines, such as ChatGPT, Perplexity, and Google AI Overviews, attach inline citations to the sources they used.</li>
+
+</ProseList>
+
+<ProseText>Each AI platform handles these steps differently. <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">Google AI Overviews</TextLink> uses a <strong>query fan-out technique</strong> that breaks a question into subtopics and runs several searches at the same time. <TextLink href="/en/blog/how-chatgpt-chooses-which-websites-to-cite">ChatGPT</TextLink> combines a search index (originally Bing, now multi-source) with its trained knowledge. Perplexity runs live web searches and returns results with transparent source attribution.</ProseText>
+
+<ProseText>In other words, your content competes to be <strong>the snippet that answers one specific sub-question</strong> inside a larger combined response.</ProseText>
+
+<ProseHeading level="h2" id="key-differences">The main differences: SEO versus AEO</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Dimension</Eyebrow>
+
+        <Eyebrow as="th">Traditional SEO</Eyebrow>
+
+        <Eyebrow as="th">AEO (AI Optimization)</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Goal</td>
+
+        <td>Rank higher in a list of links</td>
+
+        <td>Be cited in a synthesized answer</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Unit of optimization</td>
+
+        <td>Entire pages</td>
+
+        <td>Individual paragraphs and snippets</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Primary platforms</td>
+
+        <td>Google, Bing, Yahoo</td>
+
+        <td>ChatGPT, Perplexity, Google AI Overviews, Claude</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Query type</td>
+
+        <td>Keyword-centric (1-3 words)</td>
+
+        <td>Conversational, natural language questions</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content format</td>
+
+        <td>Long-form, keyword-optimized</td>
+
+        <td>Structured Q&A, concise answers, data-rich</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Success metric</td>
+
+        <td>Rankings, CTR, organic traffic</td>
+
+        <td>Citations, brand mentions, snippet inclusion</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">User behavior</td>
+
+        <td>Clicks through to your website</td>
+
+        <td>Gets the answer without clicking (zero-click)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Authority signal</td>
+
+        <td>Backlinks and domain authority</td>
+
+        <td>E-E-A-T, citations from trusted sources, factual accuracy</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Structured data</td>
+
+        <td>Helpful for rich snippets</td>
+
+        <td>Helps AI engines extract content</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Content freshness</td>
+
+        <td>Important for news queries</td>
+
+        <td>3.2x more citations for content updated within 30 days</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-seo-gets-right">What SEO gets right (and still matters for AEO)</ProseHeading>
+
+<ProseText>AEO extends SEO instead of replacing it. Many SEO basics still apply, and some SEO professionals argue that AEO is simply "good SEO" taken further.</ProseText>
+
+<ProseText>These SEO foundations carry over:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>Technical health.</strong> Fast load times, clean mobile layouts, working crawl paths, and accurate canonical tags help AI crawlers just as much as Googlebot.</li>
+
+  <li><strong>Domain authority.</strong> Backlinks remain the \#1 predictor of ChatGPT citations, with sites above 350,000 referring domains earning 5x more citations than sites with 2,500 domains.</li>
+
+  <li><strong>Content quality.</strong> Well-researched, accurate, and complete content is what both Google and AI engines draw from.</li>
+
+  <li><strong>Crawl access.</strong> If search engine bots cannot reach your content, AI bots cannot either. Robots.txt, CDN rules, and firewall configurations matter for both.</li>
+
+</ProseList>
+
+<ProseText>Traditional SEO also has a measurable ROI that AEO cannot yet match. Industry benchmarks put the ROI of organic search at an estimated 8x, and for most businesses Google remains the primary traffic driver. Keep your SEO work and add AEO on top of it.</ProseText>
+
+<ProseHeading level="h2" id="what-changes-for-aeo">What changes when you optimize for AI</ProseHeading>
+
+<ProseText>These seven tactics are where AEO departs from traditional SEO. Some did not exist in traditional SEO, and others carry more weight for AI search engines.</ProseText>
+
+<ProseHeading level="h3" id="answer-first-content">1. Answer-first content structure</ProseHeading>
+
+<ProseText>In SEO, you could bury the answer deep in a long article to raise time-on-page and ad impressions. In AEO, that works against you. A <TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">study of 3 million ChatGPT responses</TextLink> found that <strong>44.2% of citations come from the first 30% of content</strong>.</ProseText>
+
+<ProseText>For AEO, start with a <strong>40-60 word direct answer</strong>, then add context and supporting detail.</ProseText>
+
+<ProseHeading level="h3" id="qa-headings">2. Question-based headings</ProseHeading>
+
+<ProseText>Traditional SEO headings are keyword-focused, such as "Domain Authority Metrics" or "Link Building Strategy." For AEO, write headings as questions, such as "How does domain authority affect AI citations?" or "What link building strategies work for AI search?"</ProseText>
+
+<ProseText><TextLink href="https://www.growth-memo.com/p/the-science-of-how-ai-picks-its-sources" target="_blank">Kevin Indig (Growth Memo)</TextLink> found that <strong>78.4% of ChatGPT citations tied to questions came from H2 headings</strong>. ChatGPT tends to treat an H2 as a prompt and the paragraph below it as the answer. A conversational Q&A structure is associated with roughly double the citation likelihood of keyword-focused headings.</ProseText>
+
+<ProseHeading level="h3" id="structured-data-critical">3. Structured data: machine-readable, and a strong correlate</ProseHeading>
+
+<ProseText>In traditional SEO, structured data (schema markup) is optional and earns you rich snippets. In AEO, it makes your content machine-readable, which helps AI systems read and extract it. A <TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">study on AI search visibility</TextLink> found that <strong>6.2% of ChatGPT-visible sites had FAQPage schema versus only 0.8% of non-visible sites</strong>, a nearly 8x difference. This is a correlation. Cited pages tend to be well-structured, but the schema does not earn the citation on its own.</ProseText>
+
+<ProseText>Schema markup breaks down into three layers:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Entity-level schema</strong> (who and what): Organization, Person, Product.</li>
+
+  <li><strong>Content-level schema</strong> (how and why): Article, FAQPage, HowTo, Review.</li>
+
+  <li><strong>Relationship schema</strong> (connections): sameAs, about, isPartOf, mainEntityOfPage.</li>
+
+</ProseList>
+
+<ProseText>Even so, 31.2% of websites use no structured data at all. <TextLink href="/en/blog/how-google-ai-overviews-selects-sources">Google AI Overviews research</TextLink> found schema markup correlated with a <strong>+73% selection rate</strong> in Google AI Overviews, and <strong>96% of AI Overview citations</strong> came from sources with strong E-E-A-T signals. Both are correlations within Google AI Overviews, and they do not show that schema causes citations. A 2026 <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs study</TextLink> of 1,885 pages found that adding schema did not measurably change AI-search citations. To see how structured data fits into <TextLink href="/en/blog/what-is-ai-agent-readiness">AI agent readiness</TextLink>, scan your current setup.</ProseText>
+
+<ProseHeading level="h3" id="statistics-and-citations">4. Statistics and source citations in your content</ProseHeading>
+
+<ProseText>The <TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">Princeton GEO study</TextLink> was the first peer-reviewed research on AI search optimization, and the researchers tested specific content strategies against a benchmark of 10,000 queries. The three most effective tactics all <strong>added verifiable information</strong>:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <StatCard label="CITE SOURCES" value="+40%" variant="default" />
+
+  <StatCard label="ADD QUOTATIONS" value="+35%" variant="default" />
+
+  <StatCard label="ADD STATISTICS" value="+30%" variant="default" />
+
+</div>
+
+<ProseText>These tactics gave 30-40% more visibility than the baselines, while keyword stuffing <strong>performed 10% worse than baseline</strong>. In this benchmark, keyword density did not help, and verifiable, data-rich content did.</ProseText>
+
+<ProseHeading level="h3" id="entity-richness">5. Entity richness over keyword density</ProseHeading>
+
+<ProseText>Traditional SEO focuses on keyword density and semantic variations, while AEO focuses on <strong>entities</strong> such as people, brands, tools, and places. Passages cited in ChatGPT responses averaged <strong>20.6% proper nouns</strong>, compared with 5-8% in typical English text.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="PROPER NOUNS IN CITED TEXT" value="20.6%" variant="default" />
+
+  <StatCard label="TYPICAL ENGLISH TEXT" value="5-8%" variant="default" />
+
+</div>
+
+<ProseText>Write "Stripe, Shopify, and HubSpot use this approach" instead of "many companies use this approach." Specific entities reduce ambiguity, which makes your claims easier for an AI engine to verify and cite.</ProseText>
+
+<ProseHeading level="h3" id="crawler-access">6. AI crawler access management</ProseHeading>
+
+<ProseText>SEO requires Googlebot access, while AEO requires access for several AI crawlers that each have their own rules. OpenAI runs three (OAI-SearchBot, GPTBot, ChatGPT-User), and Google uses Googlebot for AI Overviews. Anthropic has ClaudeBot for training and a separate system for Claude Search, and Perplexity uses PerplexityBot.</ProseText>
+
+<ProseText>You used to manage one relationship in your <InlineCode>robots.txt</InlineCode> (with Google). Now you manage many more, and the rules keep changing. As of December 2025, OpenAI's ChatGPT-User bot ignores <InlineCode>robots.txt</InlineCode> entirely for user-initiated browsing. Beyond crawler access, emerging agent protocols such as <TextLink href="/en/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP</TextLink> and <TextLink href="/en/blog/what-is-webmcp-and-why-your-website-needs-it">WebMCP</TextLink> let you expose structured capabilities directly to AI agents.</ProseText>
+
+<ProseHeading level="h3" id="freshness-premium">7. The freshness premium</ProseHeading>
+
+<ProseText>Content freshness matters in traditional SEO, particularly for news queries. In AEO, it appears to matter for <strong>more query types</strong>. Wellows data (via Search Engine Land) found that content updated within 30 days is associated with about <strong>3.2x more AI citations</strong> than stale content, a larger freshness effect than Google applies to most query types.</ProseText>
+
+<ProseText>Publishing an article once and leaving it untouched works poorly for AEO. Regular updates with current statistics, recent examples, and updated dates show AI engines that your content is maintained.</ProseText>
+
+<ProseHeading level="h2" id="measuring-success">Measuring success: how AEO metrics differ</ProseHeading>
+
+<ProseText>Many organizations find this hard to measure. Traditional SEO has mature tooling (Google Search Console, Ahrefs, Semrush) and clear metrics such as rankings, traffic, CTR, and conversions, while AEO metrics are newer and harder to track.</ProseText>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Metric</Eyebrow>
+
+        <Eyebrow as="th">SEO</Eyebrow>
+
+        <Eyebrow as="th">AEO</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Primary KPI</td>
+
+        <td>Organic traffic volume</td>
+
+        <td>AI citation count and frequency</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Visibility</td>
+
+        <td>Keyword rankings</td>
+
+        <td>Featured snippet captures + AI mentions</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Engagement</td>
+
+        <td>CTR, time on page, bounce rate</td>
+
+        <td>Brand search volume, direct traffic growth</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Conversion</td>
+
+        <td>Goal completions from organic</td>
+
+        <td>Indirect conversions (AI visitor to direct visit to conversion)</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Tools</td>
+
+        <td>Search Console, Ahrefs, Semrush</td>
+
+        <td>Emerging: OmniSEO, manual AI platform testing</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseText><strong>Declining traffic does not always mean declining impact.</strong> NerdWallet reported 35% revenue growth despite a 20% decrease in site traffic. AI answers surfaced its content, which built brand recognition that converted later through direct visits. Semrush found that visitors arriving from AI sources convert <strong>4.4x better</strong> than traditional organic traffic.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="SITE TRAFFIC" value="-20%" variant="default" />
+
+  <StatCard label="REVENUE GROWTH" value="+35%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="the-zero-click-reality">The zero-click reality</ProseHeading>
+
+<ProseText>This shift creates a tension. If AI gives users the answer directly, they have less reason to click through to your site, so SEO drives clicks while AEO often reduces them.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ZERO-CLICK RATE (NO AI OVERVIEW)" value="60%" animateTo={60} animateSuffix="%" variant="default" />
+
+  <StatCard label="ZERO-CLICK RATE (WITH AI OVERVIEW)" value="83%" animateTo={83} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>Queries that show an AI Overview hit an 83% zero-click rate versus 60% on standard results, and click-through rate drops from 15% to 8%. For basic informational pages like DIY guides, recipes, and simple how-tos, some publishers report 40-70% traffic drops.</ProseText>
+
+<ProseText>Zero-click does not mean zero value, though. When an AI engine cites your brand as the source, users see your brand next to the answer. The difficulty is measuring and monetizing that visibility.</ProseText>
+
+<ProseHeading level="h2" id="practical-strategy">A practical strategy: running SEO and AEO together</ProseHeading>
+
+<ProseText>You do not need to pick one discipline over the other. Four steps cover both channels at once:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-wall-bold" iconColor="teal" title="1. SEO FOUNDATION">
+
+    <ProseText>Keep your technical SEO in shape with fast pages, mobile-friendly layouts, clean crawl paths, and sensible internal linking. Both Google and AI engines rely on that base.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="gold" title="2. STRUCTURED DATA">
+
+    <ProseText>Add FAQPage, Article, HowTo, and Organization schema so parsers can read your pages reliably. Keep in mind that the nearly 8x visibility gap is a correlation, and the 2026 Ahrefs study found that adding schema alone did not raise citations.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="coral" title="3. ANSWER-FIRST CONTENT">
+
+    <ProseText>Lead key pages with question-based H2 headings, short answers right underneath, and supporting paragraphs backed by concrete data.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="4. AI CRAWLER ACCESS">
+
+    <ProseText>Audit your <InlineCode>robots.txt</InlineCode> for all major AI crawlers, and allow OAI-SearchBot, ClaudeBot, PerplexityBot, and Googlebot access to your content.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Update content regularly.</strong> The 3.2x freshness association suggests a review at least once a quarter.</li>
+
+  <li><strong>Add statistics and citations.</strong> The Princeton study showed a 30-40% visibility improvement from verifiable data.</li>
+
+  <li><strong>Use specific entities.</strong> Name real brands, tools, and people instead of vague placeholders.</li>
+
+  <li><strong>Monitor both channels.</strong> Track traditional rankings alongside AI citation frequency.</li>
+
+  <li><strong>Server-side render core content.</strong> Fetch-only crawlers and non-rendered retrieval need core content in the server-rendered HTML. Render-capable crawlers and browser agents may execute JavaScript within product-specific limits. Learn more about <TextLink href="/en/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">how AI agents see your website through the accessibility tree</TextLink>.</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>A <TextLink href="https://isagentready.com">free AI agent readiness scan</TextLink> checks how your site performs across SEO and AEO basics, including crawler access, structured data, semantic HTML, server-side rendering, and content structure.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="wrap-up">Wrapping up</ProseHeading>
+
+<ProseText>SEO and AEO work as layers. SEO remains the foundation for web visibility, and AEO decides whether AI engines cite your content when they synthesize answers for the 800+ million people who use ChatGPT weekly.</ProseText>
+
+<ProseText>Businesses that handle this transition well keep their SEO basics strong and adapt their content structure, metadata, and crawler access for AI engines. They also accept that traffic volume may fall while conversion quality rises. For the wider picture, see our analysis of <TextLink href="/en/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">key insights from Vercel's 2026 AEO report</TextLink>.</ProseText>
+
+<ProseText>The terminology will probably settle. Whether we call it AEO, GEO, or AIO matters less than the shift itself, and <strong>search is moving from "who ranks highest" to "who gets cited as the answer."</strong> Organizations that plan for both questions are better placed for this shift.</ProseText>
+
+<ProseHeading level="h2" id="sources">Sources</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://arxiv.org/abs/2311.09735" target="_blank">Princeton/Georgia Tech/Allen AI: GEO: Generative Engine Optimization</TextLink> (Peer-reviewed study from KDD 2024 on content strategies for AI search visibility)</li>
+
+  <li><TextLink href="https://cxl.com/blog/answer-engine-optimization-aeo-the-comprehensive-guide/" target="_blank">CXL: Answer Engine Optimization (AEO), The Comprehensive Guide</TextLink> (Zero-click statistics, business impact data, and AEO strategy framework)</li>
+
+  <li><TextLink href="https://searchengineland.com/chatgpt-citations-content-study-469483" target="_blank">Search Engine Land: 3M ChatGPT Responses, 30M Citations</TextLink> (Content structure analysis showing front-loading and Q&A heading effects)</li>
+
+  <li><TextLink href="https://wellows.com/insights/chatgpt-citations-report/" target="_blank">Wellows: 7K Queries, 485K Citations</TextLink> (Domain authority and content freshness correlation data)</li>
+
+  <li><TextLink href="https://insightland.org/blog/structured-data-ai-search/" target="_blank">Insightland: Structured Data and AI Search</TextLink> (FAQPage schema visibility correlation, 6.2% vs 0.8%)</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/a-little-clarity-on-seo-geo-and-aeo/565522/" target="_blank">Search Engine Journal: A Little Clarity on SEO, GEO, and AEO</TextLink> (Sub-document processing and industry terminology debate)</li>
+
+  <li><TextLink href="https://firstpagesage.com/reports/top-generative-ai-chatbots" target="_blank">First Page Sage: Top Generative AI Chatbots by Market Share</TextLink> (ChatGPT and AI platform usage statistics, February 2026)</li>
+
+  <li><TextLink href="https://click-vision.com/zero-click-search-statistics" target="_blank">Click Vision: Zero Click Search Statistics 2026</TextLink> (Zero-click rates with and without AI Overviews)</li>
+
+  <li><TextLink href="https://www.position.digital/blog/ai-seo-statistics/" target="_blank">Position Digital: 100+ AI SEO Statistics for 2026</TextLink> (AI search optimization data roundup)</li>
+
+  <li><TextLink href="https://adage.com/career-development/ad-age-encyclopedia/aa-answer-engine-optimization-aeo-definition/" target="_blank">Ad Age Encyclopedia: Answer Engine Optimization Definition</TextLink> (Industry-standard AEO terminology)</li>
+
+</ProseList>

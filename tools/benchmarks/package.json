@@ -1,0 +1,14 @@
+{
+  "name": "@isagentready/benchmark-tool",
+  "private": true,
+  "bin": {
+    "isagentready-benchmark": "./src/main.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@isagentready/benchmarks": "workspace:*",
+    "@isagentready/db": "workspace:*",
+    "effect": "catalog:"
+  }
+}

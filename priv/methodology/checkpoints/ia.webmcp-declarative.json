@@ -1,0 +1,73 @@
+{
+  "id": "ia.webmcp-declarative",
+  "legacy_id": "4.1",
+  "ar_practice_ids": [
+    "AR-ACT-07"
+  ],
+  "ar_mapping": "full",
+  "name": "WebMCP declarative API",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-07",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "WebMCP form annotations describe potential browser tools. Static source inspection does not execute the tools or verify that a signed-in task can finish.",
+  "references": [
+    {
+      "title": "WebMCP specification",
+      "url": "https://webmachinelearning.github.io/webmcp/",
+      "kind": "guide"
+    },
+    {
+      "title": "WebMCP Chrome Early Preview",
+      "url": "https://developer.chrome.com/blog/webmcp-epp",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Annotate your main forms with WebMCP toolname and tooldescription attributes.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add toolname and tooldescription to each form that agents may use.",
+        "code_example": "<form toolname=\"search\" tooldescription=\"Search products by keyword\">\n  <input name=\"q\" toolparamdescription=\"Search keywords\">\n</form>",
+        "language": "html"
+      },
+      {
+        "order": 2,
+        "action": "Or register tools in JavaScript with document.modelContext.registerTool().",
+        "code_example": "document.modelContext.registerTool({\n  name: \"search\",\n  description: \"Search products\",\n  inputSchema: {type: \"object\", properties: {q: {type: \"string\"}}},\n  execute: async ({q}) => ({content: []})\n});",
+        "language": "javascript"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.webmcp-declarative"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/",
+    "expect": "The HTML contains a form with toolname and tooldescription attributes"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "WebMCP declaratieve API",
+      "why": "WebMCP-formulierannotaties beschrijven mogelijke browsertools. Statische broninspectie voert de tools niet uit en verifieert niet dat een aangemelde taak kan worden afgerond.",
+      "fix_summary": "Annoteer je belangrijkste formulieren met de WebMCP-attributen toolname en tooldescription.",
+      "steps": [
+        "Voeg toolname en tooldescription toe aan elk formulier dat agents mogen gebruiken.",
+        "Of registreer tools in JavaScript met document.modelContext.registerTool()."
+      ],
+      "verify_expect": "De HTML bevat een formulier met de attributen toolname en tooldescription"
+    }
+  }
+}

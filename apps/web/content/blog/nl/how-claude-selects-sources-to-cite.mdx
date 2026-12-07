@@ -1,0 +1,372 @@
+---
+slug: "how-claude-selects-sources-to-cite"
+title: "Hoe Claude Search bronnen selecteert om te citeren"
+description: "Claude's resultaten komen 86,7% overeen met Brave Search. We behandelen drie crawlers, dynamische filtering en bronselectie."
+tags: ["ai-agents","seo","claude"]
+author: "Bart Waardenburg"
+publishedAt: "2026-02-03"
+readingTime: 9
+order: 20
+---
+
+<ProseText>De webzoekfunctie van Claude draait bijna volledig op Brave Search. BrightEdge mat een <TextLink href="https://www.brightedge.com/claude-search" target="_blank">86,7% overlap</TextLink> tussen citaties van Claude en Brave's organische resultaten, dus wat Claude citeert staat meestal ook hoog in Brave.</ProseText>
+
+<ProseText>Dit artikel bouwt op de crawler-documentatie van Anthropic, API-specificaties, studies van derden en technische publicaties. Het beschrijft hoe Claude bronnen kiest en waarin dat verschilt van ChatGPT en Google AI Overviews.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Wil je weten hoe je site ervoor staat bij Claude? <TextLink href="https://isagentready.com">Doe een gratis AI agent readiness scan</TextLink> voor een check op crawler-toegang, contentstructuur en semantische HTML.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="brave-search-backbone">Brave Search als basis</ProseHeading>
+
+<ProseText>In maart 2025 <TextLink href="https://techcrunch.com/2025/03/21/anthropic-appears-to-be-using-brave-to-power-web-searches-for-its-claude-chatbot/" target="_blank">bevestigde TechCrunch</TextLink> dat Claude's webzoekfunctie draait op Brave Search, en dat bepaalt de basis voor zichtbaarheid in Claude.</ProseText>
+
+<ProseText>De <TextLink href="https://www.brightedge.com/claude-search" target="_blank">BrightEdge-analyse</TextLink> zette cijfers op die overlap: <strong>86,7% van Claude's geciteerde resultaten komt overeen met Brave's hoogste niet-gesponsorde organische resultaten</strong>. ChatGPT haalt ter vergelijking 26,7% overlap met Bing, waardoor Claude veel dichter bij zijn zoekbackend blijft.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="CLAUDE + BRAVE" value="86.7%" animateTo={87} animateSuffix="%" variant="default" />
+
+  <StatCard label="CHATGPT + BING" value="26.7%" animateTo={27} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>In de index van Brave komen is de eerste drempel, omdat <strong>het grootste deel van Claude's citaties uit Brave's topresultaten komt</strong>. Een pagina heeft bezoeken nodig van minstens <strong>20 unieke Brave-gebruikers</strong> met datadeling aan voordat die in aanmerking komt voor indexering in Brave. Gevestigde domeinen met gevarieerd verkeer halen die lat makkelijker.</ProseText>
+
+<Callout type="note">
+
+  <ProseText>Brave's index is kleiner en strenger dan die van Google of Bing. Omdat sites die daar goed scoren meestal gevestigde, sterke bronnen zijn, werkt de index als een ingebouwd kwaliteitsfilter voor Claude's citaties.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="three-crawlers">Drie crawlers, drie doelen</ProseHeading>
+
+<ProseText>Anthropic draait <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">drie afzonderlijke crawlers</TextLink>, elk met één taak. De documentatie werd voor het laatst bijgewerkt op 20 februari 2026, toen de nieuwste bot erbij kwam.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-magnifying-glass-bold" iconColor="teal" title="CLAUDE-SEARCHBOT" description="Indexeert en beoordeelt pagina's voor zoekresultaten. Blokkeren verkleint je zichtbaarheid en nauwkeurigheid in zoekantwoorden van Claude." />
+
+  <AlertCard icon="ph-brain-bold" iconColor="gold" title="CLAUDEBOT" description="Crawlt pagina's voor trainingsdata van AI-modellen. Je kunt deze bot apart blokkeren zonder je vindbaarheid te raken." />
+
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Haalt pagina's op wanneer een gebruiker Claude vraagt een specifieke URL te lezen. Respecteert nog steeds robots.txt, anders dan het equivalent van OpenAI." />
+
+</div>
+
+<ProseText>Anders dan OpenAI <strong>respecteren alle drie de crawlers van Anthropic nog steeds <InlineCode>robots.txt</InlineCode></strong>, inclusief <InlineCode>Claude-User</InlineCode>. OpenAI stopte in december 2025 met het respecteren van robots.txt voor ChatGPT-User. De bots van Anthropic ondersteunen ook de niet-standaard <InlineCode>Crawl-delay</InlineCode>-directive en proberen geen CAPTCHA's te omzeilen.</ProseText>
+
+<ProseText>Zoals <TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal meldde</TextLink>, geeft die splitsing site-eigenaren fijnmazigere controle dan andere AI-platformen bieden. Je kunt zoekindexering toestaan terwijl je training blokkeert, of pagina's op verzoek van gebruikers toelaten terwijl je geautomatiseerd crawlen beperkt.</ProseText>
+
+<ProseText>Met deze <InlineCode>robots.txt</InlineCode> sta je zoeken en browsen toe en blokkeer je training:</ProseText>
+
+<CodeBlock language="plain" title="robots.txt - Allow search and browsing, block training" code={"# Allow Claude search indexing\nUser-agent: Claude-SearchBot\nAllow: /\n\n# Allow Claude user-initiated browsing\nUser-agent: Claude-User\nAllow: /\n\n# Block AI model training (optional)\nUser-agent: ClaudeBot\nDisallow: /"} />
+
+<Callout type="important">
+
+  <ProseText>Anders dan OpenAI publiceert Anthropic <strong>geen</strong> IP-ranges voor zijn crawlers. Ze gebruiken publieke IP-adressen van serviceproviders, waardoor blokkeren op IP onbetrouwbaar is. Gebruik daarom user-agent-regels in <InlineCode>robots.txt</InlineCode> en meld problemen via <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="source-selection-process">Hoe Claude bronnen selecteert</ProseHeading>
+
+<ProseText>Anthropic's <TextLink href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool" target="_blank">API-documentatie</TextLink> beschrijft de bronselectie van Claude als een proces in meerdere stappen:</ProseText>
+
+<ProseList type="ol">
+
+  <li><strong>Beslissing om te zoeken:</strong> Claude bepaalt zelf of zoeken nodig is op basis van <strong>actualiteit</strong> (vraagt het onderwerp om recente info?), <strong>specificiteit</strong> (hoe gericht is de vraag?) en <strong>intentie</strong> (wat wil de gebruiker bereiken?).</li>
+
+  <li><strong>Zoekuitvoering:</strong> de Brave Search API geeft de hoogste organische resultaten terug.</li>
+
+  <li><strong>Contentevaluatie:</strong> Claude filtert pagina's op <strong>relevantie, duidelijkheid en extraheerbaarheid</strong>.</li>
+
+  <li><strong>Iteratie:</strong> Claude kan deze lus tot <strong>tien keer</strong> herhalen binnen één gespreksbeurt en de zoekopdracht telkens aanscherpen.</li>
+
+</ProseList>
+
+<ProseText>Volgens de <TextLink href="https://groundy.com/articles/claude-s-web-search-changes-everything-ai/" target="_blank">Groundy-analyse</TextLink> kiest Claude bij voorkeur teksten die "beknopt, actueel en nauw aansluiten bij de formulering en intentie van de gebruiker." Dat bevoordeelt pagina's die vragen in natuurlijke taal beantwoorden boven teksten vol zoekwoorden. Het past bij de verschuiving van <TextLink href="/nl/blog/seo-vs-aeo-how-traditional-search-differs-from-ai-optimization">traditionele SEO naar AI Engine Optimization (AEO)</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="dynamic-filtering">Dynamic filtering: waarom schone HTML ertoe doet</ProseHeading>
+
+<ProseText>In februari 2026 lanceerde Anthropic <TextLink href="https://claude.com/blog/improved-web-search-with-dynamic-filtering" target="_blank">dynamic filtering</TextLink>, waarmee Claude <strong>Python-code</strong> schrijft en uitvoert om ruwe HTML op te schonen voordat die het contextvenster bereikt.</ProseText>
+
+<ProseText>In de praktijk stript dat filter:</ProseText>
+
+<ProseList type="ul">
+
+  <li>Navigatiemenu's en zijbalken</li>
+
+  <li>Voetteksten en boilerplate</li>
+
+  <li>Advertenties en tracking-markup</li>
+
+  <li>Irrelevante metadata</li>
+
+</ProseList>
+
+<ProseText>Bij de aankondiging meldde Anthropic deze resultaten:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="ACCURACY BOOST" value="+11%" animateTo={11} animateSuffix="%" variant="default" />
+
+  <StatCard label="TOKEN SAVINGS" value="-24%" animateTo={24} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseText>Dynamic filtering is momenteel alleen beschikbaar op <strong>Opus 4.6 en Sonnet 4.6</strong> via de Claude API en Azure (niet op Vertex AI), en alleen wanneer de code execution tool naast websearch aanstaat.</ProseText>
+
+<Callout type="tip">
+
+  <ProseText>Omdat Claude boilerplate verwijdert voordat het model een pagina leest, laat <strong>schone semantische markup</strong> met een <strong>content-first HTML-structuur</strong> het filter minder ruis weghalen. Gebruik <InlineCode>&lt;article&gt;</InlineCode>, <InlineCode>&lt;main&gt;</InlineCode> en <InlineCode>&lt;section&gt;</InlineCode> om inhoud te scheiden van navigatie en advertenties. Meer over hoe agents paginastructuur lezen staat in <TextLink href="/nl/blog/how-ai-agents-see-your-website-the-accessibility-tree-explained">hoe AI-agents je website zien via de accessibility tree</TextLink>.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="how-claude-cites">Hoe Claude bronnen citeert</ProseHeading>
+
+<ProseText>Claude toont <strong>inline citaties</strong> met klikbare bronlinks, vergelijkbaar met ChatGPT en anders dan de voetnoten van Perplexity. Elke bewering uit webzoekresultaten bevat:</ProseText>
+
+<ProseList type="ul">
+
+  <li><strong>URL:</strong> het adres van de bronpagina</li>
+
+  <li><strong>Titel:</strong> de titel van de bronpagina</li>
+
+  <li><strong>Geciteerde tekst:</strong> tot <strong>150 tekens</strong> uit het geciteerde fragment</li>
+
+  <li><strong>Versleutelde index:</strong> een referentie die citaties behoudt over meerdere beurten in een gesprek</li>
+
+</ProseList>
+
+<ProseText>Volgens de API-documentatie telt citatiemetadata (<InlineCode>cited\_text</InlineCode>, <InlineCode>title</InlineCode>, <InlineCode>url</InlineCode>) <strong>niet mee voor het input- of output-tokenverbruik</strong>, wat de tokenkosten drukt voor apps op Claude's websearch.</ProseText>
+
+<ProseText>Claude "citeert alleen wat het kan verifiëren" en vermijdt verzonnen bronnen. Kan het model een bewering niet onderbouwen uit zoekresultaten, dan laat het de citatie weg of plaatst het een voorbehoud.</ProseText>
+
+<ProseHeading level="h2" id="citations-api">De Citations API: een aparte functie</ProseHeading>
+
+<ProseText>De citaties uit Claude's websearch staan los van de <TextLink href="https://www.anthropic.com/news/introducing-citations-api" target="_blank">Citations API</TextLink> die Anthropic in januari 2025 uitbracht. Met die API gronden ontwikkelaars antwoorden in zelf aangeleverde documenten (PDF's, platte tekst of eigen content) met verwijzingen op tekenniveau.</ProseText>
+
+<ProseText>Interne evaluaties van Anthropic laten zien dat de Citations API <strong>de recall-nauwkeurigheid met tot 15% verhoogt</strong> vergeleken met eigen prompt-oplossingen. Het geldt alleen voor aangeleverde documenten en verandert niets aan hoe Claude's websearch je website vindt of citeert.</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <StatCard label="RECALL ACCURACY INCREASE" value="15%" animateTo={15} animateSuffix="%" variant="default" />
+
+</div>
+
+<ProseHeading level="h2" id="no-publisher-deals">Geen licentiedeals met uitgevers</ProseHeading>
+
+<ProseText>OpenAI heeft licentiedeals met AP, Conde Nast, Financial Times, News Corp, The Atlantic, Springer en de Washington Post. Anthropic heeft <strong>geen licentiedeals met uitgevers aangekondigd</strong>.</ProseText>
+
+<ProseText>Anthropic trof wel een <TextLink href="https://www.ropesgray.com/en/insights/alerts/2025/09/anthropics-landmark-copyright-settlement-implications-for-ai-developers-and-enterprise-users" target="_blank">auteursrechtelijke schikking van $1,5 miljard</TextLink> (september 2025), de grootste in de Amerikaanse geschiedenis, voor zo'n 500.000 auteursrechtelijk beschermde werken. Die regeling dekt alleen <em>eerder gebruik</em> (vóór 25 augustus 2025) en geeft geen licentie voor toekomstig gebruik.</ProseText>
+
+<ProseText>Voor website-eigenaren bestaat er dus geen aangekondigde voorkeurslijst van uitgevers. Zichtbaarheid draait om Brave Search-rankings en contentkwaliteit.</ProseText>
+
+<div className="my-8 not-prose">
+
+  <AlertCard icon="ph-scales-bold" iconColor="teal" title="LEVEL PLAYING FIELD" description="Zonder aangekondigde licentiedeals heeft geen enkele uitgever een gedocumenteerd voordeel. Zichtbaarheid in Claude draait om Brave Search-rankings en contentkwaliteit." />
+
+</div>
+
+<ProseHeading level="h2" id="claude-vs-others">Hoe Claude zich verhoudt tot ChatGPT en Google</ProseHeading>
+
+<div className="my-8 not-prose overflow-x-auto" tabIndex={0}>
+
+  <table className="table table-zebra w-full text-sm">
+
+    <thead>
+
+      <tr>
+
+        <Eyebrow as="th">Dimensie</Eyebrow>
+
+        <Eyebrow as="th">Claude</Eyebrow>
+
+        <Eyebrow as="th">ChatGPT</Eyebrow>
+
+        <Eyebrow as="th">Google AI Overviews</Eyebrow>
+
+      </tr>
+
+    </thead>
+
+    <tbody>
+
+      <tr>
+
+        <td className="font-medium">Zoekbackend</td>
+
+        <td>Brave Search</td>
+
+        <td>Bing (+ Google voor betaald)</td>
+
+        <td>Google Search</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Backend-overlap</td>
+
+        <td><strong>86,7%</strong> met Brave</td>
+
+        <td>26,7% met Bing</td>
+
+        <td>Native integratie</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Gebruikersbrowsing-bot</td>
+
+        <td>Respecteert robots.txt</td>
+
+        <td>Negeert robots.txt (sinds dec 2025)</td>
+
+        <td>N.v.t.</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Contentverwerking</td>
+
+        <td>Dynamic filtering (stript boilerplate)</td>
+
+        <td>Directe contentverwerking</td>
+
+        <td>Volledige indexverwerking</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Uitgeversdeals</td>
+
+        <td>Geen</td>
+
+        <td>AP, Conde Nast, FT, News Corp</td>
+
+        <td>Diverse licentieovereenkomsten</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Citatiestijl</td>
+
+        <td>Inline klikbare links</td>
+
+        <td>Inline links in tekst</td>
+
+        <td>Bronkaarten met URL's</td>
+
+      </tr>
+
+      <tr>
+
+        <td className="font-medium">Crawl-delay ondersteuning</td>
+
+        <td>Ja</td>
+
+        <td>Niet gedocumenteerd</td>
+
+        <td>Nee</td>
+
+      </tr>
+
+    </tbody>
+
+  </table>
+
+</div>
+
+<ProseHeading level="h2" id="what-you-can-do">Wat je vandaag kunt doen</ProseHeading>
+
+<ProseText>Hoe Claude crawlt, zoekt en filtert wijst naar vier concrete prioriteiten:</ProseText>
+
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 not-prose">
+
+  <AlertCard icon="ph-robot-bold" iconColor="teal" title="1. STA CLAUDE-SEARCHBOT TOE">
+
+    <ProseText>Claude-SearchBot indexeert pagina's voor zoekantwoorden van Claude. Blokkeren verkleint je zichtbaarheid daar.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-chart-line-up-bold" iconColor="gold" title="2. OPTIMALISEER VOOR BRAVE">
+
+    <ProseText>Met 86,7% overlap komen de meeste geciteerde pagina's uit Brave's topresultaten. Zorg dat Brave je site kan indexeren.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-code-bold" iconColor="coral" title="3. SCHOON JE HTML OP">
+
+    <ProseText>Dynamic filtering verwijdert boilerplate voordat Claude een pagina leest. Schone semantische HTML laat minder ruis over.</ProseText>
+
+  </AlertCard>
+
+  <AlertCard icon="ph-text-align-left-bold" iconColor="teal" title="4. SCHRIJF CONVERSATIONEEL">
+
+    <ProseText>Claude kiest liever teksten die aansluiten bij hoe mensen vragen stellen. Schrijf helder en laat zoekwoordstapeling weg.</ProseText>
+
+  </AlertCard>
+
+</div>
+
+<ProseList type="ul">
+
+  <li><strong>Gebruik semantische HTML</strong> (<InlineCode>&lt;article&gt;</InlineCode>, <InlineCode>&lt;main&gt;</InlineCode>, <InlineCode>&lt;section&gt;</InlineCode>) zodat Claude's filter je hoofdinhoud scheidt van randelementen</li>
+
+  <li><strong>Render je pagina's server-side.</strong> De crawlers van Claude kunnen geen client-side JavaScript uitvoeren</li>
+
+  <li><strong>Houd teksten beknopt en actueel.</strong> Claude filtert op relevantie en actualiteit</li>
+
+  <li><strong>Voeg gestructureerde data toe met realistische verwachtingen.</strong> Goed gestructureerde pagina's ranken en worden vaker geciteerd, dus <TextLink href="/nl/blog/what-is-ai-agent-readiness">hangt gestructureerde data samen met sterkere Brave-rankings</TextLink> die doorwerken naar Claude. In Google AI Overviews zag Wellows dat schema <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">samenhangt met een +73% selectiepercentage</TextLink>, en Insightland vond FAQPage-schema op 6,2% van de door ChatGPT geciteerde sites tegenover 0,8% van de niet-geciteerde, een <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">correlatie, geen garantie op citatie</TextLink>. Een studie uit 2026 van <TextLink href="https://ahrefs.com/blog/schema-ai-citations/" target="_blank">Ahrefs</TextLink> over 1.885 pagina's liet zien dat schema toevoegen AI-zoekcitaties niet meetbaar veranderde, dus zie het als kenmerk van goed gestructureerde pagina's en niet als directe schakelaar</li>
+
+  <li><strong>Onderhoud een XML-sitemap.</strong> Dat helpt alle crawlers, inclusief Claude-SearchBot, nieuwe en bijgewerkte pagina's te vinden</li>
+
+</ProseList>
+
+<Callout type="tip">
+
+  <ProseText>Wil je zien hoe je site ervoor staat bij Claude? <TextLink href="https://isagentready.com">Doe je gratis AI agent readiness scan</TextLink>. We controleren crawler-toegang, gestructureerde data, semantische HTML, beveiligingsheaders en opkomende agentprotocollen.</ProseText>
+
+</Callout>
+
+<ProseHeading level="h2" id="the-bottom-line">Wat dit betekent voor je site</ProseHeading>
+
+<ProseText>De bronselectie van Claude is goed te volgen, want 86,7% van de geciteerde resultaten overlapt met Brave's hoogste organische resultaten. De praktische stappen zijn goed scoren in Brave, Claude-SearchBot toestaan en schone, goed gestructureerde pagina's schrijven die aansluiten bij hoe mensen vragen stellen.</ProseText>
+
+<ProseText>De crawlers van Anthropic respecteren robots.txt, ook bij pagina's die gebruikers zelf aanvragen, en de drie crawlers geven site-eigenaren fijnmazige controle. Anthropic heeft geen licentiedeals met uitgevers aangekondigd, dus zichtbaarheid hangt vooral af van Brave-rankings, contentkwaliteit en technische uitvoering.</ProseText>
+
+<ProseText>Wil je vergelijken hoe andere AI-platformen bronnen kiezen, lees dan ook onze analyses van <TextLink href="/nl/blog/how-chatgpt-chooses-which-websites-to-cite">hoe ChatGPT bepaalt welke websites worden geciteerd</TextLink>, <TextLink href="/nl/blog/how-google-ai-overviews-selects-sources">hoe Google AI Overviews bronnen selecteert</TextLink> en <TextLink href="/nl/blog/the-state-of-aeo-key-insights-from-vercels-2026-report">de belangrijkste inzichten uit Vercel's 2026 AEO-rapport</TextLink>.</ProseText>
+
+<ProseHeading level="h2" id="sources">Bronnen</ProseHeading>
+
+<ProseList type="ul">
+
+  <li><TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">Anthropic: Crawler Documentation</TextLink>: Driecrawlersysteem en robots.txt-richtlijnen</li>
+
+  <li><TextLink href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool" target="_blank">Anthropic: Web Search Tool API Documentation</TextLink>: Officiële specificaties van de zoektool</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/web-search" target="_blank">Anthropic: Web Search Now Available Globally</TextLink>: Officiële lanceringsaankondiging</li>
+
+  <li><TextLink href="https://claude.com/blog/improved-web-search-with-dynamic-filtering" target="_blank">Anthropic: Improved Web Search with Dynamic Filtering</TextLink>: Technische details dynamic filtering</li>
+
+  <li><TextLink href="https://www.anthropic.com/news/introducing-citations-api" target="_blank">Anthropic: Introducing Citations API</TextLink>: Citaties op documentniveau</li>
+
+  <li><TextLink href="https://techcrunch.com/2025/03/21/anthropic-appears-to-be-using-brave-to-power-web-searches-for-its-claude-chatbot/" target="_blank">TechCrunch: Anthropic Uses Brave for Web Search</TextLink>: Bevestiging Brave Search-backend</li>
+
+  <li><TextLink href="https://www.brightedge.com/claude-search" target="_blank">BrightEdge: The Ultimate Guide to Claude Search</TextLink>: Analyse van 86,7% Brave Search-overlap</li>
+
+  <li><TextLink href="https://groundy.com/articles/claude-s-web-search-changes-everything-ai/" target="_blank">Groundy: Claude's Web Search Changes Everything</TextLink>: Gedragsanalyse van contentselectie</li>
+
+  <li><TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal: Anthropic's Claude Bots</TextLink>: Analyse driecrawlersysteem</li>
+
+  <li><TextLink href="https://searchengineland.com/anthropic-claude-bots-470171" target="_blank">Search Engine Land: Anthropic Clarifies Claude Bots</TextLink>: Updates crawler-documentatie</li>
+
+  <li><TextLink href="https://www.ropesgray.com/en/insights/alerts/2025/09/anthropics-landmark-copyright-settlement-implications-for-ai-developers-and-enterprise-users" target="_blank">Ropes &amp; Gray: Anthropic Copyright Settlement</TextLink>: Analyse schikking van $1,5 miljard</li>
+
+</ProseList>

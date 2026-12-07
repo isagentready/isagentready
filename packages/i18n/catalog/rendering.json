@@ -1,0 +1,1573 @@
+{
+  "domain": "rendering",
+  "messages": [
+    {
+      "id": "rendering_5_categories_with_versioned_methodology_weights_ba1f3049",
+      "context": null,
+      "msgid": "5 categories with versioned methodology weights",
+      "plural": null,
+      "translations": {
+        "en": [
+          "5 categories with versioned methodology weights"
+        ],
+        "nl": [
+          "5 categorieën met geversioneerde methodologiegewichten"
+        ]
+      }
+    },
+    {
+      "id": "rendering_access_refused_a330dea1",
+      "context": null,
+      "msgid": "Access refused",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Access refused"
+        ],
+        "nl": [
+          "Toegang geweigerd"
+        ]
+      }
+    },
+    {
+      "id": "rendering_accessible_6ee43561",
+      "context": null,
+      "msgid": "Accessible",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Accessible"
+        ],
+        "nl": [
+          "Toegankelijk"
+        ]
+      }
+    },
+    {
+      "id": "rendering_act_d7ff2701",
+      "context": null,
+      "msgid": "Act",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Act"
+        ],
+        "nl": [
+          "Handelen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_action_plan_347f564c",
+      "context": null,
+      "msgid": "Action plan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Action plan"
+        ],
+        "nl": [
+          "Actieplan"
+        ]
+      }
+    },
+    {
+      "id": "rendering_adoption_percentage_6867092f",
+      "context": null,
+      "msgid": "Adoption: %{percentage}%",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Adoption: %{percentage}%"
+        ],
+        "nl": [
+          "Adoptie: %{percentage}%"
+        ]
+      }
+    },
+    {
+      "id": "rendering_agentic_commerce_32bbcb03",
+      "context": null,
+      "msgid": "Agentic commerce",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Agentic commerce"
+        ],
+        "nl": [
+          "Agentische handel"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_agent_readiness_of_domain_score_83350bca",
+      "context": null,
+      "msgid": "AI agent readiness of %{domain}: %{score} out of 100, grade %{grade}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI agent readiness of %{domain}: %{score} out of 100, grade %{grade}"
+        ],
+        "nl": [
+          "AI-agentgereedheid van %{domain}: %{score} van 100, cijfer %{grade}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_agent_readiness_of_domain_score_fd3db560",
+      "context": null,
+      "msgid": "AI agent readiness of %{domain}: score unavailable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI agent readiness of %{domain}: score unavailable"
+        ],
+        "nl": [
+          "AI-agentgereedheid van %{domain}: score niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_agent_readiness_report_631ec3ae",
+      "context": null,
+      "msgid": "AI Agent Readiness Report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI Agent Readiness Report"
+        ],
+        "nl": [
+          "Rapport AI-agentgereedheid"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_agent_readiness_report_domain_80b8084b",
+      "context": null,
+      "msgid": "AI Agent Readiness Report: %{domain}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI Agent Readiness Report: %{domain}"
+        ],
+        "nl": [
+          "Rapport AI-agentgereedheid: %{domain}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_crawler_directives_caf45e05",
+      "context": null,
+      "msgid": "AI crawler directives",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI crawler directives"
+        ],
+        "nl": [
+          "Instructies voor AI-crawlers"
+        ]
+      }
+    },
+    {
+      "id": "rendering_ai_search_visibility_afe7be35",
+      "context": null,
+      "msgid": "AI search visibility",
+      "plural": null,
+      "translations": {
+        "en": [
+          "AI search visibility"
+        ],
+        "nl": [
+          "Zichtbaarheid in AI-zoekmachines"
+        ]
+      }
+    },
+    {
+      "id": "rendering_all_checkpoints_across_5_categories_beff5edf",
+      "context": null,
+      "msgid": "All checkpoints across 5 categories",
+      "plural": null,
+      "translations": {
+        "en": [
+          "All checkpoints across 5 categories"
+        ],
+        "nl": [
+          "Alle controlepunten in 5 categorieën"
+        ]
+      }
+    },
+    {
+      "id": "rendering_allows_crawlers_f7120832",
+      "context": null,
+      "msgid": "Allows crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Allows crawlers"
+        ],
+        "nl": [
+          "Staat crawlers toe"
+        ]
+      }
+    },
+    {
+      "id": "rendering_api_and_tool_readiness_1fb1553e",
+      "context": null,
+      "msgid": "API and tool readiness",
+      "plural": null,
+      "translations": {
+        "en": [
+          "API and tool readiness"
+        ],
+        "nl": [
+          "Gereedheid van API en tools"
+        ]
+      }
+    },
+    {
+      "id": "rendering_beyond_the_score_48016951",
+      "context": null,
+      "msgid": "Beyond the score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Beyond the score"
+        ],
+        "nl": [
+          "Buiten de score"
+        ]
+      }
+    },
+    {
+      "id": "rendering_blocks_crawlers_de0aa2ba",
+      "context": null,
+      "msgid": "Blocks crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Blocks crawlers"
+        ],
+        "nl": [
+          "Blokkeert crawlers"
+        ]
+      }
+    },
+    {
+      "id": "rendering_bot_challenge_c65e42a9",
+      "context": null,
+      "msgid": "Bot challenge",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Bot challenge"
+        ],
+        "nl": [
+          "Botcontrole"
+        ]
+      }
+    },
+    {
+      "id": "rendering_browser_agent_usability_8ca744ba",
+      "context": null,
+      "msgid": "Browser agent usability",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Browser agent usability"
+        ],
+        "nl": [
+          "Bruikbaarheid voor browseragents"
+        ]
+      }
+    },
+    {
+      "id": "rendering_category_breakdown_d016a7f4",
+      "context": null,
+      "msgid": "Category breakdown",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Category breakdown"
+        ],
+        "nl": [
+          "Overzicht per categorie"
+        ]
+      }
+    },
+    {
+      "id": "rendering_checkpoint_58f0eb01",
+      "context": null,
+      "msgid": "Checkpoint",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checkpoint"
+        ],
+        "nl": [
+          "Controlepunt"
+        ]
+      }
+    },
+    {
+      "id": "rendering_core_score_score_max_7555d1b1",
+      "context": null,
+      "msgid": "Core score %{score}/%{max}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Core score %{score}/%{max}"
+        ],
+        "nl": [
+          "Kernscore %{score}/%{max}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_core_score_unavailable_1023de50",
+      "context": null,
+      "msgid": "Core score unavailable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Core score unavailable"
+        ],
+        "nl": [
+          "Kernscore niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "rendering_count_headline_checkpoints_assessed_7cc68c97",
+      "context": null,
+      "msgid": "%{count} headline checkpoints assessed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{count} headline checkpoints assessed"
+        ],
+        "nl": [
+          "%{count} controlepunten van de totaalscore beoordeeld"
+        ]
+      }
+    },
+    {
+      "id": "rendering_count_not_measured_b2050cfc",
+      "context": null,
+      "msgid": "%{count} not measured",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{count} not measured"
+        ],
+        "nl": [
+          "%{count} niet gemeten"
+        ]
+      }
+    },
+    {
+      "id": "rendering_detailed_results_a4a0be61",
+      "context": null,
+      "msgid": "Detailed results",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Detailed results"
+        ],
+        "nl": [
+          "Gedetailleerde resultaten"
+        ]
+      }
+    },
+    {
+      "id": "rendering_details_6ed9c8a3",
+      "context": null,
+      "msgid": "Details",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Details"
+        ],
+        "nl": [
+          "Details"
+        ]
+      }
+    },
+    {
+      "id": "rendering_discovery_46bd129b",
+      "context": null,
+      "msgid": "Discovery",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Discovery"
+        ],
+        "nl": [
+          "Vindbaarheid"
+        ]
+      }
+    },
+    {
+      "id": "rendering_error_page_79cacf22",
+      "context": null,
+      "msgid": "Error page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Error page"
+        ],
+        "nl": [
+          "Foutpagina"
+        ]
+      }
+    },
+    {
+      "id": "rendering_every_headline_checkpoint_by_category_8664b6ab",
+      "context": null,
+      "msgid": "Every headline checkpoint, by category",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Every headline checkpoint, by category"
+        ],
+        "nl": [
+          "Elk controlepunt van de totaalscore, per categorie"
+        ]
+      }
+    },
+    {
+      "id": "rendering_evidence_tier_3799ec63",
+      "context": null,
+      "msgid": "Evidence: %{tier}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Evidence: %{tier}"
+        ],
+        "nl": [
+          "Bewijs: %{tier}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_fail_36964a8f",
+      "context": null,
+      "msgid": "Fail",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fail"
+        ],
+        "nl": [
+          "Mislukt"
+        ]
+      }
+    },
+    {
+      "id": "rendering_find_c62a34f0",
+      "context": null,
+      "msgid": "Find",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Find"
+        ],
+        "nl": [
+          "Vinden"
+        ]
+      }
+    },
+    {
+      "id": "rendering_generated_by_isagentready_com_dcc3d0f8",
+      "context": null,
+      "msgid": "Generated by IsAgentReady.com",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Generated by IsAgentReady.com"
+        ],
+        "nl": [
+          "Gemaakt door IsAgentReady.com"
+        ]
+      }
+    },
+    {
+      "id": "rendering_generated_on_date_e33294f6",
+      "context": null,
+      "msgid": "Generated on %{date}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Generated on %{date}"
+        ],
+        "nl": [
+          "Gemaakt op %{date}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_get_in_87af006c",
+      "context": null,
+      "msgid": "Get in",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Get in"
+        ],
+        "nl": [
+          "Toegang"
+        ]
+      }
+    },
+    {
+      "id": "rendering_grade_3f78665e",
+      "context": null,
+      "msgid": "Grade",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade"
+        ],
+        "nl": [
+          "Cijfer"
+        ]
+      }
+    },
+    {
+      "id": "rendering_grade_from_min_a77405ea",
+      "context": null,
+      "msgid": "%{grade} from %{min}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{grade} from %{min}"
+        ],
+        "nl": [
+          "%{grade} vanaf %{min}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_grade_grade_8a4e1938",
+      "context": null,
+      "msgid": "Grade %{grade}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade %{grade}"
+        ],
+        "nl": [
+          "Cijfer %{grade}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_grade_scale_30844f90",
+      "context": null,
+      "msgid": "Grade scale",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Grade scale"
+        ],
+        "nl": [
+          "Cijferschaal"
+        ]
+      }
+    },
+    {
+      "id": "rendering_headline_score_7c2475b1",
+      "context": null,
+      "msgid": "Headline score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Headline score"
+        ],
+        "nl": [
+          "Totaalscore"
+        ]
+      }
+    },
+    {
+      "id": "rendering_homepage_access_67473fbf",
+      "context": null,
+      "msgid": "Homepage access",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Homepage access"
+        ],
+        "nl": [
+          "Toegang tot de homepage"
+        ]
+      }
+    },
+    {
+      "id": "rendering_how_the_score_is_built_a7ac4262",
+      "context": null,
+      "msgid": "How the score is built",
+      "plural": null,
+      "translations": {
+        "en": [
+          "How the score is built"
+        ],
+        "nl": [
+          "Zo is de score opgebouwd"
+        ]
+      }
+    },
+    {
+      "id": "rendering_largest_methodology_score_opportunities_4690a025",
+      "context": null,
+      "msgid": "Largest methodology score opportunities",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Largest methodology score opportunities"
+        ],
+        "nl": [
+          "Grootste kansen op een hogere methodologiescore"
+        ]
+      }
+    },
+    {
+      "id": "rendering_let_agents_in_then_rescan_eac1fbfe",
+      "context": null,
+      "msgid": "Let agents in, then rescan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Let agents in, then rescan"
+        ],
+        "nl": [
+          "Laat agents toe en scan opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "rendering_measured_stable_core_coverage_7f8035c4",
+      "context": null,
+      "msgid": "Measured stable-core coverage",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Measured stable-core coverage"
+        ],
+        "nl": [
+          "Gemeten stabiele kerndekking"
+        ]
+      }
+    },
+    {
+      "id": "rendering_measured_stable_core_coverage_is_score_157e8c59",
+      "context": null,
+      "msgid": "Measured stable-core coverage is %{score}/100, with methodology grade %{grade}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Measured stable-core coverage is %{score}/100, with methodology grade %{grade}."
+        ],
+        "nl": [
+          "De gemeten stabiele kerndekking is %{score}/100, met methodologiecijfer %{grade}."
+        ]
+      }
+    },
+    {
+      "id": "rendering_measured_stable_core_coverage_out_of_8aeb41aa",
+      "context": null,
+      "msgid": "Measured stable-core coverage, out of 100",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Measured stable-core coverage, out of 100"
+        ],
+        "nl": [
+          "Gemeten stabiele kerndekking, van 100"
+        ]
+      }
+    },
+    {
+      "id": "rendering_methodology_version_cb8cac3d",
+      "context": null,
+      "msgid": "Methodology %{version}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Methodology %{version}"
+        ],
+        "nl": [
+          "Methodologie %{version}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_n_a_2a62c25b",
+      "context": null,
+      "msgid": "n/a",
+      "plural": null,
+      "translations": {
+        "en": [
+          "n/a"
+        ],
+        "nl": [
+          "n.v.t."
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_applicable_71bf4fd9",
+      "context": null,
+      "msgid": "Not applicable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not applicable"
+        ],
+        "nl": [
+          "Niet van toepassing"
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_applicable_the_page_has_no_954abf15",
+      "context": null,
+      "msgid": "Not applicable: the page has no interactive elements to judge.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not applicable: the page has no interactive elements to judge."
+        ],
+        "nl": [
+          "Niet van toepassing: de pagina heeft geen interactieve elementen om te beoordelen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_applicable_the_site_advertises_no_26338882",
+      "context": null,
+      "msgid": "Not applicable: the site advertises no API or MCP server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not applicable: the site advertises no API or MCP server."
+        ],
+        "nl": [
+          "Niet van toepassing: de website kondigt geen API of MCP-server aan."
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_available_legacy_a54415d3",
+      "context": null,
+      "msgid": "Not available (legacy)",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not available (legacy)"
+        ],
+        "nl": [
+          "Niet beschikbaar (oude methodologie)"
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_measurable_bd6f7669",
+      "context": null,
+      "msgid": "Not measurable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not measurable"
+        ],
+        "nl": [
+          "Niet meetbaar"
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_measured_0f06cd50",
+      "context": null,
+      "msgid": "Not measured",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not measured"
+        ],
+        "nl": [
+          "Niet gemeten"
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_scored_64015316",
+      "context": null,
+      "msgid": "Not scored",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not scored"
+        ],
+        "nl": [
+          "Geen score"
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_scored_the_scanner_could_not_589b645f",
+      "context": null,
+      "msgid": "Not scored: the scanner could not read the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not scored: the scanner could not read the site."
+        ],
+        "nl": [
+          "Geen score: de scanner kon de website niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_not_scored_too_much_of_the_0583a5b2",
+      "context": null,
+      "msgid": "Not scored: too much of the evidence was not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not scored: too much of the evidence was not measured."
+        ],
+        "nl": [
+          "Geen score: te veel van het bewijs is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "rendering_ordered_by_the_exact_change_of_54732a33",
+      "context": null,
+      "msgid": "Ordered by the exact change of the headline score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Ordered by the exact change of the headline score."
+        ],
+        "nl": [
+          "Gesorteerd op de exacte verandering van de totaalscore."
+        ]
+      }
+    },
+    {
+      "id": "rendering_out_of_100_4d6c7c5d",
+      "context": null,
+      "msgid": "out of 100",
+      "plural": null,
+      "translations": {
+        "en": [
+          "out of 100"
+        ],
+        "nl": [
+          "van 100"
+        ]
+      }
+    },
+    {
+      "id": "rendering_part_of_the_evidence_was_not_6326c4df",
+      "context": null,
+      "msgid": "Part of the evidence was not measured, so this report has no score and no grade.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Part of the evidence was not measured, so this report has no score and no grade."
+        ],
+        "nl": [
+          "Een deel van het bewijs is niet gemeten. Dit rapport heeft daarom geen score en geen cijfer."
+        ]
+      }
+    },
+    {
+      "id": "rendering_partial_6fc229a0",
+      "context": null,
+      "msgid": "Partial",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Partial"
+        ],
+        "nl": [
+          "Gedeeltelijk"
+        ]
+      }
+    },
+    {
+      "id": "rendering_pass_cbacfc16",
+      "context": null,
+      "msgid": "Pass",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Pass"
+        ],
+        "nl": [
+          "Geslaagd"
+        ]
+      }
+    },
+    {
+      "id": "rendering_points_lost_a49a447e",
+      "context": null,
+      "msgid": "Points lost",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Points lost"
+        ],
+        "nl": [
+          "Verloren punten"
+        ]
+      }
+    },
+    {
+      "id": "rendering_points_overall_pts_36cae256",
+      "context": null,
+      "msgid": "+%{points} overall pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "+%{points} overall pts"
+        ],
+        "nl": [
+          "+%{points} ptn totaal"
+        ]
+      }
+    },
+    {
+      "id": "rendering_points_pts_97190b83",
+      "context": null,
+      "msgid": "+%{points} pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "+%{points} pts"
+        ],
+        "nl": [
+          "+%{points} ptn"
+        ]
+      }
+    },
+    {
+      "id": "rendering_points_pts_99055386",
+      "context": null,
+      "msgid": "%{points} pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{points} pts"
+        ],
+        "nl": [
+          "%{points} ptn"
+        ]
+      }
+    },
+    {
+      "id": "rendering_profiles_profiles_782581bc",
+      "context": null,
+      "msgid": "Profiles: %{profiles}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Profiles: %{profiles}"
+        ],
+        "nl": [
+          "Profielen: %{profiles}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_protocols_93a6dfec",
+      "context": null,
+      "msgid": "Protocols",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Protocols"
+        ],
+        "nl": [
+          "Protocollen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_purpose_profiles_are_the_primary_interpretation_7e00f378",
+      "context": null,
+      "msgid": "Purpose profiles are the primary interpretation.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Purpose profiles are the primary interpretation."
+        ],
+        "nl": [
+          "De doelprofielen zijn de belangrijkste interpretatie."
+        ]
+      }
+    },
+    {
+      "id": "rendering_read_66329e47",
+      "context": null,
+      "msgid": "Read",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Read"
+        ],
+        "nl": [
+          "Lezen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_readiness_profiles_eea5d13d",
+      "context": null,
+      "msgid": "Readiness profiles",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Readiness profiles"
+        ],
+        "nl": [
+          "Gereedheidsprofielen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_restricts_some_crawlers_12c04909",
+      "context": null,
+      "msgid": "Restricts some crawlers",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Restricts some crawlers"
+        ],
+        "nl": [
+          "Beperkt sommige crawlers"
+        ]
+      }
+    },
+    {
+      "id": "rendering_role_role_2de55880",
+      "context": null,
+      "msgid": "Role: %{role}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Role: %{role}"
+        ],
+        "nl": [
+          "Rol: %{role}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_scan_the_site_again_after_the_501f1fd1",
+      "context": null,
+      "msgid": "Scan the site again after the change to get a score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan the site again after the change to get a score."
+        ],
+        "nl": [
+          "Scan de website opnieuw na de wijziging om een score te krijgen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_scanned_on_date_f535e4d5",
+      "context": null,
+      "msgid": "Scanned on %{date}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanned on %{date}"
+        ],
+        "nl": [
+          "Gescand op %{date}"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_100_19ce95a6",
+      "context": null,
+      "msgid": "%{score}/100",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{score}/100"
+        ],
+        "nl": [
+          "%{score}/100"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_4785b26f",
+      "context": null,
+      "msgid": "Score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score"
+        ],
+        "nl": [
+          "Score"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_per_category_c2b15e3c",
+      "context": null,
+      "msgid": "Score per category",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score per category"
+        ],
+        "nl": [
+          "Score per categorie"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_unavailable_completeness_unknown_1b102cda",
+      "context": null,
+      "msgid": "Score unavailable (completeness unknown)",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score unavailable (completeness unknown)"
+        ],
+        "nl": [
+          "Score niet beschikbaar (volledigheid onbekend)"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_unavailable_ec5089d1",
+      "context": null,
+      "msgid": "Score unavailable",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score unavailable"
+        ],
+        "nl": [
+          "Score niet beschikbaar"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_unavailable_incomplete_evidence_883f4a9d",
+      "context": null,
+      "msgid": "Score unavailable (incomplete evidence)",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score unavailable (incomplete evidence)"
+        ],
+        "nl": [
+          "Score niet beschikbaar (onvolledig bewijs)"
+        ]
+      }
+    },
+    {
+      "id": "rendering_score_unavailable_stable_core_evidence_is_1a4ddc9d",
+      "context": null,
+      "msgid": "Score unavailable: stable-core evidence is incomplete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score unavailable: stable-core evidence is incomplete."
+        ],
+        "nl": [
+          "Score niet beschikbaar: het bewijs voor de stabiele kern is onvolledig."
+        ]
+      }
+    },
+    {
+      "id": "rendering_search_ee8672ab",
+      "context": null,
+      "msgid": "Search",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Search"
+        ],
+        "nl": [
+          "Zoeken"
+        ]
+      }
+    },
+    {
+      "id": "rendering_security_7ca24215",
+      "context": null,
+      "msgid": "Security",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Security"
+        ],
+        "nl": [
+          "Beveiliging"
+        ]
+      }
+    },
+    {
+      "id": "rendering_semantics_b79e34f0",
+      "context": null,
+      "msgid": "Semantics",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Semantics"
+        ],
+        "nl": [
+          "Semantiek"
+        ]
+      }
+    },
+    {
+      "id": "rendering_skipped_39ee0b09",
+      "context": null,
+      "msgid": "Skipped",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Skipped"
+        ],
+        "nl": [
+          "Overgeslagen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_status_c45f2785",
+      "context": null,
+      "msgid": "Status",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Status"
+        ],
+        "nl": [
+          "Status"
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_headline_categories_with_their_weights_cc362346",
+      "context": null,
+      "msgid": "The headline categories with their weights. A category that does not apply leaves the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The headline categories with their weights. A category that does not apply leaves the score."
+        ],
+        "nl": [
+          "De categorieën van de totaalscore met hun gewicht. Een categorie die niet van toepassing is, telt niet mee."
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_headline_score_is_score_100_50b06580",
+      "context": null,
+      "msgid": "The headline score is %{score}/100, grade %{grade}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The headline score is %{score}/100, grade %{grade}."
+        ],
+        "nl": [
+          "De totaalscore is %{score}/100, cijfer %{grade}."
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_homepage_answered_our_scanner_with_b60a2282",
+      "context": null,
+      "msgid": "The homepage answered our scanner with a bot challenge, so we could not read the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The homepage answered our scanner with a bot challenge, so we could not read the site."
+        ],
+        "nl": [
+          "De homepage antwoordde onze scanner met een botcontrole. Daarom konden we de website niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_homepage_refused_our_scanner_so_23ab3cf4",
+      "context": null,
+      "msgid": "The homepage refused our scanner, so we could not read the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The homepage refused our scanner, so we could not read the site."
+        ],
+        "nl": [
+          "De homepage weigerde onze scanner. Daarom konden we de website niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_homepage_returned_an_error_page_3cdd9cdf",
+      "context": null,
+      "msgid": "The homepage returned an error page, so we could not read the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The homepage returned an error page, so we could not read the site."
+        ],
+        "nl": [
+          "De homepage gaf een foutpagina. Daarom konden we de website niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "rendering_these_checks_do_not_change_the_2e12a6b0",
+      "context": null,
+      "msgid": "These checks do not change the score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "These checks do not change the score."
+        ],
+        "nl": [
+          "Deze controles veranderen de score niet."
+        ]
+      }
+    },
+    {
+      "id": "rendering_this_report_measures_applicable_stable_web_8e79c2ff",
+      "context": null,
+      "msgid": "This report measures applicable stable web signals for %{domain} across content discovery, structured data, semantics, agent protocols and security. This static methodology does not predict whether an agent will complete a task successfully.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This report measures applicable stable web signals for %{domain} across content discovery, structured data, semantics, agent protocols and security. This static methodology does not predict whether an agent will complete a task successfully."
+        ],
+        "nl": [
+          "Dit rapport meet de toepasselijke stabiele websignalen van %{domain} voor vindbaarheid van inhoud, gestructureerde data, semantiek, agentprotocollen en beveiliging. Deze statische methodologie voorspelt niet of een agent een taak met succes uitvoert."
+        ]
+      }
+    },
+    {
+      "id": "rendering_this_report_measures_how_well_ai_087a8e43",
+      "context": null,
+      "msgid": "This report measures how well AI agents can reach, read and use %{domain}. The score covers access and discovery, readable content, interaction, and agent interfaces when the site advertises an API or an MCP server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This report measures how well AI agents can reach, read and use %{domain}. The score covers access and discovery, readable content, interaction, and agent interfaces when the site advertises an API or an MCP server."
+        ],
+        "nl": [
+          "Dit rapport meet hoe goed AI-agents %{domain} kunnen bereiken, lezen en gebruiken. De score omvat toegang en vindbaarheid, leesbare inhoud, interactie, en agentinterfaces wanneer de website een API of een MCP-server aankondigt."
+        ]
+      }
+    },
+    {
+      "id": "rendering_top_recommendations_b149d066",
+      "context": null,
+      "msgid": "Top recommendations",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Top recommendations"
+        ],
+        "nl": [
+          "Belangrijkste aanbevelingen"
+        ]
+      }
+    },
+    {
+      "id": "rendering_we_could_not_read_the_site_5f76a7de",
+      "context": null,
+      "msgid": "We could not read the site, so this report has no score, no grade and no rank.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We could not read the site, so this report has no score, no grade and no rank."
+        ],
+        "nl": [
+          "We konden de website niet lezen. Dit rapport heeft daarom geen score, geen cijfer en geen positie in de ranglijst."
+        ]
+      }
+    },
+    {
+      "id": "rendering_weight_weight_1c0ec0df",
+      "context": null,
+      "msgid": "Weight %{weight}%",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Weight %{weight}%"
+        ],
+        "nl": [
+          "Gewicht %{weight}%"
+        ]
+      }
+    },
+    {
+      "id": "rendering_weight_weight_baafb98f",
+      "context": null,
+      "msgid": "%{weight}% weight",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{weight}% weight"
+        ],
+        "nl": [
+          "%{weight}% gewicht"
+        ]
+      }
+    },
+    {
+      "id": "rendering_robots_txt_policy_18570272",
+      "context": null,
+      "msgid": "Robots.txt policy",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Robots.txt policy"
+        ],
+        "nl": [
+          "Robots.txt-beleid"
+        ]
+      }
+    },
+    {
+      "id": "rendering_what_to_fix_first_d8fb0dfb",
+      "context": null,
+      "msgid": "What to fix first",
+      "plural": null,
+      "translations": {
+        "en": [
+          "What to fix first"
+        ],
+        "nl": [
+          "Wat eerst te verbeteren"
+        ]
+      }
+    },
+    {
+      "id": "rendering_top_failed_and_partial_checkpoints_ordered_26bbbb55",
+      "context": null,
+      "msgid": "Top failed and partial checkpoints, ordered by headline points lost.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Top failed and partial checkpoints, ordered by headline points lost."
+        ],
+        "nl": [
+          "Belangrijkste mislukte en gedeeltelijke controlepunten, gesorteerd op verloren punten."
+        ]
+      }
+    },
+    {
+      "id": "rendering_how_to_fix_30169ad7",
+      "context": null,
+      "msgid": "How to fix",
+      "plural": null,
+      "translations": {
+        "en": [
+          "How to fix"
+        ],
+        "nl": [
+          "Zo los je het op"
+        ]
+      }
+    },
+    {
+      "id": "rendering_verify_0c32eb9e",
+      "context": null,
+      "msgid": "Verify",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Verify"
+        ],
+        "nl": [
+          "Controleren"
+        ]
+      }
+    },
+    {
+      "id": "rendering_all_assessed_headline_checkpoints_passed_9476fca6",
+      "context": null,
+      "msgid": "All assessed headline checkpoints passed.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "All assessed headline checkpoints passed."
+        ],
+        "nl": [
+          "Alle beoordeelde controlepunten van de totaalscore zijn geslaagd."
+        ]
+      }
+    },
+    {
+      "id": "rendering_page_ed8f1c88",
+      "context": null,
+      "msgid": "Page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page"
+        ],
+        "nl": [
+          "Pagina"
+        ]
+      }
+    },
+    {
+      "id": "rendering_of_82dc90d6",
+      "context": null,
+      "msgid": "of",
+      "plural": null,
+      "translations": {
+        "en": [
+          "of"
+        ],
+        "nl": [
+          "van"
+        ]
+      }
+    },
+    {
+      "id": "rendering_scored_weights_weight_rescale_to_100_0a42d117",
+      "context": null,
+      "msgid": "Scored weights (%{weight}%) rescale to 100 pts.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scored weights (%{weight}%) rescale to 100 pts."
+        ],
+        "nl": [
+          "Gescoorde gewichten (%{weight}%) schalen naar 100 ptn."
+        ]
+      }
+    },
+    {
+      "id": "rendering_points_checkpoint_pts_5722c525",
+      "context": null,
+      "msgid": "+%{points} checkpoint pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "+%{points} checkpoint pts"
+        ],
+        "nl": [
+          "+%{points} controlepunt-ptn"
+        ]
+      }
+    }
+  ]
+}

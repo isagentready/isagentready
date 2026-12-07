@@ -1,0 +1,194 @@
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { ScanDocumentError } from "./Errors.ts";
+
+/**
+ * The object storage for scan documents. The app adapts the R2 binding to
+ * this service. Keys are object keys. Bodies are bytes.
+ */
+export class DocumentBucket extends Context.Service<
+  DocumentBucket,
+  {
+    readonly get: (key: string) => Effect.Effect<Option.Option<Uint8Array>, ScanDocumentError>;
+    /**
+     * Writes the object only when no object has the key, in one operation.
+     * Returns `false` when an object exists, and keeps that object. The R2
+     * adapter passes `onlyIf: { etagDoesNotMatch: "*" }`: R2 then returns
+     * `null` for an existing key (measured on local R2).
+     */
+    readonly create: (
+      key: string,
+      body: Uint8Array,
+      metadata: Readonly<Record<string, string>>,
+    ) => Effect.Effect<boolean, ScanDocumentError>;
+  }
+>()("@isagentready/db/DocumentBucket") {}
+
+/** A stored document: the SHA-256 of the uncompressed JSON, and the sizes. */
+export interface StoredDocument {
+  readonly sha256: Uint8Array;
+  readonly bytes: number;
+  readonly storedBytes: number;
+}
+
+/**
+ * Immutable scan documents in R2 (`scans/<scan id>.json`, gzip). D1 keeps
+ * the SHA-256 of the uncompressed JSON in `scans.document_sha256`.
+ */
+export class ScanDocumentStore extends Context.Service<
+  ScanDocumentStore,
+  {
+    /**
+     * Stores the document. The first write wins, also for two concurrent
+     * writes: when the object exists, the store keeps it and returns its
+     * checksum. A retried workflow step thus cannot replace a document that
+     * D1 already refers to.
+     */
+    readonly put: (
+      scanId: string,
+      document: unknown,
+    ) => Effect.Effect<StoredDocument, ScanDocumentError>;
+    /**
+     * Stores a document that is already JSON text, with the rules of `put`.
+     * The conversion tool uses it to keep the numbers of PostgreSQL exact.
+     */
+    readonly putText: (
+      scanId: string,
+      json: string,
+    ) => Effect.Effect<StoredDocument, ScanDocumentError>;
+    /** Reads the document and checks it against the SHA-256 from D1. */
+    readonly get: (scanId: string, sha256: Uint8Array) => Effect.Effect<unknown, ScanDocumentError>;
+  }
+>()("@isagentready/db/ScanDocumentStore") {
+  /** The store on a `DocumentBucket`. */
+  static readonly layer: Layer.Layer<ScanDocumentStore, never, DocumentBucket> = Layer.effect(
+    ScanDocumentStore,
+    Effect.gen(function* () {
+      return makeStore(yield* DocumentBucket);
+    }),
+  );
+
+  /** The store on an in-memory bucket, for tests. */
+  static readonly memory: Layer.Layer<ScanDocumentStore> = Layer.effect(
+    ScanDocumentStore,
+    Effect.sync(() => makeStore(memoryBucket(new Map()))),
+  );
+}
+
+/** The object key of a scan document. */
+export const scanDocumentKey = (scanId: string): string => `scans/${scanId}.json`;
+
+const JsonText = Schema.fromJsonString(Schema.Unknown);
+
+const fail =
+  (scanId: string, reason: ScanDocumentError["reason"]) =>
+  (cause: unknown): ScanDocumentError =>
+    new ScanDocumentError({
+      scanId,
+      reason,
+      message: cause instanceof Error ? cause.message : String(cause),
+    });
+
+const sha256 = (scanId: string, bytes: Uint8Array): Effect.Effect<Uint8Array, ScanDocumentError> =>
+  Effect.tryPromise({
+    try: () => crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
+    catch: fail(scanId, "invalid"),
+  }).pipe(Effect.map((digest) => new Uint8Array(digest)));
+
+const pipeThrough = (
+  scanId: string,
+  bytes: Uint8Array,
+  transform: CompressionStream | DecompressionStream,
+  reason: ScanDocumentError["reason"],
+): Effect.Effect<Uint8Array, ScanDocumentError> =>
+  Effect.tryPromise({
+    try: () =>
+      new Response(new Blob([new Uint8Array(bytes)]).stream().pipeThrough(transform)).arrayBuffer(),
+    catch: fail(scanId, reason),
+  }).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
+
+const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
+  Hex.encode(left) === Hex.encode(right);
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+const makeStore = (bucket: DocumentBucket["Service"]): ScanDocumentStore["Service"] => {
+  const read = (scanId: string) =>
+    bucket.get(scanDocumentKey(scanId)).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            Effect.fail(new ScanDocumentError({ scanId, reason: "missing", message: "no object" })),
+          onSome: (stored) =>
+            pipeThrough(scanId, stored, new DecompressionStream("gzip"), "invalid").pipe(
+              Effect.flatMap((raw) =>
+                Effect.map(sha256(scanId, raw), (digest) => ({ raw, digest, stored })),
+              ),
+            ),
+        }),
+      ),
+    );
+
+  const putText: ScanDocumentStore["Service"]["putText"] = (scanId, text) =>
+    Effect.gen(function* () {
+      const raw = encoder.encode(text);
+      const digest = yield* sha256(scanId, raw);
+      const gzip = yield* pipeThrough(scanId, raw, new CompressionStream("gzip"), "invalid");
+      const created = yield* bucket.create(scanDocumentKey(scanId), gzip, {
+        "content-type": "application/json",
+        "content-encoding": "gzip",
+        schema: "scan-document/1",
+        sha256: Hex.encode(digest),
+      });
+      if (created) {
+        return { sha256: digest, bytes: raw.length, storedBytes: gzip.length };
+      }
+      const existing = yield* read(scanId);
+      return {
+        sha256: existing.digest,
+        bytes: existing.raw.length,
+        storedBytes: existing.stored.length,
+      };
+    });
+
+  const put: ScanDocumentStore["Service"]["put"] = (scanId, document) =>
+    Schema.encodeEffect(JsonText)(document).pipe(
+      Effect.mapError(fail(scanId, "invalid")),
+      Effect.flatMap((text) => putText(scanId, text)),
+    );
+
+  const get: ScanDocumentStore["Service"]["get"] = (scanId, expected) =>
+    Effect.gen(function* () {
+      const { raw, digest } = yield* read(scanId);
+      if (!sameBytes(digest, expected)) {
+        return yield* new ScanDocumentError({
+          scanId,
+          reason: "checksum_mismatch",
+          message: `expected ${Hex.encode(expected)}, got ${Hex.encode(digest)}`,
+        });
+      }
+      return yield* Schema.decodeEffect(JsonText)(decoder.decode(raw)).pipe(
+        Effect.mapError(fail(scanId, "invalid")),
+      );
+    });
+
+  return { put, putText, get };
+};
+
+/** A bucket in a map. Tests use it, and the conversion tool uses it for a dry run. */
+export const memoryBucket = (objects: Map<string, Uint8Array>): DocumentBucket["Service"] => ({
+  get: (key) => Effect.sync(() => Option.fromNullishOr(objects.get(key))),
+  create: (key, body) =>
+    Effect.sync(() => {
+      if (objects.has(key)) {
+        return false;
+      }
+      objects.set(key, body);
+      return true;
+    }),
+});

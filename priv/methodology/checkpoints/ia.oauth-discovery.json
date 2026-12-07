@@ -1,0 +1,66 @@
+{
+  "id": "ia.oauth-discovery",
+  "legacy_id": "5.12",
+  "ar_practice_ids": [
+    "AR-ACT-01"
+  ],
+  "ar_mapping": "full",
+  "name": "OAuth discovery",
+  "category": "security",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-01",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "OAuth and OIDC discovery (RFC 8414, OpenID Connect Discovery 1.0) let agents authenticate with your APIs without manual setup.",
+  "references": [
+    {
+      "title": "RFC 8414: OAuth 2.0 Authorization Server Metadata",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8414",
+      "kind": "spec"
+    },
+    {
+      "title": "OpenID Connect Discovery 1.0",
+      "url": "https://openid.net/specs/openid-connect-discovery-1_0.html",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Publish OAuth authorization server metadata at /.well-known/oauth-authorization-server.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Serve the RFC 8414 metadata with issuer, authorization_endpoint and token_endpoint.",
+        "code_example": "{\n  \"issuer\": \"https://example.com\",\n  \"authorization_endpoint\": \"https://example.com/oauth/authorize\",\n  \"token_endpoint\": \"https://example.com/oauth/token\",\n  \"code_challenge_methods_supported\": [\"S256\"]\n}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.oauth-discovery"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/oauth-authorization-server | jq -e '.issuer and .token_endpoint'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "OAuth-discovery",
+      "why": "OAuth- en OIDC-discovery (RFC 8414, OpenID Connect Discovery 1.0) laten agents bij je API's authenticeren zonder handmatige setup.",
+      "fix_summary": "Publiceer OAuth-metadata van de autorisatieserver op /.well-known/oauth-authorization-server.",
+      "steps": [
+        "Lever de RFC 8414-metadata met issuer, authorization_endpoint en token_endpoint."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

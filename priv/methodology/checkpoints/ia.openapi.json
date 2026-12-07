@@ -1,0 +1,81 @@
+{
+  "id": "ia.openapi",
+  "legacy_id": "4.5",
+  "ar_practice_ids": [
+    "AR-ACT-02"
+  ],
+  "ar_mapping": "full",
+  "name": "OpenAPI / API docs",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-02",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "OpenAPI specifications let AI agents understand and call your API programmatically. AI coding assistants and agent frameworks use OpenAPI to generate correct API calls automatically.",
+  "references": [
+    {
+      "title": "OpenAPI Specification",
+      "url": "https://spec.openapis.org/oas/latest.html",
+      "kind": "spec"
+    },
+    {
+      "title": "Swagger Editor",
+      "url": "https://editor.swagger.io/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish an OpenAPI 3.x document at /openapi.json and link it.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Generate an OpenAPI 3.1 document from the API code.",
+        "code_example": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\"title\": \"Example API\", \"version\": \"1.0.0\"},\n  \"paths\": {\"/api/search\": {\"get\": {\"operationId\": \"search\", \"summary\": \"Search items\"}}}\n}",
+        "language": "json"
+      },
+      {
+        "order": 2,
+        "action": "Serve it at /openapi.json or /.well-known/openapi with HTTP 200.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Link it from the API catalog and a service-desc Link header.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.openapi"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/openapi.json | jq -e '.openapi | startswith(\"3.\")'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "OpenAPI / API-docs",
+      "why": "OpenAPI-specificaties laten AI-agents je API begrijpen en aanroepen. AI-codeassistenten en agentframeworks gebruiken OpenAPI om correcte API-calls te maken.",
+      "fix_summary": "Publiceer een OpenAPI 3.x-document op /openapi.json en link het.",
+      "steps": [
+        "Genereer een OpenAPI 3.1-document uit de API-code.",
+        "Lever het op /openapi.json of /.well-known/openapi met HTTP 200.",
+        "Link het vanuit de API-catalogus en een service-desc-Link-header."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  },
+  "expected": "OpenAPI 3.x document at a well-known location"
+}

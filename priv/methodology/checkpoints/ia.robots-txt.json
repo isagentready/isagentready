@@ -1,0 +1,84 @@
+{
+  "id": "ia.robots-txt",
+  "legacy_id": "1.1",
+  "ar_practice_ids": [
+    "AR-FIND-01"
+  ],
+  "ar_mapping": "full",
+  "name": "robots.txt present",
+  "category": "discovery",
+  "stage": "find",
+  "strength": "MUST",
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-01",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "robots.txt is the universal standard for telling crawlers what they can access. AI crawlers like GPTBot, ClaudeBot and Googlebot-Extended check this file first before crawling your site.",
+  "references": [
+    {
+      "title": "Google robots.txt specification",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro",
+      "kind": "guide"
+    },
+    {
+      "title": "RFC 9309 - Robots Exclusion Protocol",
+      "url": "https://www.rfc-editor.org/rfc/rfc9309",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Serve a plain-text /robots.txt with at least one valid User-agent group.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create a file at the site root with the name robots.txt.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add a User-agent group with Allow or Disallow rules that follow RFC 9309.",
+        "code_example": "User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml",
+        "language": "text"
+      },
+      {
+        "order": 3,
+        "action": "Serve the file with HTTP 200 and the Content-Type text/plain.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.robots-txt"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/robots.txt",
+    "expect": "HTTP 200 with a text body that contains a User-agent line"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-09-02",
+      "2026-10-30"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "robots.txt aanwezig",
+      "why": "robots.txt is de standaard die crawlers vertelt wat ze mogen ophalen. AI-crawlers zoals GPTBot en ClaudeBot lezen dit bestand eerst.",
+      "fix_summary": "Lever een /robots.txt als platte tekst met minimaal een geldige User-agent-groep.",
+      "steps": [
+        "Maak in de root van de site een bestand met de naam robots.txt.",
+        "Voeg een User-agent-groep toe met Allow- of Disallow-regels volgens RFC 9309.",
+        "Lever het bestand met HTTP 200 en het Content-Type text/plain."
+      ],
+      "verify_expect": "HTTP 200 met een tekstbody die een User-agent-regel bevat"
+    }
+  },
+  "expected": "HTTP 200 text/plain document with at least one User-agent group"
+}

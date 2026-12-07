@@ -1,0 +1,59 @@
+{
+  "id": "ia.referrer-policy",
+  "legacy_id": "5.9",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Referrer-Policy",
+  "category": "security",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN: Referrer-Policy",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy"
+  },
+  "why": "Referrer-Policy controls what URL information is shared when users navigate away from your site. A strict policy protects user privacy and prevents leaking sensitive URL parameters.",
+  "references": [
+    {
+      "title": "MDN: Referrer-Policy",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Send Referrer-Policy: strict-origin-when-cross-origin or stricter.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add the header to all responses.",
+        "code_example": "add_header Referrer-Policy \"strict-origin-when-cross-origin\" always;",
+        "language": "nginx"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.referrer-policy"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "A Referrer-Policy header"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Referrer-Policy",
+      "why": "Referrer-Policy bepaalt welke URL-informatie wordt gedeeld als gebruikers je site verlaten. Een strikte policy beschermt privacy en lekt geen gevoelige URL-parameters.",
+      "fix_summary": "Stuur Referrer-Policy: strict-origin-when-cross-origin of strikter.",
+      "steps": [
+        "Voeg de header toe aan alle responses."
+      ],
+      "verify_expect": "Een Referrer-Policy-header"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "ia.faq-schema",
+  "legacy_id": "2.7",
+  "ar_practice_ids": [
+    "AR-READ-08"
+  ],
+  "ar_mapping": "full",
+  "name": "FAQPage schema",
+  "category": "structured_data",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-08",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "FAQPage schema exposes questions and answers as separate machine-readable pairs. An agent can then use a direct answer without parsing prose.",
+  "references": [
+    {
+      "title": "Schema.org FAQPage",
+      "url": "https://schema.org/FAQPage",
+      "kind": "spec"
+    },
+    {
+      "title": "Google structured data guidelines",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Add FAQPage JSON-LD for the questions and answers that are visible on the page.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Find the questions and answers that are visible on the page.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add a FAQPage entity with one Question and acceptedAnswer per pair.",
+        "code_example": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"FAQPage\",\n  \"mainEntity\": [{\n    \"@type\": \"Question\",\n    \"name\": \"Is there a free plan?\",\n    \"acceptedAnswer\": {\"@type\": \"Answer\", \"text\": \"Yes. The free plan has 100 calls per day.\"}\n  }]\n}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "structured-data",
+      "anchor": "ia.faq-schema"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [
+      "2026-08-29"
+    ],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "FAQPage-schema",
+      "why": "FAQPage-schema toont vragen en antwoorden als losse machineleesbare paren. Een agent kan dan een direct antwoord gebruiken zonder proza te parsen.",
+      "fix_summary": "Voeg FAQPage-JSON-LD toe voor de vragen en antwoorden die zichtbaar op de pagina staan.",
+      "steps": [
+        "Zoek de vragen en antwoorden die zichtbaar op de pagina staan.",
+        "Voeg een FAQPage-entiteit toe met een Question en acceptedAnswer per paar."
+      ]
+    }
+  }
+}

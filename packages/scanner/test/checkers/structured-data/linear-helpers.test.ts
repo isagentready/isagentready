@@ -1,0 +1,132 @@
+/**
+ * The linear-time helpers must give the same answers as the direct Elixir
+ * expressions that they replace. Each test compares both on seeded random input.
+ */
+import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Str from "effect/String";
+import { foundSubstrings } from "../../../src/checkers/structured-data/substrings.ts";
+import {
+  buildTextTree,
+  endsWithQuestionMark,
+  hasText,
+  isFaqHeadingText,
+} from "../../../src/checkers/structured-data/text-tree.ts";
+import { byteSize, downcase, trim } from "../../../src/elixir.ts";
+import type { HtmlElement, HtmlNode } from "../../../src/html/parser.ts";
+import { parseDocument } from "../../../src/html/parser.ts";
+import { find, text } from "../../../src/html/query.ts";
+import { unicodeSpace } from "../../../src/regex.ts";
+
+/** A small linear congruential generator, so each run reads the same input. */
+const random = (seed: number): (() => number) => {
+  let state = seed;
+  return () => {
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return state / 2_147_483_648;
+  };
+};
+
+const pick = <A>(next: () => number, values: ReadonlyArray<A>, fallback: A): A =>
+  values[Math.floor(next() * values.length)] ?? fallback;
+
+describe("foundSubstrings", () => {
+  it("gives the same set as one search per needle", () => {
+    const next = random(7);
+    const alphabet = ["a", "b", "q", "?", " ", "é", "😀"];
+    const word = (size: number): string =>
+      Arr.join(
+        Arr.makeBy(size, () => pick(next, alphabet, "a")),
+        "",
+      );
+    for (let round = 0; round < 200; round += 1) {
+      const haystack = word(Math.floor(next() * 3_000));
+      const needles = Arr.makeBy(Math.floor(next() * 600), () => word(1 + Math.floor(next() * 12)));
+      const expected = new Set(
+        Arr.filter(needles, (needle) => needle !== "" && Str.includes(haystack, needle)),
+      );
+      expect(foundSubstrings(haystack, [...needles, ""])).toEqual(expected);
+    }
+  });
+
+  it("finds needles that share prefixes and suffixes", () => {
+    const haystack = `${Str.repeat("ab", 600_000)}abc`;
+    expect(foundSubstrings(haystack, ["abc", "bc", "c", "abd", "ba", "bab", "cab"])).toEqual(
+      new Set(["abc", "bc", "c", "ba", "bab"]),
+    );
+  });
+});
+
+const tags = ["div", "section", "h2", "h3", "p", "span", "br", "script", "summary", "button"];
+const texts = [
+  "",
+  " ",
+  "\n\t",
+  "FAQ",
+  " faq ",
+  "Frequently ",
+  "asked question",
+  "s?",
+  "Veelgestelde vragen",
+  "What is this?",
+  "?\u0085",
+  "ΣΑΣ",
+  "x",
+  "long text long text long text long text long text ",
+  "Frequently asked questions and more text after the phrase",
+  " FAQ ",
+];
+
+const randomMarkup = (next: () => number, depth: number): string =>
+  Arr.join(
+    Arr.makeBy(1 + Math.floor(next() * 3), () => {
+      if (depth === 0 || next() < 0.35) {
+        return pick(next, texts, "");
+      }
+      const tag = pick(next, tags, "div");
+      return tag === "br" ? "<br>" : `<${tag}>${randomMarkup(next, depth - 1)}</${tag}>`;
+    }),
+    "",
+  );
+
+const whitespace = new RegExp(`${unicodeSpace}+`, "gu");
+
+/** `faq_heading_text?/1` on the text, without the summary. */
+const directFaqHeading = (value: string): boolean => {
+  const normalized = downcase(trim(Str.replace(value, whitespace, " ")));
+  return (
+    Str.includes(normalized, "frequently asked question") ||
+    Str.includes(normalized, "veelgestelde vragen") ||
+    normalized === "faq"
+  );
+};
+
+describe("buildTextTree", () => {
+  it("gives the same text facts as Floki.text/1 on each element", () => {
+    const next = random(11);
+    for (let round = 0; round < 300; round += 1) {
+      const document = parseDocument(`<body>${randomMarkup(next, 5)}</body>`);
+      const tree = buildTextTree(document);
+      expect(tree.text).toBe(text(tree.nodes));
+      for (const element of find(tree.nodes, "*")) {
+        const summary = tree.summaryOf(element);
+        const value = text(element);
+        expect(summary.text).toBe(value);
+        expect(summary.bytes).toBe(byteSize(value));
+        expect(hasText(summary)).toBe(trim(value) !== "");
+        expect(endsWithQuestionMark(summary)).toBe(Str.endsWith(trim(value), "?"));
+        expect([value, isFaqHeadingText(summary)]).toEqual([value, directFaqHeading(value)]);
+      }
+    }
+  });
+
+  it("removes dropped elements with their subtree and keeps the rest", () => {
+    const document = parseDocument("<div><p hidden>A<b>B</b></p><p>C</p></div>");
+    const tree = buildTextTree(document, (element: HtmlElement) =>
+      Arr.some(element.attributes, ([name]) => name === "hidden"),
+    );
+    const kept: ReadonlyArray<HtmlNode> = tree.nodes;
+    expect(text(kept)).toBe("C");
+    expect(find(kept, "b")).toHaveLength(0);
+  });
+});

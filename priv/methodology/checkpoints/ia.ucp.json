@@ -1,0 +1,69 @@
+{
+  "id": "ia.ucp",
+  "legacy_id": "4.14",
+  "ar_practice_ids": [
+    "AR-ACT-08",
+    "AR-READ-06"
+  ],
+  "ar_mapping": "partial",
+  "name": "UCP",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "agentready.org AR-ACT-08",
+    "url": "https://www.agentready.org/#act"
+  },
+  "why": "Universal Commerce Profile (UCP) at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+  "references": [
+    {
+      "title": "Universal Commerce Profile",
+      "url": "https://universalcommerce.org",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Serve a Universal Commerce Profile at /.well-known/ucp.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Describe the commerce capabilities, payment handlers and endpoints in the profile.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Serve the profile as JSON with HTTP 200.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.ucp"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/ucp | jq -e 'type == \"object\"'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "UCP",
+      "why": "Een Universal Commerce Profile (UCP) op /.well-known/ucp publiceert een machineleesbaar profiel van de commerce-mogelijkheden van een merchant, zodat agents aankopen kunnen regelen.",
+      "fix_summary": "Lever een Universal Commerce Profile op /.well-known/ucp.",
+      "steps": [
+        "Beschrijf de commerce-mogelijkheden, betaalhandlers en endpoints in het profiel.",
+        "Lever het profiel als JSON met HTTP 200."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}

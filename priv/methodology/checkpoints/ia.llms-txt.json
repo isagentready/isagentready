@@ -1,0 +1,81 @@
+{
+  "id": "ia.llms-txt",
+  "legacy_id": "1.4",
+  "ar_practice_ids": [
+    "AR-READ-07"
+  ],
+  "ar_mapping": "full",
+  "name": "llms.txt",
+  "category": "discovery",
+  "stage": "read",
+  "strength": "SHOULD",
+  "evidence_type": "measured_study",
+  "evidence_source": {
+    "title": "agentready.org AR-READ-07",
+    "url": "https://www.agentready.org/#read"
+  },
+  "why": "llms.txt gives AI agents a curated entry point to your most important pages. Agents that fetch pages to complete a task get a short, structured overview instead of the full site.",
+  "references": [
+    {
+      "title": "llms.txt specification",
+      "url": "https://llmstxt.org/",
+      "kind": "guide"
+    },
+    {
+      "title": "llms.txt proposal by Jeremy Howard",
+      "url": "https://www.answer.ai/posts/2024-09-03-llmstxt.html",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /llms.txt with an H1, a summary and Markdown links to your key pages on the canonical host.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /llms.txt with an H1 title and a one-line blockquote summary.",
+        "code_example": "# Example\n\n> Example sells project software for small teams.\n\n## Docs\n\n- [Quick start](https://example.com/docs/start): set up an account\n- [API reference](https://example.com/docs/api): REST endpoints",
+        "language": "markdown"
+      },
+      {
+        "order": 2,
+        "action": "Link only to pages on the canonical host that return HTTP 200.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 3,
+        "action": "Link /llms.txt from the home page or from a Link header so that agents find it.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.llms-txt"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/llms.txt",
+    "expect": "HTTP 200 with a Markdown body that starts with an H1 and contains links"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "llms.txt",
+      "why": "llms.txt geeft AI-agents een samengesteld startpunt naar je belangrijkste pagina's. Agents die pagina's ophalen voor een taak krijgen een kort, gestructureerd overzicht in plaats van de hele site.",
+      "fix_summary": "Publiceer /llms.txt met een H1, een samenvatting en Markdown-links naar je belangrijkste pagina's op de canonieke host.",
+      "steps": [
+        "Maak /llms.txt met een H1-titel en een samenvatting van een regel als blockquote.",
+        "Link alleen naar pagina's op de canonieke host die HTTP 200 geven.",
+        "Link /llms.txt vanaf de homepage of via een Link-header, zodat agents het vinden."
+      ],
+      "verify_expect": "HTTP 200 met een Markdown-body die begint met een H1 en links bevat"
+    }
+  },
+  "expected": "Markdown file with an H1 and links to pages on the same host"
+}

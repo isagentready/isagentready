@@ -1,0 +1,64 @@
+{
+  "id": "ia.frame-protection",
+  "legacy_id": "5.6",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "X-Frame-Options / frame-ancestors",
+  "category": "security",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "MDN: X-Frame-Options",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options"
+  },
+  "why": "Frame protection prevents your site from being embedded in malicious iframes (clickjacking). This protects users who interact with your site through AI-suggested links.",
+  "references": [
+    {
+      "title": "MDN: X-Frame-Options",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options",
+      "kind": "guide"
+    },
+    {
+      "title": "MDN: Content Security Policy",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Send X-Frame-Options or a CSP frame-ancestors directive.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Add frame-ancestors to the Content-Security-Policy, or send X-Frame-Options.",
+        "code_example": "add_header Content-Security-Policy \"frame-ancestors 'self'\" always;",
+        "language": "nginx"
+      }
+    ],
+    "skill": {
+      "name": "security-trust",
+      "anchor": "ia.frame-protection"
+    }
+  },
+  "verify": {
+    "command": "curl -sI https://{domain}/",
+    "expect": "X-Frame-Options or a Content-Security-Policy with frame-ancestors"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "X-Frame-Options / frame-ancestors",
+      "why": "Frame-bescherming voorkomt dat je site in kwaadaardige iframes wordt geladen (clickjacking). Dit beschermt gebruikers die via AI-links op je site komen.",
+      "fix_summary": "Stuur X-Frame-Options of een CSP-frame-ancestors-richtlijn.",
+      "steps": [
+        "Voeg frame-ancestors toe aan de Content-Security-Policy, of stuur X-Frame-Options."
+      ],
+      "verify_expect": "X-Frame-Options of een Content-Security-Policy met frame-ancestors"
+    }
+  }
+}

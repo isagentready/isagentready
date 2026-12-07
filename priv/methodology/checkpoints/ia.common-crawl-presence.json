@@ -1,0 +1,66 @@
+{
+  "id": "ia.common-crawl-presence",
+  "legacy_id": "te.1",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Common Crawl presence",
+  "category": "training_exposure",
+  "stage": "find",
+  "strength": null,
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "IsAgentReady benchmark",
+    "url": "https://isagentready.com/en/research/state-of-agent-ready-web"
+  },
+  "why": "Common Crawl is a public web archive that many AI training sets use. This check reports if the domain is in the latest index. It is information only and does not change the score.",
+  "references": [
+    {
+      "title": "Common Crawl",
+      "url": "https://commoncrawl.org/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Decide if you want your content in public training archives, then set CCBot rules in robots.txt.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Decide if the content of the site may appear in public training archives.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "To opt out, add a Disallow rule for CCBot to robots.txt.",
+        "code_example": "User-agent: CCBot\nDisallow: /",
+        "language": "text"
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.common-crawl-presence"
+    }
+  },
+  "verify": {
+    "command": "curl -sf 'https://index.commoncrawl.org/collinfo.json' | jq -r '.[0].id'",
+    "expect": "The latest index id. Query that index for url={domain} to see the presence."
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Aanwezigheid in Common Crawl",
+      "why": "Common Crawl is een publiek webarchief dat veel AI-trainingssets gebruiken. Deze check meldt of het domein in de laatste index staat. Het is alleen informatie en verandert de score niet.",
+      "fix_summary": "Bepaal of je content in publieke trainingsarchieven wilt, en zet daarna CCBot-regels in robots.txt.",
+      "steps": [
+        "Bepaal of de content van de site in publieke trainingsarchieven mag staan.",
+        "Voeg voor een opt-out een Disallow-regel voor CCBot toe aan robots.txt."
+      ],
+      "verify_expect": "De id van de nieuwste index. Zoek in die index naar url={domain} om de aanwezigheid te zien."
+    }
+  }
+}

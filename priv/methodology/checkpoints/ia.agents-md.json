@@ -1,0 +1,66 @@
+{
+  "id": "ia.agents-md",
+  "legacy_id": "1.11",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "AGENTS.md agent guide",
+  "category": "discovery",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "AGENTS.md convention",
+    "url": "https://agents.md/"
+  },
+  "why": "AGENTS.md is an emerging root-level guide that tells AI agents what your site offers and how to interact with it: endpoints, tools, auth, and etiquette. Agents increasingly probe /AGENTS.md as part of their discovery sequence, alongside llms.txt and the /.well-known manifests.",
+  "references": [
+    {
+      "title": "AGENTS.md convention",
+      "url": "https://agents.md/",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /AGENTS.md that tells agents what the site offers and how to connect.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /AGENTS.md with sections for the offer, the endpoints, the auth and the rules for agents.",
+        "code_example": "# Example for agents\n\n## Connect\n- MCP: https://example.com/mcp\n- API: https://example.com/openapi.json\n\n## Auth\nOAuth 2.0 with PKCE. See /auth.md.",
+        "language": "markdown"
+      },
+      {
+        "order": 2,
+        "action": "Serve the file with Content-Type text/markdown and HTTP 200.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.agents-md"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/AGENTS.md",
+    "expect": "HTTP 200 with a Markdown guide"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "AGENTS.md-agentgids",
+      "why": "AGENTS.md is een opkomende gids in de root die AI-agents vertelt wat je site biedt en hoe ze ermee werken: endpoints, tools, auth en regels. Agents zoeken steeds vaker naar /AGENTS.md naast llms.txt en de /.well-known-bestanden.",
+      "fix_summary": "Publiceer /AGENTS.md dat agents vertelt wat de site biedt en hoe ze verbinden.",
+      "steps": [
+        "Maak /AGENTS.md met secties voor het aanbod, de endpoints, de auth en de regels voor agents.",
+        "Lever het bestand met Content-Type text/markdown en HTTP 200."
+      ],
+      "verify_expect": "HTTP 200 met een Markdown-handleiding"
+    }
+  }
+}

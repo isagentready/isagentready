@@ -1,0 +1,13 @@
+{
+  "name": "@isagentready/rendering",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@isagentready/report": "workspace:*",
+    "@resvg/resvg-wasm": "2.6.2",
+    "effect": "catalog:"
+  }
+}

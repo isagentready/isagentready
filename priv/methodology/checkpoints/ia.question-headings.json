@@ -1,0 +1,49 @@
+{
+  "id": "ia.question-headings",
+  "legacy_id": "3.8",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "Question-based headings",
+  "category": "semantics",
+  "stage": "read",
+  "strength": "MUST",
+  "evidence_type": "recommendation",
+  "evidence_source": null,
+  "why": "Question headings followed by a direct answer are easy for AI systems to quote. This checkpoint is retired. Old reports still show it.",
+  "references": [],
+  "fix": {
+    "summary": "Write headings as questions and answer each question in the first paragraph.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Answer the question of each heading in the first sentence below it.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "content-semantics",
+      "anchor": "ia.question-headings"
+    }
+  },
+  "verify": {
+    "command": null,
+    "expect": null
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": "2026-09-02",
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Koppen als vraag",
+      "why": "Koppen als vraag met een direct antwoord zijn makkelijk te citeren voor AI-systemen. Dit checkpoint is gestopt. Oude rapporten tonen het nog.",
+      "fix_summary": "Schrijf koppen als vraag en beantwoord elke vraag in de eerste alinea.",
+      "steps": [
+        "Beantwoord de vraag van elke kop in de eerste zin eronder."
+      ]
+    }
+  }
+}

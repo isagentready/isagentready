@@ -1,0 +1,96 @@
+# IsAgentReady
+
+> AI Agent Readiness Scanner. Methodology version: 2027-01.
+
+IsAgentReady helps website owners prepare for AI agents by scanning published technical signals and providing actionable recommendations. Those signals can support automated discovery and interpretation. The scanner does not run agent tasks or predict task success.
+
+The scanner analyzes fetchable initial HTML without executing JavaScript. This is a crawler and non-rendered retrieval signal; it does not simulate every browser agent, which may also use the rendered DOM, accessibility tree, and screenshots.
+
+## When to use IsAgentReady
+
+Use IsAgentReady when a task involves any of these jobs:
+
+- Auditing how ready a specific website or domain is for AI agents, AI search engines, or AI crawlers, and what to fix first.
+- Checking whether a site publishes agent discovery files (robots.txt AI rules, llms.txt, sitemap, Link headers, Content Signals, MCP server card, A2A agent card, Agent Skills, API catalog, OpenAPI).
+- Comparing two domains, or ranking sites in an industry, on AI agent readiness.
+- Monitoring a domain you own for both readiness regressions and newly relevant standards or best practices, with email or webhook updates.
+- Getting a machine-readable readiness report to feed into a coding agent that will implement the fixes.
+
+Do not use it for: rendering-dependent accessibility audits, performance testing, security penetration testing, or scanning sites you do not have a legitimate interest in. Scans only fetch public pages and never submit forms.
+
+How to call it: use the MCP server (`scan_website`, `get_scan_results`, `get_rankings`, `get_checkpoint`, `list_checkpoints`, and owner-authorized read-only monitoring tools), the JSON API (`POST /api/v1/scan`, then poll the returned URL and wait the `Retry-After` seconds between polls), the A2A interface, or the CLI (`npx isagentready scan example.com`). Prefer `get_scan_results` before starting a new scan; results are cached.
+
+## Creator
+
+IsAgentReady was built by Bart Waardenburg, a Dutch full-stack engineer based in The Hague. It measures applicable web signals and reports a score, a grade, and purpose profiles. Weights and grade bands are versioned policy choices, and static scores do not predict agent task success.
+
+- [LinkedIn](https://www.linkedin.com/in/bartwaardenburg)
+- [Website](https://waardenburg.dev)
+- [GitHub](https://github.com/BartWaardenburg)
+
+## Features
+
+- Free website scanning with instant results
+- Readiness checkpoints in 4 weighted categories, behind an access gate
+- A score from 0 to 100, a grade from A to F, and three purpose profiles
+- Actionable recommendations with code examples
+- Public rankings leaderboard, side-by-side comparison, and owner-verified monitoring
+
+## Pages
+
+- [Homepage / Scanner](https://isagentready.com/en/)
+- [Rankings](https://isagentready.com/en/rankings)
+- [Compare two domains](https://isagentready.com/en/compare)
+- [Monitoring](https://isagentready.com/en/monitoring)
+- [Research: State of the Agent-Ready Web](https://isagentready.com/en/research/state-of-agent-ready-web)
+- [Blog](https://isagentready.com/en/blog)
+- [About / Methodology](https://isagentready.com/en/about)
+- [Developer hub](https://isagentready.com/en/developers)
+- [Contact](https://isagentready.com/en/contact)
+- [Privacy statement](https://isagentready.com/en/privacy)
+- [RSS Feed](https://isagentready.com/feed.xml)
+- [Full context document (llms-full.txt)](https://isagentready.com/llms-full.txt)
+
+## Categories
+
+The headline score uses 4 weighted categories (methodology 2027-01):
+
+1. **Access and discovery** (35%) - robots.txt, AI crawler directives, meta robots, XML sitemap, and soft-404 hygiene
+2. **Readable content** (35%) - server-rendered content, heading hierarchy, document title, language attribute, semantic structure, image alt text, link text, site identity schema, high-value Schema.org types, entity linking, schema validation, FAQPage schema, author attribution, and trust pages
+3. **Interaction** (15%) - button names, aria-hidden misuse, form labels, autocomplete, keyboard navigation, and widget state. It counts only for a page with interactive elements.
+4. **Agent interfaces** (15%) - OpenAPI, OpenAPI quality, live OpenAPI and MCP verification, API error responses, and agent auth metadata. It counts only when the site advertises an API or MCP interface.
+
+The access gate comes first: when the homepage answers the scanner with a bot challenge, a block, or an error page, the scan is not measurable and gets no score, no grade, and no rank.
+
+Separate panels do not change the score: emerging practices (llms.txt, Markdown negotiation, Link headers, A2A Agent Card, MCP Server Card, API Catalog, Agent Skills, and others, with an adoption percentage), experimental protocols (WebMCP, x402, MPP, UCP, ACP, AP2, NLWeb, DNS-AID, and others), web security hygiene (HTTPS, HSTS, CSP, and other browser headers), and AI usage preferences (training crawler blocking, Content Signals, the AI training token, TDMRep, and ai.txt).
+
+## Scoring
+
+- The headline score is the weighted average of the categories that apply to the site.
+- Bonus, experimental, hygiene, and usage preference checks do not change the headline score.
+- Methodology version: 2027-01
+- Weights and grade bands are explicit versioned policy choices.
+- Static scores measure applicable signals and do not predict agent task success.
+- Letter grades use these bands: F (0-39), D (40-59), C (60-74), B (75-89), A (90-100)
+- Stored scans of older methodology versions keep their own categories, weights, and grade bands.
+
+## API / Agent Integration
+
+- [OpenAPI 3.0 spec](https://isagentready.com/openapi.json)
+- [Methodology (versioned spec, JSON)](https://isagentready.com/api/v2/methodology): Find, Read and Act stages, agentready.org practice mapping, no scoring weights
+- [Checkpoint definitions (JSON)](https://isagentready.com/api/v2/checkpoints): stable ids, strength, evidence type, fix steps and read-only verify commands
+- [Methodology changelog (JSON)](https://isagentready.com/api/v2/methodology/changelog)
+- [Developer hub](https://isagentready.com/en/developers)
+- [Authentication guide (auth.md)](https://isagentready.com/auth.md)
+- [Agent guide (AGENTS.md)](https://isagentready.com/AGENTS.md)
+- [MCP Server Card](https://isagentready.com/.well-known/mcp.json) (Streamable HTTP endpoint: https://isagentready.com/mcp)
+- [Experimental MCP Server Card](https://isagentready.com/mcp/server-card)
+- [A2A Agent Card](https://isagentready.com/.well-known/agent-card.json)
+- [Agent Skills index](https://isagentready.com/.well-known/agent-skills/index.json)
+- [API Catalog (RFC 9727)](https://isagentready.com/.well-known/api-catalog)
+- [AI Catalog (ARD)](https://isagentready.com/.well-known/ai-catalog.json)
+- [agents.json directory](https://isagentready.com/.well-known/agents.json)
+- [CLI on npm (isagentready)](https://www.npmjs.com/package/isagentready)
+- [JavaScript and TypeScript SDK on npm (isagentready)](https://www.npmjs.com/package/isagentready): install with `npm install isagentready`, import `createClient` from `isagentready/sdk`, and call `client.getCheckpoint("ia.robots-txt")`. Calls return `{ok: true, data}` or `{ok: false, error}`. Public reads need no API key.
+
+AgentReady mappings describe relations, not verified conformance. The public v3 contract (contract_version 3.2, schema_version 3) exposes ar_assessment with per-practice scope, limitations and failed or unverified checks independently of grade. Evaluate Find, then Read, then Act. Expected answers, Act applicability and task execution remain unverified. strength_source distinguishes AR requirements from local priorities; ar_strengths gives each related practice its normative level. Historical reports retain their original measurements and scores.

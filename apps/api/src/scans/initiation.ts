@@ -1,0 +1,360 @@
+/**
+ * The start of user scans. Port of `Scanning.initiate_scan/3` and
+ * `Scanning.initiate_scans/3`.
+ *
+ * 1. Check every URL. An invalid URL creates nothing and counts nothing.
+ * 2. Plan each website: reuse an active scan with a live workflow, reuse a
+ *    completed scan inside the cooldown, replace an active scan without a
+ *    live workflow, or create a new scan.
+ * 3. Take one quota unit for each new or replaced scan.
+ * 4. Create the scans in one D1 batch. Each insert checks its plan again; a
+ *    plan that lost a race fails the batch. The quota then goes back, and
+ *    the initiation plans again one time, as the Elixir retry does.
+ * 5. Start one workflow for each new scan. A workflow that does not start
+ *    gets started by the cron repair.
+ */
+import type { WebsiteRow, ScanRow } from "@isagentready/db/Rows";
+import { type ScanPlan, Scanning } from "@isagentready/db/Scanning";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
+import { ProgressSink } from "./pipeline.ts";
+import {
+  refundUnits,
+  reserveUnits,
+  type ScanActor,
+  ScanQuota,
+  scanBuckets,
+  type ScanLimits,
+} from "./quota.ts";
+import { scanTarget } from "./target.ts";
+
+/** A URL that is not a valid scan target. Nothing was created or counted. */
+class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
+  "@isagentready/api/ScanValidationFailed",
+  { message: Schema.String },
+) {}
+
+/** The quota of the client is used up. Nothing was created or counted. */
+class ScanRateLimited extends Schema.TaggedError<ScanRateLimited>()(
+  "@isagentready/api/ScanRateLimited",
+  { retryAfterSeconds: Schema.Int, unitsRequired: Schema.Int },
+) {}
+
+/** The scans could not be created. Nothing was counted. */
+export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()(
+  "@isagentready/api/ScanCreationFailed",
+  { reason: Schema.String },
+) {}
+
+export type InitiationError =
+  | ScanValidationFailed
+  | ScanRateLimited
+  | ScanCreationFailed
+  | DatabaseError
+  | LimitExceeded;
+
+/** The workflow of each scan, by scan id. */
+export class ScanWorkflows extends Context.Service<
+  ScanWorkflows,
+  {
+    /** Whether a workflow runs or waits for this scan. */
+    readonly isLive: (scanId: string) => Effect.Effect<boolean>;
+    /** Starts the workflow. A second start of one scan id is the same run. */
+    readonly start: (scanId: string) => Effect.Effect<void, ScanCreationFailed>;
+  }
+>()("@isagentready/api/ScanWorkflows") {}
+
+export interface InitiationSettings {
+  readonly limits: ScanLimits;
+  /** An active scan that changed this recently counts as live. */
+  readonly startGraceMs: number;
+}
+
+type InitiationState = "created" | "active" | "cooldown";
+
+export interface InitiatedScan {
+  readonly scan: ScanRow;
+  readonly website: WebsiteRow;
+  readonly state: InitiationState;
+}
+
+interface InitiationResult {
+  readonly scans: ReadonlyArray<InitiatedScan>;
+  readonly unitsConsumed: number;
+}
+
+type Prepared =
+  | {
+      readonly kind: "reuse";
+      readonly scan: ScanRow;
+      readonly website: WebsiteRow;
+      readonly state: "active" | "cooldown";
+    }
+  | { readonly kind: "duplicate"; readonly websiteId: string }
+  | { readonly kind: "new"; readonly website: WebsiteRow }
+  | { readonly kind: "replace"; readonly website: WebsiteRow; readonly orphan: ScanRow };
+
+/**
+ * `active_scan_has_live_job?/1`. An active scan that changed inside the
+ * grace time also counts as live: its workflow may not have started yet, or
+ * its status may not show the run yet. Only an older active scan without a
+ * live workflow is an orphan.
+ */
+const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
+  Effect.gen(function* () {
+    const workflows = yield* ScanWorkflows;
+    if (yield* workflows.isLive(scan.id)) {
+      return true;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    return now - scan.updated_at < settings.startGraceMs;
+  });
+
+/** `prepare_website_initiation/3`. */
+const prepareWebsite = (website: WebsiteRow, settings: InitiationSettings) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const recent = yield* scanning.activeOrRecentScan(website.id);
+    if (Option.isNone(recent)) {
+      return { kind: "new", website } satisfies Prepared;
+    }
+    const scan = recent.value;
+    if (scan.status === "pending" || scan.status === "running") {
+      return (yield* hasLiveWorkflow(scan, settings))
+        ? ({ kind: "reuse", scan, website, state: "active" } satisfies Prepared)
+        : ({ kind: "replace", website, orphan: scan } satisfies Prepared);
+    }
+    return { kind: "reuse", scan, website, state: "cooldown" } satisfies Prepared;
+  });
+
+/** `prepare_scan_initiations/2`: one plan per URL, duplicates of a website reuse the first plan. */
+const prepareAll = (
+  targets: ReadonlyArray<{ readonly url: string; readonly domain: string }>,
+  settings: InitiationSettings,
+) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const prepared: Array<Prepared> = [];
+    const seen = new Set<string>();
+    for (const target of targets) {
+      const website = yield* scanning.findOrCreateWebsite(target);
+      if (seen.has(website.id)) {
+        prepared.push({ kind: "duplicate", websiteId: website.id });
+      } else {
+        seen.add(website.id);
+        prepared.push(yield* prepareWebsite(website, settings));
+      }
+    }
+    return prepared;
+  });
+
+const unitsOf = (prepared: ReadonlyArray<Prepared>): number =>
+  Arr.filter(prepared, (item) => item.kind === "new" || item.kind === "replace").length;
+
+const planOf = (item: Prepared): ScanPlan | undefined => {
+  switch (item.kind) {
+    case "new":
+      return { kind: "new", websiteId: item.website.id };
+    case "replace":
+      return { kind: "replace", websiteId: item.website.id, orphanScanId: item.orphan.id };
+    default:
+      return undefined;
+  }
+};
+
+/** `initiation_results/2`: the result of each URL, in order. */
+const resultsOf = (
+  prepared: ReadonlyArray<Prepared>,
+  created: ReadonlyArray<ScanRow>,
+): ReadonlyArray<InitiatedScan> => {
+  const byWebsite = new Map<string, InitiatedScan>();
+  const results: Array<InitiatedScan> = [];
+  let index = 0;
+  for (const item of prepared) {
+    if (item.kind === "duplicate") {
+      const first = byWebsite.get(item.websiteId);
+      if (first !== undefined) {
+        results.push(first);
+      }
+      continue;
+    }
+    if (item.kind === "reuse") {
+      const result = { scan: item.scan, website: item.website, state: item.state };
+      byWebsite.set(item.website.id, result);
+      results.push(result);
+      continue;
+    }
+    const scan = created[index];
+    index += 1;
+    if (scan !== undefined) {
+      const result = { scan, website: item.website, state: "created" as const };
+      byWebsite.set(item.website.id, result);
+      results.push(result);
+    }
+  }
+  return results;
+};
+
+type Attempt =
+  | { readonly _tag: "Done"; readonly result: InitiationResult }
+  | { readonly _tag: "Replan" }
+  | { readonly _tag: "Denied"; readonly retryAfterSeconds: number; readonly units: number };
+
+/** One plan, one quota decision, one batch. */
+const attempt = (
+  targets: ReadonlyArray<{ readonly url: string; readonly domain: string }>,
+  actor: ScanActor,
+  settings: InitiationSettings,
+) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const workflows = yield* ScanWorkflows;
+    const progress = yield* ProgressSink;
+    const random = yield* SecureRandom.SecureRandom;
+    const prepared = yield* prepareAll(targets, settings);
+    const units = unitsOf(prepared);
+    if (units === 0) {
+      return {
+        _tag: "Done",
+        result: { scans: resultsOf(prepared, []), unitsConsumed: 0 },
+      } satisfies Attempt;
+    }
+    const buckets = scanBuckets(actor, settings.limits);
+    const requestId = yield* random.uuidV4();
+    const reserved = yield* reserveUnits(buckets, requestId, units);
+    if (reserved._tag === "Denied") {
+      return {
+        _tag: "Denied",
+        retryAfterSeconds: reserved.retryAfterSeconds,
+        units,
+      } satisfies Attempt;
+    }
+    const plans = Arr.flatMap(prepared, (item): ReadonlyArray<ScanPlan> => {
+      const plan = planOf(item);
+      return plan === undefined ? [] : [plan];
+    });
+    const created = yield* scanning.createScans(plans, { methodologyVersion }).pipe(
+      Effect.tapError(() => refundUnits(buckets, requestId)),
+      Effect.result,
+    );
+    if (created._tag === "Failure") {
+      if (created.failure._tag === "@isagentready/db/BatchConflict") {
+        return { _tag: "Replan" } satisfies Attempt;
+      }
+      return yield* created.failure;
+    }
+    // `broadcast_replaced_initiations/2`: each replaced scan fails one time.
+    yield* Effect.forEach(
+      Arr.filter(prepared, (item) => item.kind === "replace"),
+      (item) =>
+        item.kind === "replace"
+          ? progress.publish(item.orphan.id, {
+              _tag: "Failed",
+              error: "Scan had no executable background job and was replaced.",
+            })
+          : Effect.void,
+      { discard: true },
+    );
+    yield* Effect.forEach(
+      created.success,
+      (scan) =>
+        workflows
+          .start(scan.id)
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
+                Effect.annotateLogs({ scanId: scan.id, reason: error.reason }),
+              ),
+            ),
+          ),
+      { discard: true },
+    );
+    return {
+      _tag: "Done",
+      result: { scans: resultsOf(prepared, created.success), unitsConsumed: units },
+    } satisfies Attempt;
+  });
+
+/** `validate_initiation_urls/1`: the first invalid URL stops the initiation. */
+const validTargets = (
+  urls: ReadonlyArray<string>,
+): Effect.Effect<
+  ReadonlyArray<{ readonly url: string; readonly domain: string }>,
+  ScanValidationFailed
+> =>
+  Effect.forEach(urls, (url) => {
+    const target = scanTarget(url);
+    return target.ok
+      ? Effect.succeed({ url: target.url, domain: target.domain })
+      : Effect.fail(new ScanValidationFailed({ message: target.message }));
+  });
+
+type Next =
+  | { readonly _tag: "Return"; readonly result: InitiationResult }
+  | { readonly _tag: "Fail"; readonly error: ScanRateLimited | ScanCreationFailed }
+  | { readonly _tag: "Retry"; readonly deniedUnits: number | undefined };
+
+/**
+ * The decision after one attempt. A lost race plans again one time. A quota
+ * denial plans again one time, and fails when the new plan does not need
+ * fewer units (`retry_quota_denial/6`).
+ */
+const nextAfter = (result: Attempt, retriesLeft: number, deniedUnits: number | undefined): Next => {
+  switch (result._tag) {
+    case "Done":
+      return { _tag: "Return", result: result.result };
+    case "Replan":
+      return retriesLeft > 0
+        ? { _tag: "Retry", deniedUnits }
+        : { _tag: "Fail", error: new ScanCreationFailed({ reason: "active_scan_changed" }) };
+    case "Denied":
+      return retriesLeft > 0 && (deniedUnits === undefined || result.units < deniedUnits)
+        ? { _tag: "Retry", deniedUnits: result.units }
+        : {
+            _tag: "Fail",
+            error: new ScanRateLimited({
+              retryAfterSeconds: result.retryAfterSeconds,
+              unitsRequired: result.units,
+            }),
+          };
+    default: {
+      const exhaustive: never = result;
+      return exhaustive;
+    }
+  }
+};
+
+/**
+ * Starts the scans of one or more URLs as one quota decision. Only a new or
+ * a replaced scan uses a unit.
+ */
+export const initiateScans = (
+  urls: ReadonlyArray<string>,
+  actor: ScanActor,
+  settings: InitiationSettings,
+): Effect.Effect<
+  InitiationResult,
+  InitiationError,
+  Scanning | ScanQuota | ScanWorkflows | ProgressSink | SecureRandom.SecureRandom
+> =>
+  Effect.gen(function* () {
+    const targets = yield* validTargets(urls);
+    let deniedUnits: number | undefined;
+    for (let retriesLeft = 1; ; retriesLeft -= 1) {
+      const next = nextAfter(yield* attempt(targets, actor, settings), retriesLeft, deniedUnits);
+      if (next._tag === "Return") {
+        return next.result;
+      }
+      if (next._tag === "Fail") {
+        return yield* next.error;
+      }
+      deniedUnits = next.deniedUnits;
+    }
+  });

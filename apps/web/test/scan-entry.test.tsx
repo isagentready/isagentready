@@ -1,0 +1,214 @@
+// @vitest-environment happy-dom
+/**
+ * Tests ScanEntryForm: shows busy state during submit, blocks duplicate submits,
+ * navigates or reloads on scan start, and ignores stale URL checks.
+ */
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { ScanEntryForm } from "../src/slots/scan-entry.tsx";
+
+const navigateMock = vi.fn<() => Promise<void>>(() => Promise.resolve());
+const invalidateMock = vi.fn<() => Promise<void>>(() => Promise.resolve());
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigateMock,
+  useRouter: () => ({ invalidate: invalidateMock }),
+}));
+
+const checkScanUrlMock = vi.fn<
+  (input: { readonly data: { readonly url: string } }) => Promise<{
+    readonly ok: true;
+    readonly data: { readonly ok: boolean; readonly message: string | null };
+  }>
+>();
+const startScanMock =
+  vi.fn<
+    (input: {
+      readonly data: { readonly url: string };
+    }) => Promise<{ readonly kind: string; readonly domain?: string; readonly message?: string }>
+  >();
+
+vi.mock("../src/pages/scan/server-functions.ts", () => ({
+  checkScanUrl: (input: { readonly data: { readonly url: string } }) => checkScanUrlMock(input),
+  startScan: (input: { readonly data: { readonly url: string } }) => startScanMock(input),
+}));
+
+const deferred = <T,>(): {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+} => {
+  let resolveValue: ((value: T) => void) | undefined;
+  const promise = new Promise<T>((resolve) => {
+    resolveValue = resolve;
+  });
+  return {
+    promise,
+    resolve: (value: T): void => {
+      resolveValue?.(value);
+    },
+  };
+};
+
+describe("ScanEntryForm", () => {
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+    vi.useFakeTimers();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    navigateMock.mockClear();
+    invalidateMock.mockClear();
+    navigateMock.mockResolvedValue(undefined);
+    invalidateMock.mockResolvedValue(undefined);
+    checkScanUrlMock.mockReset();
+    startScanMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    container.remove();
+  });
+
+  it("shows loading state while submitting and blocks duplicate submits", async () => {
+    const pending = deferred<{ readonly kind: "invalid"; readonly message: string }>();
+    startScanMock.mockReturnValue(pending.promise);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <ScanEntryForm
+          locale="en"
+          value="example.com"
+          placeholder="Enter website URL..."
+          buttonText="Scan Now"
+        />,
+      );
+    });
+
+    const form = container.querySelector<HTMLFormElement>("form");
+    const button = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(button?.disabled).toBe(false);
+
+    act(() => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(form?.getAttribute("aria-busy")).toBe("true");
+    expect(button?.disabled).toBe(true);
+
+    // A second submit while the first is in flight does not start a second request.
+    act(() => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(startScanMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pending.resolve({ kind: "invalid", message: "Please enter a valid domain" });
+      await Promise.resolve();
+    });
+
+    expect(form?.getAttribute("aria-busy")).toBeNull();
+    expect(button?.disabled).toBe(false);
+    expect(container.textContent).toContain("Please enter a valid domain");
+
+    act(() => root.unmount());
+  });
+
+  it("ignores a stale validation error after the visitor clears the input", async () => {
+    const pendingCheck = deferred<{
+      readonly ok: true;
+      readonly data: { readonly ok: boolean; readonly message: string | null };
+    }>();
+    checkScanUrlMock.mockReturnValue(pendingCheck.promise);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <ScanEntryForm locale="en" placeholder="Enter website URL..." buttonText="Scan Now" />,
+      );
+    });
+
+    const input = container.querySelector<HTMLInputElement>('input[name="scan[url]"]');
+    expect(input).not.toBeNull();
+    if (input === null) return;
+
+    const setInputValue = (value: string): void => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    act(() => {
+      setInputValue("http://localhost");
+      vi.advanceTimersByTime(350);
+    });
+    expect(checkScanUrlMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      setInputValue("");
+    });
+
+    await act(async () => {
+      pendingCheck.resolve({
+        ok: true,
+        data: { ok: false, message: "Cannot scan local or private addresses" },
+      });
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).not.toContain("Cannot scan local or private addresses");
+    act(() => root.unmount());
+  });
+
+  it("navigates to a new scan path and invalidates when already on that scan path", async () => {
+    startScanMock.mockResolvedValue({ kind: "started", domain: "example.org" });
+    const root = createRoot(container);
+
+    window.history.replaceState({}, "", "/en/");
+    act(() => {
+      root.render(
+        <ScanEntryForm
+          locale="en"
+          value="example.org"
+          placeholder="Enter website URL..."
+          buttonText="Scan Now"
+        />,
+      );
+    });
+    await act(async () => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(navigateMock).toHaveBeenCalledWith({ href: "/en/scan/example.org" });
+    expect(invalidateMock).not.toHaveBeenCalled();
+
+    window.history.replaceState({}, "", "/en/scan/example.org");
+    await act(async () => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(invalidateMock).toHaveBeenCalledTimes(1);
+
+    invalidateMock.mockRejectedValueOnce(new Error("network"));
+    await act(async () => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain("Something went wrong. Please try again.");
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
+      false,
+    );
+
+    window.history.replaceState({}, "", "/");
+    act(() => root.unmount());
+  });
+});

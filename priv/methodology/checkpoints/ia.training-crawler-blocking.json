@@ -1,0 +1,75 @@
+{
+  "id": "ia.training-crawler-blocking",
+  "legacy_id": "te.2",
+  "ar_practice_ids": [
+    "AR-FIND-01"
+  ],
+  "ar_mapping": "partial",
+  "name": "Training crawler blocking",
+  "category": "training_exposure",
+  "stage": "find",
+  "strength": null,
+  "evidence_type": "scanner_data",
+  "evidence_source": {
+    "title": "agentready.org AR-FIND-01",
+    "url": "https://www.agentready.org/#reachable"
+  },
+  "why": "Some crawlers collect data for model training. This check reports which training crawlers robots.txt blocks. It is policy information and does not change the score.",
+  "references": [
+    {
+      "title": "RFC 9309 - Robots Exclusion Protocol",
+      "url": "https://www.rfc-editor.org/rfc/rfc9309",
+      "kind": "spec"
+    }
+  ],
+  "fix": {
+    "summary": "Set explicit rules for training crawlers that match your policy.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "List the training crawlers that you want to allow or block, for example GPTBot, CCBot and Google-Extended.",
+        "code_example": null,
+        "language": null
+      },
+      {
+        "order": 2,
+        "action": "Add a User-agent group for each crawler with Allow or Disallow.",
+        "code_example": "User-agent: Google-Extended\nDisallow: /\n\nUser-agent: GPTBot\nAllow: /",
+        "language": "text"
+      },
+      {
+        "order": 3,
+        "action": "Keep search and user-triggered agents allowed, for example OAI-SearchBot and Claude-User.",
+        "code_example": null,
+        "language": null
+      }
+    ],
+    "skill": {
+      "name": "ai-content-discovery",
+      "anchor": "ia.training-crawler-blocking"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/robots.txt",
+    "expect": "User-agent groups for the training crawlers that match your policy"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "Blokkade van trainingscrawlers",
+      "why": "Sommige crawlers verzamelen data voor modeltraining. Deze check meldt welke trainingscrawlers robots.txt blokkeert. Het is beleidsinformatie en verandert de score niet.",
+      "fix_summary": "Zet expliciete regels voor trainingscrawlers die passen bij je beleid.",
+      "steps": [
+        "Maak een lijst van de trainingscrawlers die je wilt toestaan of blokkeren, bijvoorbeeld GPTBot, CCBot en Google-Extended.",
+        "Voeg per crawler een User-agent-groep met Allow of Disallow toe.",
+        "Sta zoek- en gebruikersagents toe, bijvoorbeeld OAI-SearchBot en Claude-User."
+      ],
+      "verify_expect": "User-agent-groepen voor de trainingscrawlers die passen bij je beleid"
+    }
+  }
+}

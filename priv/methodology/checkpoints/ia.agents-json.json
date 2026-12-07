@@ -1,0 +1,64 @@
+{
+  "id": "ia.agents-json",
+  "legacy_id": "4.6",
+  "ar_practice_ids": [],
+  "ar_mapping": "none",
+  "name": "agents.json",
+  "category": "agent_protocols",
+  "stage": "act",
+  "strength": "MAY",
+  "evidence_type": "recommendation",
+  "evidence_source": {
+    "title": "A2A 1.0 specification",
+    "url": "https://a2a-protocol.org/latest/specification/"
+  },
+  "why": "agents.json provides a directory of AI agent endpoints on your site. It helps agent orchestration systems discover and connect to your available AI services.",
+  "references": [
+    {
+      "title": "A2A 1.0 specification",
+      "url": "https://a2a-protocol.org/latest/specification/",
+      "kind": "spec"
+    },
+    {
+      "title": "Model Context Protocol",
+      "url": "https://modelcontextprotocol.io",
+      "kind": "guide"
+    }
+  ],
+  "fix": {
+    "summary": "Publish /.well-known/agents.json with your agent endpoints.",
+    "steps": [
+      {
+        "order": 1,
+        "action": "Create /.well-known/agents.json with one entry per agent endpoint.",
+        "code_example": "{\n  \"agents\": [{\"name\": \"Example agent\", \"url\": \"https://example.com/a2a\", \"protocol\": \"a2a\"}]\n}",
+        "language": "json"
+      }
+    ],
+    "skill": {
+      "name": "agent-protocols",
+      "anchor": "ia.agents-json"
+    }
+  },
+  "verify": {
+    "command": "curl -sf https://{domain}/.well-known/agents.json | jq -e 'type == \"object\"'",
+    "expect": "exit code 0"
+  },
+  "lifecycle": {
+    "introduced": "2026-08-24",
+    "revised": [],
+    "retired": null,
+    "replaced_by": null
+  },
+  "i18n": {
+    "nl": {
+      "name": "agents.json",
+      "why": "agents.json geeft een overzicht van de AI-agentendpoints op je site. Het helpt orchestratiesystemen om je AI-services te vinden en te verbinden.",
+      "fix_summary": "Publiceer /.well-known/agents.json met je agentendpoints.",
+      "steps": [
+        "Maak /.well-known/agents.json met een entry per agentendpoint."
+      ],
+      "verify_expect": "exitcode 0"
+    }
+  }
+}
