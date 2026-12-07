@@ -5,6 +5,6 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "effect": "catalog:",
-    "oxc-parser": "0.155.0"
+    "oxc-parser": "0.161.0"
   }
 }

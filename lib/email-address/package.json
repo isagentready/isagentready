@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "playwright": "1.64.1",
-    "workerd": "1.20261026.1"
+    "playwright": "1.65.2",
+    "workerd": "1.20261202.1"
   }
 }
