@@ -12,6 +12,14 @@
 npm-debug.log
 /tmp/
 
+# Private plans. No slash at the end: the pattern must also match a symbolic link.
+/.plans
+
+# Local analysis and test lane output
+.fallow/
+.replay/
+.selfscan/
+
 # IDE and editor state
 .cursor/
 .claude/

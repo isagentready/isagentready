@@ -18,11 +18,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      # Gitleaks and the history content check read each commit, so the checkout needs the full history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - name: Gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          # Only the commits of HEAD: other branches of the clone do not block this run.
+          # --diff-merges=first-parent: a line that only a merge commit adds is also scanned.
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --log-opts="--diff-merges=first-parent HEAD" .
 
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
@@ -33,6 +50,18 @@ jobs:
       # The runtime test of lib/email-address runs the code in Chromium.
       - name: Install the Chromium headless shell
         run: pnpm --filter @isagentready/email-address exec playwright install --with-deps chromium-headless-shell
+
+      # No 1Password reference, numbered workers.dev host or personal e-mail address.
+      - name: Content check
+        run: pnpm content:check
+
+      # A merge keeps each commit of the pull request in the history of main. Thus the check also
+      # reads each line that a commit adds, also when a later commit removes the line.
+      - name: Content check of the new commits
+        env:
+          # A push that creates the branch has an all-zero "before": then the range is the whole history of HEAD.
+          RANGE: ${{ github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || (github.event.before == '0000000000000000000000000000000000000000' && 'HEAD' || format('{0}..HEAD', github.event.before)) }}
+        run: pnpm content:check --history "$RANGE"
 
       - name: Check
         run: pnpm check

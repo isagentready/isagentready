@@ -25,6 +25,13 @@ const scoreColors: Readonly<Record<string, string>> = {
   red: "#E05A4A",
 };
 
+/** Each color name that `getColor` resolves. Other values go through unchanged as CSS colors. */
+export const chartColorNames: ReadonlyArray<string> = [
+  ...Object.keys(colors),
+  ...Object.keys(categoryColors),
+  ...Object.keys(scoreColors),
+];
+
 export const colorSequence: ReadonlyArray<string> = [
   "#E8614D",
   "#2DD4A8",

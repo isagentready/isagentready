@@ -155,7 +155,11 @@ describe("the header of a content page", () => {
   });
 });
 
-const match = (routeId: string, context: object) => ({ routeId, context });
+const match = (routeId: string, context: object, pathname = "/en") => ({
+  routeId,
+  pathname,
+  context,
+});
 
 describe("the navigation during a pending navigation", () => {
   const layout = match("/$locale", { locale: "en", shell: defaultShellConfig });
@@ -169,7 +173,7 @@ describe("the navigation during a pending navigation", () => {
     expect(state.screenPath).toBe("/");
   });
 
-  it("keeps the new location for the other parts, such as the analytics page view", () => {
+  it("keeps the new location for the other parts, such as the lead link renderer", () => {
     const state = layoutState({
       matches: [layout, match("/$locale/scan/$", {})],
       location: { pathname: "/en/scan/iana.org" },
@@ -187,6 +191,48 @@ describe("the navigation during a pending navigation", () => {
     });
     expect(state.path).toBe("/about");
     expect(state.screenPath).toBe("/about");
+  });
+
+  it("takes the analytics page and its key from the rendered route, not the location", () => {
+    const state = layoutState({
+      matches: [layout, match("/$locale/about", {}, "/en/about")],
+      location: { pathname: "/en/scan/iana.org" },
+      resolvedLocation: { pathname: "/en/about" },
+    });
+    expect(state.page).toEqual({ path: "/en/about", locale: "en" });
+    expect(state.pageKey).toBe("/en/about");
+    const loaded = layoutState({
+      matches: [layout, match("/$locale/scan/$", {}, "/en/scan/iana.org")],
+      location: { pathname: "/en/scan/iana.org" },
+      resolvedLocation: { pathname: "/en/about" },
+    });
+    expect(loaded.page).toEqual({ path: "/en/scan", locale: "en" });
+    expect(loaded.pageKey).toBe("/en/scan/iana.org");
+  });
+
+  it("gives a not-found page no analytics page", () => {
+    const location = { pathname: "/en/rankings/missing/extra" };
+    const global = layoutState({
+      matches: [{ ...layout, _notFound: true }],
+      location,
+      resolvedLocation: location,
+    });
+    expect(global.page).toBeNull();
+    const thrown = layoutState({
+      matches: [layout, { ...match("/$locale/rankings/$industry", {}), status: "notFound" }],
+      location,
+      resolvedLocation: location,
+    });
+    expect(thrown.page).toBeNull();
+    const returned = layoutState({
+      matches: [
+        layout,
+        { ...match("/$locale/scan/$", {}, "/en/scan/a/b"), loaderData: { notFound: true } },
+      ],
+      location,
+      resolvedLocation: location,
+    });
+    expect(returned.page).toBeNull();
   });
 });
 

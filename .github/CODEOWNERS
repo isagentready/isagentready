@@ -1,0 +1,14 @@
+# These paths control what coding agents do in this repository, what CI runs,
+# and what the production stack deploys. The maintainer reviews each change to
+# them. The list has no blanket `*` owner, so an ordinary pull request needs no
+# code owner review.
+
+/CLAUDE.md        @BartWaardenburg
+/AGENTS.md        @BartWaardenburg
+/**/AGENTS.md     @BartWaardenburg
+/.claude/         @BartWaardenburg
+/.github/         @BartWaardenburg
+/alchemy.run.ts   @BartWaardenburg
+/.env.schema      @BartWaardenburg
+/priv/methodology/  @BartWaardenburg
+/packages/db/migrations/  @BartWaardenburg

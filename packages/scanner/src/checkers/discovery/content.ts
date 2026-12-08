@@ -378,8 +378,6 @@ const pricingWords = new RegExp(
   `(?:^|[\\t\\n\\v\\f\\r "'/>_-])(?:pricing|plans|billing|subscription|checkout|payment)(?:$|[\\t\\n\\v\\f\\r "'/<._-])`,
 );
 const amountWithCode = new RegExp(`[0-9]${ws}?(?:usd|eur|gbp)\\b`);
-const asciiDigit = /^[0-9]$/;
-const asciiWs = /^[\t\n\v\f\r ]$/;
 
 /**
  * One byte of the class `[$€£]` without the `u` flag. PCRE then reads the
@@ -390,22 +388,33 @@ const asciiWs = /^[\t\n\v\f\r ]$/;
  */
 const currencyByte = (codePoint: number | undefined): boolean =>
   codePoint !== undefined &&
-  (codePoint === 0x24 || (codePoint >= 0x80 && Arr.contains([0x02, 0x23, 0x2c], codePoint & 0x3f)));
+  (codePoint === 0x24 ||
+    (codePoint >= 0x80 &&
+      ((codePoint & 0x3f) === 0x02 || (codePoint & 0x3f) === 0x23 || (codePoint & 0x3f) === 0x2c)));
 
 const codePoint = (character: string): number | undefined =>
   Option.getOrUndefined(Str.codePointAt(character, 0));
 
-/** `[$€£]\s?\d` in byte mode, read from each ASCII digit. */
+/**
+ * Matches `$` or a non-ASCII code point (or lone surrogate), an optional ASCII
+ * whitespace byte, and an ASCII digit. The trailing bytes are disjoint from the
+ * leading class, so matches never overlap.
+ */
+const candidateBeforeDigit = /(?:\$|[\u0080-\u{10ffff}])[\t\n\v\f\r ]?[0-9]/gu;
+
+/** `[$€£]\s?\d` in byte mode, scanning only candidate sites before an ASCII digit. */
 const symbolBeforeDigit = (text: string): boolean => {
-  const characters = Array.from(text);
-  return Arr.some(characters, (character, index) => {
-    if (!asciiDigit.test(character)) {
-      return false;
+  candidateBeforeDigit.lastIndex = 0;
+  for (
+    let match = candidateBeforeDigit.exec(text);
+    match !== null;
+    match = candidateBeforeDigit.exec(text)
+  ) {
+    if (currencyByte(codePoint(match[0]))) {
+      return true;
     }
-    const before = characters[index - 1] ?? "";
-    const symbol = asciiWs.test(before) ? (characters[index - 2] ?? "") : before;
-    return currencyByte(codePoint(before)) || currencyByte(codePoint(symbol));
-  });
+  }
+  return false;
 };
 
 const authSignals = (lower: string): boolean => passwordField.test(lower) || authWords.test(lower);

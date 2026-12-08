@@ -118,27 +118,49 @@ describe("scans of fetched bodies", () => {
     },
   );
 
-  /** `run(size)` reads an input that grows with `size`; the full size is 16 times `size`. */
-  const linear = (name: string, size: number, run: (size: number) => unknown): void => {
+  /**
+   * `make(size)` builds an input that grows with `size`; the full size is 16
+   * times `size`. The test builds each input before the measurement, so the
+   * time ratio holds only the time of `read`, not the time to build and copy
+   * a string of 2 MB.
+   */
+  const linear = (
+    name: string,
+    size: number,
+    make: (size: number) => string,
+    read: (input: string) => unknown,
+  ): void => {
     it(
       `reads ${name} in linear time`,
       () => {
-        expectLinearTime(size, (value) => value, run);
+        expectLinearTime(size, make, read);
       },
       heavyTestTimeout,
     );
   };
 
-  linear("many meta tags without a closing sign", 2_500, (size) =>
-    checkMetaRobots(`${Str.repeat("<meta ", size)}>`, {}),
+  linear(
+    "many meta tags without a closing sign",
+    2_500,
+    (size) => `${Str.repeat("<meta ", size)}>`,
+    (html) => checkMetaRobots(html, {}),
   );
-  linear("many meta tags with a sign in a value", 1_250, (size) =>
-    checkMetaRobots(Str.repeat('<meta content="a>" ', size), {}),
+  linear(
+    "many meta tags with a sign in a value",
+    1_250,
+    (size) => Str.repeat('<meta content="a>" ', size),
+    (html) => checkMetaRobots(html, {}),
   );
-  linear("many link openings without a closing parenthesis", 25_000, (size) =>
-    hasMarkdownLink(`#\n${Str.repeat("[a](", size)}`),
+  linear(
+    "many link openings without a closing parenthesis",
+    25_000,
+    (size) => `#\n${Str.repeat("[a](", size)}`,
+    hasMarkdownLink,
   );
-  linear("many Content-Signal lines without a comma", 16_000, (size) =>
-    legacyContentSignal(Str.repeat("content-signal:x\n", size)),
+  linear(
+    "many Content-Signal lines without a comma",
+    16_000,
+    (size) => Str.repeat("content-signal:x\n", size),
+    legacyContentSignal,
   );
 });

@@ -53,7 +53,7 @@ export const FaqList = ({ faqs }: { readonly faqs: ReadonlyArray<Faq> }): ReactE
             id={`faq-${index}`}
             open={index === 0}
             className="px-5 py-4"
-            trigger={<span className="font-display font-semibold text-sm">{faq.question}</span>}
+            trigger={<span className="font-display font-bold text-sm">{faq.question}</span>}
           >
             <p className="text-sm text-base-content/65 mt-3 leading-relaxed">{faq.answer}</p>
           </Expandable>

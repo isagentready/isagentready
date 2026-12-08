@@ -16,6 +16,7 @@
  * `u` flag.
  */
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { downcaseAscii } from "../../elixir.ts";
 import { asciiSpace } from "../../regex.ts";
@@ -39,25 +40,11 @@ const forwardSearch = (search: (from: number) => number): ((from: number) => num
   };
 };
 
-const escapeLiteral = (literal: string): string =>
-  Str.replace(literal, /[\\^$.*+?()[\]{}|/]/g, "\\$&");
-
-const literalPatterns = new Map<string, RegExp>();
-
-/** A global pattern for a fixed literal of this module. */
-const literalPattern = (literal: string): RegExp => {
-  const cached = literalPatterns.get(literal);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const pattern = new RegExp(escapeLiteral(literal), "g");
-  literalPatterns.set(literal, pattern);
-  return pattern;
-};
-
 /** The index of `literal` at or after `from`, or -1. */
-const literalFrom = (input: string, literal: string, from: number): number =>
-  indexFrom(literalPattern(literal), input, from);
+const literalFrom = (input: string, literal: string, from: number): number => {
+  const found = Str.indexOf(input, literal, from);
+  return Option.isSome(found) ? found.value : -1;
+};
 
 const literalSearch = (input: string, literal: string): ((from: number) => number) =>
   forwardSearch((from) => literalFrom(input, literal, from));
@@ -199,7 +186,6 @@ export const scanAnchorHrefValues = (input: string): ReadonlyArray<string> =>
 // ── form actions ─────────────────────────────────────────────────────────
 
 const formOpen = /<form/gi;
-const tagEnd = />/g;
 const actionOpen = /action=["']/gi;
 const quoteCharacter = /["']/g;
 
@@ -223,7 +209,7 @@ export const hasFormActionPath = (input: string, path: string): boolean => {
     start !== -1;
     start = indexFrom(formOpen, input, from)
   ) {
-    const greater = indexFrom(tagEnd, input, start + 5);
+    const greater = literalFrom(input, ">", start + 5);
     const end = greater === -1 ? input.length : greater;
     // Search the open tag only, so a tag without `action=` does not read the rest of the page.
     const tagStart = start + 6;

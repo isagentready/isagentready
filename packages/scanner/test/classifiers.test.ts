@@ -19,11 +19,7 @@ import {
 } from "../src/taxonomy.ts";
 import { classifyWebsite } from "../src/website-classifier.ts";
 import { repeat } from "./support/text.ts";
-import {
-  expectLinearTime,
-  expectLinearTimeAt,
-  heavyTestTimeout,
-} from "@isagentready/test-support/scaling";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
 const category = (name: string, checkpoints: ReadonlyArray<unknown>): unknown => ({
   category: name,
@@ -226,13 +222,20 @@ describe("Commerce.site?/1", () => {
       expect(isCommerceSite(`<form ${repeat("action='", 100_000)}`)).toBe(false);
       expect(isCommerceSite(repeat("<form action=x>", 100_000))).toBe(false);
       expect(isCommerceSite(`"@type"${repeat(" ", 300_000)}`)).toBe(false);
-      expectLinearTimeAt((scale) => {
-        const size = 6_250 * scale;
-        isCommerceSite(repeat("<form ", 2 * size));
-        isCommerceSite(`<form ${repeat("action='", size)}`);
-        isCommerceSite(repeat("<form action=x>", size));
-        isCommerceSite(`"@type"${repeat(" ", 3 * size)}`);
-      });
+      expectLinearTime(
+        6_250,
+        (size) => [
+          repeat("<form ", 2 * size),
+          `<form ${repeat("action='", size)}`,
+          repeat("<form action=x>", size),
+          `"@type"${repeat(" ", 3 * size)}`,
+        ],
+        (pages) => {
+          for (const page of pages) {
+            isCommerceSite(page);
+          }
+        },
+      );
     },
     heavyTestTimeout,
   );
@@ -359,16 +362,20 @@ describe("WebsiteClassifier.classify/2", () => {
   it(
     "scans hostile markup in linear time",
     () => {
-      expectLinearTimeAt((scale) => {
-        const size = 3_125 * scale;
-        classifyWebsite(repeat("<meta ", 4 * size), "https://example.com");
-        classifyWebsite(`<meta ${repeat('name="description" ', size)}`, "https://example.com");
-        classifyWebsite(
+      expectLinearTime(
+        3_125,
+        (size) => [
+          repeat("<meta ", 4 * size),
+          `<meta ${repeat('name="description" ', size)}`,
           `<meta name="description" ${repeat('content="', size)}`,
-          "https://example.com",
-        );
-        classifyWebsite(repeat("<title>", 4 * size), "https://example.com");
-      });
+          repeat("<title>", 4 * size),
+        ],
+        (pages) => {
+          for (const page of pages) {
+            classifyWebsite(page, "https://example.com");
+          }
+        },
+      );
       expect(classifyWebsite(repeat("<meta ", 200_000), "https://example.com")).toBeNull();
       expect(
         classifyWebsite(`<meta ${repeat('name="description" ', 50_000)}`, "https://example.com"),

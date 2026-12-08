@@ -24,7 +24,7 @@ import {
 } from "../../../src/checkers/agent-protocols/web-mcp.ts";
 import { repeat } from "../../support/text.ts";
 import { baseUrl, emptyHtml, mockFetcher } from "./case.ts";
-import { expectLinearTimeAt, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
 const js = (body: string): TextResult => ({
   body,
@@ -825,13 +825,20 @@ describe("same-origin script selection", () => {
   it(
     "reads hostile script tags in linear time",
     () => {
-      expectLinearTimeAt((scale) => {
-        const size = 3_125 * scale;
-        scriptSources(repeat("<script ", 2 * size));
-        scriptSources(`<script ${repeat(' src="x', size)}`);
-        scriptSources(`${repeat('<script src="', size)}`);
-        scriptSources(`${repeat("<script src='a'", size)}`);
-      });
+      expectLinearTime(
+        3_125,
+        (size) => [
+          repeat("<script ", 2 * size),
+          `<script ${repeat(' src="x', size)}`,
+          repeat('<script src="', size),
+          repeat("<script src='a'", size),
+        ],
+        (pages) => {
+          for (const page of pages) {
+            scriptSources(page);
+          }
+        },
+      );
     },
     heavyTestTimeout,
   );

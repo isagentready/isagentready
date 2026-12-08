@@ -32,6 +32,10 @@ interface ScanRunnerOptions {
   /** The scored checkers. The default is the registry of the scanner. */
   readonly checkers?: ReadonlyArray<Checker>;
   readonly trainingExposure?: TrainingExposureChecker;
+  /** Runs inside the single-scan permit before a scan starts. */
+  readonly onWorkStart?: Effect.Effect<void>;
+  /** Runs inside the single-scan permit before emitting a terminal event, or once on abnormal exit. */
+  readonly onWorkFinish?: Effect.Effect<void>;
 }
 
 interface ScanRunnerShape {
@@ -157,7 +161,11 @@ export const makeScanRunner = (
       Stream.callback<RunnerEvent>((queue) =>
         permit
           .withPermitsIfAvailable(1)(
-            execute(request, (event) => Queue.offer(queue, event)).pipe(
+            (options.onWorkStart ?? Effect.void).pipe(
+              Effect.andThen(execute(request, (event) => Queue.offer(queue, event))),
+              // Flush uninterruptibly before emitting the terminal event, and on defect or
+              // interruption, so no exit drops counts or CPU profiles.
+              Effect.ensuring(options.onWorkFinish ?? Effect.void),
               Effect.flatMap((last) => Queue.offer(queue, last)),
               // A defect ends the stream without a result. The host then
               // reports a crash, and the workflow tries again.

@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 /**
  * Linear scans of page bodies.
@@ -15,6 +16,25 @@ export const indexFrom = (pattern: RegExp, input: string, from: number): number 
   pattern.lastIndex = from;
   const match = pattern.exec(input);
   return match === null ? -1 : match.index;
+};
+
+/** The index of `literal` at or after `from`, or -1. */
+const literalFrom = (input: string, literal: string, from: number): number => {
+  const found = Str.indexOf(input, literal, from);
+  return Option.isSome(found) ? found.value : -1;
+};
+
+const openTagPatterns = new Map<string, RegExp>();
+const closeTagPatterns = new Map<string, RegExp>();
+
+const cachedPattern = (cache: Map<string, RegExp>, key: string, source: string): RegExp => {
+  const cached = cache.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const created = new RegExp(source, "gi");
+  cache.set(key, created);
+  return created;
 };
 
 /** One element block: the start of `<name`, the content, and the end after `</name>`. */
@@ -63,9 +83,8 @@ export const elementBlocks = (
   name: string,
   filter?: RegExp,
 ): ReadonlyArray<ElementBlock> => {
-  const open = new RegExp(`<${name}`, "gi");
-  const close = new RegExp(`</${name}>`, "gi");
-  const greaterPattern = />/g;
+  const open = cachedPattern(openTagPatterns, name, `<${name}`);
+  const close = cachedPattern(closeTagPatterns, name, `</${name}>`);
   const accepts = tagFilter(input, filter);
   const blocks: Array<ElementBlock> = [];
   let from = 0;
@@ -77,7 +96,7 @@ export const elementBlocks = (
   ) {
     const tagStart = start + name.length + 1;
     if (greater < tagStart) {
-      greater = indexFrom(greaterPattern, input, tagStart);
+      greater = literalFrom(input, ">", tagStart);
     }
     // Without a `>` or an end tag after this candidate, no later candidate matches.
     const contentEnd =
@@ -116,14 +135,12 @@ export const replaceTags = (input: string, replacement: string): string => {
   let result = "";
   let cursor = 0;
   let from = 0;
-  const less = /</g;
-  const greaterPattern = />/g;
   for (
-    let start = indexFrom(less, input, from);
+    let start = literalFrom(input, "<", from);
     start !== -1;
-    start = indexFrom(less, input, from)
+    start = literalFrom(input, "<", from)
   ) {
-    const greater = indexFrom(greaterPattern, input, start + 1);
+    const greater = literalFrom(input, ">", start + 1);
     if (greater === -1) {
       break;
     }
@@ -144,8 +161,7 @@ export const replaceTags = (input: string, replacement: string): string => {
  * candidates that share one `>` share the result.
  */
 export const elementStartsWith = (input: string, name: string, inner: RegExp): boolean => {
-  const open = new RegExp(`<${name}`, "gi");
-  const greaterPattern = />/g;
+  const open = cachedPattern(openTagPatterns, name, `<${name}`);
   let greater = -1;
   for (
     let start = indexFrom(open, input, 0);
@@ -156,7 +172,7 @@ export const elementStartsWith = (input: string, name: string, inner: RegExp): b
     if (greater >= tagStart) {
       continue;
     }
-    greater = indexFrom(greaterPattern, input, tagStart);
+    greater = literalFrom(input, ">", tagStart);
     if (greater === -1) {
       return false;
     }

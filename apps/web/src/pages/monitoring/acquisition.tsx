@@ -359,7 +359,7 @@ const ExampleUpdate = ({ copy }: { readonly copy: Copy }): ReactElement => (
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-base-content/50">
             {copy.exampleSite}
           </p>
-          <p className="mt-1 font-display text-xl">example.com</p>
+          <p className="mt-1 font-display font-bold text-xl">example.com</p>
         </div>
         <span className="rounded-full bg-warning/15 px-3 py-1.5 text-xs font-bold text-warning">
           {copy.exampleAction}

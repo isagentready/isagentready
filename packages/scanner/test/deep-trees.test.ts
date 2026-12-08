@@ -37,6 +37,7 @@ import { maxSelectorNesting, maxSelectorTokens } from "../src/html/selector.ts";
 import { rawHtml } from "../src/html/serialize.ts";
 import { decodeJson } from "../src/json.ts";
 import { repeat } from "./support/text.ts";
+import { expectLinearTime } from "@isagentready/test-support/scaling";
 
 /** The time bound of one test, for a machine under heavy load. */
 const bound = 60_000;
@@ -183,13 +184,17 @@ describe("the depth limit of the parser", () => {
 });
 
 describe("a tree with 1,000,000 siblings", () => {
-  const doc: ReadonlyArray<HtmlNode> = [
+  const siblings = (count: number): ReadonlyArray<HtmlNode> => [
     element(
       "ul",
-      Arr.makeBy(1_000_000, (index) => element("li", [`item ${index}`])),
+      Arr.makeBy(count, (index) => element("li", [`item ${index}`])),
     ),
   ];
+  const doc = siblings(1_000_000);
   // Each case would take hours with a walk over the siblings for each element.
+  // The full tree checks the result and the stack. The time ratio on 2,000
+  // and 32,000 siblings checks the growth. A count of reads does not see the
+  // work on the private lists of `find` and `text`, so the check uses time.
   it.each([
     ["li:first-child", 1],
     ["li:last-of-type", 1],
@@ -201,6 +206,7 @@ describe("a tree with 1,000,000 siblings", () => {
     "matches %s in linear time",
     (selector, count) => {
       expect(find(doc, selector)).toHaveLength(count);
+      expectLinearTime(2_000, siblings, (tree) => find(tree, selector));
     },
     bound,
   );
@@ -209,6 +215,7 @@ describe("a tree with 1,000,000 siblings", () => {
     "reads the text in linear time",
     () => {
       expect(text(doc).length).toBeGreaterThan(1_000_000);
+      expectLinearTime(2_000, siblings, text);
     },
     bound,
   );

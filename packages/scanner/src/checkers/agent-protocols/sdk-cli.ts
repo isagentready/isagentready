@@ -5,8 +5,8 @@
  * The check reads pages and files that the scan already has or that the
  * fetch cache holds:
  *
- * - links to a package registry (npm, PyPI, crates.io, Homebrew) on the home
- *   page and the docs pages of 4.30,
+ * - links to a package registry (npm through npmjs.com or npmx.dev, PyPI,
+ *   crates.io, Homebrew) on the home page and the docs pages of 4.30,
  * - install commands in code elements (`pre`, `code`, `kbd`, `samp`) of those
  *   pages, so prose such as "Ready to go get started?" never counts,
  * - a CLI or SDK link entry or install command in llms.txt, or a CLI or SDK
@@ -44,7 +44,13 @@ const maxCommands = 3;
 
 // Each pattern is anchored at the start of a trimmed href: linear.
 const registries: ReadonlyArray<readonly [string, RegExp]> = [
-  ["npm", /^https?:\/\/(?:www\.)?npmjs\.com\/package\//i],
+  // npmx.dev is a second browser of the npm registry, with the same package paths.
+  // An npmx.dev link needs a package name, optionally with a scope (`@` or `%40`).
+  // An npm name or scope never starts with `.` or `_`, so `.` and `..` do not count.
+  [
+    "npm",
+    /^https?:\/\/(?:(?:www\.)?npmjs\.com\/package\/|(?:www\.)?npmx\.dev(?::443)?\/package\/(?:(?:@|%40)[a-z0-9~-][^/\s?#]*\/)?[a-z0-9~-])/i,
+  ],
   ["pypi", /^https?:\/\/pypi\.org\/project\//i],
   ["crates", /^https?:\/\/crates\.io\/crates\//i],
   ["homebrew", /^https?:\/\/(?:formulae\.brew\.sh\/|github\.com\/[^/]+\/homebrew-)/i],

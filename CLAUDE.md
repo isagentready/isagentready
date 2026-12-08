@@ -14,6 +14,8 @@ pnpm test                    # vp test: unit tests of each package
 pnpm test:stack              # Full stack tests in local workerd and Docker
 pnpm scan <url>              # One scan with the local TypeScript scanner. See docs/development/scan-tool.md
 pnpm fallow                  # Dead code, duplication, complexity and boundary rules
+pnpm content:check           # No 1Password reference, numbered workers.dev host or personal e-mail address in a tracked file
+pnpm test:parity             # The parity lane of the outbound transport. Needs OUTBOUND_TRANSPORT_RECORDINGS.
 pnpm stack:dev               # varlock run -- alchemy dev with local state
 tooling/dev-without-credentials.sh --stage <name>   # alchemy dev without Cloudflare credentials
 ISAGENTREADY_ENV=preview pnpm stack:deploy --stage <name>   # Deploys a preview stage

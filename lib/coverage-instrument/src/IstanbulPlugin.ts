@@ -31,6 +31,8 @@ const SOURCE_FILE = /\.(?:ts|tsx|mts)$/;
 const TEST_FILE = /\.(?:test|spec|stories)\.[mc]?tsx?$/;
 const SOURCE_ROOTS = ["apps/", "packages/", "lib/"];
 const SKIPPED_PARTS = ["/node_modules/", "/test/", "/tests/", "/__tests__/", "/fixtures/"];
+/** Generated git-ignored data modules that carry no hand-written functions. */
+const SKIPPED_FILES = new Set(["packages/rendering/src/font-data.ts"]);
 
 /** The path of `id` relative to `root`, or null for a file outside `root` or a module query. */
 const relativePath = (root: string, id: string): string | null => {
@@ -43,6 +45,7 @@ export const instrumentsPath = (path: string): boolean =>
   SOURCE_FILE.test(path) &&
   !Str.endsWith(".d.ts")(path) &&
   !TEST_FILE.test(path) &&
+  !SKIPPED_FILES.has(path) &&
   Arr.some(SOURCE_ROOTS, (prefix) => Str.startsWith(prefix)(path)) &&
   !Arr.some(SKIPPED_PARTS, (part) => Str.includes(part)(`/${path}`));
 

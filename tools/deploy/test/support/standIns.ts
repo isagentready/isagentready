@@ -96,10 +96,12 @@ interface AlchemyStandIn {
  * Writes a stand-in `alchemy` into a new temporary folder. Each call appends its arguments to
  * `calls`. `state read` prints a log line and then the stack outputs with `websiteUrl`, as the
  * Alchemy CLI does. The folder also holds a stand-in `fallow` that appends each argument of
- * each call as one line to `fallowCalls`.
+ * each call as one line to `fallowCalls`. `exitCodes` sets the exit code of `alchemy deploy` and of
+ * `fallow` (default 0).
  */
 export const alchemyStandIn = (
   websiteUrl: string,
+  exitCodes: { readonly deploy?: number; readonly fallow?: number } = {},
 ): Effect.Effect<
   AlchemyStandIn,
   PlatformError.PlatformError,
@@ -124,6 +126,7 @@ export const alchemyStandIn = (
           `  echo '  "websiteUrl": "${websiteUrl}"'`,
           "  echo '}'",
           "fi",
+          `if [ "$1" = "deploy" ]; then exit ${exitCodes.deploy ?? 0}; fi`,
           "",
         ],
         "\n",
@@ -134,7 +137,7 @@ export const alchemyStandIn = (
     const fallow = path.join(bin, "fallow");
     yield* fs.writeFileString(
       fallow,
-      `#!/bin/sh\nfor arg in "$@"; do echo "$arg" >> "${fallowCalls}"; done\nexit 0\n`,
+      `#!/bin/sh\nfor arg in "$@"; do echo "$arg" >> "${fallowCalls}"; done\nexit ${exitCodes.fallow ?? 0}\n`,
     );
     yield* fs.chmod(fallow, 0o755);
     return { bin, calls, fallowCalls };

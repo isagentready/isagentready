@@ -1,6 +1,7 @@
 import {
   coverageContainerSettings,
   type CoverageContainerSettings,
+  type RunnerSurface,
 } from "./fallowCloud/runnerCoverage.ts";
 
 /** Alchemy builds each runner from this image. Verify its trust store before an update. */
@@ -14,12 +15,13 @@ const RUNNER_IMAGE =
  */
 export const runnerImageSettings = (
   variables: NodeJS.ProcessEnv,
+  surface: RunnerSurface,
 ): Omit<CoverageContainerSettings, "env"> & {
   image: string;
   env: Record<string, string>;
   observability: { logs: { enabled: boolean } };
 } => {
-  const { env: coverageEnv, ...coverage } = coverageContainerSettings(variables);
+  const { env: coverageEnv, ...coverage } = coverageContainerSettings(variables, surface);
   return {
     ...coverage,
     image: RUNNER_IMAGE,

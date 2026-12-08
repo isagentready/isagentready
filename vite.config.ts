@@ -41,7 +41,7 @@ const elixirPaths = [
   "lib/isagentready/**",
   "lib/isagentready_web/**",
   "lib/mix/**",
-  "fly.toml",
+  "/fly.toml",
 ];
 
 /** Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file. */
@@ -69,7 +69,7 @@ export default defineConfig({
       ...prosePaths,
       ...writtenPaths,
       ...copiedPaths,
-      "**/routeTree.gen.ts",
+      "apps/web/src/routeTree.gen.ts",
     ],
   },
   lint: {
@@ -95,13 +95,15 @@ export default defineConfig({
       // Schema classes differ by their fields and their `_tag`. A brand on each class adds no safety.
       "effecttsgo/schema-class-missing-brand": "off",
     },
-    ignorePatterns: [...elixirPaths, ...copiedPaths, "**/routeTree.gen.ts"],
+    ignorePatterns: [...elixirPaths, ...copiedPaths, "apps/web/src/routeTree.gen.ts"],
     overrides: [
       {
         // Alchemy loads a Worker or a container program from its default export.
         // Vite+ loads its config, and oxlint loads a plugin, the same way.
         // Storybook loads the metadata of a story file, and its own config, from the default export.
+        // commitlint loads its config from the default export.
         files: [
+          "commitlint.config.mjs",
           "packages/ui/stories/**/*.stories.tsx",
           "packages/ui/.storybook/*.ts",
           "packages/ui/.storybook/*.tsx",
@@ -266,6 +268,8 @@ export default defineConfig({
       "apps/*/vite.config.ts",
       "tools/*/vite.config.ts",
       "tooling/fonts/vite.config.ts",
+      "tooling/config/vite.config.ts",
+      "tooling/content-check/vite.config.ts",
     ],
   },
 });

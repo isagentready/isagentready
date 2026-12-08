@@ -48,7 +48,7 @@ const publicPaths = new Set([
 
 const collapsed = ["/scan", "/compare", "/rankings", "/research/state-of-agent-ready-web"];
 
-type AnalyticsPageData = {
+export type AnalyticsPageData = {
   readonly path: string;
   readonly locale: string;
   readonly blog_slug?: string;
@@ -100,12 +100,15 @@ export const AnalyticsPageElement = ({
   config,
   page,
   screen = page,
+  pageKey,
   scanId,
   scanStatus,
 }: {
   readonly config: AnalyticsConfig | null;
   readonly page: AnalyticsPageData | null;
   readonly screen?: AnalyticsPageData | null | undefined;
+  /** The key of the page view. Without it, the client uses the pathname of the browser. */
+  readonly pageKey?: string | undefined;
   readonly scanId?: string | undefined;
   readonly scanStatus?: string | undefined;
 }): ReactElement => {
@@ -125,9 +128,9 @@ export const AnalyticsPageElement = ({
         analyticsScanStatus: element.dataset["analyticsScanStatus"],
         analyticsScreen: element.dataset["analyticsScreen"],
       },
-      location.pathname,
+      pageKey ?? location.pathname,
     );
-  }, [config, encoded, encodedScreen, scanId, scanStatus]);
+  }, [config, encoded, encodedScreen, pageKey, scanId, scanStatus]);
   return (
     <div
       id="analytics-page"

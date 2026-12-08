@@ -10,7 +10,7 @@ import {
   StructuredDataPage,
   StructuredDataResult,
 } from "../src/pages/tools/structured-data-page.tsx";
-import type { ToolView } from "../src/pages/tools/view.ts";
+import { emptyFields, type ToolView } from "../src/pages/tools/view.ts";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -441,6 +441,121 @@ describe("full scan card on a tool page", () => {
       root.unmount();
     });
   });
+
+  it("names the final domain of a structured data fetch after a cross-domain redirect", async () => {
+    const redirected: ToolView = {
+      kind: "structured-data",
+      input: { action: "fetch", url: "example.com", body: "" },
+      reply: {
+        _tag: "Completed",
+        result: {
+          url: "https://www.example.org/product",
+          report: { blocks: [], types: [], issueCount: 0 },
+        },
+      },
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<StructuredDataPage locale="en" checkpointCount={74} initial={redirected} />);
+    });
+    expect(host.querySelector("#schema-source")?.textContent).toContain("www.example.org/product");
+    const card = host.querySelector("#schema-scan-cta");
+    expect(card?.querySelector<HTMLInputElement>("input[name='scan[url]']")?.value).toBe(
+      "example.org",
+    );
+    expect(card?.textContent).not.toContain("example.com");
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("names the final domain of an llms.txt draft after a cross-domain redirect", async () => {
+    const redirected: ToolView = {
+      kind: "llms",
+      input: { url: "example.com", fields: emptyFields },
+      reply: {
+        _tag: "Completed",
+        result: {
+          baseUrl: "https://www.example.org",
+          fields: { name: "Example", summary: "", details: "", sections: "" },
+          sitemapUrl: null,
+          linkCount: 0,
+          existing: null,
+        },
+      },
+      output: "# Example\n",
+    };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<LlmsPage locale="en" checkpointCount={74} initial={redirected} />);
+    });
+    expect(host.querySelector("#llms-source")?.textContent).toContain("www.example.org");
+    const card = host.querySelector("#llms-scan-cta");
+    expect(card?.querySelector<HTMLInputElement>("input[name='scan[url]']")?.value).toBe(
+      "example.org",
+    );
+    expect(card?.textContent).not.toContain("example.com");
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it.each([
+    ["structured data", "https://[2606:4700:4700::1111]/product"],
+    ["llms.txt", "https://2606:4700:4700::1111"],
+  ])(
+    "keeps the submitted domain when the %s fetch ends on an IPv6 address",
+    async (tool, finalUrl) => {
+      const view: ToolView =
+        tool === "llms.txt"
+          ? {
+              kind: "llms",
+              input: { url: "example.com", fields: emptyFields },
+              reply: {
+                _tag: "Completed",
+                result: {
+                  baseUrl: finalUrl,
+                  fields: { name: "Example", summary: "", details: "", sections: "" },
+                  sitemapUrl: null,
+                  linkCount: 0,
+                  existing: null,
+                },
+              },
+              output: "# Example\n",
+            }
+          : {
+              kind: "structured-data",
+              input: { action: "fetch", url: "example.com", body: "" },
+              reply: {
+                _tag: "Completed",
+                result: { url: finalUrl, report: { blocks: [], types: [], issueCount: 0 } },
+              },
+            };
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      await act(async () => {
+        root.render(
+          tool === "llms.txt" ? (
+            <LlmsPage locale="en" checkpointCount={74} initial={view} />
+          ) : (
+            <StructuredDataPage locale="en" checkpointCount={74} initial={view} />
+          ),
+        );
+      });
+      const card = host.querySelector(tool === "llms.txt" ? "#llms-scan-cta" : "#schema-scan-cta");
+      expect(card?.querySelector<HTMLInputElement>("input[name='scan[url]']")?.value).toBe(
+        "example.com",
+      );
+      await act(async () => {
+        root.unmount();
+      });
+    },
+  );
 
   it("stays small before a result and shows the full card for a domain result", async () => {
     const before = renderToStaticMarkup(

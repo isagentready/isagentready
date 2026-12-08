@@ -1,0 +1,83 @@
+name: Bug report
+description: Report a defect in the website, a scan result, the API, the MCP server or the tooling.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug. Remove secrets and personal data.
+      placeholder: "The scan of https://example.com reports that llms.txt is missing, but the file exists."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Minimal steps to see the bug.
+      placeholder: |
+        1. Open https://isagentready.com/en
+        2. Scan https://example.com
+        3. Open the result of checkpoint 1.5
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen? For a scan result, give the evidence, for example the response of the URL.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did you see it?
+      options:
+        - Website (isagentready.com)
+        - Scan result or report
+        - Public API
+        - MCP server
+        - Local development (pnpm commands)
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: Page, endpoint or command
+      description: The page URL, the API endpoint or the command that shows the bug.
+      placeholder: "https://isagentready.com/en/scan/... or pnpm test:stack"
+    validations:
+      required: false
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      description: For a website bug. For local development, give the Node and pnpm versions.
+      placeholder: "Firefox 150 on macOS, or Node 24.11.1 and pnpm 11"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: usage
+    attributes:
+      label: How did you use IsAgentReady?
+      description: Reports from coding agents show where the reports, the API or the docs are unclear.
+      options:
+        - Myself (browser, API client or terminal)
+        - Through a coding agent (API, MCP server or skill)
+    validations:
+      required: false
+
+  - type: textarea
+    id: agent
+    attributes:
+      label: Agent behavior
+      description: If a coding agent used IsAgentReady, what did the agent expect, and what did it do? Include the call that it made.
+      placeholder: "The agent called the scan tool of the MCP server and read the grade as a percentage."
+    validations:
+      required: false

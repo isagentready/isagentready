@@ -444,6 +444,64 @@ describe("the Node client on a local TLS server", () => {
     }),
   );
 
+  it.live(
+    "reuses one TLS SecureContext across concurrent HTTPS requests without re-reading authorities",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* tlsServer(certificate, (socket) =>
+          Effect.andThen(
+            readRequest(socket),
+            write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecure"),
+          ),
+        );
+        const rawAuthorities: Array<string> = [certificate.cert];
+        let reads = 0;
+        const trackedAuthorities = new Proxy<ReadonlyArray<string>>(rawAuthorities, {
+          get(target, prop, receiver) {
+            if (prop === Symbol.iterator) {
+              reads += 1;
+            }
+            return Reflect.get(target, prop, receiver);
+          },
+        });
+        const sharedLayer = outboundTransportLayer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(HttpClient)(
+                makeNodeHttpClient({ certificateAuthorities: trackedAuthorities }),
+              ),
+              localResolver,
+              nodeTcpProbeLayer,
+            ),
+          ),
+        );
+        // Mutating the caller's array after construction must not affect later HTTPS requests.
+        rawAuthorities.length = 0;
+
+        const runOne = (url: string) =>
+          Effect.gen(function* () {
+            const transport = yield* OutboundTransport;
+            return yield* transport
+              .request(url, "GET", defaults)
+              .pipe(Effect.catch((error) => Effect.succeed(elixirTerm(error))));
+          });
+
+        const results = yield* Effect.all(
+          [
+            runOne(`https://tls.test:${server.port}/one`),
+            runOne(`https://127.0.0.1:${server.port}/two`),
+            runOne(`https://other.test:${server.port}/three`),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(Effect.provide(sharedLayer));
+
+        expect(summary(results[0]!)).toEqual([200, "secure"]);
+        expect(summary(results[1]!)).toEqual([200, "secure"]);
+        expect(results[2]).toBe("%Req.TransportError{reason: :tls_error}");
+        expect(reads).toBe(1);
+      }),
+  );
+
   it.live("fails the connect with a timeout when the TLS handshake does not finish", () =>
     Effect.gen(function* () {
       const silent = yield* tcpServer(() => Effect.sleep(2_000));

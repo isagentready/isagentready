@@ -4,11 +4,10 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import { withoutInertSubtrees } from "../../../src/checkers/semantics/inert.ts";
 import { makeMarkup } from "../../../src/checkers/semantics/markup.ts";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
 const ws = "[\\t\\n\\v\\f\\r ]";
 const voidTags = ["area", "base", "br", "col", "embed", "hr", "img", "input"];
@@ -173,33 +172,47 @@ describe("withoutInertSubtrees", () => {
     expect(withoutInertSubtrees(markup)).toBe(markup);
   });
 
-  const hostile: ReadonlyArray<readonly [string, string]> = [
-    ["open script elements without an end tag", Str.repeat("<script>", 250_000)],
-    ["comments without an end", Str.repeat("<!--", 500_000)],
-    ["inert elements without an end tag", Str.repeat("<div inert>", 180_000)],
-    ["inert open tags without a >", Str.repeat("<div inert ", 180_000)],
+  /**
+   * Each hostile page grows with `size`. The ratio check compares the time at
+   * `size` and at 16 times `size`: a linear scan gives a ratio near 16, a
+   * quadratic scan near 256. The full size of each page is the size of the
+   * earlier fixed page, on which a quadratic scan takes minutes. Each page
+   * holds the word `inert`, so the scan does not stop at the first test. The
+   * test builds the markup before the measurement, so the ratio holds only
+   * the time of `withoutInertSubtrees`.
+   */
+  const hostile: ReadonlyArray<readonly [string, number, (size: number) => string]> = [
+    [
+      "open script elements without an end tag",
+      15_625,
+      (size) => `<p inert></p>${Str.repeat("<script>", size)}`,
+    ],
+    ["comments without an end", 31_250, (size) => `<p inert></p>${Str.repeat("<!--", size)}`],
+    ["inert elements without an end tag", 11_250, (size) => Str.repeat("<div inert>", size)],
+    ["inert open tags without a >", 11_250, (size) => Str.repeat("<div inert ", size)],
     [
       "inert elements of many names without an end tag",
-      Arr.join(
-        Arr.makeBy(100_000, (index) => `<x${index} inert>`),
-        "",
-      ),
+      6_250,
+      (size) =>
+        Arr.join(
+          Arr.makeBy(size, (index) => `<x${index} inert>`),
+          "",
+        ),
     ],
     [
       "nested inert elements that all close",
-      Str.repeat("<div inert>", 90_000) + Str.repeat("</div>", 90_000),
+      5_625,
+      (size) => Str.repeat("<div inert>", size) + Str.repeat("</div>", size),
     ],
   ];
 
-  for (const [name, html] of hostile) {
-    it.live(`stays linear on ${name}`, () =>
-      Effect.gen(function* () {
-        const started = yield* Clock.currentTimeMillis;
-        withoutInertSubtrees(makeMarkup(html));
-        const elapsed = (yield* Clock.currentTimeMillis) - started;
-        // About 0.1 s on an idle machine. A quadratic scan takes minutes.
-        expect(elapsed).toBeLessThan(5_000);
-      }),
+  for (const [name, size, page] of hostile) {
+    it(
+      `stays linear on ${name}`,
+      () => {
+        expectLinearTime(size, (scale) => makeMarkup(page(scale)), withoutInertSubtrees);
+      },
+      heavyTestTimeout,
     );
   }
 });

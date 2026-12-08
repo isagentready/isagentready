@@ -71,5 +71,6 @@ describe("instrumentsPath", () => {
     expect(instrumentsPath("tooling/fonts/vite-plugin.ts")).toBe(false);
     expect(instrumentsPath("alchemy.run.ts")).toBe(false);
     expect(instrumentsPath("packages/scanner/src/scanner.js")).toBe(false);
+    expect(instrumentsPath("packages/rendering/src/font-data.ts")).toBe(false);
   });
 });

@@ -4,7 +4,7 @@
  */
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { describe, expect, it } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import {
@@ -13,6 +13,7 @@ import {
   downcase,
   elixirMapEntries,
   downcaseAscii,
+  isAscii,
   length,
   rem,
   round,
@@ -63,10 +64,23 @@ describe("String.downcase/1", () => {
     expect(downcase("ΣΑΣ ΑΣ")).toBe("σασ ασ");
     expect(Str.toLowerCase("ΣΑΣ")).toBe("σας");
     expect(downcase("İSTANBUL ẞ")).toBe("i̇stanbul ß");
+    expect(downcase("ASCII ONLY 123")).toBe("ascii only 123");
+    expect(downcase("Café - naïve Σ")).toBe("café - naïve σ");
   });
 
   it("String.downcase(value, :ascii) changes only A to Z", () => {
     expect(downcaseAscii("ÄBC")).toBe("Äbc");
+    expect(downcaseAscii("ASCII-123_XYZ")).toBe("ascii-123_xyz");
+    expect(downcaseAscii("already lower")).toBe("already lower");
+    expect(downcaseAscii("ΣΑΣ-HREF")).toBe("ΣΑΣ-href");
+  });
+
+  it("isAscii detects characters above U+007F", () => {
+    expect(isAscii("")).toBe(true);
+    expect(isAscii("\u0000AZaz09\u007f")).toBe(true);
+    expect(isAscii("\u0080")).toBe(false);
+    expect(isAscii("abcédef")).toBe(false);
+    expect(isAscii("😀")).toBe(false);
   });
 });
 
@@ -105,14 +119,41 @@ describe("Elixir map order", () => {
 });
 
 describe("byte_size/1", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("counts UTF-8 bytes", () => {
+    expect(byteSize("")).toBe(0);
+    expect(byteSize("ascii 123")).toBe(9);
+    expect(byteSize("\u007f\u0080\u07ff\u0800\uffff")).toBe(1 + 2 + 2 + 3 + 3);
     expect(byteSize("é😀")).toBe(6);
     expect("é😀".length).toBe(3);
+    // Valid surrogate pair counts as 4 bytes; unpaired surrogates count as 3 bytes each.
+    expect(byteSize("\ud800\udfff")).toBe(4);
+    expect(byteSize("\udfff\ud800")).toBe(6);
   });
 
   it("binary_slice keeps whole code points, and truncate_bytes stops before a split one", () => {
     expect(takeBytes("aé", 2)).toBe("a");
     expect(truncateBytes("aé€", 4)).toBe("aé");
+  });
+
+  it("does not invoke TextEncoder per code point in takeBytes or truncateBytes", () => {
+    const bmp = Str.repeat("漢", 1_000);
+    const astral = Str.repeat("😀", 1_000);
+    const encodeSpy = vi.spyOn(TextEncoder.prototype, "encode");
+    expect(takeBytes(bmp, 900)).toBe(Str.repeat("漢", 300));
+    expect(encodeSpy.mock.calls.length).toBeLessThanOrEqual(1);
+    encodeSpy.mockClear();
+    expect(truncateBytes(bmp, 900)).toBe(Str.repeat("漢", 300));
+    expect(encodeSpy.mock.calls.length).toBeLessThanOrEqual(1);
+    encodeSpy.mockClear();
+    expect(takeBytes(astral, 900)).toBe(Str.repeat("😀", 225));
+    expect(encodeSpy.mock.calls.length).toBeLessThanOrEqual(1);
+    encodeSpy.mockClear();
+    expect(truncateBytes(astral, 900)).toBe(Str.repeat("😀", 225));
+    expect(encodeSpy.mock.calls.length).toBeLessThanOrEqual(1);
   });
 });
 

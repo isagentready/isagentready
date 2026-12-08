@@ -170,6 +170,12 @@ export const expectLinearTime = <A>(
 /**
  * `expectLinearTime` for a scenario that builds its own input: `run(scale)`
  * runs the scenario at size n (`scale` 1) and at size 16n (`scale` 16).
+ * Each measured run also builds the input of the scenario, and for a string
+ * of 2 MB that cost adds noise to the ratio. For one linear scan in a Linux
+ * container under load, the highest ratio of 8 runs was 38 with the input
+ * built in each run and 23 with an input built first. A CI runner gave 101
+ * (issue 365). When the input can be built first, use `expectLinearTime`
+ * with a `make` function.
  */
 export const expectLinearTimeAt = (run: (scale: number) => unknown): void =>
   expectLinearTime(1, (scale) => scale, run);

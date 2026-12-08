@@ -37,7 +37,7 @@ export default OutboundRunner.make(
   {
     main: import.meta.url,
     runtime: "node",
-    ...runnerImageSettings(process.env),
+    ...runnerImageSettings(process.env, "outbound-runner"),
     instanceType: "lite",
     maxInstances: OUTBOUND_RUNNER_MAX_INSTANCES,
   },

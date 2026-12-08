@@ -117,6 +117,54 @@ describe("SdkCli (4.28)", () => {
     }),
   );
 
+  it.effect("an npmx.dev package link counts as an npm registry link", () =>
+    Effect.gen(function* () {
+      for (const href of [
+        "https://npmx.dev/package/example-sdk",
+        "https://npmx.dev/package/@example/sdk",
+        "https://www.npmx.dev/package/@example/sdk",
+        "https://npmx.dev/package/%40example/sdk",
+        "https://npmx.dev:443/package/example-sdk",
+      ]) {
+        const checkpoint = yield* run(`<a href="${href}">SDK</a>`);
+        expect(checkpoint.status).toBe("partial");
+        expect(checkpoint.score).toBe(3);
+        expect(checkpoint.observed).toMatchObject({ registries: ["npm"], sdk: true });
+      }
+    }),
+  );
+
+  it.effect("an npmx.dev page that is not a package page is not a registry link", () =>
+    Effect.gen(function* () {
+      for (const href of [
+        "https://npmx.dev/",
+        "https://npmx.dev/search?q=example-sdk",
+        "https://example.com/npmx.dev/package/example-sdk",
+        "https://npmx.dev/package/",
+        "https://npmx.dev/package/@example",
+        "https://npmx.dev/package/@example/",
+        "https://npmx.dev/package/%40example",
+        "https://npmx.dev/package/%40example/",
+        "https://npmx.dev/package/.",
+        "https://npmx.dev/package/..",
+      ]) {
+        const checkpoint = yield* run(`<a href="${href}">SDK</a>`);
+        expect(checkpoint.status).toBe("fail");
+        expect(checkpoint.observed).toMatchObject({ registries: [], sdk: false });
+      }
+    }),
+  );
+
+  it.effect("an npmx.dev link without a package name does not prove an SDK next to a CLI", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* run(
+        '<a href="https://npmx.dev/package/">SDK</a><code>npx example-cli</code>',
+      );
+      expect(checkpoint.status).toBe("partial");
+      expect(checkpoint.observed).toMatchObject({ cli: true, sdk: false });
+    }),
+  );
+
   it.effect("CLI installation docs alone are partial", () =>
     Effect.gen(function* () {
       const checkpoint = yield* run("<p>Home</p>", [

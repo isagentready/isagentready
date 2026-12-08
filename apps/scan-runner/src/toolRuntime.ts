@@ -17,12 +17,14 @@ const toolRunnerProgram = Effect.gen(function* () {
   const { fixtures, setup } = yield* containerTestSetup("tool");
   const coverage = runnerCoverage(coverageSettings(process.env), "tool-runner");
   const startCoverage = yield* Effect.cached(coverage.start);
-  const runner = yield* makeToolRunner.pipe(Effect.provide(fetcherLayers(fixtures).layer));
+  const runner = yield* makeToolRunner({
+    onWorkStart: coverage.beginWindow,
+    onWorkFinish: coverage.flush,
+  }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return ToolRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host destroys the container after each run, so the counts go out before the answer.
-    run: (request) =>
-      Effect.andThen(setup, runner.run(request)).pipe(Effect.ensuring(coverage.flush)),
+    // The host destroys the container after each run, so the runner flushes inside its permit before the answer.
+    run: (request) => Effect.andThen(setup, runner.run(request)),
   });
 });
 
@@ -35,7 +37,7 @@ export default ToolRunner.make(
   {
     main: import.meta.url,
     runtime: "node",
-    ...runnerImageSettings(process.env),
+    ...runnerImageSettings(process.env, "tool-runner"),
     instanceType: "basic",
     maxInstances: TOOL_RUNNER_MAX_INSTANCES,
   },

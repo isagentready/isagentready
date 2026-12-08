@@ -12,9 +12,11 @@ import {
   waitCommand,
 } from "../src/plan.ts";
 
-/** Test values with the prefixes of the two key types. They are not keys of Fallow Cloud. */
+/** Test values with the prefixes of the key types. They are not keys of Fallow Cloud. */
 const FULL = "fallow_live_k1_plan-test-value";
 const INGEST = "fallow_pub_k1_plan-test-value";
+const SERVER_INGEST = "fallow_srv_k1_plan-test-value";
+const READ_ONLY = "fallow_read_k1_plan-test-value";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
 /** The message of a failed effect, or null when it succeeds. */
@@ -34,12 +36,16 @@ describe("deployPlan", () => {
   });
 
   it("deploys with coverage when both keys have the correct prefix", () => {
-    const plan = Effect.runSync(deployPlan({ FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: INGEST }));
-    expect(plan._tag).toBe("WithCoverage");
-    if (plan._tag === "WithCoverage") {
-      expect(Redacted.value(plan.apiKey)).toBe(FULL);
-      expect(plan.endpoint).toBe("https://api.fallow.cloud");
-      expect(Redacted.isRedacted(plan.apiKey)).toBe(true);
+    for (const ingestKey of [INGEST, SERVER_INGEST]) {
+      const plan = Effect.runSync(
+        deployPlan({ FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: ingestKey }),
+      );
+      expect(plan._tag).toBe("WithCoverage");
+      if (plan._tag === "WithCoverage") {
+        expect(Redacted.value(plan.apiKey)).toBe(FULL);
+        expect(plan.endpoint).toBe("https://api.fallow.cloud");
+        expect(Redacted.isRedacted(plan.apiKey)).toBe(true);
+      }
     }
   });
 
@@ -47,8 +53,11 @@ describe("deployPlan", () => {
     const cases = [
       { FALLOW_API_KEY: FULL },
       { FALLOW_INGEST_KEY: INGEST },
+      { FALLOW_INGEST_KEY: SERVER_INGEST },
       { FALLOW_API_KEY: INGEST, FALLOW_INGEST_KEY: INGEST },
+      { FALLOW_API_KEY: SERVER_INGEST, FALLOW_INGEST_KEY: SERVER_INGEST },
       { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: FULL },
+      { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: READ_ONLY },
     ];
     for (const variables of cases) {
       const message = failure(deployPlan(variables));
@@ -116,7 +125,7 @@ describe("alchemyEnv", () => {
 });
 
 describe("inventoryArgs", () => {
-  it("limits the inventory upload with one exclude argument per glob", () => {
+  it("uploads caller edges and limits the inventory with one exclude argument per glob", () => {
     expect(
       inventoryArgs("owner/repo", SHA, [
         "apps/api/**",
@@ -126,6 +135,7 @@ describe("inventoryArgs", () => {
     ).toEqual([
       "coverage",
       "upload-inventory",
+      "--with-callers",
       "--project-id=owner/repo",
       `--git-sha=${SHA}`,
       "--exclude-paths=apps/api/**",

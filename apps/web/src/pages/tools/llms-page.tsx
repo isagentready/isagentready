@@ -18,7 +18,7 @@ import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { LlmsDraft } from "@isagentready/tools/wire";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { llmsNotice, type FailureNotice } from "./copy.ts";
-import { displayText, inputHost } from "./display.ts";
+import { displayText, inputHost, scanDomainOf } from "./display.ts";
 import { ToolFailureCallout, ToolFormError, ToolIntro, ToolScanCta } from "./parts.tsx";
 import { renderLlmsText } from "./run-tool.ts";
 import { useToolRun } from "./use-tool-run.ts";
@@ -56,7 +56,7 @@ const sourceOf = (view: LlmsView | null): Source | null => {
   }
   const draft = view.reply.result;
   return {
-    domain: inputHost(view.input.url).replace(/^www\./, ""),
+    domain: scanDomainOf(draft.baseUrl, view.input.url),
     host: inputHost(draft.baseUrl),
     draft,
   };

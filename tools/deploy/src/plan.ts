@@ -19,7 +19,10 @@ export const resolveFallowProjectId = (variables: NodeJS.ProcessEnv): string => 
 
 const DEFAULT_ENDPOINT = "https://api.fallow.cloud";
 const FULL_KEY_PREFIX = "fallow_live_k1_";
-const INGEST_KEY_PREFIX = "fallow_pub_k1_";
+const INGEST_KEY_PREFIXES = ["fallow_pub_k1_", "fallow_srv_k1_"] as const;
+
+const isIngestKey = (key: string): boolean =>
+  Arr.some(INGEST_KEY_PREFIXES, (prefix) => Str.startsWith(prefix)(key));
 
 /** A deploy that cannot start. The message names variables, never their values. */
 export class DeployError extends Schema.TaggedError<DeployError>()(
@@ -63,10 +66,10 @@ export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, Depl
       }),
     );
   }
-  if (!Str.startsWith(INGEST_KEY_PREFIX)(ingestKey)) {
+  if (!isIngestKey(ingestKey)) {
     return Effect.fail(
       new DeployError({
-        message: `FALLOW_INGEST_KEY must be an ingest-only key (prefix ${INGEST_KEY_PREFIX}) when FALLOW_API_KEY is set.`,
+        message: `FALLOW_INGEST_KEY must be an ingest key (prefix ${Arr.join(INGEST_KEY_PREFIXES, " or ")}) when FALLOW_API_KEY is set.`,
       }),
     );
   }
@@ -125,8 +128,10 @@ export const alchemyEnv = (sha: string): Record<string, string | undefined> => (
 
 /**
  * The arguments of `fallow coverage upload-inventory` for one deploy. The globs of `excludes`
- * (`inventory.ts`) limit the inventory to the files of the runner bundles, the only code that
- * sends coverage.
+ * (`inventory.ts`) limit the function list to the files of the runner bundles, the only code
+ * that sends coverage. `--with-callers` adds caller edges and route links for Fallow Cloud
+ * blast-radius analysis; in Fallow 3.52.0, `--exclude-paths` (and `--production`) do not filter
+ * those caller-edge sources or detected routes, so they cover the whole repository.
  */
 export const inventoryArgs = (
   projectId: string,
@@ -135,6 +140,7 @@ export const inventoryArgs = (
 ): ReadonlyArray<string> => [
   "coverage",
   "upload-inventory",
+  "--with-callers",
   `--project-id=${projectId}`,
   `--git-sha=${sha}`,
   ...Arr.map(excludes, (glob) => `--exclude-paths=${glob}`),

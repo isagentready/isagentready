@@ -65,3 +65,17 @@ export const inputHost = (input: string): string => {
     : (hostAndPort.split(":")[0] ?? "");
   return host.toLowerCase();
 };
+
+/** A host that the scan form takes: a name with a dot, not an IPv6 address. */
+const scannableHost = (host: string): boolean => /^[^\s/:[\]]+\.[^\s/:[\]]+$/.test(host);
+
+/**
+ * The domain of the scan call to action: the host of the final URL of a tool
+ * result, without `www.`, so the button names the shown result, also after a
+ * redirect to another domain. When the scan form refuses that host (an IPv6
+ * address), the domain of the submitted input stays.
+ */
+export const scanDomainOf = (finalUrl: string, submitted: string): string => {
+  const final = inputHost(finalUrl).replace(/^www\./, "");
+  return scannableHost(final) ? final : inputHost(submitted).replace(/^www\./, "");
+};

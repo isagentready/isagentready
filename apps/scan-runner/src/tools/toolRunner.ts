@@ -74,9 +74,18 @@ interface ToolRunnerShape {
   readonly run: (request: ToolRunRequest) => Effect.Effect<ToolRunOutcome>;
 }
 
+interface ToolRunnerOptions {
+  /** Runs inside the single-run permit before an accepted tool run starts. */
+  readonly onWorkStart?: Effect.Effect<void>;
+  /** Runs inside the single-run permit after an accepted tool run completes or exits. */
+  readonly onWorkFinish?: Effect.Effect<void>;
+}
+
 /** Builds the tool program on the fetcher of the pinned transport. */
-export const makeToolRunner: Effect.Effect<ToolRunnerShape, never, Fetcher> = Effect.gen(
-  function* () {
+export const makeToolRunner = (
+  options: ToolRunnerOptions = {},
+): Effect.Effect<ToolRunnerShape, never, Fetcher> =>
+  Effect.gen(function* () {
     const fetcher = yield* Fetcher;
     const permit = yield* Semaphore.make(1);
 
@@ -95,9 +104,13 @@ export const makeToolRunner: Effect.Effect<ToolRunnerShape, never, Fetcher> = Ef
 
     const run = (request: ToolRunRequest): Effect.Effect<ToolRunOutcome> =>
       permit
-        .withPermitsIfAvailable(1)(execute(request))
+        .withPermitsIfAvailable(1)(
+          (options.onWorkStart ?? Effect.void).pipe(
+            Effect.andThen(execute(request)),
+            Effect.ensuring(options.onWorkFinish ?? Effect.void),
+          ),
+        )
         .pipe(Effect.map(Option.getOrElse((): ToolRunOutcome => ({ _tag: "Busy" }))));
 
     return { run };
-  },
-);
+  });

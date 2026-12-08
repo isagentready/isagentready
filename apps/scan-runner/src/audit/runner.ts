@@ -23,11 +23,19 @@ interface AuditRunnerShape {
 
 const busy: AuditRunnerAnswer = { _tag: "Busy" };
 
+type AuditRunnerOptions = Omit<ScanWithScoreOptions, "methodologyVersion"> & {
+  /** Runs inside the single-step permit before an accepted audit step starts. */
+  readonly onWorkStart?: Effect.Effect<void>;
+  /** Runs inside the single-step permit after an accepted audit step completes or exits. */
+  readonly onWorkFinish?: Effect.Effect<void>;
+};
+
 /** Builds the audit program on the fetcher and the scanner transport of the pinned transport. */
 export const makeAuditRunner = (
-  scanOptions: Omit<ScanWithScoreOptions, "methodologyVersion"> = {},
+  options: AuditRunnerOptions = {},
 ): Effect.Effect<AuditRunnerShape, never, Fetcher | OutboundTransport> =>
   Effect.gen(function* () {
+    const { onWorkStart, onWorkFinish, ...scanOptions } = options;
     const engine = yield* Effect.provide(
       Effect.service(AuditEngine),
       localAuditEngine(scanOptions),
@@ -35,7 +43,12 @@ export const makeAuditRunner = (
     const permit = yield* Semaphore.make(1);
     const exclusive = (step: Effect.Effect<AuditRunnerAnswer>): Effect.Effect<AuditRunnerAnswer> =>
       Effect.map(
-        permit.withPermitsIfAvailable(1)(step),
+        permit.withPermitsIfAvailable(1)(
+          (onWorkStart ?? Effect.void).pipe(
+            Effect.andThen(step),
+            Effect.ensuring(onWorkFinish ?? Effect.void),
+          ),
+        ),
         Option.getOrElse(() => busy),
       );
     const done = (value: unknown): AuditRunnerAnswer => ({ _tag: "Done", value });

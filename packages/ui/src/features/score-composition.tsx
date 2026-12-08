@@ -166,7 +166,7 @@ const ScoreCell = ({
           )}
         >
           {category.percentage}
-          <span className="text-xs font-normal text-base-content/65">/100</span>
+          <span className="text-xs font-bold text-base-content/65">/100</span>
           {category.grade !== null && (
             <span className="ml-1.5 text-xs">{`· ${category.grade}`}</span>
           )}

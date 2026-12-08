@@ -1,6 +1,6 @@
 /**
  * The entry of `pnpm stack:destroy`. It runs inside `varlock run`. The arguments go to
- * `alchemy destroy`, for example `--stage pr-12`. The script refuses a stage that does not match
+ * `alchemy destroy` and must name the stage, for example `--stage pr-12`. The script refuses a stage that does not match
  * `ISAGENTREADY_ENV` (`stages.ts`) before Alchemy starts: `alchemy destroy` does not run the
  * program of the stack, so the stack cannot refuse a destroy itself.
  */
