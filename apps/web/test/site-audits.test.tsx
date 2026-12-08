@@ -15,6 +15,7 @@ import {
   progressKey,
   ReportSection,
 } from "../src/pages/site-audit.tsx";
+import { CheckoutCard, PlanCard } from "../src/pages/site-audit-acquisition.tsx";
 import { internalApi } from "../src/server/internal-api.ts";
 import * as routes from "../src/server/site-audit-routes.ts";
 import {
@@ -259,6 +260,38 @@ describe("the order page", () => {
     expect(html).toContain(`href="${base}/export/json"`);
     expect(html).toContain(`href="${base}/export/pdf"`);
     expect(html).toContain('role="status"');
+    // The card titles use sentence case, not the capitals of `text-card-title`.
+    expect(html).not.toContain("text-card-title");
+    expect(html).toContain("text-editorial-heading");
+  });
+
+  it("writes the card titles of the audit order page in sentence case", () => {
+    const plan = { id: "standard", maxPages: 100, amountCents: 3900, currency: "eur" };
+    const html = renderToString(
+      <>
+        <PlanCard plan={plan} selected disabled={false} onSelect={() => undefined} />
+        <CheckoutCard
+          locale="en"
+          plans={[plan]}
+          defaultPlan="standard"
+          disabled={false}
+          onSelectPlan={() => undefined}
+        />
+        <CheckoutCard
+          locale="en"
+          plans={[]}
+          defaultPlan="standard"
+          disabled
+          onSelectPlan={() => undefined}
+        />
+      </>,
+    );
+    const headings = [...html.matchAll(/<h[23] class="([^"]*)"/g)].map((match) => match[1]);
+    expect(headings).toHaveLength(4);
+    for (const heading of headings) {
+      expect(heading).toContain("text-editorial-heading");
+      expect(heading).not.toMatch(/text-display|text-card-title/);
+    }
   });
 
   it("shows the retry for a failed run and the contact link when the attempts are spent", () => {

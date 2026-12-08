@@ -43,7 +43,7 @@ browser ──GET──▶ web Worker (TanStack Start)
 
 | State | Status | What the page shows |
 | --- | --- | --- |
-| Default list | 200 | Result-set switch, compact filter toolbar (search, industry select, grade, sort, category pills), 25 rows in an ordered list, pager, collapsed industry directory |
+| Default list | 200 | Result-set switch, filter toolbar (search, industry select, grade select on one row; below 1024 px a "Filters" button opens the selects, the sort select and the category pills), the rebuild notice as one line when the stage turns it on, 25 rows in one table with sortable column headers, pager, collapsed industry directory |
 | Each sort (`score_desc`, `score_asc`, `domain`, `newest`) | 200 | The same list in the order of the sort |
 | Grade filter (`high`, `mid`, `low`) | 200 | The websites in the score band of the filter |
 | Category view (`category=<slug>`) | 200 | The list by the percentage of the category; the category of each row is highlighted |
@@ -179,8 +179,11 @@ The HTML holds a CSP nonce for each request, so a shared cache cannot keep the p
 ## Accessibility
 
 - Every filter, sort, category and page is a native control: a link, a `<select>`, a search field or a button. Each works with the keyboard and has a visible focus ring from the design system.
-- The rows are an ordered list (`<ol start>` with one `<li>` per website), named "Ranked websites". The rank of the first row is the start of the list, so the position stays correct on each page.
-- The active industry and the active category are links with `aria-current="page"`. The sort and the grade filter are `<select>` elements with a name, so assistive technology reads the active value.
+- The rows are one `<table>` (`RankingTable` in `packages/ui/src/features/ranking-table.tsx`) with the caption "Ranked websites". Each column header is a `<th scope="col">`. The rank is a column, so the position stays correct on each page.
+- A sortable column header is a link to the URL that the sort select or the category pill gave before (`apps/web/src/pages/rankings-table.ts`). The sorted column has `aria-sort`; only one column has it. The score header turns the order around on a second click. The query orders by a category when the view has one, so a category header is the active sort there, and the other headers remove the category.
+- Below 1024 px the table shows the rank, the website, the score and the grade. A button in each row (`aria-expanded`, `aria-controls`) opens the category scores and the scan date of that row. The "Filters" panel keeps the sort select and the category pills there, so each sort stays available.
+- The active industry and the active category pill are links with `aria-current="page"`. The grade filter and the sort select (below 1024 px) are `<select>` elements with a name, so assistive technology reads the active value.
+- The scan date shows the UTC day (`7 Dec 2026`, `7 dec 2026`). The server and the browser format the same text, so the hydration matches.
 - The result count has `role="status"`, so a screen reader announces the new count after a search.
 - Focus: a change in the filter form keeps the focus in the form (WCAG 3.2.2). A link (category, industry, page, "Show all websites") moves the focus to the results region (`tabIndex=-1`). The first render keeps the focus at the top. Without JavaScript, each change is a page load, and the skip link of the shell leads to the content.
 - After each resolved navigation, the controls show the parameters of the shown view, also after the back button. The sync does not wait for a change of the parameters: when the back button overtakes a select change, the router shows the same view again, and the select leaves the value of the cancelled change.
@@ -277,8 +280,10 @@ The home page shows the statistics of all ranked websites and the six best websi
 ## Categories, result sets and rows
 
 - `headlineCategoryStyles` in `packages/ui/src/lib/helpers.tsx` is the one table that gives each category of methodology 2027-01 its color tone and its own icon. The rankings rows, the home rows and the compare page read it through `categoryIcon`, `categoryBarBg` and `categoryTone`. Interaction has the cursor icon; it no longer uses the icon of AI Search Signals.
-- Each row shows one column for each headline category, in the order of the tabs. A category that does not apply to the site (Agent interfaces without an advertised interface) gets an empty slot with "Not applicable" for assistive technology, so the columns of all rows align.
-- The switch between the result sets (ranked websites, not measurable, incomplete, earlier methodology) is a `PillNav` with the `segmented` variant, below the heading and above the industry pills. It looks different from the industry filter, and it wraps at every width, so no set hides outside a 390 px screen. The active set is raised and has `aria-current="page"`. On an industry page, "Ranked websites" is the current set, but its link leads to all industries, so it has `aria-current="true"`.
+- Each row shows one column for each headline category, in the order of the tabs. A category that does not apply to the site (Agent interfaces without an advertised interface) gets a dash with "Not applicable" for assistive technology, so the columns of all rows align.
+- The domains show in lower case, as the report shows them.
+- The switch between the result sets (ranked websites, not measurable, incomplete, earlier methodology) is a `PillNav` with the `segmented` variant, below the heading and above the filters. It looks different from the industry filter. From 640 px up it wraps, so each set is visible. On a phone it is one row that scrolls, with a fade at the right edge, so the list starts higher; the row scrolls the active set into view. The active set is raised and has `aria-current="page"`. On an industry page, "Ranked websites" is the current set, but its link leads to all industries, so it has `aria-current="true"`.
+- The rebuild notice (`RANKINGS_REBUILD_NOTICE`) is one line above the result count, on the ranked list and on the lists without a rank. Below 1280 px it shows only its first sentence. The full Dutch text needs about 1000 px of width.
 - The filter form has no visible submit button, as in Phoenix. With JavaScript, each control applies itself. A page without JavaScript shows a "Search" button in `<noscript>`, because there a select change does not send the form.
 - The compare verdict shows the trophy of the leader (green when the first site leads, red when the second site leads, an equals sign for a tie) and the difference in points, as `verdict_icon/2` and `verdict_description/5` of `CompareLive`.
 

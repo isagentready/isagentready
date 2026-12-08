@@ -52,7 +52,6 @@ const ALLOWED_CAPITALS = new Set([
   "AI-agents",
   "AI-crawlers",
   "AI-gereedheid",
-  "Amp",
   "Anthropic",
   "API",
   "API-sleutel",
@@ -117,7 +116,6 @@ const ALLOWED_CAPITALS = new Set([
   "Waardenburg",
   "WebMCP",
   "WebMCPAudit",
-  "Windsurf",
   "XML",
   "Z-A",
 ]);

@@ -1,8 +1,10 @@
 /**
  * The routes of the rendering unit:
  *
- * - `GET /og/scan/:domain` (`?scan_id=`): the OG image. Port of
- *   `OgImageController.show/2`.
+ * - `GET /og/scan/:domain` (`?scan_id=`, `?site=webmcpaudit`): the OG image.
+ *   The route ignores `?v=`, the card version that keeps the page URL new.
+ *   Port of `OgImageController.show/2`. `site=webmcpaudit` selects the card
+ *   of WebMCP Audit, with the Agent interfaces score.
  * - `GET /internal/reports/download`: the PDF of the download token in the
  *   `x-report-download-token` header. The web route `/:locale/reports/:token`
  *   calls it through the service binding
@@ -62,9 +64,12 @@ const ogRoute = (services: RenderServices) =>
         HttpServerRequest.toURL(request),
         () => new URL("http://invalid/"),
       );
+      const query = queryParams(url);
+      const site = query.text("site") === "webmcpaudit" ? "webmcpaudit" : "isagentready";
       const result = yield* ogImage({
         domain: params["domain"] ?? "",
-        scanId: queryParams(url).text("scan_id"),
+        scanId: query.text("scan_id"),
+        site,
         clientIp: clientIp(request),
         holder: yield* (yield* SecureRandom.SecureRandom).uuidV4(),
       });
@@ -74,7 +79,7 @@ const ogRoute = (services: RenderServices) =>
           headers: { "cache-control": "public, max-age=60", "x-og-fallback": result.reason },
         });
       }
-      const etag = `"og-v${OG_CARD_VERSION}-${result.scanId}"`;
+      const etag = `"og-v${OG_CARD_VERSION}-${site === "isagentready" ? "" : `${site}-`}${result.scanId}"`;
       const headers = {
         "cache-control": result.pinned ? PINNED_CACHE : LATEST_CACHE,
         etag,

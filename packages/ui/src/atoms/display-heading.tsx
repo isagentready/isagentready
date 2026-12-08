@@ -20,7 +20,7 @@ const sizes: Readonly<Record<Size, string>> = {
   xl: "text-5xl leading-tight",
 };
 
-/** A Clash Display heading. */
+/** An Archivo heading. */
 export const DisplayHeading = ({
   level: Tag = "h1",
   size = "xl",

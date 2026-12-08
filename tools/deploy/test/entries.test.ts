@@ -137,6 +137,20 @@ describe("pnpm stack:deploy with arguments that it cannot read with certainty", 
   );
 });
 
+/** Writes a stack module that imports one runner module and one Worker module. */
+const writeRunnerRepository = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.makeDirectory(`${root}/apps/scan-runner/src`, { recursive: true });
+    yield* fs.makeDirectory(`${root}/apps/api/src`, { recursive: true });
+    yield* fs.writeFileString(
+      `${root}/alchemy.run.ts`,
+      'import "./apps/scan-runner/src/runtime.ts";\nimport "./apps/api/src/worker.ts";\n',
+    );
+    yield* fs.writeFileString(`${root}/apps/scan-runner/src/runtime.ts`, "export const a = 1;\n");
+    yield* fs.writeFileString(`${root}/apps/api/src/worker.ts`, "export const b = 1;\n");
+  });
+
 describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
   it.live(
     "checks the API Worker also when Fallow Cloud refuses the registration, and exits 1",
@@ -145,10 +159,12 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
         const fs = yield* FileSystem.FileSystem;
         const site = yield* website([OK]);
         const fallowCloud = yield* website([{ status: 503, body: "{}" }]);
-        const { bin, calls } = yield* alchemyStandIn(site.url);
+        const { bin, calls, fallowCalls } = yield* alchemyStandIn(site.url);
         const repository = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-repository-" });
+        yield* writeRunnerRepository(repository);
         yield* git(repository, ["init", "-q"]);
-        yield* git(repository, ["commit", "-q", "--allow-empty", "-m", "start"]);
+        yield* git(repository, ["add", "."]);
+        yield* git(repository, ["commit", "-q", "-m", "start"]);
         const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const handle = yield* spawner.spawn(
@@ -174,6 +190,17 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
           "deploy --stage pr-12\nstate read isagentready/pr-12/output",
         );
         expect(site.paths).toEqual(["/health/detailed"]);
+        // The inventory holds only the runner module: the Worker module stays out.
+        const fallowArgs = Str.split("\n")(Str.trim(yield* fs.readFileString(fallowCalls)));
+        expect(fallowArgs.slice(0, 3)).toEqual([
+          "coverage",
+          "upload-inventory",
+          "--project-id=BartWaardenburg/isagentready.com",
+        ]);
+        expect(fallowArgs.slice(4)).toEqual([
+          "--exclude-paths=alchemy.run.ts",
+          "--exclude-paths=apps/api/**",
+        ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     30_000,
   );

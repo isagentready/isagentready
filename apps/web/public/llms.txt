@@ -42,7 +42,6 @@ IsAgentReady was built by Bart Waardenburg, a Dutch full-stack engineer based in
 - [Rankings](https://isagentready.com/en/rankings)
 - [Compare two domains](https://isagentready.com/en/compare)
 - [Monitoring](https://isagentready.com/en/monitoring)
-- [Research: State of the Agent-Ready Web](https://isagentready.com/en/research/state-of-agent-ready-web)
 - [Blog](https://isagentready.com/en/blog)
 - [About / Methodology](https://isagentready.com/en/about)
 - [Developer hub](https://isagentready.com/en/developers)
@@ -90,7 +89,7 @@ Separate panels do not change the score: emerging practices (llms.txt, Markdown 
 - [API Catalog (RFC 9727)](https://isagentready.com/.well-known/api-catalog)
 - [AI Catalog (ARD)](https://isagentready.com/.well-known/ai-catalog.json)
 - [agents.json directory](https://isagentready.com/.well-known/agents.json)
-- [CLI on npm (isagentready)](https://www.npmjs.com/package/isagentready)
-- [JavaScript and TypeScript SDK on npm (isagentready)](https://www.npmjs.com/package/isagentready): install with `npm install isagentready`, import `createClient` from `isagentready/sdk`, and call `client.getCheckpoint("ia.robots-txt")`. Calls return `{ok: true, data}` or `{ok: false, error}`. Public reads need no API key.
+- [CLI on npm (isagentready)](https://npmx.dev/package/isagentready)
+- [JavaScript and TypeScript SDK on npm (isagentready)](https://npmx.dev/package/isagentready): install with `npm install isagentready`, import `createClient` from `isagentready/sdk`, and call `client.getCheckpoint("ia.robots-txt")`. Calls return `{ok: true, data}` or `{ok: false, error}`. Public reads need no API key.
 
 AgentReady mappings describe relations, not verified conformance. The public v3 contract (contract_version 3.2, schema_version 3) exposes ar_assessment with per-practice scope, limitations and failed or unverified checks independently of grade. Evaluate Find, then Read, then Act. Expected answers, Act applicability and task execution remain unverified. strength_source distinguishes AR requirements from local priorities; ar_strengths gives each related practice its normative level. Historical reports retain their original measurements and scores.

@@ -5,6 +5,7 @@
  */
 import type { Locale } from "@isagentready/i18n";
 import { Button } from "@isagentready/ui/core/button";
+import { footerLinkClass } from "@isagentready/ui/layout/footer";
 import { useEffect, useRef, type ReactElement } from "react";
 import { createAnalyticsBridge, installAnalytics } from "../client/analytics.ts";
 import type { AnalyticsConfig } from "./context.ts";
@@ -91,20 +92,26 @@ const analyticsBridge = (config: AnalyticsConfig): Bridge => {
   return bridge;
 };
 
-/** The hidden page element. After each navigation it reports the page view to the client. */
+/**
+ * The hidden page element. After each navigation it reports the page view to the client. The
+ * `screen` is the page that the visitor still sees during a navigation; usage events use it.
+ */
 export const AnalyticsPageElement = ({
   config,
   page,
+  screen = page,
   scanId,
   scanStatus,
 }: {
   readonly config: AnalyticsConfig | null;
   readonly page: AnalyticsPageData | null;
+  readonly screen?: AnalyticsPageData | null | undefined;
   readonly scanId?: string | undefined;
   readonly scanStatus?: string | undefined;
 }): ReactElement => {
   const ref = useRef<HTMLDivElement>(null);
   const encoded = JSON.stringify(page);
+  const encodedScreen = JSON.stringify(screen);
   useEffect(() => {
     const element = ref.current;
     if (config === null || element === null) {
@@ -116,64 +123,79 @@ export const AnalyticsPageElement = ({
         analyticsPage: element.dataset["analyticsPage"],
         analyticsScanId: element.dataset["analyticsScanId"],
         analyticsScanStatus: element.dataset["analyticsScanStatus"],
+        analyticsScreen: element.dataset["analyticsScreen"],
       },
       location.pathname,
     );
-  }, [config, encoded, scanId, scanStatus]);
+  }, [config, encoded, encodedScreen, scanId, scanStatus]);
   return (
     <div
       id="analytics-page"
       ref={ref}
       hidden
       data-analytics-page={encoded}
+      data-analytics-screen={encodedScreen}
       data-analytics-scan-id={scanId}
       data-analytics-scan-status={scanStatus}
     />
   );
 };
 
-/** The consent banner and the settings button. The client shows them when consent is open. */
+/** The consent banner. The client shows it when consent is open. */
 export const AnalyticsConsent = ({ locale }: { readonly locale: Locale }): ReactElement => {
   const text = copy[locale];
   return (
-    <>
-      <section
-        id="analytics-consent"
-        data-analytics-consent=""
-        hidden
-        aria-labelledby="analytics-consent-title"
-        className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-xl card bg-base-100 border border-base-300 shadow-xl"
-      >
-        <div className="card-body gap-3">
-          <h2 id="analytics-consent-title" className="card-title text-lg">
-            {text.title}
-          </h2>
-          <p className="text-sm">{text.body}</p>
-          <a href={`/${locale}/privacy`} className="link text-sm">
-            {text.privacy}
-          </a>
-          <div className="card-actions">
-            <Button type="button" data-analytics-allow="" variant="outline" size="sm">
-              {text.allow}
-            </Button>
-            <Button type="button" data-analytics-decline="" variant="outline" size="sm">
-              {text.decline}
-            </Button>
-          </div>
+    <section
+      id="analytics-consent"
+      data-analytics-consent=""
+      hidden
+      aria-labelledby="analytics-consent-title"
+      className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-xl card bg-base-100 border border-base-300 shadow-xl"
+    >
+      <div className="card-body gap-3">
+        <h2 id="analytics-consent-title" className="card-title text-lg">
+          {text.title}
+        </h2>
+        <p className="text-sm">{text.body}</p>
+        <a href={`/${locale}/privacy`} className="link text-sm">
+          {text.privacy}
+        </a>
+        <div className="card-actions">
+          <Button type="button" data-analytics-allow="" variant="outline" size="sm">
+            {text.allow}
+          </Button>
+          <Button type="button" data-analytics-decline="" variant="outline" size="sm">
+            {text.decline}
+          </Button>
         </div>
-      </section>
-      <Button
-        type="button"
-        data-analytics-settings=""
-        hidden
-        aria-controls="analytics-consent"
-        aria-expanded="false"
-        variant="outline"
-        size="xs"
-        className="fixed bottom-2 right-2 z-40 bg-base-100"
-      >
-        {text.settings}
-      </Button>
-    </>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * The settings button in the legal links of the footer. `apps/web/src/styles.css` shows it only
+ * after the client marks the root element, so a browser with Do Not Track or Global Privacy
+ * Control, or without JavaScript, does not show it.
+ */
+export const AnalyticsSettingsButton = ({ locale }: { readonly locale: Locale }): ReactElement => {
+  const ref = useRef<HTMLButtonElement>(null);
+  // A navigation can render a new footer while the banner is open. The new button takes the
+  // state of the banner, which the analytics client keeps up to date after that.
+  useEffect(() => {
+    const banner = document.getElementById("analytics-consent");
+    ref.current?.setAttribute("aria-expanded", String(banner !== null && !banner.hidden));
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-analytics-settings=""
+      aria-controls="analytics-consent"
+      aria-expanded="false"
+      className={`${footerLinkClass} cursor-pointer text-left`}
+    >
+      {copy[locale].settings}
+    </button>
   );
 };

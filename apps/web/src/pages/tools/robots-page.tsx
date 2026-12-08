@@ -15,7 +15,7 @@ import { FormInput } from "@isagentready/ui/forms/form-input";
 import { FormTextarea } from "@isagentready/ui/forms/form-textarea";
 import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { RobotsTest } from "@isagentready/tools/wire";
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { robotsNotice } from "./copy.ts";
 import { displayText } from "./display.ts";
 import {
@@ -29,6 +29,17 @@ import { useModeTool } from "./use-mode-tool.ts";
 import type { RobotsView, ToolView } from "./view.ts";
 
 type Verdict = RobotsTest["verdicts"][number];
+
+/** One row of the verdict table: one blocked crawler, or the allowed crawlers with the same rule. */
+type VerdictRow = {
+  readonly agents: ReadonlyArray<string>;
+  readonly access: Verdict["access"];
+  /** The group of the first crawler. */
+  readonly group: Verdict["group"];
+  /** True when the row groups crawlers that each follow their own group. */
+  readonly ownGroups: boolean;
+  readonly rule: Verdict["rule"];
+};
 type VerdictFilter = "all" | "allow" | "disallow";
 
 const pastePlaceholder = "User-agent: GPTBot\nDisallow: /private";
@@ -40,6 +51,8 @@ const robotsCopy = {
     allowed: "Allowed",
     blocked: "Blocked",
     noMatchingFilter: "No crawlers match this filter.",
+    crawlers: (count: number): string => `${count} crawlers`,
+    ownGroups: "Own group of each crawler",
     sampleHeading: "Try a sample:",
     samples: [
       {
@@ -72,6 +85,8 @@ const robotsCopy = {
     allowed: "Toegestaan",
     blocked: "Geblokkeerd",
     noMatchingFilter: "Geen crawlers voor dit filter.",
+    crawlers: (count: number): string => `${count} crawlers`,
+    ownGroups: "Eigen groep per crawler",
     sampleHeading: "Probeer een voorbeeld:",
     samples: [
       {
@@ -118,12 +133,72 @@ const groupText = (group: string | null): string => {
     : m.default_own_group_agent_e6222ac1({ agent: group });
 };
 
+/** The kind of group of a verdict: the group of the crawler itself, the wildcard group or none. */
+const groupKind = (verdict: Verdict): string => {
+  if (verdict.group === null) {
+    return "none";
+  }
+  return verdict.group === verdict.agent ? "own" : `group:${verdict.group}`;
+};
+
+const ruleKey = (rule: Verdict["rule"]): string =>
+  rule === null ? "none" : `${rule.directive}:${rule.pattern}`;
+
+/**
+ * The rows of the verdict table. Each blocked crawler has its own row, before the allowed
+ * crawlers. Allowed crawlers with the same kind of group and the same deciding rule share one
+ * row, in the order of their first crawler.
+ */
+const verdictRows = (verdicts: ReadonlyArray<Verdict>): ReadonlyArray<VerdictRow> => {
+  const blocked = verdicts
+    .filter((verdict) => verdict.access !== "allow")
+    .map((verdict): VerdictRow => ({
+      agents: [verdict.agent],
+      access: verdict.access,
+      group: verdict.group,
+      ownGroups: false,
+      rule: verdict.rule,
+    }));
+  const allowed = new Map<string, VerdictRow>();
+  for (const verdict of verdicts.filter((candidate) => candidate.access === "allow")) {
+    const key = `${groupKind(verdict)}|${ruleKey(verdict.rule)}`;
+    const row = allowed.get(key);
+    allowed.set(
+      key,
+      row === undefined
+        ? {
+            agents: [verdict.agent],
+            access: verdict.access,
+            group: verdict.group,
+            ownGroups: false,
+            rule: verdict.rule,
+          }
+        : {
+            ...row,
+            agents: [...row.agents, verdict.agent],
+            ownGroups: groupKind(verdict) === "own",
+          },
+    );
+  }
+  return [...blocked, ...allowed.values()];
+};
+
 const ruleText = (rule: Verdict["rule"]): string => {
   if (rule === null) {
     return m.default_no_matching_rule_3d4f86d3();
   }
   return `${rule.directive === "allow" ? "Allow" : "Disallow"}: ${displayText(rule.pattern)}`;
 };
+
+const ruleCell = (row: VerdictRow): ReactElement => (
+  <InlineCode className="break-all">{ruleText(row.rule)}</InlineCode>
+);
+
+/**
+ * The classes of a column that only a wide screen shows. On a phone, the crawler cell shows the
+ * group and the rule, so the table keeps two columns and does not scroll sideways.
+ */
+const wideOnly = "hidden sm:table-cell";
 
 const sourceText = (result: RobotsTest): string => {
   if (result.target === null) {
@@ -135,13 +210,25 @@ const sourceText = (result: RobotsTest): string => {
     : m.default_no_robots_txt_on_domain_the_9bf3c1be({ domain: host });
 };
 
+/**
+ * True when the focus is still where a submit leaves it: on the page or on a submit button. A
+ * visitor who moved to another control during the request keeps the page and the focus.
+ */
+const focusIsIdle = (active: Element | null): boolean =>
+  active === null ||
+  active === document.body ||
+  (active instanceof HTMLButtonElement && active.type === "submit");
+
 /** The verdicts of a test. Each value of the site is text. */
 export const RobotsResult = ({
   result,
   locale = "en",
+  reveal = false,
 }: {
   readonly result: RobotsTest;
   readonly locale?: Locale | undefined;
+  /** True for the answer to the last submit. Only that result may move the page. */
+  readonly reveal?: boolean | undefined;
 }): ReactElement => {
   const [filter, setFilter] = useState<VerdictFilter>("all");
   const copy = robotsCopy[locale];
@@ -153,9 +240,39 @@ export const RobotsResult = ({
     filter === "all"
       ? result.verdicts
       : result.verdicts.filter((verdict) => verdict.access === filter);
+  const rows = verdictRows(visible);
+  const groupCell = (row: VerdictRow): string =>
+    row.ownGroups ? copy.ownGroups : groupText(row.group);
+  const section = useRef<HTMLElement>(null);
+  // A new result appears below the form. When its first row is not fully in view, the page moves
+  // the result to the top, so the blocked crawlers are in the first screen.
+  // The focus moves to the heading, so it does not stay on a button below the navigation bar.
+  useEffect(() => {
+    const element = section.current;
+    const firstRow = element?.querySelector("#robots-verdicts tr") ?? element;
+    if (
+      !reveal ||
+      !focusIsIdle(document.activeElement) ||
+      element === null ||
+      firstRow === null ||
+      firstRow.getBoundingClientRect().bottom <= window.innerHeight
+    ) {
+      return;
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    element.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    element.querySelector<HTMLElement>("#robots-result-heading")?.focus({ preventScroll: true });
+  }, [reveal]);
   return (
-    <section id="robots-result" aria-live="polite" className="mt-10">
-      <DisplayHeading level="h2" size="sm" editorial>
+    <section ref={section} id="robots-result" aria-live="polite" className="mt-10">
+      <DisplayHeading
+        level="h2"
+        size="sm"
+        editorial
+        id="robots-result-heading"
+        tabIndex={-1}
+        className="outline-none"
+      >
         {m.default_allowed_of_total_ai_crawlers_may_814ff45d({
           allowed,
           total,
@@ -219,18 +336,43 @@ export const RobotsResult = ({
           </div>
         </div>
       )}
-      {visible.length === 0 && total > 0 ? (
+      {rows.length === 0 && total > 0 ? (
         <p className="mt-6 text-sm text-base-content/70">{copy.noMatchingFilter}</p>
       ) : (
         <div className="mt-6 overflow-x-auto" tabIndex={0}>
           <Table
             id="robots-verdicts"
-            rows={visible}
-            rowId={(verdict) => `robots-verdict-${verdict.agent}`}
+            rows={rows}
+            rowId={(row) => `robots-verdict-${row.agents[0] ?? ""}`}
             columns={[
               {
                 label: m.default_crawler_a0f53999(),
-                render: (verdict) => <span className="font-semibold">{verdict.agent}</span>,
+                render: (row) => (
+                  <>
+                    {row.agents.length === 1 ? (
+                      <span className="font-semibold">{row.agents[0]}</span>
+                    ) : (
+                      <>
+                        <span className="font-semibold">{copy.crawlers(row.agents.length)}</span>
+                        <span className="mt-0.5 block text-xs text-base-content/75">
+                          {row.agents.join(", ")}
+                        </span>
+                      </>
+                    )}
+                    <dl className="mt-2 space-y-1.5 text-xs sm:hidden">
+                      <div>
+                        <dt className="text-base-content/65">{m.default_group_c4d1c84a()}</dt>
+                        <dd>{groupCell(row)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-base-content/65">
+                          {m.default_deciding_rule_d715fa7a()}
+                        </dt>
+                        <dd>{ruleCell(row)}</dd>
+                      </div>
+                    </dl>
+                  </>
+                ),
               },
               {
                 label: m.default_access_94dc3a29(),
@@ -245,12 +387,15 @@ export const RobotsResult = ({
                     </Badge>
                   ),
               },
-              { label: m.default_group_c4d1c84a(), render: (verdict) => groupText(verdict.group) },
+              {
+                label: m.default_group_c4d1c84a(),
+                className: wideOnly,
+                render: groupCell,
+              },
               {
                 label: m.default_deciding_rule_d715fa7a(),
-                render: (verdict) => (
-                  <InlineCode className="break-all">{ruleText(verdict.rule)}</InlineCode>
-                ),
+                className: wideOnly,
+                render: ruleCell,
               },
             ]}
           />
@@ -301,7 +446,13 @@ const FetchForm = ({ input, loading, submit }: FormProps): ReactElement => (
       placeholder="/blog"
       maxLength={2048}
     />
-    <Button type="submit" variant="primary" loading={loading}>
+    <Button
+      type="submit"
+      variant="primary"
+      loading={loading}
+      trailingIcon="ph-arrow-right-bold"
+      className="sm:min-w-32"
+    >
       {m.default_test_4cd16867()}
     </Button>
   </form>
@@ -341,7 +492,13 @@ const PasteForm = ({ locale, input, loading, submit }: FormProps): ReactElement 
           placeholder="/blog"
           maxLength={2048}
         />
-        <Button type="submit" variant="primary" loading={loading}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={loading}
+          trailingIcon="ph-arrow-right-bold"
+          className="sm:min-w-32"
+        >
           {m.default_test_4cd16867()}
         </Button>
       </div>
@@ -368,7 +525,7 @@ export const RobotsPage = ({
   return (
     <section
       aria-labelledby="robots-tester-heading"
-      className="content-product px-4 sm:px-6 py-16 sm:py-24"
+      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
     >
       <ToolIntro
         locale={locale}
@@ -407,6 +564,7 @@ export const RobotsPage = ({
           key={`${tool.result.target?.host ?? "paste"}:${tool.result.path}:${tool.result.verdicts.length}`}
           result={tool.result}
           locale={locale}
+          reveal={tool.fresh}
         />
       )}
       <ToolScanCta

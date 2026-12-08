@@ -70,8 +70,15 @@ const generatedIds: ReadonlyArray<readonly [RegExp, string]> = [
   ],
 ];
 
+/**
+ * Attributes that only one side has. `data-copy-snippet` and `data-install-row` feed the usage
+ * events of the React components; Phoenix has no usage events. `usage-events.test.tsx` checks
+ * their values.
+ */
+const usageAttributes = new Set(["data-copy-snippet", "data-install-row"]);
+
 const ignoredAttribute = (name: string): boolean =>
-  name.startsWith("phx-") || name.startsWith("data-phx-");
+  name.startsWith("phx-") || name.startsWith("data-phx-") || usageAttributes.has(name);
 
 /** Sorts the keys of each object, so the order of the keys does not count. */
 const sortedJson = (value: unknown): unknown => {

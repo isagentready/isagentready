@@ -6,9 +6,11 @@
  */
 import type { ReportV4 } from "@isagentready/report/next/report-v4";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import { TEXT_BOUNDS } from "./report-model.ts";
 import { plainText } from "./text.ts";
+import type { RenderTexts } from "./texts.ts";
 
 export type HeadlineCategoryId = ReportV4["categories"][number]["id"];
 export type PanelId = ReportV4["panels"][number]["id"];
@@ -88,10 +90,33 @@ export type OutcomeV4Model =
 
 export type RobotsValue = "pass" | "partial" | "fail" | "unknown";
 
+/** The site that shows the report. WebMCP Audit shows the Agent interfaces score as its headline. */
+export type ReportSite = "isagentready" | "webmcpaudit";
+
+/**
+ * The score of the outcome: the site score, or one category as on WebMCP
+ * Audit. `label` names that category in the locale of the report.
+ */
+export type HeadlineV4 =
+  | { readonly _tag: "Site" }
+  | {
+      readonly _tag: "Category";
+      readonly id: HeadlineCategoryId;
+      readonly label: string;
+      /**
+       * Why a scored scan has no score for the category: it does not apply,
+       * or it is unavailable. `null` when the category has a score, or when
+       * the scan itself has no score: then the outcome of the scan applies.
+       */
+      readonly unscored: "not_applicable" | "unavailable" | null;
+    };
+
 export interface ReportV4Model {
   readonly domain: string;
   readonly methodologyVersion: string;
   readonly scannedAt: string | null;
+  /** The score that `outcome` shows. A category headline shows no change of the site score. */
+  readonly headline: HeadlineV4;
   readonly outcome: OutcomeV4Model;
   readonly tone: Tone;
   readonly bands: ReadonlyArray<{
@@ -121,6 +146,11 @@ export interface ReportV4Model {
   readonly categories: ReadonlyArray<CategoryV4>;
   readonly panels: ReadonlyArray<PanelV4>;
   readonly actions: ReadonlyArray<ActionV4>;
+  /**
+   * What orders the actions: the site score impact when an issue has one,
+   * else the checkpoint points. An incomplete scan has no score impact.
+   */
+  readonly actionOrder: "score_impact" | "checkpoint_points";
   readonly profiles: ReadonlyArray<{
     readonly id: ProfileIdV4;
     readonly score: number | null;
@@ -247,16 +277,72 @@ const fixStepsOf = (steps: ReportV4["issues"][number]["fix"]["steps"]): Readonly
     (action) => action !== "",
   );
 
-/** Builds the model of the PDF report and the OG image of a report 4.0. */
-export const reportV4Model = (report: ReportV4): ReportV4Model => {
-  const score = integer(report.overall_score);
+/** The category that WebMCP Audit shows as its headline. */
+const INTERFACES: HeadlineCategoryId = "agent_interfaces";
+
+/**
+ * The score and the grade of the headline. On WebMCP Audit this is the Agent
+ * interfaces category, the same score as the report page of that site.
+ */
+const headlineFigures = (
+  report: ReportV4,
+  site: ReportSite,
+): {
+  readonly headline: HeadlineV4;
+  readonly score: number | null;
+  readonly grade: string | null;
+} => {
+  if (site === "isagentready") {
+    return {
+      headline: { _tag: "Site" },
+      score: report.outcome.status === "scored" ? integer(report.overall_score) : null,
+      grade: report.letter_grade,
+    };
+  }
+  const category = Arr.findFirst(report.categories, (item) => item.id === INTERFACES);
+  // The report page shows the category score only for a scored scan.
+  const scored = Option.filter(
+    category,
+    (item) => report.outcome.status === "scored" && item.state === "scored",
+  );
+  const state = Option.match(category, {
+    onNone: () => "unavailable" as const,
+    onSome: (item) => item.state,
+  });
+  return {
+    headline: {
+      _tag: "Category",
+      id: INTERFACES,
+      unscored: report.outcome.status !== "scored" || state === "scored" ? null : state,
+      label: plainText(
+        Option.match(category, { onNone: () => null, onSome: (item) => item.label }),
+        TEXT_BOUNDS.categoryLabel,
+      ),
+    },
+    score: Option.match(scored, { onNone: () => null, onSome: (item) => integer(item.percentage) }),
+    grade: Option.match(scored, { onNone: () => null, onSome: (item) => item.grade }),
+  };
+};
+
+/**
+ * Builds the model of the PDF report and the OG image of a report 4.0. On
+ * WebMCP Audit the outcome shows the Agent interfaces score, and the actions
+ * show no change of the site score.
+ */
+export const reportV4Model = (
+  report: ReportV4,
+  site: ReportSite = "isagentready",
+): ReportV4Model => {
+  const figures = headlineFigures(report, site);
+  const score = figures.score;
   const outcome: OutcomeV4Model =
     report.outcome.status === "not_measurable"
       ? { _tag: "NotMeasurable", reason: accessReason(report.outcome.reason) }
-      : report.outcome.status === "scored" && score !== null && report.letter_grade !== null
-        ? { _tag: "Scored", score, grade: report.letter_grade }
+      : score !== null && figures.grade !== null
+        ? { _tag: "Scored", score, grade: figures.grade }
         : { _tag: "Incomplete" };
   const headline = outcome._tag === "Scored" ? outcome.score : null;
+  const siteGains = outcome._tag === "Scored" && figures.headline._tag === "Site";
   const categories = Arr.map(report.categories, (category): CategoryV4 => ({
     id: category.id,
     label: plainText(category.label, TEXT_BOUNDS.categoryLabel),
@@ -281,6 +367,7 @@ export const reportV4Model = (report: ReportV4): ReportV4Model => {
     domain: plainText(report.domain, TEXT_BOUNDS.domain),
     methodologyVersion: plainText(report.methodology_version, TEXT_BOUNDS.methodology),
     scannedAt: report.scanned_at,
+    headline: figures.headline,
     outcome,
     tone: toneOf(headline, report.grade_bands),
     bands: Arr.map(
@@ -332,8 +419,7 @@ export const reportV4Model = (report: ReportV4): ReportV4Model => {
               category: issue.category,
               categoryLabel: labels.get(issue.category) ?? "",
               status: issue.status,
-              gain:
-                outcome._tag === "Scored" ? integer(issue.score_impact?.score_delta ?? null) : null,
+              gain: siteGains ? integer(issue.score_impact?.score_delta ?? null) : null,
               potentialGain: Math.max(integer(issue.potential_gain) ?? 0, 0),
               recommendation: plainText(issue.recommendation, TEXT_BOUNDS.recommendation),
               fixSummary: plainText(issue.fix.summary, TEXT_BOUNDS.recommendation),
@@ -341,6 +427,9 @@ export const reportV4Model = (report: ReportV4): ReportV4Model => {
               verifyCommand: plainText(issue.verify.command, V4_BOUNDS.verifyCommand),
             }),
           ),
+    actionOrder: Arr.some(report.issues, (issue) => (issue.score_impact ?? null) !== null)
+      ? "score_impact"
+      : "checkpoint_points",
     profiles: Arr.map(PROFILE_IDS, (id) => {
       const profile = report.profiles[id];
       return {
@@ -488,3 +577,11 @@ export const gradeRanges = (model: ReportV4Model, score: number): ReadonlyArray<
       label: band.min === 0 ? band.grade : `${band.grade} ${band.min}+`,
     };
   });
+
+/** The heading of an outcome without a score: the scan has none, or the headline category has none. */
+export const unscoredHeading = (model: ReportV4Model, texts: RenderTexts): string =>
+  model.headline._tag === "Category" && model.headline.unscored !== null
+    ? model.headline.unscored === "not_applicable"
+      ? texts.profileNotApplicable
+      : texts.v4.notScored
+    : texts.scoreUnavailable;

@@ -3,6 +3,7 @@
  * the head with the JSON-LD of a tool, the back link and the title, the
  * failure notices and the full scan call to action.
  */
+import { PageHeader } from "@isagentready/ui/core/header";
 import { m } from "@isagentready/i18n";
 import { Callout } from "@isagentready/ui/atoms/callout";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
@@ -74,15 +75,17 @@ export const ToolIntro = ({
   readonly title: string;
   readonly intro: string;
 }): ReactElement => (
-  <>
-    <TextLink href={`/${locale}/tools`} icon="ph-arrow-left">
-      {m.default_all_tools_186e37dd()}
-    </TextLink>
-    <h1 id={headingId} className="mt-4 text-editorial-heading text-4xl sm:text-5xl">
-      {title}
-    </h1>
-    <p className="mt-4 max-w-2xl text-lg text-base-content/80">{intro}</p>
-  </>
+  <PageHeader
+    id={headingId}
+    kicker={
+      <TextLink href={`/${locale}/tools`} icon="ph-arrow-left">
+        {m.default_all_tools_186e37dd()}
+      </TextLink>
+    }
+    lead={intro}
+  >
+    {title}
+  </PageHeader>
 );
 
 /** The form error below the form, as `<.form_error>`. */
@@ -182,7 +185,7 @@ export const ToolScanCta = ({
   const navigate = useNavigate();
   const action: ReactNode =
     domain === null ? (
-      <Button href={`/${locale}/`} variant="primary" size="lg" icon="ph-scan-bold">
+      <Button href={`/${locale}/`} variant="outline" icon="ph-scan-bold">
         {m.default_scan_a_website_1240d944()}
       </Button>
     ) : (
@@ -204,6 +207,8 @@ export const ToolScanCta = ({
     <CtaCard
       id={id}
       editorial
+      // Before a result for a domain, the tool form stays the strongest element of the page.
+      layout={domain === null ? "inline" : "split"}
       className="mt-12"
       badgeIcon="ph-scan-duotone"
       badgeText={m.default_full_scan_20f657ef()}

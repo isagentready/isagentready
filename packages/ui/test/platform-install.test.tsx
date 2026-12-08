@@ -29,3 +29,40 @@ describe("platform-install links", () => {
     expect(devToolsHtml).not.toContain("bartwaardenburg/isagentready-skills");
   });
 });
+
+const commandTags = (html: string): ReadonlyArray<string> =>
+  [...html.matchAll(/<(?:code|span)\b[^>]*font-mono[^>]*>/g)].map((match) => match[0]);
+
+describe("platform-install command text", () => {
+  it("lets a reader scroll to the end of a long command in each variant", () => {
+    const long: ReadonlyArray<Platform> = [
+      {
+        id: "claude",
+        label: "Claude Code",
+        command:
+          "claude plugin install isagentready --marketplace isagentready/isagentready-skills",
+      },
+    ];
+    const variants = [
+      renderToStaticMarkup(<SkillInstallCard platforms={long} />),
+      renderToStaticMarkup(
+        <SkillInstallCard variant="inline" category="security" platforms={long} />,
+      ),
+      renderToStaticMarkup(<DevToolsCard mcpPlatforms={long} skillPlatforms={long} />),
+      renderToStaticMarkup(
+        <DevToolsCard variant="compact" mcpPlatforms={long} skillPlatforms={long} />,
+      ),
+    ];
+
+    for (const html of variants) {
+      const tags = commandTags(html);
+      expect(tags.length).toBeGreaterThan(0);
+      for (const tag of tags) {
+        expect(tag).toContain('tabindex="0"');
+        expect(tag).toContain("overflow-x-auto");
+        expect(tag).toContain("whitespace-nowrap");
+        expect(tag).not.toContain("truncate");
+      }
+    }
+  });
+});

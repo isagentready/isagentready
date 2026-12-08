@@ -2,8 +2,12 @@
  * PlatformTabs: a platform selector whose choice persists in `localStorage` under
  * `data-storage-key` (default `skill-platform`). Instances with the same key stay in step.
  * The tab bar handles the keyboard. This behaviour handles clicks, the panels and the copy text.
+ * Inside a `data-install-row` element, a click that changes the tab dispatches the
+ * `installTabSelectedEvent` usage event. A click on the current tab, a restored choice and a
+ * synced choice dispatch nothing.
  */
 import { createPlatformTabsController } from "./platform-tabs-controller.ts";
+import { installTabSelectedDetail, installTabSelectedEvent } from "../lib/usage-events.ts";
 import { readStorage, writeStorage } from "./storage.ts";
 import type { DomHook } from "./use-dom-hook.ts";
 
@@ -51,6 +55,9 @@ const show = (element: HTMLElement, platform: string): void => {
     if (command !== undefined) {
       button.dataset["copyText"] = command.dataset["command"] ?? command.textContent.trim();
     }
+    if (button.dataset["copySnippet"] !== undefined) {
+      button.dataset["copySnippet"] = platform;
+    }
   }
 };
 
@@ -70,7 +77,13 @@ export const platformTabs: DomHook<HTMLElement> = (element) => {
     const tab =
       event.target instanceof Element ? event.target.closest<HTMLElement>(tabSelector) : null;
     if (tab !== null && element.contains(tab)) {
-      controller.select(tab.dataset["value"] ?? "");
+      const platform = tab.dataset["value"] ?? "";
+      const changed = platform !== currentPlatform(element);
+      controller.select(platform);
+      const detail = changed ? installTabSelectedDetail(element, platform) : null;
+      if (detail !== null) {
+        element.dispatchEvent(new CustomEvent(installTabSelectedEvent, { bubbles: true, detail }));
+      }
     }
   };
   const onStorage = (event: StorageEvent): void => {

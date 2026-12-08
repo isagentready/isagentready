@@ -100,8 +100,8 @@ export const RecommendationCard = ({
           </div>
           {isPresent(why) && (
             <div className="mt-2 flex items-start gap-2">
-              <span className="ph-info-bold size-3.5 shrink-0 mt-0.5 text-primary/70" />
-              <p className="text-sm text-primary/70 leading-relaxed">{why}</p>
+              <span className="ph-info-bold size-3.5 shrink-0 mt-0.5 text-primary" />
+              <p className="text-sm text-base-content/80 leading-relaxed">{why}</p>
             </div>
           )}
           {isPresent(description) && (
@@ -167,3 +167,52 @@ export const CheckpointInsight = ({
       )}
     </div>
   );
+
+export type CheckpointFixProps = Omit<ComponentPropsWithoutRef<"div">, "className" | "children"> & {
+  /** What to change. */
+  readonly description?: string | null | undefined;
+  /** Why the check matters for AI readiness. */
+  readonly why?: string | null | undefined;
+  readonly references?: ReadonlyArray<Reference> | undefined;
+  readonly className?: string | undefined;
+  /** More detail, for example the fix steps and the verification. */
+  readonly children?: ReactNode;
+};
+
+/**
+ * The fix of a checkpoint inside its open row: the recommendation, why it
+ * matters, the steps and the sources. The row already shows the title and
+ * the status, so this block has no card and no title of its own.
+ */
+export const CheckpointFix = ({
+  description,
+  why,
+  references = [],
+  className,
+  children,
+  ...rest
+}: CheckpointFixProps): ReactElement => (
+  <div data-checkpoint-fix="" className={cx("space-y-3", className)} {...rest}>
+    {isPresent(description) && (
+      <p className="text-sm leading-relaxed">
+        <span
+          className="ph-lightbulb-fill mr-1.5 inline-block size-3.5 align-[-2px] text-warning"
+          aria-hidden="true"
+        />
+        {linkify(description)}
+      </p>
+    )}
+    {isPresent(why) && (
+      <div className="flex items-start gap-2">
+        <span className="ph-info-bold size-3.5 shrink-0 mt-0.5 text-primary" aria-hidden="true" />
+        <p className="text-sm text-base-content/80 leading-relaxed">{why}</p>
+      </div>
+    )}
+    {children}
+    {references.length > 0 && (
+      <div className="pt-2 border-t border-base-content/[0.07]">
+        <ReferenceList references={references} />
+      </div>
+    )}
+  </div>
+);

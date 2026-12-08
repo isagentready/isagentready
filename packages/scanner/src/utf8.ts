@@ -6,6 +6,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 
 const replacement = String.fromCharCode(0xfffd);
 
@@ -93,7 +94,43 @@ const decodeSequence = (bytes: Uint8Array, index: number, length: number): strin
  * `TextDecoder` replaces a maximal invalid subpart with one U+FFFD, so it
  * can give fewer replacement characters.
  */
-export const sanitizeUtf8 = (bytes: Uint8Array): string => {
+export const sanitizeUtf8 = (bytes: Uint8Array): string =>
+  wellFormedText(bytes) ?? sanitizeBytewise(bytes);
+
+/**
+ * The native WHATWG decoder, which keeps a byte order mark. For well-formed input it gives the
+ * same text as the byte loop. Each ill-formed part becomes U+FFFD, possibly fewer of them than
+ * Erlang gives, so the result counts only when the input is well-formed.
+ */
+const nativeDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/**
+ * The text of well-formed input, or undefined. The input is well-formed exactly when the decoded
+ * text has no U+FFFD that the input does not hold as the bytes EF BF BD.
+ */
+const wellFormedText = (bytes: Uint8Array): string | undefined => {
+  const text = nativeDecoder.decode(bytes);
+  return Str.includes(replacement)(text) &&
+    replacementCount(text) !== encodedReplacementCount(bytes)
+    ? undefined
+    : text;
+};
+
+const replacementCount = (text: string): number => Str.split(replacement)(text).length - 1;
+
+/** The number of encoded U+FFFD (EF BF BD) in the input. */
+const encodedReplacementCount = (bytes: Uint8Array): number => {
+  let count = 0;
+  for (let index = bytes.indexOf(0xef); index !== -1; index = bytes.indexOf(0xef, index + 1)) {
+    if (bytes[index + 1] === 0xbf && bytes[index + 2] === 0xbd) {
+      count += 1;
+    }
+  }
+  return count;
+};
+
+/** The byte loop with the replacement rules of Erlang, for ill-formed input. */
+const sanitizeBytewise = (bytes: Uint8Array): string => {
   const parts: Array<string> = [];
   let index = 0;
   let runStart = 0;
@@ -128,17 +165,7 @@ const asciiRun = (bytes: Uint8Array, start: number, end: number): string =>
   asciiDecoder.decode(bytes.subarray(start, end));
 
 /** Decodes UTF-8 bytes. Returns `undefined` for an invalid sequence, as `String.valid?/1`. */
-export const decodeUtf8 = (bytes: Uint8Array): string | undefined => {
-  let index = 0;
-  while (index < bytes.length) {
-    const length = sequenceLength(bytes, index);
-    if (length === 0) {
-      return undefined;
-    }
-    index += length;
-  }
-  return sanitizeUtf8(bytes);
-};
+export const decodeUtf8 = (bytes: Uint8Array): string | undefined => wellFormedText(bytes);
 
 /** Encodes a string as UTF-8. */
 export const encodeUtf8 = (value: string): Uint8Array => new TextEncoder().encode(value);

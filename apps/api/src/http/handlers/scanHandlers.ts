@@ -147,7 +147,10 @@ const initiatedResponse = (request: HttpServerRequest.HttpServerRequest, first: 
         onSome: (body) => jsonResponse(body),
       });
     }
-    const token = first.state === "created" ? yield* issueCancelToken(first.scan.id) : undefined;
+    const token =
+      first.state === "created"
+        ? Option.getOrUndefined(yield* issueCancelToken(first.scan.id))
+        : undefined;
     return jsonResponse(acceptedBody(first, token), { status: 202, headers: pollHeaders });
   });
 

@@ -64,6 +64,12 @@ const deferred = (): Deferred => {
 
 const fixture = (options: FixtureOptions = {}) => {
   const listeners = new Map<string, (event: { readonly key?: string | null }) => void>();
+  const documentClicks: Array<(event: { readonly target: unknown }) => void> = [];
+  const documentEvents = new Map<
+    string,
+    Array<(event: { readonly target: unknown; readonly detail?: unknown }) => void>
+  >();
+  const focused: Array<string> = [];
   const buttons = Object.fromEntries(
     ["allow", "decline", "settings"].map((name) => [
       name,
@@ -73,6 +79,10 @@ const fixture = (options: FixtureOptions = {}) => {
           listeners.set(name, listener);
         },
         setAttribute: () => undefined,
+        isConnected: true,
+        focus: () => {
+          focused.push(name);
+        },
       },
     ]),
   );
@@ -109,8 +119,20 @@ const fixture = (options: FixtureOptions = {}) => {
       });
     },
   };
+  const root = { attributes: new Set<string>() };
   const doc: AnalyticsDocument = {
     referrer: options.referrer ?? "https://www.google.com/search?q=secret@example.com",
+    documentElement: {
+      setAttribute: (name) => {
+        root.attributes.add(name);
+      },
+    },
+    addEventListener: (event, listener) => {
+      if (event === "click") {
+        documentClicks.push(listener);
+      }
+      documentEvents.set(event, [...(documentEvents.get(event) ?? []), listener]);
+    },
     querySelector: (selector) => {
       if (selector === "[data-analytics-consent]") {
         return banner;
@@ -138,7 +160,19 @@ const fixture = (options: FixtureOptions = {}) => {
     win,
     doc,
   );
-  return { win, captures, listeners, banner, controller };
+  // The footer renders the settings button. A navigation can mount a new footer after install.
+  listeners.set("settings", () => {
+    const target = {
+      closest: (selector: string) =>
+        selector === "[data-analytics-settings]" ? buttons["settings"] : null,
+    };
+    documentClicks.forEach((listener) => listener({ target }));
+  });
+  /** A usage event that bubbles from a component to the document. */
+  const dispatch = (event: string, detail: unknown): void => {
+    documentEvents.get(event)?.forEach((listener) => listener({ target: null, detail }));
+  };
+  return { win, captures, listeners, banner, controller, root, documentClicks, focused, dispatch };
 };
 
 const click = (
@@ -149,6 +183,62 @@ const click = (
 };
 
 describe("analytics", () => {
+  it("opens the consent banner from a settings button that mounts after install", () => {
+    const { banner, listeners, documentClicks, root } = fixture();
+    expect(root.attributes.has("data-analytics-controls")).toBe(true);
+    click(listeners, "allow");
+    expect(banner.hidden).toBe(true);
+    const footerButton = { hidden: true };
+    documentClicks.forEach((listener) =>
+      listener({
+        target: {
+          closest: (selector: string) =>
+            selector === "[data-analytics-settings]" ? footerButton : null,
+        },
+      }),
+    );
+    expect(banner.hidden).toBe(false);
+  });
+
+  it("returns the focus to the settings button only when the visitor opened the banner with it", () => {
+    const first = fixture();
+    click(first.listeners, "decline");
+    expect(first.focused).toEqual([]);
+    click(first.listeners, "settings");
+    click(first.listeners, "allow");
+    expect(first.focused).toEqual(["settings"]);
+    click(first.listeners, "decline");
+    expect(first.focused).toEqual(["settings"]);
+  });
+
+  it("does not focus a new settings button after a navigation replaced the opener", () => {
+    const { banner, listeners, documentClicks, focused } = fixture();
+    click(listeners, "decline");
+    const opener = { isConnected: true, focus: () => focused.push("opener") };
+    documentClicks.forEach((listener) =>
+      listener({
+        target: {
+          closest: (selector: string) => (selector === "[data-analytics-settings]" ? opener : null),
+        },
+      }),
+    );
+    expect(banner.hidden).toBe(false);
+    // A navigation renders a new footer, so the opener leaves the document.
+    opener.isConnected = false;
+    click(listeners, "decline");
+    expect(focused).toEqual([]);
+  });
+
+  it("ignores a click outside the settings button and hides the controls under GPC", () => {
+    const { banner, listeners, documentClicks } = fixture();
+    click(listeners, "decline");
+    documentClicks.forEach((listener) => listener({ target: { closest: () => null } }));
+    documentClicks.forEach((listener) => listener({ target: null }));
+    expect(banner.hidden).toBe(true);
+    const blocked = fixture({ navigator: { globalPrivacyControl: true } });
+    expect(blocked.root.attributes.has("data-analytics-controls")).toBe(false);
+  });
+
   it("consent gates anonymous pageviews and strips private URL data", () => {
     const { controller, captures, listeners, win } = fixture();
     controller.page({ path: "/en/", locale: "en" });
@@ -396,5 +486,99 @@ describe("analytics", () => {
       origin_type: "home",
     });
     expect(captures).toHaveLength(32);
+  });
+
+  describe("usage events", () => {
+    const copied = { snippet: "claude-code", row: "fix" };
+    const selected = { tool: "codex", row: "scan" };
+
+    it("sends no request and queues nothing without consent", () => {
+      const { captures, controller, dispatch, listeners, win } = fixture();
+      controller.page({ path: "/en/developers", locale: "en" });
+      dispatch("iar:snippet-copied", copied);
+      dispatch("iar:install-tab-selected", selected);
+      expect(captures).toEqual([]);
+      expect(win.sessionStorage.values.size).toBe(0);
+      click(listeners, "decline");
+      dispatch("iar:snippet-copied", copied);
+      expect(captures).toEqual([]);
+      // A later allow sends the pageview only: no copy waits in a queue.
+      click(listeners, "allow");
+      expect(captures.map((capture) => capture.body.event)).toEqual(["$pageview"]);
+    });
+
+    it("sends a copy and a tab choice with consent, with only the allowed properties", () => {
+      const { captures, controller, dispatch, listeners } = fixture({ referrer: "" });
+      click(listeners, "allow");
+      controller.page({ path: "/nl/developers", locale: "nl" });
+      dispatch("iar:snippet-copied", copied);
+      dispatch("iar:snippet-copied", { snippet: "code-json" });
+      dispatch("iar:install-tab-selected", selected);
+      const events = captures.slice(1).map((capture) => capture.body);
+      expect(events.map((event) => event.event)).toEqual([
+        "snippet_copied",
+        "snippet_copied",
+        "install_tab_selected",
+      ]);
+      const common = {
+        $pathname: "/nl/developers",
+        locale: "nl",
+        $device_type: "Desktop",
+        traffic_source: "direct",
+        $session_id: expect.any(String),
+        $process_person_profile: false,
+        $geoip_disable: true,
+      };
+      expect(events[0]?.properties).toEqual({ ...common, snippet: "claude-code", row: "fix" });
+      expect(events[1]?.properties).toEqual({ ...common, snippet: "code-json" });
+      expect(events[2]?.properties).toEqual({ ...common, tool: "codex", row: "scan" });
+      expect(JSON.stringify(events)).not.toContain("secret");
+    });
+
+    it("uses the page on screen while a navigation to the next page is pending", () => {
+      const { captures, controller, dispatch, listeners } = fixture();
+      click(listeners, "allow");
+      controller.view({
+        analyticsPage: JSON.stringify({ path: "/en/scan", locale: "en" }),
+        analyticsScreen: JSON.stringify({ path: "/en/developers", locale: "en" }),
+      });
+      dispatch("iar:snippet-copied", { snippet: "cli-install" });
+      expect(captures.at(-1)?.body.properties).toMatchObject({ $pathname: "/en/developers" });
+      // A private page on screen sends nothing, also when the next page is public.
+      controller.view({
+        analyticsPage: JSON.stringify({ path: "/en/about", locale: "en" }),
+        analyticsScreen: "null",
+      });
+      const before = captures.length;
+      dispatch("iar:snippet-copied", { snippet: "cli-install" });
+      expect(captures).toHaveLength(before);
+      // Without a screen value, the page counts.
+      controller.view({ analyticsPage: JSON.stringify({ path: "/nl/tools", locale: "nl" }) });
+      dispatch("iar:snippet-copied", { snippet: "cli-install" });
+      expect(captures.at(-1)?.body.properties).toMatchObject({
+        $pathname: "/nl/tools",
+        locale: "nl",
+      });
+    });
+
+    it("drops free text, unknown rows and events of private pages", () => {
+      const { captures, controller, dispatch, listeners } = fixture();
+      click(listeners, "allow");
+      controller.page({ path: "/en/", locale: "en" });
+      const before = captures.length;
+      dispatch("iar:snippet-copied", { snippet: "npx isagentready scan example.com" });
+      dispatch("iar:snippet-copied", { snippet: "https://example.com/?q=secret" });
+      dispatch("iar:snippet-copied", { snippet: "example.test" });
+      dispatch("iar:install-tab-selected", { tool: "10.0.0.1", row: "fix" });
+      dispatch("iar:snippet-copied", null);
+      dispatch("iar:install-tab-selected", { tool: "codex", row: "deploy" });
+      dispatch("iar:install-tab-selected", { tool: "Codex CLI", row: "scan" });
+      expect(captures).toHaveLength(before);
+      dispatch("iar:snippet-copied", { snippet: "cli-install", row: "elsewhere" });
+      expect(captures.at(-1)?.body.properties).not.toHaveProperty("row");
+      controller.page(null);
+      dispatch("iar:snippet-copied", copied);
+      expect(captures).toHaveLength(before + 1);
+    });
   });
 });

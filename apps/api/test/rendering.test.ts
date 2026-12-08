@@ -126,6 +126,26 @@ describe("report workflow", () => {
     ),
   );
 
+  it.effect("renders the PDF of a WebMCP Audit request with the Agent interfaces headline", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        // The scan advertises no API or MCP server: Agent interfaces does not apply.
+        const scanId = yield* completedScan("site.example.com");
+        const audit = yield* reportRequest(scanId, "audit@example.org", "en", "webmcpaudit");
+        const site = yield* reportRequest(scanId, "site@example.org", "en", "isagentready");
+        expect(audit.site).toBe("webmcpaudit");
+        yield* runReport(audit.id);
+        yield* runReport(site.id);
+        const [auditHtml = "", siteHtml = ""] = yield* Ref.get(recorder.prints);
+        expect(auditHtml).toMatch(
+          /<div class="gauge-score unavailable"[^>]*>Not applicable<\/div>/,
+        );
+        expect(auditHtml).not.toContain("Headline score, out of 100");
+        expect(siteHtml).toContain("Headline score, out of 100");
+      }),
+    ),
+  );
+
   it.effect("queues a ready notice with the stored locale before a signing key is available", () =>
     withRendering(
       (recorder) =>
@@ -396,9 +416,14 @@ describe("download by token", () => {
 });
 
 describe("OG image", () => {
-  const request = (domain: string, scanId?: string) => ({
+  const request = (
+    domain: string,
+    scanId?: string,
+    site: "isagentready" | "webmcpaudit" = "isagentready",
+  ) => ({
     domain,
     scanId,
+    site,
     clientIp: "192.0.2.9",
     holder: "h",
   });
@@ -416,6 +441,24 @@ describe("OG image", () => {
         const second = yield* ogImage(request("site.example.com", scanId));
         expect(second._tag === "Image" && second.pinned).toBe(true);
         expect(yield* Ref.get(recorder.quotaHits)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("stores the card of WebMCP Audit apart from the card of IsAgentReady", () =>
+    withRendering((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* completedScan("site.example.com");
+        const site = yield* ogImage(request("site.example.com", scanId));
+        const audit = yield* ogImage(request("site.example.com", scanId, "webmcpaudit"));
+        expect(site._tag).toBe("Image");
+        expect(audit._tag).toBe("Image");
+        expect(recorder.objects.size).toBe(2);
+        expect(recorder.objects.has(ogObjectKey(scanId))).toBe(true);
+        expect(recorder.objects.has(ogObjectKey(scanId, undefined, "webmcpaudit"))).toBe(true);
+        expect(site._tag === "Image" && audit._tag === "Image" && site.png).not.toEqual(
+          audit._tag === "Image" ? audit.png : null,
+        );
       }),
     ),
   );

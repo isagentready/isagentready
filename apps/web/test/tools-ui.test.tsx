@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { getLocale, overwriteGetLocale } from "@isagentready/i18n";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -25,7 +26,11 @@ vi.mock("../src/pages/tools/run-tool.ts", () => ({
   renderLlmsText: () => mockRenderLlmsText(),
 }));
 
+// The resolver at load time. A test that overwrites the locale gets it back after the test.
+const defaultGetLocale = getLocale;
+
 afterEach(() => {
+  overwriteGetLocale(defaultGetLocale);
   mockRunTool.mockReset();
   mockRenderLlmsText.mockReset();
   document.body.replaceChildren();
@@ -118,6 +123,374 @@ describe("in-flight tool requests when switching modes", () => {
 
     expect(container.querySelector("#robots-result")).toBeNull();
 
+    await act(async () => {
+      root.unmount();
+    });
+  });
+});
+
+describe("robots.txt result order", () => {
+  const target = {
+    url: "https://example.com/",
+    origin: "https://example.com",
+    host: "example.com",
+    domain: "example.com",
+    path: null,
+  };
+  const verdicts = [
+    { agent: "GPTBot", access: "allow", group: "*", rule: null },
+    { agent: "ClaudeBot", access: "allow", group: "*", rule: null },
+    { agent: "PerplexityBot", access: "allow", group: "*", rule: null },
+    {
+      agent: "Bytespider",
+      access: "disallow",
+      group: "Bytespider",
+      rule: { directive: "disallow", pattern: "/" },
+    },
+    { agent: "CCBot", access: "allow", group: "CCBot", rule: { directive: "allow", pattern: "/" } },
+  ] as const;
+
+  const rowsOf = (html: string): ReadonlyArray<string> => {
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    return [...container.querySelectorAll("#robots-verdicts tr")].map(
+      (row) => row.textContent ?? "",
+    );
+  };
+
+  it("lists the blocked crawlers first and groups the allowed crawlers with the same rule", () => {
+    const html = renderToStaticMarkup(
+      <RobotsResult result={{ target, found: true, path: "/", verdicts: [...verdicts] }} />,
+    );
+    const rows = rowsOf(html);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("Bytespider");
+    expect(rows[1]).toContain("3 crawlers");
+    expect(rows[1]).toContain("GPTBot, ClaudeBot, PerplexityBot");
+    expect(rows[2]).toContain("CCBot");
+    // One rule cell for the three grouped crawlers. The phone copy in the crawler cell repeats it.
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    const ruleCells = [...container.querySelectorAll("#robots-verdicts td:last-child")];
+    expect(ruleCells.filter((cell) => cell.textContent === "No matching rule")).toHaveLength(1);
+  });
+
+  it("names the crawler count in Dutch", () => {
+    const html = renderToStaticMarkup(
+      <RobotsResult
+        locale="nl"
+        result={{ target, found: true, path: "/", verdicts: [...verdicts] }}
+      />,
+    );
+    expect(rowsOf(html)[1]).toContain("3 crawlers");
+  });
+
+  it("keeps two columns on a phone and shows the group and the rule below the crawler", () => {
+    overwriteGetLocale(() => "nl");
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <RobotsResult
+        locale="nl"
+        result={{ target, found: true, path: "/", verdicts: [...verdicts] }}
+      />,
+    );
+    const phoneHidden = (cell: Element): boolean =>
+      cell.classList.contains("hidden") && cell.classList.contains("sm:table-cell");
+    const visibleHeaders = [...container.querySelectorAll("thead th")]
+      .filter((cell) => !phoneHidden(cell))
+      .map((cell) => cell.textContent);
+    expect(visibleHeaders).toEqual(["Crawler", "Toegang"]);
+    const firstRow = container.querySelector("#robots-verdicts tr");
+    const cells = [...(firstRow?.querySelectorAll("td") ?? [])].filter(
+      (cell) => !phoneHidden(cell),
+    );
+    expect(cells).toHaveLength(2);
+    expect(cells[1]?.textContent).toContain("Geblokkeerd");
+    const stacked = cells[0]?.querySelector(".sm\\:hidden");
+    expect(stacked?.textContent).toContain("Eigen groep (Bytespider)");
+    expect(stacked?.textContent).toContain("Beslissende regel");
+    expect(stacked?.textContent).toContain("Disallow: /");
+  });
+});
+
+describe("robots.txt result scroll", () => {
+  const result = {
+    target: null,
+    found: true,
+    path: "/",
+    verdicts: [
+      {
+        agent: "Bytespider",
+        access: "disallow",
+        group: "Bytespider",
+        rule: { directive: "disallow", pattern: "/" },
+      },
+    ],
+  } as const;
+
+  const renderWithRowBottom = async (bottom: number): Promise<ReturnType<typeof vi.fn>> => {
+    const scroll = vi.fn();
+    // As at 1440 x 900: the result section starts in view, its first row may not.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 590, width: 100, height: 400 }),
+    );
+    vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: bottom - 40, width: 100, height: 40 }),
+    );
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(scroll);
+    vi.stubGlobal("innerHeight", 900);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<RobotsResult reveal result={{ ...result, verdicts: [...result.verdicts] }} />);
+    });
+    await act(async () => {
+      root.unmount();
+    });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    return scroll;
+  };
+
+  it("moves a new result into view when its first row is cut off by the bottom edge", async () => {
+    expect(await renderWithRowBottom(900 + 17)).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the page still when the first row is fully in view", async () => {
+    expect(await renderWithRowBottom(600)).not.toHaveBeenCalled();
+  });
+});
+
+describe("robots.txt result after a submit", () => {
+  const target = {
+    url: "https://example.com/",
+    origin: "https://example.com",
+    host: "example.com",
+    domain: "example.com",
+    path: null,
+  };
+  const completed: ToolView = {
+    kind: "robots",
+    input: { action: "fetch", url: "example.com", path: "/", body: "" },
+    reply: {
+      _tag: "Completed",
+      result: {
+        target,
+        found: true,
+        path: "/",
+        verdicts: [
+          {
+            agent: "Bytespider",
+            access: "disallow",
+            group: "Bytespider",
+            rule: { directive: "disallow", pattern: "/" },
+          },
+        ],
+      },
+    },
+  };
+
+  /** As on a phone: the first row of a result is below the bottom edge. */
+  const rowBelowTheFold = (): ReturnType<typeof vi.fn> => {
+    const scroll = vi.fn();
+    vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 1400, width: 100, height: 40 }),
+    );
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(scroll);
+    vi.stubGlobal("innerHeight", 844);
+    return scroll;
+  };
+
+  const submitFetch = async (host: HTMLElement): Promise<void> => {
+    const url = host.querySelector<HTMLInputElement>("#fetch_url");
+    if (url !== null) {
+      url.value = "example.org";
+    }
+    host.querySelector<HTMLButtonElement>("#robots-fetch-form button[type=submit]")?.focus();
+    await act(async () => {
+      host.querySelector<HTMLFormElement>("#robots-fetch-form")?.requestSubmit();
+    });
+    // `restoreFocus` runs in the next animation frame.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the page still when a refused submit keeps the earlier result", async () => {
+    const scroll = rowBelowTheFold();
+    mockRunTool.mockResolvedValue({
+      ...completed,
+      input: { action: "fetch", url: "example.org", path: "/", body: "" },
+      reply: { _tag: "Failed", failure: { _tag: "ToolRateLimited", retryAfterSeconds: 60 } },
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<RobotsPage locale="en" checkpointCount={74} initial={completed} />);
+    });
+    scroll.mockClear();
+    await submitFetch(host);
+    expect(host.querySelector("#robots-verdicts")).not.toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("leaves the page and the focus alone when the visitor moved to another field during the request", async () => {
+    const scroll = rowBelowTheFold();
+    let answer: (view: ToolView) => void = () => undefined;
+    mockRunTool.mockReturnValue(
+      new Promise<ToolView>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<RobotsPage locale="en" checkpointCount={74} initial={null} />);
+    });
+    const url = host.querySelector<HTMLInputElement>("#fetch_url");
+    if (url !== null) {
+      url.value = "github.com";
+    }
+    await act(async () => {
+      host.querySelector<HTMLFormElement>("#robots-fetch-form")?.requestSubmit();
+    });
+    // The visitor goes back to the field to type the next domain.
+    url?.focus();
+    await act(async () => {
+      answer(completed);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(host.querySelector("#robots-verdicts")).not.toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(url);
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("moves the focus to the result heading when a new result scrolls into view", async () => {
+    const scroll = rowBelowTheFold();
+    mockRunTool.mockResolvedValue(completed);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<RobotsPage locale="en" checkpointCount={74} initial={null} />);
+    });
+    await submitFetch(host);
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(document.activeElement?.id).toBe("robots-result-heading");
+    await act(async () => {
+      root.unmount();
+    });
+  });
+});
+
+describe("full scan card on a tool page", () => {
+  it("names the domain of the kept structured data result after a refused fetch", async () => {
+    const kept: ToolView = {
+      kind: "structured-data",
+      input: { action: "fetch", url: "www.example.com", body: "" },
+      reply: {
+        _tag: "Completed",
+        result: {
+          url: "https://www.example.com/",
+          report: { blocks: [], types: [], issueCount: 0 },
+        },
+      },
+    };
+    mockRunTool.mockResolvedValue({
+      kind: "structured-data",
+      input: { action: "fetch", url: "example.org", body: "" },
+      reply: { _tag: "Failed", failure: { _tag: "ToolRateLimited", retryAfterSeconds: 60 } },
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<StructuredDataPage locale="en" checkpointCount={74} initial={kept} />);
+    });
+    const url = host.querySelector<HTMLInputElement>("#fetch_url");
+    if (url !== null) {
+      url.value = "example.org";
+    }
+    await act(async () => {
+      host.querySelector<HTMLFormElement>("#schema-fetch-form")?.requestSubmit();
+    });
+    // The page handled the refused submit: the rate limit shows below the form.
+    expect(host.querySelector("#schema-form-error")?.textContent).toMatch(/\S/);
+    expect(host.querySelector("#schema-source")?.textContent).toContain("www.example.com");
+    const card = host.querySelector("#schema-scan-cta");
+    expect(card?.querySelector<HTMLInputElement>("input[name='scan[url]']")?.value).toBe(
+      "example.com",
+    );
+    expect(card?.textContent).toContain("example.com");
+    expect(card?.textContent).not.toContain("example.org");
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("stays small before a result and shows the full card for a domain result", async () => {
+    const before = renderToStaticMarkup(
+      <RobotsPage locale="en" checkpointCount={74} initial={null} />,
+    );
+    const container = document.createElement("div");
+    container.innerHTML = before;
+    const card = container.querySelector("#robots-scan-cta");
+    expect(card?.getAttribute("data-layout")).toBe("inline");
+    // Before a result, the tool action is the only filled primary button of the page.
+    expect(container.querySelector("#robots-fetch-form button[type=submit]")?.className).toContain(
+      "btn-primary",
+    );
+    expect(card?.querySelector(".btn-primary")).toBeNull();
+    expect(container.querySelectorAll(".btn-primary")).toHaveLength(1);
+
+    mockRunTool.mockResolvedValue({
+      kind: "robots",
+      input: { action: "fetch", url: "example.com", path: "/", body: "" },
+      reply: {
+        _tag: "Completed",
+        result: {
+          target: {
+            url: "https://example.com/",
+            origin: "https://example.com",
+            host: "example.com",
+            domain: "example.com",
+            path: null,
+          },
+          found: true,
+          path: "/",
+          verdicts: [{ agent: "GPTBot", access: "allow", group: "*", rule: null }],
+        },
+      },
+    });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<RobotsPage locale="en" checkpointCount={74} initial={null} />);
+    });
+    const form = host.querySelector<HTMLFormElement>("#robots-fetch-form");
+    const url = host.querySelector<HTMLInputElement>("#fetch_url");
+    if (url !== null) {
+      url.value = "example.com";
+    }
+    await act(async () => {
+      form?.requestSubmit();
+    });
+    expect(host.querySelector("#robots-scan-cta")?.getAttribute("data-layout")).toBe("split");
     await act(async () => {
       root.unmount();
     });

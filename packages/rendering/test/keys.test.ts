@@ -17,6 +17,12 @@ describe("keys", () => {
     );
   });
 
+  it("names a separate OG object for the card of WebMCP Audit", () => {
+    expect(ogObjectKey("0b5b3b9e-6c1f-4c53-9a43-2f7d6b1d8a10", 3, "webmcpaudit")).toBe(
+      "og/scan/0b5b3b9e-6c1f-4c53-9a43-2f7d6b1d8a10/v3-webmcpaudit.png",
+    );
+  });
+
   it("checks the magic bytes", () => {
     expect(isPdf(bytes("%PDF-1.7"))).toBe(true);
     expect(isPdf(bytes("<html>"))).toBe(false);

@@ -18,9 +18,25 @@ Events:
 | `Scan requested` | An accepted home, blog or About submission; `result` is `created`, `active` or `cooldown` |
 | `Scan completed viewed` | The requesting tab views its correlated completed scan |
 | `Scan failed viewed` | The requesting tab views its correlated failed or canceled scan |
+| `snippet_copied` | A visitor clicked a copy button of a code snippet, a command or a link on a public page. The event leaves on the click, also when the clipboard write fails |
+| `install_tab_selected` | A visitor chose a tool in a row of the install card |
 
 Direct report visits do not complete the funnel. Correlation expires after 30 minutes; navigation/reconnect repeats are deduplicated. Scan and request IDs stay in tab storage and are never sent to PostHog. Events exclude scanned domains, form values, query strings, hashes and private audit, monitoring or workspace routes. Only recognized referral services are attributed; unknown sources become `other`.
 
 Anonymous session UUIDs are stored per tab and rotate after inactivity or 24 hours. Visitor totals therefore describe anonymous visits, not people deduplicated across sessions. No historical funnel can be recovered from backend scan totals.
 
 Verify ingestion in PostHog after deployment. An HTTP success from the Capture endpoint does not prove a valid token or stored event. Create a funnel from requested to completed viewed, broken down by `origin_type`, `blog_slug`, `locale`, `traffic_source` and `$device_type`.
+
+### Usage events
+
+The usage events show which snippets and install tools visitors use. The maintainers use them to choose the install card tabs.
+
+- `snippet_copied` has the properties `snippet`, `row` (only in the install card), `$pathname` and `locale`.
+- `install_tab_selected` has the properties `tool`, `row`, `$pathname` and `locale`.
+- `row` is `scan` or `fix`. `snippet` and `tool` are fixed slugs, for example `code-json`, `cli-install`, `report-prompt` or `codex`. A slug has no dot, so a host name or an IP address cannot pass.
+
+The design system dispatches the DOM events `iar:snippet-copied` and `iar:install-tab-selected` (`packages/ui/src/lib/usage-events.ts`). `CopyButton` dispatches the copy event on the click, before the clipboard write, but only when it has a `snippet` id. Thus the event has the consent state and the tool of the click. `CodeBlock`, `CommandBlock` and `ShareButtons` set an id. The prompt copy of a public report sends `report-prompt`. A copy button without an id dispatches nothing, so private text (for example a monitoring token) stays silent. The platform tabs dispatch the tab event when a click or a key press inside a `data-install-row` element changes the tab. A click on the current tab, a restored choice and a synced choice dispatch nothing.
+
+The analytics client (`apps/web/src/client/analytics.ts`) listens for both events on the document. It sends an event only with consent and only on a public page, through the same capture path as the pageview. `$pathname` is the page that the visitor sees: during a navigation, the client keeps the old page until the new route has loaded. Without consent, the client sends nothing and keeps nothing for later. The client drops a value that is not a short lowercase slug, so no copied text, URL, query or scanned domain reaches PostHog.
+
+The privacy statement (`apps/web/src/pages/page-copy.json`, `en` and `nl`) names the copy clicks and the install card choices. Change it together with this list.

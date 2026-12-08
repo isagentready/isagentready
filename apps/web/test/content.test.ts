@@ -8,7 +8,7 @@ import { atomFeed } from "../src/server/feed.ts";
 import { prefersMarkdown } from "../src/server/site-markdown.ts";
 import { scanSitemap, sitemapIndex, staticSitemap } from "../src/server/sitemap.ts";
 import { sites } from "../src/shell/site.ts";
-import { parseFrontMatter } from "../vite-front-matter.ts";
+import { parseFrontMatter, usesItalic } from "../vite-front-matter.ts";
 
 const contentDir = new URL("../content/blog/", import.meta.url);
 
@@ -254,5 +254,75 @@ describe("parseFrontMatter", () => {
 
   it("gives no fields without front matter", () => {
     expect(parseFrontMatter("<ProseText>Body</ProseText>\n")).toEqual({});
+  });
+});
+
+describe("usesItalic", () => {
+  it("finds an em or i element in the body", () => {
+    expect(usesItalic('---\nslug: "a"\n---\n<ProseText>A <em>why</em> b</ProseText>\n')).toBe(true);
+    expect(usesItalic("<ProseText>A <i>why</i></ProseText>\n")).toBe(true);
+  });
+
+  it("ignores other elements, the front matter and code blocks", () => {
+    expect(usesItalic("<ProseText>An <emphasis-free /> <img /> body</ProseText>\n")).toBe(false);
+    expect(usesItalic('---\ntitle: "<em>x</em>"\n---\nBody\n')).toBe(false);
+    expect(usesItalic("```html\n<em>x</em>\n```\n")).toBe(false);
+  });
+
+  it("finds Markdown emphasis", () => {
+    expect(usesItalic("A *why* b\n")).toBe(true);
+    expect(usesItalic("A _why_ b\n")).toBe(true);
+    expect(usesItalic("A ***why*** b\n")).toBe(true);
+    expect(usesItalic("<ProseText>\n\nA *why* b\n\n</ProseText>\n")).toBe(true);
+  });
+
+  it("finds an em or i element in an expression or an attribute", () => {
+    expect(usesItalic("A {<em>why</em>} b\n")).toBe(true);
+    expect(usesItalic("<span children={<i>why</i>} />\n")).toBe(true);
+    expect(usesItalic("{[1].map(() => <span><em>why</em></span>)}\n")).toBe(true);
+  });
+
+  it("finds an em or i element through a component alias", () => {
+    expect(usesItalic('export const Tag = "em"\n\n<Tag>why</Tag>\n')).toBe(true);
+    expect(usesItalic("export const Tag = 'i'\n\nA <Tag>why</Tag> b\n")).toBe(true);
+    expect(usesItalic('export const A = "em"\nexport const B = A\n\n<B>why</B>\n')).toBe(true);
+    expect(usesItalic('export const Tag = "em"\n\n{<span><Tag>why</Tag></span>}\n')).toBe(true);
+    expect(usesItalic("export const Tag = `i`\n\n<Tag>why</Tag>\n")).toBe(true);
+    expect(usesItalic('export const Tag = x ? "em" : "span"\n\n<Tag>why</Tag>\n')).toBe(true);
+  });
+
+  it("ignores an alias of another element and an unused alias", () => {
+    expect(usesItalic('export const Tag = "strong"\n\n<Tag>why</Tag>\n')).toBe(false);
+    expect(usesItalic('export const Tag = "em"\n\nBody\n')).toBe(false);
+    expect(usesItalic('export const Tag = "em"\n\n<Other>why</Other>\n')).toBe(false);
+  });
+
+  it("ignores a constant that a rendered element does not use", () => {
+    // A lowercase tag is an HTML element, also when a constant has the same name.
+    expect(usesItalic('export const mark = "em"\n\n<mark>why</mark>\n')).toBe(false);
+    // A constant named i is not the element i.
+    expect(usesItalic('export const i = "span", Tag = i\n\n<Tag>why</Tag>\n')).toBe(false);
+    // A let binding can change before the body renders.
+    expect(
+      usesItalic('export let Tag = "em"\nexport const actual = (Tag = "span")\n\n<Tag>why</Tag>\n'),
+    ).toBe(false);
+    // A constant in a function body is not visible to the post body.
+    expect(
+      usesItalic(
+        'export const Tag = "span"\nexport const f = () => { const Tag = "em"; return Tag }\n\n<Tag>why</Tag>\n',
+      ),
+    ).toBe(false);
+  });
+
+  it("counts italic source that does not render, because a missed preload costs more", () => {
+    expect(usesItalic("A {false && <em>why</em>} b\n")).toBe(true);
+  });
+
+  it("ignores strong text, escaped stars, inline code and strings", () => {
+    expect(usesItalic("A **why** b\n")).toBe(false);
+    expect(usesItalic("A \\*why\\* b\n")).toBe(false);
+    expect(usesItalic("Use `<em>` for stress.\n")).toBe(false);
+    expect(usesItalic("<ProseText>Use <code>{'<em>'}</code> here</ProseText>\n")).toBe(false);
+    expect(usesItalic('<Figure caption="<em>x</em>" />\n')).toBe(false);
   });
 });

@@ -178,6 +178,7 @@ describe("OG lock", () => {
         const image = yield* ogImage({
           domain: "site.example.com",
           scanId: undefined,
+          site: "isagentready",
           clientIp: "192.0.2.9",
           holder: "h",
         });
@@ -200,6 +201,7 @@ describe("OG lock", () => {
         const image = yield* ogImage({
           domain: "site.example.com",
           scanId: undefined,
+          site: "isagentready",
           clientIp: "192.0.2.9",
           holder: "h",
         });

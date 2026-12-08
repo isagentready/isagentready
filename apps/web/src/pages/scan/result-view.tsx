@@ -32,10 +32,10 @@ import {
 } from "@isagentready/ui/features/recommendation-card";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { ResultSummaryCard } from "@isagentready/ui/features/result-summary-card";
-import { ShareButtons } from "@isagentready/ui/features/share-buttons";
+import { ShareMenu } from "@isagentready/ui/features/share-buttons";
 import { TrainingExposurePanel } from "@isagentready/ui/features/training-exposure-panel";
 import { scoreColor } from "@isagentready/ui/helpers";
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import type { LeadFormState } from "./lead-form.tsx";
 import { mcpPlatforms, skillPlatforms } from "../../shell/dev-tools.ts";
 import {
@@ -88,6 +88,22 @@ type ResultProps = {
   readonly leadState?: LeadFormState | undefined;
 };
 
+/**
+ * A domain with a line break opportunity after each dot. A narrow screen
+ * breaks the domain at a label, never with a hyphen inside a label.
+ */
+const DomainText = ({ domain }: { readonly domain: string }): ReactElement => (
+  <>
+    {domain.split(".").map((label, index) => (
+      <Fragment key={`${index}-${label}`}>
+        {index > 0 && "."}
+        {index > 0 && <wbr />}
+        {label}
+      </Fragment>
+    ))}
+  </>
+);
+
 /** `completed_header/1`. */
 const CompletedHeader = ({
   page,
@@ -100,9 +116,14 @@ const CompletedHeader = ({
     <div className="flex items-center gap-4 min-w-0">
       <CompanyBadge url={`https://${page.domain}`} name={page.domain} size="lg" />
       <div className="flex items-center gap-1 min-w-0">
-        <DisplayHeading level="h1" size="md" editorial className="truncate">
+        <DisplayHeading
+          level="h1"
+          size="md"
+          editorial
+          className="min-w-0 hyphens-none wrap-anywhere"
+        >
           <span id="result-heading" tabIndex={-1} className="outline-none">
-            {page.domain}
+            <DomainText domain={page.domain} />
           </span>
         </DisplayHeading>
         <a
@@ -118,21 +139,13 @@ const CompletedHeader = ({
       </div>
     </div>
     <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-      <ShareButtons
-        url={scanUrl(site, locale, page.domain, page.snapshot ? page.scan.id : null)}
-        title={
-          "headline" in result
-            ? shareTitle(page.domain, result)
-            : `${page.domain} · ${reportOutcome(result, site)}`
-        }
-        actionClass="scan-result-icon-action min-h-11 min-w-11"
-      />
       {site !== "webmcpaudit" && (
         <Button
           href={`/${locale}/compare/${page.domain}`}
           variant="outline"
           icon="ph-arrows-left-right-bold"
           size="sm"
+          className="min-h-11"
         >
           {m.default_compare_d78c5032()}
         </Button>
@@ -141,11 +154,27 @@ const CompletedHeader = ({
         <form action={rescanAction} method="post" data-rescan-form="">
           <input type="hidden" name="scan[url]" value={page.domain} />
           <input type="hidden" name="rescan" value="1" />
-          <Button type="submit" variant="outline" icon="ph-arrow-clockwise-bold" size="sm">
+          <Button
+            type="submit"
+            variant="outline"
+            icon="ph-arrow-clockwise-bold"
+            size="sm"
+            className="min-h-11"
+          >
             {m.default_rescan_d0e12027()}
           </Button>
         </form>
       )}
+      <ShareMenu
+        label={m.web_share_cb5b3d6a()}
+        url={scanUrl(site, locale, page.domain, page.snapshot ? page.scan.id : null)}
+        title={
+          "headline" in result
+            ? shareTitle(page.domain, result)
+            : `${page.domain} · ${reportOutcome(result, site)}`
+        }
+        actionClass="scan-result-icon-action min-h-11 min-w-11"
+      />
     </div>
   </div>
 );
@@ -480,7 +509,7 @@ const ResultSummary = ({
   onLens,
 }: { readonly result: ResultView } & Pick<ResultProps, "lens" | "onLens">): ReactElement => (
   <section id="result-summary" aria-labelledby="result-summary-heading" className="space-y-4">
-    <h2 id="result-summary-heading" className="text-editorial-heading text-xl font-bold">
+    <h2 id="result-summary-heading" className="text-editorial-heading text-xl">
       {m.default_result_summary_6e1e604a()}
     </h2>
     <ResultSummaryCard
@@ -559,9 +588,7 @@ const QuickWins = ({ result }: { readonly result: ResultView }): ReactElement | 
   );
   return (
     <section id="quick-wins" className="space-y-4">
-      <h2 className="text-editorial-heading text-xl font-bold">
-        {m.default_action_plan_347f564c()}
-      </h2>
+      <h2 className="text-editorial-heading text-xl">{m.default_action_plan_347f564c()}</h2>
       <ResultDisclosure
         id="quick-wins-card"
         icon="ph-lightning-bold"
@@ -883,11 +910,11 @@ const NextSteps = ({ page, result, locale, site, leadState }: ResultProps): Reac
   );
   return (
     <section id="next-steps" aria-labelledby="next-steps-heading" className="space-y-4">
-      <h2 id="next-steps-heading" className="text-editorial-heading text-xl font-bold">
+      <h2 id="next-steps-heading" className="text-editorial-heading text-xl">
         {m.default_next_steps_94bfe0ed()}
       </h2>
       {showDevTools ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <section id="developer-remediation">
             <DevToolsCard
               editorial
@@ -905,35 +932,46 @@ const NextSteps = ({ page, result, locale, site, leadState }: ResultProps): Reac
   );
 };
 
-/** `render_completed/1`. */
-export const CompletedResult = (props: ResultProps): ReactElement => (
-  <div id="completed-result" className="space-y-8">
-    <header id="result-header" className="space-y-4">
-      <CompletedHeader {...props} />
-      <ReportHistory
-        fullScanScores={props.site === "webmcpaudit" && "contract_version" in props.result}
-        page={props.page}
-        locale={props.locale}
-      />
-    </header>
-    {"contract_version" in props.result ? (
-      <ReportDetails
-        report={props.result}
-        site={props.site}
-        locale={props.locale}
-        domain={props.page.domain}
-        lens={props.lens}
-        onLens={props.onLens}
-        rescanAction={props.rescanAction}
-      />
-    ) : (
-      <>
-        <ResultSummary result={props.result} lens={props.lens} onLens={props.onLens} />
-        <QuickWins result={props.result} />
-        <DetailedResults result={props.result} lens={props.lens} locale={props.locale} />
-        <SupplementalEvidence result={props.result} />
-      </>
-    )}
-    <NextSteps {...props} />
-  </div>
-);
+/** `render_completed/1`. A report of contract 4.0 shows the scan history below the summary. */
+export const CompletedResult = (props: ResultProps): ReactElement => {
+  const history = (
+    <ReportHistory
+      fullScanScores={props.site === "webmcpaudit" && "contract_version" in props.result}
+      page={props.page}
+      locale={props.locale}
+    />
+  );
+  return (
+    <div id="completed-result" className="space-y-8">
+      {"contract_version" in props.result ? (
+        <>
+          <header id="result-header">
+            <CompletedHeader {...props} />
+          </header>
+          <ReportDetails
+            report={props.result}
+            site={props.site}
+            locale={props.locale}
+            domain={props.page.domain}
+            lens={props.lens}
+            onLens={props.onLens}
+            rescanAction={props.rescanAction}
+            history={history}
+          />
+        </>
+      ) : (
+        <>
+          <header id="result-header" className="space-y-4">
+            <CompletedHeader {...props} />
+            {history}
+          </header>
+          <ResultSummary result={props.result} lens={props.lens} onLens={props.onLens} />
+          <QuickWins result={props.result} />
+          <DetailedResults result={props.result} lens={props.lens} locale={props.locale} />
+          <SupplementalEvidence result={props.result} />
+        </>
+      )}
+      <NextSteps {...props} />
+    </div>
+  );
+};

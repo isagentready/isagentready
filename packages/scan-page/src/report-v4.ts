@@ -12,6 +12,7 @@ import { fillVerify } from "@isagentready/report/routes";
 import { Fix, FixStep } from "@isagentready/report/schema";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -291,7 +292,24 @@ const botProtectionOf = (report: ReportV4): ScanReportView["bot_protection"] =>
     },
   );
 
-/** Keep the frozen score, order and locale. Bound text from the scanned site. */
+type ReportIssue = ReportV4["issues"][number];
+
+/**
+ * The order of the action plan: the largest change of the headline score
+ * first, then the largest gain of checkpoint points, then the stable id. The
+ * page shows the score change, so the order follows the number on the screen.
+ * A stored report keeps the order of its build, which sorts on the checkpoint
+ * points only.
+ */
+const byShownGain: Order.Order<ReportIssue> = Order.combineAll([
+  Order.mapInput(Order.flip(Order.Number), (issue: ReportIssue) =>
+    Math.max(0, issue.score_impact?.score_delta ?? 0),
+  ),
+  Order.mapInput(Order.flip(Order.Number), (issue: ReportIssue) => issue.potential_gain),
+  Order.mapInput(Order.String, (issue: ReportIssue) => issue.checkpoint_id),
+]);
+
+/** Keep the frozen score and locale. Order the issues by the gain on the screen. Bound text from the scanned site. */
 export const scanReportView = (report: ReportV4): ScanReportView => ({
   ...Struct.pick(report, headlineFields),
   // The contract bounds the blocker, the remedy and the robots.txt groups.
@@ -314,7 +332,7 @@ export const scanReportView = (report: ReportV4): ScanReportView => ({
     ...panel,
     checkpoints: Arr.map(panel.checkpoints, (cp) => checkpointView(cp, report.domain)),
   })),
-  issues: Arr.map(report.issues, (issue) => ({
+  issues: Arr.map(Arr.sort(report.issues, byShownGain), (issue) => ({
     ...Struct.pick(issue, issueFields),
     name: boundedText(issue.name, limits.name),
     recommendation: boundedOptional(issue.recommendation, limits.recommendation),

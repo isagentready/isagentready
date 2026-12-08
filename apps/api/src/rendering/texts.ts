@@ -125,8 +125,15 @@ export const renderTexts = (locale: RenderLocale): RenderTexts => {
           "This report measures how well AI agents can reach, read and use %{domain}. The score covers access and discovery, readable content, interaction, and agent interfaces when the site advertises an API or an MCP server.",
           { domain },
         ),
+      summaryCategory: (domain, category) =>
+        t(
+          "This report measures how well AI agents can reach, read and use %{domain}. The headline is the %{category} score. The other categories follow for context.",
+          { domain, category },
+        ),
       summaryScore: (score, grade) =>
         t("The headline score is %{score}/100, grade %{grade}.", { score, grade }),
+      summaryCategoryScore: (category, score, grade) =>
+        t("The %{category} score is %{score}/100, grade %{grade}.", { category, score, grade }),
       summaryNotMeasurable: t(
         "We could not read the site, so this report has no score, no grade and no rank.",
       ),
@@ -159,6 +166,14 @@ export const renderTexts = (locale: RenderLocale): RenderTexts => {
       scoreBreakdownNote: t(
         "The headline categories with their weights. A category that does not apply leaves the score.",
       ),
+      categoryBreakdownNote: (category) =>
+        t(
+          "Every category of the scan with its weight. The headline of this report is %{category}.",
+          {
+            category,
+          },
+        ),
+      categoryBreakdownNeutralNote: t("Every category of the scan with its weight."),
       detailedResultsNote: t("Every headline checkpoint, by category"),
       overallPoints: (points) => t("+%{points} overall pts", { points }),
       beyondScore: t("Beyond the score"),
@@ -178,6 +193,12 @@ export const renderTexts = (locale: RenderLocale): RenderTexts => {
       pointsLost: t("Points lost"),
       whatToFixFirst: t("What to fix first"),
       whatToFixFirstNote: t("Top failed and partial checkpoints, ordered by headline points lost."),
+      whatToFixFirstSiteNote: t(
+        "Top failed and partial checkpoints, ordered by the points that the site score loses.",
+      ),
+      whatToFixFirstCheckpointNote: t(
+        "Top failed and partial checkpoints, ordered by the checkpoint points that they miss.",
+      ),
       howToFix: t("How to fix"),
       verify: t("Verify"),
       allHeadlinePassed: t("All assessed headline checkpoints passed."),

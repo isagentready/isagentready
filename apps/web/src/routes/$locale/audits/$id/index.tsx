@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
@@ -96,12 +97,10 @@ const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
   return (
     <>
       <section
-        className="content-product px-4 sm:px-6 py-12 sm:py-20"
+        className="content-product px-4 sm:px-6 pb-12 sm:pb-20"
         aria-labelledby="audit-heading"
       >
-        <h1 id="audit-heading" className="text-editorial-heading text-4xl sm:text-5xl mt-3">
-          {m.web_site_readiness_audit_3fc9d30f()}
-        </h1>
+        <PageHeader id="audit-heading">{m.web_site_readiness_audit_3fc9d30f()}</PageHeader>
         <NoticeFlash notice={notice ?? null} />
         <div className="mt-10 space-y-8">
           <OrderCard view={view} base={base} locale={context.locale} statusRef={statusRef} />

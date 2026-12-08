@@ -5,12 +5,11 @@ import { Badge } from "@isagentready/ui/atoms/badge";
 import { CompanyBadge } from "@isagentready/ui/atoms/company-badge";
 import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { PillNav } from "@isagentready/ui/atoms/pill-nav";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Card } from "@isagentready/ui/cards/card";
 import { Button } from "@isagentready/ui/core/button";
 import { EmptyState } from "@isagentready/ui/features/empty-state";
 import { Link } from "@isagentready/ui/link";
-import type { ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import type { PageContext } from "../shell/context.ts";
 import { PageFooter } from "../shell/page-layout.tsx";
 import { snapshotPath } from "./scan/paths.ts";
@@ -26,8 +25,8 @@ const groupIcons: Readonly<Record<UnrankedGroup | "ranked", string>> = {
 };
 
 /**
- * The notice of the rankings rebuild after the cutover. The stage setting
- * `RANKINGS_REBUILD_NOTICE` turns it on (`shell/rankings-notice-binding.ts`).
+ * The notice of the rankings rebuild after the cutover: one line above the list. The stage
+ * setting `RANKINGS_REBUILD_NOTICE` turns it on (`shell/rankings-notice-binding.ts`).
  */
 export const RebuildNotice = ({
   context,
@@ -35,18 +34,28 @@ export const RebuildNotice = ({
   readonly context: PageContext;
 }): ReactElement | null =>
   context.shell.rankingsRebuildNotice ? (
-    <AlertCard
+    <p
       id="rankings-rebuild-notice"
-      editorial
-      headingLevel="h2"
-      icon="ph-arrows-clockwise-bold"
-      iconColor="teal"
-      className="mb-6"
-      title={m.web_we_are_rebuilding_the_rankings_faa06654()}
-      description={m.web_each_new_scan_uses_methodology_version_e65f46d3({
-        version: context.shell.methodology.version,
-      })}
-    />
+      className="mb-3 flex items-start gap-2 text-sm text-base-content/80"
+    >
+      <span
+        className="ph-arrows-clockwise-bold mt-0.5 size-4 shrink-0 text-primary"
+        aria-hidden="true"
+      />
+      <span>
+        <strong className="font-semibold text-base-content">
+          {m.web_we_are_rebuilding_the_rankings_faa06654()}.
+        </strong>
+        {/* The notice stays on one line. The full Dutch text needs about 1000 px, so the
+            explanation shows from 1280 px up (#287). */}
+        <span className="hidden xl:inline">
+          {" "}
+          {m.web_each_new_scan_uses_methodology_version_e61602f9({
+            version: context.shell.methodology.version,
+          })}
+        </span>
+      </span>
+    </p>
   ) : null;
 
 /**
@@ -54,37 +63,58 @@ export const RebuildNotice = ({
  * current rank. The active set has the active pill and `aria-current`. An industry page shows a
  * part of the ranked websites, so "Ranked websites" is the current set there, but its link leads
  * to the list of all industries (`aria-current="true"`).
+ *
+ * A phone shows the switch as one row that scrolls, so the list starts higher. The row scrolls
+ * the active set into view.
  */
+const RESULT_SETS_ID = "ranking-lists";
+
+const phoneRow = [
+  "mb-4 sm:mb-6",
+  "max-sm:flex max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:rounded-full",
+  "max-sm:pr-8 max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]",
+  "max-sm:[&>a]:shrink-0 max-sm:[&>a]:whitespace-nowrap",
+].join(" ");
+
 export const RankingLists = ({
   locale,
   current,
 }: {
   readonly locale: string;
   readonly current: UnrankedGroup | "ranked" | "industry";
-}): ReactElement => (
-  <PillNav
-    id="ranking-lists"
-    label={m.web_result_sets_942a3f5f()}
-    active={current === "industry" ? "ranked" : current}
-    activeCurrent={current === "industry" ? "true" : "page"}
-    variant="segmented"
-    className="mb-6"
-    items={[
-      {
-        id: "ranked",
-        label: m.web_ranked_websites_446217d2(),
-        icon: groupIcons.ranked,
-        href: `/${locale}/rankings`,
-      },
-      ...groups.map((group) => ({
-        id: group,
-        label: groupTitles[group](),
-        icon: groupIcons[group],
-        href: `/${locale}/rankings/${group}`,
-      })),
-    ]}
-  />
-);
+}): ReactElement => {
+  useEffect(() => {
+    const nav = document.getElementById(RESULT_SETS_ID);
+    const active = nav?.querySelector("[aria-current]");
+    if (nav !== null && nav !== undefined && active instanceof HTMLElement) {
+      nav.scrollLeft = Math.max(0, active.offsetLeft - nav.offsetLeft - 16);
+    }
+  }, [current]);
+  return (
+    <PillNav
+      id={RESULT_SETS_ID}
+      label={m.web_result_sets_942a3f5f()}
+      active={current === "industry" ? "ranked" : current}
+      activeCurrent={current === "industry" ? "true" : "page"}
+      variant="segmented"
+      className={phoneRow}
+      items={[
+        {
+          id: "ranked",
+          label: m.web_ranked_websites_446217d2(),
+          icon: groupIcons.ranked,
+          href: `/${locale}/rankings`,
+        },
+        ...groups.map((group) => ({
+          id: group,
+          label: groupTitles[group](),
+          icon: groupIcons[group],
+          href: `/${locale}/rankings/${group}`,
+        })),
+      ]}
+    />
+  );
+};
 
 const unrankedPageHref = (locale: string, group: UnrankedGroup, page: number): string =>
   page <= 1 ? `/${locale}/rankings/${group}` : `/${locale}/rankings/${group}?page=${page}`;
@@ -119,10 +149,7 @@ const UnrankedRow = ({
           <div className="flex items-center gap-3">
             <CompanyBadge url={site.domain} name={domain} size="sm" />
             <div className="min-w-0 flex-1">
-              <p
-                className="font-display font-bold text-sm uppercase tracking-wide truncate"
-                title={domain}
-              >
+              <p className="font-semibold text-sm truncate" title={domain}>
                 {domain}
               </p>
               {group !== "historical" && reason !== null && (
@@ -161,8 +188,8 @@ export const UnrankedPage = ({
             {groupTitles[view.group]()}
           </DisplayHeading>
         </div>
-        <RebuildNotice context={context} />
         <RankingLists locale={locale} current={view.group} />
+        <RebuildNotice context={context} />
         {view.sites.length === 0 ? (
           <EmptyState
             editorial

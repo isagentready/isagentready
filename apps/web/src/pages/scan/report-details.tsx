@@ -11,33 +11,31 @@ import { Button } from "@isagentready/ui/core/button";
 import { FixStepList, type FixStep } from "@isagentready/ui/features/fix-step-list";
 import { CategorySection } from "@isagentready/ui/features/category-section";
 import { CheckpointRow } from "@isagentready/ui/features/checkpoint-row";
-import { NextFixCard } from "@isagentready/ui/features/next-fix-card";
+import { NextFixCard, type NextFixScore } from "@isagentready/ui/features/next-fix-card";
 import { SkillInstallCard } from "@isagentready/ui/features/platform-install";
-import {
-  CheckpointInsight,
-  RecommendationCard,
-} from "@isagentready/ui/features/recommendation-card";
+import { CheckpointFix, CheckpointInsight } from "@isagentready/ui/features/recommendation-card";
 import { ReferenceList } from "@isagentready/ui/features/references";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import type { CategoryFigures } from "@isagentready/scan-page/model";
 import { categoryBarBg, type ScoreBand } from "@isagentready/ui/helpers";
-import { useEffect, type ReactElement } from "react";
+import { useEffect, type ReactElement, type ReactNode } from "react";
 import { skillPlatforms } from "../../shell/dev-tools.ts";
 import { internalDetailHref, type ScanPageSite } from "./paths.ts";
-import { categorySummary, priorityOf, profileLabel } from "./copy.ts";
+import { categorySummary, profileLabel } from "./copy.ts";
 import {
   categoryDesign,
   outcomeLabel,
   reasonText,
   reportOutcome,
   reportGradeBand,
+  shownGain,
   stepDesign,
   type PageCategory,
   type PageCheckpoint,
   type PageIssue,
   type PageReport,
 } from "./report-copy.ts";
-import { ReportSummary, type Headline } from "./report-summary.tsx";
+import { Profiles, ReportSummary, type Headline } from "./report-summary.tsx";
 
 type FixStepView = PageCheckpoint["fix"]["steps"][number];
 type HighlightLanguage = NonNullable<CodeBlockProps["language"]>;
@@ -155,22 +153,13 @@ const ReasonLine = ({ reason }: { readonly reason: string | null }): ReactElemen
 /** The fix of a failing checkpoint, or why the checkpoint matters. */
 const CheckpointBody = ({
   checkpoint: cp,
-  headingLevel,
 }: {
   readonly checkpoint: PageCheckpoint;
-  readonly headingLevel: "h3" | "h4";
 }): ReactElement =>
   (cp.status === "fail" || cp.status === "partial") && cp.recommendation !== null ? (
-    <RecommendationCard
-      title={cp.name}
-      description={cp.recommendation}
-      priority={priorityOf(cp.status)}
-      why={cp.why}
-      references={references(cp)}
-      headingLevel={headingLevel}
-    >
+    <CheckpointFix description={cp.recommendation} why={cp.why} references={references(cp)}>
       <IssueFix checkpoint={cp} />
-    </RecommendationCard>
+    </CheckpointFix>
   ) : (
     <CheckpointInsight why={cp.why} references={references(cp)} />
   );
@@ -179,12 +168,9 @@ const CheckpointBody = ({
 const CheckpointResult = ({
   checkpoint: cp,
   showPoints,
-  headingLevel,
 }: {
   readonly checkpoint: PageCheckpoint;
   readonly showPoints: boolean;
-  /** The level of the recommendation title in the outline of the page. */
-  readonly headingLevel: "h3" | "h4";
 }): ReactElement => (
   <CheckpointRow
     id={`cp-${cp.checkpoint_id}`}
@@ -198,7 +184,7 @@ const CheckpointResult = ({
     data-reason-code={cp.reason_code ?? undefined}
   >
     <ReasonLine reason={cp.reason} />
-    <CheckpointBody checkpoint={cp} headingLevel={headingLevel} />
+    <CheckpointBody checkpoint={cp} />
   </CheckpointRow>
 );
 
@@ -207,11 +193,14 @@ const issueCheckpoint = (report: PageReport, issue: PageIssue): PageCheckpoint |
     .flatMap((category) => category.checkpoints)
     .find((checkpoint) => checkpoint.checkpoint_id === issue.checkpoint_id);
 
-/** The score change of a fix, or its potential gain when the change rounds to zero or is unknown. */
-const issuePoints = (issue: PageIssue): string =>
-  issue.score_impact === null || issue.score_impact.score_delta === 0
-    ? m.web_potential_gain_points_points_93a85f45({ points: issue.potential_gain })
-    : m.default_points_overall_pts_36cae256({ points: issue.score_impact.score_delta });
+/**
+ * The score change of a fix: the value that the summary shows and the first
+ * key of the order. A fix that does not change the rounded headline score
+ * shows no number, because checkpoint points are another unit. A page with
+ * another headline, such as WebMCP Audit, shows no change of the site score.
+ */
+const issuePoints = (issue: PageIssue, showGain: boolean): string | null =>
+  showGain ? shownGain(issue) : null;
 
 /** The fix steps, the verification and the sources of the checkpoint of an issue. */
 const IssueFix = ({ checkpoint: cp }: { readonly checkpoint: PageCheckpoint }): ReactElement => (
@@ -224,9 +213,11 @@ const IssueFix = ({ checkpoint: cp }: { readonly checkpoint: PageCheckpoint }): 
 const IssueRow = ({
   report,
   issue,
+  showGain,
 }: {
   readonly report: PageReport;
   readonly issue: PageIssue;
+  readonly showGain: boolean;
 }): ReactElement => {
   const cp = issueCheckpoint(report, issue);
   return (
@@ -234,76 +225,110 @@ const IssueRow = ({
       id={`qw-${issue.checkpoint_id}`}
       label={issue.name}
       status={issue.status}
-      points={issuePoints(issue)}
+      points={issuePoints(issue, showGain)}
+      pointsTone="gain"
       meta={report.categories.find((category) => category.id === issue.category)?.label ?? null}
       detail={issue.evidence}
     >
-      {issue.recommendation !== null && (
-        <RecommendationCard
-          title={issue.name}
-          description={issue.recommendation}
-          priority={issue.priority}
-          references={cp === undefined ? [] : references(cp)}
-          headingLevel="h4"
-        >
-          {cp !== undefined && <IssueFix checkpoint={cp} />}
-        </RecommendationCard>
-      )}
+      <CheckpointFix
+        description={issue.recommendation}
+        references={cp === undefined ? [] : references(cp)}
+      >
+        {cp !== undefined && <IssueFix checkpoint={cp} />}
+      </CheckpointFix>
     </CheckpointRow>
   );
 };
 
-/** The action plan: the first fix with the score now and after the fix, then the other fixes. */
-const ActionPlan = ({ report }: { readonly report: PageReport }): ReactElement | null => {
+/** The score now and after the first fix, or `null` when the card shows no score box. */
+const scoreChange = (
+  issue: PageIssue,
+  showGain: boolean,
+): { readonly before: NextFixScore; readonly after: NextFixScore } | null => {
+  const impact = showGain ? issue.score_impact : null;
+  return impact === null
+    ? null
+    : {
+        before: { label: m.web_now_838cadfd(), value: impact.score_before },
+        after: { label: m.web_after_the_fix_9f2c27bb(), value: impact.score_after },
+      };
+};
+
+/** The first fix of the action plan, with its steps and sources. */
+const FirstFix = ({
+  report,
+  issue,
+  showGain,
+  action,
+}: {
+  readonly report: PageReport;
+  readonly issue: PageIssue;
+  readonly showGain: boolean;
+  readonly action: ReactNode;
+}): ReactElement => {
+  const checkpoint = issueCheckpoint(report, issue);
+  const change = scoreChange(issue, showGain);
+  return (
+    <NextFixCard
+      id={`qw-${issue.checkpoint_id}`}
+      eyebrow={m.web_fix_this_next_aff6a033()}
+      title={issue.name}
+      priority={issue.priority}
+      priorityLabel={
+        issue.priority === "high" ? m.default_high_2133ec5f() : m.default_medium_a26ffe4c()
+      }
+      context={report.categories.find((item) => item.id === issue.category)?.label}
+      evidence={issue.evidence}
+      recommendation={issue.recommendation}
+      before={change?.before ?? null}
+      after={change?.after ?? null}
+      action={action}
+    >
+      {checkpoint !== undefined && (
+        <div className="space-y-3 pt-1">
+          <IssueFix checkpoint={checkpoint} />
+          <ReferenceList references={references(checkpoint)} />
+        </div>
+      )}
+    </NextFixCard>
+  );
+};
+
+/**
+ * The action plan: the first fix with the score now and after the fix, then
+ * the other fixes. Without `showGain`, the plan shows no change of the site
+ * score, because the page shows another score as its headline.
+ */
+const ActionPlan = ({
+  report,
+  showGain,
+}: {
+  readonly report: PageReport;
+  readonly showGain: boolean;
+}): ReactElement | null => {
   const [first, ...rest] = report.issues;
   if (first === undefined) return null;
-  const category = report.categories.find((item) => item.id === first.category);
-  const firstCheckpoint = issueCheckpoint(report, first);
   const install = (
     <SkillInstallCard variant="inline" platforms={skillPlatforms} category="quick_wins" />
   );
   return (
     <section id="report-issues" aria-labelledby="action-plan-heading" className="space-y-4">
-      <h2 id="action-plan-heading" className="text-editorial-heading text-xl font-bold">
+      <h2 id="action-plan-heading" className="text-editorial-heading text-xl">
         {m.default_action_plan_347f564c()}
       </h2>
-      <NextFixCard
-        id={`qw-${first.checkpoint_id}`}
-        eyebrow={m.web_fix_this_next_aff6a033()}
-        title={first.name}
-        priority={first.priority}
-        priorityLabel={
-          first.priority === "high" ? m.default_high_2133ec5f() : m.default_medium_a26ffe4c()
-        }
-        context={category?.label}
-        evidence={first.evidence}
-        recommendation={first.recommendation}
-        before={
-          first.score_impact === null
-            ? null
-            : { label: m.web_now_838cadfd(), value: first.score_impact.score_before }
-        }
-        after={
-          first.score_impact === null
-            ? null
-            : { label: m.web_after_the_fix_9f2c27bb(), value: first.score_impact.score_after }
-        }
+      <FirstFix
+        report={report}
+        issue={first}
+        showGain={showGain}
         action={rest.length === 0 ? install : null}
-      >
-        {firstCheckpoint !== undefined && (
-          <div className="space-y-3 pt-1">
-            <IssueFix checkpoint={firstCheckpoint} />
-            <ReferenceList references={references(firstCheckpoint)} />
-          </div>
-        )}
-      </NextFixCard>
+      />
       {rest.length > 0 && (
         <div className="overflow-hidden rounded-[1.25rem] border border-base-content/10 bg-base-200/60">
           <h3 className="border-b border-base-content/[0.07] px-4 py-3 text-sm font-semibold">
             {m.web_then_count_more_action_ordered_by_7ecbf03e({ count: rest.length })}
           </h3>
           {rest.map((issue) => (
-            <IssueRow key={issue.checkpoint_id} report={report} issue={issue} />
+            <IssueRow key={issue.checkpoint_id} report={report} issue={issue} showGain={showGain} />
           ))}
           {install}
         </div>
@@ -365,6 +390,19 @@ const appearanceOf = (category: PageCategory): { icon: string; band?: ScoreBand 
     : { icon: categoryDesign[category.id].icon, band };
 };
 
+/** The order of the checkpoint rows: failed, partial, passed, then not applicable and not measured. */
+const statusRank: Readonly<Record<PageCheckpoint["status"], number>> = {
+  fail: 0,
+  partial: 1,
+  pass: 2,
+  skip: 3,
+  not_measured: 4,
+};
+
+/** The checkpoints of a category in the order of their state. The sort keeps the report order inside a state. */
+const byState = (checkpoints: ReadonlyArray<PageCheckpoint>): ReadonlyArray<PageCheckpoint> =>
+  checkpoints.toSorted((left, right) => statusRank[left.status] - statusRank[right.status]);
+
 /** The checkpoints of a category under the profile filter. */
 const visibleCheckpoints = (
   report: PageReport,
@@ -387,7 +425,7 @@ const CategoryResult = ({
   readonly lens: string | null;
 }): ReactElement | null => {
   const blocked = report.outcome.status === "not_measurable";
-  const checkpoints = visibleCheckpoints(report, category, lens);
+  const checkpoints = byState(visibleCheckpoints(report, category, lens));
   if (lens !== null && checkpoints.length === 0) return null;
   const scored = category.state === "scored" && !blocked;
   return (
@@ -410,7 +448,7 @@ const CategoryResult = ({
       ) : (
         <>
           {checkpoints.map((cp) => (
-            <CheckpointResult key={cp.checkpoint_id} checkpoint={cp} showPoints headingLevel="h4" />
+            <CheckpointResult key={cp.checkpoint_id} checkpoint={cp} showPoints />
           ))}
           {checkpoints.some((cp) => cp.status === "fail" || cp.status === "partial") && (
             <SkillInstallCard variant="inline" platforms={skillPlatforms} category={category.id} />
@@ -426,10 +464,12 @@ const DetailedResults = ({
   report,
   lens,
   onLens,
+  showProfiles,
 }: {
   readonly report: PageReport;
   readonly lens: string | null;
   readonly onLens: (lens: string | null) => void;
+  readonly showProfiles: boolean;
 }): ReactElement => (
   <section id="category-results" className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -456,6 +496,9 @@ const DetailedResults = ({
         </div>
       )}
     </div>
+    {showProfiles && report.outcome.status === "scored" && (
+      <Profiles report={report} lens={lens} onLens={onLens} />
+    )}
     {report.journey.map((step) => {
       const categories = report.categories.filter(
         (category) =>
@@ -495,7 +538,7 @@ const PanelCounts = ({ panel }: { readonly panel: PageReport["panels"][number] }
     <div className="flex items-center gap-4 border-b border-base-content/[0.07] px-4 py-3 text-sm">
       {panel.adoption_percentage !== null ? (
         <>
-          <span className="text-score text-2xl font-bold">{`${panel.adoption_percentage}%`}</span>
+          <span className="text-score text-2xl">{`${panel.adoption_percentage}%`}</span>
           <span
             className="h-1.5 flex-1 overflow-hidden rounded-full bg-base-content/[0.08]"
             aria-hidden="true"
@@ -578,7 +621,6 @@ const Panels = ({
                   key={cp.checkpoint_id}
                   checkpoint={cp}
                   showPoints={panel.id === "bonus"}
-                  headingLevel="h3"
                 />
               ))}
           </ResultDisclosure>
@@ -603,6 +645,7 @@ const siteHeadline = (report: PageReport): Headline => ({
   missing: outcomeLabel(report.outcome.status),
   methodology: methodologyLine(report),
   steps: true,
+  gains: true,
 });
 
 /** The Agent interfaces category as the score of the summary on WebMCP Audit. */
@@ -616,6 +659,7 @@ const interfacesHeadline = (report: PageReport): Headline => {
     missing: reportOutcome(report, "webmcpaudit"),
     methodology: m.default_methodology_version_cb8cac3d({ version: report.methodology_version }),
     steps: false,
+    gains: false,
   };
 };
 
@@ -623,19 +667,38 @@ const interfacesHeadline = (report: PageReport): Headline => {
 const headlineOf = (report: PageReport, site: ScanPageSite): Headline =>
   site === "webmcpaudit" ? interfacesHeadline(report) : siteHeadline(report);
 
+/** Opens an element and each disclosure around it. */
+const openAround = (element: HTMLElement | null): void => {
+  let current = element;
+  while (current !== null) {
+    if (current instanceof HTMLDetailsElement) {
+      current.open = true;
+    }
+    current = current.parentElement;
+  }
+};
+
+/**
+ * Opens the section with the id, scrolls to it and moves the focus to its
+ * summary. The URL fragment names the section. A second visit to the same
+ * fragment works too, because the page does not wait for `hashchange`.
+ */
+const showSection = (id: string): void => {
+  const section = document.getElementById(id);
+  if (section === null) return;
+  openAround(section);
+  if (window.location.hash !== `#${id}`) window.history.pushState(null, "", `#${id}`);
+  section.scrollIntoView({ block: "start" });
+  section.querySelector("summary")?.focus({ preventScroll: true });
+};
+
 /** Opens the category or checkpoint that the URL fragment names, along with any enclosing disclosures. */
 const useOpenFragment = (): void => {
   useEffect(() => {
-    const open = (): void => {
-      let current: HTMLElement | null =
-        window.location.hash === "" ? null : document.getElementById(window.location.hash.slice(1));
-      while (current !== null) {
-        if (current instanceof HTMLDetailsElement) {
-          current.open = true;
-        }
-        current = current.parentElement;
-      }
-    };
+    const open = (): void =>
+      openAround(
+        window.location.hash === "" ? null : document.getElementById(window.location.hash.slice(1)),
+      );
     open();
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
@@ -650,6 +713,7 @@ export const ReportDetails = ({
   lens,
   onLens,
   rescanAction,
+  history,
 }: {
   readonly report: PageReport;
   readonly site: ScanPageSite;
@@ -658,22 +722,43 @@ export const ReportDetails = ({
   readonly lens: string | null;
   readonly onLens: (lens: string | null) => void;
   readonly rescanAction: string | null;
+  /** The scan history, below the summary. */
+  readonly history?: ReactNode;
 }): ReactElement => {
   useOpenFragment();
+  const headline = headlineOf(report, site);
   return (
     <>
       <ReportSummary
         report={report}
-        headline={headlineOf(report, site)}
-        showProfiles={site !== "webmcpaudit"}
+        headline={headline}
         locale={locale}
         domain={domain}
+        rescanAction={rescanAction}
+        onCategory={(href) => {
+          const id = href.slice(1);
+          if (document.getElementById(id) !== null) {
+            showSection(id);
+            return true;
+          }
+          if (lens === null) return false;
+          // The profile filter hides the category. Remove the filter, then
+          // move to the category after the sections render again.
+          onLens(null);
+          window.setTimeout(() => showSection(id), 0);
+          return true;
+        }}
+      />
+      {history}
+      {report.outcome.status === "scored" && (
+        <ActionPlan report={report} showGain={headline.gains} />
+      )}
+      <DetailedResults
+        report={report}
         lens={lens}
         onLens={onLens}
-        rescanAction={rescanAction}
+        showProfiles={site !== "webmcpaudit"}
       />
-      {report.outcome.status === "scored" && <ActionPlan report={report} />}
-      <DetailedResults report={report} lens={lens} onLens={onLens} />
       {report.outcome.status !== "not_measurable" && <Panels report={report} site={site} />}
     </>
   );

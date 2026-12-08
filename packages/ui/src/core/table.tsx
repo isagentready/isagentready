@@ -4,6 +4,8 @@ import { Fragment, type ReactElement, type ReactNode } from "react";
 export type TableColumn<Row> = {
   readonly label?: string | undefined;
   readonly render: (row: Row) => ReactNode;
+  /** The classes of the header cell and of each body cell of the column. */
+  readonly className?: string | undefined;
 };
 
 export type TableProps<Row> = {
@@ -31,7 +33,9 @@ export const Table = <Row,>({
     <thead>
       <tr>
         {columns.map((column, index) => (
-          <th key={index}>{column.label}</th>
+          <th key={index} className={column.className}>
+            {column.label}
+          </th>
         ))}
         {actions.length > 0 && (
           <th>
@@ -47,7 +51,11 @@ export const Table = <Row,>({
             <td
               key={index}
               onClick={onRowClick === undefined ? undefined : () => onRowClick(row)}
-              className={onRowClick === undefined ? undefined : "hover:cursor-pointer"}
+              className={
+                [column.className, onRowClick === undefined ? undefined : "hover:cursor-pointer"]
+                  .filter((name) => name !== undefined)
+                  .join(" ") || undefined
+              }
             >
               {column.render(row)}
             </td>

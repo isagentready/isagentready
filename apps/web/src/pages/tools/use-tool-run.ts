@@ -15,6 +15,11 @@ type ToolRun = {
   readonly view: ToolView | null;
   /** The view whose result the page shows (`resultAfter`). */
   readonly resultView: ToolView | null;
+  /**
+   * True when the shown result is the answer to the last submit (or to the post of the server
+   * render). False when a refused submit keeps an earlier result.
+   */
+  readonly fresh: boolean;
   readonly loading: boolean;
   /** The submit handler of a tool form. */
   readonly submit: (event: FormEvent<HTMLFormElement>) => void;
@@ -30,17 +35,21 @@ const formFields = (form: HTMLFormElement): ReadonlyArray<readonly [string, stri
 /**
  * The loading state disables the submit button, so the browser moves the
  * focus to the body. After the answer the focus goes back to the element
- * that had it, as on the Phoenix page, where a refused submit kept it.
+ * that had it, as on the Phoenix page, where a refused submit kept it. The focus does not
+ * scroll, so a result that the page moved into view stays in view.
  */
 const restoreFocus = (focused: Element | null): void => {
-  if (
-    focused instanceof HTMLElement &&
-    focused.isConnected &&
-    (document.activeElement === null || document.activeElement === document.body)
-  ) {
-    // The button is enabled again after the next render.
-    requestAnimationFrame(() => focused.focus());
-  }
+  // The button is enabled again after the next render. A result that moved the focus to itself
+  // in that render keeps it.
+  requestAnimationFrame(() => {
+    if (
+      focused instanceof HTMLElement &&
+      focused.isConnected &&
+      (document.activeElement === null || document.activeElement === document.body)
+    ) {
+      focused.focus({ preventScroll: true });
+    }
+  });
 };
 
 export const useToolRun = (
@@ -84,6 +93,7 @@ export const useToolRun = (
   return {
     view,
     resultView,
+    fresh: resultView !== null && resultView === view,
     loading,
     submit: (event) => {
       event.preventDefault();

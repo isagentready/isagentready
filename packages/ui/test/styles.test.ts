@@ -109,11 +109,68 @@ describe("the built stylesheet", () => {
     }
   });
 
-  it("declares metric-matched fallback fonts for Clash Display and DM Sans", () => {
-    expect(css).toContain('"Clash Display Fallback"');
+  it("declares metric-matched fallback fonts for Archivo and DM Sans", () => {
+    expect(css).toContain('"Archivo Fallback"');
     expect(css).toContain('"DM Sans Fallback"');
     expect(css).toContain("size-adjust:");
-    expect(css).toMatch(/--font-display:\s*"Clash Display",\s*"Clash Display Fallback"/);
+    expect(css).toMatch(/--font-display:\s*"Archivo",\s*"Archivo Fallback"/);
     expect(css).toMatch(/--font-body:\s*"DM Sans",\s*"DM Sans Fallback"/);
+  });
+
+  it("loads the self-hosted Archivo file for the weights 700 to 800 and no Clash Display", () => {
+    const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    const archivo = faces.filter((face) => /font-family:\s*"?Archivo"?;/.test(face));
+    expect(archivo).toHaveLength(1);
+    expect(archivo[0]).toMatch(/Archivo-Variable[^"')]*\.woff2/);
+    expect(archivo[0]).toMatch(/font-weight:\s*700 800/);
+    expect(css).not.toMatch(/Clash ?Display/i);
+  });
+
+  it("never swaps Archivo in after the first paint", () => {
+    const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+      /font-family:\s*"?Archivo"?;/.test(face),
+    );
+    expect(faces).toHaveLength(1);
+    expect(faces[0]).toMatch(/font-display:\s*optional/);
+  });
+
+  it("never swaps DM Sans in after the first paint", () => {
+    const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+      /font-family:\s*"?DM Sans"?;/.test(face),
+    );
+    expect(faces).toHaveLength(2);
+    for (const face of faces) {
+      expect(face).toMatch(/font-display:\s*optional/);
+    }
+  });
+
+  it("gives each DM Sans weight a fallback face from the matching Arial weight", () => {
+    const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+      /font-family:\s*"?DM Sans Fallback"?;/.test(face),
+    );
+    const faceFor = (weight: number): string =>
+      faces.find((face) => {
+        const [low = "", high = low] =
+          /font-weight:\s*([^;]+);/.exec(face)?.[1]?.split(/\s+/) ?? [];
+        return Number(low) <= weight && weight <= Number(high);
+      }) ?? "";
+    for (const weight of [400, 500]) {
+      expect(faceFor(weight), String(weight)).toMatch(/src:\s*local\("?Arial"?\)/);
+    }
+    for (const weight of [600, 700]) {
+      expect(faceFor(weight), String(weight)).toMatch(/src:\s*local\("?Arial Bold"?\)/);
+    }
+    expect(new Set([400, 500, 600, 700].map(faceFor)).size).toBe(4);
+  });
+
+  it("sets weight 800 for page titles and scores, and 700 for the other headings", () => {
+    const weight = (selector: RegExp): string =>
+      /font-weight:\s*(\d+)/.exec(ruleOf(css, selector))?.[1] ?? "";
+    expect(weight(/\.text-editorial-heading(?=\s*\{)/)).toBe("700");
+    expect(weight(/\.text-editorial-heading:where\(h1\)/)).toBe("800");
+    expect(weight(/\.text-display(?=\s*\{)/)).toBe("700");
+    expect(weight(/\.text-display:where\(h1\)/)).toBe("800");
+    expect(weight(/\.text-card-title(?=\s*\{)/)).toBe("700");
+    expect(weight(/\.text-score(?=\s*\{)/)).toBe("800");
   });
 });

@@ -107,7 +107,7 @@ export const StageStrip = ({
           className="min-w-0 rounded-lg bg-base-content/[0.03] px-3 py-2"
         >
           <dt className="truncate text-xs text-base-content/65">{stageName(count.stage)}</dt>
-          <dd className={cx("text-score text-lg font-bold tabular-nums", toneColors[count.tone])}>
+          <dd className={cx("text-score text-lg tabular-nums", toneColors[count.tone])}>
             {`${count.passed}/${count.total}`}
             <span className="sr-only">{m.default_passed_f45a6f77()}</span>
           </dd>

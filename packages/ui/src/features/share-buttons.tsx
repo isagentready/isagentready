@@ -1,5 +1,5 @@
 import { m } from "@isagentready/i18n";
-import type { ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { CopyButton } from "../atoms/copy-button.tsx";
 import { IconButton } from "../atoms/icon-button.tsx";
 import { cx } from "../lib/cx.ts";
@@ -53,6 +53,7 @@ export const ShareButtons = ({
     />
     <CopyButton
       text={url}
+      snippet="share-link"
       label={m.default_copy_link_8a79ef66()}
       title={m.default_copy_link_8a79ef66()}
       size="md"
@@ -61,3 +62,51 @@ export const ShareButtons = ({
     />
   </div>
 );
+
+export type ShareMenuProps = ShareButtonsProps & {
+  /** The label of the menu button, for example "Share". */
+  readonly label: string;
+};
+
+/**
+ * One "Share" button that opens the share links and the copy button. The
+ * label is visible from the `sm` width; on a phone the button shows the icon
+ * and keeps the label for assistive technology. A click outside the menu or
+ * the Escape key closes it.
+ */
+export const ShareMenu = ({ label, className, ...buttons }: ShareMenuProps): ReactElement => {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event): void => {
+      const menu = ref.current;
+      if (menu === null || !menu.open) return;
+      const outside = event.target instanceof Node && !menu.contains(event.target);
+      if (event instanceof KeyboardEvent) {
+        // Escape closes the menu. The focus goes back to the button only from inside the menu.
+        if (event.key !== "Escape") return;
+        const inside = menu.contains(document.activeElement);
+        menu.open = false;
+        if (inside) menu.querySelector("summary")?.focus();
+      } else if (outside) {
+        menu.open = false;
+      }
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+  return (
+    <details ref={ref} data-share-menu="" className={cx("relative", className)}>
+      <summary className="btn btn-sm btn-outline min-h-11 min-w-11 list-none border border-base-content/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+        <span className="ph-share-network-bold size-4" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">{label}</span>
+      </summary>
+      <div className="absolute right-0 top-[calc(100%+0.5rem)] z-20 rounded-2xl border border-base-content/10 bg-base-100 p-1.5 shadow-lg">
+        <ShareButtons {...buttons} />
+      </div>
+    </details>
+  );
+};

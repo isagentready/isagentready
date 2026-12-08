@@ -8,7 +8,7 @@ export default {
   parameters: {
     docs: {
       description: {
-        component: "Bold uppercase heading in Clash Display font. Signature typographic element.",
+        component: "Bold uppercase heading in the Archivo font. Signature typographic element.",
       },
     },
   },

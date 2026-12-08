@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@isagentready/coverage-instrument": "workspace:*",
     "effect": "catalog:",
     "oxc-parser": "0.155.0"
   }

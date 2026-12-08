@@ -60,7 +60,9 @@ describe("instrumentsPath", () => {
     expect(instrumentsPath("packages/ui/src/core/button.tsx")).toBe(true);
   });
 
-  it("skips tests, fixtures, declarations, dependencies and other folders", () => {
+  it("skips tests, stories, fixtures, declarations, dependencies and other folders", () => {
+    expect(instrumentsPath("packages/ui/src/core/button.stories.tsx")).toBe(false);
+    expect(instrumentsPath("packages/scanner/src/example.stories.ts")).toBe(false);
     expect(instrumentsPath("packages/scanner/test/scanner.test.ts")).toBe(false);
     expect(instrumentsPath("packages/scanner/src/scanner.test.ts")).toBe(false);
     expect(instrumentsPath("apps/scan-runner/src/fixtures/sites.ts")).toBe(false);

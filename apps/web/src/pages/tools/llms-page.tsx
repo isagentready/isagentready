@@ -91,6 +91,7 @@ export const ExistingLlmsTxt = ({ source }: { readonly source: Source }): ReactE
         code={displayText(existing.body, maxExistingLength)}
         language="plain"
         title={m.default_current_llms_txt_4f43fcb6()}
+        snippet="llms-existing"
         wrap
         className="mt-4"
       />
@@ -212,7 +213,14 @@ export const LlmsOutput = ({
           </div>
         ) : (
           <>
-            <CodeBlock code={output} language="plain" title="llms.txt" wrap className="mt-6" />
+            <CodeBlock
+              code={output}
+              language="plain"
+              title="llms.txt"
+              snippet="llms-generated"
+              wrap
+              className="mt-6"
+            />
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 id="llms-download"
@@ -433,7 +441,7 @@ export const LlmsPage = ({
   return (
     <section
       aria-labelledby="llms-generator-heading"
-      className="content-product px-4 sm:px-6 py-16 sm:py-24"
+      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
     >
       <ToolIntro
         locale={locale}
@@ -457,7 +465,13 @@ export const LlmsPage = ({
             placeholder="example.com"
             required
           />
-          <Button type="submit" variant="primary" loading={tool.loading}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={tool.loading}
+            trailingIcon="ph-arrow-right-bold"
+            className="sm:min-w-32"
+          >
             {m.default_prefill_from_site_bfb92a92()}
           </Button>
         </form>

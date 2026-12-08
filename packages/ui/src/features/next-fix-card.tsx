@@ -43,12 +43,12 @@ const ScoreChange = ({
   >
     <div>
       <Eyebrow>{before.label}</Eyebrow>
-      <p className="text-score text-2xl font-bold tabular-nums">{before.value}</p>
+      <p className="text-score text-2xl tabular-nums">{before.value}</p>
     </div>
     <span className="ph-arrow-right-bold size-4 text-base-content/40" aria-hidden="true" />
     <div>
       <Eyebrow tone="success">{after.label}</Eyebrow>
-      <p className="text-score text-2xl font-bold text-success tabular-nums">{after.value}</p>
+      <p className="text-score text-2xl text-success tabular-nums">{after.value}</p>
     </div>
   </div>
 );
@@ -126,4 +126,90 @@ export const NextFixCard = ({
     {children}
     <ActionRow action={action} />
   </article>
+);
+
+export type TopFix = {
+  readonly id: string;
+  /** The anchor of the fix in the action plan. */
+  readonly href: string;
+  readonly title: string;
+  /** Where the fix belongs, for example the category label. */
+  readonly context?: string | null | undefined;
+  /** The gain as text, for example "+17 pts". `null` when the gain is not known. */
+  readonly gain: string | null;
+};
+
+export type TopFixListProps = Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
+  /** The label above the list, for example "Fix these first". */
+  readonly eyebrow: string;
+  readonly fixes: ReadonlyArray<TopFix>;
+  /** The link to the full action plan. Without it, the list shows no link. */
+  readonly more?: { readonly href: string; readonly label: string } | null | undefined;
+  readonly className?: string | undefined;
+};
+
+/**
+ * The first fixes of an action plan, each with its gain, as a numbered list of
+ * links into the plan. A report shows it next to the score, so the first
+ * screen tells the visitor what to fix.
+ */
+export const TopFixList = ({
+  eyebrow,
+  fixes,
+  more,
+  className,
+  ...rest
+}: TopFixListProps): ReactElement => (
+  <section
+    data-top-fixes=""
+    className={cx(
+      "flex flex-col rounded-[1.25rem] border border-base-content/10 bg-base-200/65 p-5 sm:p-6",
+      className,
+    )}
+    {...rest}
+  >
+    <Eyebrow as="h3">{eyebrow}</Eyebrow>
+    <ol className="mt-2 divide-y divide-base-content/[0.08]">
+      {fixes.map((fix, index) => (
+        <li key={fix.id} data-top-fix={fix.id}>
+          <a
+            href={fix.href}
+            className="group/fix -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-base-content/[0.04] focus-visible:outline-2 focus-visible:outline-focus-ring"
+          >
+            <span
+              className="flex size-7 shrink-0 items-center justify-center rounded-md bg-base-content/[0.07] text-xs font-bold tabular-nums"
+              aria-hidden="true"
+            >
+              {index + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-3 font-semibold leading-snug break-words group-hover/fix:underline">
+                {fix.title}
+              </span>
+              {present(fix.context) && (
+                <span className="mt-0.5 block text-xs text-base-content/70">{fix.context}</span>
+              )}
+            </span>
+            {fix.gain !== null && (
+              <span
+                data-gain=""
+                className="shrink-0 text-sm font-bold whitespace-nowrap text-success tabular-nums"
+              >
+                {fix.gain}
+              </span>
+            )}
+          </a>
+        </li>
+      ))}
+    </ol>
+    {more !== null && more !== undefined && (
+      <a
+        href={more.href}
+        className="mt-auto inline-flex min-h-11 items-center gap-1.5 self-start pt-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring"
+      >
+        {more.label}
+        <span className="ph-arrow-down-bold size-3.5" aria-hidden="true" />
+      </a>
+    )}
+  </section>
 );

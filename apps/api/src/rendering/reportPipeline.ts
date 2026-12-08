@@ -113,6 +113,9 @@ const LoadOutcome = Schema.Union([
     locale: Schema.String,
     key: Schema.String,
     requestedAt: Schema.Int,
+    // Optional: a workflow that loaded its request before this field existed
+    // replays the stored result without it, and renders for IsAgentReady.
+    site: Schema.optionalKey(Schema.Literals(["isagentready", "webmcpaudit"])),
   }),
 ]);
 type LoadOutcome = typeof LoadOutcome.Type;
@@ -167,6 +170,7 @@ const loadStep = (requestId: string) =>
         locale: renderLocale(request.value.locale),
         key: reportObjectKey(requestId, request.value.inserted_at),
         requestedAt: request.value.inserted_at,
+        site: request.value.site,
       };
     }),
   });
@@ -214,7 +218,7 @@ const renderStep = (requestId: string, job: RenderJob) =>
       const { report, scan } = loaded.value;
       const html =
         report.schema_version === "4"
-          ? reportHtmlV4(report, options)
+          ? reportHtmlV4(report, options, job.site ?? "isagentready")
           : reportHtml({ ...options, model: reportModel(report, scan) });
       const printer = yield* PdfPrinter;
       const printed = yield* printer.print(html).pipe(

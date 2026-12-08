@@ -24,6 +24,10 @@ type ModeTool<V extends ModeView> = {
   readonly input: V["input"] | undefined;
   readonly notice: FailureNotice | null;
   readonly result: Completed<V> | null;
+  /** The values of the form that gave `result`. A refused submit keeps them. */
+  readonly resultInput: V["input"] | undefined;
+  /** True when `result` answers the last submit, not an earlier one. */
+  readonly fresh: boolean;
 };
 
 const failureOf = (reply: ModeView["reply"]): ViewFailure | null => {
@@ -65,5 +69,7 @@ export const useModeTool = <V extends ModeView>(
     notice:
       failure === null ? null : noticeOf(failure, view?.input.action ?? "fetch", input?.url ?? ""),
     result,
+    resultInput: result === null ? undefined : shown?.input,
+    fresh: tool.fresh,
   };
 };

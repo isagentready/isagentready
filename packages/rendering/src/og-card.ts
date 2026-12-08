@@ -30,17 +30,40 @@ export const OG_PIXEL_HEIGHT = OG_HEIGHT * OG_SCALE;
 /** The font family of the text of the card. The renderer must load this family. */
 export const OG_FONT_FAMILY = "DM Sans";
 /** The font family of the domain, the score and the grade of the 4.0 card. */
-export const CLASH_FAMILY = "Clash Display";
+export const DISPLAY_FAMILY = "Archivo";
 
 export interface OgModel {
   readonly domain: string;
   readonly score: number | null;
   readonly grade: string | null;
   readonly categories: Readonly<Record<CategoryId, number | null>>;
+  /**
+   * The name of the category that the headline measures, or `null` for the
+   * site score. The card shows it in place of the coverage subtitle.
+   */
+  readonly headlineCategory: string | null;
 }
 
-/** The OG model of a public v3 report. */
-export const ogModel = (report: ReportV3): OgModel => {
+/**
+ * The headline of a card: a score from 0 to 100 and its grade, or no score.
+ * `category` names the category that the score measures; without it the
+ * score is the site score.
+ */
+export interface OgHeadline {
+  readonly score: number | null;
+  readonly grade: string | null;
+  readonly category?: string;
+}
+
+/**
+ * The OG model of a public v3 report. `headline` replaces the overall score
+ * and grade of the report: the card of WebMCP Audit shows the headline of
+ * its scan page.
+ */
+export const ogModel = (
+  report: ReportV3,
+  headline: OgHeadline = { score: report.overall_score, grade: report.letter_grade },
+): OgModel => {
   const percentages = new Map(
     Arr.flatMap(report.categories, (category) =>
       isCategoryId(category.id)
@@ -54,13 +77,12 @@ export const ogModel = (report: ReportV3): OgModel => {
     ),
   );
   const score =
-    report.overall_score === null || report.letter_grade === null
-      ? null
-      : Math.round(report.overall_score);
+    headline.score === null || headline.grade === null ? null : Math.round(headline.score);
   return {
     domain: plainText(report.domain, 253),
     score,
-    grade: score === null ? null : plainText(report.letter_grade, 2),
+    grade: score === null || headline.grade === null ? null : plainText(headline.grade, 2),
+    headlineCategory: headline.category === undefined ? null : plainText(headline.category, 80),
     categories: {
       discovery: percentages.get("discovery") ?? null,
       structured_data: percentages.get("structured_data") ?? null,
@@ -121,94 +143,94 @@ export const DM_SANS_BOLD_ADVANCE: Readonly<Record<string, number>> = {
 };
 
 /**
- * The advance width of each character of Clash Display Bold, in em (the
- * official OpenType file, 1000 units per em). Numbers only: the table holds
- * no outline of the font. A test reads the same values from the file.
+ * The advance width of each character of Archivo ExtraBold (weight 800, the
+ * static instance in `fonts/`, 1000 units per em). Numbers only: the table
+ * holds no outline of the font. A test reads the same values from the file.
  */
-export const CLASH_BOLD_ADVANCE: Readonly<Record<string, number>> = {
-  A: 0.828,
-  B: 0.714,
-  C: 0.77,
-  D: 0.761,
-  E: 0.648,
-  F: 0.648,
-  G: 0.797,
-  H: 0.748,
-  I: 0.248,
-  J: 0.664,
-  K: 0.731,
-  L: 0.625,
-  M: 0.952,
-  N: 0.736,
-  O: 0.786,
-  P: 0.67,
-  Q: 0.786,
-  R: 0.709,
-  S: 0.684,
-  T: 0.691,
-  U: 0.736,
-  V: 0.788,
-  W: 1.123,
-  X: 0.8,
-  Y: 0.766,
-  Z: 0.697,
-  "0": 0.733,
-  "1": 0.407,
-  "2": 0.66,
-  "3": 0.688,
-  "4": 0.721,
-  "5": 0.725,
-  "6": 0.718,
-  "7": 0.611,
-  "8": 0.694,
-  "9": 0.718,
-  ".": 0.304,
-  "-": 0.481,
-  _: 0.38,
-  " ": 0.14,
-  "…": 0.912,
-  a: 0.595,
-  b: 0.669,
-  c: 0.615,
-  d: 0.669,
-  e: 0.612,
-  f: 0.405,
-  g: 0.659,
-  h: 0.653,
-  i: 0.248,
-  j: 0.248,
-  k: 0.63,
-  l: 0.248,
-  m: 1.002,
-  n: 0.643,
-  o: 0.618,
-  p: 0.669,
-  q: 0.669,
-  r: 0.547,
-  s: 0.577,
-  t: 0.422,
-  u: 0.653,
-  v: 0.672,
-  w: 0.939,
-  x: 0.649,
-  y: 0.648,
-  z: 0.578,
-  ë: 0.612,
-  é: 0.612,
-  ï: 0.279,
-  ö: 0.618,
-  ü: 0.653,
-  ",": 0.304,
-  "·": 0.304,
-  "–": 0.626,
-  "/": 0.514,
+export const ARCHIVO_EXTRABOLD_ADVANCE: Readonly<Record<string, number>> = {
+  A: 0.746,
+  B: 0.745,
+  C: 0.752,
+  D: 0.755,
+  E: 0.699,
+  F: 0.641,
+  G: 0.815,
+  H: 0.787,
+  I: 0.329,
+  J: 0.63,
+  K: 0.77,
+  L: 0.623,
+  M: 0.914,
+  N: 0.787,
+  O: 0.81,
+  P: 0.698,
+  Q: 0.81,
+  R: 0.75,
+  S: 0.697,
+  T: 0.675,
+  U: 0.783,
+  V: 0.729,
+  W: 0.979,
+  X: 0.736,
+  Y: 0.732,
+  Z: 0.682,
+  "0": 0.625,
+  "1": 0.625,
+  "2": 0.625,
+  "3": 0.625,
+  "4": 0.626,
+  "5": 0.625,
+  "6": 0.625,
+  "7": 0.625,
+  "8": 0.625,
+  "9": 0.625,
+  ".": 0.318,
+  "-": 0.333,
+  _: 0.534,
+  " ": 0.189,
+  "…": 0.984,
+  a: 0.616,
+  b: 0.633,
+  c: 0.612,
+  d: 0.633,
+  e: 0.619,
+  f: 0.352,
+  g: 0.632,
+  h: 0.629,
+  i: 0.288,
+  j: 0.286,
+  k: 0.61,
+  l: 0.288,
+  m: 0.937,
+  n: 0.629,
+  o: 0.635,
+  p: 0.633,
+  q: 0.633,
+  r: 0.407,
+  s: 0.579,
+  t: 0.385,
+  u: 0.629,
+  v: 0.574,
+  w: 0.859,
+  x: 0.612,
+  y: 0.574,
+  z: 0.535,
+  ë: 0.619,
+  é: 0.619,
+  ï: 0.288,
+  ö: 0.635,
+  ü: 0.629,
+  ",": 0.318,
+  "·": 0.333,
+  "–": 0.5,
+  "/": 0.302,
 };
 
-export type OgFont = "dm-sans" | "clash";
+export type OgFont = "dm-sans" | "archivo";
 
 const ADVANCES: Readonly<Record<OgFont, Readonly<Record<string, number>>>> = {
   "dm-sans": DM_SANS_BOLD_ADVANCE,
-  clash: CLASH_BOLD_ADVANCE,
+  archivo: ARCHIVO_EXTRABOLD_ADVANCE,
 };
 const WIDEST = 1.15;
 /** The letter spacing of the domain, in pixels. */
@@ -406,7 +428,7 @@ export const ogCardSvg = (model: OgModel, texts: RenderTexts): string => {
   return ogFrame({
     domain: model.domain,
     font: "dm-sans",
-    subtitle: texts.coverage,
+    subtitle: model.headlineCategory ?? texts.coverage,
     left: radarGroup(model, texts, color),
     right: scoreBlock(model, texts, color) + categoryRows(model, texts),
   });
@@ -416,7 +438,7 @@ export const ogCardSvg = (model: OgModel, texts: RenderTexts): string => {
 export interface OgFrameParts {
   /** The domain, already cleaned by `plainText`. */
   readonly domain: string;
-  /** The font of the domain and the brand name: DM Sans (v3) or Clash Display (4.0). */
+  /** The font of the domain and the brand name: DM Sans (v3) or Archivo (4.0). */
   readonly font: OgFont;
   readonly subtitle: string;
   /** The SVG of the left half. */
@@ -428,12 +450,14 @@ export interface OgFrameParts {
 /** The frame of each card: the background, the card with the domain and the subtitle, and the brand. */
 export const ogFrame = (parts: OgFrameParts): string => {
   const domain = fitDomain(parts.domain, parts.font);
-  const family = parts.font === "clash" ? ` font-family="${CLASH_FAMILY}"` : "";
+  const family = parts.font === "archivo" ? ` font-family="${DISPLAY_FAMILY}"` : "";
+  // The card loads Archivo at 700 and 800, and DM Sans at 500 and 700.
+  const weight = parts.font === "archivo" ? "800" : "700";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}" font-family="${OG_FONT_FAMILY}">
 ${OG_BACKGROUND}
 ${parts.left}
 <rect x="540" y="60" width="620" height="500" rx="24" fill="#FFFFFF" stroke="#0F172A" stroke-opacity="0.08"/>
-<text x="580" y="128" fill="#0F172A"${family} font-size="${domain.size}" font-weight="700" letter-spacing="${DOMAIN_TRACKING}">${e(domain.text)}</text>
+<text x="580" y="128" fill="#0F172A"${family} font-size="${domain.size}" font-weight="${weight}" letter-spacing="${DOMAIN_TRACKING}">${e(domain.text)}</text>
 <text x="580" y="166" fill="#0F172A" fill-opacity="0.45" font-size="16" font-weight="500" letter-spacing="3">${e(Str.toUpperCase(parts.subtitle))}</text>
 ${parts.right}
 <rect x="430" y="597" width="60" height="1" fill="#0F172A" fill-opacity="0.1"/><rect x="742" y="597" width="60" height="1" fill="#0F172A" fill-opacity="0.1"/>

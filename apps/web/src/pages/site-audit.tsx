@@ -5,6 +5,7 @@
  * `http` or `https` URL.
  */
 import { m } from "@isagentready/i18n";
+import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Card } from "@isagentready/ui/cards/card";
@@ -135,7 +136,10 @@ const isHttpUrl = (url: string): boolean => /^https?:\/\//i.test(url);
 const Finding = ({ finding }: { readonly finding: FindingView }): ReactElement => {
   const references = finding.references.filter((reference) => isHttpUrl(reference.url));
   return (
-    <Card surface="default" title={finding.title}>
+    <Card surface="default">
+      <DisplayHeading level="h3" size="xs" editorial className="mb-4">
+        {finding.title}
+      </DisplayHeading>
       <p>{finding.recommendation}</p>
       {finding.why !== null && <p className="mt-2 text-base-content/70">{finding.why}</p>}
       <details className="group mt-4">
@@ -190,7 +194,9 @@ const Finding = ({ finding }: { readonly finding: FindingView }): ReactElement =
 
 const Comparison = ({ comparison }: { readonly comparison: ComparisonView }): ReactElement => (
   <Card surface="default">
-    <h2 className="text-card-title mb-4">{m.default_recheck_comparison_500fbf77()}</h2>
+    <DisplayHeading level="h2" size="xs" editorial className="mb-4">
+      {m.default_recheck_comparison_500fbf77()}
+    </DisplayHeading>
     {comparison.comparable ? (
       <p>
         {m.default_resolved_resolved_new_new_and_regressed_9aa8a2c3({
@@ -237,6 +243,7 @@ export const ReportSection = ({
   <div className="space-y-8">
     {view.incomplete && (
       <AlertCard
+        editorial
         headingLevel="h2"
         title={m.default_incomplete_audit_evidence_3b05f26d()}
         description={m.default_the_audit_did_not_complete_the_7945c0a3()}
@@ -266,6 +273,7 @@ export const ReportSection = ({
     </div>
     {report.truncated && (
       <AlertCard
+        editorial
         headingLevel="h2"
         title={m.default_coverage_is_limited_cb699559()}
         description={m.default_the_crawl_reached_its_limit_or_02a0c582()}
@@ -345,7 +353,9 @@ export const ReportSection = ({
     </div>
     {view.recheckUntil !== null && (
       <Card surface="default">
-        <h2 className="text-card-title mb-4">{m.default_verify_your_fixes_387b64aa()}</h2>
+        <DisplayHeading level="h2" size="xs" editorial className="mb-4">
+          {m.default_verify_your_fixes_387b64aa()}
+        </DisplayHeading>
         <p>
           {m.default_one_full_recheck_is_included_available_0ee3e605({
             deadline: deadlineText(view.recheckUntil),
@@ -402,7 +412,9 @@ export const OrderCard = ({
   return (
     <Card surface="default">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-card-title">{m.default_your_private_audit_92018c14()}</h2>
+        <DisplayHeading level="h2" size="xs" editorial>
+          {m.default_your_private_audit_92018c14()}
+        </DisplayHeading>
         <span
           className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${stateBadgeClass(view.state)}`}
         >

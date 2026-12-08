@@ -67,8 +67,30 @@ type Segment = {
 type Group = Selection<SVGGElement, unknown, null, undefined>;
 type Path = Selection<SVGPathElement, unknown, null, undefined>;
 
+/**
+ * The segment color `band` draws the segment in the color of the score band of the gauge, from
+ * the theme tokens. The grade text uses the same color. All other names go to `getColor`.
+ */
+const BAND_COLOR = "band";
+
+const segmentColor = (
+  color: string | undefined,
+  index: number,
+  bandColor: string | null,
+): string => {
+  if (color === BAND_COLOR && bandColor !== null) {
+    return bandColor;
+  }
+  return color === undefined || color === BAND_COLOR
+    ? (colorSequence[index % colorSequence.length] ?? "#E8614D")
+    : getColor(color);
+};
+
 /** The arc of each segment: its share of the gauge times its fill ratio. */
-const layoutSegments = (config: SegmentedGaugeConfig): ReadonlyArray<Segment> => {
+const layoutSegments = (
+  config: SegmentedGaugeConfig,
+  bandColor: string | null,
+): ReadonlyArray<Segment> => {
   const weighted = config.segments.some((segment) => segment.weight !== undefined);
   const totalWeight = weighted
     ? config.segments.reduce((sum, segment) => sum + (segment.weight || 1), 0)
@@ -80,10 +102,7 @@ const layoutSegments = (config: SegmentedGaugeConfig): ReadonlyArray<Segment> =>
     const fill = Math.min(Math.max(segment.value / max, 0), 1);
     const start = angle;
     angle = start + (endAngle - startAngle) * proportion * fill;
-    const color =
-      segment.color === undefined
-        ? (colorSequence[index % colorSequence.length] ?? "#E8614D")
-        : getColor(segment.color);
+    const color = segmentColor(segment.color, index, bandColor);
     return {
       index,
       label: segment.label,
@@ -376,7 +395,7 @@ const renderSegmentedGauge = (
   drawTrack(element, layout, config.trackColor, theme);
   const fillArc = (start: number, end: number): string =>
     arc().cornerRadius(0)({ ...layout.ring, startAngle: start, endAngle: end }) ?? "";
-  const segments = layoutSegments(config);
+  const segments = layoutSegments(config, getScoreBandColor(band, element));
   const animate = animateNow && config.animate && !prefersReducedMotion();
   const paths = drawFills(element, layout, segments, fillArc, animate);
   bindHover(element, paths, hasWeights(config));

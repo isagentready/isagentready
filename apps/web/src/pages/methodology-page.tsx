@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { Badge, type BadgeVariant } from "@isagentready/ui/atoms/badge";
 import { Callout } from "@isagentready/ui/atoms/callout";
 import { Tabs, TabPanel } from "@isagentready/ui/atoms/tabs";
@@ -93,13 +94,10 @@ export const MethodologyPage = ({
 
   return (
     <>
-      <div className="content-product px-4 sm:px-6 py-16">
-        <h1 className="text-editorial-heading text-4xl sm:text-5xl">
+      <div className="content-product px-4 sm:px-6 pb-16">
+        <PageHeader lead={m.methodology_each_checkpoint_has_a_stable_id_e2441cab()}>
           {m.methodology_methodology_0d8d520a()}
-        </h1>
-        <p className="mt-4 max-w-3xl text-base-content/80">
-          {m.methodology_each_checkpoint_has_a_stable_id_e2441cab()}
-        </p>
+        </PageHeader>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-base-content/70">
           <Badge variant="subtle" size="sm" data-methodology-version="">
             {data.version}

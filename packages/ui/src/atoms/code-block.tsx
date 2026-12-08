@@ -17,6 +17,8 @@ export type CodeBlockProps = Omit<
   readonly showLanguage?: boolean | undefined;
   /** Wraps long lines instead of clipping behind horizontal scroll. */
   readonly wrap?: boolean | undefined;
+  /** The usage id of the copy button. The default is `code-<language>`. */
+  readonly snippet?: string | undefined;
   readonly className?: string | undefined;
 };
 
@@ -35,6 +37,7 @@ export const CodeBlock = ({
   title,
   showLanguage = true,
   wrap = false,
+  snippet,
   className,
   ...rest
 }: CodeBlockProps): ReactElement => {
@@ -88,6 +91,7 @@ export const CodeBlock = ({
         <CopyButton
           text={trimmed}
           label={m.default_copy_code_a9f41d53()}
+          snippet={snippet ?? `code-${language}`}
           size="sm"
           className="code-block-copy absolute right-2.5 bottom-2.5 z-10"
         />

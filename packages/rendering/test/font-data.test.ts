@@ -2,10 +2,9 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import * as Record from "effect/Record";
-import clashBoldOpenType from "../../../.cache/fonts/clash-display/ClashDisplay-Bold.otf?inline";
-import clashBold from "../../../.cache/fonts/clash-display/ClashDisplay-Bold.woff2?inline";
-import clashMedium from "../../../.cache/fonts/clash-display/ClashDisplay-Medium.woff2?inline";
-import clashSemibold from "../../../.cache/fonts/clash-display/ClashDisplay-Semibold.woff2?inline";
+import archivoBold from "../fonts/Archivo-Bold.ttf?inline";
+import archivoExtraBold from "../fonts/Archivo-ExtraBold.ttf?inline";
+import archivoVariable from "../fonts/Archivo-Variable.woff2?inline";
 import dmSansBold from "../fonts/DMSans-Bold.ttf?inline";
 import dmSansMedium from "../fonts/DMSans-Medium.ttf?inline";
 import dmSansVariable from "../fonts/DMSans-Variable.woff2?inline";
@@ -14,10 +13,9 @@ import { FONT_BASE64 } from "../src/font-data.ts";
 import { dataUriBase64 } from "./support/data-uri.ts";
 
 const files: Readonly<Record<string, string>> = {
-  "ClashDisplay-Bold.woff2": clashBold,
-  "ClashDisplay-Semibold.woff2": clashSemibold,
-  "ClashDisplay-Medium.woff2": clashMedium,
-  "ClashDisplay-Bold.otf": clashBoldOpenType,
+  "Archivo-Variable.woff2": archivoVariable,
+  "Archivo-Bold.ttf": archivoBold,
+  "Archivo-ExtraBold.ttf": archivoExtraBold,
   "DMSans-Variable.woff2": dmSansVariable,
   "DMSans-Medium.ttf": dmSansMedium,
   "DMSans-Bold.ttf": dmSansBold,

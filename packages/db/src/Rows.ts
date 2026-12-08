@@ -139,6 +139,8 @@ export const ReportRequestRow = Schema.Struct({
   inserted_at: Schema.Int,
   updated_at: Schema.Int,
   email_sent_at: Schema.NullOr(Schema.Int),
+  /** The site of the request. WebMCP Audit renders the PDF with the Agent interfaces score. */
+  site: Schema.Literals(["isagentready", "webmcpaudit"]),
 });
 
 export type ReportRequestRow = typeof ReportRequestRow.Type;

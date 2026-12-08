@@ -3,6 +3,12 @@
  * and `analytics-bridge.mjs` with the same events, the same consent rules and the same privacy
  * rules (docs/features/analytics.md). The client loads no external SDK and no Effect code.
  */
+import {
+  installRow,
+  installTabSelectedEvent,
+  snippetCopiedEvent,
+  usageSlug,
+} from "@isagentready/ui/usage-events";
 import { attempt } from "./attempt.ts";
 
 const CONSENT_KEY = "iar:analytics-consent";
@@ -61,6 +67,11 @@ type ScanResult = {
 /** The data attributes of the page element (`data-analytics-*`). */
 type ViewData = {
   readonly analyticsPage?: string | undefined;
+  /**
+   * The page that the visitor sees. During a navigation it is still the old page, while
+   * `analyticsPage` is already the new one. Usage events use it. Without it, the page counts.
+   */
+  readonly analyticsScreen?: string | undefined;
   readonly analyticsScanId?: string | undefined;
   readonly analyticsScanStatus?: string | undefined;
 };
@@ -97,6 +108,39 @@ type Control = {
 export type AnalyticsDocument = {
   readonly referrer: string;
   readonly querySelector: (selector: string) => Control | null;
+  /** The root element. The client marks it when the settings control may show. */
+  readonly documentElement?: { readonly setAttribute: (name: string, value: string) => void };
+  /**
+   * The footer renders the settings button, and a navigation can replace the footer. So the
+   * client listens for its clicks on the document.
+   */
+  readonly addEventListener?: (
+    name: DocumentEventName,
+    listener: (event: { readonly target: unknown; readonly detail?: unknown }) => void,
+  ) => void;
+};
+
+/** The document events of the client: the settings click and the two usage events. */
+type DocumentEventName = "click" | typeof snippetCopiedEvent | typeof installTabSelectedEvent;
+
+const SETTINGS = "[data-analytics-settings]";
+
+/** The settings button that a visitor clicked: the click target or an element around it. */
+type Opener = { readonly isConnected?: boolean; readonly focus?: () => void };
+
+const isOpener = (value: unknown): value is Opener => typeof value === "object" && value !== null;
+
+/** The settings button of a click, or null when the click was elsewhere. */
+const settingsOpener = (target: unknown): Opener | null => {
+  if (typeof target !== "object" || target === null) {
+    return null;
+  }
+  const closest: unknown = Reflect.get(target, "closest");
+  if (typeof closest !== "function") {
+    return null;
+  }
+  const opener: unknown = Reflect.apply(closest, target, [SETTINGS]);
+  return isOpener(opener) ? opener : null;
 };
 
 type AnalyticsClientConfig = {
@@ -241,11 +285,16 @@ export const installAnalytics = (
   const local = attempt(() => win.localStorage);
   const tab = attempt(() => win.sessionStorage);
   const banner = doc.querySelector("[data-analytics-consent]");
-  const settings = doc.querySelector("[data-analytics-settings]");
   let page: AnalyticsPage | null = null;
+  // The visible page of the usage events. `undefined` means: the same as `page`.
+  let screen: AnalyticsPage | null | undefined = undefined;
   let lastPage: string | null = null;
   let pageKey: string | null = null;
   let denied = false;
+  // The settings button that opened the banner. After a choice the focus goes back to it, but
+  // only while it is still in the document: a navigation can replace the footer, and a focus on
+  // the new button would scroll the page to the footer.
+  let opener: Opener | null = null;
   const now = (): number => (win.Date ?? Date).now();
 
   const read = (store: StorageLike | null, key: string): unknown =>
@@ -355,11 +404,29 @@ export const installAnalytics = (
       lastPage = pageKey;
     }
   };
+  /**
+   * A usage event of a public page. The properties come from an allow list: a slug, the install
+   * row, the sanitized page path and the locale. A private page has no `page`, so it sends nothing.
+   */
+  const usage = (event: string, properties: Readonly<Record<string, string | undefined>>): void => {
+    const visible = screen === undefined ? page : screen;
+    if (visible === null) {
+      return;
+    }
+    const defined = Object.entries(properties).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    );
+    capture(event, {
+      ...Object.fromEntries(defined),
+      $pathname: visible.path,
+      locale: visible.locale,
+    });
+  };
   const show = (visible: boolean): void => {
     if (banner !== null) {
       banner.hidden = !visible;
     }
-    settings?.setAttribute?.("aria-expanded", String(visible));
+    doc.querySelector(SETTINGS)?.setAttribute?.("aria-expanded", String(visible));
   };
   const choose = (choice: "allow" | "decline"): void => {
     const saved = write(local, CONSENT_KEY, { choice, expires: now() + CONSENT_LIFETIME });
@@ -373,16 +440,39 @@ export const installAnalytics = (
       lastPage = null;
     }
     show(false);
-    settings?.focus?.();
+    if (opener?.isConnected === true) {
+      opener.focus?.();
+    }
+    opener = null;
     pageview();
   };
   doc.querySelector("[data-analytics-allow]")?.addEventListener?.("click", () => choose("allow"));
   doc
     .querySelector("[data-analytics-decline]")
     ?.addEventListener?.("click", () => choose("decline"));
-  settings?.addEventListener?.("click", () => show(true));
-  if (settings !== null) {
-    settings.hidden = blocked();
+  doc.addEventListener?.("click", (event) => {
+    const clicked = settingsOpener(event.target);
+    if (clicked !== null) {
+      opener = clicked;
+      show(true);
+    }
+  });
+  doc.addEventListener?.(snippetCopiedEvent, (event) => {
+    const snippet = usageSlug(field(event.detail, "snippet"));
+    if (snippet !== undefined) {
+      usage("snippet_copied", { snippet, row: installRow(field(event.detail, "row")) });
+    }
+  });
+  doc.addEventListener?.(installTabSelectedEvent, (event) => {
+    const tool = usageSlug(field(event.detail, "tool"));
+    const row = installRow(field(event.detail, "row"));
+    if (tool !== undefined && row !== undefined) {
+      usage("install_tab_selected", { tool, row });
+    }
+  });
+  if (!blocked()) {
+    // `apps/web/src/styles.css` shows the settings button of the footer with this mark.
+    doc.documentElement?.setAttribute("data-analytics-controls", "");
   }
   const consent = asConsent(read(local, CONSENT_KEY));
   show(!blocked() && (consent === null || consent.expires <= now()));
@@ -437,6 +527,11 @@ export const installAnalytics = (
       const value =
         data.analyticsPage === undefined || data.analyticsPage === "" ? "null" : data.analyticsPage;
       controller.page(asPage(attempt((): unknown => JSON.parse(value))), key);
+      const visible = data.analyticsScreen;
+      screen =
+        visible === undefined || visible === ""
+          ? undefined
+          : asPage(attempt((): unknown => JSON.parse(visible)));
       controller.result({ scan_id: data.analyticsScanId, status: data.analyticsScanStatus });
     },
   };

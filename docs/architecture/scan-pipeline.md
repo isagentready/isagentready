@@ -203,7 +203,7 @@ No endpoint starts work without a limit, and no endpoint reaches the runner dire
 
 The phase 0 endpoints `/probes`, `/probes/{id}`, `/egress` and `/probe-runs` are gone (issue 132). The migration `0007_drop_probe_runs.sql` drops their table.
 
-The cancel token is 32 random bytes. Only the request that created the scan receives it. The progress Durable Object of the scan keeps its SHA-256, never the token. The Elixir application had no cancel endpoint: only the LiveView that started a scan could cancel it.
+The cancel token is 32 random bytes. Only the request that created the scan receives it. The progress Durable Object of the scan keeps its SHA-256, never the token. When that object fails or does not answer in 30 seconds, the 202 has no `cancel_token`. The scan exists at that time and its quota unit is taken. Its workflow runs, or the cron repair starts it. A 500 would make the client start the scan again (issue 337). The Elixir application had no cancel endpoint: only the LiveView that started a scan could cancel it.
 
 ## The cron sweep
 

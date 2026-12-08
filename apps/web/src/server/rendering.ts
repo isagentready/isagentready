@@ -2,7 +2,8 @@
  * The web side of the rendering unit. The API Worker renders and stores the
  * files; these handlers pass a request on through the service binding.
  *
- * - `/og/scan/:domain`: the OG image, with its cache headers and `304`.
+ * - `/og/scan/:domain`: the OG image, with its cache headers and `304`. The
+ *   query keeps `scan_id` and `site`; the API Worker ignores each other value.
  * - `/:locale/reports/:token`: the PDF of a download token. Phoenix
  *   redirected a bad link to the home page with a flash message; the route
  *   renders the message inside the site layout with the status (`404`,
@@ -45,9 +46,15 @@ export const ogImageResponse = (
   domain: string,
 ): Promise<Response> => {
   const url = new URL(request.url);
-  const scanId = url.searchParams.get("scan_id");
-  const query = scanId === null ? "" : `?scan_id=${encodeURIComponent(scanId)}`;
-  return api.fetch(internalRequest(`/og/scan/${encodeURIComponent(domain)}${query}`, request));
+  const query = new URLSearchParams();
+  for (const name of ["scan_id", "site"]) {
+    const value = url.searchParams.get(name);
+    if (value !== null) {
+      query.set(name, value);
+    }
+  }
+  const search = query.size === 0 ? "" : `?${query}`;
+  return api.fetch(internalRequest(`/og/scan/${encodeURIComponent(domain)}${search}`, request));
 };
 
 /** The answer of a download link: the PDF, or the status of a failure. */

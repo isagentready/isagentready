@@ -9,7 +9,7 @@ import { Footer } from "@isagentready/ui/layout/footer";
 import { LinkProvider, type RenderLink } from "@isagentready/ui/link";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { createContext, type ReactElement } from "react";
-import { AnalyticsPageElement, analyticsPage } from "./analytics.tsx";
+import { AnalyticsPageElement, AnalyticsSettingsButton, analyticsPage } from "./analytics.tsx";
 import { defaultShellConfig, shellSite, type PageContext } from "./context.ts";
 import { pathWithoutLocale } from "./head.ts";
 import { isLeadPath } from "./leads-private.ts";
@@ -24,6 +24,8 @@ type LayoutState = {
   readonly context: PageContext;
   readonly pathname: string;
   readonly path: string;
+  /** The path of the page on screen. It differs from `path` during a pending navigation. */
+  readonly screenPath: string;
   readonly nav: PageNav;
 };
 
@@ -52,22 +54,38 @@ const leafNav = (matches: ReadonlyArray<Match>): PageNav => {
   return leaf !== undefined && hasNav(leaf) ? leaf.nav : {};
 };
 
+type RouterSnapshot = {
+  readonly matches: ReadonlyArray<Match>;
+  readonly location: { readonly pathname: string };
+  readonly resolvedLocation?: { readonly pathname: string } | undefined;
+};
+
+/**
+ * The state of the layout. During a pending navigation the router already has the new location,
+ * but the screen still shows the old page. `screenPath` names the page on screen, so the scan
+ * breadcrumb does not show on top of the home page before the scan page has loaded. The other
+ * parts, such as the analytics page view, keep the new location.
+ */
+export const layoutState = (state: RouterSnapshot): LayoutState => {
+  const context = layoutContext(state.matches);
+  const pathname = state.location.pathname;
+  return {
+    context,
+    pathname,
+    path: pathWithoutLocale(pathname, context.locale),
+    screenPath: pathWithoutLocale(
+      (state.resolvedLocation ?? state.location).pathname,
+      context.locale,
+    ),
+    nav: leafNav(state.matches),
+  };
+};
+
 const useLayoutState = (): LayoutState =>
-  useRouterState({
-    select: (state) => {
-      const context = layoutContext(state.matches);
-      return {
-        context,
-        pathname: state.location.pathname,
-        path: pathWithoutLocale(state.location.pathname, context.locale),
-        nav: leafNav(state.matches),
-      };
-    },
-    structuralSharing: false,
-  });
+  useRouterState({ select: layoutState, structuralSharing: false });
 
 export const PageLayout = (): ReactElement => {
-  const { context, pathname, path, nav } = useLayoutState();
+  const { context, pathname, path, screenPath, nav } = useLayoutState();
   const navigate = useNavigate();
   const site = shellSite(context.shell);
   const leadRoute = isLeadPath(pathname);
@@ -77,7 +95,7 @@ export const PageLayout = (): ReactElement => {
         locale={context.locale}
         currentPath={path}
         siteConfig={site}
-        navScanDomain={scanDomainFromPath(path)}
+        navScanDomain={scanDomainFromPath(screenPath)}
         navScanStatus={nav.scanStatus}
         navScanScore={nav.scanScore}
         navScanBand={nav.scanBand}
@@ -97,6 +115,13 @@ export const PageLayout = (): ReactElement => {
         <AnalyticsPageElement
           config={context.shell.analytics}
           page={analyticsPage(context.locale, path, nav.blogSlug)}
+          // The blog slug belongs to the new route, so a blog post on screen during a
+          // navigation sends no usage event rather than a wrong one.
+          screen={
+            screenPath === path
+              ? analyticsPage(context.locale, path, nav.blogSlug)
+              : analyticsPage(context.locale, screenPath, undefined)
+          }
           scanId={nav.analyticsScanId}
           scanStatus={nav.analyticsScanStatus}
         />
@@ -111,5 +136,11 @@ export const PageLayout = (): ReactElement => {
 
 /** The site footer. Each page renders it at the end of its content, as in Phoenix. */
 export const PageFooter = ({ context }: { readonly context: PageContext }): ReactElement => (
-  <Footer locale={context.locale} siteConfig={shellSite(context.shell)} />
+  <Footer
+    locale={context.locale}
+    siteConfig={shellSite(context.shell)}
+    legalExtra={
+      context.shell.analytics === null ? null : <AnalyticsSettingsButton locale={context.locale} />
+    }
+  />
 );

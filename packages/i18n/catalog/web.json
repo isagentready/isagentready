@@ -2166,20 +2166,6 @@
       }
     },
     {
-      "id": "web_each_new_scan_uses_methodology_version_e65f46d3",
-      "context": null,
-      "msgid": "Each new scan uses methodology %{version}. We scan each ranked website again with this methodology. A website appears in the rankings again when its new scan is complete.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Each new scan uses methodology %{version}. We scan each ranked website again with this methodology. A website appears in the rankings again when its new scan is complete."
-        ],
-        "nl": [
-          "Elke nieuwe scan gebruikt methodologie %{version}. We scannen elke gerankte website opnieuw met deze methodologie. Een website staat weer in de ranglijst zodra de nieuwe scan klaar is."
-        ]
-      }
-    },
-    {
       "id": "web_when_the_access_gate_fails_the_7f50fb05",
       "context": null,
       "msgid": "When the access gate fails, the scanner cannot read the site and the scan gets no score, no grade and no rank.",
@@ -2974,6 +2960,274 @@
         ],
         "nl": [
           "Pagina-URL"
+        ]
+      }
+    },
+    {
+      "id": "web_rank_86fad999",
+      "context": null,
+      "msgid": "Rank",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Rank"
+        ],
+        "nl": [
+          "Positie"
+        ]
+      }
+    },
+    {
+      "id": "web_website_b580e100",
+      "context": null,
+      "msgid": "Website",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Website"
+        ],
+        "nl": [
+          "Website"
+        ]
+      }
+    },
+    {
+      "id": "web_score_4785b26f",
+      "context": null,
+      "msgid": "Score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score"
+        ],
+        "nl": [
+          "Score"
+        ]
+      }
+    },
+    {
+      "id": "web_scanned_510fbf45",
+      "context": null,
+      "msgid": "Scanned",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanned"
+        ],
+        "nl": [
+          "Gescand"
+        ]
+      }
+    },
+    {
+      "id": "web_category_scores_of_domain_8819f610",
+      "context": null,
+      "msgid": "Category scores of %{domain}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Category scores of %{domain}"
+        ],
+        "nl": [
+          "Categoriescores van %{domain}"
+        ]
+      }
+    },
+    {
+      "id": "web_each_new_scan_uses_methodology_version_e61602f9",
+      "context": null,
+      "msgid": "Each new scan uses methodology %{version}. A website returns to the rankings when its new scan is complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Each new scan uses methodology %{version}. A website returns to the rankings when its new scan is complete."
+        ],
+        "nl": [
+          "Elke nieuwe scan gebruikt methodologie %{version}. Een website komt terug in de ranglijst zodra de nieuwe scan klaar is."
+        ]
+      }
+    },
+    {
+      "id": "web_points_pts_97190b83",
+      "context": null,
+      "msgid": "+%{points} pts",
+      "plural": null,
+      "translations": {
+        "en": [
+          "+%{points} pts"
+        ],
+        "nl": [
+          "+%{points} ptn"
+        ]
+      }
+    },
+    {
+      "id": "web_fix_these_first_37fa53a7",
+      "context": null,
+      "msgid": "Fix these first",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fix these first"
+        ],
+        "nl": [
+          "Los dit eerst op"
+        ]
+      }
+    },
+    {
+      "id": "web_see_the_action_f702aaa9",
+      "context": null,
+      "msgid": "See the action",
+      "plural": "See all %{count} actions",
+      "translations": {
+        "en": [
+          "See the action",
+          "See all %{count} actions"
+        ],
+        "nl": [
+          "Bekijk de actie",
+          "Bekijk alle %{count} acties"
+        ]
+      }
+    },
+    {
+      "id": "web_next_grade_grade_at_min_1e9efdf9",
+      "context": null,
+      "msgid": "Next grade: %{grade} at %{min}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Next grade: %{grade} at %{min}"
+        ],
+        "nl": [
+          "Volgend cijfer: %{grade} vanaf %{min}"
+        ]
+      }
+    },
+    {
+      "id": "web_highest_grade_9e62bd26",
+      "context": null,
+      "msgid": "Highest grade",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Highest grade"
+        ],
+        "nl": [
+          "Hoogste cijfer"
+        ]
+      }
+    },
+    {
+      "id": "web_share_cb5b3d6a",
+      "context": null,
+      "msgid": "Share",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Share"
+        ],
+        "nl": [
+          "Delen"
+        ]
+      }
+    },
+    {
+      "id": "web_journey_weights_and_checkpoints_0761d6fc",
+      "context": null,
+      "msgid": "Journey, weights and checkpoints",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Journey, weights and checkpoints"
+        ],
+        "nl": [
+          "Route, gewichten en controlepunten"
+        ]
+      }
+    },
+    {
+      "id": "web_counts_for_points_of_the_score_ca88b8bf",
+      "context": null,
+      "msgid": "Counts for %{points}% of the score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Counts for %{points}% of the score"
+        ],
+        "nl": [
+          "Telt voor %{points}% van de score"
+        ]
+      }
+    },
+    {
+      "id": "web_category_scores_196989e2",
+      "context": null,
+      "msgid": "Category scores",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Category scores"
+        ],
+        "nl": [
+          "Scores per categorie"
+        ]
+      }
+    },
+    {
+      "id": "web_label_score_of_100_6d505631",
+      "context": null,
+      "msgid": "%{label}: %{score} of 100",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{label}: %{score} of 100"
+        ],
+        "nl": [
+          "%{label}: %{score} van 100"
+        ]
+      }
+    },
+    {
+      "id": "web_show_all_categories_c9bd5947",
+      "context": null,
+      "msgid": "Show all categories",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Show all categories"
+        ],
+        "nl": [
+          "Toon alle categorieën"
+        ]
+      }
+    },
+    {
+      "id": "web_running_c7fff362",
+      "context": null,
+      "msgid": "Running",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Running"
+        ],
+        "nl": [
+          "Bezig"
+        ]
+      }
+    },
+    {
+      "id": "web_waiting_8e5ebf96",
+      "context": null,
+      "msgid": "Waiting",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Waiting"
+        ],
+        "nl": [
+          "In afwachting"
         ]
       }
     }

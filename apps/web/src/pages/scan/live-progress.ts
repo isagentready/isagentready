@@ -73,6 +73,18 @@ const stepStatus = (message: string): string => {
   return message.includes("failed") || message.includes("timed out") ? "error" : "active";
 };
 
+/**
+ * The step statuses after a progress message of `checker`. The hub sends only its latest state,
+ * so after a reconnect an earlier checker can keep a stale "active" status. The hook does not
+ * guess the outcome of that checker: `progressSteps` shows only the current checker as running.
+ */
+export const nextSteps = (
+  steps: Readonly<Record<string, string>>,
+  checker: string | null,
+  message: string | null,
+): Readonly<Record<string, string>> =>
+  checker === null || message === null ? steps : { ...steps, [checker]: stepStatus(message) };
+
 const terminal = (phase: ScanPhase): boolean =>
   phase === "completed" || phase === "failed" || phase === "canceled";
 
@@ -188,10 +200,7 @@ export const useLiveProgress = (
           queuePosition:
             state.phase === "queued" ? (state.queue_position ?? current.queuePosition) : 0,
           error: state.error,
-          steps:
-            state.checker === null || state.message === null
-              ? current.steps
-              : { ...current.steps, [state.checker]: stepStatus(state.message) },
+          steps: nextSteps(current.steps, state.checker, state.message),
         }));
         if (terminal(state.phase)) {
           finish(state.phase);

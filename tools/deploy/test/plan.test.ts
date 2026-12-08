@@ -6,6 +6,7 @@ import {
   commitSha,
   deployPlan,
   deploysNothing,
+  inventoryArgs,
   requireCleanTree,
   resolveFallowProjectId,
   waitCommand,
@@ -111,5 +112,25 @@ describe("alchemyEnv", () => {
       __VARLOCK_ENV: undefined,
       _VARLOCK_ENV_KEY: undefined,
     });
+  });
+});
+
+describe("inventoryArgs", () => {
+  it("limits the inventory upload with one exclude argument per glob", () => {
+    expect(
+      inventoryArgs("owner/repo", SHA, [
+        "apps/api/**",
+        "alchemy.run.ts",
+        "packages/scanner/test/**",
+      ]),
+    ).toEqual([
+      "coverage",
+      "upload-inventory",
+      "--project-id=owner/repo",
+      `--git-sha=${SHA}`,
+      "--exclude-paths=apps/api/**",
+      "--exclude-paths=alchemy.run.ts",
+      "--exclude-paths=packages/scanner/test/**",
+    ]);
   });
 });

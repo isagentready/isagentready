@@ -1,35 +1,19 @@
 /**
- * A Vite plugin that makes sure the Clash Display files are in the cache before a build, a dev
- * server or a test run starts. When the files are current, it does no download. When the download
- * fails or a hash differs, the build stops with the message of `describeError`, so no page shows
- * another font.
- *
- * With `fontData: true`, it also writes `packages/rendering/src/font-data.ts` when that module is
- * absent or old. Use it in each project that imports the rendering package.
+ * A Vite plugin that writes `packages/rendering/src/font-data.ts` before a build, a dev server or a
+ * test run, when that module is absent or old. Use it in each project that imports the rendering
+ * package. The module is generated, so Git ignores it.
  */
 import type { Plugin } from "vite-plus";
 import { writeFontData } from "../rendering/font-data.ts";
-import { ensureClashDisplayForBuild } from "./clash-display.ts";
 
-/** Fills the cache and, when asked, writes the font data. Gives the failure message or `null`. */
-const prepare = async (fontData: boolean): Promise<string | null> => {
-  const failure = await ensureClashDisplayForBuild();
-  if (failure === null && fontData) {
-    writeFontData();
-  }
-  return failure;
-};
-
-export const clashDisplayFonts = (options?: { readonly fontData?: boolean }): Plugin => {
-  let pending: Promise<string | null> | undefined;
+export const renderingFontData = (): Plugin => {
+  let written = false;
   return {
-    name: "isagentready-clash-display-fonts",
-    // A function expression, not an arrow function: Vite gives the plugin context as `this`.
-    buildStart: async function () {
-      pending ??= prepare(options?.fontData === true);
-      const failure = await pending;
-      if (failure !== null) {
-        this.error(failure);
+    name: "isagentready-rendering-font-data",
+    buildStart: () => {
+      if (!written) {
+        writeFontData();
+        written = true;
       }
     },
   };

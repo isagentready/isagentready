@@ -45,16 +45,37 @@ const tokenHash = (token: string): Effect.Effect<string> =>
     Effect.map((digest) => Hex.encode(new Uint8Array(digest))),
   );
 
-/** A new token for a created scan. 32 random bytes, hex. */
+/**
+ * The registration of a token normally takes milliseconds. The calls that
+ * failed in production took about 12 seconds; a slow call that succeeds in
+ * less than 30 seconds keeps its token.
+ */
+const REGISTER_TIMEOUT = "30 seconds";
+
+/**
+ * A new token for a created scan. 32 random bytes, hex. The scan exists
+ * before this call, so a registration that fails or does
+ * not answer gives no token, not a failed request (#337).
+ */
 export const issueCancelToken = (
   scanId: string,
-): Effect.Effect<string, never, ScanControl | SecureRandom.SecureRandom> =>
+): Effect.Effect<Option.Option<string>, never, ScanControl | SecureRandom.SecureRandom> =>
   Effect.gen(function* () {
     const random = yield* SecureRandom.SecureRandom;
     const token = Hex.encode(yield* random.randomBytes(32));
     const control = yield* ScanControl;
-    yield* control.registerCancelToken(scanId, yield* tokenHash(token));
-    return token;
+    const registered = yield* control.registerCancelToken(scanId, yield* tokenHash(token)).pipe(
+      Effect.as(true),
+      Effect.timeoutOrElse({ duration: REGISTER_TIMEOUT, orElse: () => Effect.succeed(false) }),
+      Effect.catchCause(() => Effect.succeed(false)),
+    );
+    if (!registered) {
+      yield* Effect.logWarning("Cancel token not registered; the scan has no cancel token").pipe(
+        Effect.annotateLogs({ scanId }),
+      );
+      return Option.none();
+    }
+    return Option.some(token);
   });
 
 /** Cancels the scan when the token belongs to it. Cancel wins against start and completion. */

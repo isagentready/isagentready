@@ -296,6 +296,7 @@ export const buildView = (input: BuildInput): RankingsView => {
       score: row.overallScore,
       grade: row.letterGrade ?? letterGrade(row.overallScore),
       methodologyVersion: row.methodologyVersion,
+      completedAt: row.completedAt,
       categories: rowCategories(row, msgid, input.checkpointName),
     })),
     topList: resolved.topList ? { total: scopeTotal, domains: data.topDomains } : null,

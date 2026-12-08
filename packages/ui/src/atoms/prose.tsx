@@ -19,11 +19,11 @@ export const Prose = ({ className, children }: ProseProps): ReactElement => (
 );
 
 const headingClasses = {
-  h2: "text-editorial-heading text-2xl font-bold mt-10 mb-4 text-base-content",
-  h3: "text-editorial-heading text-xl font-semibold mt-8 mb-3 text-base-content",
+  h2: "text-editorial-heading text-2xl mt-10 mb-4 text-base-content",
+  h3: "text-editorial-heading text-xl mt-8 mb-3 text-base-content",
 } as const;
 
-/** An article section heading in Clash Display. */
+/** An article section heading in Archivo. */
 export const ProseHeading = ({
   level: Tag,
   id,

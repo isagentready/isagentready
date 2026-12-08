@@ -84,6 +84,11 @@ export const Row = Schema.Struct({
   score: Int,
   grade: Schema.String,
   methodologyVersion: Schema.NullOr(Schema.String),
+  /**
+   * The completion time of the ranked scan, in milliseconds since the epoch (UTC). The key is
+   * optional, so a web Worker of this version also reads a view of an older API Worker.
+   */
+  completedAt: Schema.optionalKey(Schema.NullOr(Int)),
   categories: Schema.Array(RowCategory),
 });
 export type Row = typeof Row.Type;

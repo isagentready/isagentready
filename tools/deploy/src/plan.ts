@@ -123,6 +123,23 @@ export const alchemyEnv = (sha: string): Record<string, string | undefined> => (
   _VARLOCK_ENV_KEY: undefined,
 });
 
+/**
+ * The arguments of `fallow coverage upload-inventory` for one deploy. The globs of `excludes`
+ * (`inventory.ts`) limit the inventory to the files of the runner bundles, the only code that
+ * sends coverage.
+ */
+export const inventoryArgs = (
+  projectId: string,
+  sha: string,
+  excludes: ReadonlyArray<string>,
+): ReadonlyArray<string> => [
+  "coverage",
+  "upload-inventory",
+  `--project-id=${projectId}`,
+  `--git-sha=${sha}`,
+  ...Arr.map(excludes, (glob) => `--exclude-paths=${glob}`),
+];
+
 /** The command that waits until Fallow Cloud reports each setup step of this SHA as done. */
 export const waitCommand = (sha: string, projectId: string = FALLOW_PROJECT_ID): string =>
   `pnpm exec fallow coverage setup --cloud --wait --json --project-id=${projectId} --git-sha=${sha}`;

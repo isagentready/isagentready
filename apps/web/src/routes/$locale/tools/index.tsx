@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { NavCard } from "@isagentready/ui/cards/nav-card";
 import { Button } from "@isagentready/ui/core/button";
 import { CtaCard } from "@isagentready/ui/features/cta-card";
@@ -20,16 +21,14 @@ const Page = (): ReactElement => {
     <>
       <section
         aria-labelledby="tools-page-heading"
-        className="content-product px-4 sm:px-6 py-16 sm:py-24"
+        className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
       >
-        <h1 id="tools-page-heading" className="text-editorial-heading text-4xl sm:text-5xl">
+        <PageHeader
+          id="tools-page-heading"
+          lead={m.default_quick_checks_for_one_part_of_3258e719({ count: checkpointCount })}
+        >
           {m.default_free_tools_e358ab92()}
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg text-base-content/80 leading-relaxed">
-          {m.default_quick_checks_for_one_part_of_3258e719({
-            count: checkpointCount,
-          })}
-        </p>
+        </PageHeader>
         <div id="tools-list" className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-10">
           {toolCatalog.map((tool) => (
             <NavCard

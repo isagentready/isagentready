@@ -2,12 +2,16 @@
  * CopyToClipboard: copies `data-copy-text` on click. The button shows the check icon for two
  * seconds. A `[data-copy-feedback]` ancestor can hold a `[data-copy-status]` live region and a
  * `[data-copy-error]` message. `data-copy-success` and `data-copy-failure` set the messages.
+ * On a click, a button with a `data-copy-snippet` id dispatches the `snippetCopiedEvent` usage
+ * event, before the clipboard write. So the event has the consent state and the snippet id of the
+ * click. The event carries the id and the install row, never the text.
  */
 import {
   copyFeedbackDurationMs,
   createCopyOperationController,
   type CopyOutcome,
 } from "./copy-operation-controller.ts";
+import { dispatchSnippetCopied, snippetCopiedDetail } from "../lib/usage-events.ts";
 import type { DomHook } from "./use-dom-hook.ts";
 
 const feedbackElements = (button: HTMLElement) => {
@@ -57,6 +61,13 @@ const clipboardWriter = (): ((text: string) => Promise<void>) | null =>
     ? (text) => navigator.clipboard.writeText(text)
     : null;
 
+const reportCopy = (button: HTMLElement): void => {
+  const detail = snippetCopiedDetail(button);
+  if (detail !== null) {
+    dispatchSnippetCopied(button, detail);
+  }
+};
+
 export const copyToClipboard: DomHook<HTMLElement> = (element) => {
   const controller = createCopyOperationController({
     announce: (outcome) => renderFeedback(element, outcome),
@@ -68,6 +79,7 @@ export const copyToClipboard: DomHook<HTMLElement> = (element) => {
   });
   const onClick = (): void => {
     resetFeedback(element);
+    reportCopy(element);
     void controller.copy(element.dataset["copyText"] ?? "");
   };
   element.addEventListener("click", onClick);

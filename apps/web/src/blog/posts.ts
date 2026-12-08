@@ -27,6 +27,8 @@ export type Post = BlogPost & {
   readonly updatedAt: string | undefined;
   readonly order: number;
   readonly locale: Locale;
+  /** True when the body has italic text. The front-matter plugin derives it from the body. */
+  readonly usesItalic: boolean;
 };
 
 const isStringArray = (value: unknown): value is ReadonlyArray<string> =>
@@ -84,6 +86,7 @@ const toPost = (path: string, value: unknown): ReadonlyArray<Post> => {
       readingTime: value.readingTime,
       order: value.order,
       locale,
+      usesItalic: field(value, "usesItalic") === true,
     },
   ];
 };

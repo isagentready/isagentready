@@ -130,6 +130,10 @@ export const currentScan = (overrides: Partial<StoredScan> = {}): StoredScan => 
   ...overrides,
 });
 
+/** `currentScan` of a site with an API: the API checkpoints of Agent interfaces apply. */
+export const apiScan = (): StoredScan =>
+  currentScan({ surface_classification: { surfaces: ["website", "api"] } });
+
 /** The scan before `currentScan`: every failure of the current scan passed, one pass failed. */
 export const previousScan = (): StoredScan => {
   const base = currentScan({

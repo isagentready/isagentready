@@ -2,18 +2,52 @@
 
 | File | Source | Licence | Use |
 | --- | --- | --- | --- |
-| `ClashDisplay-Bold.woff2`, `ClashDisplay-Semibold.woff2`, `ClashDisplay-Medium.woff2`, `ClashDisplay-Bold.otf` | Not in this folder. `tooling/fonts/fetch-fonts.ts` downloads the official files from Fontshare to `.cache/fonts/clash-display/` and checks their SHA-256. | ITF Free Font License 2.0 (Indian Type Foundry) | PDF report headings (WOFF2); domain, score and grade of the OG image (OpenType) |
+| `Archivo-Variable.woff2` | Copy of `packages/ui/src/styles/fonts/archivo`, not changed | SIL Open Font License 1.1 | PDF report headings, scores and grades |
+| `Archivo-ExtraBold.ttf`, `Archivo-Bold.ttf` | Static instances of the same source file (weight 800 and 700, width 100, Latin subset) | SIL Open Font License 1.1 | OG image: 800 for the domain, the score and the grade, 700 for the step labels and the brand (resvg reads TrueType, not WOFF2) |
 | `DMSans-Variable.woff2` | Copy of `packages/ui/src/styles/fonts/dm-sans`, not changed | SIL Open Font License 1.1 | PDF report text |
-| `DMSans-Medium.ttf`, `DMSans-Bold.ttf` | Static instances of `DMSans-Variable.woff2` (weight 500 and 700) | SIL Open Font License 1.1 | OG image text (resvg reads TrueType, not WOFF2) |
+| `DMSans-Medium.ttf`, `DMSans-Bold.ttf` | Static instances of `DMSans-Variable.woff2` (weight 500 and 700) | SIL Open Font License 1.1 | OG image text |
 
-`tooling/rendering/embed-fonts.ts` writes `src/font-data.ts` from these files. `pnpm install` runs it, and the Vite plugin `tooling/fonts/vite-plugin.ts` writes the module again before the tests when it is absent or old. Git ignores `src/font-data.ts`, because it holds Clash Display as base64. The ITF licence does not allow redistribution of the font files. `NOTICE.md` in the repository root lists each font.
+`tooling/rendering/embed-fonts.ts` writes `src/font-data.ts` from these files. `pnpm install` and `pnpm generate` run it, and the Vite plugin `tooling/fonts/vite-plugin.ts` writes the module again before the tests when it is absent or old. Git ignores `src/font-data.ts`, because it is generated. `NOTICE.md` in the repository root lists each font.
 
-The OG image uses DM Sans for its text. The OFL allows a static instance of the variable font. The ITF licence does not allow a change or a format conversion of Clash Display, so the PDF uses the official WOFF2 files and the OG image uses the official OpenType file of the archive, each without a change. resvg reads OpenType, not WOFF2.
+## Archivo files
+
+The source is `Archivo[wdth,wght].ttf` of Google Fonts (<https://github.com/google/fonts/tree/main/ofl/archivo>), SHA-256 `0e094a7d3c7c4c25cf1310c4b30014f1dae9332220b1c2c88f4fa996f0b05053`. The commands keep the Latin subset of Google Fonts, fix the width at 100 and keep the weights 700 to 800 (fontTools 4.60.1 with brotli 1.1.0):
+
+```sh
+python -m venv /tmp/fonts && /tmp/fonts/bin/pip install fonttools==4.60.1 brotli==1.1.0
+/tmp/fonts/bin/python - <<'PY'
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
+latin = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+options = subset.Options()
+options.layout_features = ["*"]
+options.name_IDs = ["*"]
+options.name_languages = ["*"]
+options.notdef_outline = True
+font = TTFont("Archivo[wdth,wght].ttf")
+subsetter = subset.Subsetter(options)
+subsetter.populate(unicodes=subset.parse_unicodes(latin))
+subsetter.subset(font)
+font.save("/tmp/archivo-latin.ttf")
+variable = instancer.instantiateVariableFont(TTFont("/tmp/archivo-latin.ttf"), {"wdth": 100, "wght": (700, 800)})
+variable.flavor = "woff2"
+variable.save("packages/ui/src/styles/fonts/archivo/Archivo-Variable.woff2")
+variable.save("packages/rendering/fonts/Archivo-Variable.woff2")
+for weight, name in [(700, "Bold"), (800, "ExtraBold")]:
+    static = instancer.instantiateVariableFont(TTFont("/tmp/archivo-latin.ttf"), {"wdth": 100, "wght": weight}, updateFontNames=True)
+    static.save(f"packages/rendering/fonts/Archivo-{name}.ttf")
+PY
+node tooling/rendering/embed-fonts.ts
+```
+
+A new font file also needs an entry in `ALLOWED_FONT_OBJECTS` (`tooling/fonts/committed-fonts.ts`).
+
+## DM Sans instances
 
 Commands for the TrueType instances (fontTools 4.60.1 with brotli 1.1.0):
 
 ```sh
-python -m venv /tmp/fonts && /tmp/fonts/bin/pip install fonttools==4.60.1 brotli==1.1.0
 /tmp/fonts/bin/python - <<'PY'
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer

@@ -277,8 +277,10 @@ const structuredDataView = (view: ToolView | null): StructuredDataView | null =>
   view?.kind === "structured-data" ? view : null;
 
 /**
- * The domain of the scan call to action: the domain of the target that the
- * visitor entered, without `www.`, as `Target.parse/1` gives it. A paste has none.
+ * The domain of the scan call to action: the domain of the target that gave
+ * the shown result, without `www.`, as `Target.parse/1` gives it. A paste has
+ * none. A refused submit keeps the result, so the domain comes from the input
+ * of the result, not from the last input.
  */
 const scanDomain = (
   input: StructuredDataView["input"] | undefined,
@@ -311,7 +313,13 @@ const FetchForm = ({ input, loading, submit }: FormProps): ReactElement => (
       placeholder="example.com/products"
       required
     />
-    <Button type="submit" variant="primary" loading={loading}>
+    <Button
+      type="submit"
+      variant="primary"
+      loading={loading}
+      trailingIcon="ph-arrow-right-bold"
+      className="sm:min-w-32"
+    >
       {m.default_validate_6db3d58d()}
     </Button>
   </form>
@@ -343,7 +351,13 @@ const PasteForm = ({ locale, input, loading, submit }: FormProps): ReactElement 
         placeholder={pastePlaceholder}
       />
       <div>
-        <Button type="submit" variant="primary" loading={loading}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={loading}
+          trailingIcon="ph-arrow-right-bold"
+          className="sm:min-w-32"
+        >
           {m.default_validate_6db3d58d()}
         </Button>
       </div>
@@ -376,7 +390,7 @@ export const StructuredDataPage = ({
   return (
     <section
       aria-labelledby="schema-validator-heading"
-      className="content-product px-4 sm:px-6 py-16 sm:py-24"
+      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
     >
       <ToolIntro
         locale={locale}
@@ -410,7 +424,7 @@ export const StructuredDataPage = ({
       <ToolScanCta
         id="schema-scan-cta"
         locale={locale}
-        domain={scanDomain(tool.input, tool.result)}
+        domain={scanDomain(tool.resultInput, tool.result)}
         tool="structured-data"
         checkpointCount={checkpointCount}
       />

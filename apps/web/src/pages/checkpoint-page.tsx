@@ -1,6 +1,7 @@
 /**
  * The sections of the checkpoint page. A port of `checkpoint_live.html.heex`.
  */
+import { PageHeader } from "@isagentready/ui/core/header";
 import { m } from "@isagentready/i18n";
 import { Badge } from "@isagentready/ui/atoms/badge";
 import { Callout } from "@isagentready/ui/atoms/callout";
@@ -60,10 +61,15 @@ export const CheckpointHeader = ({
   readonly definition: Definition;
 }): ReactElement => (
   <>
-    <TextLink href={`/${locale}/methodology`} variant="muted" size="sm" icon="ph-arrow-left">
-      {m.methodology_methodology_0d8d520a()}
-    </TextLink>
-    <h1 className="mt-4 text-editorial-heading text-4xl sm:text-5xl">{definition.name}</h1>
+    <PageHeader
+      kicker={
+        <TextLink href={`/${locale}/methodology`} variant="muted" size="sm" icon="ph-arrow-left">
+          {m.methodology_methodology_0d8d520a()}
+        </TextLink>
+      }
+    >
+      {definition.name}
+    </PageHeader>
     <p className="mt-3 font-mono text-sm text-base-content/65">
       {definition.id === definition.legacyId
         ? definition.id

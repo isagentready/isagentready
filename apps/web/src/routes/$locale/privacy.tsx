@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
@@ -19,16 +20,20 @@ export const PrivacyView = ({ context }: { readonly context: PageContext }): Rea
   const copy = privacyCopy(locale);
   return (
     <>
-      <div className="content-product px-4 sm:px-6 py-16 sm:py-24">
+      <div className="content-product px-4 sm:px-6 pb-16 sm:pb-24">
         <div className="mx-auto max-w-5xl">
-          <header className="max-w-3xl lg:ml-[17rem]">
-            <h1 className="text-editorial-heading text-4xl sm:text-5xl">{copy.heading}</h1>
-            <p className="mt-3 text-sm text-base-content/65">
-              {`${copy.updated_label}: `}
-              <time dateTime={privacyLastUpdated}>{privacyLastUpdated}</time>
-            </p>
-            <p className="mt-6 text-lg text-base-content/80 leading-relaxed">{copy.intro}</p>
-          </header>
+          <PageHeader
+            className="max-w-3xl lg:ml-[17rem]"
+            lead={copy.intro}
+            meta={
+              <p className="text-sm text-base-content/65">
+                {`${copy.updated_label}: `}
+                <time dateTime={privacyLastUpdated}>{privacyLastUpdated}</time>
+              </p>
+            }
+          >
+            {copy.heading}
+          </PageHeader>
 
           <div className="mt-10 grid gap-10 lg:grid-cols-[14rem_minmax(0,48rem)] lg:gap-12">
             <aside className="lg:sticky lg:top-28 lg:self-start">

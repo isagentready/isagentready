@@ -124,103 +124,109 @@
    Works in both main app and Storybook.
    ============================================ */
 
-/* Clash Display - bold condensed display font. The ITF Free Font License does not allow
-   redistribution, so the repository has no copy: `tooling/fonts/fetch-fonts.ts` downloads the
-   files to `.cache/fonts/clash-display/` at install time. */
+/* Archivo - variable heading font, weight 700 to 800, Latin subset (SIL Open Font License 1.1,
+   `NOTICE.md`). Weight 800 is for the large headings and the score, 700 for the other headings.
+   `optional`, as for DM Sans: the browser uses Archivo only when the file arrives in a very short
+   period after the first use. Otherwise the document keeps `Archivo Fallback`. A swap moved the
+   navigation, the score and the grade badge of a report after the first paint (#309). The root
+   document preloads the file. */
 @font-face {
-  font-family: "Clash Display";
-  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Regular.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Archivo";
+  src: url("./fonts/archivo/Archivo-Variable.woff2") format("woff2");
+  font-weight: 700 800;
   font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Clash Display";
-  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Clash Display";
-  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Semibold.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Clash Display";
-  src: url("../../../../.cache/fonts/clash-display/ClashDisplay-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
+  font-display: optional;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Metric-matched local fallbacks prevent layout shift while self-hosted fonts download. */
+/* Metric-matched local fallbacks prevent layout shift while self-hosted fonts download. The values
+   compare the advance widths of Archivo (width 100) with Arial Bold for an English sample text.
+   A check on 28 pages (en and nl, 390 and 1440 px) found one heading that breaks its lines in
+   another place with the fallback. Other values found more. */
 @font-face {
-  font-family: "Clash Display Fallback";
+  font-family: "Archivo Fallback";
   src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
-  font-weight: 700;
+  font-weight: 100 700;
   font-style: normal;
-  size-adjust: 105.7%;
-  ascent-override: 84.2%;
-  descent-override: 23.7%;
-  line-gap-override: 8.5%;
+  size-adjust: 98.84%;
+  ascent-override: 88.83%;
+  descent-override: 21.25%;
+  line-gap-override: 0%;
 }
 @font-face {
-  font-family: "Clash Display Fallback";
-  src: local("Arial"), local("Liberation Sans");
-  font-weight: 400 600;
+  font-family: "Archivo Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
+  font-weight: 800 900;
   font-style: normal;
-  size-adjust: 95%;
-  ascent-override: 94.7%;
-  descent-override: 26.3%;
-  line-gap-override: 9.5%;
+  size-adjust: 103.74%;
+  ascent-override: 84.63%;
+  descent-override: 20.24%;
+  line-gap-override: 0%;
 }
 
-/* DM Sans - variable body font (latin) */
+/* DM Sans - variable body font (latin). `optional`: the browser uses DM Sans only when the file
+   arrives in a very short period that the browser sets (about 100 ms in Chromium). Otherwise the
+   document keeps the fallback face, also after a client navigation. Thus the body text never
+   changes its line breaks after the first paint. A swap moved blog paragraphs by one line (#293).
+   The root document preloads the upright file. Blog posts with italic text preload the italic
+   file. */
 @font-face {
   font-family: "DM Sans";
   src: url("./fonts/dm-sans/DMSans-Variable.woff2") format("woff2");
   font-weight: 400 700;
   font-style: normal;
-  font-display: swap;
+  font-display: optional;
 }
 @font-face {
   font-family: "DM Sans";
   src: url("./fonts/dm-sans/DMSans-Variable-Italic.woff2") format("woff2");
   font-weight: 400 700;
   font-style: italic;
-  font-display: swap;
+  font-display: optional;
 }
+/* Fallback faces that keep the text width of DM Sans when DM Sans is not used. The values compare
+   the advance widths of the words of all English and Dutch blog posts in DM Sans and in Arial, per
+   weight. Weights 600 and 700 use Arial Bold: its per-word error is lower than that of Arial. */
 @font-face {
   font-family: "DM Sans Fallback";
   src: local("Arial"), local("Liberation Sans");
-  font-weight: 400;
+  font-weight: 100 450;
   font-style: normal;
-  size-adjust: 102.55%;
-  ascent-override: 96.5%;
-  descent-override: 30.2%;
+  size-adjust: 103.86%;
+  ascent-override: 95.32%;
+  descent-override: 29.85%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: "DM Sans Fallback";
   src: local("Arial"), local("Liberation Sans");
-  font-weight: 500 600;
+  font-weight: 451 550;
   font-style: normal;
-  size-adjust: 104.3%;
-  ascent-override: 94.9%;
-  descent-override: 29.7%;
+  size-adjust: 105.77%;
+  ascent-override: 93.6%;
+  descent-override: 29.31%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: "DM Sans Fallback";
   src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
-  font-weight: 700;
+  font-weight: 551 650;
   font-style: normal;
-  size-adjust: 101.4%;
-  ascent-override: 97.6%;
-  descent-override: 30.6%;
+  size-adjust: 100.79%;
+  ascent-override: 98.22%;
+  descent-override: 30.76%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial");
+  font-weight: 651 1000;
+  font-style: normal;
+  size-adjust: 102.45%;
+  ascent-override: 96.63%;
+  descent-override: 30.26%;
   line-gap-override: 0%;
 }
 
@@ -238,7 +244,7 @@
    ============================================ */
 
 @theme {
-  --font-display: "Clash Display", "Clash Display Fallback", system-ui, sans-serif;
+  --font-display: "Archivo", "Archivo Fallback", system-ui, sans-serif;
   --font-body: "DM Sans", "DM Sans Fallback", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
@@ -388,14 +394,20 @@ body {
     0 18px 48px -28px oklch(0% 0 0 / 0.22);
 }
 
+/* Archivo headings: weight 700 for section and card headings, 800 for the page title (`h1`).
+   The letter spacing keeps a visible word space at 18 px and closes up the large sizes a little. */
 @utility text-editorial-heading {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: break-word;
   hyphens: auto;
   hyphenate-limit-chars: 12 5 4;
+  &:where(h1) {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* Bold uppercase display style for headings */
@@ -403,10 +415,13 @@ body {
   font-family: var(--font-display);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   overflow-wrap: break-word;
   hyphens: auto;
   hyphenate-limit-chars: 12 5 4;
+  &:where(h1) {
+    font-weight: 800;
+  }
 }
 
 /* Card title style */
@@ -414,7 +429,7 @@ body {
   font-family: var(--font-display);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   font-size: 1.125rem;
   line-height: 1.4;
   overflow-wrap: break-word;
@@ -425,8 +440,9 @@ body {
 /* Score number style */
 @utility text-score {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 /* Caption/label style */

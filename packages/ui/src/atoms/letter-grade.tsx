@@ -205,22 +205,12 @@ const GradeAndScore = ({
         )}
         {...rest}
       >
-        <span
-          className={cx(
-            "text-score font-semibold leading-none",
-            horizontalTexts[size],
-            texts[band],
-          )}
-        >
+        <span className={cx("text-score leading-none", horizontalTexts[size], texts[band])}>
           {grade}
         </span>
         <span className={cx("w-px self-stretch", dividers[band])} />
         <span
-          className={cx(
-            "text-score font-bold tabular-nums leading-none",
-            horizontalTexts[size],
-            texts[band],
-          )}
+          className={cx("text-score tabular-nums leading-none", horizontalTexts[size], texts[band])}
         >
           {score}
         </span>
@@ -239,7 +229,7 @@ const GradeAndScore = ({
     >
       <span
         className={cx(
-          "text-score font-semibold uppercase tracking-widest leading-none",
+          "text-score uppercase tracking-widest leading-none",
           verticalGrades[size],
           texts[band],
           glows[band],
@@ -249,11 +239,7 @@ const GradeAndScore = ({
       </span>
       {(size === "lg" || size === "xl") && <span className={cx("w-3/4 h-px", dividers[band])} />}
       <span
-        className={cx(
-          "text-score font-bold tabular-nums leading-none",
-          verticalNumbers[size],
-          texts[band],
-        )}
+        className={cx("text-score tabular-nums leading-none", verticalNumbers[size], texts[band])}
       >
         {score}
       </span>
@@ -281,9 +267,7 @@ const GradeOnly = ({
       )}
       {...rest}
     >
-      <span className={cx("text-score font-bold", gradeTexts[size], texts[band], glows[band])}>
-        {grade}
-      </span>
+      <span className={cx("text-score", gradeTexts[size], texts[band], glows[band])}>{grade}</span>
     </span>
   );
 };

@@ -8,6 +8,7 @@
  * form opens with the link `?recovery=1`. After a post the page renders
  * again with the values, the errors and the state of the form.
  */
+import { PageHeader } from "@isagentready/ui/core/header";
 import { m } from "@isagentready/i18n";
 import type { ActionAnswer } from "@isagentready/monitoring-page/model";
 import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
@@ -432,25 +433,20 @@ export const Acquisition = ({
   const linkForm = form?.name === "setup" || form?.name === "recovery" ? form : null;
   const showRecovery = linkForm === null ? recoveryOpen : linkForm.name === "recovery";
   return (
-    <section
-      id="monitoring-acquisition"
-      className="content-product px-4 pb-20 pt-4 sm:px-6 sm:pt-12 lg:pt-16"
-    >
-      <header className="max-w-5xl">
-        <p className="text-label text-primary">{copy.eyebrow}</p>
-        <h1
-          id="monitoring-heading"
-          className="text-editorial-heading mt-3 text-[2rem] leading-[1.03] sm:text-5xl lg:text-[3.6rem]"
-        >
-          {copy.heading}
-        </h1>
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-base-content/70 sm:mt-4 sm:text-lg">
-          {copy.body}
-        </p>
-        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-base-content/70 sm:mt-3 sm:text-sm">
-          {copy.boundedPromise}
-        </p>
-      </header>
+    <section id="monitoring-acquisition" className="content-product px-4 pb-20 sm:px-6">
+      <PageHeader
+        id="monitoring-heading"
+        className="max-w-5xl"
+        kicker={<p className="text-label text-primary">{copy.eyebrow}</p>}
+        lead={copy.body}
+        meta={
+          <p className="max-w-3xl text-sm leading-relaxed text-base-content/70">
+            {copy.boundedPromise}
+          </p>
+        }
+      >
+        {copy.heading}
+      </PageHeader>
       <div className="mt-5 grid items-start gap-10 sm:mt-8 min-[960px]:grid-cols-[minmax(0,7fr)_minmax(20rem,5fr)] min-[960px]:gap-8">
         <section aria-labelledby="monitoring-heading" className="min-w-0">
           {linkForm?.state === "email_sent" ? (

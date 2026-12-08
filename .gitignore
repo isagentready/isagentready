@@ -30,12 +30,8 @@ coverage/
 /apps/*/.output/
 /apps/*/.alchemy/
 
-# Clash Display (ITF Free Font License) may not be redistributed.
-# `tooling/fonts/fetch-fonts.ts` downloads it to /.cache/fonts/, and
-# `tooling/rendering/embed-fonts.ts` writes font-data.ts from it.
+# Local caches, and the font data that `tooling/rendering/embed-fonts.ts` writes.
 /.cache/
-/packages/ui/src/styles/fonts/clash-display/
-/packages/rendering/fonts/ClashDisplay-*
 /packages/rendering/src/font-data.ts
 
 # Local test and comparison output

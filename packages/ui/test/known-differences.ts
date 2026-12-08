@@ -6,8 +6,38 @@
  * - Without `phoenix`, the group is not compared. The test then checks that the group still
  *   differs, so a fix removes the entry.
  */
+import { stepStatusText } from "../src/atoms/scan-progress.tsx";
 import { formatBlogTag } from "../src/features/blog-card.tsx";
 import { countText } from "../src/hooks/count-up.ts";
+
+/** The step status of a Phoenix scan progress step, from the classes of its icon. */
+const phoenixStepStatus = (step: string): string => {
+  if (step.includes("bg-success/15")) {
+    return "done";
+  }
+  if (step.includes("bg-error/15")) {
+    return "error";
+  }
+  if (step.includes("bg-primary/15")) {
+    return "active";
+  }
+  return step.includes("size-4 text-base-content/30") ? "pending" : "skip";
+};
+
+/** Adds the status text, the hidden status icon and the current step to a Phoenix step. */
+const withStepStatus = (step: string): string => {
+  const status = phoenixStepStatus(step);
+  return step
+    .replace('role="listitem"', status === "active" ? 'role="listitem" aria-current="step"' : "$&")
+    .replaceAll(
+      /<span class="(ph-[^"]*size-4[^"]*)"><\/span>/g,
+      '<span class="$1" aria-hidden="true"></span>',
+    )
+    .replace(
+      /(<span class="text-sm font-medium block[^"]*">\s*)([^<]*?)(\s*<\/span>)/,
+      `$1$2<span class="sr-only">, ${stepStatusText(status)}</span>$3`,
+    );
+};
 
 /** The value of an attribute of an HTML start tag, or `undefined`. */
 const attribute = (tag: string, name: string): string | undefined =>
@@ -50,6 +80,55 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
             prefix: attribute(tag, "data-prefix"),
             suffix: attribute(tag, "data-suffix"),
           })}${close}`,
+      ),
+  },
+  {
+    story: "*",
+    group: "all",
+    reason:
+      "The heading font is Archivo since 2026-12-07 (plan `ui-improvements-2026-12`, item 6). Scores and grades use weight 800 through `text-score`, so a class string with `text-score` has no weight utility. The heading font has no weight 900, so `font-black` became `font-extrabold`.",
+    phoenix: (html) =>
+      html.replaceAll(/class="([^"]*)"/g, (match, value: string) => {
+        const classes = value.split(/\s+/).filter((name) => name !== "");
+        const score = classes.includes("text-score");
+        const next = classes.flatMap((name) => {
+          if (score && (name === "font-bold" || name === "font-semibold")) {
+            return [];
+          }
+          if (name === "font-black" && classes.includes("font-display")) {
+            return ["font-extrabold"];
+          }
+          return [name];
+        });
+        // Leave an unchanged attribute as it is, so the rewrites of other entries still match.
+        return next.join(" ") === classes.join(" ") ? match : `class="${next.join(" ")}"`;
+      }),
+  },
+  {
+    story: "prose/default",
+    group: "all",
+    reason:
+      "The article headings set their weight through `text-editorial-heading` (Archivo 700) only. Phoenix adds `font-bold` to the `h2` and `font-semibold` to the `h3`. Archivo has no weight 600, so the browser drew the `h3` at 700 in both.",
+    phoenix: (html) =>
+      html
+        .replaceAll(
+          'class="text-editorial-heading text-2xl font-bold mt-10',
+          'class="text-editorial-heading text-2xl mt-10',
+        )
+        .replaceAll(
+          'class="text-editorial-heading text-xl font-semibold mt-8',
+          'class="text-editorial-heading text-xl mt-8',
+        ),
+  },
+  {
+    story: "result_summary_card",
+    group: "all",
+    reason:
+      "The large score of the result summary card uses `text-score` (Archivo 800) instead of `font-display font-bold` (700), as each score figure does since 2026-12-07.",
+    phoenix: (html) =>
+      html.replaceAll(
+        'class="font-display mt-1 text-4xl font-bold ',
+        'class="text-score mt-1 text-4xl ',
       ),
   },
   {
@@ -416,9 +495,14 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "*",
     group: "all",
     reason:
-      "CommandBlock scrolls single-line commands horizontally with keyboard focus instead of breaking flags mid-word, and CtaCard sets min-w-0 on the action column to contain horizontal scrolling.",
+      "CommandBlock scrolls single-line commands horizontally with keyboard focus instead of breaking flags mid-word, and CtaCard sets min-w-0 on the action column to contain horizontal scrolling. The command panels of the platform cards also scroll with keyboard focus instead of clipping the end of a long command.",
     phoenix: (html) =>
       html
+        .replaceAll(
+          /(<(?:code|span)\b[^>]*?)class="font-mono (text-(?:xs|sm)) flex-1 min-w-0 truncate( text-base-content\/\d+)?( hidden)?\s*"/g,
+          (_match, start: string, size: string, color = "", hidden = "") =>
+            `${start}tabindex="0" class="font-mono ${size}${color} flex-1 min-w-0 overflow-x-auto whitespace-nowrap py-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring${hidden}"`,
+        )
         .replaceAll(
           /(<code\b[^>]*?)class="font-mono text-sm flex-1 min-w-0 wrap-break-word"/g,
           '$1tabindex="0" class="font-mono text-xs sm:text-[0.8125rem] flex-1 min-w-0 overflow-x-auto whitespace-nowrap py-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"',
@@ -442,11 +526,27 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
           "https://github.com/isagentready/isagentready-skills",
         ),
   },
+  ...["features/checkpoint_row", "features/category_section"].map((story): KnownDifference => ({
+    story,
+    group: "all",
+    reason:
+      "A checkpoint row puts its badge below the label on a phone, so a long label and its category do not wrap into each other. From the `sm` width the row keeps the Phoenix layout. An open row also allows a long label to break.",
+    phoenix: (html) =>
+      html
+        .replaceAll(
+          'class="flex flex-wrap items-center gap-2 text-sm font-medium"',
+          'class="flex flex-col items-start gap-1 text-sm font-medium sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"',
+        )
+        .replaceAll(
+          'class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium"',
+          'class="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm font-medium break-words sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"',
+        ),
+  })),
   {
     story: "dev_tools_card",
     group: "all",
     reason:
-      "DevToolsCard uses sentence case for badge, heading and link labels and links to the isagentready organisation repository.",
+      "DevToolsCard uses sentence case for badge, heading and link labels and links to the isagentready organisation repository. The MCP server link goes to npmx.dev, as the maintainer asked on 2026-12-08.",
     phoenix: (html) =>
       html
         .replaceAll("DEVELOPER TOOLS", "Developer tools")
@@ -456,6 +556,47 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
         .replaceAll(
           "https://github.com/bartwaardenburg/isagentready-skills",
           "https://github.com/isagentready/isagentready-skills",
-        ),
+        )
+        .replaceAll("https://www.npmjs.com/package/", "https://npmx.dev/package/"),
+  },
+  ...["cta_card", "skill_install_card", "dev_tools_card"].map((story): KnownDifference => ({
+    story,
+    group: "all",
+    reason:
+      "CtaCard has a second, inline layout for a page where another action must stay the strongest element. The section names its layout in `data-layout`. The split layout keeps the Phoenix markup.",
+    phoenix: (html) =>
+      html.replaceAll(/(<section\b[^>]*\bclass="relative\s*")/g, '$1 data-layout="split"'),
+  })),
+  {
+    story: "file_upload",
+    group: "all",
+    reason:
+      "The helper text of a field uses `text-base-content/80`. Phoenix used `/50`, which axe measured at 3.36:1 on the light page background.",
+    phoenix: (html) =>
+      html.replaceAll(
+        'class="text-sm text-base-content/50"',
+        'class="text-sm text-base-content/80"',
+      ),
+  },
+  {
+    story: "atoms/scan_progress",
+    group: "all",
+    reason:
+      "A done or failed step shows its status icon (check or cross) instead of its category icon, so a completed step differs from a running step by shape and not only by color.",
+    phoenix: (html) =>
+      html
+        .replaceAll(/ph-[a-z-]+(-bold size-4 text-success)/g, "ph-check$1")
+        .replaceAll(/ph-[a-z-]+(-bold size-4 text-error)/g, "ph-x$1"),
+  },
+  {
+    story: "atoms/scan_progress",
+    group: "all",
+    reason:
+      'Each step has a status text for assistive technology (issue 302). Phoenix showed the status only with an icon. The status icon is hidden from assistive technology, and the running step has `aria-current="step"`.',
+    phoenix: (html) =>
+      html.replaceAll(
+        /<div class="[^"]*" role="listitem"[\s\S]*?(?=<div class="[^"]*" role="listitem"|<\/div>\s*<\/div>\s*$)/g,
+        withStepStatus,
+      ),
   },
 ];

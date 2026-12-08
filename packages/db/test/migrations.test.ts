@@ -31,6 +31,7 @@ describe("migrations", () => {
       "0014_outcome_crawler_identity.sql",
       "0015_ranking_headlines.sql",
       "0016_drop_browser_probe.sql",
+      "0017_report_request_site.sql",
     ]);
   });
 });

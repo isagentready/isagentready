@@ -39,7 +39,7 @@ import { formatDate, type RenderTexts } from "./texts.ts";
 
 /** One bundled font file, as base64 of the WOFF2 bytes. */
 export interface EmbeddedFont {
-  readonly family: "Clash Display" | "DM Sans";
+  readonly family: "Archivo" | "DM Sans";
   /** A CSS weight: `700`, or a range such as `400 700`. */
   readonly weight: string;
   readonly woff2Base64: string;
@@ -88,18 +88,18 @@ h1, h2, h3 { font-weight: inherit; }
 .cover .accent-line { position: absolute; top: 0; left: 0; right: 0; }
 .cover-brand-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 48px; }
 .cover-logo { width: 28px; height: 28px; }
-.cover-brand { font-family: "Clash Display", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: #B5AFA6; }
+.cover-brand { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; text-transform: uppercase; color: #B5AFA6; }
 .cover-subtitle { font-size: 11px; font-weight: 500; color: #8E887E; letter-spacing: 3px; text-transform: uppercase; margin-top: 6px; margin-bottom: 40px; }
-.cover-domain { font-family: "Clash Display", sans-serif; font-weight: 700; font-size: 28px; color: ${INK_HEX}; margin-top: 8px; overflow-wrap: anywhere; letter-spacing: 0.5px; max-width: 100%; }
+.cover-domain { font-family: "Archivo", sans-serif; font-weight: 800; font-size: 28px; color: ${INK_HEX}; margin-top: 8px; overflow-wrap: anywhere; letter-spacing: -0.01em; max-width: 100%; }
 .cover-date { font-size: 11px; color: #8E887E; margin-top: 8px; }
 .hero-row { display: flex; align-items: center; justify-content: center; gap: 24px; margin-top: 24px; width: 100%; }
 .hero-left { display: flex; flex-direction: column; align-items: center; }
 .gauge-wrap { position: relative; width: 180px; height: 180px; }
 .gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 28px; }
-.gauge-score { font-family: "Clash Display", sans-serif; font-size: 48px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge-score { font-family: "Archivo", sans-serif; font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .gauge-score.unavailable { font-size: 18px; line-height: 1.2; }
 .gauge-label { font-size: 9px; color: #8E887E; margin-top: 4px; line-height: 1.3; }
-.grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 20px; border-radius: 16px; font-family: "Clash Display", sans-serif; font-size: 22px; font-weight: 700; margin-top: 12px; border: 2px solid; }
+.grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 20px; border-radius: 16px; font-family: "Archivo", sans-serif; font-size: 22px; font-weight: 800; margin-top: 12px; border: 2px solid; }
 .cover-summary { max-width: 460px; margin: 16px auto 0; font-size: 11px; color: #6B655D; line-height: 1.7; }
 .profiles { list-style: none; }
 .cover-footer { margin-top: auto; padding-bottom: 14px; width: 100%; }
@@ -109,8 +109,8 @@ h1, h2, h3 { font-weight: inherit; }
 .page-footer { margin-top: 36px; padding-top: 12px; border-top: 1px solid #E5E1DB; }
 .page-content { padding: 20px 32px 0; }
 .section-header { margin-bottom: 20px; }
-.section-num { font-family: "Clash Display", sans-serif; font-size: 11px; font-weight: 600; color: #8E887E; letter-spacing: 2px; margin-bottom: 2px; }
-.section-title { font-family: "Clash Display", sans-serif; font-size: 20px; font-weight: 700; color: ${INK_HEX}; letter-spacing: 0.04em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid #E5E1DB; }
+.section-num { font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 600; color: #8E887E; letter-spacing: 2px; margin-bottom: 2px; }
+.section-title { font-family: "Archivo", sans-serif; font-size: 20px; font-weight: 700; color: ${INK_HEX}; letter-spacing: 0.02em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid #E5E1DB; }
 .section-desc { font-size: 11px; color: #6B655D; margin-top: 6px; }
 .cat-bars { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .cat-bar-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: ${NEUTRAL_BG_HEX}; border-radius: 20px; border-top: 2px solid; break-inside: avoid; }
@@ -118,15 +118,15 @@ h1, h2, h3 { font-weight: inherit; }
 .cat-bar-weight { font-size: 10px; font-weight: 400; color: #6B655D; }
 .cat-bar-track { flex: 1; height: 6px; background: #E5E1DB; border-radius: 3px; overflow: hidden; }
 .cat-bar-fill { height: 100%; border-radius: 3px; }
-.cat-bar-pct { flex: 0 0 auto; min-width: 40px; text-align: right; font-family: "Clash Display", sans-serif; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cat-bar-grade { flex: 0 0 32px; text-align: center; font-family: "Clash Display", sans-serif; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 12px; }
+.cat-bar-pct { flex: 0 0 auto; min-width: 40px; text-align: right; font-family: "Archivo", sans-serif; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cat-bar-grade { flex: 0 0 32px; text-align: center; font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 12px; }
 .category-block { margin-bottom: 20px; }
 .cat-block-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-radius: 20px 20px 0 0; border-top: 2px solid; break-after: avoid; }
 .cat-block-left { display: flex; align-items: center; gap: 10px; }
 .cat-block-dot { width: 8px; height: 8px; border-radius: 50%; }
-.cat-block-name { font-family: "Clash Display", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; text-transform: uppercase; letter-spacing: 0.04em; }
+.cat-block-name { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; text-transform: uppercase; letter-spacing: 0.02em; }
 .cat-block-weight { font-size: 9px; font-weight: 500; color: #6B655D; background: #EFEDE9; padding: 2px 8px; border-radius: 12px; }
-.cat-block-score { font-family: "Clash Display", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; font-variant-numeric: tabular-nums; }
+.cat-block-score { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; font-variant-numeric: tabular-nums; }
 .checkpoint-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .checkpoint-table thead { display: table-header-group; }
 .checkpoint-table th { text-align: left; font-size: 9px; font-weight: 600; color: #6B655D; text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 12px; background: #EFEDE9; border-bottom: 1px solid #E5E1DB; }
@@ -147,7 +147,7 @@ h1, h2, h3 { font-weight: inherit; }
 .rec-list { list-style: none; }
 .rec-item { display: flex; gap: 12px; padding: 14px 16px; border-radius: 20px; margin-bottom: 8px; break-inside: avoid; background: ${NEUTRAL_BG_HEX}; border-top: 2px solid #E5E1DB; }
 .rec-item.top { border-top-color: #2DD4A8; background: #EDFDF8; }
-.rec-number { flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Clash Display", sans-serif; font-size: 12px; font-weight: 700; background: #E5E1DB; color: #4A4640; }
+.rec-number { flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Archivo", sans-serif; font-size: 12px; font-weight: 700; background: #E5E1DB; color: #4A4640; }
 .rec-item.top .rec-number { background: #0C7B6B; color: #FFFFFF; }
 .rec-content { flex: 1; min-width: 0; }
 .rec-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
@@ -296,8 +296,9 @@ const cover = (input: ReportHtmlInput, generated: string): string => {
 <div class="cover-footer"><div class="footer-line"></div>${footer(texts, generated, "footer-text")}</div></section>`;
 };
 
-export const sectionHeader = (number: string, title: string, note: string): string =>
-  `<header class="section-header"><div class="section-num" aria-hidden="true">${number}</div><h2 class="section-title">${e(title)}</h2><p class="section-desc">${e(note)}</p></header>`;
+/** A section header. A `null` note leaves out the description line. */
+export const sectionHeader = (number: string, title: string, note: string | null): string =>
+  `<header class="section-header"><div class="section-num" aria-hidden="true">${number}</div><h2 class="section-title">${e(title)}</h2>${note === null ? "" : `<p class="section-desc">${e(note)}</p>`}</header>`;
 
 const accent = (id: CategoryBlock["id"]): string => (id === null ? NEUTRAL_HEX : categoryHex[id]);
 

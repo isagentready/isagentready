@@ -20,6 +20,8 @@ export type FooterProps = Omit<ComponentPropsWithoutRef<"footer">, "className" |
   readonly year?: number | undefined;
   /** Link groups that replace the default navigation. */
   readonly links?: ReactNode;
+  /** An extra item at the end of the legal links, for example a settings button. */
+  readonly legalExtra?: ReactNode;
   /** Extra content below the link groups. */
   readonly children?: ReactNode;
 };
@@ -29,18 +31,24 @@ const groupLabels: Readonly<Record<NavGroup["key"], () => string>> = {
   resources: m.default_resources_2ab978e4,
 };
 
-const linkClass =
+/** The classes of a footer link. A button in the link list uses them too. */
+export const footerLinkClass =
   "text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200";
+
+const isPresent = (node: ReactNode): boolean =>
+  node !== undefined && node !== null && node !== false;
 
 type FooterLink = { readonly key: string; readonly label: string; readonly path: string };
 
 const LinkGroup = ({
   title,
   links,
+  extra,
   ...rest
 }: {
   readonly title: string;
   readonly links: ReadonlyArray<FooterLink>;
+  readonly extra?: ReactNode;
   readonly "data-footer-navigation": string;
 }): ReactElement => (
   <div {...rest}>
@@ -50,11 +58,12 @@ const LinkGroup = ({
     <ul className="space-y-2.5">
       {links.map((link) => (
         <li key={link.key}>
-          <Link href={link.path} className={linkClass}>
+          <Link href={link.path} className={footerLinkClass}>
             {link.label}
           </Link>
         </li>
       ))}
+      {isPresent(extra) && <li>{extra}</li>}
     </ul>
   </div>
 );
@@ -62,9 +71,11 @@ const LinkGroup = ({
 const DefaultLinks = ({
   locale,
   siteConfig,
+  legalExtra,
 }: {
   readonly locale: string;
   readonly siteConfig: SiteConfig | null;
+  readonly legalExtra: ReactNode;
 }): ReactElement => (
   <>
     {navGroups(navLinks(siteConfig, locale)).map((group) => (
@@ -78,6 +89,7 @@ const DefaultLinks = ({
     <LinkGroup
       data-footer-navigation="legal"
       title={m.default_legal_a8d05938()}
+      extra={legalExtra}
       links={legalNavigation.map((item) => ({
         key: item.key,
         label: item.label(),
@@ -87,9 +99,6 @@ const DefaultLinks = ({
   </>
 );
 
-const isPresent = (node: ReactNode): boolean =>
-  node !== undefined && node !== null && node !== false;
-
 /** The site footer with the logo, the link groups and the copyright. */
 export const Footer = ({
   locale = "en",
@@ -97,6 +106,7 @@ export const Footer = ({
   className,
   year,
   links,
+  legalExtra,
   children,
   ...rest
 }: FooterProps): ReactElement => {
@@ -132,7 +142,11 @@ export const Footer = ({
             </p>
           </div>
           <div className="md:col-span-7 lg:col-span-8 flex flex-wrap gap-12 md:gap-16 md:justify-end">
-            {isPresent(links) ? links : <DefaultLinks locale={locale} siteConfig={siteConfig} />}
+            {isPresent(links) ? (
+              links
+            ) : (
+              <DefaultLinks locale={locale} siteConfig={siteConfig} legalExtra={legalExtra} />
+            )}
           </div>
         </div>
         {isPresent(children) && <div className="mt-8">{children}</div>}
