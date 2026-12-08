@@ -14,6 +14,7 @@
  * an issue for each item. HTML comments and fenced code blocks do not count.
  */
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 const DEFERRAL_HEADING =
@@ -30,8 +31,10 @@ const ISSUE_REFERENCE =
   /(?:^|[\s(])(?:(?<repo>[\w.-]+\/[\w.-]+))?#(?<number>\d+)\b|https:\/\/github\.com\/(?<urlRepo>[\w.-]+\/[\w.-]+)\/issues\/(?<urlNumber>\d+)\b/gu;
 const TABLE_ROW = /^\|/u;
 const LIST_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/u;
-const HTML_COMMENT = /<!--[\s\S]*?-->/gu;
-const FENCED_BLOCK = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gmu;
+const COMMENT_START = "<!--";
+const COMMENT_END = "-->";
+const FENCED_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[^\n]*$/gmu;
+const UNCLOSED_COMMENT = /^ {0,3}<!--/mu;
 
 type SectionKind = "deferral" | "possible";
 type LineKind = "blank" | "heading" | "start" | "continue";
@@ -71,8 +74,38 @@ export interface IssueReference {
 
 const EMPTY_CLASSIFY: ClassifyState = { blocks: [], sections: [] };
 
+const COMMENT_PREFIX = /<(?:!-?)?$/u;
+
+/**
+ * Removes each closed HTML comment. After each cut, the scan reads the cut again
+ * with the start of a marker before it, so a removal cannot join a new start marker.
+ * The scan stops at a start marker without an end marker.
+ */
+const stripClosedComments = (body: string): string => {
+  let kept = "";
+  let rest = body;
+  for (;;) {
+    const start = Str.indexOf(COMMENT_START)(rest);
+    const inside = Option.isSome(start) ? Str.slice(start.value + COMMENT_START.length)(rest) : "";
+    const end = Option.isSome(start) ? Str.indexOf(COMMENT_END)(inside) : Option.none();
+    if (Option.isNone(start) || Option.isNone(end)) {
+      return `${kept}${rest}`;
+    }
+    const before = `${kept}${Str.slice(0, start.value)(rest)}`;
+    const prefix = COMMENT_PREFIX.exec(before)?.[0] ?? "";
+    kept = Str.slice(0, before.length - prefix.length)(before);
+    rest = `${prefix}${Str.slice(end.value + COMMENT_END.length)(inside)}`;
+  }
+};
+
+/** An unclosed comment at the start of a line runs to the end of the body, as in CommonMark. */
+const stripUnclosedComment = (body: string): string => {
+  const unclosed = UNCLOSED_COMMENT.exec(body);
+  return unclosed === null ? body : Str.slice(0, unclosed.index)(body);
+};
+
 const stripNonProse = (body: string): string =>
-  Str.replace(FENCED_BLOCK, "")(Str.replace(HTML_COMMENT, "")(body));
+  stripUnclosedComment(Str.replace(FENCED_BLOCK, "")(stripClosedComments(body)));
 
 /** Converts a line that is bold text only (`**Follow-ups**`) to a heading. */
 const normalizeHeading = (line: string): string => {

@@ -183,6 +183,84 @@ describe("findDeferrals", () => {
     expect(findDeferrals(template)).toEqual([]);
   });
 
+  it("ignores a deferral phrase in a comment that a removal joins", () => {
+    expect(findDeferrals("<!<!---->-- Out of scope: the badge. -->")).toEqual([]);
+    expect(findDeferrals("<!<!<!------>---->-- Out of scope: the badge. -->")).toEqual([]);
+  });
+
+  it("ignores the text after an unclosed comment", () => {
+    expect(findDeferrals("Fixes the badge.\n\n<!-- Out of scope: the cache.")).toEqual([]);
+    expect(findDeferrals("<!<!---->-- Out of scope: the cache.")).toEqual([]);
+  });
+
+  it("reads the text after the first end marker of nested comment markers", () => {
+    expect(findDeferrals("<!-- a <!-- b --> The cache is out of scope. -->")).toEqual([
+      "The cache is out of scope. -->",
+    ]);
+    expect(findDeferrals("<!-- a <!-- out of scope --> The badge is fixed.")).toEqual([]);
+  });
+
+  it("reads a comment start marker in code as code", () => {
+    const fenced = Arr.join(["~~~html", "<!--", "~~~", "The badge is out of scope."], "\n");
+    expect(findDeferrals(fenced)).toEqual(["The badge is out of scope."]);
+    expect(findDeferrals("Use `<!--` to open a comment.\n\nThe badge is out of scope.")).toEqual([
+      "The badge is out of scope.",
+    ]);
+    expect(findDeferrals("Use ``a `<!--` b`` here.\n\nThe badge is out of scope.")).toEqual([
+      "The badge is out of scope.",
+    ]);
+  });
+
+  it("reads a comment after an unclosed backtick", () => {
+    expect(findDeferrals("A ` tick. <!-- out of scope -->\n\nThe badge is fixed.")).toEqual([]);
+  });
+
+  it("removes a comment before a fence in the comment can hide later prose", () => {
+    const body = Arr.join(
+      [
+        "<!--",
+        "~~~",
+        "-->",
+        "## Possible follow-ups",
+        "- Update the badge.",
+        "",
+        "~~~",
+        "code",
+        "~~~",
+      ],
+      "\n",
+    );
+    expect(findPossibleFollowUps(body)).toEqual(["- Update the badge."]);
+  });
+
+  it("reads a comment start marker in an indented fence as code", () => {
+    expect(findDeferrals("  ~~~html\n<!--\n  ~~~\n\nThe badge is out of scope.")).toEqual([
+      "The badge is out of scope.",
+    ]);
+  });
+
+  it("reads an unclosed comment start marker in a line as text", () => {
+    expect(findDeferrals("Use `a ``` <!--` here.\n\nThe badge is out of scope.")).toEqual([
+      "The badge is out of scope.",
+    ]);
+  });
+
+  it("removes a comment between backticks", () => {
+    expect(findDeferrals("Example `x.\n\n<!-- out of scope -->\n\n`y.")).toEqual([]);
+    expect(findDeferrals("Use \\` here. <!-- out of scope --> Use \\` there.")).toEqual([]);
+  });
+
+  it("removes many comments", () => {
+    const body = `${Str.repeat(20_000)("<!---->")}\nThe badge is out of scope.`;
+    expect(findDeferrals(body)).toEqual(["The badge is out of scope."]);
+  });
+
+  it("keeps the prose around closed comments", () => {
+    expect(
+      findDeferrals("<!-- a --> The cache is <!-- b --> out of scope. <!-- out of scope -->"),
+    ).toEqual(["The cache is  out of scope."]);
+  });
+
   it("stops a bold deferral heading at the next heading", () => {
     for (const heading of ["**Not in this change**", "**Follow-ups:**", "__Out of scope__:"]) {
       const body = `${heading}\n\n- The badge stays open.\n\n**Validation**\n\n- Tests pass.`;
