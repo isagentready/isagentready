@@ -6,12 +6,23 @@
  * props to `stripEffects` first. Both bundles must hold the counters and have the same hash, or
  * each deploy fails or updates every runner image (#260).
  */
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Bundle from "alchemy/Bundle";
 import { stripEffects } from "alchemy/Diff";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { fileURLToPath } from "node:url";
-import { coverageContainerSettings } from "../../apps/scan-runner/src/fallowCloud/runnerCoverage.ts";
+import {
+  coverageContainerSettings,
+  createSourceMapRemapper,
+  loadDirectorySourceMaps,
+} from "../../apps/scan-runner/src/fallowCloud/runnerCoverage.ts";
 
 /** A runner source file without imports below `apps/`, so the plugin instruments it. */
 const ENTRY = fileURLToPath(
@@ -23,11 +34,16 @@ const settings = coverageContainerSettings({
   FALLOW_COMMIT_SHA: "0123456789abcdef0123456789abcdef01234567",
 });
 
-/** Bundles the entry with the plugins of `build`, and gives the code and the hash. */
+const serverSettings = coverageContainerSettings({
+  FALLOW_INGEST_KEY: "fallow_srv_k1_lane-test-value",
+  FALLOW_COMMIT_SHA: "0123456789abcdef0123456789abcdef01234567",
+});
+
+/** Bundles the entry with the plugins and output options of `build`, and gives the code and the hash. */
 const bundleWith = (build: typeof settings.build) =>
   Bundle.build(
     { input: ENTRY, platform: "node", plugins: build?.input.plugins },
-    { format: "esm" },
+    { format: "esm", ...build?.output },
   ).pipe(
     Effect.map(({ files: [entry], hash }) => ({
       hash,
@@ -35,6 +51,21 @@ const bundleWith = (build: typeof settings.build) =>
         typeof entry.content === "string" ? entry.content : new TextDecoder().decode(entry.content),
     })),
   );
+
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+const decodeInlineSourceMap = (code: string) =>
+  Effect.gen(function* () {
+    const trimmed = Str.trimEnd(code);
+    const lastLineAt = Str.lastIndexOf("\n")(trimmed);
+    const lastLine = Option.isSome(lastLineAt) ? Str.slice(lastLineAt.value + 1)(trimmed) : trimmed;
+    const marker = "base64,";
+    const markerAt = Str.indexOf(marker)(lastLine);
+    expect(markerAt._tag).toBe("Some");
+    const encoded =
+      markerAt._tag === "Some" ? Str.slice(markerAt.value + marker.length)(lastLine) : "";
+    return yield* decodeJson(Buffer.from(encoded, "base64").toString("utf8"));
+  });
 
 describe("the runner bundle with coverage", () => {
   it.effect("holds the counters when Alchemy creates or updates a runner image", () =>
@@ -52,5 +83,43 @@ describe("the runner bundle with coverage", () => {
       expect(compared.code).toContain("__coverage__");
       expect(compared.hash).toBe(applied.hash);
     }),
+  );
+
+  it.effect(
+    "embeds an inline source map without source text for server-ingest keys and keeps the same hash after stripEffects",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const dir = yield* fs.makeTempDirectoryScoped({ prefix: "runner-bundle-map-" });
+          const applied = yield* bundleWith(serverSettings.build);
+          const compared = yield* bundleWith(stripEffects(serverSettings).build);
+          expect(compared.hash).toBe(applied.hash);
+          expect(applied.code).toContain("sourceMappingURL=data:application/json;");
+          const decodedMap = yield* decodeInlineSourceMap(applied.code);
+          expect(typeof decodedMap === "object" && decodedMap !== null).toBe(true);
+          if (typeof decodedMap === "object" && decodedMap !== null) {
+            expect(Reflect.has(decodedMap, "sourcesContent")).toBe(false);
+          }
+
+          const bundlePath = path.join(dir, "index.mjs");
+          yield* fs.writeFileString(bundlePath, applied.code);
+          const maps = yield* loadDirectorySourceMaps(dir);
+          const lines = Str.split("\n")(applied.code);
+          const lineIndex = Arr.findFirstIndex(lines, (line) =>
+            Str.includes("SCAN_RUNNER_SLOTS =")(line),
+          );
+          expect(lineIndex._tag).toBe("Some");
+          if (lineIndex._tag === "Some") {
+            const remap = createSourceMapRemapper(maps);
+            expect(remap(bundlePath, lineIndex.value + 1, 0)).toEqual({
+              filePath: "apps/scan-runner/src/scan/instances.ts",
+              line: 6,
+              column: 0,
+            });
+          }
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

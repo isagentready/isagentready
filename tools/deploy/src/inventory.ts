@@ -2,15 +2,18 @@
  * The scope of the static inventory that `pnpm stack:deploy` uploads to Fallow Cloud
  * (docs/operations/fallow-cloud.md).
  *
- * Only the runner containers send runtime coverage. An inventory of the whole repository makes
- * Fallow Cloud count each Worker function, test and tool as unused. So the inventory holds only
- * the files that `istanbulPlugin` instruments in a runner bundle:
+ * The runner containers and the API Worker send runtime coverage. An inventory of the whole
+ * repository makes Fallow Cloud count Website Worker functions, tests and tools as unused. So the
+ * inventory holds only the files that `istanbulPlugin` instruments in a runner or API Worker bundle:
  *
- * 1. The entries are the modules of `apps/scan-runner/src/` that `alchemy.run.ts` imports.
+ * 1. The entries are the modules of `apps/scan-runner/src/` and `apps/api/src/worker.ts` that
+ *    `alchemy.run.ts` imports. Deploy-time-only modules (`apps/api/src/ReplayDocuments.ts`,
+ *    `apps/api/src/config/workerCoverage.ts`) stay out of the inventory.
  * 2. The script follows each import, re-export, dynamic import and `require` call of those
  *    entries: relative paths and the `exports` of the workspace packages, with the conditions of
- *    the Node bundle of Alchemy (`import` for an import, `require` for a `require` call). A
- *    package from npm and a Node built-in end the walk.
+ *    the bundle (`import` for an import, `require` for a `require` call). A package from npm, a
+ *    Node built-in, deploy-time-only Worker build helpers, and git-ignored generated modules
+ *    (`packages/rendering/src/font-data.ts`, `packages/i18n/src/paraglide/`) end the walk.
  * 3. An `import type` or `export type` statement adds no code. With `verbatimModuleSyntax`,
  *    `import { type A } from "x"` still runs `x`, so the walk follows it. A re-export of types
  *    only (`export { type A } from "x"`) adds no code.
@@ -22,8 +25,8 @@
  * in a folder with an inventory file as its own path. A Git submodule is a folder for Fallow, so
  * it gives `<path>/**`.
  *
- * An import that the script cannot resolve stops the deploy before the upload: an inventory with
- * a gap would show runner functions as untracked.
+ * An import that the script cannot resolve stops the upload: an inventory with a gap would show
+ * runner functions as untracked. The deploy continues (`main.ts`).
  */
 import { instrumentsPath } from "@isagentready/coverage-instrument";
 import * as Arr from "effect/Array";
@@ -36,11 +39,25 @@ import * as Str from "effect/String";
 import { parseSync } from "oxc-parser";
 import { DeployError } from "./plan.ts";
 
-/** The stack module. Its imports below `RUNNER_SOURCE` are the runner programs. */
+/** The stack module. Its runner entries and API Worker entry are the instrumented runtime roots. */
 const STACK_MODULE = "alchemy.run.ts";
 const RUNNER_SOURCE = "apps/scan-runner/src/";
+const API_WORKER_ENTRY = "apps/api/src/worker.ts";
+/** Git-ignored generated files and deploy-time-only modules eliminated by `__ALCHEMY_RUNTIME__`. */
+const SKIPPED_MODULES = new Set([
+  "packages/rendering/src/font-data.ts",
+  "apps/api/src/config/workerCoverage.ts",
+]);
+const GENERATED_PREFIXES: ReadonlyArray<string> = ["packages/i18n/src/paraglide/"];
 const WORKSPACE_MANIFEST = /^(?:apps|packages|lib|tools)\/[^/]+\/package\.json$/;
 const WORKSPACE_SCOPE = "@isagentready/";
+
+const isCoveredEntry = (path: string): boolean =>
+  Str.startsWith(RUNNER_SOURCE)(path) || path === API_WORKER_ENTRY;
+
+const isSkippedModule = (path: string): boolean =>
+  SKIPPED_MODULES.has(path) ||
+  Arr.some(GENERATED_PREFIXES, (prefix) => Str.startsWith(prefix)(path));
 
 /** Reads one file of the repository at its root-relative path. */
 type ReadFile = (path: string) => Effect.Effect<string, DeployError>;
@@ -310,6 +327,9 @@ const moduleSpecifiers = (
   path: string,
   source: string,
 ): Effect.Effect<ReadonlyArray<Specifier>, DeployError> => {
+  if (Str.endsWith(".json")(path)) {
+    return Effect.succeed([]);
+  }
   const parsed = parseSync(path, source, { sourceType: "module" });
   if (parsed.errors.length > 0) {
     return Effect.fail(fail(`${path} does not parse, so the inventory scope is unknown.`));
@@ -328,9 +348,25 @@ const moduleSpecifiers = (
   });
 };
 
+const resolveWorkspaceTarget = (
+  specifier: string,
+  kind: ImportKind,
+  workspaces: ReadonlyMap<string, Workspace>,
+): string | null => {
+  const parts = Str.split("/")(specifier);
+  const workspace = workspaces.get(Arr.join(parts.slice(0, 2), "/"));
+  if (workspace === undefined) {
+    return null;
+  }
+  const subpath = parts.length > 2 ? `./${Arr.join(parts.slice(2), "/")}` : ".";
+  const exported = matchExport(workspace.exports, subpath, CONDITIONS[kind]);
+  return exported === null ? null : joinPath(workspace.folder, exported);
+};
+
 /**
  * The root-relative file of `specifier` in the module at `importer`, null for a package from
- * npm or a Node built-in, or a failure for a repository import without a tracked file.
+ * npm, a Node built-in or a git-ignored generated module, or a failure for a repository import
+ * without a tracked file.
  */
 const resolveSpecifier = (
   importer: string,
@@ -345,17 +381,17 @@ const resolveSpecifier = (
   if (Str.startsWith(".")(specifier)) {
     target = joinPath(folderOf(importer), specifier);
   } else if (Str.startsWith(WORKSPACE_SCOPE)(specifier)) {
-    const parts = Str.split("/")(specifier);
-    const workspace = workspaces.get(Arr.join(parts.slice(0, 2), "/"));
-    const subpath = parts.length > 2 ? `./${Arr.join(parts.slice(2), "/")}` : ".";
-    const exported =
-      workspace === undefined ? null : matchExport(workspace.exports, subpath, CONDITIONS[kind]);
-    target =
-      workspace === undefined || exported === null ? null : joinPath(workspace.folder, exported);
+    target = resolveWorkspaceTarget(specifier, kind, workspaces);
   } else {
     return Effect.succeed(null);
   }
-  return target !== null && tracked.has(target) ? Effect.succeed(target) : Effect.fail(unresolved);
+  if (target === null) {
+    return Effect.fail(unresolved);
+  }
+  if (isSkippedModule(target)) {
+    return Effect.succeed(null);
+  }
+  return tracked.has(target) ? Effect.succeed(target) : Effect.fail(unresolved);
 };
 
 /** The workspace packages of the repository, by package name. */
@@ -390,10 +426,10 @@ const moduleImports = (
   );
 
 /**
- * The tracked files that a runner bundle holds, from the runner entries that `STACK_MODULE`
- * imports. `tracked` holds the output of `git ls-files`.
+ * The tracked files that the instrumented runner and API Worker bundles hold, from the covered
+ * entries that `STACK_MODULE` imports. `tracked` holds the output of `git ls-files`.
  */
-const runnerModules = (
+const coveredModules = (
   tracked: ReadonlyArray<string>,
   read: ReadFile,
 ): Effect.Effect<ReadonlyArray<string>, DeployError> =>
@@ -402,10 +438,12 @@ const runnerModules = (
     const workspaces = yield* loadWorkspaces(tracked, read);
     const entries = Arr.filter(
       yield* moduleImports(STACK_MODULE, read, workspaces, trackedSet),
-      (target) => Str.startsWith(RUNNER_SOURCE)(target),
+      isCoveredEntry,
     );
     if (entries.length === 0) {
-      return yield* fail(`${STACK_MODULE} imports no runner module below ${RUNNER_SOURCE}.`);
+      return yield* fail(
+        `${STACK_MODULE} imports no covered module below ${RUNNER_SOURCE} or ${API_WORKER_ENTRY}.`,
+      );
     }
     const seen = new Set<string>(entries);
     const queue = [...entries];
@@ -514,12 +552,12 @@ export const trackedPaths = (output: string): TrackedPaths => {
   return { files: Arr.dedupe(files), submodules };
 };
 
-/** The inventory scope of the runner bundles for the tracked paths of `HEAD`. */
+/** The inventory scope of the runner and API Worker bundles for the tracked paths of `HEAD`. */
 export const inventoryScope = (
   tracked: TrackedPaths,
   read: ReadFile,
 ): Effect.Effect<InventoryScope, DeployError> =>
-  Effect.map(runnerModules(tracked.files, read), (modules) => {
+  Effect.map(coveredModules(tracked.files, read), (modules) => {
     const files = Arr.filter(modules, instrumentsPath);
     return { files, excludes: excludeGlobs(tracked.files, files, tracked.submodules) };
   });

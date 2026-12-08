@@ -7,10 +7,15 @@
  * steps of docs/operations/fallow-cloud.md for one commit SHA:
  *
  * 1. Refuse a tree with changes, so that `HEAD` is the deployed code.
- * 2. Upload the static inventory of `HEAD` (`fallow coverage upload-inventory`), limited to the
- *    files of the runner bundles (`inventory.ts`): only the runners send coverage.
+ * 2. Upload the static inventory of `HEAD` (`fallow coverage upload-inventory --with-callers`).
+ *    `inventory.ts` limits the function list to the runner bundles; caller edges and routes still
+ *    cover the whole repository. A failed upload does not stop the deploy.
  * 3. Deploy with `FALLOW_COMMIT_SHA` set to `HEAD`. The runner containers send coverage for it.
- * 4. Register the deployment of `HEAD` with Fallow Cloud.
+ * 4. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
+ *    check after the deploy.
+ *
+ * A failed Fallow Cloud step ends the script with exit code 1 after the deploy and the check, so
+ * an outage of Fallow Cloud never blocks a deploy, and the operator still sees the failure.
  *
  * The full key stays in this process and in the environment of `fallow`. No step prints it.
  *
@@ -21,6 +26,7 @@
  * Before each step, the script refuses a stage that does not match `ISAGENTREADY_ENV`
  * (`stages.ts`): the production stage `prd` deploys only with the production values.
  */
+import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -55,6 +61,12 @@ const git = (args: ReadonlyArray<string>) =>
     spawner.string(ChildProcess.make("git", [...args])),
   );
 
+/**
+ * The time limit of the inventory upload. A stalled upload must not hold the deploy (issue #366).
+ * The limit leaves room for a slow upload, and the hourly deploy still runs within its hour.
+ */
+const INVENTORY_TIME_LIMIT = "10 minutes";
+
 /** Tells Fallow Cloud that the stage now runs `sha`, with the full key. */
 const registerDeployment = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
@@ -78,17 +90,16 @@ const registerDeployment = (
     ),
   );
 
-const deployWithCoverage = (
+/**
+ * Uploads the static inventory of `sha`. Each failure, also a scope that the script cannot read or
+ * a `fallow` that does not start, becomes one deploy error that names the step.
+ */
+const uploadInventory = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
   projectId: string,
-  deployArgs: ReadonlyArray<string>,
-  target: DeployTarget,
+  sha: string,
 ) =>
   Effect.gen(function* () {
-    // Each untracked file counts, also with `status.showUntrackedFiles=no`: Fallow reads it.
-    yield* requireCleanTree(yield* git(["status", "--porcelain", "--untracked-files=all"]));
-    const sha = yield* commitSha(yield* git(["rev-parse", "HEAD"]));
-    yield* Console.log(`Fallow Cloud: the deploy sends coverage for ${sha}.`);
     const fs = yield* FileSystem.FileSystem;
     const tracked = trackedPaths(yield* git(["ls-files", "--stage", "-z"]));
     const scope = yield* inventoryScope(tracked, (path) =>
@@ -101,16 +112,48 @@ const deployWithCoverage = (
         ),
     );
     yield* Console.log(
-      `Fallow Cloud: the inventory holds the ${scope.files.length} files of the runner bundles.`,
+      `Fallow Cloud: the inventory holds the ${scope.files.length} files of the runner and API Worker bundles.`,
     );
-    yield* run("fallow", inventoryArgs(projectId, sha, scope.excludes), {
-      FALLOW_API_URL: plan.endpoint,
-    });
+    yield* run(
+      "fallow",
+      inventoryArgs(projectId, sha, scope.excludes),
+      { FALLOW_API_URL: plan.endpoint },
+      INVENTORY_TIME_LIMIT,
+    );
+  }).pipe(
+    Effect.mapError(
+      (error) =>
+        new DeployError({
+          message: `Fallow Cloud did not take the inventory of ${sha} (${error.message}). The deploy continues. Upload the inventory again with a new deploy.`,
+        }),
+    ),
+  );
+
+/**
+ * Deploys with coverage. The Fallow Cloud steps (inventory upload, registration) never stop the
+ * deploy or the check after it (issue #366). A failed Fallow Cloud step still ends the script with
+ * exit code 1, after the check. The entry prints the error that ends the script, and this function
+ * prints each other error, so each error prints once. A failed deploy or a failed check is the
+ * error that ends the script, because it is the most important one.
+ */
+const deployWithCoverage = (
+  plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
+  projectId: string,
+  deployArgs: ReadonlyArray<string>,
+  target: DeployTarget,
+) =>
+  Effect.gen(function* () {
+    // Each untracked file counts, also with `status.showUntrackedFiles=no`: Fallow reads it.
+    yield* requireCleanTree(yield* git(["status", "--porcelain", "--untracked-files=all"]));
+    const sha = yield* commitSha(yield* git(["rev-parse", "HEAD"]));
+    yield* Console.log(`Fallow Cloud: the deploy sends coverage for ${sha}.`);
+    const inventory = yield* Effect.result(uploadInventory(plan, projectId, sha));
     const startedAt = yield* DateTime.now;
-    yield* run("alchemy", ["deploy", ...deployArgs], alchemyEnv(sha));
-    // The deploy ran, so the check runs also when the registration fails. A failed registration
-    // still ends the script with exit code 1, after the check. Each error prints once: the entry
-    // prints the error that ends the script.
+    const deploy = yield* Effect.result(run("alchemy", ["deploy", ...deployArgs], alchemyEnv(sha)));
+    if (Result.isFailure(deploy)) {
+      yield* Effect.forEach(Arr.getFailures([inventory]), (error) => Console.error(error.message));
+      return yield* deploy.failure;
+    }
     const registration = yield* Effect.result(registerDeployment(plan, projectId, sha));
     if (Result.isSuccess(registration)) {
       yield* Console.log(
@@ -118,15 +161,16 @@ const deployWithCoverage = (
       );
     }
     const verification = yield* Effect.result(verifyDeploy(target, startedAt));
-    if (Result.isFailure(registration)) {
-      if (Result.isFailure(verification)) {
-        yield* Console.error(registration.failure.message);
-        return yield* verification.failure;
-      }
-      return yield* registration.failure;
-    }
+    const coverageFailures = Arr.getFailures([inventory, registration]);
     if (Result.isFailure(verification)) {
+      yield* Effect.forEach(coverageFailures, (error) => Console.error(error.message));
       return yield* verification.failure;
+    }
+    if (Arr.isReadonlyArrayNonEmpty(coverageFailures)) {
+      yield* Effect.forEach(Arr.initNonEmpty(coverageFailures), (error) =>
+        Console.error(error.message),
+      );
+      return yield* Arr.lastNonEmpty(coverageFailures);
     }
   });
 

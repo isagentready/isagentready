@@ -30,7 +30,7 @@ const tcpLayer = fetcherLayer().pipe(
 );
 
 const runOn = (port: number, request: (base: string) => ToolRunRequest) =>
-  Effect.flatMap(makeToolRunner, (runner) =>
+  Effect.flatMap(makeToolRunner(), (runner) =>
     runner.run(request(`http://tools.fixture.test:${port}`)),
   ).pipe(Effect.provide(tcpLayer));
 
@@ -72,7 +72,7 @@ describe("makeToolRunner", () => {
   // In memory, so the sitemap URL of robots.txt has the origin of the site (no test port).
   it.live("drafts an llms.txt from the home page and the sitemap", () =>
     Effect.gen(function* () {
-      const runner = yield* makeToolRunner;
+      const runner = yield* makeToolRunner();
       const outcome = yield* runner.run({
         _tag: "LlmsDraft",
         caller,
@@ -116,7 +116,7 @@ describe("makeToolRunner", () => {
         const port = yield* startFixtureServer(0);
         const run = (request: ToolRunRequest) =>
           Effect.map(
-            Effect.flatMap(makeToolRunner, (runner) => runner.run(request)),
+            Effect.flatMap(makeToolRunner(), (runner) => runner.run(request)),
             failureOf,
           ).pipe(Effect.provide(tcpLayer));
         const robots = (host: string) =>
@@ -144,11 +144,19 @@ describe("makeToolRunner", () => {
     ),
   );
 
-  it.live("answers Busy to a second run while one runs", () =>
+  it.live("answers Busy to a second run while one runs without firing work hooks for Busy", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const port = yield* startFixtureServer(0);
-        const runner = yield* makeToolRunner;
+        const trace: Array<string> = [];
+        const runner = yield* makeToolRunner({
+          onWorkStart: Effect.sync(() => {
+            trace.push("start");
+          }),
+          onWorkFinish: Effect.sync(() => {
+            trace.push("finish");
+          }),
+        });
         const first = yield* Effect.forkChild(
           runner.run({
             _tag: "StructuredDataFetch",
@@ -164,14 +172,16 @@ describe("makeToolRunner", () => {
           path: null,
         });
         expect(second).toEqual({ _tag: "Busy" });
+        expect(trace).toEqual(["start"]);
         yield* Fiber.interrupt(first);
+        expect(trace).toEqual(["start", "finish"]);
       }).pipe(Effect.provide(tcpLayer)),
     ),
   );
 
   it.live("runs a tool on the in-memory fixture sites of the stack lane", () =>
     Effect.gen(function* () {
-      const runner = yield* makeToolRunner;
+      const runner = yield* makeToolRunner();
       const outcome = yield* runner.run({
         _tag: "RobotsFetch",
         caller,

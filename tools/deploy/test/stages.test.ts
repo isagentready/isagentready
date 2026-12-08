@@ -1,29 +1,15 @@
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
-import { PRODUCTION_STAGE, guardCommand, guardStage, stageOf } from "../src/stages.ts";
+import { PRODUCTION_STAGE, guardCommand, guardStage } from "../src/stages.ts";
 
 /** The message of a failed guard, or null when the guard lets the command run. */
-const refusal = (stage: string | null, environment: string | undefined): string | null =>
+const refusal = (stage: string, environment: string | undefined): string | null =>
   Effect.runSync(
     Effect.match(guardStage(stage, environment), {
       onFailure: (error) => error.message,
       onSuccess: () => null,
     }),
   );
-
-describe("stageOf", () => {
-  it("reads --stage in both forms, then ALCHEMY_STAGE", () => {
-    expect(stageOf(["--stage", "prd"], {})).toBe("prd");
-    expect(stageOf(["--stage=prd", "--yes"], {})).toBe("prd");
-    expect(stageOf(["--yes"], { ALCHEMY_STAGE: "prd" })).toBe("prd");
-    expect(stageOf(["--stage", "shadow"], { ALCHEMY_STAGE: "prd" })).toBe("shadow");
-  });
-
-  it("gives null when the arguments and the environment name no stage", () => {
-    expect(stageOf([], {})).toBeNull();
-    expect(stageOf(["--stage"], { ALCHEMY_STAGE: "" })).toBeNull();
-  });
-});
 
 describe("guardStage", () => {
   it("names the production stage prd", () => {
@@ -43,11 +29,6 @@ describe("guardStage", () => {
     }
   });
 
-  it("refuses ISAGENTREADY_ENV=production without a stage", () => {
-    expect(refusal(null, "production")).toContain(`--stage ${PRODUCTION_STAGE}`);
-    expect(refusal(null, "preview")).toBeNull();
-  });
-
   it("lets each other stage run with a non-production environment", () => {
     expect(refusal("shadow", "preview")).toBeNull();
     expect(refusal("pr-12", "preview")).toBeNull();
@@ -57,9 +38,13 @@ describe("guardStage", () => {
 });
 
 describe("guardCommand", () => {
-  const refused = (args: ReadonlyArray<string>, environment: string): string | null =>
+  const refused = (
+    args: ReadonlyArray<string>,
+    environment: string,
+    variables: NodeJS.ProcessEnv = {},
+  ): string | null =>
     Effect.runSync(
-      Effect.match(guardCommand(args, { ISAGENTREADY_ENV: environment }), {
+      Effect.match(guardCommand(args, { ...variables, ISAGENTREADY_ENV: environment }), {
         onFailure: (error) => error.message,
         onSuccess: () => null,
       }),
@@ -75,5 +60,49 @@ describe("guardCommand", () => {
   it("checks the stage of the arguments", () => {
     expect(refused(["--stage", "prd"], "preview")).toContain("ISAGENTREADY_ENV=production");
     expect(refused(["--stage", "pr-12"], "preview")).toBeNull();
+  });
+
+  it("reads the stage of --stage in both forms", () => {
+    expect(refused(["--stage=prd", "--yes"], "preview")).toContain("ISAGENTREADY_ENV=production");
+    expect(refused(["--stage=pr-12"], "preview")).toBeNull();
+    expect(refused(["--stage", "prd"], "production")).toBeNull();
+  });
+
+  it("requires --stage: ALCHEMY_STAGE and .env are not certain (issue #272)", () => {
+    expect(refused([], "preview")).toContain("needs --stage <name>");
+    expect(refused([], "production")).toContain("needs --stage <name>");
+    expect(refused(["--yes"], "preview", { ALCHEMY_STAGE: "" })).toContain("needs --stage <name>");
+    expect(refused(["--yes"], "preview", { ALCHEMY_STAGE: "pr-12" })).toContain(
+      "needs --stage <name>",
+    );
+  });
+
+  it("ignores ALCHEMY_STAGE when --stage names the stage, as Alchemy does", () => {
+    expect(refused(["--stage", "pr-12"], "preview", { ALCHEMY_STAGE: "prd" })).toBeNull();
+    expect(refused(["--stage", "prd"], "preview", { ALCHEMY_STAGE: "pr-12" })).toContain(
+      "ISAGENTREADY_ENV=production",
+    );
+  });
+
+  it("refuses --stage without a value", () => {
+    expect(refused(["--stage"], "preview")).toContain('"--stage" needs a value');
+    expect(refused(["--stage="], "preview")).toContain('"--stage" needs a value');
+    expect(refused(["--stage", ""], "preview")).toContain('"--stage" needs a value');
+    expect(refused(["--stage", "--yes"], "preview")).toContain('"--stage" needs a value');
+  });
+
+  it("refuses a repeated --stage", () => {
+    expect(refused(["--stage", "pr-12", "--stage=prd"], "preview")).toContain(
+      '"--stage" more than once',
+    );
+    expect(refused(["--stage=pr-12", "--stage=pr-12"], "preview")).toContain(
+      '"--stage" more than once',
+    );
+  });
+
+  it("reads no flag after --, as the Alchemy CLI does", () => {
+    expect(refused(["--stage", "pr-12", "--", "--stage=prd.ts"], "preview")).toBeNull();
+    expect(refused(["--", "--stage=prd"], "preview")).toContain("needs --stage <name>");
+    expect(refused(["--stage", "--", "prd"], "preview")).toContain('"--stage" needs a value');
   });
 });

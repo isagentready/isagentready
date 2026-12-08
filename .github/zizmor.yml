@@ -1,0 +1,3 @@
+# zizmor configuration. The workflow-lint workflow runs zizmor on each change
+# of `.github/`. Each ignore needs a reason in a comment.
+rules: {}

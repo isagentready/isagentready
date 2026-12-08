@@ -1,0 +1,94 @@
+name: Commit messages
+
+# Checks the pull request title, the deferred work in the description, the
+# DCO sign-off of each commit and each commit message. See "Git conventions"
+# and "Developer Certificate of Origin" in CONTRIBUTING.md.
+#
+# Only pull requests are checked. A merge to main is a merge commit that keeps
+# the commits of the branch, so a push check on main would lint the commits of
+# bot pull requests too, which do not follow these rules.
+on:
+  pull_request:
+    branches: [main]
+    # The title and description steps read the event payload. An edit of
+    # either must start a new run, because a re-run keeps the old text.
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+# A new push or an edit cancels the old run of the same pull request.
+concurrency:
+  group: commitlint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  commitlint:
+    name: Commit messages
+    # Bot pull requests carry a generated title, generated commit messages and
+    # no sign-off.
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # The steps need commitlint and Effect only. The install scripts patch
+      # the type checker and write generated files, which these steps do not use.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # The merge of a pull request is a merge commit, so the title is not a
+      # commit subject on main. It still names the change in the list of pull
+      # requests, so it follows the same rules.
+      - name: Lint pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint --verbose
+
+      # Deferred work in a description must link a tracking issue, so it is
+      # not lost after the merge.
+      - name: Check deferred work in the pull request description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/github/src/deferrals-main.ts
+
+      # Each commit needs a Signed-off-by trailer of its author. Git parses the
+      # trailers, so a sign-off line inside the message text does not count.
+      # Merge commits are skipped.
+      - name: Check DCO sign-off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # The merge ref's first parent can be newer than the event base.
+          from="$BASE_SHA"
+          if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            from='HEAD^1'
+          fi
+          git log --no-merges --format='%H%x1f%ae%x1f%(trailers:key=Signed-off-by)%x1e' "$from..HEAD" > "$RUNNER_TEMP/dco-log.txt"
+          node tools/github/src/dco-main.ts "$RUNNER_TEMP/dco-log.txt"
+
+      - name: Lint commit messages
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          from="$PR_BASE_SHA"
+          if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            from='HEAD^1'
+          fi
+          pnpm exec commitlint --from "$from" --to HEAD --verbose

@@ -100,10 +100,11 @@ const scopeFailure = (files: Record<string, string>): string => {
 };
 
 describe("inventoryScope", () => {
-  it("keeps the runner modules and their workspace imports, without tests, stories and fixtures", () => {
+  it("keeps the runner and API Worker modules and their workspace imports, without tests, stories and fixtures", () => {
     const { tracked, read } = repository(BASE);
     const scope = Effect.runSync(inventoryScope(tracked, read));
     expect(scope.files).toEqual([
+      "apps/api/src/worker.ts",
       "apps/scan-runner/src/helper.ts",
       "apps/scan-runner/src/other.ts",
       "apps/scan-runner/src/required.ts",
@@ -115,7 +116,7 @@ describe("inventoryScope", () => {
     expect(scope.excludes).toEqual([
       "README.md",
       "alchemy.run.ts",
-      "apps/api/**",
+      "apps/api/package.json",
       "apps/scan-runner/package.json",
       "apps/scan-runner/src/example.stories.ts",
       "apps/scan-runner/src/fixtures/**",
@@ -130,6 +131,26 @@ describe("inventoryScope", () => {
       "packages/tools/package.json",
       "packages/tools/src/Web.ts",
     ]);
+  });
+
+  it("skips git-ignored generated modules and static JSON data imported from covered sources", () => {
+    const { tracked, read } = repository({
+      ...BASE,
+      "apps/api/src/worker.ts": Arr.join(
+        [
+          'import "../../../packages/rendering/src/font-data.ts";',
+          'import "../../../packages/i18n/src/paraglide/messages.js";',
+          'import data from "./data.json";',
+          "export default data;",
+        ],
+        "\n",
+      ),
+      "apps/api/src/data.json": '{"ok": true}',
+    });
+    const scope = Effect.runSync(inventoryScope(tracked, read));
+    expect(scope.files).toContain("apps/api/src/worker.ts");
+    expect(scope.files).not.toContain("packages/rendering/src/font-data.ts");
+    expect(scope.files).not.toContain("apps/api/src/data.json");
   });
 
   it("resolves the conditions of a package root in the object order of Node", () => {
@@ -232,10 +253,31 @@ describe("inventoryScope", () => {
     );
   });
 
-  it("fails when the stack imports no runner module", () => {
-    expect(scopeFailure({ ...BASE, "alchemy.run.ts": 'import "./apps/api/src/worker.ts";' })).toBe(
-      "alchemy.run.ts imports no runner module below apps/scan-runner/src/.",
+  it("fails when the stack imports no covered module", () => {
+    expect(scopeFailure({ ...BASE, "alchemy.run.ts": 'import * as Alchemy from "alchemy";' })).toBe(
+      "alchemy.run.ts imports no covered module below apps/scan-runner/src/ or apps/api/src/worker.ts.",
     );
+  });
+
+  it("excludes deploy-time-only apps/api modules such as ReplayDocuments.ts and workerCoverage.ts", () => {
+    const { tracked, read } = repository({
+      ...BASE,
+      "alchemy.run.ts": Arr.join(
+        [
+          'import "./apps/api/src/ReplayDocuments.ts";',
+          'import "./apps/api/src/worker.ts";',
+          'import "./apps/scan-runner/src/runtime.ts";',
+        ],
+        "\n",
+      ),
+      "apps/api/src/ReplayDocuments.ts": "export const replayDocuments = () => 1;",
+      "apps/api/src/config/workerCoverage.ts": "export const workerCoverageBuild = () => ({});",
+      "apps/api/src/worker.ts": 'export const load = () => import("./config/workerCoverage.ts");',
+    });
+    const scope = Effect.runSync(inventoryScope(tracked, read));
+    expect(scope.files).toContain("apps/api/src/worker.ts");
+    expect(scope.files).not.toContain("apps/api/src/ReplayDocuments.ts");
+    expect(scope.files).not.toContain("apps/api/src/config/workerCoverage.ts");
   });
 });
 
@@ -276,30 +318,36 @@ const git = (cwd: string, args: ReadonlyArray<string>) =>
   );
 
 describe("inventoryScope of this repository", () => {
-  it.effect("holds the runner and scanner sources, and no test, Worker or tool file", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = fileURLToPath(new URL("../../..", import.meta.url));
-      const tracked = trackedPaths(yield* git(root, ["ls-files", "--stage", "-z"]));
-      const scope = yield* inventoryScope(tracked, (file) =>
-        fs
-          .readFileString(path.join(root, file))
-          .pipe(Effect.mapError(() => new DeployError({ message: `cannot read ${file}` }))),
-      );
-      expect(scope.files).toContain("apps/scan-runner/src/runtime.ts");
-      expect(scope.files).toContain("packages/scanner/src/scanner.ts");
-      // `agent-protocols.ts` imports this module with inline `type` specifiers only. With
-      // `verbatimModuleSyntax`, the bundle keeps that import and the module.
-      expect(scope.files).toContain("packages/scanner/src/checkers/agent-protocols/module.ts");
-      for (const file of scope.files) {
-        expect(file).toMatch(/^(?:apps\/scan-runner|packages|lib)\/[^/]+\/?/);
-        expect(file).not.toMatch(/\/(?:test|fixtures)\/|\.test\.ts$|\.stories\.tsx?$/);
-        expect(file).not.toMatch(/^apps\/(?:api|web)\//);
-      }
-      expect(scope.excludes).toEqual(
-        expect.arrayContaining(["apps/api/**", "apps/web/**", "packages/scanner/test/**"]),
-      );
-    }).pipe(Effect.provide(NodeServices.layer)),
+  it.effect(
+    "holds the runner, API Worker and scanner sources, and no test, web Worker or tool file",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = fileURLToPath(new URL("../../..", import.meta.url));
+        const tracked = trackedPaths(yield* git(root, ["ls-files", "--stage", "-z"]));
+        const scope = yield* inventoryScope(tracked, (file) =>
+          fs
+            .readFileString(path.join(root, file))
+            .pipe(Effect.mapError(() => new DeployError({ message: `cannot read ${file}` }))),
+        );
+        expect(scope.files).toContain("apps/scan-runner/src/runtime.ts");
+        expect(scope.files).toContain("apps/api/src/worker.ts");
+        expect(scope.files).toContain("apps/api/src/ApiRuntime.ts");
+        expect(scope.files).toContain("packages/scanner/src/scanner.ts");
+        expect(scope.files).not.toContain("apps/api/src/ReplayDocuments.ts");
+        expect(scope.files).not.toContain("apps/api/src/config/workerCoverage.ts");
+        // `agent-protocols.ts` imports this module with inline `type` specifiers only. With
+        // `verbatimModuleSyntax`, the bundle keeps that import and the module.
+        expect(scope.files).toContain("packages/scanner/src/checkers/agent-protocols/module.ts");
+        for (const file of scope.files) {
+          expect(file).toMatch(/^(?:apps\/(?:scan-runner|api)|packages|lib)\/[^/]+\/?/);
+          expect(file).not.toMatch(/\/(?:test|fixtures)\/|\.test\.ts$|\.stories\.tsx?$/);
+          expect(file).not.toMatch(/^apps\/web\//);
+        }
+        expect(scope.excludes).toEqual(
+          expect.arrayContaining(["apps/web/**", "packages/scanner/test/**"]),
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

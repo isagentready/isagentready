@@ -1,0 +1,62 @@
+/**
+ * `run` starts a command of the deploy tool. With a time limit, a command that does not end fails
+ * the step and the script stops the process, so a stalled upload cannot hold a deploy (#366).
+ */
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import { ChildProcess } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Str from "effect/String";
+import { run } from "../src/run.ts";
+
+describe("run", () => {
+  it.live("fails a command that runs longer than its time limit, and stops it", () =>
+    Effect.gen(function* () {
+      const startedAt = yield* Clock.currentTimeMillis;
+      const error = yield* Effect.flip(run("sleep", ["30"], {}, "300 millis"));
+      expect(error.message).toContain("sleep 30 did not end within");
+      expect((yield* Clock.currentTimeMillis) - startedAt).toBeLessThan(10_000);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("fails a command that exits with another code than 0", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(run("sh", ["-c", "exit 3"], {}, "10 seconds"));
+      expect(error.message).toBe("sh -c ended with exit code 3.");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("succeeds for a command that ends in time with code 0", () =>
+    run("true", [], {}, "10 seconds").pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "stops a command and its descendants that ignore SIGTERM after the time limit",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const folder = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-run-" });
+        const pidFile = `${folder}/descendant`;
+        const startedAt = yield* Clock.currentTimeMillis;
+        // The shell and its `sleep` child both ignore SIGTERM, as a stalled launcher could.
+        const error = yield* Effect.flip(
+          run(
+            "sh",
+            ["-c", `trap '' TERM; sleep 60 & echo $! > ${pidFile}; wait`],
+            {},
+            "500 millis",
+          ),
+        );
+        expect(error.message).toContain("did not end within");
+        expect((yield* Clock.currentTimeMillis) - startedAt).toBeLessThan(20_000);
+        const descendant = Str.trim(yield* fs.readFileString(pidFile));
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const alive = yield* spawner.exitCode(ChildProcess.make("kill", ["-0", descendant]));
+        expect(alive).not.toBe(0);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+});

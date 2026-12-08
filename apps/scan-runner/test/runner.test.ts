@@ -6,6 +6,7 @@ import { Fetcher, fetcherLayer } from "@isagentready/scanner/fetcher";
 import { checkpoints, methodologyVersion } from "@isagentready/scanner/methodology";
 import { defaultCheckers } from "@isagentready/scanner/scanner";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -494,5 +495,142 @@ describe("makeScanRunner", () => {
       expect(yield* scanMs("http://block.fixture.test/")).toBeGreaterThanOrEqual(300);
       expect(yield* scanMs("http://ready.fixture.test/")).toBeLessThan(300);
     }),
+  );
+
+  it.live("runs work hooks inside the scan permit, before Completed, and skips them for Busy", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const trace: Array<string> = [];
+      const gatedChecker: Checker = {
+        category: "discovery",
+        check: (input) =>
+          Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Deferred.await(release)),
+            Effect.andThen(robotsChecker.check(input)),
+          ),
+      };
+      const runner = yield* makeScanRunner({
+        trustedAddresses: [loopback],
+        checkers: [gatedChecker],
+        trainingExposure,
+        onWorkStart: Effect.sync(() => {
+          trace.push("start");
+        }),
+        onWorkFinish: Effect.sync(() => {
+          trace.push("finish");
+        }),
+      }).pipe(Effect.provide(memoryLayer));
+      const first = yield* Effect.forkChild(
+        Stream.runCollect(
+          runner
+            .scan({
+              scanId: "gated-1",
+              url: "http://ready.fixture.test/",
+              methodologyVersion,
+            })
+            .pipe(
+              Stream.tap((event) =>
+                event._tag === "Progress"
+                  ? Effect.void
+                  : Effect.sync(() => {
+                      trace.push(`event:${event._tag}`);
+                    }),
+              ),
+            ),
+        ),
+      );
+      yield* Deferred.await(entered);
+      const second = yield* Stream.runCollect(
+        runner.scan({
+          scanId: "busy-2",
+          url: "http://ready.fixture.test/",
+          methodologyVersion,
+        }),
+      );
+      expect(second).toEqual([{ _tag: "Busy" }]);
+      // The Busy request did not start or finish the active scan's window.
+      expect(trace).toEqual(["start"]);
+      yield* Deferred.succeed(release, undefined);
+      const firstEvents = yield* Fiber.join(first);
+      const last = Arr.last(firstEvents);
+      expect(last._tag === "Some" && last.value._tag).toBe("Completed");
+      // Finish ran exactly once, before the terminal event was emitted.
+      expect(trace).toEqual(["start", "finish", "event:Completed"]);
+    }),
+  );
+
+  it.live(
+    "runs onWorkFinish once when a scan exits with a defect and emits no terminal event",
+    () =>
+      Effect.gen(function* () {
+        const trace: Array<string> = [];
+        const runner = yield* makeScanRunner({
+          trustedAddresses: [loopback],
+          checkers,
+          trainingExposure,
+          onWorkStart: Effect.sync(() => {
+            trace.push("start");
+          }),
+          onWorkFinish: Effect.sync(() => {
+            trace.push("finish");
+          }),
+        }).pipe(Effect.provide(memoryLayer));
+        const events = yield* Stream.runCollect(
+          runner.scan({
+            scanId: "defect-1",
+            url: "http://ready.fixture.test/",
+            methodologyVersion: "9999-99",
+          }),
+        );
+        expect(events).toEqual([]);
+        expect(trace).toEqual(["start", "finish"]);
+      }),
+  );
+
+  it.live(
+    "completes onWorkFinish uninterruptibly when the scan stream is cancelled mid-flush",
+    () =>
+      Effect.gen(function* () {
+        const flushStarted = yield* Deferred.make<void>();
+        const allowFlush = yield* Deferred.make<void>();
+        const trace: Array<string> = [];
+        const runner = yield* makeScanRunner({
+          trustedAddresses: [loopback],
+          checkers,
+          trainingExposure,
+          onWorkStart: Effect.sync(() => {
+            trace.push("start");
+          }),
+          onWorkFinish: Effect.sync(() => {
+            trace.push("flush:start");
+          }).pipe(
+            Effect.andThen(Deferred.succeed(flushStarted, undefined)),
+            Effect.andThen(Deferred.await(allowFlush)),
+            Effect.andThen(
+              Effect.sync(() => {
+                trace.push("flush:done");
+              }),
+            ),
+          ),
+        }).pipe(Effect.provide(memoryLayer));
+        const running = yield* Effect.forkChild(
+          Stream.runCollect(
+            runner.scan({
+              scanId: "cancel-mid-flush",
+              url: "http://ready.fixture.test/",
+              methodologyVersion,
+            }),
+          ),
+        );
+        yield* Deferred.await(flushStarted);
+        const cancelling = yield* Effect.forkChild(Fiber.interrupt(running));
+        yield* Effect.sleep("20 millis");
+        // The pending flush is still running while cancellation waits for it.
+        expect(trace).toEqual(["start", "flush:start"]);
+        yield* Deferred.succeed(allowFlush, undefined);
+        yield* Fiber.join(cancelling);
+        expect(trace).toEqual(["start", "flush:start", "flush:done"]);
+      }),
   );
 });

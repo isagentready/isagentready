@@ -15,7 +15,7 @@ import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { StructuredDataCheck } from "@isagentready/tools/wire";
 import { useState, type ReactElement } from "react";
 import { structuredDataNotice } from "./copy.ts";
-import { boundedList, displayText, inputHost } from "./display.ts";
+import { boundedList, displayText, scanDomainOf } from "./display.ts";
 import {
   HiddenItems,
   ToolFailureCallout,
@@ -277,10 +277,10 @@ const structuredDataView = (view: ToolView | null): StructuredDataView | null =>
   view?.kind === "structured-data" ? view : null;
 
 /**
- * The domain of the scan call to action: the domain of the target that gave
- * the shown result, without `www.`, as `Target.parse/1` gives it. A paste has
- * none. A refused submit keeps the result, so the domain comes from the input
- * of the result, not from the last input.
+ * The domain of the scan call to action: the domain of the URL that gave the
+ * shown result, after redirects, as the source line names it. A paste has
+ * none. A refused submit keeps the result, so the domain comes from the
+ * result and its input, not from the last input.
  */
 const scanDomain = (
   input: StructuredDataView["input"] | undefined,
@@ -288,7 +288,7 @@ const scanDomain = (
 ): string | null =>
   input === undefined || result === null || result.url === null
     ? null
-    : inputHost(input.url).replace(/^www\./, "");
+    : scanDomainOf(result.url, input.url);
 
 type FormProps = {
   readonly locale: Locale;

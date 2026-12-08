@@ -3,3 +3,6 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/isagentready/isagentready/security/advisories/new
     about: Report a security vulnerability privately on the Security tab. See SECURITY.md for fallback contact details.
+  - name: Question about a scan or an account
+    url: https://isagentready.com/en/contact
+    about: Ask about your scan result, monitoring or a site audit through the contact page.

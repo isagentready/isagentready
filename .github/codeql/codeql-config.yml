@@ -1,0 +1,10 @@
+# These paths hold test input and generated output, not product source. Some
+# scanner fixtures hold deliberately unsafe markup.
+paths-ignore:
+  - "**/test/fixtures"
+  - "**/src/fixtures"
+  - apps/web/src/routeTree.gen.ts
+  - packages/i18n/src/paraglide
+  - packages/rendering/src/font-data.ts
+  - "**/node_modules"
+  - "**/dist"

@@ -15,7 +15,16 @@ import { apiObservability } from "./config/observability.ts";
  */
 export default class Api extends Cloudflare.Worker<Api>()(
   "Api",
-  { main: import.meta.url, observability: apiObservability },
+  globalThis.__ALCHEMY_RUNTIME__
+    ? { main: import.meta.url, observability: apiObservability }
+    : Effect.map(
+        Effect.promise(() => import("./config/workerCoverage.ts")),
+        ({ workerCoverageBuild }) => ({
+          main: import.meta.url,
+          observability: apiObservability,
+          ...workerCoverageBuild(process.env),
+        }),
+      ),
   Effect.flatMap(
     Effect.promise(() => import("./ApiRuntime.ts")),
     (runtime) => runtime.apiRuntime,

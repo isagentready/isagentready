@@ -14,7 +14,7 @@ import {
   verifySitemapResponse,
 } from "../src/response-authenticity.ts";
 import { makeStubFetcher } from "./support/stub-fetcher.ts";
-import { expectLinearTimeAt, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
 const base = "https://example.com";
 const missingUrl = "https://example.com/.well-known/isagentready-missing-fixed";
@@ -514,17 +514,20 @@ describe("markdownLinkTargets", () => {
   it(
     "scans hostile input in linear time",
     () => {
-      expectLinearTimeAt((scale) => {
-        const size = 12_500 * scale;
-        for (const body of [
+      expectLinearTime(
+        12_500,
+        (size) => [
           Str.repeat("[", 2 * size),
           Str.repeat("[a](x", size),
           `${Str.repeat("[a", size)}](${Str.repeat("x", size)}`,
           Str.repeat('[a](x "', size),
-        ]) {
-          markdownLinkTargets(body);
-        }
-      });
+        ],
+        (bodies) => {
+          for (const body of bodies) {
+            markdownLinkTargets(body);
+          }
+        },
+      );
     },
     heavyTestTimeout,
   );

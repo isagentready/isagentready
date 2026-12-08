@@ -22,11 +22,7 @@ import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
 import { repeat } from "../../support/text.ts";
 import { baseUrl, encodeJson, mockFetcher } from "./case.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
-import {
-  expectLinearTime,
-  expectLinearTimeAt,
-  heavyTestTimeout,
-} from "@isagentready/test-support/scaling";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
 const openapiJsonUrl = "https://example.com/openapi.json";
 const specUrl = openapiJsonUrl;
@@ -429,13 +425,20 @@ describe("4.5 OpenAPI / API documentation", () => {
   it(
     "parses a hostile YAML body in linear time",
     () => {
-      expectLinearTimeAt((scale) => {
-        const size = 3_125 * scale;
-        parseDocument(repeat("a: ", size));
-        parseDocument(repeat("[", size / 10));
-        parseDocument(`x: "${repeat("\\\\", 2 * size)}`);
-        parseDocument(repeat("- ", size));
-      });
+      expectLinearTime(
+        3_125,
+        (size) => [
+          repeat("a: ", size),
+          repeat("[", size / 10),
+          `x: "${repeat("\\\\", 2 * size)}`,
+          repeat("- ", size),
+        ],
+        (bodies) => {
+          for (const body of bodies) {
+            parseDocument(body);
+          }
+        },
+      );
     },
     heavyTestTimeout,
   );

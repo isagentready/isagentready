@@ -6,6 +6,7 @@
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as Arr from "effect/Array";
+import { encodeUtf8 } from "./utf8.ts";
 
 /**
  * The characters that `String.trim/1` removes (measured on Elixir 1.20).
@@ -61,20 +62,19 @@ export const trimString = (value: string, characters: string): string => {
   return Str.slice(value, start, end);
 };
 
+const nonAscii = /[\u0080-\uffff]/;
+const asciiUpper = /[A-Z]+/g;
+
 /**
  * `String.downcase/1`. JavaScript `toLowerCase()` maps a final capital sigma
- * to U+03C2. Elixir maps each code point on its own, so this function does too.
+ * to U+03C2, the only context-sensitive lowercase rule in Unicode. Replacing
+ * U+03A3 with U+03C3 first gives the same result as lowering each code point
+ * on its own.
  */
-export const downcase = (value: string): string => {
-  if (isAscii(value)) {
-    return Str.toLowerCase(value);
-  }
-  let result = "";
-  for (const character of value) {
-    result += Str.toLowerCase(character);
-  }
-  return result;
-};
+export const downcase = (value: string): string =>
+  Str.includes("\u03a3")(value)
+    ? Str.toLowerCase(Str.replaceAll("\u03a3", "\u03c3")(value))
+    : Str.toLowerCase(value);
 
 /** `String.upcase/1`, code point by code point. */
 export const upcase = (value: string): string => {
@@ -87,22 +87,26 @@ export const upcase = (value: string): string => {
 
 /** `String.downcase(value, :ascii)`: changes `A` to `Z` only. */
 export const downcaseAscii = (value: string): string => {
-  let result = "";
-  for (const character of value) {
-    result += character >= "A" && character <= "Z" ? Str.toLowerCase(character) : character;
+  if (isAscii(value)) {
+    return Str.toLowerCase(value);
   }
-  return result;
+  asciiUpper.lastIndex = 0;
+  let match = asciiUpper.exec(value);
+  if (match === null) {
+    return value;
+  }
+  let result = "";
+  let cursor = 0;
+  while (match !== null) {
+    result += Str.slice(value, cursor, match.index) + Str.toLowerCase(match[0]);
+    cursor = match.index + match[0].length;
+    match = asciiUpper.exec(value);
+  }
+  return result + Str.slice(value, cursor);
 };
 
 /** True when every character is ASCII (`String.ascii_printable?` is stricter; this is the byte check). */
-export const isAscii = (value: string): boolean => {
-  for (const character of value) {
-    if (character > "\u007f") {
-      return false;
-    }
-  }
-  return true;
-};
+export const isAscii = (value: string): boolean => !nonAscii.test(value);
 
 /**
  * The separators of `String.split/1`: Unicode white space without the
@@ -168,19 +172,25 @@ export const slice = (value: string, start: number, count: number): string => {
   return Arr.join(clusters.slice(from, from + Math.max(count, 0)), "");
 };
 
+const codePointByteSize = (character: string): number =>
+  character < "\u0080" ? 1 : character < "\u0800" ? 2 : character.length === 2 ? 4 : 3;
+
 /** `byte_size/1` of the UTF-8 encoding. */
 export const byteSize = (value: string): number => {
-  let size = 0;
-  for (const character of value) {
-    if (character < "\u0080") {
-      size += 1;
-    } else if (character < "\u0800") {
-      size += 2;
-    } else {
-      size += character.length === 2 ? 4 : 3;
-    }
+  if (value.length === 1) {
+    return codePointByteSize(value);
   }
-  return size;
+  if (isAscii(value)) {
+    return value.length;
+  }
+  if (value.length <= 32) {
+    let size = 0;
+    for (const character of value) {
+      size += codePointByteSize(character);
+    }
+    return size;
+  }
+  return encodeUtf8(value).length;
 };
 
 /** `binary_slice(value, 0, maxBytes)` without a split UTF-8 sequence at the end. */
@@ -191,7 +201,7 @@ export const takeBytes = (value: string, maxBytes: number): string => {
   let size = 0;
   let index = 0;
   for (const character of value) {
-    const characterSize = byteSize(character);
+    const characterSize = codePointByteSize(character);
     if (size + characterSize > maxBytes) {
       break;
     }

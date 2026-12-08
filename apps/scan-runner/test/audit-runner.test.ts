@@ -89,10 +89,18 @@ describe("the audit runner", () => {
 
   // The paced site waits on the real clock.
   it.live(
-    "answers Busy to a second step while one step runs",
+    "answers Busy to a second step while one step runs without firing work hooks for Busy",
     () =>
       Effect.gen(function* () {
-        const runner = yield* makeAuditRunner();
+        const trace: Array<string> = [];
+        const runner = yield* makeAuditRunner({
+          onWorkStart: Effect.sync(() => {
+            trace.push("start");
+          }),
+          onWorkFinish: Effect.sync(() => {
+            trace.push("finish");
+          }),
+        });
         // The home page of a paced fixture site answers after 3 seconds.
         const paced = { ...input, url: "http://paced-1.fixture.test/" };
         const both = yield* Effect.all([runner.prepare(paced), runner.prepare(paced)], {
@@ -104,6 +112,7 @@ describe("the audit runner", () => {
             Order.String,
           ),
         ).toEqual(["Busy", "Done"]);
+        expect(trace).toEqual(["start", "finish"]);
       }).pipe(Effect.provide(network)),
     60_000,
   );

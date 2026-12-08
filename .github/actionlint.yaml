@@ -1,0 +1,5 @@
+# actionlint configuration. The workflow-lint workflow runs actionlint on each
+# change of `.github/`. Add a runner label here when a workflow uses a runner
+# that actionlint does not know.
+self-hosted-runner:
+  labels: []

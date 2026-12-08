@@ -9,7 +9,12 @@ import { Footer } from "@isagentready/ui/layout/footer";
 import { LinkProvider, type RenderLink } from "@isagentready/ui/link";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { createContext, type ReactElement } from "react";
-import { AnalyticsPageElement, AnalyticsSettingsButton, analyticsPage } from "./analytics.tsx";
+import {
+  AnalyticsPageElement,
+  AnalyticsSettingsButton,
+  analyticsPage,
+  type AnalyticsPageData,
+} from "./analytics.tsx";
 import { defaultShellConfig, shellSite, type PageContext } from "./context.ts";
 import { pathWithoutLocale } from "./head.ts";
 import { isLeadPath } from "./leads-private.ts";
@@ -27,6 +32,10 @@ type LayoutState = {
   /** The path of the page on screen. It differs from `path` during a pending navigation. */
   readonly screenPath: string;
   readonly nav: PageNav;
+  /** The analytics page of the rendered route. A not-found page has none (#314). */
+  readonly page: AnalyticsPageData | null;
+  /** The pathname of the rendered route. The analytics client counts one page view per key. */
+  readonly pageKey: string;
 };
 
 const renderNativeLink: RenderLink = (props) => <a {...props} />;
@@ -40,7 +49,29 @@ const hasNav = (context: object): context is { readonly nav: PageNav } => "nav" 
 const isPageContext = (context: object): context is PageContext =>
   "locale" in context && "shell" in context;
 
-type Match = { readonly routeId: string; readonly context: object };
+type Match = {
+  readonly routeId: string;
+  readonly pathname: string;
+  readonly context: object;
+  readonly status?: string | undefined;
+  readonly _notFound?: boolean | undefined;
+  readonly loaderData?: unknown;
+};
+
+/**
+ * True when the router renders a not-found page. The root head uses the first two tests for the
+ * 404 title. A loader can also return `notFound: true` in its data and render its own 404 page,
+ * as the scan route does for a path without a valid domain.
+ */
+const isNotFound = (matches: ReadonlyArray<Match>): boolean =>
+  matches.some(
+    (match) =>
+      match.status === "notFound" ||
+      match._notFound === true ||
+      (typeof match.loaderData === "object" &&
+        match.loaderData !== null &&
+        Reflect.get(match.loaderData, "notFound") === true),
+  );
 
 const layoutContext = (matches: ReadonlyArray<Match>): PageContext => {
   const layout = matches.find((match) => match.routeId === "/$locale")?.context;
@@ -64,11 +95,17 @@ type RouterSnapshot = {
  * The state of the layout. During a pending navigation the router already has the new location,
  * but the screen still shows the old page. `screenPath` names the page on screen, so the scan
  * breadcrumb does not show on top of the home page before the scan page has loaded. The other
- * parts, such as the analytics page view, keep the new location.
+ * parts keep the new location.
+ *
+ * The analytics page comes from the matches alone: the path, the blog slug, the scan data and the
+ * not-found state then all describe the same route. The matches change before and after the
+ * location during a navigation, so a mix of the two sent one page under the key of another.
  */
 export const layoutState = (state: RouterSnapshot): LayoutState => {
   const context = layoutContext(state.matches);
   const pathname = state.location.pathname;
+  const nav = leafNav(state.matches);
+  const pageKey = state.matches.at(-1)?.pathname ?? pathname;
   return {
     context,
     pathname,
@@ -77,7 +114,11 @@ export const layoutState = (state: RouterSnapshot): LayoutState => {
       (state.resolvedLocation ?? state.location).pathname,
       context.locale,
     ),
-    nav: leafNav(state.matches),
+    nav,
+    page: isNotFound(state.matches)
+      ? null
+      : analyticsPage(context.locale, pathWithoutLocale(pageKey, context.locale), nav.blogSlug),
+    pageKey,
   };
 };
 
@@ -85,7 +126,7 @@ const useLayoutState = (): LayoutState =>
   useRouterState({ select: layoutState, structuralSharing: false });
 
 export const PageLayout = (): ReactElement => {
-  const { context, pathname, path, screenPath, nav } = useLayoutState();
+  const { context, pathname, path, screenPath, nav, page, pageKey } = useLayoutState();
   const navigate = useNavigate();
   const site = shellSite(context.shell);
   const leadRoute = isLeadPath(pathname);
@@ -114,14 +155,8 @@ export const PageLayout = (): ReactElement => {
       <main id="main-content" className="relative z-0 flex flex-1 flex-col">
         <AnalyticsPageElement
           config={context.shell.analytics}
-          page={analyticsPage(context.locale, path, nav.blogSlug)}
-          // The blog slug belongs to the new route, so a blog post on screen during a
-          // navigation sends no usage event rather than a wrong one.
-          screen={
-            screenPath === path
-              ? analyticsPage(context.locale, path, nav.blogSlug)
-              : analyticsPage(context.locale, screenPath, undefined)
-          }
+          page={page}
+          pageKey={pageKey}
           scanId={nav.analyticsScanId}
           scanStatus={nav.analyticsScanStatus}
         />

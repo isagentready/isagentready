@@ -12,16 +12,16 @@ const auditRunnerProgram = Effect.gen(function* () {
   const { fixtures, setup } = yield* containerTestSetup("audit");
   const coverage = runnerCoverage(coverageSettings(process.env), "audit-runner");
   const startCoverage = yield* Effect.cached(coverage.start);
-  const runner = yield* makeAuditRunner(
-    fixtures ? { checkers: withTestHooks(defaultCheckers) } : {},
-  ).pipe(Effect.provide(fetcherLayers(fixtures).layer));
+  const runner = yield* makeAuditRunner({
+    ...(fixtures ? { checkers: withTestHooks(defaultCheckers) } : {}),
+    onWorkStart: coverage.beginWindow,
+    onWorkFinish: coverage.flush,
+  }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return AuditRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host can destroy the container after any step, so the counts go out before each answer.
-    prepare: (request) =>
-      Effect.andThen(setup, runner.prepare(request)).pipe(Effect.ensuring(coverage.flush)),
-    nextPage: (request) =>
-      Effect.andThen(setup, runner.nextPage(request)).pipe(Effect.ensuring(coverage.flush)),
+    // The host can destroy the container after any step, so the runner flushes inside its permit before each answer.
+    prepare: (request) => Effect.andThen(setup, runner.prepare(request)),
+    nextPage: (request) => Effect.andThen(setup, runner.nextPage(request)),
   });
 });
 
@@ -34,7 +34,7 @@ export default AuditRunner.make(
   {
     main: import.meta.url,
     runtime: "node",
-    ...runnerImageSettings(process.env),
+    ...runnerImageSettings(process.env, "audit-runner"),
     instanceType: "basic",
     maxInstances: AUDIT_RUNNER_MAX_INSTANCES,
   },

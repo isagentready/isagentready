@@ -1,0 +1,47 @@
+name: Feature request
+description: Propose a new checkpoint, capability or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem does this solve? Who has the problem?
+      placeholder: "My site publishes an MCP server card, but the scan does not read it."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed change
+      description: How should it work? For a scanner checkpoint, give the specification reference and how the scanner can verify it without guesswork.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches that you considered.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: methodology
+    attributes:
+      label: Methodology
+      options:
+        - label: This change can change a score, a weight or a grade. The maintainer decides on methodology changes.
+          required: false
+
+  - type: dropdown
+    id: usage
+    attributes:
+      label: How did you use IsAgentReady?
+      description: Requests from coding agents show where the reports, the API or the docs are unclear.
+      options:
+        - Myself (browser, API client or terminal)
+        - Through a coding agent (API, MCP server or skill)
+    validations:
+      required: false

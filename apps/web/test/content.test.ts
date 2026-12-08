@@ -2,6 +2,10 @@
  * The blog content, the feeds, the sitemap and the Markdown negotiation, with local data only.
  */
 import { readdirSync, readFileSync } from "node:fs";
+import { chartColorNames } from "@isagentready/ui/chart-colors";
+import { createElement, type ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+import { blogComponents } from "../src/blog/mdx-components.tsx";
 import { describe, expect, it } from "vite-plus/test";
 import { getPost, isPostFrontMatter, listPosts, relatedPosts } from "../src/blog/posts.ts";
 import { atomFeed } from "../src/server/feed.ts";
@@ -11,6 +15,56 @@ import { sites } from "../src/shell/site.ts";
 import { parseFrontMatter, usesItalic } from "../vite-front-matter.ts";
 
 const contentDir = new URL("../content/blog/", import.meta.url);
+
+type MdxBody = ComponentType<{
+  readonly components?: Readonly<Record<string, ComponentType<never>>>;
+}>;
+type MdxModule = { readonly default: MdxBody };
+
+const postBodies = import.meta.glob<MdxModule>("../content/blog/*/*.mdx", { eager: true });
+const fixtures = import.meta.glob<MdxModule>("./fixtures/chart-colors/*.mdx", { eager: true });
+/** Each value of a `color` or `trackColor` key, at any depth. A value that is not a string stays as JSON. */
+const colorValues = (value: unknown): ReadonlyArray<string> => {
+  if (Array.isArray(value)) {
+    return value.flatMap(colorValues);
+  }
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, item]) => {
+    if (key !== "color" && key !== "trackColor") {
+      return colorValues(item);
+    }
+    return typeof item === "string" ? [item] : [JSON.stringify(item)];
+  });
+};
+
+const htmlEntities: Readonly<Record<string, string>> = {
+  "&quot;": '"',
+  "&#x27;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&amp;": "&",
+};
+
+/**
+ * Renders an MDX body and returns the colors in the `data-config` of each chart. The colors come
+ * from the server HTML, so a chart that the post imports itself is checked, the quote style does
+ * not matter, and a code sample has no chart.
+ */
+const renderedChartColors = (body: MdxBody): ReadonlyArray<string> => {
+  const html = renderToString(createElement(body, { components: blogComponents(1) }));
+  return [...html.matchAll(/data-config="([^"]*)"/g)].flatMap(([, encoded = ""]) =>
+    colorValues(
+      JSON.parse(
+        encoded.replaceAll(
+          /&(?:quot|#x27|lt|gt|amp);/g,
+          (entity) => htmlEntities[entity] ?? entity,
+        ),
+      ),
+    ),
+  );
+};
 
 describe("blog content", () => {
   it("has the same posts in both locales", () => {
@@ -30,6 +84,34 @@ describe("blog content", () => {
     }
     expect(isPostFrontMatter({ slug: "x", title: "x" })).toBe(false);
     expect(isPostFrontMatter({ ...listPosts("en")[0], publishedAt: "March 2026" })).toBe(false);
+  });
+
+  it("collects the chart colors from rendered MDX, not from the source text", () => {
+    const fixture = (name: string): ReadonlyArray<string> => {
+      const body = fixtures[`./fixtures/chart-colors/${name}.mdx`];
+      return body === undefined ? [`missing fixture ${name}`] : renderedChartColors(body.default);
+    };
+    expect(fixture("constant")).toEqual(["default"]);
+    expect(fixture("template-literal")).toEqual(["default"]);
+    expect(fixture("code-sample")).toEqual([]);
+    expect(fixture("direct-import")).toEqual(["default"]);
+    expect(fixture("numeric")).toEqual(["123"]);
+  });
+
+  it("uses only chart color names that the chart theme defines", () => {
+    const validChartColors = new Set(chartColorNames);
+    const invalid: Array<string> = [];
+    let checked = 0;
+    for (const [path, body] of Object.entries(postBodies)) {
+      for (const color of renderedChartColors(body.default)) {
+        checked += 1;
+        if (!validChartColors.has(color)) {
+          invalid.push(`${path}: ${color}`);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(invalid).toEqual([]);
   });
 
   it("orders the posts newest first, with the Phoenix order for equal dates", () => {
@@ -73,19 +155,7 @@ describe("blog content", () => {
   });
 
   it("describes the four methodology 2027-01 categories in what-is-ai-agent-readiness", () => {
-    const validChartColors = new Set([
-      "discovery",
-      "search",
-      "protocols",
-      "semantics",
-      "security",
-      "coral",
-      "teal",
-      "cyan",
-      "gold",
-      "violet",
-      "sage",
-    ]);
+    const validChartColors = new Set(chartColorNames);
     for (const [locale, expected, forbidden] of [
       [
         "en",

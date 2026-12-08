@@ -14,7 +14,7 @@ Events:
 
 | Event | Meaning |
 | --- | --- |
-| `$pageview` | A public page view, including LiveView navigation, with a sanitized route |
+| `$pageview` | A public page view, including client navigation, with a sanitized route. The layout takes the page from the route on screen, so the page view follows that route. A not-found page sends no page view. |
 | `Scan requested` | An accepted home, blog or About submission; `result` is `created`, `active` or `cooldown` |
 | `Scan completed viewed` | The requesting tab views its correlated completed scan |
 | `Scan failed viewed` | The requesting tab views its correlated failed or canceled scan |

@@ -1,22 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
+import type { InspectorApi, V8CpuProfile } from "@fallow-cli/beacon/profiler";
 import { istanbulPlugin } from "@isagentready/coverage-instrument";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { gunzipSync } from "node:zlib";
 import { vi } from "vite-plus/test";
 import {
   coverageBeacon,
   coverageContainerSettings,
   coverageSettings,
+  createSourceMapRemapper,
   FALLOW_PROJECT_ID,
+  loadDirectorySourceMaps,
+  normalizeSourcePath,
   runnerCoverage,
 } from "../src/fallowCloud/runnerCoverage.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-/** A test value with the prefix of an ingest-only key. It is not a key of Fallow Cloud. */
+/** Test values with the prefixes of ingest keys. They are not keys of Fallow Cloud. */
 const TEST_INGEST_KEY = "fallow_pub_k1_lane-test-value";
+const TEST_SERVER_INGEST_KEY = "fallow_srv_k1_lane-test-value";
 const ENDPOINT = "http://fallow.test";
 
 type Sent = { readonly url: string; readonly body: string };
@@ -114,16 +125,20 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(globalThis, "__coverage__");
 });
 
 describe("coverageSettings", () => {
-  it("is off without a key, with a full key or without a full commit SHA", () => {
+  it("is off without a key, with a full or read key or without a full commit SHA", () => {
     expect(coverageSettings({})).toBeNull();
     expect(coverageSettings({ FALLOW_COMMIT_SHA: SHA })).toBeNull();
     expect(
       coverageSettings({ FALLOW_INGEST_KEY: "fallow_live_k1_full", FALLOW_COMMIT_SHA: SHA }),
+    ).toBeNull();
+    expect(
+      coverageSettings({ FALLOW_INGEST_KEY: "fallow_read_k1_readonly", FALLOW_COMMIT_SHA: SHA }),
     ).toBeNull();
     expect(
       coverageSettings({ FALLOW_INGEST_KEY: TEST_INGEST_KEY, FALLOW_COMMIT_SHA: "0123abc" }),
@@ -133,7 +148,7 @@ describe("coverageSettings", () => {
     ).toBeNull();
   });
 
-  it("uses the default endpoint unless the environment gives one", () => {
+  it("uses the default endpoint unless the environment gives one, and enables CPU profiling for server-ingest keys", () => {
     expect(
       coverageSettings({ FALLOW_INGEST_KEY: TEST_INGEST_KEY, FALLOW_COMMIT_SHA: SHA }),
     ).toEqual({
@@ -141,21 +156,107 @@ describe("coverageSettings", () => {
       commitSha: SHA,
       endpoint: "https://api.fallow.cloud",
       projectId: FALLOW_PROJECT_ID,
+      cpuProfile: false,
     });
     expect(
       coverageSettings({
-        FALLOW_INGEST_KEY: TEST_INGEST_KEY,
+        FALLOW_INGEST_KEY: TEST_SERVER_INGEST_KEY,
         FALLOW_COMMIT_SHA: SHA,
         FALLOW_API_URL: ENDPOINT,
         FALLOW_PROJECT_ID: "isagentready/isagentready",
       }),
     ).toEqual({
-      ingestKey: TEST_INGEST_KEY,
+      ingestKey: TEST_SERVER_INGEST_KEY,
       commitSha: SHA,
       endpoint: ENDPOINT,
       projectId: "isagentready/isagentready",
+      cpuProfile: true,
     });
   });
+});
+
+describe("normalizeSourcePath", () => {
+  it("normalizes repository paths and node_modules paths and drops unknown paths", () => {
+    expect(normalizeSourcePath("../packages/scanner/src/utf8.ts")).toBe(
+      "packages/scanner/src/utf8.ts",
+    );
+    expect(
+      normalizeSourcePath("../../../../../../../Users/dev/work/apps/scan-runner/src/runtime.ts"),
+    ).toBe("apps/scan-runner/src/runtime.ts");
+    expect(normalizeSourcePath("C:\\repo\\lib\\coverage-instrument\\src\\IstanbulPlugin.ts")).toBe(
+      "lib/coverage-instrument/src/IstanbulPlugin.ts",
+    );
+    expect(
+      normalizeSourcePath("../node_modules/.pnpm/effect@4.0.0/node_modules/effect/dist/Effect.js"),
+    ).toBe("node_modules/effect/dist/Effect.js");
+    expect(normalizeSourcePath("/tmp/unrelated/script.js")).toBeNull();
+  });
+});
+
+/** A minimal V3 source map that maps line 1, col 0 of a bundle to line 10, col 4 of `source`. */
+const singleEntryMapJson = (source: string): string =>
+  // Line 1, col 0 -> source 0, line 9 (0-based = 1-based line 10), col 4 -> AASI
+  `{"version":3,"sources":["${source}"],"names":[],"mappings":"AASI"}`;
+
+const inlineMapComment = (source: string): string =>
+  `//# sourceMappingURL=data:application/json;charset=utf-8;base64,${Buffer.from(singleEntryMapJson(source), "utf8").toString("base64")}`;
+
+const memoryFs = (directory: string, files: Record<string, string>) =>
+  Layer.merge(
+    FileSystem.layerNoop({
+      readDirectory: (path) => Effect.succeed(path === directory ? Rec.keys(files) : []),
+      readFileString: (path) => {
+        const prefix = `${directory}/`;
+        const name = Str.startsWith(prefix)(path) ? Str.slice(prefix.length)(path) : path;
+        const content = files[name];
+        return content === undefined
+          ? Effect.fail(
+              PlatformError.systemError({
+                _tag: "NotFound",
+                module: "FileSystem",
+                method: "readFileString",
+                pathOrDescriptor: path,
+              }),
+            )
+          : Effect.succeed(content);
+      },
+      realPath: (path) => Effect.succeed(path),
+    }),
+    Path.layer,
+  );
+
+describe("createSourceMapRemapper", () => {
+  it.live("remaps from a sibling .map file or an inline base64 source map", () =>
+    Effect.gen(function* () {
+      const dir = "/app";
+      const maps = yield* loadDirectorySourceMaps(dir).pipe(
+        Effect.provide(
+          memoryFs(dir, {
+            "sibling.mjs": "export const x = 1;\n",
+            "sibling.mjs.map": singleEntryMapJson(
+              "../../../../Users/build/repo/packages/scanner/src/utf8.ts",
+            ),
+            "inline.mjs": `export const y = 2;\n${inlineMapComment("../apps/scan-runner/src/runtime.ts")}\n`,
+            "unknown.mjs": `export const z = 3;\n${inlineMapComment("/private/machine/only.ts")}\n`,
+          }),
+        ),
+      );
+
+      const remap = createSourceMapRemapper(maps);
+      expect(remap("/app/sibling.mjs", 1, 0)).toEqual({
+        filePath: "packages/scanner/src/utf8.ts",
+        line: 10,
+        column: 4,
+      });
+      expect(remap("/app/inline.mjs", 1, 0)).toEqual({
+        filePath: "apps/scan-runner/src/runtime.ts",
+        line: 10,
+        column: 4,
+      });
+      expect(remap("/app/unknown.mjs", 1, 0)).toBeNull();
+      expect(remap("/app/missing.mjs", 1, 0)).toBeNull();
+    }),
+  );
 });
 
 describe("coverageContainerSettings", () => {
@@ -178,6 +279,28 @@ describe("coverageContainerSettings", () => {
     expect(Arr.map(settings.build?.input.plugins ?? [], (plugin) => plugin.name)).toEqual([
       "isagentready:istanbul",
     ]);
+    expect(settings.build?.output).toBeUndefined();
+    expect(
+      coverageContainerSettings(
+        {
+          FALLOW_INGEST_KEY: TEST_SERVER_INGEST_KEY,
+          FALLOW_COMMIT_SHA: SHA,
+        },
+        "scan-runner",
+      ).build?.output,
+    ).toEqual({
+      sourcemap: "inline",
+      sourcemapExcludeSources: true,
+    });
+    expect(
+      coverageContainerSettings(
+        {
+          FALLOW_INGEST_KEY: TEST_SERVER_INGEST_KEY,
+          FALLOW_COMMIT_SHA: SHA,
+        },
+        "outbound-runner",
+      ).build?.output,
+    ).toBeUndefined();
     expect(
       coverageContainerSettings({
         FALLOW_INGEST_KEY: "fallow_pub_k1_x",
@@ -208,6 +331,34 @@ const onSettings = coverageSettings({
   FALLOW_COMMIT_SHA: SHA,
   FALLOW_API_URL: ENDPOINT,
 });
+
+const serverSettings = coverageSettings({
+  FALLOW_INGEST_KEY: TEST_SERVER_INGEST_KEY,
+  FALLOW_COMMIT_SHA: SHA,
+  FALLOW_API_URL: ENDPOINT,
+});
+
+const fakeInspector = (
+  profile: V8CpuProfile,
+): { readonly api: InspectorApi; readonly methods: Array<string> } => {
+  const methods: Array<string> = [];
+  const api: InspectorApi = {
+    url: () => undefined,
+    createSession: () => ({
+      connect: () => {
+        methods.push("connect");
+      },
+      disconnect: () => {
+        methods.push("disconnect");
+      },
+      post: (method, _params, callback) => {
+        methods.push(method);
+        callback(null, method === "Profiler.stop" ? { profile } : undefined);
+      },
+    }),
+  };
+  return { api, methods };
+};
 
 describe("runnerCoverage", () => {
   it.live("has no beacon and sends nothing without a key, also when the bundle has counters", () =>
@@ -281,14 +432,132 @@ describe("runnerCoverage", () => {
     Effect.gen(function* () {
       const sent = recordFetch();
       const counted = yield* loadCountedModule;
-      const coverage = runnerCoverage(onSettings, "outbound-runner", 300);
-      yield* coverage.start;
-      // A call after the start: only a timed snapshot can see it, because the outbound runner
-      // never flushes.
-      yield* Effect.sleep("100 millis");
-      counted();
-      yield* Effect.sleep("1200 millis");
-      expect(yield* observed(sent)).toContain("packages/sample/src/counted.ts:counted:called:1");
+      const coverage = runnerCoverage(onSettings, "outbound-runner", { flushIntervalMs: 300 });
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          // A call after the start: only a timed snapshot can see it, because the outbound runner
+          // never flushes.
+          yield* Effect.sleep("100 millis");
+          counted();
+          yield* Effect.sleep("1200 millis");
+          expect(yield* observed(sent)).toContain(
+            "packages/sample/src/counted.ts:counted:called:1",
+          );
+        }),
+        coverage.stop,
+      );
+    }),
+  );
+
+  it.live("captures and remaps a manual CPU profile window for server-ingest keys", () =>
+    Effect.gen(function* () {
+      const sent = recordFetch();
+      const dir = "/app";
+      const bundlePath = `${dir}/index.mjs`;
+      const profile: V8CpuProfile = {
+        nodes: [
+          {
+            id: 1,
+            callFrame: {
+              functionName: "(root)",
+              url: "",
+              lineNumber: -1,
+              columnNumber: -1,
+            },
+            children: [2],
+          },
+          {
+            id: 2,
+            callFrame: {
+              functionName: "decodeUtf8",
+              url: `file://${bundlePath}`,
+              lineNumber: 0,
+              columnNumber: 0,
+            },
+            hitCount: 5,
+          },
+        ],
+        samples: [2, 2, 2, 2, 2],
+        startTime: 0,
+        endTime: 5000,
+      };
+      const inspector = fakeInspector(profile);
+      const coverage = runnerCoverage(serverSettings, "scan-runner", {
+        inspectorApi: inspector.api,
+        sourceMapDir: dir,
+      });
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start.pipe(
+            Effect.provide(
+              memoryFs(dir, {
+                "index.mjs": `export const decodeUtf8 = () => 1;\n${inlineMapComment("../../../../Users/build/repo/packages/scanner/src/utf8.ts")}\n`,
+              }),
+            ),
+          );
+          yield* coverage.beginWindow;
+          yield* coverage.flush;
+        }),
+        coverage.stop,
+      );
+      expect(inspector.methods).toContain("Profiler.start");
+      expect(inspector.methods).toContain("Profiler.stop");
+      const cpuRequests = Arr.filter(sent, (request) => Str.includes('"cpuProfile"')(request.body));
+      expect(cpuRequests.length).toBe(1);
+      const body = cpuRequests[0]?.body ?? "";
+      expect(cpuRequests[0]?.url).toBe(`${ENDPOINT}/v1/ingest`);
+      expect(body).toContain('"filePath":"packages/scanner/src/utf8.ts"');
+      expect(body).toContain('"functionName":"decodeUtf8"');
+      expect(body).toContain('"lineNumber":10');
+      expect(body).toContain('"runtimeSurface":"scan-runner"');
+      expect(body).not.toContain(TEST_SERVER_INGEST_KEY);
+      expect(body).not.toContain("/Users/build/");
+      expect(body).not.toContain(bundlePath);
+    }),
+  );
+
+  it.live("keeps a manual CPU profile window open past 60 s and closes it at 200 s", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers();
+      recordFetch();
+      const inspector = fakeInspector({ nodes: [], startTime: 0, endTime: 0 });
+      const coverage = runnerCoverage(serverSettings, "scan-runner", {
+        inspectorApi: inspector.api,
+      });
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          yield* coverage.beginWindow;
+          expect(inspector.methods).toContain("Profiler.start");
+          expect(inspector.methods).not.toContain("Profiler.stop");
+          yield* Effect.promise(() => vi.advanceTimersByTimeAsync(180_000));
+          expect(inspector.methods).not.toContain("Profiler.stop");
+          yield* Effect.promise(() => vi.advanceTimersByTimeAsync(20_000));
+          expect(inspector.methods).toContain("Profiler.stop");
+        }),
+        coverage.stop,
+      );
+    }),
+  );
+
+  it.live("does not start the CPU profiler on outbound-runner even with a server-ingest key", () =>
+    Effect.gen(function* () {
+      recordFetch();
+      const inspector = fakeInspector({ nodes: [], startTime: 0, endTime: 0 });
+      const coverage = runnerCoverage(serverSettings, "outbound-runner", {
+        flushIntervalMs: 60_000,
+        inspectorApi: inspector.api,
+      });
+      yield* Effect.ensuring(
+        Effect.gen(function* () {
+          yield* coverage.start;
+          yield* coverage.beginWindow;
+          yield* coverage.flush;
+        }),
+        coverage.stop,
+      );
+      expect(inspector.methods).toEqual([]);
     }),
   );
 

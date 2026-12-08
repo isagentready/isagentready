@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",
+    "@fallow-cli/beacon": "0.12.0",
     "@isagentready/benchmarks": "workspace:*",
+    "@isagentready/coverage-instrument": "workspace:*",
     "@isagentready/db": "workspace:*",
     "@isagentready/discoverability": "workspace:*",
     "@isagentready/i18n": "workspace:*",

@@ -4,6 +4,17 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # A new release waits one week, so a broken or compromised release can be
+    # withdrawn before it reaches main and the hourly deploy.
+    cooldown:
+      default-days: 7
+    # The catalog of pnpm-workspace.yaml pins these packages exactly. An update
+    # of them is a separate change with a deploy to a preview stage.
+    ignore:
+      - dependency-name: "effect"
+      - dependency-name: "@effect/*"
+      - dependency-name: "alchemy"
+      - dependency-name: "@alchemy.run/*"
     groups:
       dependencies:
         patterns:
@@ -13,6 +24,10 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # A new release waits one week, so a broken or compromised release can be
+    # withdrawn before it reaches main and the hourly deploy.
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:

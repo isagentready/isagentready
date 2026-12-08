@@ -25,14 +25,13 @@ const scanRunnerProgram = Effect.gen(function* () {
   const runner = yield* makeScanRunner({
     trustedAddresses,
     ...(fixtures ? { checkers: withTestHooks(defaultCheckers) } : {}),
+    onWorkStart: coverage.beginWindow,
+    onWorkFinish: coverage.flush,
   }).pipe(Effect.provide(layer));
   return ScanRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host destroys the container after the terminal event, so the counts go out before it.
-    scan: (request) =>
-      Stream.unwrap(Effect.as(setup, runner.scan(request))).pipe(
-        Stream.tap((event) => (event._tag === "Progress" ? Effect.void : coverage.flush)),
-      ),
+    // The host destroys the container after the terminal event, so the runner flushes inside its permit before it.
+    scan: (request) => Stream.unwrap(Effect.as(setup, runner.scan(request))),
   });
 });
 
@@ -45,7 +44,7 @@ export default ScanRunner.make(
   {
     main: import.meta.url,
     runtime: "node",
-    ...runnerImageSettings(process.env),
+    ...runnerImageSettings(process.env, "scan-runner"),
     instanceType: "basic",
     maxInstances: SCAN_RUNNER_MAX_INSTANCES,
   },
