@@ -7,8 +7,9 @@
  *    the blocker, access facts and remedy instead of a score.
  * 2. How the score is built: a 100-point bar with all scored categories labeled
  *    in their category colors, followed by one breakdown row per category.
- * 3. What to fix first: top failed and partial checkpoints ordered by headline
- *    points lost, with numbered fix steps and verification commands.
+ * 3. What to fix first: top failed and partial checkpoints ordered by the
+ *    site score impact, else by the checkpoint points, with numbered fix steps
+ *    and verification commands.
  * 4. Detailed results: every headline checkpoint grouped by category.
  * 5. Beyond the score: non-scored panels.
  *
@@ -51,6 +52,8 @@ import {
   gradeRanges,
   type LostSeverity,
   lostSeverity,
+  type ReportSite,
+  unscoredHeading,
   type ReportV4Model,
   reportV4Model,
   type RobotsValue,
@@ -164,7 +167,7 @@ const STYLE_V4 = `
 .cover-v4 .accent-line { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #6B83FB, #00CF9D 35%, #2AC4CC 65%, #F6B900 88%, #E8614D); }
 .cover-v4 .cover-brand-row { margin-top: 46px; gap: 10px; }
 .cover-v4 .cover-logo { width: 32px; height: 32px; }
-.cover-v4 .cover-brand { font-family: "Clash Display", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: ${INK_HEX}; }
+.cover-v4 .cover-brand { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.02em; text-transform: uppercase; color: ${INK_HEX}; }
 .cover-brand-dot { color: #0C7B6B; }
 .cover-v4 .cover-subtitle { font-size: 10px; font-weight: 600; color: #5C574F; letter-spacing: 2.8px; text-transform: uppercase; margin-top: 7px; margin-bottom: 30px; }
 .cover-v4 .cover-domain { font-size: 32px; margin-top: 0; }
@@ -188,9 +191,9 @@ const STYLE_V4 = `
 .cover-cat-name { font-size: 11px; font-weight: 600; color: ${INK_HEX}; line-height: 1.25; }
 .cover-cat-step { font-size: 8px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6B655D; white-space: nowrap; }
 .cover-cat-body { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 9px; }
-.cover-cat-score { font-family: "Clash Display", sans-serif; font-size: 25px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.cover-cat-score { font-family: "Archivo", sans-serif; font-size: 25px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .cover-cat-out { font-family: "DM Sans", sans-serif; font-size: 10px; font-weight: 500; color: #8E887E; margin-left: 2px; }
-.cover-cat-grade { font-family: "Clash Display", sans-serif; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 8px; }
+.cover-cat-grade { font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 8px; }
 .cover-cat-state { font-size: 11px; font-weight: 500; color: #6B655D; line-height: 1.3; margin-top: 4px; }
 .grade-scale { width: 100%; margin: 26px 0 0; }
 .grade-scale-bar { position: relative; display: flex; gap: 3px; height: 9px; }
@@ -204,7 +207,7 @@ const STYLE_V4 = `
 .profile-grid { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
 .profile-card { background: #FAF9F7; border: 1px solid #E5E1DB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
 .profile-card-name { font-size: 9.8px; font-weight: 500; color: #5C574F; line-height: 1.3; overflow-wrap: anywhere; }
-.profile-card-val { display: flex; align-items: baseline; gap: 6px; font-family: "Clash Display", sans-serif; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.profile-card-val { display: flex; align-items: baseline; gap: 6px; font-family: "Archivo", sans-serif; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .profile-card-state { font-size: 10.5px; font-weight: 600; color: #6B655D; }
 .cover-v4 .cover-footer { margin-top: auto; padding-bottom: 0; }
 .gate-panel { width: 100%; max-width: 340px; text-align: left; }
@@ -215,7 +218,7 @@ const STYLE_V4 = `
 .gate-name { flex: 1; color: ${INK_HEX}; overflow-wrap: anywhere; }
 .gate-value { font-weight: 700; font-size: 10px; }
 .remedy { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #FEF4F2; border: 1px solid #F3C4BC; }
-.remedy-title { font-family: "Clash Display", sans-serif; font-size: 13px; font-weight: 700; color: #C53030; margin-bottom: 4px; }
+.remedy-title { font-family: "Archivo", sans-serif; font-size: 13px; font-weight: 700; color: #C53030; margin-bottom: 4px; }
 .remedy p { font-size: 10px; color: #4A4640; line-height: 1.5; overflow-wrap: anywhere; }
 .remedy p + p { margin-top: 4px; color: #5C574F; }
 .page-content { padding: 0; }
@@ -253,7 +256,7 @@ const STYLE_V4 = `
 .fix-card { padding: 9px 14px; border-radius: 9px; background: #FAF9F7; border: 1px solid #E5E1DB; break-inside: avoid; }
 .fix-card.top { background: #F7FCFA; border-color: #C8E7DD; }
 .fix-header { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.fix-num { flex: 0 0 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Clash Display", sans-serif; font-size: 10px; font-weight: 700; background: #E5E1DB; color: #4A4640; }
+.fix-num { flex: 0 0 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Archivo", sans-serif; font-size: 10px; font-weight: 700; background: #E5E1DB; color: #4A4640; }
 .fix-card.top .fix-num { background: #0C7B6B; color: #FFFFFF; }
 .fix-name { font-size: 11px; font-weight: 700; color: ${INK_HEX}; overflow-wrap: anywhere; }
 .fix-status { display: inline-flex; align-items: center; gap: 3px; font-size: 8.8px; font-weight: 700; padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
@@ -289,7 +292,7 @@ const STYLE_V4 = `
 .status-mark { flex: 0 0 auto; display: block; vertical-align: middle; }
 .status-not_measured { color: #6B655D; }
 .dash-muted { color: #9C968C; }
-.robots-title { font-family: "Clash Display", sans-serif; font-size: 13px; font-weight: 700; color: ${INK_HEX}; margin: 20px 0 8px; break-after: avoid; }
+.robots-title { font-family: "Archivo", sans-serif; font-size: 13px; font-weight: 700; color: ${INK_HEX}; margin: 20px 0 8px; break-after: avoid; }
 .robots-group { font-family: "DM Sans", sans-serif; font-size: 10px; line-height: 1.6; color: #4A4640; background: #FAF9F7; border: 1px solid #E5E1DB; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
 `;
 
@@ -327,6 +330,22 @@ const robotsMark = (value: RobotsValue): string =>
 const shield = (color: string): string =>
   `<svg viewBox="0 0 40 44" width="30" height="33" aria-hidden="true" style="display:block;margin-bottom:6px"><path d="M20 3l16 6v12c0 10-7 17-16 20C11 38 4 31 4 21V9z" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/><path d="M20 13v11" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/><circle cx="20" cy="30" r="2.2" fill="${color}"/></svg>`;
 
+/** The category of a category headline, as the model lists it. */
+const headlineCategoryOf = (model: ReportV4Model): CategoryV4 | undefined => {
+  const headline = model.headline;
+  return headline._tag === "Category"
+    ? Option.getOrUndefined(
+        Arr.findFirst(model.categories, (category) => category.id === headline.id),
+      )
+    : undefined;
+};
+
+/** The note of a category headline without a score on a scored scan: why the category has none. */
+const headlineCategoryNote = (model: ReportV4Model, texts: RenderTexts): string => {
+  const category = headlineCategoryOf(model);
+  return category === undefined ? texts.v4.notScoredUnmeasured : stateText(category, texts);
+};
+
 const gauge = (model: ReportV4Model, texts: RenderTexts): string => {
   const outcome = model.outcome;
   const tone = toneHex[outcome._tag === "NotMeasurable" ? "low" : model.tone];
@@ -336,8 +355,8 @@ const gauge = (model: ReportV4Model, texts: RenderTexts): string => {
       : "";
   const center =
     outcome._tag === "Scored"
-      ? `<div class="gauge-score" style="color:${tone.text}">${outcome.score}</div><div class="gauge-label">${e(texts.v4.headlineScore)}, ${e(texts.outOf100)}</div>`
-      : `${outcome._tag === "NotMeasurable" ? shield(tone.text) : ""}<div class="gauge-score unavailable" style="color:${tone.text}">${e(outcome._tag === "NotMeasurable" ? texts.notMeasurable : texts.scoreUnavailable)}</div>`;
+      ? `<div class="gauge-score" style="color:${tone.text}">${outcome.score}</div><div class="gauge-label">${e(model.headline._tag === "Category" ? model.headline.label : texts.v4.headlineScore)}, ${e(texts.outOf100)}</div>`
+      : `${outcome._tag === "NotMeasurable" ? shield(tone.text) : ""}<div class="gauge-score unavailable" style="color:${tone.text}">${e(outcome._tag === "NotMeasurable" ? texts.notMeasurable : unscoredHeading(model, texts))}</div>`;
   const grade =
     outcome._tag === "Scored"
       ? `<div class="grade-badge" style="background:${tone.bg};color:${tone.text};border-color:${tone.vivid}">${e(texts.grade(outcome.grade))}</div>`
@@ -485,14 +504,42 @@ const profiles = (model: ReportV4Model, texts: RenderTexts): string =>
     "",
   )}</ul></div>`;
 
+/** The outcome sentence of the cover summary. */
+const outcomeSummary = (model: ReportV4Model, texts: RenderTexts): string => {
+  const { headline, outcome } = model;
+  if (headline._tag === "Category" && headline.unscored !== null) {
+    return headlineCategoryNote(model, texts);
+  }
+  switch (outcome._tag) {
+    case "Scored":
+      return headline._tag === "Category"
+        ? texts.v4.summaryCategoryScore(headline.label, outcome.score, outcome.grade)
+        : texts.v4.summaryScore(outcome.score, outcome.grade);
+    case "NotMeasurable":
+      return texts.v4.summaryNotMeasurable;
+    case "Incomplete":
+      return texts.v4.summaryIncomplete;
+    default: {
+      const exhaustive: never = outcome;
+      return exhaustive;
+    }
+  }
+};
+
+/**
+ * The cover summary: what the report measures, and its outcome. Only a
+ * category headline with a score names that category as the headline.
+ */
+const coverSummary = (model: ReportV4Model, texts: RenderTexts): string => {
+  const intro =
+    model.headline._tag === "Category" && model.outcome._tag === "Scored"
+      ? texts.v4.summaryCategory(model.domain, model.headline.label)
+      : texts.v4.summary(model.domain);
+  return `<p class="cover-summary-box">${e(intro)} ${e(outcomeSummary(model, texts))}</p>`;
+};
+
 const cover = (model: ReportV4Model, texts: RenderTexts, generated: string): string => {
   const outcome = model.outcome;
-  const summary =
-    outcome._tag === "Scored"
-      ? texts.v4.summaryScore(outcome.score, outcome.grade)
-      : outcome._tag === "NotMeasurable"
-        ? texts.v4.summaryNotMeasurable
-        : texts.v4.summaryIncomplete;
   const right =
     outcome._tag === "NotMeasurable"
       ? gatePanel(model, texts, outcome.reason)
@@ -513,7 +560,7 @@ const cover = (model: ReportV4Model, texts: RenderTexts, generated: string): str
 ${outcome._tag === "NotMeasurable" ? "" : coverAccessBar(model, texts)}
 <div class="hero-row">${gauge(model, texts)}${right}</div>
 ${outcome._tag === "Scored" ? gradeScale(model, outcome.score, texts) : ""}
-<p class="cover-summary-box">${e(texts.v4.summary(model.domain))} ${e(summary)}</p>
+${coverSummary(model, texts)}
 ${outcome._tag === "NotMeasurable" ? "" : profiles(model, texts)}
 <div class="cover-footer"><div class="footer-line"></div>${footer(texts, generated, "footer-text")}</div></section>`;
 };
@@ -537,7 +584,7 @@ const stateText = (category: CategoryV4, texts: RenderTexts): string => {
 const pageSection = (number: number, title: string, note: string, body: string): string =>
   `<section class="section"><div class="page-content">${sectionHeader(number < 10 ? `0${number}` : String(number), title, note)}${body}</div></section>`;
 
-const flowSection = (number: number, title: string, note: string, body: string): string =>
+const flowSection = (number: number, title: string, note: string | null, body: string): string =>
   `<section class="section-flow">${sectionHeader(number < 10 ? `0${number}` : String(number), title, note)}${body}</section>`;
 
 /** One bar of 100 points: every scored category labeled in its own category color. */
@@ -619,12 +666,15 @@ const breakdownRow = (
     category.percentage === null
       ? `<div class="cat-bar-state">${e(stateText(category, texts))}</div>`
       : `${scoreCells(category, color, category.percentage)}${scored ? lostCell(part, texts.locale) : ""}`;
-  return `<li class="cat-bar-row"><div class="cat-bar-name"><span class="cat-bar-title-row"><span class="cat-bar-dot" style="background:${color}" aria-hidden="true"></span><span class="cat-bar-title">${e(category.label)}</span></span><span class="cat-bar-weight">${e(weightText(category, part, texts))}</span></div>${value}</li>`;
+  // The points of a category are its share of the site score: a category headline shows the weight only.
+  return `<li class="cat-bar-row"><div class="cat-bar-name"><span class="cat-bar-title-row"><span class="cat-bar-dot" style="background:${color}" aria-hidden="true"></span><span class="cat-bar-title">${e(category.label)}</span></span><span class="cat-bar-weight">${e(weightText(category, scored ? part : undefined, texts))}</span></div>${value}</li>`;
 };
 
 const breakdown = (model: ReportV4Model, texts: RenderTexts): string => {
   const parts = new Map(Arr.map(composition(model), (part) => [part.category.id, part] as const));
-  const scored = model.outcome._tag === "Scored";
+  // The composition and the points lost build the site score. A category
+  // headline is not that score, so the breakdown shows only the percentages.
+  const scored = model.outcome._tag === "Scored" && model.headline._tag === "Site";
   const rows = Arr.join(
     Arr.map(model.categories, (category) =>
       breakdownRow(category, parts.get(category.id), scored, texts),
@@ -742,22 +792,66 @@ const panels = (model: ReportV4Model, texts: RenderTexts): string =>
   );
 
 /** The body of the print document of a report 4.0. */
+/**
+ * The overview title and note, and the action plan note. A category headline
+ * is not the site score, so these texts name the site score where they use
+ * it. Without a score impact, the checkpoint points order the actions.
+ * Without actions, the action plan has no note.
+ */
+const sectionTitles = (
+  model: ReportV4Model,
+  texts: RenderTexts,
+): {
+  readonly overview: string;
+  readonly overviewNote: string;
+  readonly fixNote: string | null;
+} => {
+  const headline = model.headline;
+  const ordered = model.actionOrder === "score_impact";
+  // Without actions the plan shows the passed confirmation, so no order applies.
+  const hasActions = model.actions.length > 0;
+  return headline._tag === "Site"
+    ? {
+        overview: texts.v4.scoreBuilt,
+        overviewNote: texts.v4.scoreBreakdownNote,
+        fixNote: !hasActions
+          ? null
+          : ordered
+            ? texts.v4.whatToFixFirstNote
+            : texts.v4.whatToFixFirstCheckpointNote,
+      }
+    : {
+        overview: texts.categoryBreakdown,
+        // The cover names the category as the headline only when it shows its score.
+        overviewNote:
+          model.outcome._tag === "Scored"
+            ? texts.v4.categoryBreakdownNote(headline.label)
+            : texts.v4.categoryBreakdownNeutralNote,
+        fixNote: !hasActions
+          ? null
+          : ordered
+            ? texts.v4.whatToFixFirstSiteNote
+            : texts.v4.whatToFixFirstCheckpointNote,
+      };
+};
+
 export const reportBodyV4 = (
   model: ReportV4Model,
   texts: RenderTexts,
   generated: string,
 ): string => {
   const measurable = model.outcome._tag !== "NotMeasurable";
+  const titles = sectionTitles(model, texts);
   const showFixes =
     measurable &&
     (model.actions.length > 0 || (model.outcome._tag === "Scored" && model.assessed > 0));
   const overviewBody = showFixes
-    ? `${breakdown(model, texts)}${flowSection(3, texts.v4.whatToFixFirst, texts.v4.whatToFixFirstNote, actionPlan(model, texts))}`
+    ? `${breakdown(model, texts)}${flowSection(3, texts.v4.whatToFixFirst, titles.fixNote, actionPlan(model, texts))}`
     : breakdown(model, texts);
   const detailedNumber = showFixes ? 4 : 3;
   const sections: ReadonlyArray<string> = [
     cover(model, texts, generated),
-    pageSection(2, texts.v4.scoreBuilt, texts.v4.scoreBreakdownNote, overviewBody),
+    pageSection(2, titles.overview, titles.overviewNote, overviewBody),
     ...(measurable
       ? [
           pageSection(
@@ -782,9 +876,16 @@ export const reportBodyV4 = (
   return Arr.join(sections, "\n");
 };
 
-/** The complete print document of a report 4.0. */
-export const reportHtmlV4 = (report: ReportV4, options: PrintOptions): string => {
-  const model = reportV4Model(report);
+/**
+ * The complete print document of a report 4.0. On WebMCP Audit the cover
+ * shows the Agent interfaces score, the same headline as the report page.
+ */
+export const reportHtmlV4 = (
+  report: ReportV4,
+  options: PrintOptions,
+  site: ReportSite = "isagentready",
+): string => {
+  const model = reportV4Model(report, site);
   const generated = options.texts.generatedOn(
     formatDate(options.generatedAt, options.texts.locale),
   );

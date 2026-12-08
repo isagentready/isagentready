@@ -1,5 +1,5 @@
 import { m, type Locale } from "@isagentready/i18n";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { Pagination } from "@isagentready/ui/atoms/pagination";
 import { NavCard } from "@isagentready/ui/cards/nav-card";
 import { Button } from "@isagentready/ui/core/button";
@@ -153,15 +153,13 @@ export const BlogIndexView = ({
   }
   return (
     <>
-      <section className="content-product px-4 sm:px-6 py-10 sm:py-16">
-        <div className="mb-10 sm:mb-14">
-          <DisplayHeading level="h1" size="lg" editorial>
-            {m.default_blog_59fc08a3()}
-          </DisplayHeading>
-          <p className="mt-3 text-base-content/65 max-w-lg text-sm sm:text-base leading-relaxed">
-            {m.default_articles_about_ai_agent_readiness_web_3258154e()}
-          </p>
-        </div>
+      <section className="content-product px-4 sm:px-6 pb-10 sm:pb-16">
+        <PageHeader
+          className="mb-10 sm:mb-14"
+          lead={m.default_articles_about_ai_agent_readiness_web_3258154e()}
+        >
+          {m.default_blog_59fc08a3()}
+        </PageHeader>
         <nav aria-label={copy.navLabel} className="flex flex-wrap gap-2 mb-10">
           <Link
             href={blog}

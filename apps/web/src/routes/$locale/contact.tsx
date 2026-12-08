@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Card } from "@isagentready/ui/cards/card";
 import { createFileRoute } from "@tanstack/react-router";
@@ -16,9 +17,8 @@ export const ContactView = ({ context }: { readonly context: PageContext }): Rea
   const email = context.shell.contactEmail;
   return (
     <>
-      <section className="content-product px-4 sm:px-6 py-16 sm:py-24">
-        <h1 className="text-editorial-heading text-4xl sm:text-5xl">{copy.heading}</h1>
-        <p className="mt-4 max-w-2xl text-lg text-base-content/80 leading-relaxed">{copy.intro}</p>
+      <section className="content-product px-4 sm:px-6 pb-16 sm:pb-24">
+        <PageHeader lead={copy.intro}>{copy.heading}</PageHeader>
         <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start mt-10">
           <Card variant="default" surface="elevated" size="lg">
             <div className="flex items-center gap-3">

@@ -219,6 +219,9 @@ importers:
       '@isagentready/rankings-page':
         specifier: workspace:*
         version: link:../../packages/rankings-page
+      '@isagentready/rendering':
+        specifier: workspace:*
+        version: link:../../packages/rendering
       '@isagentready/scan-page':
         specifier: workspace:*
         version: link:../../packages/scan-page
@@ -253,6 +256,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261127.1
         version: 5.20261127.1
+      '@mdx-js/mdx':
+        specifier: 3.1.1
+        version: 3.1.1(supports-color@10.2.2)
       '@mdx-js/rollup':
         specifier: 3.1.1
         version: 3.1.1(rollup@4.69.2)(supports-color@10.2.2)
@@ -647,6 +653,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@isagentready/coverage-instrument':
+        specifier: workspace:*
+        version: link:../../lib/coverage-instrument
       effect:
         specifier: 'catalog:'
         version: 4.2.0

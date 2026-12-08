@@ -181,6 +181,9 @@ describe("the result views with a hostile site", () => {
       <LlmsOutput output={"# <img src=x onerror=alert(10)>\n"} host={`evil${rtl}.example`} />,
     );
     expectInert(output, 1_000);
+    // The two files of the page have their own usage ids, so their copies stay apart.
+    expect(html).toContain('data-copy-snippet="llms-existing"');
+    expect(output).toContain('data-copy-snippet="llms-generated"');
   });
 
   it("download only a data URL of the text", () => {

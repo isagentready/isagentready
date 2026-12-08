@@ -12,6 +12,7 @@ import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { useState, type ReactElement } from "react";
 import { latestPath, snapshotPath } from "./paths.ts";
 import { loadScanExport } from "./server-functions.ts";
+import { dispatchSnippetCopied } from "@isagentready/ui/usage-events";
 
 type CopyStatus = "idle" | "copied" | "failed";
 
@@ -66,7 +67,12 @@ export const ExportSection = ({
               variant="primary"
               size="sm"
               icon="ph-copy-bold"
-              onClick={() => {
+              onClick={(event) => {
+                // A fixed id only: the prompt holds the scanned domain.
+                dispatchSnippetCopied(event.currentTarget, {
+                  snippet: "report-prompt",
+                  row: undefined,
+                });
                 void copyPrompt(page, locale, site).then(setStatus);
               }}
             >

@@ -3,6 +3,7 @@
  * `put_scan_seo/4` of `ScanLive`. Only a completed scan with a measured score is indexed.
  */
 import { m } from "@isagentready/i18n";
+import { OG_CARD_VERSION } from "@isagentready/rendering/keys";
 import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
 import type { JsonLdNode } from "../../shell/head.ts";
 import { baseUrl, latestPath, scanUrl, type ScanPageSite } from "./paths.ts";
@@ -80,6 +81,19 @@ const resultSchema = (
   };
 };
 
+/**
+ * The OG card of a completed scan. The card route also renders a scan without a headline
+ * score ("Not applicable", "Score unavailable", "Not measurable"), so each completed scan has
+ * its own card. The card of a named scan is immutable for a year, so the URL names the card
+ * version: a new version gets a new URL. The route ignores `v`.
+ */
+const ogImageUrl = (site: ScanPageSite, page: ScanPage): string =>
+  `${baseUrl(site)}/og/scan/${page.domain}?${new URLSearchParams({
+    scan_id: page.scan.id,
+    ...(site === "webmcpaudit" ? { site } : {}),
+    v: String(OG_CARD_VERSION),
+  })}`;
+
 /** The head of a scan or of a stored scan. */
 export const scanHead = (site: ScanPageSite, locale: string, page: ScanPage): ScanHead => {
   const { domain } = page;
@@ -113,7 +127,7 @@ export const scanHead = (site: ScanPageSite, locale: string, page: ScanPage): Sc
         title,
         description,
         url,
-        ogImage: `${baseUrl(site)}/og/scan/${domain}?${new URLSearchParams({ scan_id: page.scan.id })}`,
+        ogImage: ogImageUrl(site, page),
         jsonLd: [crumbs, resultSchema(site, locale, page, headline.score, description, url)],
       },
     };
@@ -127,6 +141,8 @@ export const scanHead = (site: ScanPageSite, locale: string, page: ScanPage): Sc
         seo: {
           ...common,
           title: m.default_domain_score_unavailable_e51a12cd({ domain }),
+          // A report that does not decode has no card: the shell keeps the default image.
+          ...(page.result === null ? {} : { ogImage: ogImageUrl(site, page) }),
           description:
             v4 === null
               ? m.default_measured_stable_core_coverage_is_unavailable_daba0a38({ domain })

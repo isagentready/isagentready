@@ -19,7 +19,7 @@ export const VsBadge = ({ size = "md", className }: VsBadgeProps): ReactElement 
   >
     <span
       className={cx(
-        "font-display font-black tracking-tight text-base-content/65",
+        "font-display font-extrabold tracking-tight text-base-content/65",
         size === "sm" ? "text-sm" : "text-base",
       )}
     >

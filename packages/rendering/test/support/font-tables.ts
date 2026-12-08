@@ -112,3 +112,10 @@ export const advanceOf = (bytes: Uint8Array, character: string): number | null =
   const index = Math.min(glyph, metrics - 1);
   return view.getUint16(hmtx + index * 4) / unitsPerEm;
 };
+
+/** The `usWeightClass` of the `OS/2` table, or `null` when the file has no `OS/2` table. */
+export const weightClassOf = (bytes: Uint8Array): number | null => {
+  const { view, offsets } = tablesOf(bytes);
+  const start = offsets.get("OS/2");
+  return start === undefined ? null : view.getUint16(start + 4);
+};

@@ -119,6 +119,7 @@ export const requestReport = (
       scanId: scan.value.id,
       leadId: found.lead.id,
       locale: input.locale,
+      site: input.source,
     });
     const mailer = yield* ReportMailer;
     const sent = yield* mailer

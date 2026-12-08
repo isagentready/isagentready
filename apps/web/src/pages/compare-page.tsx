@@ -46,7 +46,7 @@ import { Hero } from "@isagentready/ui/features/hero";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { StageStrip } from "@isagentready/ui/features/stage-strip";
 import { UrlInput } from "@isagentready/ui/forms/url-input";
-import { categoryBarBg, categoryIcon, categoryTone, scoreColor } from "@isagentready/ui/helpers";
+import { categoryIcon, scoreBand, scoreColor, type ScoreBand } from "@isagentready/ui/helpers";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactElement } from "react";
 import type { CompareLoad, StartNotice } from "../server/compare-request.ts";
@@ -55,6 +55,15 @@ import { PageFooter } from "../shell/page-layout.tsx";
 
 const comparePath = (locale: string, a: string, b: string): string =>
   `/${locale}/compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
+
+/**
+ * The heading font draws narrow word spaces, so the headings of this page add word spacing.
+ * Remove it when the heading font changes (work item 6 of the UI plan).
+ */
+const headingWordSpacing = "[word-spacing:0.25em]";
+
+/** The title of a pair: "a vs b". A long domain wraps at any point, without a hyphen. */
+const pairTitleClass = `${headingWordSpacing} break-words [overflow-wrap:anywhere] hyphens-none`;
 
 // ── Form ────────────────────────────────────────────────────────────────
 
@@ -209,13 +218,13 @@ const PendingSide = ({ side }: { readonly side: ComparePending["a"] }): ReactEle
   return (
     <Card size="lg" surface="default">
       <div className="flex flex-wrap items-center gap-3">
-        <CompanyBadge url={`https://${side.domain}`} name={side.domain} size="md" />
-        <span
-          className="font-display font-bold text-sm uppercase tracking-wide truncate min-w-0 flex-1"
-          title={side.domain}
-        >
-          {side.domain}
-        </span>
+        <CompanyBadge
+          url={`https://${side.domain}`}
+          name={side.domain}
+          size="md"
+          aria-hidden="true"
+        />
+        <SiteName domain={side.domain} className="flex-1 font-display font-bold text-base" />
         <Badge variant={badge.variant} size="sm" icon={badge.icon} className="shrink-0">
           {badge.label()}
         </Badge>
@@ -349,12 +358,7 @@ const ComparePendingView = ({
           </TextLink>
         </div>
         <div className="text-center">
-          <DisplayHeading
-            level="h1"
-            size="md"
-            editorial
-            className="break-words [overflow-wrap:anywhere]"
-          >
+          <DisplayHeading level="h1" size="md" editorial className={pairTitleClass}>
             {hero.title}
           </DisplayHeading>
           <p className="mt-3 mx-auto max-w-xl text-sm sm:text-base text-base-content/70 break-words [overflow-wrap:anywhere]">
@@ -554,24 +558,6 @@ const diffText = (pair: CategoryPair, view: CompareResult): string =>
     lead: (domain, points) => m.default_domain_leads_by_points_pts_c00408ad({ domain, points }),
   })[outcome(pair.a, pair.b)]();
 
-const diffTones: Readonly<Record<Outcome, string>> = {
-  none: "text-base-content/65",
-  tie: "text-base-content/65",
-  a: "text-primary font-medium",
-  b: "text-info-strong font-medium",
-};
-
-const diffIcons: Readonly<Record<Outcome, string>> = {
-  none: "ph-minus-bold",
-  tie: "ph-equals-bold",
-  a: "ph-arrow-left-bold",
-  b: "ph-arrow-right-bold",
-};
-
-const diffTone = (pair: CategoryPair): string => diffTones[outcome(pair.a, pair.b)];
-
-const diffIcon = (pair: CategoryPair): string => diffIcons[outcome(pair.a, pair.b)];
-
 const statusStyles: Readonly<Record<string, readonly [icon: string, bg: string, text: string]>> = {
   pass: ["ph-check-bold", "bg-success/15", "text-success-strong"],
   fail: ["ph-x-bold", "bg-error/15", "text-error-strong"],
@@ -672,41 +658,66 @@ const CheckpointRow = ({ pair }: { readonly pair: CheckpointPair }): ReactElemen
   </div>
 );
 
-const ScoreBar = ({
+/** The name of a site in a column head or a row: lower case, as the visitor typed it. */
+const SiteName = ({
+  domain,
+  className = "",
+}: {
+  readonly domain: string;
+  readonly className?: string;
+}): ReactElement => (
+  <span className={`block min-w-0 truncate ${className}`} title={domain}>
+    {domain}
+  </span>
+);
+
+/**
+ * One site in a category row: the favicon, the name, the score and the difference in points on
+ * the first line, and a bar on the scale of 0 to 100 below. The bars of the two sites share the
+ * scale, so their lengths compare. The leading bar has the primary color; the other bar is
+ * neutral. The favicon is decoration: the name identifies the site.
+ */
+const CategoryBar = ({
   domain,
   score,
-  slug,
-  bands,
   leading,
+  delta,
 }: {
-  readonly bands: CompareResult["bands"];
   readonly domain: string;
   readonly score: number | null;
-  readonly slug: string;
   readonly leading: boolean;
+  readonly delta: string;
 }): ReactElement => (
-  <div className="min-w-0">
-    <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+  <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 items-center gap-2">
+      <CompanyBadge url={`https://${domain}`} name={domain} size="xs" aria-hidden="true" />
+      <SiteName domain={domain} className="flex-1 text-xs text-base-content/70" />
       <span
-        className={`truncate ${leading ? "font-medium text-base-content" : "text-base-content/65"}`}
-        title={domain}
-      >
-        {domain}
-      </span>
-      <span
-        className={`font-bold tabular-nums shrink-0 ${scoreColor(score, rankingBand(score, bands)) ?? ""}`}
+        className={`w-8 shrink-0 text-right text-sm tabular-nums ${leading ? "font-bold" : "text-base-content/80"}`}
       >
         {score ?? m.default_n_a_2a62c25b()}
       </span>
+      <span
+        className={`w-10 shrink-0 text-right text-xs font-semibold tabular-nums ${leading ? "text-primary" : "text-base-content/65"}`}
+        aria-hidden="true"
+      >
+        {delta}
+      </span>
     </div>
-    <div className="h-2 w-full rounded-full bg-base-300/60 overflow-hidden" aria-hidden="true">
+    <div className="h-2.5 w-full rounded-full bg-base-300/60 overflow-hidden" aria-hidden="true">
       <div
-        className={`h-full rounded-full transition-all duration-700 ${categoryBarBg(slug)}`}
+        className={`h-full rounded-full ${leading ? "bg-primary" : "bg-base-content/35"}`}
         style={{ width: `${score ?? 0}%` }}
       />
     </div>
   </div>
 );
+
+/** The difference in points next to a bar: `+N` for the leading site, `±0` for a tie. */
+const barDelta = (lead: Outcome, side: "a" | "b", points: number): string => {
+  if (lead === "tie") return "±0";
+  return lead === side ? `+${points}` : "";
+};
 
 const CategoryCard = ({
   pair,
@@ -716,6 +727,7 @@ const CategoryCard = ({
   readonly view: CompareResult;
 }): ReactElement => {
   const lead = outcome(pair.a, pair.b);
+  const points = Math.abs((pair.a ?? 0) - (pair.b ?? 0));
   return (
     <Card variant="default" surface="default" size="md">
       <div className="flex flex-col gap-3">
@@ -724,34 +736,26 @@ const CategoryCard = ({
             className={`size-5 shrink-0 ${categoryIcon(pair.slug) ?? categoryIcon(pair.id) ?? ""}`}
             aria-hidden="true"
           />
-          <h3 className="font-display font-bold text-sm uppercase tracking-wide flex-1">
+          <h3 className={`font-display font-bold text-base flex-1 ${headingWordSpacing}`}>
             {pair.label}
           </h3>
           <Badge variant="outline">{pair.weight}%</Badge>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <ScoreBar
+        <div className="flex flex-col gap-2">
+          <CategoryBar
             domain={view.a.domain}
             score={pair.a}
-            slug={pair.slug}
-            bands={view.bands}
             leading={lead === "a"}
+            delta={barDelta(lead, "a", points)}
           />
-          <ScoreBar
+          <CategoryBar
             domain={view.b.domain}
             score={pair.b}
-            slug={pair.slug}
-            bands={view.bands}
             leading={lead === "b"}
+            delta={barDelta(lead, "b", points)}
           />
         </div>
-        <div className="text-center">
-          <span className={`text-xs inline-flex items-center gap-1.5 ${diffTone(pair)}`}>
-            {lead !== "b" && <span className={`size-3 ${diffIcon(pair)}`} aria-hidden="true" />}
-            <span>{diffText(pair, view)}</span>
-            {lead === "b" && <span className={`size-3 ${diffIcon(pair)}`} aria-hidden="true" />}
-          </span>
-        </div>
+        <p className="text-xs text-base-content/70">{diffText(pair, view)}</p>
         <details className="border-t border-base-content/5 pt-2 -mb-1 group">
           <summary className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs text-base-content/65 hover:text-base-content/80 transition-colors cursor-pointer list-none [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
             <span>{m.default_show_checkpoints_ae953e35()}</span>
@@ -761,13 +765,9 @@ const CategoryCard = ({
             />
           </summary>
           <div className="border-t border-base-content/5 pt-2 mt-2">
-            <div className="grid grid-cols-2 gap-x-4 px-1">
-              <Eyebrow as="div" className="pb-2 px-3 min-w-0 truncate" title={view.a.domain}>
-                {view.a.domain}
-              </Eyebrow>
-              <Eyebrow as="div" className="pb-2 px-3 min-w-0 truncate" title={view.b.domain}>
-                {view.b.domain}
-              </Eyebrow>
+            <div className="grid grid-cols-2 gap-x-4 px-1 text-xs font-medium text-base-content/70">
+              <SiteName domain={view.a.domain} className="pb-2 px-3" />
+              <SiteName domain={view.b.domain} className="pb-2 px-3" />
             </div>
             {pair.checkpoints.map((checkpoint) => (
               <CheckpointRow key={checkpoint.id} pair={checkpoint} />
@@ -779,27 +779,142 @@ const CategoryCard = ({
   );
 };
 
-const SideHeader = ({
+const withheldLabel = (view: CompareResult): string =>
+  view.reason === "score_unavailable"
+    ? m.default_score_unavailable_ec5089d1()
+    : m.default_comparison_withheld_2a9b43f9();
+
+const bandBackgrounds: Readonly<Record<ScoreBand, string>> = {
+  green: "bg-success",
+  orange: "bg-warning",
+  red: "bg-error",
+};
+
+/**
+ * The band of a score. A comparison of contract 4.0 sends the bands of its methodology (green
+ * from 75 under 2027-01), the same bands as the report. An older comparison has no bands and
+ * keeps the historical scale.
+ */
+const sideBand = (view: CompareResult, score: number): ScoreBand =>
+  rankingBand(score, view.bands) ?? scoreBand(score);
+
+/**
+ * The score of a site with a score. From the `sm` width, a gauge shows it: one arc in the color
+ * of the score band, with the score and the grade in the center. Below `sm`, a compact block
+ * shows the score, the grade and one bar, so the two sites fit side by side on a phone. The
+ * block stays in the accessibility tree at each width: the gauge is a drawing.
+ */
+const ScoreFigure = ({
+  view,
+  side,
+  score,
+  id,
+}: {
+  readonly view: CompareResult;
+  readonly side: SideResult;
+  readonly score: number;
+  readonly id: string;
+}): ReactElement => {
+  const band = sideBand(view, score);
+  const tone = scoreColor(score, band) ?? "";
+  return (
+    <>
+      <div className="hidden sm:block" aria-hidden="true">
+        <SegmentedGauge
+          id={id}
+          segments={side.segments.map((segment) => ({ ...segment, color: "band" }))}
+          overallScore={score}
+          band={band}
+          grade={side.grade ?? undefined}
+          size="md"
+          showGrade
+          showLegend={false}
+        />
+      </div>
+      <div className="w-full max-w-40 sm:sr-only">
+        <dl className="flex items-baseline justify-center gap-2">
+          <dt className="sr-only">{m.rendering_score_4785b26f()}</dt>
+          <dd>
+            <p className={`text-score text-5xl leading-none ${tone}`}>{score}</p>
+          </dd>
+          {side.grade !== null && (
+            <>
+              <dt className="sr-only">{m.web_grade_3f78665e()}</dt>
+              <dd>
+                <p className={`text-score text-2xl leading-none ${tone}`}>{side.grade}</p>
+              </dd>
+            </>
+          )}
+        </dl>
+        <div
+          className="mt-3 h-2 w-full rounded-full bg-base-300/60 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            className={`h-full rounded-full ${bandBackgrounds[band]}`}
+            style={{ width: `${score}%` }}
+          />
+        </div>
+      </div>
+    </>
+  );
+};
+
+/** The text of a side without a comparable score: its outcome or the reason of the withholding. */
+const sideOutcomeText = (view: CompareResult, side: SideResult): string => {
+  if (side.outcome === "not_measurable") return groupTitles["not-measurable"]();
+  if (side.outcome === "incomplete") return m.web_incomplete_scan_dc63e558();
+  return side.score === null ? withheldLabel(view) : `${side.grade ?? ""} ${side.score}/100`;
+};
+
+const SideNotes = ({ side }: { readonly side: SideResult }): ReactElement => (
+  <>
+    {side.outcomeReason && (
+      <p className="max-w-xs text-center text-xs text-base-content/65">
+        {outcomeReason(side.outcomeReason)}
+      </p>
+    )}
+    {side.outcome === undefined && side.methodologyVersion && (
+      <p className="max-w-xs text-center text-xs text-base-content/65">
+        {groupTitles.historical()} ({side.methodologyVersion})
+      </p>
+    )}
+  </>
+);
+
+/** One column of the scoreboard: the site, its score and the link to its full report. */
+const SideScore = ({
   locale,
+  view,
   side,
   report,
 }: {
   readonly locale: string;
+  readonly view: CompareResult;
   readonly side: SideResult;
   readonly report: "a" | "b";
 }): ReactElement => (
-  <div
-    className={`w-full sm:w-auto flex flex-1 min-w-0 flex-col items-center gap-1 ${report === "a" ? "sm:items-end" : "sm:items-start"}`}
-  >
-    <div className="flex max-w-full min-w-0 items-center gap-3">
-      <CompanyBadge url={`https://${side.domain}`} name={side.domain} size="md" />
+  <div id={`compare-score-${report}`} className="flex min-w-0 flex-col items-center gap-3">
+    <div className="flex max-w-full min-w-0 items-center gap-2">
+      <CompanyBadge
+        url={`https://${side.domain}`}
+        name={side.domain}
+        size="sm"
+        aria-hidden="true"
+      />
       <h2
-        className="min-w-0 truncate font-display font-bold text-base sm:text-lg uppercase tracking-wide"
+        className="min-w-0 truncate font-display font-bold text-sm sm:text-lg"
         title={side.domain}
       >
         {side.domain}
       </h2>
     </div>
+    {view.comparable && side.score !== null ? (
+      <ScoreFigure view={view} side={side} score={side.score} id={`gauge-${report}`} />
+    ) : (
+      <p className="text-score text-center text-lg sm:text-2xl">{sideOutcomeText(view, side)}</p>
+    )}
+    <SideNotes side={side} />
     <TextLink
       href={`/${locale}/scan/${encodeURIComponent(side.domain)}`}
       variant="primary"
@@ -812,107 +927,68 @@ const SideHeader = ({
   </div>
 );
 
-const withheldLabel = (view: CompareResult): string =>
-  view.reason === "score_unavailable"
-    ? m.default_score_unavailable_ec5089d1()
-    : m.default_comparison_withheld_2a9b43f9();
-
-const GaugeFigure = ({
-  view,
-  side,
-  id,
-}: {
-  readonly view: CompareResult;
-  readonly side: SideResult;
-  readonly id: string;
-}): ReactElement =>
-  view.comparable && side.score !== null ? (
-    <SegmentedGauge
-      id={id}
-      segments={side.segments.map((segment) => ({
-        ...segment,
-        color: categoryTone(segment.color),
-      }))}
-      overallScore={side.score}
-      band={rankingBand(side.score, view.bands)}
-      grade={side.grade ?? undefined}
-      size="lg"
-      showGrade
-      showLegend={false}
-    />
-  ) : (
-    <p className="text-score text-2xl">
-      {side.outcome === "not_measurable"
-        ? groupTitles["not-measurable"]()
-        : side.outcome === "incomplete"
-          ? m.web_incomplete_scan_dc63e558()
-          : side.score !== null
-            ? `${side.grade ?? ""} ${side.score}/100`
-            : withheldLabel(view)}
-    </p>
-  );
-
-const Gauge = ({
-  view,
-  side,
-  id,
-}: {
-  readonly view: CompareResult;
-  readonly side: SideResult;
-  readonly id: string;
-}): ReactElement => (
-  <div className="flex flex-col items-center justify-center">
-    <GaugeFigure view={view} side={side} id={id} />
-    <p className="text-center text-base-content/65 text-sm mt-2 break-words max-w-full">
-      {side.domain}
-    </p>
-    {side.outcomeReason && (
-      <p className="mt-1 max-w-xs text-center text-xs text-base-content/65">
-        {outcomeReason(side.outcomeReason)}
-      </p>
-    )}
-    {side.outcome === undefined && side.methodologyVersion && (
-      <p className="mt-1 max-w-xs text-center text-xs text-base-content/65">
-        {groupTitles.historical()} ({side.methodologyVersion})
-      </p>
-    )}
-  </div>
+/** The categories that each site leads, and the tied categories. */
+const Wins = ({ view }: { readonly view: CompareResult }): ReactElement => (
+  <dl className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-center max-w-full sm:shrink-0">
+    {(
+      [
+        [view.wins.a, view.a.domain, ""],
+        [view.wins.tied, m.default_tied_6c09cbf5(), "text-base-content/70"],
+        [view.wins.b, view.b.domain, ""],
+      ] as const
+    ).map(([count, label, tone]) => (
+      <div key={label} className="flex flex-col-reverse min-w-0">
+        <dt className="text-xs text-base-content/70 max-w-[9rem] truncate" title={label}>
+          {label}
+        </dt>
+        <dd className={`text-score text-2xl ${tone}`}>{count}</dd>
+      </div>
+    ))}
+  </dl>
 );
 
-const Overview = ({ view }: { readonly view: CompareResult }): ReactElement => (
+/**
+ * The scoreboard: the verdict first, then the two scores side by side at each width, then the
+ * verdict in numbers. On a phone the verdict and both scores fit in the first screen.
+ */
+const Scoreboard = ({
+  locale,
+  view,
+}: {
+  readonly locale: string;
+  readonly view: CompareResult;
+}): ReactElement => (
   <Card id="compare-overview" size="lg" surface="default">
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <Gauge view={view} side={view.a} id="gauge-a" />
-      <Gauge view={view} side={view.b} id="gauge-b" />
+    {view.comparable && (
+      <div id="compare-verdict" className="flex items-center justify-center gap-3 mb-6">
+        <VerdictIcon view={view} />
+        <p
+          className={`font-display font-bold text-lg sm:text-xl min-w-0 break-words [overflow-wrap:anywhere] hyphens-none ${headingWordSpacing}`}
+        >
+          {verdictTitle(view)}
+        </p>
+      </div>
+    )}
+    <div
+      id="compare-scores"
+      className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-6"
+    >
+      <SideScore locale={locale} view={view} side={view.a} report="a" />
+      <IconButton
+        icon="ph-arrows-left-right-bold"
+        label={m.default_swap_domains_428130b1()}
+        variant="ghost"
+        size="sm"
+        href={comparePath(locale, view.b.domain, view.a.domain)}
+        title={m.default_swap_domains_428130b1()}
+        className="mt-1 text-base-content/65 hover:text-base-content"
+      />
+      <SideScore locale={locale} view={view} side={view.b} report="b" />
     </div>
     {view.comparable && (
-      <div
-        id="compare-verdict"
-        className="mt-6 flex flex-col sm:flex-row items-center gap-4 border-t border-base-content/10 pt-6 text-center sm:text-left"
-      >
-        <VerdictIcon view={view} />
-        <div className="flex-1 min-w-0">
-          <p className="font-display font-bold text-sm uppercase tracking-wide">
-            {verdictTitle(view)}
-          </p>
-          <p className="text-sm text-base-content/80 mt-1">{verdictDescription(view)}</p>
-        </div>
-        <dl className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-center max-w-full sm:shrink-0">
-          {(
-            [
-              [view.wins.a, view.a.domain, ""],
-              [view.wins.tied, m.default_tied_6c09cbf5(), "text-base-content/70"],
-              [view.wins.b, view.b.domain, ""],
-            ] as const
-          ).map(([count, label, tone]) => (
-            <div key={label} className="flex flex-col-reverse min-w-0">
-              <dt className="text-xs text-base-content/70 max-w-[9rem] truncate" title={label}>
-                {label}
-              </dt>
-              <dd className={`text-2xl font-display font-bold tabular-nums ${tone}`}>{count}</dd>
-            </div>
-          ))}
-        </dl>
+      <div className="mt-6 flex flex-col sm:flex-row items-center gap-4 border-t border-base-content/10 pt-6 text-center sm:text-left">
+        <p className="flex-1 min-w-0 text-sm text-base-content/80">{verdictDescription(view)}</p>
+        <Wins view={view} />
       </div>
     )}
   </Card>
@@ -1007,8 +1083,8 @@ const CompareResultView = ({
   const { locale } = context;
   return (
     <>
-      <div className="content-product px-4 sm:px-6 pt-10 pb-8 sm:pt-14 sm:pb-12">
-        <div className="space-y-8">
+      <div className="content-product px-4 sm:px-6 pt-6 pb-8 sm:pt-14 sm:pb-12">
+        <div className="space-y-6 sm:space-y-8">
           <div>
             <TextLink href={`/${locale}/compare`} variant="muted" size="sm" icon="ph-arrow-left">
               {m.default_compare_d78c5032()}
@@ -1017,7 +1093,7 @@ const CompareResultView = ({
               level="h1"
               size="md"
               editorial
-              className="mt-4 text-center break-words [overflow-wrap:anywhere]"
+              className={`mt-3 sm:mt-4 text-center ${pairTitleClass}`}
             >
               {m.default_domain_a_vs_domain_b_40bd62d1({
                 domain_a: view.a.domain,
@@ -1025,19 +1101,17 @@ const CompareResultView = ({
               })}
             </DisplayHeading>
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-            <SideHeader locale={locale} side={view.a} report="a" />
-            <IconButton
-              icon="ph-arrows-left-right-bold"
-              label={m.default_swap_domains_428130b1()}
-              variant="ghost"
-              size="sm"
-              href={comparePath(locale, view.b.domain, view.a.domain)}
-              title={m.default_swap_domains_428130b1()}
-              className="text-base-content/65 hover:text-base-content"
+          {!view.comparable && (
+            <AlertCard
+              editorial
+              headingLevel="h2"
+              icon="ph-warning-bold"
+              iconColor="warning"
+              title={noticeTitle(view.reason)}
+              description={noticeDescription(view)}
             />
-            <SideHeader locale={locale} side={view.b} report="b" />
-          </div>
+          )}
+          <Scoreboard locale={locale} view={view} />
           {[view.a, view.b].map((side, index) =>
             side.waf === null ? null : (
               <Callout key={side.domain} type="warning" className="my-0">
@@ -1050,23 +1124,20 @@ const CompareResultView = ({
               </Callout>
             ),
           )}
-          {!view.comparable && (
-            <AlertCard
-              editorial
-              headingLevel="h2"
-              icon="ph-warning-bold"
-              iconColor="warning"
-              title={noticeTitle(view.reason)}
-              description={noticeDescription(view)}
-            />
-          )}
-          <Overview view={view} />
           {view.comparable && (
             <>
               <div id="compare-stages-result" className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[view.a, view.b].map((side) => (
                   <Card key={side.domain} size="sm" surface="default">
-                    <Eyebrow className="mb-3">{side.domain}</Eyebrow>
+                    <div className="mb-3 flex min-w-0 items-center gap-2">
+                      <CompanyBadge
+                        url={`https://${side.domain}`}
+                        name={side.domain}
+                        size="xs"
+                        aria-hidden="true"
+                      />
+                      <SiteName domain={side.domain} className="text-sm font-semibold" />
+                    </div>
                     <StageStrip
                       checkpoints={side.stages}
                       label={m.default_results_per_stage_for_domain_f0a6afae({
@@ -1084,16 +1155,12 @@ const CompareResultView = ({
               >
                 {view.profiles.length > 0 && (
                   <div
-                    className="hidden sm:grid sm:grid-cols-3 gap-3 pb-2 mb-3 border-b border-base-content/10"
+                    className="hidden sm:grid sm:grid-cols-3 gap-3 pb-2 mb-3 border-b border-base-content/10 text-xs font-medium text-base-content/70"
                     aria-hidden="true"
                   >
                     <span />
-                    <Eyebrow as="div" className="text-right min-w-0 truncate" title={view.a.domain}>
-                      {view.a.domain}
-                    </Eyebrow>
-                    <Eyebrow as="div" className="text-right min-w-0 truncate" title={view.b.domain}>
-                      {view.b.domain}
-                    </Eyebrow>
+                    <SiteName domain={view.a.domain} className="text-right" />
+                    <SiteName domain={view.b.domain} className="text-right" />
                   </div>
                 )}
                 <dl className="divide-y divide-base-content/[0.07] sm:divide-y-0 sm:space-y-3">

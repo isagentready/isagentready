@@ -87,7 +87,7 @@ The normalization (`test/html.ts`) does these steps on both sides:
 | All stories | Phoenix renders `style=""` for a false conditional style. React renders no empty `style`. |
 | `atoms/code_block`, group 0 | Makeup splits a single-quoted HTML attribute at each space and lexes HEEx expressions as Elixir. The React highlighter keeps a single-quoted value as one string. The test checks that this group still differs, so a fix removes the entry. |
 
-The stories in `stories/next` belong to components without a Phoenix source: the result view of report contract 4.0 (`JourneyStrip`, `ScoreComposition`, `GradeScale`, `NextFixCard`, `FactList`, `ProfileFilter`, `RobotsGroupCard`, `FixStepList`, `BotProtectionNote`). The parity test leaves them out; `test/result-v4.test.tsx` tests them.
+The stories in `stories/next` belong to components without a Phoenix source: the result view of report contract 4.0 (`JourneyStrip`, `ScoreComposition`, `CategoryTiles`, `GradeScale`, `NextFixCard`, `TopFixList`, `CheckpointFix`, `ShareMenu`, `FactList`, `ProfileFilter`, `RobotsGroupCard`, `FixStepList`, `BotProtectionNote`). The parity test leaves them out; `test/result-v4.test.tsx` tests them.
 
 `ScoreGauge` and `SegmentedGauge` take an optional `scale` with the grade and color thresholds of a methodology, and a `RadarChart` datum can name its own `band`. The default is the scale of the Elixir versions (green from 70, A+ from 95). A chart of a report of methodology 2027-01 takes `scaleFromGradeBands(report.grade_bands, ["A", "B"], ["C"])`, so 70 to 74 is orange and no grade is A+. The 4.0 result view draws no D3 chart; the OG image and the compare page can use the scale.
 

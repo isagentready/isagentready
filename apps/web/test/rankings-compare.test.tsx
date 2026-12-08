@@ -125,12 +125,13 @@ describe("the category tabs", () => {
         />
       </RouterContextProvider>,
     );
-    expect(html).toContain("score-glow-orange");
+    // The grade has the tone of its score band.
+    expect(html).toContain("bg-warning/14 text-warning-strong");
     expect(html).toContain('href="/en/rankings/tech?category=access-discovery"');
     expect(html).toContain("Tech readiness rankings");
     expect(html).not.toContain(">Discovery</span>");
-    const compactRow = html.split('<div class="lg:hidden">')[1]?.split("</li>")[0];
-    expect(compactRow).toContain(">Access and discovery</span>");
+    const head = html.split("<thead")[1]?.split("</thead>")[0] ?? "";
+    expect(head).toContain("<span>Access and discovery</span>");
     expect(html).not.toContain('href="/en/rankings" aria-current="page"');
   });
 
@@ -170,6 +171,10 @@ describe("the category tabs", () => {
     const emptyResults = emptyCategory.split('id="rankings-results"')[1] ?? "";
     expect(emptyResults).toContain("No websites match these filters");
     expect(emptyResults).not.toContain("No rankings yet");
+    // Without a table, a wide screen shows the category pills, so the visitor keeps the search.
+    expect(emptyCategory).toMatch(
+      /class="hidden lg:block border-t[^"]*"[^>]*><nav[^>]*id="category-filter"/,
+    );
     expect(emptyResults).toContain('href="/en/rankings"');
 
     const emptyDefaultCategory = renderView("/en/rankings?search=none", {
@@ -297,20 +302,22 @@ describe("the result sets, the filter form and the rows", () => {
         row(2, "partial.example", ["access-discovery", "readable-content", "interaction"]),
       ],
     });
-    const list = html.split('id="rankings-results"')[1]?.split("</ol>")[0] ?? "";
-    const items = list.split("<li>").slice(1);
+    const body = html.split("<tbody>")[1]?.split("</tbody>")[0] ?? "";
+    const items = body
+      .split("<tr")
+      .slice(1)
+      .filter((item) => item.startsWith(" data-ranking-row"));
     expect(items).toHaveLength(2);
     for (const item of items) {
-      const desktop = item.split('<div class="lg:hidden">')[0] ?? "";
-      expect((desktop.match(/group\/chip relative flex-1|data-not-applicable/g) ?? []).length).toBe(
-        4,
-      );
+      // Rank, website, score, grade, four categories, the scan date and the toggle of a phone.
+      expect((item.match(/<td/g) ?? []).length).toBe(10);
     }
+    expect(items[0]).not.toContain("Not applicable");
+    // The missing category keeps its cell, so the columns of all rows align.
     expect(items[1]).toContain("Not applicable");
-    expect(items[1]).toContain("ph-cursor-click-duotone");
   });
 
-  it("aligns compact category bars, hides hover popouts from assistive tech, adds focus rings and meets contrast", () => {
+  it("adds focus rings, a caption and sort state, and meets contrast", () => {
     const html = renderAt("/en/rankings", {
       total: 4234,
       pages: 170,
@@ -347,22 +354,24 @@ describe("the result sets, the filter form and the rows", () => {
     expect(html).toContain("Showing 1–25 of 4,234 websites");
     // Pagination counter meets the /65 contrast floor.
     expect(html).not.toContain("text-base-content/30");
-    // Hover-only category popout is hidden from assistive technology.
-    expect(html).toMatch(
-      /data-popout-content=""[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-popout-content=""/,
-    );
+    // The table has a caption and column headers with a scope.
+    expect(html).toContain('<caption class="sr-only">Ranked websites</caption>');
+    expect(html).toMatch(/<th scope="col" aria-sort="descending"[^>]*>/);
+    expect((html.match(/aria-sort=/g) ?? []).length).toBe(1);
     // Ranking row links and pagination links have visible focus rings.
-    const rowLink = html.split("<li>")[1]?.split(">")[0] ?? "";
+    const rowLink = html.split("<tbody>")[1]?.split('<a href="/en/scan/')[1]?.split(">")[0] ?? "";
     expect(rowLink).toContain("focus-visible:outline-2");
     const nav = html.split('aria-label="Pagination"')[1]?.split("</nav>")[0] ?? "";
     expect(nav).toContain("focus-visible:outline-2");
     expect(nav).not.toContain("text-base-content/60");
     expect(nav).not.toContain("text-base-content/50");
-    // Compact row category labels stretch so bars and scores align across 1-line and 2-line labels.
-    const compactRow = html.split('<div class="lg:hidden">')[1]?.split("</li>")[0] ?? "";
-    expect(compactRow).toContain("mt-auto");
-    expect(compactRow).not.toContain("text-base-content/50");
-    expect(compactRow).not.toContain("text-base-content/40");
+    // The muted text of the table meets the contrast floor.
+    // The favicon initial of `CompanyBadge` sits on its own background and has its own check.
+    const table = (html.split("<table")[1]?.split("</table>")[0] ?? "").replaceAll(
+      /<span class="[^"]*" data-favicon-initial="">/g,
+      "",
+    );
+    expect(table).not.toMatch(/text-base-content\/(?:[1-5]\d|60)\b/);
     // Inactive industry and category pills meet the /65 contrast floor.
     const industryNav = html.split('id="industry-nav"')[1]?.split("</nav>")[0] ?? "";
     expect(industryNav).not.toContain("text-base-content/50");
@@ -456,7 +465,7 @@ describe("the result sets, the filter form and the rows", () => {
     expect(emptyHtml).toContain("btn-primary");
   });
 
-  it("shows a reset link when filters are active and distinguishes top three ranks", () => {
+  it("shows a reset link when filters are active", () => {
     const unfiltered = renderAt("/en/rankings", {
       categories: headline,
       rows: [
@@ -469,11 +478,7 @@ describe("the result sets, the filter form and the rows", () => {
       pages: 1,
     });
     expect(unfiltered).not.toContain("Show all websites");
-    // Ranks 1, 2 and 3 have distinct podium tones while rank 4 stays neutral.
-    expect(unfiltered).toContain("bg-warning/20 text-warning-strong");
-    expect(unfiltered).toContain("bg-info/15 text-info-strong");
-    expect(unfiltered).toContain("bg-primary/15 text-primary");
-    expect(unfiltered).toContain("gap-2 sm:gap-3");
+    expect((unfiltered.match(/data-ranking-row=""/g) ?? []).length).toBe(4);
 
     const filtered = renderAt("/en/rankings?search=first&grade=a&category=access-discovery", {
       categories: headline,
@@ -496,9 +501,9 @@ describe("the result sets, the filter form and the rows", () => {
       total: 1,
       pages: 1,
     });
-    const webmcpResults = webmcpFiltered.split('id="rankings-results"')[1] ?? "";
-    expect(webmcpResults).toContain('href="/en/rankings"');
-    expect(webmcpResults).not.toContain("category=all");
+    const webmcpReset = webmcpFiltered.split('id="rankings-results"')[1]?.split("<table")[0] ?? "";
+    expect(webmcpReset).toContain('href="/en/rankings"');
+    expect(webmcpReset).not.toContain("category=all");
   });
 });
 
@@ -714,7 +719,7 @@ describe("rankings industry query redirect sanitization", () => {
     expect(html).toContain(">Filters<");
     expect(html).toContain('data-active-filter-count=""');
     expect(html).toContain(">4<");
-    expect(html).toContain('id="rankings-filter-controls" class="hidden lg:contents"');
+    expect(html).toContain('id="rankings-filter-controls" class="hidden lg:contents ');
     expect(html).toContain('id="category-filter"');
     expect(html).toContain("[mask-image:none]");
   });

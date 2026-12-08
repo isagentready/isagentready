@@ -357,6 +357,21 @@ const rewrite = (name: string, html: string): string =>
     )
     .reduce((result, difference) => difference.phoenix?.(result) ?? result, html);
 
+describe("the known differences", () => {
+  it("remove the article heading weights only from the prose case", () => {
+    const h3 = '<h3 class="text-editorial-heading text-xl font-semibold mt-8 mb-3">A</h3>';
+    expect(rewrite("prose/default", h3)).toBe(
+      '<h3 class="text-editorial-heading text-xl mt-8 mb-3">A</h3>',
+    );
+    expect(rewrite("cta_card/default", h3)).toBe(h3);
+  });
+
+  it("keep a weight utility next to text-display, so a weight drift in Phoenix stays visible", () => {
+    const heading = '<h2 class="text-display text-xl font-semibold">A</h2>';
+    expect(rewrite("cta_card/default", heading)).toBe(heading);
+  });
+});
+
 describe.each(Object.entries(cases))("%s", (name, render) => {
   it("renders like Phoenix", () => {
     const expected = phoenixHtml(name);

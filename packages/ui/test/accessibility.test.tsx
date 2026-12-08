@@ -3,8 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { Callout } from "../src/atoms/callout.tsx";
 import { CodeBlock } from "../src/atoms/code-block.tsx";
 import { Pagination } from "../src/atoms/pagination.tsx";
+import { ScanProgress } from "../src/atoms/scan-progress.tsx";
 import { Tabs } from "../src/atoms/tabs.tsx";
 import { TextLink } from "../src/atoms/text-link.tsx";
+import { FileUpload } from "../src/forms/file-upload.tsx";
+import { FormInput } from "../src/forms/form-input.tsx";
+import { FormSelect } from "../src/forms/form-select.tsx";
+import { FormTextarea } from "../src/forms/form-textarea.tsx";
 import { RankingRow } from "../src/features/ranking-row.tsx";
 import { AppNav } from "../src/layout/app-nav.tsx";
 import { Footer } from "../src/layout/footer.tsx";
@@ -116,5 +121,92 @@ describe("MobileMenu layout at 390x844", () => {
     expect(html).toContain("min-h-0 flex-1 overflow-y-auto");
     expect(html).toContain("border-t border-base-content/10");
     expect(html).toMatch(/class="[^"]*mobile-menu-link[^"]*min-h-11[^"]*"/);
+  });
+});
+
+describe("form helper text contrast", () => {
+  // axe measured 3.36:1 for `text-base-content/50` on the light page background (`#audit_url-helper`).
+  const helperClass = (html: string, id: string): string | undefined =>
+    new RegExp(`<p id="${id}-helper" class="([^"]*)"`).exec(html)?.[1];
+
+  it("renders the helper text of each field at /80 of the text color", () => {
+    const fields: ReadonlyArray<readonly [string, string]> = [
+      ["input", renderToStaticMarkup(<FormInput id="input" name="input" helperText="Help" />)],
+      [
+        "select",
+        renderToStaticMarkup(
+          <FormSelect id="select" name="select" helperText="Help" options={[["One", "1"]]} />,
+        ),
+      ],
+      [
+        "textarea",
+        renderToStaticMarkup(<FormTextarea id="textarea" name="textarea" helperText="Help" />),
+      ],
+      ["upload", renderToStaticMarkup(<FileUpload id="upload" label="File" helperText="Help" />)],
+    ];
+    for (const [id, html] of fields) {
+      expect(helperClass(html, id), id).toContain("text-base-content/80");
+    }
+  });
+});
+
+describe("scan progress step icons", () => {
+  it("shows the status icon for a done or failed step and the category icon for the others", () => {
+    const html = renderToStaticMarkup(
+      <ScanProgress
+        id="scan-progress-icons"
+        steps={[
+          { label: "Access and discovery", status: "done", icon: "ph-magnifying-glass-duotone" },
+          { label: "Readable content", status: "error", icon: "ph-article-duotone" },
+          { label: "Interaction", status: "active", icon: "ph-cursor-click-duotone" },
+          { label: "Agent interfaces", status: "pending", icon: "ph-plugs-connected-duotone" },
+        ]}
+      />,
+    );
+    expect(html).toContain("ph-check-bold");
+    expect(html).toContain("ph-x-bold");
+    expect(html).not.toContain("ph-magnifying-glass-duotone");
+    expect(html).not.toContain("ph-article-duotone");
+    expect(html).toContain("ph-cursor-click-duotone");
+    expect(html).toContain("ph-plugs-connected-duotone");
+  });
+});
+
+describe("scan progress step status", () => {
+  it("gives each step a status text for assistive technology", () => {
+    const html = renderToStaticMarkup(
+      <ScanProgress
+        id="scan-progress-status"
+        steps={[
+          { label: "Access and discovery", status: "done" },
+          { label: "Readable content", status: "error" },
+          { label: "Interaction", status: "active" },
+          { label: "Agent interfaces", status: "pending" },
+          { label: "Training", status: "skip" },
+        ]}
+      />,
+    );
+    const items = html.split('role="listitem"').slice(1);
+    const statusTexts = items.map(
+      (item) => /<span class="sr-only">([^<]*)<\/span>/.exec(item)?.[1],
+    );
+    expect(statusTexts).toEqual([", Done", ", Failed", ", Running", ", Waiting", ", Skipped"]);
+    expect(items[2]).toContain('aria-current="step"');
+    expect(items.filter((item) => item.includes("aria-current"))).toHaveLength(1);
+  });
+});
+
+describe("scan progress current step", () => {
+  it("marks only the first running step as the current step", () => {
+    const html = renderToStaticMarkup(
+      <ScanProgress
+        id="scan-progress-two-active"
+        steps={[
+          { label: "AI Search Signals", status: "active" },
+          { label: "Agent Protocols", status: "active" },
+        ]}
+      />,
+    );
+    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
   });
 });

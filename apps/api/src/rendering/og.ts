@@ -13,12 +13,17 @@
  */
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import type { ReportV4 } from "@isagentready/report/next/report-v4";
+import type { ReportV3 } from "@isagentready/report/schema";
+import type { StoredScan } from "@isagentready/report/stored-scan";
 import { Scanning } from "@isagentready/db/Scanning";
+import { siteHeadline } from "@isagentready/scan-page/build";
 import { isUuid, OG_CARD_VERSION, ogObjectKey, sha256Hex } from "@isagentready/rendering/keys";
-import { ogCardSvg, ogModel } from "@isagentready/rendering/og-card";
+import { type OgHeadline, ogCardSvg, ogModel } from "@isagentready/rendering/og-card";
 import { ogCardV4 } from "@isagentready/rendering/og-card-v4";
-import { reportV4Model } from "@isagentready/rendering/report-v4-model";
+import { type ReportSite, reportV4Model } from "@isagentready/rendering/report-v4-model";
 import { type OgRenderFailed, ogPng } from "@isagentready/rendering/og-png";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -85,9 +90,41 @@ const resolveScan = (
     );
   });
 
+/**
+ * The headline of a v3 card: the headline of the scan page of the site. On
+ * WebMCP Audit the card names the protocol category that the score measures.
+ */
+const v3Headline = (scan: StoredScan, report: ReportV3, site: ReportSite): OgHeadline => {
+  const headline = siteHeadline(site, scan, report);
+  if (site === "isagentready") {
+    return headline;
+  }
+  const protocols = Arr.findFirst(
+    report.categories,
+    (category) => category.id === "agent_protocols",
+  );
+  return {
+    ...headline,
+    category: Option.getOrElse(
+      Option.flatMapNullishOr(protocols, (category) => category.label),
+      () => renderTexts("en").categoryShort.agent_protocols,
+    ),
+  };
+};
+
+/**
+ * The SVG of the OG card of a stored scan on a site. The card shows the
+ * headline of the scan page of the site.
+ */
+export const ogCard = (scan: StoredScan, report: ReportV3 | ReportV4, site: ReportSite): string =>
+  report.schema_version === "4"
+    ? ogCardV4(reportV4Model(report, site), renderTexts("en"))
+    : ogCardSvg(ogModel(report, v3Headline(scan, report, site)), renderTexts("en"));
+
 const render = (
   scanId: string,
   domain: string,
+  site: ReportSite,
 ): Effect.Effect<
   Option.Option<Uint8Array>,
   QueryError | ScanDocumentError | RenderStorageFailed | OgRenderFailed,
@@ -98,24 +135,23 @@ const render = (
     if (Option.isNone(loaded)) {
       return Option.none();
     }
-    const png = yield* ogPng(
-      loaded.value.report.schema_version === "4"
-        ? ogCardV4(reportV4Model(loaded.value.report), renderTexts("en"))
-        : ogCardSvg(ogModel(loaded.value.report), renderTexts("en")),
-      yield* OgFonts,
-    );
+    const png = yield* ogPng(ogCard(loaded.value.scan, loaded.value.report, site), yield* OgFonts);
     const bucket = yield* RenderBucket;
-    yield* bucket.create(ogObjectKey(scanId), png, {
+    yield* bucket.create(ogObjectKey(scanId, OG_CARD_VERSION, site), png, {
       contentType: "image/png",
       sha256: yield* sha256Hex(png),
     });
     return Option.some(png);
   });
 
-/** The OG image of `domain` (and of `scanId` when the URL names one). */
+/**
+ * The OG image of `domain` (and of `scanId` when the URL names one). The
+ * card of WebMCP Audit shows the Agent interfaces score, as its report page.
+ */
 export const ogImage = (input: {
   readonly domain: string;
   readonly scanId: string | undefined;
+  readonly site: ReportSite;
   readonly clientIp: string;
   readonly holder: string;
 }): Effect.Effect<
@@ -135,7 +171,7 @@ export const ogImage = (input: {
     }
     const pinned = input.scanId !== undefined;
     const bucket = yield* RenderBucket;
-    const cached = yield* bucket.get(ogObjectKey(scanId.value, OG_CARD_VERSION));
+    const cached = yield* bucket.get(ogObjectKey(scanId.value, OG_CARD_VERSION, input.site));
     if (Option.isSome(cached)) {
       return { _tag: "Image", png: cached.value.bytes, scanId: scanId.value, pinned } as const;
     }
@@ -151,13 +187,13 @@ export const ogImage = (input: {
     }
     // Another request can have stored the image between the read above and the lock.
     const stored = yield* bucket
-      .get(ogObjectKey(scanId.value, OG_CARD_VERSION))
+      .get(ogObjectKey(scanId.value, OG_CARD_VERSION, input.site))
       .pipe(Effect.tapError(() => locks.free(scanId.value, input.holder)));
     if (Option.isSome(stored)) {
       yield* locks.free(scanId.value, input.holder);
       return { _tag: "Image", png: stored.value.bytes, scanId: scanId.value, pinned } as const;
     }
-    const png = yield* render(scanId.value, domain).pipe(
+    const png = yield* render(scanId.value, domain, input.site).pipe(
       Effect.catchTag("@isagentready/rendering/OgRenderFailed", (error) =>
         Effect.as(
           Effect.logError("OG render failed").pipe(

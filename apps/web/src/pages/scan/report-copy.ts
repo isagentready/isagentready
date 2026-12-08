@@ -30,7 +30,12 @@ export const scanHeadline = (
   site: ScanPageSite,
 ): { score: number | null; grade: string | null } => {
   if (result === null) return { score: null, grade: null };
-  if ("headline" in result) return result.headline;
+  // On WebMCP Audit, `overall_score` of a v3 result is the Agent interfaces score of the page.
+  if ("headline" in result) {
+    return site === "webmcpaudit"
+      ? { score: result.overall_score, grade: result.letter_grade }
+      : result.headline;
+  }
   if (site === "webmcpaudit") {
     const category = result.categories.find((item) => item.id === "agent_interfaces");
     return { score: category?.percentage ?? null, grade: category?.grade ?? null };
@@ -118,12 +123,10 @@ export const stepDesign = {
 /** The second line of a category in the score composition. */
 export const categoryNote = (category: PageCategory): string => {
   switch (category.state) {
-    case "scored": {
-      const points = category.share === null ? category.weight : Math.round(category.share);
-      return points === category.weight
-        ? m.web_points_of_100_pts_d8544eca({ points })
-        : m.web_points_of_100_pts_base_weight_44be11f5({ points, weight: category.weight });
-    }
+    case "scored":
+      return m.web_counts_for_points_of_the_score_ca88b8bf({
+        points: category.share === null ? category.weight : Math.round(category.share),
+      });
     case "not_applicable":
       return category.id === "agent_interfaces"
         ? m.web_not_applicable_no_api_or_mcp_f509a453()
@@ -137,13 +140,23 @@ export const categoryNote = (category: PageCategory): string => {
   }
 };
 
-/** Lost points as text in the locale with units, for example "-4.5 pts", or "0 pts". */
+/**
+ * Lost points as text in the locale with units, for example "-4.5 pts", "-50 pts"
+ * or "0 pts". The text shows a decimal only when it is not zero.
+ */
 export const lostPoints = (points: number, locale: string): string =>
   points < 0.05
     ? m.web_0_pts_fdc09fa4()
     : m.web_points_pts_615bbc95({
-        points: points.toLocaleString(locale, {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        }),
+        points: points.toLocaleString(locale, { maximumFractionDigits: 1 }),
       });
+
+/**
+ * The gain of an issue as the page shows it: the change of the headline
+ * score, for example "+17 pts". `null` when the fix does not change the
+ * rounded headline score or the report has no score impact.
+ */
+export const shownGain = (issue: PageIssue): string | null =>
+  issue.score_impact === null || issue.score_impact.score_delta <= 0
+    ? null
+    : m.web_points_pts_97190b83({ points: issue.score_impact.score_delta });

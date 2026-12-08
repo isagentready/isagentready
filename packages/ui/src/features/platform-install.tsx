@@ -7,27 +7,39 @@ import { Card } from "../cards/card.tsx";
 import { platformTabs } from "../hooks/platform-tabs.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
-import { CommandBlock } from "./command-block.tsx";
+import type { InstallRow } from "../lib/usage-events.ts";
+import { CommandBlock, scrollableCommand } from "./command-block.tsx";
 import { CtaCard } from "./cta-card.tsx";
 
 export type Platform = { readonly id: string; readonly label: string; readonly command: string };
 
-/** A container with the PlatformTabs behaviour: the choice persists under `storageKey`. */
+/**
+ * A container with the PlatformTabs behaviour: the choice persists under `storageKey`. The `row`
+ * names the install row in the usage events of the tabs and the copy buttons.
+ */
 const PlatformGroup = ({
   id,
   storageKey,
+  row,
   className,
   children,
 }: {
   readonly id: string;
   readonly storageKey?: string;
+  readonly row: InstallRow;
   readonly className?: string;
   readonly children: ReactNode;
 }): ReactElement => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => mountOn(ref, platformTabs), []);
   return (
-    <div ref={ref} id={id} data-storage-key={storageKey} className={className}>
+    <div
+      ref={ref}
+      id={id}
+      data-storage-key={storageKey}
+      data-install-row={row}
+      className={className}
+    >
       {children}
     </div>
   );
@@ -88,15 +100,16 @@ const CommandPanels = ({
           $
         </span>
         <code
-          className={
-            small
-              ? "font-mono text-xs flex-1 min-w-0 truncate text-base-content/80"
-              : "font-mono text-sm flex-1 min-w-0 truncate"
-          }
+          tabIndex={0}
+          className={cx(
+            "font-mono",
+            small ? "text-xs text-base-content/80" : "text-sm",
+            scrollableCommand,
+          )}
         >
           {platform.command}
         </code>
-        <CopyButton text={platform.command} size="sm" />
+        <CopyButton text={platform.command} snippet={platform.id} size="sm" />
       </TabPanel>
     ))}
   </>
@@ -143,6 +156,7 @@ export const SkillInstallCard = ({
     return (
       <PlatformGroup
         id={`skill-inline-${category ?? ""}`}
+        row="fix"
         className={cx(
           "border-t border-base-content/5 px-4 py-3",
           "flex flex-col items-start gap-2",
@@ -161,8 +175,10 @@ export const SkillInstallCard = ({
                 data-command-display=""
                 data-platform={platform.id}
                 data-command={platform.command}
+                tabIndex={0}
                 className={cx(
-                  "font-mono text-xs flex-1 min-w-0 truncate text-base-content/65",
+                  "font-mono text-xs text-base-content/65",
+                  scrollableCommand,
                   platform.id !== first?.id && "hidden",
                 )}
               >
@@ -170,7 +186,12 @@ export const SkillInstallCard = ({
                 {platform.command}
               </span>
             ))}
-            <CopyButton text={first?.command ?? ""} size="sm" data-copy-platform="" />
+            <CopyButton
+              text={first?.command ?? ""}
+              snippet={first?.id}
+              size="sm"
+              data-copy-platform=""
+            />
           </div>
         </div>
       </PlatformGroup>
@@ -197,7 +218,7 @@ export const SkillInstallCard = ({
         ) : null
       }
       action={
-        <PlatformGroup id="skill-platforms-hero" className="space-y-3">
+        <PlatformGroup id="skill-platforms-hero" row="fix" className="space-y-3">
           <PlatformChoice
             id="skill-platforms-hero-tabs"
             ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
@@ -241,9 +262,11 @@ const InstallGroup = ({
   label,
   ariaLabel,
   storageKey,
+  row,
   platforms,
 }: {
   readonly id: string;
+  readonly row: InstallRow;
   readonly label: string;
   readonly ariaLabel: string;
   readonly storageKey: string;
@@ -253,7 +276,7 @@ const InstallGroup = ({
     <Eyebrow as="span" className="mb-1.5 block">
       {label}
     </Eyebrow>
-    <PlatformGroup id={id} storageKey={storageKey} className="space-y-2">
+    <PlatformGroup id={id} storageKey={storageKey} row={row} className="space-y-2">
       <PlatformChoice id={`${id}-tabs`} ariaLabel={ariaLabel} platforms={platforms} />
       <div className="overflow-hidden rounded-xl">
         {platforms.map((platform, index) => (
@@ -266,7 +289,7 @@ const InstallGroup = ({
             data-platform={platform.id}
             data-command={platform.command}
           >
-            <CommandBlock command={platform.command} />
+            <CommandBlock command={platform.command} snippet={platform.id} />
           </TabPanel>
         ))}
       </div>
@@ -277,17 +300,19 @@ const InstallGroup = ({
 const CompactGroup = ({
   id,
   storageKey,
+  row,
   label,
   ariaLabel,
   platforms,
 }: {
   readonly id: string;
   readonly storageKey: string;
+  readonly row: InstallRow;
   readonly label: string;
   readonly ariaLabel: string;
   readonly platforms: ReadonlyArray<Platform>;
 }): ReactElement => (
-  <PlatformGroup id={id} storageKey={storageKey}>
+  <PlatformGroup id={id} storageKey={storageKey} row={row}>
     <Eyebrow as="span" className="mb-1.5 block">
       {label}
     </Eyebrow>
@@ -345,6 +370,7 @@ export const DevToolsCard = ({
           <CompactGroup
             id="mcp-platforms-compact"
             storageKey="mcp-platform"
+            row="scan"
             label={m.default_scan_06db7812()}
             ariaLabel={m.default_choose_your_editor_9a77dc2a()}
             platforms={mcpPlatforms}
@@ -352,6 +378,7 @@ export const DevToolsCard = ({
           <CompactGroup
             id="skill-platforms-compact"
             storageKey="skill-platform"
+            row="fix"
             label={m.default_fix_318e315e()}
             ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
             platforms={skillPlatforms}
@@ -382,6 +409,7 @@ export const DevToolsCard = ({
             label={scanLabel ?? m.default_scan_06db7812()}
             ariaLabel={m.default_choose_your_editor_9a77dc2a()}
             storageKey="mcp-platform"
+            row="scan"
             platforms={mcpPlatforms}
           />
           <InstallGroup
@@ -389,11 +417,12 @@ export const DevToolsCard = ({
             label={fixLabel ?? m.default_fix_318e315e()}
             ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
             storageKey="skill-platform"
+            row="fix"
             platforms={skillPlatforms}
           />
           <div className="flex items-center gap-4">
             <a
-              href="https://www.npmjs.com/package/isagentready-mcp"
+              href="https://npmx.dev/package/isagentready-mcp"
               target="_blank"
               rel="noopener noreferrer"
               className={externalLink}

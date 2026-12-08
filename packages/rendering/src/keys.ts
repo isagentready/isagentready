@@ -11,13 +11,15 @@ import * as Hex from "effect/encoding/Hex";
  * The version of the PDF template. A change of the template that changes
  * the output raises it. A stored PDF keeps the version that rendered it.
  */
-export const REPORT_TEMPLATE_VERSION = 4;
+export const REPORT_TEMPLATE_VERSION = 6;
 
 /**
  * The version of the OG card. A raise renders each OG image again on its
  * next request; the old objects stay until the lifecycle rule removes them.
+ * The scan page puts the version in the image URL (`v`), so a cache that
+ * holds an immutable card of the old version does not serve it again.
  */
-export const OG_CARD_VERSION = 2;
+export const OG_CARD_VERSION = 4;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -31,9 +33,16 @@ export const isUuid = (value: string): boolean => UUID.test(value);
 export const reportObjectKey = (requestId: string, requestInsertedAtMillis: number): string =>
   `reports/${DateTime.formatIsoDateUtc(DateTime.makeUnsafe(requestInsertedAtMillis))}/${requestId}.pdf`;
 
-/** `og/scan/<scan id>/v<version>.png`: one object per scan and card version. */
-export const ogObjectKey = (scanId: string, version: number = OG_CARD_VERSION): string =>
-  `og/scan/${scanId}/v${version}.png`;
+/**
+ * `og/scan/<scan id>/v<version>.png`: one object per scan and card version.
+ * The card of WebMCP Audit shows another score, so it has its own object:
+ * `og/scan/<scan id>/v<version>-webmcpaudit.png`.
+ */
+export const ogObjectKey = (
+  scanId: string,
+  version: number = OG_CARD_VERSION,
+  site: "isagentready" | "webmcpaudit" = "isagentready",
+): string => `og/scan/${scanId}/v${version}${site === "isagentready" ? "" : `-${site}`}.png`;
 
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

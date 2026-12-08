@@ -21,6 +21,7 @@ import {
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  apiScan,
   currentScan,
   hostileScan,
   hostileText,
@@ -29,12 +30,18 @@ import {
   previousScan,
 } from "../../../packages/scan-page/test/fixtures.ts";
 import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
+import { OG_CARD_VERSION } from "@isagentready/rendering/keys";
 import { noScanHead, scanHead } from "../src/pages/scan/head.ts";
 import { parseScanPath, scanNav } from "../src/pages/scan/route-data.ts";
 import { ScanPageView, type ScanPost } from "../src/pages/scan/scan-page.tsx";
-import { progressSteps, progressSubtitle } from "../src/pages/scan/state-views.tsx";
+import {
+  progressAnnouncement,
+  progressSteps,
+  progressSubtitle,
+} from "../src/pages/scan/state-views.tsx";
+import { headlineCategoryLabels, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { ReportDetails } from "../src/pages/scan/report-details.tsx";
-import { categoryNote } from "../src/pages/scan/report-copy.ts";
+import { categoryNote, lostPoints } from "../src/pages/scan/report-copy.ts";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 
@@ -120,6 +127,10 @@ describe("the scan page states", () => {
     expect(html).not.toContain("data-scan-wait");
     expect(html).toContain('role="progressbar"');
     expect(html).not.toContain('aria-valuenow="0"');
+    // The live region of the steps exists, empty, so a screen reader hears only later changes.
+    expect(html).toMatch(
+      /<p role="status" aria-live="polite" class="sr-only" data-scan-live-region=""><\/p>/,
+    );
     expect(html).not.toContain("width:0%");
   });
 
@@ -280,6 +291,9 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   expect(html).not.toContain('id="readiness-badge"');
   expect(head.seo.robots).toBe("noindex, follow");
   expect(JSON.stringify(head.seo.jsonLd)).not.toContain("ratingValue");
+  expect(head.seo.ogImage).toBe(
+    `https://isagentready.com/og/scan/example.com?scan_id=${model.scan.id}&v=${OG_CARD_VERSION}`,
+  );
   expect(html).not.toContain("Na de oplossing");
   expect(html).toContain(blocked ? "Niet meetbaar" : "Onvolledige scan");
   expect(html).toContain(blocked ? "geen pagina" : "Niet gemeten");
@@ -336,6 +350,9 @@ describe("contract 4.0", () => {
     const html = render(page(input), null, "en", "webmcpaudit");
     expect(scanNav(page(input), "webmcpaudit").scanScore).toBeUndefined();
     expect(scanHead("webmcpaudit", "en", page(input)).seo.robots).toBe("noindex, follow");
+    expect(scanHead("webmcpaudit", "en", page(input)).seo.ogImage).toBe(
+      `https://webmcpaudit.com/og/scan/example.com?scan_id=${page(input).scan.id}&site=webmcpaudit&v=${OG_CARD_VERSION}`,
+    );
     expect(html).toMatch(/data-result-outcome=""[^>]*>Agent interfaces · Not applicable<\/p>/i);
     expect(html).toContain('id="cat-agent_interfaces"');
     expect(html).toContain('data-checkpoint="ia.webmcp-form-quality"');
@@ -489,10 +506,10 @@ describe("contract 4.0", () => {
 
     expect(progressSubtitle(base, true)).toBe("Checking Access and discovery...");
     expect(progressSteps(base, true).map((step) => [step.label, step.status])).toEqual([
+      ["Access and discovery", "active"],
       ["Readable content", "done"],
       ["Interaction", "done"],
       ["Agent interfaces", "done"],
-      ["Access and discovery", "active"],
     ]);
 
     const nlResult = await paraglideMiddleware(
@@ -533,15 +550,34 @@ describe("contract 4.0", () => {
       timedOut: "Time-out bij Toegang en vindbaarheid",
       done: "Scan voltooid",
       steps: [
+        ["Toegang en vindbaarheid", "active"],
         ["Leesbare inhoud", "done"],
         ["Interactie", "done"],
         ["Agent-interfaces", "done"],
-        ["Toegang en vindbaarheid", "active"],
       ],
     });
   });
 
-  it("advances 2027-01 scan steps top to bottom with at most one active step across the checker sequence", () => {
+  it("lists the 2027-01 scan steps in the category order of the report", () => {
+    const rendered = progressSteps(
+      {
+        phase: "running",
+        checker: null,
+        message: null,
+        percent: 0,
+        queuePosition: 0,
+        error: null,
+        steps: {},
+        polling: false,
+      },
+      true,
+    );
+    expect(rendered.map((step) => step.label)).toEqual(
+      version202701.categories.map((category) => headlineCategoryLabels[category.id]),
+    );
+  });
+
+  it("keeps at most one active 2027-01 scan step across the checker sequence", () => {
     const empty = {
       phase: "running" as const,
       checker: null,
@@ -558,24 +594,24 @@ describe("contract 4.0", () => {
       { steps: {}, expected: ["pending", "pending", "pending", "pending"] },
       {
         steps: { structured_data: "active" },
-        expected: ["active", "pending", "pending", "pending"],
+        expected: ["pending", "active", "pending", "pending"],
       },
-      { steps: { structured_data: "done" }, expected: ["active", "pending", "pending", "pending"] },
+      { steps: { structured_data: "done" }, expected: ["pending", "active", "pending", "pending"] },
       {
         steps: { structured_data: "done", semantics: "active" },
-        expected: ["active", "pending", "pending", "pending"],
+        expected: ["pending", "active", "pending", "pending"],
       },
       {
         steps: { structured_data: "done", semantics: "done" },
-        expected: ["done", "done", "pending", "pending"],
+        expected: ["pending", "done", "done", "pending"],
       },
       {
         steps: { structured_data: "done", semantics: "done", agent_protocols: "active" },
-        expected: ["done", "done", "active", "pending"],
+        expected: ["pending", "done", "done", "active"],
       },
       {
         steps: { structured_data: "done", semantics: "done", agent_protocols: "done" },
-        expected: ["done", "done", "active", "pending"],
+        expected: ["pending", "done", "done", "active"],
       },
       {
         steps: {
@@ -584,7 +620,7 @@ describe("contract 4.0", () => {
           agent_protocols: "done",
           security: "active",
         },
-        expected: ["done", "done", "active", "pending"],
+        expected: ["pending", "done", "done", "active"],
       },
       {
         steps: {
@@ -593,7 +629,7 @@ describe("contract 4.0", () => {
           agent_protocols: "done",
           security: "done",
         },
-        expected: ["done", "done", "done", "pending"],
+        expected: ["pending", "done", "done", "done"],
       },
       {
         steps: {
@@ -603,7 +639,7 @@ describe("contract 4.0", () => {
           security: "done",
           discovery: "active",
         },
-        expected: ["done", "done", "done", "active"],
+        expected: ["active", "done", "done", "done"],
       },
       {
         steps: {
@@ -897,13 +933,13 @@ describe("contract 4.0", () => {
   it("shows the AI skills command in the action plan and in each category with a failure", () => {
     const html = details(page(pageInput(stored(["1.2"]))), null);
     const plan = html.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
-    expect(plan).toContain("/plugin marketplace add");
+    expect(plan).toContain("claude plugin install");
     const find =
       html.split('data-journey-group="find"')[1]?.split('data-journey-group="read"')[0] ?? "";
-    expect(find).toContain("/plugin marketplace add");
+    expect(find).toContain("claude plugin install");
     const read =
       html.split('data-journey-group="read"')[1]?.split('data-journey-group="act"')[0] ?? "";
-    expect(read).not.toContain("/plugin marketplace add");
+    expect(read).not.toContain("claude plugin install");
   });
 
   it("puts the AI skills command inside the bottom of the action plan card", () => {
@@ -913,13 +949,213 @@ describe("contract 4.0", () => {
     expect(single.result.issues).toHaveLength(1);
     const card = details(single, null).split("data-next-fix=")[1]?.split("</article>")[0] ?? "";
     expect(card).toContain("data-next-fix-action");
-    expect(card).toContain("/plugin marketplace add");
+    expect(card).toContain("claude plugin install");
     const many = details(page(pageInput(stored(["1.2", "2.1", "3.1"]))), null);
     const plan = many.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
     const fixCard = plan.split("</article>")[0] ?? "";
-    expect(fixCard).not.toContain("/plugin marketplace add");
-    expect(plan.split("</article>")[1]).toContain("/plugin marketplace add");
+    expect(fixCard).not.toContain("claude plugin install");
+    expect(plan.split("</article>")[1]).toContain("claude plugin install");
     expect(plan.match(/id="skill-inline-quick_wins"/g)?.length).toBe(1);
+  });
+
+  it("shows the score and the first fixes before the action plan, with the gains in order", () => {
+    const html = render(page(pageInput(stored(["1.2", "1.3", "2.1", "3.1", "3.2"]))));
+    const summary = html.split('id="result-summary"')[1]?.split('id="report-issues"')[0] ?? "";
+    const top = [...summary.matchAll(/data-top-fix="([^"]+)"/g)].map((match) => match[1]);
+    expect(top.length).toBeGreaterThan(0);
+    expect(top.length).toBeLessThanOrEqual(3);
+    // The first fix of the summary is the first fix of the action plan.
+    expect(html).toMatch(new RegExp(`<article[^>]*data-next-fix=""[^>]*id="qw-${top[0]}"`));
+    expect(summary).toContain("data-category-tiles");
+    // The details of the score are in a closed disclosure.
+    expect(summary).toMatch(/<details[^>]*id="score-build"(?![^>]*\sopen)/);
+    expect(summary).toContain("data-steps-footnote");
+    // The scan history comes after the summary.
+    expect(html.indexOf('id="scan-history"')).toBeGreaterThan(html.indexOf('id="result-summary"'));
+    // The gains go down from the first row to the last row, in the success tone.
+    const plan = html.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
+    const gains = [...plan.matchAll(/data-checkpoint-points=""[^>]*>\+(\d+) pts</g)].map((match) =>
+      Number(match[1]),
+    );
+    expect(gains).toEqual(gains.toSorted((left, right) => right - left));
+    expect(plan).not.toMatch(/data-checkpoint-points=""[^>]*text-error/);
+  });
+
+  it("breaks the domain of the title at a dot and never with a hyphen", () => {
+    const html = render(page(pageInput(stored(["1.2"]))));
+    expect(html).toMatch(/<h1[^>]*hyphens-none[^>]*>[\s\S]*?example<!-- -->\.<wbr\/>com/);
+  });
+
+  it("puts the share links in one menu after Compare and Rescan", () => {
+    const html = render(page(pageInput(stored(["1.2"]))));
+    const header = html.split('id="result-header"')[1]?.split("</header>")[0] ?? "";
+    expect(header.indexOf("data-share-menu")).toBeGreaterThan(header.indexOf("data-rescan-form"));
+    expect(header.match(/linkedin\.com/g)).toHaveLength(1);
+  });
+
+  it("orders the checkpoint rows of a category: failed, partial, passed, then the rest", () => {
+    const html = details(page(pageInput(stored(["1.2", "1.3"]))), null);
+    const rank: Readonly<Record<string, number>> = { Failed: 0, Partial: 1, Passed: 2 };
+    const results = html.split('id="category-results"')[1]?.split('id="report-panels"')[0] ?? "";
+    const groups = results.split('data-category-state="').slice(1);
+    const all = groups.map((group) =>
+      [...group.matchAll(/data-checkpoint-status=""[^>]*>([^<]+)</g)].map(
+        (match) => rank[match[1] ?? ""] ?? 3,
+      ),
+    );
+    // The test reads real rows, with a failed row after a passed row in the report order.
+    expect(all.flat().length).toBeGreaterThan(4);
+    expect(all.flat()).toContain(0);
+    for (const ranks of all) expect(ranks).toEqual(ranks.toSorted((left, right) => left - right));
+    // An open checkpoint has no second card and no second title.
+    expect(html).toContain("data-checkpoint-fix");
+    expect(html).not.toMatch(/<h4[^>]*uppercase/);
+  });
+
+  it("names the action of each first fix and shows no gain in another unit", () => {
+    const model = page(pageInput(stored(["1.2", "1.3", "2.1", "3.1", "3.2"])));
+    if (model.result === null || !("contract_version" in model.result))
+      return expect.unreachable("Expected contract 4.0");
+    const report = model.result;
+    const [first, second] = report.issues;
+    if (first === undefined || second === undefined) return expect.unreachable("Expected issues");
+    const summaryOf = (id: string): string =>
+      report.categories
+        .flatMap((category) => category.checkpoints)
+        .find((cp) => cp.checkpoint_id === id)?.fix.summary ?? "";
+    // A fix without a headline change: no checkpoint points in the plan or in the summary.
+    const flat: ScanPage = {
+      ...model,
+      result: { ...report, issues: [first, { ...second, score_impact: null }] },
+    };
+    const html = render(flat);
+    const summary = html.split('id="result-summary"')[1]?.split('id="report-issues"')[0] ?? "";
+    expect(summaryOf(first.checkpoint_id)).not.toBe("");
+    expect(summary).toContain(summaryOf(first.checkpoint_id));
+    const row = html.split(`id="qw-${second.checkpoint_id}"`)[1]?.split("</summary>")[0] ?? "";
+    expect(row).not.toContain("data-checkpoint-points");
+    expect(html).not.toContain("Potential gain");
+    expect(summary.match(/data-gain=""/g)).toHaveLength(1);
+  });
+
+  it("uses the recommendation when the fix summary of a first fix is empty", () => {
+    const model = page(pageInput(stored(["1.2"])));
+    if (model.result === null || !("contract_version" in model.result))
+      return expect.unreachable("Expected contract 4.0");
+    const report = model.result;
+    const [issue] = report.issues;
+    if (issue === undefined || issue.recommendation === null)
+      return expect.unreachable("Expected an issue with a recommendation");
+    const html = render({
+      ...model,
+      result: {
+        ...report,
+        categories: report.categories.map((category) => ({
+          ...category,
+          checkpoints: category.checkpoints.map((cp) =>
+            cp.checkpoint_id === issue.checkpoint_id
+              ? { ...cp, fix: { ...cp.fix, summary: "" } }
+              : cp,
+          ),
+        })),
+      },
+    });
+    const top = html.split(`data-top-fix="${issue.checkpoint_id}"`)[1]?.split("</li>")[0] ?? "";
+    expect(top).toMatch(/line-clamp-3[^>]*>([^<]+)</);
+    expect(/line-clamp-3[^>]*>([^<]+)</.exec(top)?.[1]).toBe(issue.recommendation);
+  });
+
+  it("shows no headline gain next to the protocol score on WebMCP Audit", () => {
+    const source = { ...stored(["4.5"]), surface_classification: { surfaces: ["website", "api"] } };
+    const html = render(
+      page(pageInput(source, { site: "webmcpaudit" })),
+      null,
+      "en",
+      "webmcpaudit",
+    );
+    const summary = html.split('id="result-summary"')[1]?.split('id="report-issues"')[0] ?? "";
+    expect(summary).toContain("data-top-fix");
+    expect(summary).not.toContain("data-gain");
+  });
+
+  it("shows no headline score change in the action plan on WebMCP Audit", () => {
+    const source = {
+      ...stored(["1.2", "1.3", "2.1", "3.1", "3.2", "4.5"]),
+      surface_classification: { surfaces: ["website", "api"] },
+    };
+    // One report with a first fix and action rows, each with a headline score change.
+    const model = page(pageInput(source));
+    if (model.result === null || !("contract_version" in model.result))
+      return expect.unreachable("Expected contract 4.0");
+    const rows = model.result.issues.slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(model.result.issues.every((issue) => (issue.score_impact?.score_delta ?? 0) > 0)).toBe(
+      true,
+    );
+    const planOf = (site: "isagentready" | "webmcpaudit"): string =>
+      details(model, null, site)
+        .split('id="report-issues"')[1]
+        ?.split('id="category-results"')[0] ?? "";
+    // The same report on IsAgentReady shows the change of the headline score.
+    const site = planOf("isagentready");
+    expect(site).toContain("After the fix");
+    expect(site).toMatch(/data-checkpoint-points=""[^>]*>\+\d+ pts</);
+    const audit = planOf("webmcpaudit");
+    expect(audit).toContain("data-next-fix");
+    for (const issue of rows) expect(audit).toContain(`id="qw-${issue.checkpoint_id}"`);
+    expect(audit).not.toContain("After the fix");
+    expect(audit).not.toContain("data-checkpoint-points");
+  });
+
+  it("shows no score change on the action rows of a WebMCP Audit report", () => {
+    const protocol = Array.from({ length: 30 }, (_, index) => `4.${index + 1}`);
+    const source = {
+      ...stored(["1.2", ...protocol]),
+      surface_classification: { surfaces: ["website", "api"] },
+    };
+    // The page model of WebMCP Audit keeps only the Agent interfaces issues.
+    const model = page(pageInput(source, { site: "webmcpaudit" }));
+    if (model.result === null || !("contract_version" in model.result))
+      return expect.unreachable("Expected contract 4.0");
+    const rows = model.result.issues.slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((issue) => (issue.score_impact?.score_delta ?? 0) > 0)).toBe(true);
+    const plan =
+      render(model, null, "en", "webmcpaudit")
+        .split('id="report-issues"')[1]
+        ?.split('id="category-results"')[0] ?? "";
+    for (const issue of rows) expect(plan).toContain(`id="qw-${issue.checkpoint_id}"`);
+    expect(plan).not.toContain("After the fix");
+    expect(plan).not.toContain("data-checkpoint-points");
+  });
+
+  it("gives a category tile without a score its state and reason", () => {
+    const model = page(pageInput(stored(["1.2"])));
+    if (model.result === null || !("contract_version" in model.result))
+      return expect.unreachable("Expected contract 4.0");
+    const report = model.result;
+    const html = render({
+      ...model,
+      result: {
+        ...report,
+        categories: report.categories.map((category) =>
+          category.id === "agent_interfaces"
+            ? {
+                ...category,
+                state: "unavailable" as const,
+                percentage: null,
+                grade: null,
+                unavailable_reason: "not_measured" as const,
+              }
+            : category,
+        ),
+      },
+    });
+    const tile = html.split('data-category-tile="agent_interfaces"')[0]?.split("<a ").at(-1) ?? "";
+    const body = html.split('data-category-tile="agent_interfaces"')[1]?.split("</a>")[0] ?? "";
+    expect(tile + body).not.toContain("of 100");
+    expect(tile).toContain("Agent interfaces: The scanner could not measure enough");
+    expect(body).toContain("Unavailable");
   });
 
   it("shows fix code and the verify command in titled code blocks with the domain bound", () => {
@@ -955,12 +1191,16 @@ describe("contract 4.0", () => {
       return expect.unreachable("Expected contract 4.0");
     const category = base.result.categories[0];
     if (category === undefined) return expect.unreachable("Expected a category");
+    // Plain words: the part of the score, without the base weight.
     expect(categoryNote({ ...category, state: "scored", weight: 35, share: 41.18 })).toBe(
-      "41 of 100 pts (base weight 35)",
+      "Counts for 41% of the score",
     );
     expect(categoryNote({ ...category, state: "scored", weight: 35, share: 35 })).toBe(
-      "35 of 100 pts",
+      "Counts for 35% of the score",
     );
+    // A decimal only when it is not zero.
+    expect(lostPoints(50, "en")).toBe("-50 pts");
+    expect(lostPoints(4.54, "en")).toBe("-4.5 pts");
 
     const html = render(base, null, "en");
     // Rescaled weights explanation shown when Agent interfaces does not apply (85 -> 100).
@@ -1035,6 +1275,17 @@ describe("contract 4.0", () => {
     const populatedHtml = render(base);
     expect(populatedHtml).toContain("Beyond the score");
     expect(populatedHtml).toContain("data-fix-steps");
+  });
+
+  it("keeps the next steps in one shrinkable column on a phone", () => {
+    const html = render(page(pageInput(currentScan())));
+    const nextSteps = html.split('id="next-steps"')[1] ?? "";
+    expect(nextSteps).toContain('id="readiness-badge"');
+    // An implicit grid column has the size `auto`, so the long line of the
+    // badge code widens it past a 390 px viewport. `grid-cols-1` is
+    // `minmax(0, 1fr)`: the code block then scrolls inside its own box.
+    const grid = nextSteps.match(/<div class="([^"]*)"><section id="developer-remediation"/u);
+    expect(grid?.[1]?.split(" ")).toContain("grid-cols-1");
   });
 
   it("omits the empty developer tools column on a zero-issue scan and groups export links after disclosures", () => {
@@ -1112,13 +1363,39 @@ describe("the head and the navigation of the scan page", () => {
     expect(head.seo.robots).toBeUndefined();
     expect(head.seo.url).toBe("https://isagentready.com/en/scan/example.com");
     expect(head.seo.ogImage).toContain("/og/scan/example.com?scan_id=");
+    expect(head.seo.ogImage).not.toContain("site=");
     expect(head.seo.jsonLd).toHaveLength(2);
+  });
+
+  it("asks WebMCP Audit for the card with the Agent interfaces score", () => {
+    const head = scanHead("webmcpaudit", "en", page(pageInput(currentScan())));
+    expect(head.seo.ogImage).toMatch(
+      new RegExp(
+        `^https://webmcpaudit\\.com/og/scan/example\\.com\\?scan_id=[^&]+&site=webmcpaudit&v=${OG_CARD_VERSION}$`,
+      ),
+    );
   });
 
   it("does not index a running, failed or snapshot-less state", () => {
     const head = scanHead("isagentready", "en", page(pageInput(null)));
     expect(head.seo.robots).toBe("noindex, follow");
     expect(head.seo.title).toBe("example.com - Scan in progress");
+    expect(head.seo.ogImage).toBeUndefined();
+    for (const status of ["running", "failed"] as const) {
+      const base = page(pageInput(currentScan()));
+      const model: ScanPage = { ...base, scan: { ...base.scan, status } };
+      expect(scanHead("isagentready", "en", model).seo.ogImage).toBeUndefined();
+    }
+  });
+
+  it("gives a completed scan without a readable report no OG image of its own", () => {
+    const base = page(pageInput(currentScan()));
+    const model: ScanPage = { ...base, result: null };
+    for (const site of ["isagentready", "webmcpaudit"] as const) {
+      const head = scanHead(site, "en", model);
+      expect(head.seo.title).toBe("example.com - Score unavailable");
+      expect(head.seo.ogImage).toBeUndefined();
+    }
   });
 
   it("gives a snapshot its own canonical URL and a snapshot crumb", () => {
@@ -1159,5 +1436,166 @@ describe("the head and the navigation of the scan page", () => {
       webMcp: "scan",
     });
     expect(scanNav(page(pageInput(null)))).toMatchObject({ scanStatus: "queued" });
+  });
+});
+
+describe("progressAnnouncement", () => {
+  const step = (label: string, status: string): { label: string; status: string } => ({
+    label,
+    status,
+  });
+
+  it("announces nothing for the first state and for a state without a step change", () => {
+    const steps = [step("Access and discovery", "active"), step("Interaction", "pending")];
+    expect(progressAnnouncement(null, steps)).toBeNull();
+    expect(progressAnnouncement(steps, [...steps])).toBeNull();
+  });
+
+  it("announces each step that changes its status, in the order of the list", () => {
+    const before = [
+      step("Access and discovery", "pending"),
+      step("Readable content", "active"),
+      step("Interaction", "pending"),
+    ];
+    const after = [
+      step("Access and discovery", "pending"),
+      step("Readable content", "done"),
+      step("Interaction", "active"),
+    ];
+    expect(progressAnnouncement(before, after)).toBe(
+      "Readable content: Done. Interaction: Running",
+    );
+    expect(progressAnnouncement(after, [...after.slice(0, 2), step("Interaction", "error")])).toBe(
+      "Interaction: Failed",
+    );
+  });
+
+  it("does not announce a step that goes back to waiting", () => {
+    const before = [step("Readable content", "active"), step("Interaction", "active")];
+    const after = [step("Readable content", "active"), step("Interaction", "pending")];
+    expect(progressAnnouncement(before, after)).toBeNull();
+  });
+
+  it("announces the step status in Dutch on a Dutch page", async () => {
+    const text = await paraglideMiddleware(
+      new Request("https://isagentready.com/nl/scan/example.com"),
+      () =>
+        new Response(
+          JSON.stringify(
+            ["done", "error", "active"].map((status) =>
+              progressAnnouncement([step("Interactie", "pending")], [step("Interactie", status)]),
+            ),
+          ),
+        ),
+    ).then((res) => res.json());
+    expect(text).toEqual(["Interactie: Klaar", "Interactie: Mislukt", "Interactie: Bezig"]);
+  });
+});
+
+describe("progressSteps after a reconnect", () => {
+  // The hub sends only its latest state, so the client can miss the end of a checker.
+  const progress = (
+    checker: string | null,
+    steps: Readonly<Record<string, string>>,
+  ): Parameters<typeof progressSteps>[0] => ({
+    phase: "running",
+    checker,
+    message: null,
+    percent: 50,
+    queuePosition: 0,
+    error: null,
+    steps,
+    polling: false,
+  });
+  const statuses = (
+    input: Parameters<typeof progressSteps>[0],
+    reported: boolean,
+  ): ReadonlyArray<readonly [string, string]> =>
+    progressSteps(input, reported).map((step) => [step.label, step.status] as const);
+
+  it("shows the step of the current checker as running in a 2027-01 scan", () => {
+    expect(
+      statuses(
+        progress("agent_protocols", { structured_data: "active", agent_protocols: "active" }),
+        true,
+      ),
+    ).toEqual([
+      ["Access and discovery", "pending"],
+      ["Readable content", "pending"],
+      ["Interaction", "pending"],
+      ["Agent interfaces", "active"],
+    ]);
+  });
+
+  it("keeps one running step in a 2027-01 scan without a current checker", () => {
+    expect(
+      statuses(progress(null, { structured_data: "done", semantics: "active" }), true),
+    ).toEqual([
+      ["Access and discovery", "pending"],
+      ["Readable content", "active"],
+      ["Interaction", "pending"],
+      ["Agent interfaces", "pending"],
+    ]);
+  });
+
+  it("shows no stale running step and no false success in a legacy scan", () => {
+    expect(
+      statuses(progress("semantics", { structured_data: "active", semantics: "active" }), false),
+    ).toEqual([
+      ["AI Content Discovery", "pending"],
+      ["AI Search Signals", "pending"],
+      ["Content & Semantics", "active"],
+      ["Agent Protocols", "pending"],
+      ["Security & Trust", "pending"],
+      ["AI Training Exposure", "pending"],
+    ]);
+    // A reconnect at the result of a later checker: no step runs.
+    expect(
+      statuses(
+        progress("training_exposure", { discovery: "active", training_exposure: "error" }),
+        false,
+      ),
+    ).toEqual([
+      ["AI Content Discovery", "pending"],
+      ["AI Search Signals", "pending"],
+      ["Content & Semantics", "pending"],
+      ["Agent Protocols", "pending"],
+      ["Security & Trust", "pending"],
+      ["AI Training Exposure", "error"],
+    ]);
+  });
+});
+
+describe("the head of a report older than contract 4.0 on WebMCP Audit", () => {
+  it("shows no score in the title, the rating and the navigation when the page shows none", () => {
+    const model = page(pageInput(olderScan(), { site: "webmcpaudit" }));
+    const result = model.result !== null && "headline" in model.result ? model.result : null;
+    expect(result?.overall_score).toBeNull();
+    const head = scanHead("webmcpaudit", "en", model);
+    expect(head.pageTitle).not.toContain("70");
+    expect(JSON.stringify(head.seo.jsonLd)).not.toContain("ratingValue");
+    expect(scanNav(model, "webmcpaudit").scanScore).toBeUndefined();
+  });
+
+  it("shows the Agent interfaces score of the page in the title, the rating and the navigation", () => {
+    const model = page(pageInput(apiScan(), { site: "webmcpaudit" }));
+    const result = model.result !== null && "headline" in model.result ? model.result : null;
+    const score = result?.overall_score ?? null;
+    expect(score).not.toBeNull();
+    expect(score).not.toBe(result?.headline.score);
+    const head = scanHead("webmcpaudit", "en", model);
+    expect(head.pageTitle).toContain(`${score}/100`);
+    expect(JSON.stringify(head.seo.jsonLd)).toContain(`"ratingValue":${score}`);
+    expect(scanNav(model, "webmcpaudit").scanScore).toBe(score);
+  });
+});
+
+describe("the OG image URL", () => {
+  // A pinned card is immutable for a year: a new card version needs a new URL.
+  it("names the card version, so a new version reaches the caches", () => {
+    const model = page(pageInput(olderScan(), { site: "webmcpaudit" }));
+    expect(scanHead("webmcpaudit", "en", model).seo.ogImage).toBe(
+      `https://webmcpaudit.com/og/scan/example.com?scan_id=${model.scan.id}&site=webmcpaudit&v=${OG_CARD_VERSION}`,
+    );
   });
 });

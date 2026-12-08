@@ -1,21 +1,23 @@
 /**
  * No committed file outside `priv/static` may hold Clash Display (`committed-fonts.ts`). The test
  * reads the Git index. It finds a Clash Display file by its path, by a font file that is not on
- * the allow list, by its bytes (Git object ID), and as base64 (as in a `data:` URI).
+ * the allow list, by its bytes (Git object ID), and as base64 (as in a `data:` URI). The object IDs
+ * and the base64 signatures are pinned, so the test also runs in the public export.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@effect/vitest";
-import { CLASH_DISPLAY_DIRECTORY, CLASH_DISPLAY_FILES } from "../clash-display.ts";
 import {
   ALLOWED_FONT_OBJECTS,
   base64Signature,
+  CLASH_DISPLAY_FILES,
   committedFontProblems,
   ELIXIR_COPY,
   hasFontSignature,
   type IndexEntry,
+  SIGNATURE_FILE,
 } from "../committed-fonts.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -58,16 +60,6 @@ const head = (path: string): Uint8Array => {
 const blobId = (bytes: Uint8Array): string =>
   createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex");
 
-const cached = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(`${CLASH_DISPLAY_DIRECTORY}${name}`));
-
-const fontBytes = (entries: ReadonlyArray<IndexEntry>): ReadonlyArray<Uint8Array> => [
-  ...CLASH_DISPLAY_FILES.map((file) => cached(file.name)),
-  ...entries
-    .filter((entry) => entry.path.startsWith(ELIXIR_COPY) && /ClashDisplay/i.test(entry.path))
-    .map((entry) => new Uint8Array(readFileSync(`${root}${entry.path}`))),
-];
-
 describe("committed files", () => {
   const entries = indexEntries();
 
@@ -81,31 +73,60 @@ describe("committed files", () => {
   });
 
   it("have no copy of the Clash Display bytes outside priv/static", () => {
-    const fonts = new Set(fontBytes(entries).map(blobId));
-    expect(fonts.size).toBeGreaterThanOrEqual(CLASH_DISPLAY_FILES.length);
+    const fonts = new Set(CLASH_DISPLAY_FILES.map((file) => file.object));
+    expect(fonts.size).toBe(CLASH_DISPLAY_FILES.length);
     expect(
       entries.filter((entry) => !entry.path.startsWith(ELIXIR_COPY) && fonts.has(entry.object)),
     ).toEqual([]);
   });
 
   it("have no base64 copy of a Clash Display file", () => {
-    const signatures = fontBytes(entries).map(base64Signature);
     const search = git([
       "grep",
       "--cached",
       "-l",
       "-I",
       "-F",
-      ...signatures.flatMap((signature) => ["-e", signature]),
+      ...CLASH_DISPLAY_FILES.flatMap((file) => ["-e", file.base64Signature]),
+      "--",
+      ".",
+      `:!${SIGNATURE_FILE}`,
     ]);
     // `git grep` exits with 1 when no file matches.
     expect(search.status).toBe(1);
     expect(search.stdout).toBe("");
   });
+
+  // The public export has no `priv/static`. In this repository the pinned values must match the
+  // Elixir copy, so a changed copy cannot pass the two checks above.
+  it("pin each Clash Display file of the Elixir copy", () => {
+    const copy = entries.filter(
+      (entry) => entry.path.startsWith(ELIXIR_COPY) && /ClashDisplay/i.test(entry.path),
+    );
+    const pinned = copy.map((entry) => {
+      const bytes = new Uint8Array(readFileSync(`${root}${entry.path}`));
+      return CLASH_DISPLAY_FILES.some(
+        (file) =>
+          file.object === entry.object &&
+          file.object === blobId(bytes) &&
+          file.base64Signature === base64Signature(bytes),
+      )
+        ? null
+        : entry.path;
+    });
+    expect(pinned.filter((path) => path !== null)).toEqual([]);
+  });
 });
 
 describe("committedFontProblems", () => {
-  const bold = cached("ClashDisplay-Bold.woff2");
+  // A WOFF2 header followed by other bytes: the tests need a font signature, not a real font.
+  const bold = new Uint8Array([
+    0x77,
+    0x4f,
+    0x46,
+    0x32,
+    ...Array.from({ length: 96 }, (_, index) => index),
+  ]);
   const allowed = [...ALLOWED_FONT_OBJECTS.keys()][0] ?? "";
   const heads: Readonly<Record<string, Uint8Array>> = {
     "packages/ui/src/styles/fonts/display/heading.woff2": bold,

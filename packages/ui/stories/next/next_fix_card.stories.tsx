@@ -1,12 +1,12 @@
 import type { ReactElement } from "react";
-import { NextFixCard } from "../../src/features/next-fix-card.tsx";
+import { NextFixCard, TopFixList } from "../../src/features/next-fix-card.tsx";
 import { type Platform, SkillInstallCard } from "../../src/features/platform-install.tsx";
 
 const skillPlatforms: ReadonlyArray<Platform> = [
   {
     id: "claude",
     label: "Claude Code",
-    command: "/plugin marketplace add isagentready/isagentready-skills",
+    command: "claude plugin install isagentready --marketplace isagentready/isagentready-skills",
   },
 ];
 
@@ -66,6 +66,38 @@ export const WithAction = {
       action={
         <SkillInstallCard variant="inline" platforms={skillPlatforms} category="quick_wins" />
       }
+    />
+  ),
+};
+
+export const TopFixes = {
+  render: (): ReactElement => (
+    <TopFixList
+      eyebrow="Fix these first"
+      fixes={[
+        {
+          id: "ad.meta-robots",
+          href: "#qw-ad.meta-robots",
+          title: "Remove the noindex directive",
+          context: "Access and discovery",
+          gain: "+17 pts",
+        },
+        {
+          id: "rc.server-rendered",
+          href: "#qw-rc.server-rendered",
+          title: "Render the main content without JavaScript",
+          context: "Readable content",
+          gain: "+11 pts",
+        },
+        {
+          id: "ad.robots-txt",
+          href: "#qw-ad.robots-txt",
+          title: "Add a robots.txt file",
+          context: "Access and discovery",
+          gain: null,
+        },
+      ]}
+      more={{ href: "#report-issues", label: "See all 9 actions" }}
     />
   ),
 };

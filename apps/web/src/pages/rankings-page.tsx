@@ -12,8 +12,15 @@
  * and number. Domains are text from scanned sites; React renders them as
  * text.
  */
-import { rankingBand, rowCategories } from "./ranking-colors.ts";
 import { isPastEnd } from "./rankings-route.ts";
+import {
+  type FormView,
+  parseSortChoice,
+  sameFilters,
+  sortChoice,
+  sortChoiceValue,
+} from "./rankings-sort.ts";
+import { formFilter, tableHeaders, tableRows } from "./rankings-table.ts";
 import { RankingLists, RebuildNotice, UnrankedPage } from "./unranked-page.tsx";
 import { m } from "@isagentready/i18n";
 import type { RankingsView } from "@isagentready/rankings-page/model";
@@ -21,7 +28,6 @@ import {
   PAGE_SIZE,
   type RankingsParams,
   type SortId,
-  SORTS,
   normalizeSearch,
   rankingsPath,
   withFilter,
@@ -34,7 +40,7 @@ import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Card } from "@isagentready/ui/cards/card";
 import { Button } from "@isagentready/ui/core/button";
 import { EmptyState } from "@isagentready/ui/features/empty-state";
-import { RankingRow } from "@isagentready/ui/features/ranking-row";
+import { RankingTable } from "@isagentready/ui/features/ranking-table";
 import { FormSelect } from "@isagentready/ui/forms/form-select";
 import { SearchInput } from "@isagentready/ui/forms/search-input";
 import { formatInteger } from "@isagentready/ui/helpers";
@@ -115,27 +121,14 @@ const selectedIndustry = (raw: string, view: RankingsView): string | null => {
 const selectedGrade = (raw: string): string | null => (raw === "" || raw === "all" ? null : raw);
 
 /** The parameters and industry that the filter form gives: a filter change goes to page 1. */
-const formState = (
-  data: FormData,
-  view: RankingsView,
-): { readonly industry: string | null; readonly params: RankingsParams } => ({
+const formState = (data: FormData, view: RankingsView): FormView => ({
   industry: selectedIndustry(formText(data, "industry"), view),
-  params: withFilter(view.params, {
+  params: formFilter(view.params, {
     search: normalizeSearch(formText(data, "search")),
     grade: selectedGrade(formText(data, "grade")),
-    sort: SORTS.find((id) => id === formText(data, "sort")) ?? view.params.sort,
+    sort: parseSortChoice(formText(data, "sort")) ?? sortChoice(view.params),
   }),
 });
-
-/** The filters of the form: the industry, search, grade and sort. */
-const sameFilters = (
-  left: { readonly industry: string | null; readonly params: RankingsParams },
-  right: { readonly industry: string | null; readonly params: RankingsParams },
-): boolean =>
-  left.industry === right.industry &&
-  left.params.search === right.params.search &&
-  left.params.grade === right.params.grade &&
-  left.params.sort === right.params.sort;
 
 /** A control of the filter form, by name. */
 const control = (name: string): HTMLInputElement | HTMLSelectElement | null => {
@@ -229,7 +222,8 @@ const useFilterForm = (
   );
   // The count of the last sync. The mount needs no sync: the controls start at the view.
   const synced = useRef(resolved);
-  const { search, grade, sort } = view.params;
+  const { search, grade } = view.params;
+  const sort = sortChoiceValue(sortChoice(view.params));
   const industrySlug = view.industry?.slug ?? "all";
   useEffect(() => {
     if (synced.current === resolved) {
@@ -352,7 +346,28 @@ const NoScriptSubmit = (): ReactElement => (
   </noscript>
 );
 
-/** The industry, grade and sort selects. A change applies at once with JavaScript. */
+/**
+ * The choices of the sort select. A category view orders by its category, so the select shows
+ * that order as its first choice, with the label of the category.
+ */
+const sortOptions = (view: RankingsView): ReadonlyArray<readonly [string, string]> => {
+  const sorts = Object.entries(sortLabels()).map(([id, label]): readonly [string, string] => [
+    label,
+    id,
+  ]);
+  const { category } = view.params;
+  if (category === null) {
+    return sorts;
+  }
+  const label = view.categories.find((item) => item.slug === category)?.label ?? category;
+  return [[label, sortChoiceValue(sortChoice(view.params))], ...sorts];
+};
+
+/**
+ * The industry, grade and sort selects. A change applies at once with JavaScript. A wide screen
+ * hides the sort select: the column headers of the table sort there. The select stays in the
+ * form, so a search keeps the sort.
+ */
 const FilterSelects = ({
   view,
   onChange,
@@ -395,12 +410,9 @@ const FilterSelects = ({
       name="sort"
       shape="pill"
       aria-label={m.default_sort_b74f458b()}
-      options={Object.entries(sortLabels()).map(([id, label]): readonly [string, string] => [
-        label,
-        id,
-      ])}
-      value={view.params.sort}
-      className="shrink-0 lg:min-w-[10rem]"
+      options={sortOptions(view)}
+      value={sortChoiceValue(sortChoice(view.params))}
+      className="shrink-0 lg:hidden"
       onChange={(event) => onChange(event.currentTarget.form)}
     />
   </>
@@ -450,6 +462,15 @@ const activeFilterCount = (view: RankingsView): number =>
   (view.params.sort !== "score_desc" ? 1 : 0) +
   (view.params.category !== view.defaultCategory ? 1 : 0);
 
+/**
+ * Without JavaScript the Filters button cannot open the selects, so a narrow screen shows the
+ * selects and no button. The browser support of `scripting` is wide; an older browser shows the
+ * button, and the server still applies the form.
+ */
+const NO_SCRIPT_HIDDEN = "[@media(scripting:none)]:hidden";
+const NO_SCRIPT_CONTROLS =
+  "max-lg:[@media(scripting:none)]:grid max-lg:[@media(scripting:none)]:grid-cols-1 sm:max-lg:[@media(scripting:none)]:grid-cols-3 max-lg:[@media(scripting:none)]:gap-2 sm:max-lg:[@media(scripting:none)]:gap-2.5";
+
 const MobileFiltersToggle = ({
   open,
   count,
@@ -468,7 +489,7 @@ const MobileFiltersToggle = ({
     aria-expanded={open}
     aria-controls="rankings-filter-controls"
     onClick={onToggle}
-    className="lg:hidden shrink-0 min-h-11"
+    className={`lg:hidden shrink-0 min-h-11 ${NO_SCRIPT_HIDDEN}`}
   >
     <span className="ph-sliders-horizontal size-4" aria-hidden="true" />
     <span>{m.web_filters_23a7b9ca()}</span>
@@ -482,6 +503,23 @@ const MobileFiltersToggle = ({
     )}
   </Button>
 );
+
+/**
+ * The category pills. A wide screen shows the table headers instead, so it shows the pills only
+ * when no table shows: then the visitor can still change the category and keep the search.
+ * Without JavaScript a narrow screen shows the pills, because the Filters button cannot open
+ * them and the table hides its category headers below 1024 px.
+ */
+const NO_SCRIPT_PILLS = "max-lg:[@media(scripting:none)]:block";
+const categoryPillsClass = (filtersOpen: boolean, hasTable: boolean): string => {
+  const pills = "border-t border-base-content/6 pt-2.5";
+  if (filtersOpen) {
+    return hasTable ? `${pills} lg:hidden` : pills;
+  }
+  return hasTable
+    ? `hidden ${pills} ${NO_SCRIPT_PILLS}`
+    : `hidden lg:block ${pills} ${NO_SCRIPT_PILLS}`;
+};
 
 const filterAction = (locale: string, view: RankingsView): string =>
   `/${locale}/rankings${view.industry === null ? "" : `/${view.industry.slug}`}`;
@@ -499,7 +537,7 @@ const Filters = ({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const count = activeFilterCount(view);
   return (
-    <Card size="sm" surface="default" className="mb-6">
+    <Card size="sm" surface="default" className="mb-4">
       <div className="flex flex-col gap-3">
         <form
           id={FORM_ID}
@@ -523,7 +561,7 @@ const Filters = ({
             className={
               filtersOpen
                 ? "grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 lg:contents"
-                : "hidden lg:contents"
+                : `hidden lg:contents ${NO_SCRIPT_CONTROLS}`
             }
           >
             <FilterSelects view={view} onChange={form.submitNow} />
@@ -531,18 +569,61 @@ const Filters = ({
           <NoScriptSubmit />
         </form>
         {site !== "webmcpaudit" && (
-          <div
-            className={
-              filtersOpen
-                ? "border-t border-base-content/6 pt-2.5"
-                : "hidden lg:block border-t border-base-content/6 pt-2.5"
-            }
-          >
+          <div className={categoryPillsClass(filtersOpen, view.rows.length > 0)}>
             <CategoryPills locale={locale} view={view} />
           </div>
         )}
       </div>
     </Card>
+  );
+};
+
+/**
+ * No row matches the filters. With a search or a grade in a category, the first action removes
+ * only the category: webmcpaudit.com shows no category pills, and a phone hides them. The second
+ * action removes every filter.
+ */
+const FilterEmpty = ({
+  locale,
+  view,
+}: {
+  readonly locale: string;
+  readonly view: RankingsView;
+}): ReactElement => {
+  const showAll = pathOf(
+    locale,
+    view,
+    withFilter(view.params, { search: "", grade: null, category: null }),
+  );
+  const inCategory =
+    view.params.category !== null && (view.params.search !== "" || view.params.grade !== null);
+  return (
+    <EmptyState
+      editorial
+      headingLevel="h2"
+      icon="ph-magnifying-glass"
+      title={m.web_no_websites_match_these_filters_d189e43b()}
+      description={m.web_change_or_clear_the_filters_to_98cd3e7e()}
+    >
+      {inCategory ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+          <Button
+            variant="primary"
+            shape="pill"
+            href={pathOf(locale, view, withFilter(view.params, { category: null }))}
+          >
+            {m.web_show_all_categories_c9bd5947()}
+          </Button>
+          <TextLink href={showAll} variant="primary" size="sm" icon="ph-x-circle">
+            {m.web_show_all_websites_6bb2d131()}
+          </TextLink>
+        </div>
+      ) : (
+        <Button variant="primary" shape="pill" href={showAll} className="mt-2">
+          {m.web_show_all_websites_6bb2d131()}
+        </Button>
+      )}
+    </EmptyState>
   );
 };
 
@@ -574,26 +655,7 @@ const EmptyResults = ({
   ) : view.params.search !== "" ||
     view.params.grade !== null ||
     (view.params.category !== null && view.stats.total > 0) ? (
-    <EmptyState
-      editorial
-      headingLevel="h2"
-      icon="ph-magnifying-glass"
-      title={m.web_no_websites_match_these_filters_d189e43b()}
-      description={m.web_change_or_clear_the_filters_to_98cd3e7e()}
-    >
-      <Button
-        variant="primary"
-        shape="pill"
-        href={pathOf(
-          locale,
-          view,
-          withFilter(view.params, { search: "", grade: null, category: null }),
-        )}
-        className="mt-2"
-      >
-        {m.web_show_all_websites_6bb2d131()}
-      </Button>
-    </EmptyState>
+    <FilterEmpty locale={locale} view={view} />
   ) : (
     <EmptyState
       editorial
@@ -613,6 +675,28 @@ const hasActiveFilter = (view: RankingsView): boolean =>
   view.params.grade !== null ||
   view.params.category !== view.defaultCategory;
 
+/** The table of the ranked websites. Its column headers sort the list. */
+const RankingTableView = ({
+  locale,
+  view,
+}: {
+  readonly locale: string;
+  readonly view: RankingsView;
+}): ReactElement => {
+  const headers = tableHeaders(locale, view);
+  return (
+    <RankingTable
+      id="rankings-table"
+      caption={m.web_ranked_websites_446217d2()}
+      website={headers.website}
+      score={headers.score}
+      scanned={headers.scanned}
+      categories={headers.categories}
+      rows={tableRows(locale, view, headers.categories)}
+    />
+  );
+};
+
 const RankingList = ({
   locale,
   view,
@@ -621,7 +705,7 @@ const RankingList = ({
   readonly view: RankingsView;
 }): ReactElement => (
   <>
-    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
       <p className="text-sm text-base-content/65 tabular-nums" role="status">
         {m.default_showing_range_of_total_websites_3f6816de({
           range: showingRange(view),
@@ -643,29 +727,8 @@ const RankingList = ({
         </TextLink>
       )}
     </div>
-    <ol
-      className="flex flex-col gap-2"
-      start={view.rows[0]?.rank ?? 1}
-      aria-label={m.web_ranked_websites_446217d2()}
-    >
-      {view.rows.map((row) => (
-        <li key={row.domain}>
-          <RankingRow
-            surface="default"
-            headingLevel="h2"
-            rank={row.rank}
-            domain={row.label}
-            score={row.score}
-            grade={row.grade}
-            band={rankingBand(row.score, view.grades)}
-            categories={rowCategories(row, view.categories, view.grades)}
-            highlightCategory={view.params.category}
-            href={`/${locale}/scan/${encodeURIComponent(row.domain)}`}
-          />
-        </li>
-      ))}
-    </ol>
-    <div className="mt-10 flex flex-col items-center gap-3">
+    <RankingTableView locale={locale} view={view} />
+    <div className="mt-8 flex flex-col items-center gap-3">
       <Pagination
         page={view.params.page}
         totalPages={view.pages}
@@ -752,9 +815,9 @@ const RankingsPage = ({
     <>
       <section className="content-product px-4 sm:px-6 py-8 sm:py-12">
         <Header view={view} />
-        <RebuildNotice context={context} />
         <RankingLists locale={locale} current={view.industry === null ? "ranked" : "industry"} />
         <Filters locale={locale} view={view} site={site} />
+        <RebuildNotice context={context} />
         <div id={RESULTS_ID} tabIndex={-1} className="outline-none">
           <Results locale={locale} view={view} />
         </div>
@@ -776,8 +839,8 @@ const UnknownIndustryEmpty = ({ context }: { readonly context: PageContext }): R
             {m.web_website_readiness_rankings_406cd2db()}
           </DisplayHeading>
         </div>
-        <RebuildNotice context={context} />
         <RankingLists locale={locale} current="industry" />
+        <RebuildNotice context={context} />
         <EmptyState
           editorial
           headingLevel="h2"

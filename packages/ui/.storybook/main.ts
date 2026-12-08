@@ -1,6 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
 import type { StorybookConfig } from "@storybook/react-vite";
-import { clashDisplayFonts } from "../../../tooling/fonts/vite-plugin.ts";
 
 const config: StorybookConfig = {
   framework: { name: "@storybook/react-vite", options: {} },
@@ -10,7 +9,7 @@ const config: StorybookConfig = {
   typescript: { reactDocgen: false },
   viteFinal: (viteConfig) => ({
     ...viteConfig,
-    plugins: [...(viteConfig.plugins ?? []), tailwindcss(), clashDisplayFonts()],
+    plugins: [...(viteConfig.plugins ?? []), tailwindcss()],
   }),
 };
 

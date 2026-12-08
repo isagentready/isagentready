@@ -75,6 +75,10 @@ export const englishTexts: RenderTexts = {
     summary: (domain) =>
       `This report measures how well AI agents can reach, read and use ${domain}.`,
     summaryScore: (score, grade) => `The headline score is ${score}/100, grade ${grade}.`,
+    summaryCategory: (domain, category) =>
+      `This report measures how well AI agents can reach, read and use ${domain}. The headline is the ${category} score. The other categories follow for context.`,
+    summaryCategoryScore: (category, score, grade) =>
+      `The ${category} score is ${score}/100, grade ${grade}.`,
     summaryNotMeasurable:
       "We could not read the site, so this report has no score, no grade and no rank.",
     summaryIncomplete:
@@ -103,6 +107,9 @@ export const englishTexts: RenderTexts = {
     notApplicableInteraction: "Not applicable: the page has no interactive elements to judge.",
     scoreBreakdownNote:
       "The headline categories with their weights. A category that does not apply leaves the score.",
+    categoryBreakdownNote: (category) =>
+      `Every category of the scan with its weight. The headline of this report is ${category}.`,
+    categoryBreakdownNeutralNote: "Every category of the scan with its weight.",
     detailedResultsNote: "Every headline checkpoint, by category",
     overallPoints: (points) => `+${points} overall pts`,
     beyondScore: "Beyond the score",
@@ -122,6 +129,10 @@ export const englishTexts: RenderTexts = {
     pointsLost: "Points lost",
     whatToFixFirst: "What to fix first",
     whatToFixFirstNote: "Top failed and partial checkpoints, ordered by headline points lost.",
+    whatToFixFirstSiteNote:
+      "Top failed and partial checkpoints, ordered by the points that the site score loses.",
+    whatToFixFirstCheckpointNote:
+      "Top failed and partial checkpoints, ordered by the checkpoint points that they miss.",
     howToFix: "How to fix",
     verify: "Verify",
     allHeadlinePassed: "All assessed headline checkpoints passed.",

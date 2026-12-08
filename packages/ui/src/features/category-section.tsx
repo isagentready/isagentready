@@ -89,7 +89,7 @@ const ScoreBar = ({
           style={{ width: `${score}%` }}
         />
       </div>
-      <span className="text-score w-14 text-right text-lg font-bold tabular-nums">
+      <span className="text-score w-14 text-right text-lg tabular-nums">
         {score}
         <span className="text-xs text-base-content/60">/100</span>
       </span>

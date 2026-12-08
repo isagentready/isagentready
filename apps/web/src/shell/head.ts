@@ -30,6 +30,8 @@ type PageHeadInput = {
   /** The text of `<title>`. The site tagline follows it. */
   readonly pageTitle?: string | undefined;
   readonly seo?: PageSeo | undefined;
+  /** The URLs of font files that this page uses above the fold, in addition to the root preloads. */
+  readonly fontPreloads?: ReadonlyArray<string> | undefined;
 };
 
 type HeadMatch = {
@@ -227,6 +229,13 @@ export const pageHead = (match: HeadMatch, input: PageHeadInput = {}): Head => {
         title: `${site.name} Blog`,
         href: `/${locale}/feed.xml`,
       },
+      ...(input.fontPreloads ?? []).map((href) => ({
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous" as const,
+        href,
+      })),
     ],
     scripts: [
       {

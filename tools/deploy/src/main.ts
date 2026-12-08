@@ -7,7 +7,8 @@
  * steps of docs/operations/fallow-cloud.md for one commit SHA:
  *
  * 1. Refuse a tree with changes, so that `HEAD` is the deployed code.
- * 2. Upload the static inventory of `HEAD` (`fallow coverage upload-inventory`).
+ * 2. Upload the static inventory of `HEAD` (`fallow coverage upload-inventory`), limited to the
+ *    files of the runner bundles (`inventory.ts`): only the runners send coverage.
  * 3. Deploy with `FALLOW_COMMIT_SHA` set to `HEAD`. The runner containers send coverage for it.
  * 4. Register the deployment of `HEAD` with Fallow Cloud.
  *
@@ -23,6 +24,7 @@
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -35,12 +37,14 @@ import {
   DeployError,
   deployPlan,
   deploysNothing,
+  inventoryArgs,
   requireCleanTree,
   resolveFallowProjectId,
   waitCommand,
   type DeployPlan,
 } from "./plan.ts";
 import { deployTarget, type DeployTarget } from "./check.ts";
+import { inventoryScope, trackedPaths } from "./inventory.ts";
 import { run, runEntry } from "./run.ts";
 import { guardCommand } from "./stages.ts";
 import { verifyDeploy } from "./verify.ts";
@@ -81,14 +85,27 @@ const deployWithCoverage = (
   target: DeployTarget,
 ) =>
   Effect.gen(function* () {
-    yield* requireCleanTree(yield* git(["status", "--porcelain"]));
+    // Each untracked file counts, also with `status.showUntrackedFiles=no`: Fallow reads it.
+    yield* requireCleanTree(yield* git(["status", "--porcelain", "--untracked-files=all"]));
     const sha = yield* commitSha(yield* git(["rev-parse", "HEAD"]));
     yield* Console.log(`Fallow Cloud: the deploy sends coverage for ${sha}.`);
-    yield* run(
-      "fallow",
-      ["coverage", "upload-inventory", `--project-id=${projectId}`, `--git-sha=${sha}`],
-      { FALLOW_API_URL: plan.endpoint },
+    const fs = yield* FileSystem.FileSystem;
+    const tracked = trackedPaths(yield* git(["ls-files", "--stage", "-z"]));
+    const scope = yield* inventoryScope(tracked, (path) =>
+      fs
+        .readFileString(path)
+        .pipe(
+          Effect.mapError(
+            () => new DeployError({ message: `The inventory scope cannot read ${path}.` }),
+          ),
+        ),
     );
+    yield* Console.log(
+      `Fallow Cloud: the inventory holds the ${scope.files.length} files of the runner bundles.`,
+    );
+    yield* run("fallow", inventoryArgs(projectId, sha, scope.excludes), {
+      FALLOW_API_URL: plan.endpoint,
+    });
     const startedAt = yield* DateTime.now;
     yield* run("alchemy", ["deploy", ...deployArgs], alchemyEnv(sha));
     // The deploy ran, so the check runs also when the registration fails. A failed registration

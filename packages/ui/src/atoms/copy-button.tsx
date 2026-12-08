@@ -12,6 +12,11 @@ export type CopyButtonProps = Omit<ComponentPropsWithoutRef<"button">, "classNam
   readonly text: string;
   /** The accessible label. The default is "Copy to clipboard". */
   readonly label?: string | undefined;
+  /**
+   * A fixed id of the snippet, for example `code-json` or `cli-install`. With an id, a copy
+   * dispatches a usage event. Without an id, a copy dispatches nothing: use no id for private text.
+   */
+  readonly snippet?: string | undefined;
   readonly size?: Size | undefined;
   /** `ghost` matches the ghost `IconButton` in a row of icon actions. */
   readonly variant?: Variant | undefined;
@@ -36,6 +41,7 @@ const sizes: Readonly<Record<Size, string>> = {
 export const CopyButton = ({
   text,
   label,
+  snippet,
   size = "md",
   variant = "subtle",
   className,
@@ -52,6 +58,7 @@ export const CopyButton = ({
       id={generatedId}
       type="button"
       data-copy-text={text}
+      data-copy-snippet={snippet}
       className={cx(
         "inline-flex items-center justify-center rounded-full transition-colors duration-200 cursor-pointer",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",

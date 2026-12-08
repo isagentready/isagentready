@@ -117,7 +117,7 @@ export const UrlInput = ({
           {...rest}
         />
       </div>
-      <HelperText id={inputId} text={helperText} className="text-sm text-base-content/70" />
+      <HelperText id={inputId} text={helperText} />
       <FormError id={inputId} error={error} />
     </div>
   );

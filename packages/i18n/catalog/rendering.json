@@ -1262,6 +1262,20 @@
       }
     },
     {
+      "id": "rendering_the_category_score_is_score_100_55ebe799",
+      "context": null,
+      "msgid": "The %{category} score is %{score}/100, grade %{grade}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The %{category} score is %{score}/100, grade %{grade}."
+        ],
+        "nl": [
+          "De score voor %{category} is %{score}/100, cijfer %{grade}."
+        ]
+      }
+    },
+    {
       "id": "rendering_the_headline_categories_with_their_weights_cc362346",
       "context": null,
       "msgid": "The headline categories with their weights. A category that does not apply leaves the score.",
@@ -1370,6 +1384,34 @@
         ],
         "nl": [
           "Dit rapport meet hoe goed AI-agents %{domain} kunnen bereiken, lezen en gebruiken. De score omvat toegang en vindbaarheid, leesbare inhoud, interactie, en agentinterfaces wanneer de website een API of een MCP-server aankondigt."
+        ]
+      }
+    },
+    {
+      "id": "rendering_this_report_measures_how_well_ai_2f564379",
+      "context": null,
+      "msgid": "This report measures how well AI agents can reach, read and use %{domain}. The headline is the %{category} score. The other categories follow for context.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This report measures how well AI agents can reach, read and use %{domain}. The headline is the %{category} score. The other categories follow for context."
+        ],
+        "nl": [
+          "Dit rapport meet hoe goed AI-agents %{domain} kunnen bereiken, lezen en gebruiken. Dit rapport begint met de score voor %{category}. De andere categorieën volgen als context."
+        ]
+      }
+    },
+    {
+      "id": "rendering_top_failed_and_partial_checkpoints_ordered_9421bc49",
+      "context": null,
+      "msgid": "Top failed and partial checkpoints, ordered by the points that the site score loses.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Top failed and partial checkpoints, ordered by the points that the site score loses."
+        ],
+        "nl": [
+          "Belangrijkste mislukte en gedeeltelijke controlepunten, gesorteerd op de punten die de totaalscore verliest."
         ]
       }
     },
@@ -1566,6 +1608,48 @@
         ],
         "nl": [
           "+%{points} controlepunt-ptn"
+        ]
+      }
+    },
+    {
+      "id": "rendering_every_category_of_the_scan_with_42aac6ac",
+      "context": null,
+      "msgid": "Every category of the scan with its weight. The headline of this report is %{category}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Every category of the scan with its weight. The headline of this report is %{category}."
+        ],
+        "nl": [
+          "Alle categorieën van de scan met hun gewicht. Dit rapport begint met %{category}."
+        ]
+      }
+    },
+    {
+      "id": "rendering_top_failed_and_partial_checkpoints_ordered_52aeaa9b",
+      "context": null,
+      "msgid": "Top failed and partial checkpoints, ordered by the checkpoint points that they miss.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Top failed and partial checkpoints, ordered by the checkpoint points that they miss."
+        ],
+        "nl": [
+          "Belangrijkste mislukte en gedeeltelijke controlepunten, met de meeste gemiste punten eerst."
+        ]
+      }
+    },
+    {
+      "id": "rendering_every_category_of_the_scan_with_b285b843",
+      "context": null,
+      "msgid": "Every category of the scan with its weight.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Every category of the scan with its weight."
+        ],
+        "nl": [
+          "Alle categorieën van de scan met hun gewicht."
         ]
       }
     }

@@ -27,6 +27,7 @@ import {
   gradeCV4,
   hostileV4,
   incompleteV4,
+  incompleteWithIssuesV4,
   notMeasurableV4,
   perfectV4,
   scoredV4,
@@ -133,6 +134,133 @@ const cases = [
 ] as const;
 
 describe("reportHtmlV4", () => {
+  it("shows the Agent interfaces score and no site score gains on the PDF of WebMCP Audit", () => {
+    const report = scoredV4();
+    const page = reportHtmlV4(
+      report,
+      { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+      "webmcpaudit",
+    );
+    expect(page).toContain('<div class="gauge-score" style="color:#0C7B6B">75</div>');
+    expect(page).not.toContain('<div class="gauge-score" style="color:#0C7B6B">96</div>');
+    expect(page).toContain('<div class="gauge-label">Agent interfaces, out of 100</div>');
+    expect(page).toContain("The Agent interfaces score is 75/100");
+    expect(page).not.toContain("The headline score is");
+    expect(page).not.toContain("overall pts");
+    expect(page).not.toContain('class="comp-part"');
+    expect(page).not.toContain('class="cat-bars-head"');
+    expect(page).toContain("The headline is the Agent interfaces score.");
+    expect(page).not.toContain("The score covers access and discovery");
+    expect(page).toContain('<span class="cat-bar-weight">Weight 35%</span>');
+    expect(page).toContain('<h2 class="section-title">Category breakdown</h2>');
+    expect(page).not.toContain('<h2 class="section-title">How the score is built</h2>');
+    expect(page).toContain("ordered by the points that the site score loses");
+    expect(page).not.toContain("ordered by headline points lost");
+    const site = html(report);
+    expect(site).toContain('<div class="gauge-label">Headline score, out of 100</div>');
+    expect(site).toContain("Weight 35% · 35 pts");
+    expect(site).toContain("ordered by headline points lost");
+  });
+
+  // Issue 326: an incomplete scan has no score impact, so the checkpoint points decide the order.
+  it("names the checkpoint points as the order of the action plan on an incomplete scan", () => {
+    const report = incompleteWithIssuesV4();
+    expect(report.outcome.status).toBe("incomplete");
+    expect(Arr.every(report.issues, (issue) => issue.score_impact === null)).toBe(true);
+    for (const site of ["isagentready", "webmcpaudit"] as const) {
+      const page = reportHtmlV4(
+        report,
+        { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+        site,
+      );
+      expect(page).toContain('<h2 class="section-title">What to fix first</h2>');
+      expect(page).toContain(englishTexts.v4.whatToFixFirstCheckpointNote);
+      expect(page).not.toContain(englishTexts.v4.whatToFixFirstNote);
+      expect(page).not.toContain(englishTexts.v4.whatToFixFirstSiteNote);
+    }
+  });
+
+  // Issue 326: on WebMCP Audit only Agent interfaces is the headline.
+  it("names Agent interfaces as the headline in the breakdown note of WebMCP Audit", () => {
+    const page = reportHtmlV4(
+      scoredV4(),
+      { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+      "webmcpaudit",
+    );
+    expect(page).toContain(englishTexts.v4.categoryBreakdownNote("Agent interfaces"));
+    expect(page).not.toContain(englishTexts.v4.scoreBreakdownNote);
+    expect(html(scoredV4())).toContain(englishTexts.v4.scoreBreakdownNote);
+  });
+
+  // Review of PR 333: a cover without a category score must not call the category the headline.
+  it("names no headline in the breakdown note of WebMCP Audit without a category score", () => {
+    for (const report of [gradeCV4(), incompleteV4(), notMeasurableV4()]) {
+      const page = reportHtmlV4(
+        report,
+        { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+        "webmcpaudit",
+      );
+      expect(page).toContain(englishTexts.v4.categoryBreakdownNeutralNote);
+      expect(page).not.toContain("The headline of this report is");
+      expect(page).not.toContain(englishTexts.v4.scoreBreakdownNote);
+    }
+  });
+
+  // Review of PR 333: the fixture must show that the checkpoint points set the order.
+  it("orders the actions of an incomplete scan by the checkpoint points", () => {
+    const base = incompleteWithIssuesV4();
+    const [first, second] = base.issues;
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    if (first === undefined || second === undefined) {
+      return;
+    }
+    const report: ReportV4 = {
+      ...base,
+      issues: [
+        { ...first, name: "Small gain", potential_gain: 3 },
+        { ...second, name: "Large gain", potential_gain: 9 },
+      ],
+    };
+    expect(Arr.map(reportV4Model(report).actions, (action) => action.name)).toEqual([
+      "Large gain",
+      "Small gain",
+    ]);
+    const page = html(report);
+    expect(page).toMatch(/Large gain[\s\S]*Small gain/);
+    expect(page).not.toMatch(/Small gain[\s\S]*Large gain/);
+    expect(page).toContain(englishTexts.v4.whatToFixFirstCheckpointNote);
+  });
+
+  it("names why Agent interfaces has no score on the PDF of WebMCP Audit for a scored scan", () => {
+    const report = gradeCV4();
+    expect(report.outcome.status).toBe("scored");
+    const page = reportHtmlV4(
+      report,
+      { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+      "webmcpaudit",
+    );
+    const cover = Str.split('<section class="section">')(page)[0] ?? "";
+    expect(cover).toMatch(
+      /<div class="gauge-score unavailable" style="color:#[0-9A-F]{6}">Not applicable<\/div>/,
+    );
+    expect(cover).toContain(englishTexts.v4.notApplicableInterfaces);
+    expect(cover).not.toContain(englishTexts.v4.summaryIncomplete);
+    expect(cover).not.toContain("The headline is the Agent interfaces score.");
+  });
+
+  it("claims no Agent interfaces score on the PDF of WebMCP Audit for a scan without a score", () => {
+    for (const report of [notMeasurableV4(), incompleteV4()]) {
+      const page = reportHtmlV4(
+        report,
+        { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+        "webmcpaudit",
+      );
+      expect(page).not.toContain("The headline is the Agent interfaces score.");
+      expect(page).toContain(englishTexts.v4.summary("example.com"));
+    }
+  });
+
   it("renders the cover, category cards, breakdown, fixes, results and panels of a scored scan", () => {
     const page = html(scoredV4());
     expect(page).toContain('<h1 class="cover-domain">example.com</h1>');
@@ -262,6 +390,33 @@ describe("reportHtmlV4", () => {
     const page = html(perfectV4());
     expect(page).toContain('<h2 class="section-title">What to fix first</h2>');
     expect(page).toContain("All assessed headline checkpoints passed.");
+  });
+
+  // Issue 334: the note described the order of an empty action list.
+  it("shows no order note above the passed confirmation on both sites", () => {
+    for (const site of ["isagentready", "webmcpaudit"] as const) {
+      const page = reportHtmlV4(
+        perfectV4(),
+        { texts: englishTexts, fonts: reportFonts, generatedAt: "2027-01-11T09:30:00.000Z" },
+        site,
+      );
+      const start = Option.getOrElse(
+        Str.indexOf('<h2 class="section-title">What to fix first</h2>')(page),
+        () => -1,
+      );
+      expect(start).toBeGreaterThan(-1);
+      const section = Str.slice(start)(page);
+      const end = Option.getOrElse(Str.indexOf("</section>")(section), () => section.length);
+      const fixSection = Str.slice(0, end)(section);
+      expect(fixSection).toContain("All assessed headline checkpoints passed.");
+      expect(fixSection).not.toContain('class="section-desc"');
+    }
+  });
+
+  it("keeps the order note when the action plan has actions", () => {
+    expect(html(scoredV4())).toContain(
+      '<h2 class="section-title">What to fix first</h2><p class="section-desc">Top failed and partial checkpoints, ordered by',
+    );
   });
 
   // Review finding: an unavailable category kept its share, but the scanner leaves it out of the sum.

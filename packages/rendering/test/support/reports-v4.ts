@@ -159,6 +159,17 @@ export const incompleteV4 = (): ReportV4 =>
     }),
   );
 
+/** An incomplete scan with a failed and a partial checkpoint: the issues have no score impact. */
+export const incompleteWithIssuesV4 = (): ReportV4 =>
+  reportV4Of(
+    scan2027({
+      "1.2": { status: "skip", reason: "not_measured_timeout" },
+      "1.3": { status: "skip", reason: "not_measured_timeout" },
+      "3.1": { status: "partial" },
+      "3.12": { status: "fail" },
+    }),
+  );
+
 /**
  * A report 4.0 with hostile text in every string field that the renderers
  * read. The renderers must hold even when the builder passes site text.

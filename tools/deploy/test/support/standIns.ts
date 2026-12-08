@@ -85,16 +85,18 @@ export const website = (
   ).pipe(Effect.map(({ url }) => ({ url, paths })));
 };
 
-/** A folder with a stand-in `alchemy`, and the file where it records its calls. */
+/** A folder with a stand-in `alchemy` and `fallow`, and the files where they record their calls. */
 interface AlchemyStandIn {
   readonly bin: string;
   readonly calls: string;
+  readonly fallowCalls: string;
 }
 
 /**
  * Writes a stand-in `alchemy` into a new temporary folder. Each call appends its arguments to
  * `calls`. `state read` prints a log line and then the stack outputs with `websiteUrl`, as the
- * Alchemy CLI does. The folder also holds a stand-in `fallow` that does nothing.
+ * Alchemy CLI does. The folder also holds a stand-in `fallow` that appends each argument of
+ * each call as one line to `fallowCalls`.
  */
 export const alchemyStandIn = (
   websiteUrl: string,
@@ -128,8 +130,12 @@ export const alchemyStandIn = (
       ),
     );
     yield* fs.chmod(script, 0o755);
+    const fallowCalls = path.join(bin, "fallow-calls");
     const fallow = path.join(bin, "fallow");
-    yield* fs.writeFileString(fallow, "#!/bin/sh\nexit 0\n");
+    yield* fs.writeFileString(
+      fallow,
+      `#!/bin/sh\nfor arg in "$@"; do echo "$arg" >> "${fallowCalls}"; done\nexit 0\n`,
+    );
     yield* fs.chmod(fallow, 0o755);
-    return { bin, calls };
+    return { bin, calls, fallowCalls };
   });

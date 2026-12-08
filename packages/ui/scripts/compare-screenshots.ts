@@ -11,13 +11,14 @@
  * It writes `report.json`. For each comparison with a difference, it also writes the diff image
  * and both screenshots.
  */
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import pixelmatch from "pixelmatch";
 import { chromium, type Locator, type Page } from "playwright";
 import { PNG } from "pngjs";
+import { blockingFonts } from "./blocking-fonts.ts";
 
 const phoenixUrl = process.argv[2] ?? "http://127.0.0.1:4417";
 const storybookDir = path.resolve(process.argv[3] ?? "storybook-static");
@@ -95,9 +96,12 @@ const serve = (): Promise<{ readonly server: Server; readonly url: string }> =>
         response.writeHead(404).end();
         return;
       }
-      response.writeHead(200, {
-        "content-type": contentTypes[path.extname(file)] ?? "application/octet-stream",
-      });
+      const contentType = contentTypes[path.extname(file)] ?? "application/octet-stream";
+      response.writeHead(200, { "content-type": contentType });
+      if (path.extname(file) === ".css") {
+        response.end(blockingFonts(readFileSync(file, "utf8")));
+        return;
+      }
       createReadStream(file).pipe(response);
     });
     server.listen(0, "127.0.0.1", () => {

@@ -7,7 +7,7 @@ import { m } from "@isagentready/i18n";
 import type { FailureKind, ScanPage } from "@isagentready/scan-page/model";
 import type { ScanPhase } from "@isagentready/scan-progress/client";
 import { CompanyBadge } from "@isagentready/ui/atoms/company-badge";
-import { ScanProgress } from "@isagentready/ui/atoms/scan-progress";
+import { ScanProgress, stepStatusText } from "@isagentready/ui/atoms/scan-progress";
 import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Card } from "@isagentready/ui/cards/card";
 import { Button } from "@isagentready/ui/core/button";
@@ -15,7 +15,7 @@ import { EmptyState } from "@isagentready/ui/features/empty-state";
 import { Hero } from "@isagentready/ui/features/hero";
 import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { categoryIcon } from "@isagentready/ui/helpers";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
 import { failureSuggestions } from "./copy.ts";
 import type { PageFailure } from "./route-data.ts";
@@ -39,11 +39,17 @@ const legacyStepCategories = [
 const legacyLabels = new Map<string, () => string>(legacyStepCategories);
 
 /**
- * The four headline categories of methodology 2027-01 in scanner execution order
- * (`structured_data`, `semantics`, `agent_protocols`, `security`, `discovery`),
- * so progress moves strictly top to bottom.
+ * The four headline categories of methodology 2027-01 in the order of the report
+ * (`version202701.categories`). The scanner runs `discovery` last, so the first step completes
+ * last. A test keeps this order equal to the report order.
  */
 const headlineProgressCategories = [
+  {
+    id: "access_discovery",
+    label: () => m.scanner_access_and_discovery_d295a9ee(),
+    icon: "ph-magnifying-glass-duotone",
+    checkers: ["discovery"],
+  },
   {
     id: "readable_content",
     label: () => m.scanner_readable_content_6d4d8afe(),
@@ -61,12 +67,6 @@ const headlineProgressCategories = [
     label: () => m.scanner_agent_interfaces_dc97bf10(),
     icon: "ph-plugs-connected-duotone",
     checkers: ["agent_protocols", "security"],
-  },
-  {
-    id: "access_discovery",
-    label: () => m.scanner_access_and_discovery_d295a9ee(),
-    icon: "ph-magnifying-glass-duotone",
-    checkers: ["discovery"],
   },
 ] as const;
 
@@ -93,14 +93,24 @@ const rawCategoryStatus = (
   return statuses.some((status) => status !== undefined) ? "active" : "pending";
 };
 
+/**
+ * True when a step with these checkers can be the running step. The scanner runs one checker at a
+ * time. After a reconnect, the hub sends only its latest state, so an earlier checker can keep a
+ * stale "active" status. When the current checker is known, only a step of that checker runs.
+ */
+const mayRun = (checkers: ReadonlyArray<string>, current: string | null): boolean =>
+  current === null || checkers.includes(current);
+
 /** Marks a step done only after every checker feeding it finishes, with at most one step active. */
 const headlineStepStatuses = (
   steps: Readonly<Record<string, string>>,
+  current: string | null,
 ): ReadonlyArray<{ readonly label: string; readonly status: string; readonly icon: string }> => {
   let hasActive = false;
   return headlineProgressCategories.map((category) => {
     const raw = rawCategoryStatus(steps, category.checkers);
-    const status = raw === "active" ? (hasActive ? "pending" : "active") : raw;
+    const runs = raw === "active" && !hasActive && mayRun(category.checkers, current);
+    const status = raw === "active" && !runs ? "pending" : raw;
     if (status === "active") {
       hasActive = true;
     }
@@ -108,6 +118,30 @@ const headlineStepStatuses = (
       label: category.label(),
       status,
       icon: category.icon,
+    };
+  });
+};
+
+/** The six legacy steps, with at most one step active: the step of the current checker. */
+const legacyStepStatuses = (
+  steps: Readonly<Record<string, string>>,
+  current: string | null,
+): ReadonlyArray<{
+  readonly label: string;
+  readonly status: string;
+  readonly icon: string | undefined;
+}> => {
+  let hasActive = false;
+  return [...legacyLabels.keys()].map((id) => {
+    const raw = steps[id] ?? "pending";
+    const runs = raw === "active" && !hasActive && mayRun([id], current);
+    if (runs) {
+      hasActive = true;
+    }
+    return {
+      label: legacyLabels.get(id)?.() ?? id,
+      status: raw === "active" && !runs ? "pending" : raw,
+      icon: categoryIcon(id),
     };
   });
 };
@@ -122,12 +156,8 @@ export const progressSteps = (
   readonly icon: string | undefined;
 }> =>
   reported
-    ? headlineStepStatuses(progress.steps)
-    : [...legacyLabels.keys()].map((id) => ({
-        label: legacyLabels.get(id)?.() ?? id,
-        status: progress.steps[id] ?? "pending",
-        icon: categoryIcon(id),
-      }));
+    ? headlineStepStatuses(progress.steps, progress.checker)
+    : legacyStepStatuses(progress.steps, progress.checker);
 
 const checkerMessageSubtitle = (category: string, message: string | null): string => {
   if (message?.includes("timed out")) {
@@ -169,6 +199,46 @@ export const progressSubtitle = (progress: LiveProgress, reported: boolean): str
     return m.web_scan_complete_95e63c2d();
   }
   return m.default_scanning_1d948d5a();
+};
+
+/** The steps that the live region announces. */
+type AnnouncedSteps = ReadonlyArray<{ readonly label: string; readonly status: string }>;
+
+/**
+ * The text of the live region after a progress change, or `null` when a screen reader must hear
+ * nothing. The region announces each step with a new status, and nothing else: a new phase, a new
+ * percentage, a new queue position or a new checker message gives no announcement. A step that
+ * goes back to waiting gives no announcement.
+ */
+export const progressAnnouncement = (
+  previous: AnnouncedSteps | null,
+  current: AnnouncedSteps,
+): string | null => {
+  if (previous === null) {
+    return null;
+  }
+  const changedSteps = current
+    .filter((step, index) => step.status !== "pending" && previous[index]?.status !== step.status)
+    .map((step) => `${step.label}: ${stepStatusText(step.status)}`);
+  return changedSteps.length === 0 ? null : changedSteps.join(". ");
+};
+
+/** The progress key that changes only when the status of a step changes. */
+const announcedKey = (steps: AnnouncedSteps): string => steps.map((step) => step.status).join("|");
+
+/**
+ * The text of the live region of the steps. The first state gives an empty region, so the region
+ * exists before its first announcement. The text changes only with `progressAnnouncement`.
+ */
+const useProgressAnnouncement = (steps: AnnouncedSteps): string => {
+  const key = announcedKey(steps);
+  const [state, setState] = useState({ key, steps, text: "" });
+  if (state.key !== key) {
+    const text = progressAnnouncement(state.steps, steps) ?? state.text;
+    setState({ key, steps, text });
+    return text;
+  }
+  return state.text;
 };
 
 /** The queue and the start of a container: the states that Phoenix did not have. */
@@ -216,6 +286,7 @@ export const ScanningView = ({
   const reported = page.scan.progress_steps === "reported";
   const steps = progressSteps(progress, reported);
   const subtitle = progressSubtitle(progress, reported);
+  const announcement = useProgressAnnouncement(steps);
   return (
     <Hero size="lg" editorial title={m.default_scanning_e933f5c4()} subtitle={subtitle}>
       <div className="flex items-center justify-center gap-3 text-2xl md:text-3xl mb-8">
@@ -224,7 +295,7 @@ export const ScanningView = ({
       </div>
       <WaitNotice progress={progress} />
       <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
-        {subtitle}
+        {announcement}
       </p>
       <noscript>
         <meta httpEquiv="refresh" content={String(POLL_INTERVAL_MS / 1_000)} />

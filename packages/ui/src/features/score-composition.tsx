@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactElement } from "react";
+import type { HTMLAttributes, MouseEvent, ReactElement } from "react";
 import { cx } from "../lib/cx.ts";
 import { bandColor, categoryBarBg, type ScoreBand } from "../lib/helpers.tsx";
 
@@ -48,6 +48,11 @@ export type ScoreCompositionProps = Omit<
   };
   /** The text of a category without a score, for example "n/a". */
   readonly notScored: string;
+  /**
+   * Called with the `href` of a category link before the browser follows it.
+   * Return `true` to stop the browser: the caller then moves to the target itself.
+   */
+  readonly onFollow?: ((href: string) => boolean) | undefined;
   readonly className?: string | undefined;
 };
 
@@ -64,6 +69,18 @@ const bandBar: Readonly<Record<ScoreBand, string>> = {
   orange: "bg-warning",
   red: "bg-error",
 };
+
+/**
+ * A click handler for an anchor link that the caller can take over. A
+ * modified click (a new tab or window) stays with the browser.
+ */
+const followHandler =
+  (href: string, onFollow: ((href: string) => boolean) | undefined) =>
+  (event: MouseEvent<HTMLAnchorElement>): void => {
+    const modified =
+      event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    if (!modified && onFollow?.(href) === true) event.preventDefault();
+  };
 
 const sumShares = (categories: ReadonlyArray<CompositionCategory>): number =>
   categories.reduce((sum, category) => sum + (category.share ?? 0), 0);
@@ -144,7 +161,7 @@ const ScoreCell = ({
         </span>
         <span
           className={cx(
-            "text-score shrink-0 whitespace-nowrap text-right font-bold tabular-nums",
+            "text-score shrink-0 whitespace-nowrap text-right tabular-nums",
             category.band !== null && bandColor(category.band),
           )}
         >
@@ -197,10 +214,12 @@ const Row = ({
   category,
   headers,
   notScored,
+  onFollow,
 }: {
   readonly category: CompositionCategory;
   readonly headers: ScoreCompositionProps["headers"];
   readonly notScored: string;
+  readonly onFollow: ScoreCompositionProps["onFollow"];
 }): ReactElement => {
   const scored = category.percentage !== null;
   const name = (
@@ -232,6 +251,7 @@ const Row = ({
           ) : (
             <a
               href={category.href}
+              onClick={followHandler(category.href, onFollow)}
               className="min-w-0 rounded-md hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring"
             >
               {name}
@@ -254,6 +274,7 @@ export const ScoreComposition = ({
   caption,
   headers,
   notScored,
+  onFollow,
   className,
   ...rest
 }: ScoreCompositionProps): ReactElement => (
@@ -289,10 +310,93 @@ export const ScoreComposition = ({
             </th>
           </tr>
           {group.categories.map((category) => (
-            <Row key={category.id} category={category} headers={headers} notScored={notScored} />
+            <Row
+              key={category.id}
+              category={category}
+              headers={headers}
+              notScored={notScored}
+              onFollow={onFollow}
+            />
           ))}
         </tbody>
       ))}
     </table>
   </div>
+);
+
+export type CategoryTile = {
+  readonly id: string;
+  readonly label: string;
+  /** The score from 0 to 100, or `null` for a category without a score. */
+  readonly score: number | null;
+  /** The text in place of a missing score, for example "n/a" or "Unavailable". */
+  readonly stateText: string;
+  readonly band: ScoreBand | null;
+  /** The anchor of the category section. */
+  readonly href: string;
+  /** The accessible name of the link, for example "Readable content: 19 of 100". */
+  readonly accessibleLabel: string;
+};
+
+export type CategoryTilesProps = Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
+  readonly tiles: ReadonlyArray<CategoryTile>;
+  /** The accessible name of the list, for example "Category scores". */
+  readonly label: string;
+  /**
+   * Called with the `href` of a tile before the browser follows it. Return
+   * `true` to stop the browser: the caller then moves to the target itself.
+   */
+  readonly onFollow?: ((href: string) => boolean) | undefined;
+  readonly className?: string | undefined;
+};
+
+/** One compact row of the category scores, each a link to its section. */
+export const CategoryTiles = ({
+  tiles,
+  label,
+  onFollow,
+  className,
+  ...rest
+}: CategoryTilesProps): ReactElement => (
+  <ul
+    aria-label={label}
+    data-category-tiles=""
+    className={cx("grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4", className)}
+    {...rest}
+  >
+    {tiles.map((tile) => (
+      <li key={tile.id}>
+        <a
+          href={tile.href}
+          aria-label={tile.accessibleLabel}
+          data-category-tile={tile.id}
+          onClick={followHandler(tile.href, onFollow)}
+          className="flex h-full min-h-11 flex-col rounded-2xl border border-base-content/10 bg-base-200/65 px-3.5 py-3 hover:bg-base-content/[0.05] focus-visible:outline-2 focus-visible:outline-focus-ring"
+        >
+          <span className="text-xs leading-snug text-base-content/75">{tile.label}</span>
+          <span
+            className={cx(
+              "text-score mt-1 mb-2 text-xl tabular-nums",
+              tile.score === null || tile.band === null
+                ? "text-base-content/65"
+                : bandColor(tile.band),
+            )}
+          >
+            {tile.score ?? tile.stateText}
+          </span>
+          <span
+            className="mt-auto block h-1.5 overflow-hidden rounded-full bg-base-content/[0.1]"
+            aria-hidden="true"
+          >
+            {tile.score !== null && tile.band !== null && (
+              <span
+                className={cx("block h-full rounded-full", bandBar[tile.band])}
+                style={{ width: `${Math.max(tile.score, 2)}%` }}
+              />
+            )}
+          </span>
+        </a>
+      </li>
+    ))}
+  </ul>
 );

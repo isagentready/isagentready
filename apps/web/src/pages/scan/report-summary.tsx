@@ -12,8 +12,11 @@ import { BotProtectionNote } from "@isagentready/ui/features/bot-protection-note
 import { FactList, type Fact } from "@isagentready/ui/features/fact-list";
 import { GradeScale, type GradeScaleBand } from "@isagentready/ui/features/grade-scale";
 import { JourneyStrip, type JourneyStep } from "@isagentready/ui/features/journey-strip";
+import { TopFixList, type TopFix } from "@isagentready/ui/features/next-fix-card";
 import {
+  CategoryTiles,
   ScoreComposition,
+  type CategoryTile,
   type CompositionGroup,
 } from "@isagentready/ui/features/score-composition";
 import { ProfileFilter } from "@isagentready/ui/features/profile-filter";
@@ -31,6 +34,7 @@ import {
   lostPoints,
   reasonText,
   reportGradeBand,
+  shownGain,
   statusLabel,
   stepDesign,
   type PageCategory,
@@ -203,49 +207,149 @@ export type Headline = {
   readonly methodology: string;
   /** True when the summary shows the journey steps Find, Read and Act, so the footnote applies. */
   readonly steps: boolean;
+  /** True when the headline is the site score, so each fix shows the change of that score. */
+  readonly gains: boolean;
 };
 
-const Score = ({ headline }: { readonly headline: Headline }): ReactElement => {
+/** The text under the grade scale: the next grade and its lowest score, or the top grade. */
+const nextGradeText = (report: PageReport, score: number): string => {
+  const next = [...report.grade_bands]
+    .sort((left, right) => left.min_score - right.min_score)
+    .find((band) => band.min_score > score);
+  return next === undefined
+    ? m.web_highest_grade_9e62bd26()
+    : m.web_next_grade_grade_at_min_1e9efdf9({ grade: next.grade, min: next.min_score });
+};
+
+/** The score, the grade, the grade scale and the next grade. */
+const ScoreCard = ({
+  report,
+  headline,
+  score,
+}: {
+  readonly report: PageReport;
+  readonly headline: Headline;
+  readonly score: number;
+}): ReactElement => {
   const band = reportGradeBand(headline.grade) ?? "red";
   return (
-    <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-      <div data-result-score="">
-        <Eyebrow>{headline.label}</Eyebrow>
-        <p className={cx("text-score mt-1 text-6xl sm:text-7xl", bandColor(band))}>
-          {headline.score}
+    <div
+      className="rounded-[1.25rem] border border-base-content/10 bg-base-200/65 p-5 sm:p-6"
+      data-result-score=""
+    >
+      <Eyebrow>{headline.label}</Eyebrow>
+      <div className="mt-1 flex items-start gap-4">
+        <p className={cx("text-score text-6xl sm:text-7xl", bandColor(band))}>
+          {score}
           <span className="ml-1 text-xl text-base-content/65">/100</span>
         </p>
-      </div>
-      <div data-result-grade="" className="pb-2">
-        <Eyebrow>{m.web_grade_3f78665e()}</Eyebrow>
-        <p className={cx("font-display mt-1 text-4xl font-bold", bandColor(band))}>
+        <p
+          data-result-grade=""
+          className={cx(
+            "text-score mt-1 rounded-xl border-2 border-current px-2.5 py-0.5 text-3xl",
+            bandColor(band),
+          )}
+        >
+          <span className="sr-only">{`${m.web_grade_3f78665e()} `}</span>
           {headline.grade}
         </p>
       </div>
+      <GradeScale
+        className="mt-4"
+        bands={gradeBands(report)}
+        score={score}
+        label={gradeLabel(report)}
+      />
+      <p className="mt-2 text-sm text-base-content/80" data-next-grade="">
+        {nextGradeText(report, score)}
+      </p>
+      <p className="mt-3 text-xs text-base-content/65">{headline.methodology}</p>
     </div>
   );
 };
 
-const ScoredFacts = ({
+/** The first three fixes of the action plan, with the gain that the action plan shows. */
+/** The fix summary of the checkpoint of an issue: what to do, in the locale of the report. */
+/**
+ * What to do for an issue, in the locale of the report: the fix summary of
+ * its checkpoint, else the recommendation of the issue.
+ */
+const actionOf = (report: PageReport, issue: PageReport["issues"][number]): string | null => {
+  const summary = report.categories
+    .flatMap((category) => category.checkpoints)
+    .find((checkpoint) => checkpoint.checkpoint_id === issue.checkpoint_id)?.fix.summary;
+  if (summary !== undefined && summary !== "") return summary;
+  return issue.recommendation === null || issue.recommendation === "" ? null : issue.recommendation;
+};
+
+/**
+ * The first three fixes of the action plan. The title says what to do; the
+ * context names the checkpoint and its category. The gain is the change of
+ * the headline score, so the summary shows it only when the headline is the
+ * score on the screen (not on WebMCP Audit, which shows one category).
+ */
+const topFixes = (report: PageReport, headline: Headline): ReadonlyArray<TopFix> =>
+  report.issues.slice(0, 3).map((issue) => {
+    const category = report.categories.find((item) => item.id === issue.category)?.label;
+    const action = actionOf(report, issue);
+    return {
+      id: issue.checkpoint_id,
+      href: `#qw-${issue.checkpoint_id}`,
+      title: action ?? issue.name,
+      context:
+        action === null ? (category ?? null) : [issue.name, category].filter(Boolean).join(" · "),
+      gain: headline.gains ? shownGain(issue) : null,
+    };
+  });
+
+/** The short state of a category without a score, for its tile. */
+const tileState = (category: PageCategory): string =>
+  category.state === "unavailable" ? m.default_unavailable_71d96937() : m.default_n_a_2a62c25b();
+
+const categoryTiles = (report: PageReport): ReadonlyArray<CategoryTile> =>
+  report.categories.map((category) => {
+    const score = category.state === "scored" ? category.percentage : null;
+    return {
+      id: category.id,
+      label: category.label,
+      score,
+      stateText: tileState(category),
+      band: reportGradeBand(category.grade) ?? null,
+      href: `#cat-${category.id}`,
+      accessibleLabel:
+        score === null
+          ? `${category.label}: ${categoryNote(category)}`
+          : m.web_label_score_of_100_6d505631({ label: category.label, score: String(score) }),
+    };
+  });
+
+/** How the score is built: the journey, the checkpoints per step and the category weights. */
+const ScoreBuild = ({
   report,
   headline,
   locale,
+  onCategory,
 }: {
   readonly report: PageReport;
   readonly headline: Headline;
   readonly locale: string;
+  readonly onCategory: (href: string) => boolean;
 }): ReactElement => {
   const scoredWeightSum = report.categories.reduce(
     (sum, category) => (category.state === "scored" ? sum + category.weight : sum),
     0,
   );
   return (
-    <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
-      <div className="space-y-5">
-        <Score headline={headline} />
-        <GradeScale bands={gradeBands(report)} score={headline.score} label={gradeLabel(report)} />
-        <p className="text-xs text-base-content/65">{headline.methodology}</p>
-        <div className="space-y-3 border-t border-base-content/10 pt-5">
+    <ResultDisclosure
+      id="score-build"
+      icon="ph-chart-bar-bold"
+      title={m.web_how_the_score_is_built_a7ac4262()}
+      subtitle={m.web_journey_weights_and_checkpoints_0761d6fc()}
+      data-score-build=""
+    >
+      <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+        <div className="space-y-3">
           <CheckpointLine report={report} />
           <StageStrip
             checkpoints={[]}
@@ -258,28 +362,88 @@ const ScoredFacts = ({
             }))}
           />
         </div>
+        <div>
+          {scoredWeightSum > 0 && scoredWeightSum !== 100 && (
+            <p className="text-xs text-base-content/65" data-weight-scale-note="">
+              {m.web_scored_category_weights_weight_rescale_to_5adc2f1e({
+                weight: scoredWeightSum,
+              })}
+            </p>
+          )}
+          <ScoreComposition
+            className="mt-3"
+            groups={compositionGroups(report, locale)}
+            caption={m.web_category_scores_and_the_points_that_8b4a93f9()}
+            headers={{
+              category: m.web_category_3f59cbf7(),
+              score: m.rendering_score_4785b26f(),
+              lost: m.web_points_lost_a49a447e(),
+            }}
+            notScored={m.default_n_a_2a62c25b()}
+            onFollow={onCategory}
+          />
+        </div>
       </div>
-      <div>
-        <Eyebrow as="h3">{m.web_how_the_score_is_built_a7ac4262()}</Eyebrow>
-        {scoredWeightSum > 0 && scoredWeightSum !== 100 && (
-          <p className="mt-1 text-xs text-base-content/65" data-weight-scale-note="">
-            {m.web_scored_category_weights_weight_rescale_to_5adc2f1e({
-              weight: scoredWeightSum,
-            })}
-          </p>
+      {headline.steps && (
+        <p
+          data-steps-footnote=""
+          className="mt-5 flex items-start gap-1.5 text-xs leading-relaxed text-base-content/65"
+        >
+          <span className="ph-info-bold mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          {m.web_find_read_and_act_group_the_6f7a7ff6()}
+        </p>
+      )}
+    </ResultDisclosure>
+  );
+};
+
+/**
+ * The first screen of a scored report: the score and the grade next to the
+ * first fixes, then one row of category scores. The details of the score are
+ * in a closed disclosure.
+ */
+const ScoredSummary = ({
+  report,
+  headline,
+  score,
+  locale,
+  onCategory,
+}: {
+  readonly report: PageReport;
+  readonly headline: Headline;
+  readonly score: number;
+  readonly locale: string;
+  readonly onCategory: (href: string) => boolean;
+}): ReactElement => {
+  const fixes = topFixes(report, headline);
+  return (
+    <div className="space-y-3">
+      <div
+        className={cx(
+          "grid gap-3",
+          fixes.length > 0 && "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
         )}
-        <ScoreComposition
-          className="mt-3"
-          groups={compositionGroups(report, locale)}
-          caption={m.web_category_scores_and_the_points_that_8b4a93f9()}
-          headers={{
-            category: m.web_category_3f59cbf7(),
-            score: m.rendering_score_4785b26f(),
-            lost: m.web_points_lost_a49a447e(),
-          }}
-          notScored={m.default_n_a_2a62c25b()}
-        />
+      >
+        <ScoreCard report={report} headline={headline} score={score} />
+        {fixes.length > 0 && (
+          <TopFixList
+            eyebrow={m.web_fix_these_first_37fa53a7()}
+            fixes={fixes}
+            more={{
+              href: "#report-issues",
+              label: m.web_see_the_action_f702aaa9({ count: report.issues.length }),
+            }}
+          />
+        )}
       </div>
+      {headline.steps && (
+        <CategoryTiles
+          label={m.web_category_scores_196989e2()}
+          tiles={categoryTiles(report)}
+          onFollow={onCategory}
+        />
+      )}
+      <ScoreBuild report={report} headline={headline} locale={locale} onCategory={onCategory} />
     </div>
   );
 };
@@ -482,7 +646,7 @@ const profileValue = (profile: PageReport["profiles"][keyof PageReport["profiles
 };
 
 /** The profile buttons. A pressed button filters the detailed results; a second press shows all. */
-const Profiles = ({
+export const Profiles = ({
   report,
   lens,
   onLens,
@@ -493,7 +657,6 @@ const Profiles = ({
 }): ReactElement => (
   <ProfileFilter
     id="report-profiles"
-    className="border-t border-base-content/10 pt-5"
     data-readiness-profiles=""
     label={m.web_filter_the_detailed_results_by_profile_1f061ee0()}
     active={lens}
@@ -512,63 +675,67 @@ const Profiles = ({
 export const ReportSummary = ({
   report,
   headline,
-  showProfiles,
   locale,
   domain,
-  lens,
-  onLens,
   rescanAction,
+  onCategory,
 }: {
   readonly report: PageReport;
   readonly headline: Headline;
-  readonly showProfiles: boolean;
   readonly locale: string;
   readonly domain: string;
-  readonly lens: string | null;
-  readonly onLens: (lens: string | null) => void;
   readonly rescanAction: string | null;
+  /**
+   * Called before the page follows the link of a category tile or of a row
+   * of the weight table. Returns
+   * `true` when the caller follows the link itself, for example after it
+   * removed a profile filter that hides the category.
+   */
+  readonly onCategory: (href: string) => boolean;
 }): ReactElement => {
-  const scored = report.outcome.status === "scored" && headline.score !== null;
+  const score = report.outcome.status === "scored" ? headline.score : null;
   return (
-    <section id="result-summary" aria-labelledby="result-summary-heading" className="space-y-4">
-      <h2 id="result-summary-heading" className="text-editorial-heading text-xl font-bold">
+    <section
+      id="result-summary"
+      aria-labelledby="result-summary-heading"
+      data-report-outcome={report.outcome.status}
+      data-access-gate={
+        report.access_gate.passed === false
+          ? (report.access_gate.blocker?.reason ?? "failed")
+          : "passed"
+      }
+    >
+      <h2 id="result-summary-heading" className="sr-only">
         {m.default_result_summary_6e1e604a()}
       </h2>
-      <div
-        data-report-outcome={report.outcome.status}
-        data-access-gate={
-          report.access_gate.passed === false
-            ? (report.access_gate.blocker?.reason ?? "failed")
-            : "passed"
-        }
-        className="rounded-[1.25rem] border border-base-content/10 bg-base-200/65 p-5 sm:p-6 lg:p-8"
-      >
-        <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
-        {scored ? (
-          <ScoredFacts report={report} headline={headline} locale={locale} />
-        ) : (
+      {score !== null ? (
+        <ScoredSummary
+          report={report}
+          headline={headline}
+          score={score}
+          locale={locale}
+          onCategory={onCategory}
+        />
+      ) : (
+        <div className="rounded-[1.25rem] border border-base-content/10 bg-base-200/65 p-5 sm:p-6 lg:p-8">
+          <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
           <UnscoredFacts
             report={report}
             headline={headline}
             rescanAction={rescanAction}
             domain={domain}
           />
-        )}
-        {scored && showProfiles && (
-          <div className="mt-6">
-            <Profiles report={report} lens={lens} onLens={onLens} />
-          </div>
-        )}
-        {headline.steps && report.outcome.status !== "not_measurable" && (
-          <p
-            data-steps-footnote=""
-            className="mt-5 flex items-start gap-1.5 text-xs leading-relaxed text-base-content/65"
-          >
-            <span className="ph-info-bold mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            {m.web_find_read_and_act_group_the_6f7a7ff6()}
-          </p>
-        )}
-      </div>
+          {headline.steps && report.outcome.status !== "not_measurable" && (
+            <p
+              data-steps-footnote=""
+              className="mt-5 flex items-start gap-1.5 text-xs leading-relaxed text-base-content/65"
+            >
+              <span className="ph-info-bold mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              {m.web_find_read_and_act_group_the_6f7a7ff6()}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 };

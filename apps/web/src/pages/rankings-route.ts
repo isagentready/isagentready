@@ -6,6 +6,7 @@
 import type { RankingsView } from "@isagentready/rankings-page/model";
 import {
   MAX_PAGE,
+  type RankingsParams,
   type RawParams,
   rankingsPath,
   rawParam,
@@ -13,6 +14,7 @@ import {
 } from "@isagentready/rankings-page/params";
 import { redirect } from "@tanstack/react-router";
 import { loadRankings, type RankingsLoad } from "../server/rankings-page.ts";
+import { parseSortChoice } from "./rankings-sort.ts";
 import { type PageContext, shellSite } from "../shell/context.ts";
 
 type RankingsSearch = RawParams & { readonly industry?: string | undefined };
@@ -33,6 +35,29 @@ export const validateRankingsSearch = (raw: Record<string, unknown>): RankingsSe
 
 const INDUSTRY_SLUG_PATTERN = /^[a-z0-9-]+$/i;
 
+/**
+ * The parameters of a filter form that the browser sent without JavaScript. A sort of the select
+ * removes the category, as the client form does (`formFilter`). The category order keeps it.
+ */
+const formParams = (raw: RankingsSearch, defaultCategory: string | null): RankingsParams => {
+  const choice = parseSortChoice(raw.sort ?? "");
+  const parsed = parseParams(
+    {
+      page: undefined,
+      sort: choice === null ? raw.sort : choice.sort,
+      category: raw.category,
+      grade: raw.grade,
+      search: raw.search,
+    },
+    {
+      categories: ["access-discovery", "readable-content", "interaction", "agent-interfaces"],
+      grades: ["high", "mid", "low"],
+      defaultCategory,
+    },
+  );
+  return choice === null || choice.category ? parsed : { ...parsed, category: null };
+};
+
 const redirectIndustry = (
   locale: "en" | "nl",
   site: "isagentready" | "webmcpaudit",
@@ -45,20 +70,7 @@ const redirectIndustry = (
   }
   const slug = isAll ? null : value.toLowerCase();
   const defaultCategory = site === "webmcpaudit" ? "agent-interfaces" : null;
-  const params = parseParams(
-    {
-      page: undefined,
-      sort: raw.sort,
-      category: raw.category,
-      grade: raw.grade,
-      search: raw.search,
-    },
-    {
-      categories: ["access-discovery", "readable-content", "interaction", "agent-interfaces"],
-      grades: ["high", "mid", "low"],
-      defaultCategory,
-    },
-  );
+  const params = formParams(raw, defaultCategory);
   return redirect({
     href: `/${locale}${rankingsPath(slug, params, defaultCategory)}`,
     statusCode: 302,
@@ -66,7 +78,7 @@ const redirectIndustry = (
 };
 
 /**
- * Loads one view. A no-JS submission of the industry select sends `?industry=<slug>` and redirects
+ * Loads one view. A no-JS submission of the filter form sends `?industry=<slug>` and redirects
  * to the canonical path. An unknown industry and a page after the end render empty states with
  * `noindex, follow` instead of a 404.
  */

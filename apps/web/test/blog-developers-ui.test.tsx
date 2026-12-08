@@ -67,11 +67,12 @@ describe("blog post UX", () => {
           author: "Bart Waardenburg",
           order: 1,
           locale: "en",
+          usesItalic: false,
         }}
         related={[]}
       />,
     );
-    expect(html).toContain("pt-20 pb-8 sm:pt-24 sm:pb-12");
+    expect(html).toMatch(/<header data-page-header="" class="relative pt-20 sm:pt-24/);
     expect(html).toContain("size-11");
     expect(html).toContain("data-copy-text");
     expect(html).toContain("https://isagentready.com/en/blog/test-post");
@@ -108,9 +109,52 @@ describe("blog post UX", () => {
     });
     expect(head.meta).toContainEqual({ name: "robots", content: "noindex, follow" });
   });
+
+  /** The links of the head of the blog post page for a slug. */
+  const postHeadLinks = async (slug: string): Promise<unknown> => {
+    const loader = BlogPostRoute.options.loader;
+    const headFn = BlogPostRoute.options.head;
+    expect(typeof loader).toBe("function");
+    expect(typeof headFn).toBe("function");
+    if (typeof loader !== "function" || typeof headFn !== "function") return undefined;
+    const loaderData: unknown = await Reflect.apply(loader, undefined, [
+      { params: { locale: "en", slug }, context },
+    ]);
+    const head: unknown = Reflect.apply(headFn, undefined, [
+      { match: { context, pathname: `/en/blog/${slug}` }, loaderData },
+    ]);
+    return typeof head === "object" && head !== null ? Reflect.get(head, "links") : undefined;
+  };
+
+  const italicPreload = expect.objectContaining({
+    rel: "preload",
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+    href: expect.stringMatching(/DMSans-Variable-Italic.*\.woff2/),
+  });
+
+  it("preloads the italic body font on a blog post with italic text", async () => {
+    const links = await postHeadLinks("ai-crawlers-ignore-llms-txt-but-ai-agents-dont");
+    expect(links).toContainEqual(italicPreload);
+  });
+
+  it("does not preload the italic body font on a blog post without italic text", async () => {
+    const links = await postHeadLinks("what-ai-agents-actually-need-from-your-website");
+    expect(Array.isArray(links)).toBe(true);
+    expect(links).not.toContainEqual(italicPreload);
+  });
 });
 
 describe("developers hub UX", () => {
+  it("gives each copy snippet of the page its own usage id", () => {
+    const html = renderToStaticMarkup(<DevelopersView context={context} />);
+    const ids = [...html.matchAll(/data-copy-snippet="([^"]*)"/g)].map((match) => match[1]);
+    const probes = ids.filter((id) => id?.startsWith("probe-"));
+    expect(probes.length).toBeGreaterThan(1);
+    expect(new Set(probes).size).toBe(probes.length);
+  });
+
   it("renders section jump navigation, machine-readable endpoints and a reference heading", () => {
     const html = renderToStaticMarkup(<DevelopersView context={context} />);
     expect(html).toContain('id="developer-jump-nav"');

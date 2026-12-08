@@ -79,14 +79,25 @@ const unescape = (text: string): string =>
   )(Str.replaceAll("&quot;", '"')(Str.replaceAll("&lt;", "<")(Str.replaceAll("&gt;", ">")(text))));
 
 /**
- * The domains of the rows, in order, from the titles of the desktop row headings. A row shows
- * a domain with its invisible characters replaced (`visibleDomain`), so the expected lists use
- * `shown`.
+ * The domains of the table rows, in order, from the title of the link in each row. A row
+ * without a link gives "", so it fails the comparison. A row shows a domain with its invisible
+ * characters replaced (`visibleDomain`), so the expected lists use `shown`.
  */
 const rowDomains = (html: string): ReadonlyArray<string> =>
   Arr.map(
-    Array.from(Str.matchAll(/<h2 class="font-display[^"]*truncate" title="([^"]*)"/gu)(html)),
-    (match) => unescape(match[1] ?? ""),
+    Array.from(Str.matchAll(/<tr data-ranking-row=""[^>]*>([\s\S]*?)<\/tr>/gu)(html)),
+    (row) =>
+      Str.match(/<a [^>]*title="([^"]*)"/u)(row[1] ?? "").pipe(
+        Option.map((link) => unescape(link[1] ?? "")),
+        Option.getOrElse(() => ""),
+      ),
+  );
+
+/** The ranks of the table rows, in order, from the first cell of each row. */
+const rowRanks = (html: string): ReadonlyArray<number> =>
+  Arr.map(
+    Array.from(Str.matchAll(/<tr data-ranking-row=""[^>]*><td[^>]*>(\d+)<\/td>/gu)(html)),
+    (match) => Number(match[1]),
   );
 
 const allSites = [
@@ -131,7 +142,7 @@ test(
     expect(html).toContain('<link rel="canonical" href="https://isagentready.com/en/rankings"');
     expect(html).toContain('"@type":"ItemList"');
     expect(html).toContain('"numberOfItems":64');
-    expect(html).toMatch(/<ol[^>]*start="1"/u);
+    expect(rowRanks(html)).toEqual(Arr.range(1, 25));
   }),
 );
 
@@ -280,6 +291,7 @@ test(
     const third = yield* page("/en/rankings?page=3");
     expect(third.status).toBe(200);
     expect(rowDomains(third.html)).toEqual(shown(Arr.drop(byScore, 50)));
+    expect(rowRanks(third.html)).toEqual(Arr.range(51, allSites.length));
     expect(third.html).toContain("https://isagentready.com/en/rankings?page=3");
     const pastEnd = yield* page("/en/rankings?page=4");
     expect(pastEnd.status).toBe(200);
@@ -309,9 +321,14 @@ test(
 
     const finance = yield* page("/en/rankings/finance");
     expect(finance.status).toBe(200);
-    expect(
-      Arr.every(rowDomains(finance.html), (name) => siteOf(name)?.industry === "Finance"),
-    ).toBe(true);
+    expect(rowDomains(finance.html)).toEqual(
+      shown(
+        Arr.take(
+          Arr.filter(byScore, (domain) => siteOf(visibleDomain(domain))?.industry === "Finance"),
+          25,
+        ),
+      ),
+    );
     const unknownIndustry = yield* page("/en/rankings/no-such-industry");
     expect(unknownIndustry.status).toBe(200);
     expect(unknownIndustry.html).toContain("No rankings found for this industry");
@@ -355,121 +372,184 @@ test(
   }),
 );
 
+/** The data rows of the rankings table. A phone also has a hidden details row per website. */
+const ROWS = "#rankings-results tr[data-ranking-row]";
+
+/** The visible domain text of each row: the text of the row link, without the badge initial. */
+const DOMAINS = `${ROWS} a[title] > span.truncate`;
+
+/**
+ * The viewports of the rankings browser tests. Below 1024 px the sort select and the category
+ * links are in the form, behind the Filters button. A wide screen hides them: the column
+ * headers of the table sort there. A wide screen shows the industry and grade selects at once.
+ */
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+
 /** A Chromium tab with the helpers of the rankings browser tests. */
-const rankingsTab = Effect.gen(function* () {
-  const browser = yield* Effect.acquireRelease(
-    Effect.promise(() => chromium.launch()),
-    (opened) => Effect.promise(() => opened.close()),
-  );
-  const tab = yield* Effect.promise(() => browser.newPage());
-  // The errors of the page explain a timeout of the steps below.
-  const problems: Array<string> = [];
-  tab.on("pageerror", (error) => problems.push(String(error)));
-  tab.on("response", (response) => {
-    if (response.status() >= 500) {
-      problems.push(`${response.status()} ${response.url()}`);
-    }
-  });
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      if (problems.length > 0) {
-        process.stderr.write(`page problems: ${Arr.join(problems, "\n")}\n`);
+const rankingsTab = (viewport: { readonly width: number; readonly height: number }) =>
+  Effect.gen(function* () {
+    const browser = yield* Effect.acquireRelease(
+      Effect.promise(() => chromium.launch()),
+      (opened) => Effect.promise(() => opened.close()),
+    );
+    const tab = yield* Effect.promise(() => browser.newPage({ viewport }));
+    // The errors of the page explain a timeout of the steps below.
+    const problems: Array<string> = [];
+    tab.on("pageerror", (error) => problems.push(String(error)));
+    tab.on("response", (response) => {
+      if (response.status() >= 500) {
+        problems.push(`${response.status()} ${response.url()}`);
       }
-    }),
-  );
-  /**
-   * Waits until React committed the hydration of the element: before that, a select change has
-   * no handler. The element has React props from the render; the root has a child after the
-   * commit. The check runs in the page as text, so it needs no types of React.
-   */
-  const hydrated = (selector: string) =>
-    Effect.promise(() =>
-      tab.waitForFunction(
-        `(selector) => {
+    });
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (problems.length > 0) {
+          process.stderr.write(`page problems: ${Arr.join(problems, "\n")}\n`);
+        }
+      }),
+    );
+    /**
+     * Waits until React committed the hydration of the element: before that, a select change has
+     * no handler. The element has React props from the render; the root has a child after the
+     * commit. The check runs in the page as text, so it needs no types of React.
+     */
+    const hydrated = (selector: string) =>
+      Effect.promise(() =>
+        tab.waitForFunction(
+          `(selector) => {
           const element = document.querySelector(selector);
           const props = element !== null && Object.keys(element).some((key) => key.startsWith("__reactProps$"));
           const container = Object.keys(document).find((key) => key.startsWith("__reactContainer$"));
           return props && container !== undefined && document[container].stateNode.current.child !== null;
         }`,
-        selector,
-      ),
-    );
-  /**
-   * Holds each request that the predicate selects until the returned effect opens the gate.
-   * Each held request then goes on in its order. Two holds stack: a request that one hold does
-   * not select goes on to the other.
-   */
-  const hold = (held: (request: Request) => boolean) =>
-    Effect.gen(function* () {
-      const gate = yield* Deferred.make<void>();
-      const run = Effect.runPromiseWith(yield* Effect.context<never>());
-      yield* Effect.promise(() =>
-        tab.route("**/*", (route) =>
-          run(
-            Effect.andThen(
-              held(route.request()) ? Deferred.await(gate) : Effect.void,
-              Effect.promise(() => route.fallback()),
-            ),
-          ),
+          selector,
         ),
       );
-      return { release: Deferred.succeed(gate, undefined) };
+    /**
+     * Holds each request that the predicate selects until the returned effect opens the gate.
+     * Each held request then goes on in its order. Two holds stack: a request that one hold does
+     * not select goes on to the other.
+     */
+    const hold = (held: (request: Request) => boolean) =>
+      Effect.gen(function* () {
+        const gate = yield* Deferred.make<void>();
+        const run = Effect.runPromiseWith(yield* Effect.context<never>());
+        yield* Effect.promise(() =>
+          tab.route("**/*", (route) =>
+            run(
+              Effect.andThen(
+                held(route.request()) ? Deferred.await(gate) : Effect.void,
+                Effect.promise(() => route.fallback()),
+              ),
+            ),
+          ),
+        );
+        return { release: Deferred.succeed(gate, undefined) };
+      });
+    /** Opens a rankings view and waits for the hydration of the filter form. */
+    const open = (url: string) =>
+      Effect.andThen(
+        Effect.promise(() => tab.goto(url, { waitUntil: "networkidle" })),
+        hydrated("#rankings-sort"),
+      );
+    /**
+     * On a phone, the Filters button shows the selects and the category links. The click moves
+     * the focus to the button, so a test checks the focus of the first render before this step.
+     */
+    const showFilters = Effect.gen(function* () {
+      expect(viewport.width).toBeLessThan(1024);
+      yield* Effect.promise(() => tab.click("#rankings-filters-toggle"));
+      yield* Effect.promise(() => tab.locator("#rankings-sort").waitFor());
     });
-  /** Opens a rankings view and waits for the hydration of the filter form. */
-  const open = (url: string) =>
-    Effect.andThen(
-      Effect.promise(() => tab.goto(url, { waitUntil: "networkidle" })),
-      hydrated("#rankings-sort"),
+    const focusOf = Effect.promise(() => tab.evaluate(() => document.activeElement?.id));
+    /** The visible domain text of the shown rows, in order. */
+    const domains = Effect.promise(() => tab.locator(DOMAINS).allTextContents());
+    /** The visible state of each row domain: a hidden table holds the right text too. */
+    const visibility = Effect.promise(() =>
+      tab
+        .locator(DOMAINS)
+        .evaluateAll((texts) => Array.from(texts, (text) => text.checkVisibility())),
     );
-  const focusOf = Effect.promise(() => tab.evaluate(() => document.activeElement?.id));
-  /** The control value, the URL and the first rendered row: they explain a failed wait. */
-  const stateOf = (selector: string) =>
-    Effect.promise(() =>
-      Promise.all([
-        tab.inputValue(selector),
-        tab.evaluate(() => document.querySelector("#rankings-results li")?.textContent ?? ""),
-      ]),
-    ).pipe(
-      Effect.map(([current, first]) => ({
-        selector,
-        current,
-        url: tab.url(),
-        first: Str.slice(0, 60)(Str.trim(first)),
-      })),
-    );
-  /** Waits until the control shows the value. */
-  const valueOf = (selector: string, value: string, timeout?: number) =>
-    Effect.tryPromise(() =>
-      tab.waitForFunction(
-        (wanted) => {
-          const element = document.querySelector(wanted.selector);
-          return (
-            (element instanceof HTMLSelectElement || element instanceof HTMLInputElement) &&
-            element.value === wanted.value
-          );
-        },
-        { selector, value },
-        timeout === undefined ? {} : { timeout },
-      ),
-    ).pipe(
-      Effect.catch(() =>
-        Effect.map(stateOf(selector), (state) =>
-          expect(state).toEqual({ ...state, current: value }),
+    /** Waits until the rows show the domains, in order, and each row is visible. */
+    const rowsOf = (expected: ReadonlyArray<string>) =>
+      Effect.tryPromise(() =>
+        tab.waitForFunction(
+          // The function runs in the page, without Effect.
+          (wanted) => {
+            const texts = document.querySelectorAll(wanted.selector);
+            if (texts.length !== wanted.domains.length) {
+              return false;
+            }
+            for (const [index, text] of texts.entries()) {
+              if (text.textContent !== wanted.domains[index] || !text.checkVisibility()) {
+                return false;
+              }
+            }
+            return true;
+          },
+          { selector: DOMAINS, domains: expected },
         ),
-      ),
-      Effect.asVoid,
-    );
-  return { tab, open, focusOf, valueOf, hold };
-});
+      ).pipe(
+        Effect.catch(() =>
+          Effect.map(Effect.all([domains, visibility]), ([shownRows, visible]) =>
+            expect({ rows: shownRows, visible }).toEqual({
+              rows: expected,
+              visible: Arr.map(expected, () => true),
+            }),
+          ),
+        ),
+        Effect.asVoid,
+      );
+    /** The control value, the URL and the first rendered row: they explain a failed wait. */
+    const stateOf = (selector: string) =>
+      Effect.promise(() =>
+        Promise.all([
+          tab.inputValue(selector),
+          tab.evaluate((rows) => document.querySelector(rows)?.textContent ?? "", ROWS),
+        ]),
+      ).pipe(
+        Effect.map(([current, first]) => ({
+          selector,
+          current,
+          url: tab.url(),
+          first: Str.slice(0, 60)(Str.trim(first)),
+        })),
+      );
+    /** Waits until the control shows the value. */
+    const valueOf = (selector: string, value: string, timeout?: number) =>
+      Effect.tryPromise(() =>
+        tab.waitForFunction(
+          (wanted) => {
+            const element = document.querySelector(wanted.selector);
+            return (
+              (element instanceof HTMLSelectElement || element instanceof HTMLInputElement) &&
+              element.value === wanted.value
+            );
+          },
+          { selector, value },
+          timeout === undefined ? {} : { timeout },
+        ),
+      ).pipe(
+        Effect.catch(() =>
+          Effect.map(stateOf(selector), (state) =>
+            expect(state).toEqual({ ...state, current: value }),
+          ),
+        ),
+        Effect.asVoid,
+      );
+    return { tab, open, showFilters, focusOf, valueOf, hold, domains, rowsOf };
+  });
 
 test(
   "the filter form navigates on the client and moves the focus to the results",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, open, focusOf, valueOf } = yield* rankingsTab;
+    const { tab, open, showFilters, focusOf, valueOf } = yield* rankingsTab(PHONE);
     yield* open(`${websiteUrl}/en/rankings`);
     // The first render keeps the focus at the top of the page.
     expect(yield* focusOf).not.toBe("rankings-results");
+    yield* showFilters;
     // A select change keeps the focus on the select (WCAG 3.2.2).
     yield* Effect.promise(() => tab.focus("#rankings-sort"));
     yield* Effect.promise(() => tab.selectOption("#rankings-sort", "domain"));
@@ -492,7 +572,7 @@ test(
     yield* Effect.promise(() => tab.fill("#rankings-search", "site-0"));
     yield* Effect.promise(() => tab.waitForURL(/search=site-0/u));
     yield* Effect.promise(() =>
-      tab.waitForFunction(() => document.querySelectorAll("#rankings-results li").length === 9),
+      tab.waitForFunction((rows) => document.querySelectorAll(rows).length === 9, ROWS),
     );
     expect(yield* focusOf).toBe("rankings-search");
     // "Show all websites" of an empty result resets the controls.
@@ -504,11 +584,37 @@ test(
 );
 
 test(
+  "a phone without JavaScript shows the category links and opens a category view",
+  Effect.gen(function* () {
+    // Issue 332: without JavaScript the Filters button is hidden, and the table hides its
+    // category headers below 1024 px. The category links must show, as the selects do.
+    const { websiteUrl } = yield* context;
+    const browser = yield* Effect.acquireRelease(
+      Effect.promise(() => chromium.launch()),
+      (opened) => Effect.promise(() => opened.close()),
+    );
+    const tab = yield* Effect.promise(() =>
+      browser.newPage({ viewport: PHONE, javaScriptEnabled: false }),
+    );
+    yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/rankings`));
+    expect(yield* Effect.promise(() => tab.locator("#rankings-filters-toggle").isVisible())).toBe(
+      false,
+    );
+    const link = tab.locator("#category-filter a", { hasText: "Agent interfaces" });
+    expect(yield* Effect.promise(() => link.isVisible())).toBe(true);
+    yield* Effect.promise(() => link.click());
+    yield* Effect.promise(() => tab.waitForURL(/category=agent-interfaces/u));
+    expect(yield* Effect.promise(() => tab.locator(ROWS).count())).toBeGreaterThan(0);
+  }).pipe(Effect.scoped),
+);
+
+test(
   "the controls show the view after a back step that overtakes a select change",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, open, valueOf, hold } = yield* rankingsTab;
+    const { tab, open, showFilters, valueOf, hold } = yield* rankingsTab(PHONE);
     yield* open(`${websiteUrl}/en/rankings`);
+    yield* showFilters;
     // Each load of a view waits until the test opens the gate, so the select change and the back
     // step overlap. Only the last navigation shows a view: the default view again.
     const { release } = yield* hold((request) => Str.includes("/_serverFn/")(request.url()));
@@ -526,7 +632,9 @@ test(
   "a select change before the hydration applies after it",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, valueOf, hold } = yield* rankingsTab;
+    // A wide screen shows the grade select without JavaScript. A phone hides each select behind
+    // the Filters button until the hydration.
+    const { tab, valueOf, hold, rowsOf } = yield* rankingsTab(DESKTOP);
     // The scripts wait, so the visitor changes the select of the server HTML. The load of the
     // chosen view waits too, so the test sees the form while the navigation runs.
     const scripts = yield* hold((request) => request.resourceType() === "script");
@@ -536,26 +644,25 @@ test(
     );
     const entries = Effect.promise(() => tab.evaluate(() => history.length));
     const before = yield* entries;
-    yield* Effect.promise(() => tab.selectOption("#rankings-sort", "domain"));
+    yield* Effect.promise(() => tab.selectOption("#grade-filter", "high"));
     yield* scripts.release;
-    // Before the fix, the select showed "domain" and the list stayed in the score order.
-    yield* Effect.promise(() => tab.waitForURL(/sort=domain/u));
+    // Before the fix, the select showed "high" and the list kept every grade.
+    yield* Effect.promise(() => tab.waitForURL(/grade=high/u));
     // The choice replaces the history entry: the browser can also restore a form value.
     expect(yield* entries).toBe(before);
     // While the view loads, the select keeps the choice of the visitor.
-    expect(yield* Effect.promise(() => tab.inputValue("#rankings-sort"))).toBe("domain");
+    expect(yield* Effect.promise(() => tab.inputValue("#grade-filter"))).toBe("high");
     yield* loads.release;
-    // The list shows the domain order: its first row is the first domain in code-point order.
-    const first = visibleDomain(
-      Arr.sort(
-        Arr.map(allSites, (site) => site.domain),
-        Order.String,
-      )[0] ?? "",
+    // The list shows only the websites of the high band (75 and up), in the score order.
+    yield* rowsOf(
+      shown(
+        Arr.take(
+          Arr.filter(byScore, (domain) => (siteOf(visibleDomain(domain))?.score ?? 0) >= 75),
+          25,
+        ),
+      ),
     );
-    yield* Effect.promise(() =>
-      tab.locator("#rankings-results li").first().filter({ hasText: first }).waitFor(),
-    );
-    yield* valueOf("#rankings-sort", "domain");
+    yield* valueOf("#grade-filter", "high");
   }).pipe(Effect.scoped),
 );
 
@@ -563,15 +670,16 @@ test(
   "the back button resets the search text, also with the focus in the search field",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, open, focusOf, valueOf } = yield* rankingsTab;
+    const { tab, open, showFilters, focusOf, valueOf } = yield* rankingsTab(PHONE);
     yield* open(`${websiteUrl}/en/rankings`);
+    yield* showFilters;
     // A select change makes a history step; the search then replaces that step.
     yield* Effect.promise(() => tab.selectOption("#rankings-sort", "domain"));
     yield* Effect.promise(() => tab.waitForURL(/sort=domain/u));
     yield* Effect.promise(() => tab.fill("#rankings-search", "site-0"));
     yield* Effect.promise(() => tab.waitForURL(/search=site-0/u));
     yield* Effect.promise(() =>
-      tab.waitForFunction(() => document.querySelectorAll("#rankings-results li").length === 9),
+      tab.waitForFunction((rows) => document.querySelectorAll(rows).length === 9, ROWS),
     );
     yield* Effect.promise(() => tab.goBack());
     yield* Effect.promise(() => tab.waitForURL(/\/en\/rankings$/u));
@@ -585,11 +693,12 @@ test(
   "Back cancels a search that still waits for the typing pause",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, open, valueOf } = yield* rankingsTab;
+    const { tab, open, showFilters, valueOf, domains } = yield* rankingsTab(PHONE);
     const initial = `${websiteUrl}/en/rankings?search=site-10`;
-    const rows = tab.locator("#rankings-results li h2[title]");
+    const rows = tab.locator(DOMAINS);
     yield* Effect.promise(() => tab.clock.install());
     yield* open(initial);
+    yield* showFilters;
     yield* Effect.promise(() => tab.selectOption("#rankings-sort", "domain"));
     yield* Effect.promise(() => tab.waitForURL(/sort=domain/u));
     yield* Effect.promise(() => tab.fill("#rankings-search", "site-20"));
@@ -607,7 +716,7 @@ test(
     yield* Effect.promise(() => rows.filter({ hasText: ordinaryDomain(10) }).waitFor());
     yield* valueOf("#rankings-search", "site-10");
     yield* valueOf("#rankings-sort", "score_desc");
-    expect(yield* Effect.promise(() => rows.allTextContents())).toEqual([ordinaryDomain(10)]);
+    expect(yield* domains).toEqual([ordinaryDomain(10)]);
   }).pipe(Effect.scoped),
 );
 

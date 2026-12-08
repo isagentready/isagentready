@@ -8,6 +8,7 @@
  * The score distribution chart loads D3 lazily on the client, and the stage
  * tabs switch checkpoint panels on click or keyboard navigation.
  */
+import { PageHeader } from "@isagentready/ui/core/header";
 import { m } from "@isagentready/i18n";
 import type {
   BenchmarkCheckpointGroup,
@@ -15,7 +16,6 @@ import type {
   BenchmarkStageId,
 } from "@isagentready/rankings-page/benchmark-model";
 import { Badge } from "@isagentready/ui/atoms/badge";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { type Tab, TabPanel, Tabs } from "@isagentready/ui/atoms/tabs";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { AlertCard } from "@isagentready/ui/cards/alert-card";
@@ -398,10 +398,8 @@ const CheckpointsSection = ({
 
 const BenchmarkEmpty = ({ context }: { readonly context: PageContext }): ReactElement => (
   <>
-    <div className="content-product px-4 sm:px-6 py-12 sm:py-16">
-      <DisplayHeading level="h1" size="md" editorial>
-        {m.default_state_of_the_agent_ready_web_bf288b5b()}
-      </DisplayHeading>
+    <div className="content-product px-4 sm:px-6 pb-12 sm:pb-16">
+      <PageHeader>{m.default_state_of_the_agent_ready_web_bf288b5b()}</PageHeader>
       <EmptyState
         icon="ph-chart-line-up"
         headingLevel="h2"
@@ -434,13 +432,10 @@ const BenchmarkReportPage = ({
   const permanentPath = `/${context.locale}/research/state-of-agent-ready-web/${encodeURIComponent(report.version)}`;
   return (
     <>
-      <div className="content-product px-4 sm:px-6 py-12 sm:py-16">
-        <DisplayHeading level="h1" size="md" editorial>
+      <div className="content-product px-4 sm:px-6 pb-12 sm:pb-16">
+        <PageHeader lead={m.default_this_report_describes_a_fixed_sample_0eaca66b()}>
           {m.default_state_of_the_agent_ready_web_bf288b5b()}
-        </DisplayHeading>
-        <p className="mt-4 max-w-3xl leading-relaxed text-base-content/80">
-          {m.default_this_report_describes_a_fixed_sample_0eaca66b()}
-        </p>
+        </PageHeader>
         <BenchmarkMetadata report={report} />
         <SamplingSection report={report} />
         <AttritionSection report={report} />

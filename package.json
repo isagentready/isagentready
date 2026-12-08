@@ -9,12 +9,11 @@
   },
   "type": "module",
   "scripts": {
-    "prepare": "effect-tsgo unpatch --no-typescript --oxlint --tsrs && effect-tsgo patch --no-typescript --oxlint --tsrs && node tooling/fonts/fetch-fonts.ts && node tooling/rendering/embed-fonts.ts",
+    "prepare": "effect-tsgo unpatch --no-typescript --oxlint --tsrs && effect-tsgo patch --no-typescript --oxlint --tsrs && node tooling/rendering/embed-fonts.ts",
     "check": "pnpm generate && vp check --deny-warnings",
     "test": "pnpm generate && vp test",
     "test:stack": "pnpm generate && vp test --config test/stack/vite.config.ts",
     "fallow": "pnpm generate && fallow",
-    "fonts": "node tooling/fonts/fetch-fonts.ts && node tooling/rendering/embed-fonts.ts",
     "generate": "node tooling/rendering/embed-fonts.ts && node packages/i18n/scripts/compile.ts",
     "stack:dev": "pnpm generate && varlock run -- alchemy dev",
     "stack:deploy": "pnpm generate && varlock run -- node tools/deploy/src/main.ts",

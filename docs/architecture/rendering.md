@@ -77,7 +77,7 @@ Option 1. It keeps the layout of the Phoenix report, makes a better tagged struc
 
 ### Options
 
-1. **SVG plus resvg in the Worker (chosen).** `ogCardSvg` (report v3) and `ogCardV4` (report 4.0, `packages/rendering`) draw the card with fixed coordinates in a frame of 1200 by 630 units: for report v3 the radar, the domain, the score, the grade and the category bars; for report 4.0 the domain, the score, the grade and the journey tiles (see "Report 4.0"). `ogPng` rasterizes it with `@resvg/resvg-wasm` 2.6.2 at twice that size, 2400 by 1260 pixels, the density of the production image. resvg gets the two DM Sans TrueType files and the official OpenType file of Clash Display Bold as bytes, and loads no system font.
+1. **SVG plus resvg in the Worker (chosen).** `ogCardSvg` (report v3) and `ogCardV4` (report 4.0, `packages/rendering`) draw the card with fixed coordinates in a frame of 1200 by 630 units: for report v3 the radar, the domain, the score, the grade and the category bars; for report 4.0 the domain, the score, the grade and the journey tiles (see "Report 4.0"). `ogPng` rasterizes it with `@resvg/resvg-wasm` 2.6.2 at twice that size, 2400 by 1260 pixels, the density of the production image. resvg gets the two DM Sans TrueType files and the Archivo ExtraBold TrueType file as bytes, and loads no system font.
 2. **Browser Rendering screenshot** of the Phoenix card HTML, as production does today.
 3. **Satori plus resvg.** Satori turns JSX with flexbox into SVG. The card has a fixed layout, so the flexbox engine adds size and no function.
 
@@ -123,7 +123,7 @@ Cost at the worst case of "Limits and abuse": 5 000 renders a day at 0.224 s (th
 
 ### Decision
 
-Option 1. Limits: the size of a text in resvg is not available to the SVG builder, so `fitDomain` has a table of advance widths for the characters of a domain, one for DM Sans Bold (report v3) and one for Clash Display Bold (report 4.0); another character counts as the widest. A test reads each width from the font file. A second test reads the `cmap` table of each bundled font and checks that each character of each card text has a glyph in the font that draws it: the old 4.0 card had the "≥" sign, which DM Sans does not have, and resvg drew a missing-glyph box.
+Option 1. Limits: the size of a text in resvg is not available to the SVG builder, so `fitDomain` has a table of advance widths for the characters of a domain, one for DM Sans Bold (report v3) and one for Archivo ExtraBold (report 4.0); another character counts as the widest. A test reads each width from the font file. A second test reads the `cmap` table of each bundled font and checks that each character of each card text has a glyph in the font that draws it: the old 4.0 card had the "≥" sign, which DM Sans does not have, and resvg drew a missing-glyph box.
 
 ## Report 4.0
 
@@ -133,7 +133,7 @@ The journey has four steps: Get in (the access gate), Find (Access and discovery
 
 | Part | OG image | PDF report |
 | --- | --- | --- |
-| Score and grade | Large score in Clash Display, "/100", grade badge | Gauge with the score, grade badge |
+| Score and grade | Large score in Archivo, "/100", grade badge | Gauge with the score, grade badge |
 | Journey / Categories | Four tiles: the step name and one large value. Get in: a check mark, a cross or a dash. Act with two values when Agent interfaces applies ("100 · 70"). The colour bar of a tile is the tone of its weakest category. | Cover: one dedicated access status bar ("Get in") and four individual category cards in their category colors, each with its journey step label, score and grade |
 | How the score is built | | Page 2: one 100-point bar where every scored category carries its own label and category color, then one row per category with share, percentage, grade and severity-colored points lost |
 | Grade scale | | Five bands with a marker at the score, with an accessible label |
@@ -199,52 +199,26 @@ The Elixir probe stays until phase 12 of the migration plan, which removes it. T
 
 ## Fonts
 
-The PDF report uses Clash Display for the headings and DM Sans for the text. The OG card of report v3 uses DM Sans only. The OG card of report 4.0 uses Clash Display Bold for the domain, the score, the grade and the brand, as production does, and DM Sans for the other text. DM Sans and JetBrains Mono have the SIL Open Font License, and their files stay in the repository. Clash Display has the ITF Free Font License, and its files are not in the repository. `NOTICE.md` lists each font.
+The PDF report uses Archivo for the headings, the scores and the grades, and DM Sans for the text. The OG card of report v3 uses DM Sans only. The OG card of report 4.0 uses Archivo 800 for the domain, the score and the grade, Archivo 700 for the step labels and the brand, and DM Sans for the other text. The site uses the same fonts: Archivo for headings (`--font-display`), DM Sans for text and JetBrains Mono for code. Each font has the SIL Open Font License 1.1, and the files are in the repository. `NOTICE.md` lists each font.
 
-### Licence of Clash Display
+### Archivo
 
-Source: `License/FFL.txt` in the official archive of <https://api.fontshare.com/v2/fonts/download/clash-display>, read on 2026-12-03. The text is "ITF Free Font License (FFL), Version 2.0 - 17 Aug 2026". The licence allows each use of the product:
+The maintainer chose Archivo on 2026-12-07 (plan `ui-improvements-2026-12`, item 6). It replaced Clash Display, which joined the words of a heading at 18 to 30 px. The ITF Free Font License of Clash Display did not allow the files in the repository, so `pnpm install` downloaded them. Archivo has the OFL, so that download is gone.
 
-| Use | Quote |
-| --- | --- |
-| Web font on a commercial website | "You are hereby granted a non-exclusive, non-assignable, non-transferable and terminable license to access, download, install, store and use the Font Software for personal or commercial purposes [...]" and "You may self-host the Font Software on your own servers or infrastructure for use on your own websites and applications, including through standard webfont technologies such as CSS @font-face." (section 01) |
-| Font in a generated PDF | "You may embed the Font Software in PDFs and other digital documents for your permitted uses under this License, provided that the embeddedFont Software cannot be extracted or used independently from the document." and "Documents containing embedded Font Software may be distributed without restriction as to the number of recipients." (section 03) |
-| Font in an image (the domain, the score and the grade of the 4.0 OG card) | "You may use the Font Software to create logos, wordmarks, graphic elements, images, vector files, scalable drawings and other creative works." (section 01) |
+- Weight 800 is for the large headings (page titles, the home hero) and for the score and grade figures. Weight 700 is for the other headings. Weight 900 is not used: it is wider and wraps long titles to more lines.
+- `packages/ui/src/styles/fonts/archivo/Archivo-Variable.woff2` is a variable file with the weights 700 to 800, the width fixed at 100, and the Latin subset of Google Fonts. The Latin subset has each character of `en` and `nl`.
+- `packages/rendering/fonts/` holds a copy of that file for the PDF, and static instances of weight 700 and 800 in TrueType for the OG card. resvg reads TrueType, not WOFF2. `packages/rendering/fonts/README.md` gives the commands that make the files.
+- `app.css` declares an `Archivo Fallback` face: Arial Bold with `size-adjust`, `ascent-override` and `descent-override` from the metrics of Archivo, one face for weight 700 and one for 800.
+- Archivo and DM Sans use `font-display: optional`. The browser uses the file only when it arrives in a very short period after the first use (about 100 ms in Chromium). Otherwise the document keeps the fallback face, also after a client navigation, and the text does not move. A later full page load can use the file from the HTTP cache. The `/assets/` files have `max-age=0, must-revalidate`, so on a slow network the revalidation can take too long, and the page keeps the fallback face (#324). `packages/ui/scripts/compare-screenshots.ts` serves the Storybook stylesheets with `font-display: block`, so a screenshot does not depend on the timing of a font request. With `swap`, a late Archivo moved the navigation, the score and the grade badge (#309).
+- The document head preloads the Archivo file and the DM Sans file (`packages/ui/src/styles/fonts.ts`).
 
-The licence limits redistribution of the files: "This includes distributing the Font Software through another font website, font library, marketplace, repository, download service, application or platform, or by email, removable media, publicly accessible servers, file-sharing services, peer-to-peer networks or any other means." (section 02). A public repository is a "repository" in this sense. The licence also limits changes: "This includes modifying or replacing glyphs, subsetting, format conversion, or altering font names, copyright information, ownership information or other metadata." (section 02).
+### Checks
 
-Two points need attention:
+- `apps/web/scripts/build-check.ts` fails when the client output does not have each font file of `packages/ui/src/styles/fonts/` with the same bytes, or has another font file.
+- `tooling/fonts/test/committed-files.test.ts` fails for each committed font file outside `priv/static` that is not on the allow list of OFL fonts (`tooling/fonts/committed-fonts.ts`), found by its extension or its first bytes. It also fails when a committed file outside `priv/static` holds Clash Display: by file name, by bytes (Git object ID) or as base64. `tooling/fonts/committed-fonts.ts` pins the object IDs and the base64 signatures of the former official files and of the Elixir copy, so the test also runs in the public export. The Elixir copy of Clash Display in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12.
+- `packages/rendering/test/font-data.test.ts` fails when `src/font-data.ts` and the font files differ. `packages/rendering/test/og-card-v4.test.ts` reads the advance widths and the `cmap` of `Archivo-ExtraBold.ttf`.
 
-- Section 02 also says: "You may not host, serve, embed or otherwise make the Font Software available for use by third parties through any website, application, online service, SaaS platform [...]". The product shows its own headings in Clash Display, and a visitor cannot select the font for own content. Section 02 ends with: "For the avoidance of doubt, nothing in this Section 02 restricts the self-hosting, embedding or other use of the Font Software by the Licensee for the Licensee's own websites, applications or other permitted uses under Section 01."
-- The PDF embeds a subset of the font, and Chromium makes that subset. Section 02 bans "subsetting" of the Font Software, but the definitions exclude the output of normal use: "Derivative Work does not include any logo, document, graphic, image, website, application or other creative work created through the normal use of the Font Software [...]". Section 03 allows the embedding in a PDF.
-
-### Download at install time
-
-`tooling/fonts/clash-display.ts` holds the URL of the official archive and the SHA-256 of each file that the product uses: the WOFF2 files of Regular, Medium, Semibold and Bold for the site and the PDF, and the OpenType file of Bold for the OG card. resvg reads OpenType, not WOFF2, and the licence does not allow a format conversion, so the card takes the official OpenType file of the archive (`ClashDisplay_Complete/Fonts/OTF/`). `tooling/fonts/fetch-fonts.ts` downloads the archive, takes the five files out of it, checks each hash, and writes the files to `.cache/fonts/clash-display/`. It writes nothing when one hash differs. When the four files are in the cache with the correct hashes, it does no download.
-
-These steps run it:
-
-- `pnpm install` (the `prepare` script of the root package), followed by `tooling/rendering/embed-fonts.ts`, which writes the PDF font data (`tooling/rendering/font-data.ts`). `pnpm install` skips `prepare` when `node_modules` is current, so `pnpm check`, `pnpm test`, `pnpm fallow`, `pnpm api:contract`, `pnpm test:stack`, `pnpm stack:dev` and `pnpm stack:deploy` first run `pnpm generate`. `pnpm generate` runs `embed-fonts.ts` and compiles the message catalog of `packages/i18n`. `embed-fonts.ts` writes nothing when the files are current. `pnpm fonts` runs the same two steps.
-- The Vite plugin `tooling/fonts/vite-plugin.ts` in the web app, in Storybook and in the tests of `packages/rendering`, `apps/api` and `tooling/fonts`. The plugin stops the build, the dev server or the test run with a message when the files are absent and the download fails. In `packages/rendering` and `apps/api`, it also writes `font-data.ts` when that module is absent or old.
-- `apps/web/scripts/build-check.ts` fails when the client output does not have the four files with the pinned hashes, or has another Clash Display file.
-- `tooling/fonts/test/committed-files.test.ts` fails when a committed file outside `priv/static` holds Clash Display: by file name, by bytes (Git object ID) or as base64. It also fails for each committed font file outside `priv/static` that is not on the allow list of OFL fonts (`tooling/fonts/committed-fonts.ts`), found by its extension or its first bytes. A compressed copy (for example gzip) passes this test; a review must find it.
-
-`packages/ui/src/styles/app.css` reads the files from `.cache/fonts/clash-display/`. `packages/rendering/src/font-data.ts` holds the fonts of the PDF as base64; Git ignores it, and `pnpm install` writes it.
-
-### The bytes
-
-Fontshare serves two other builds of the font, and neither has the bytes of the files that the repository had before this change:
-
-- The CSS API (`api.fontshare.com/v2/css`) serves WOFF2 files from `cdn.fontshare.com` with TrueType outlines (`glyf`) and 416 glyphs. These files draw other outlines.
-- The archive serves WOFF2 files with CFF outlines and 415 glyphs, version 1.001. Two downloads gave the same archive bytes (measured).
-
-The old repository files are the same font as the archive files: each table is the same in `ttx`, except `head.modified` (2026-02-24 against 2021-04-09) and `head.checkSumAdjustment` (measured with `ttx` for all four weights). An earlier tool wrote the old files again without a change of the font data (inferred from the date). The product therefore uses the archive files. They are the "Official Version" of the licence, and they draw the same glyphs.
-
-Comparison before and after the change (measured, one run each, same Chromium):
-
-- PDF report (`reportHtml` with `reportFonts`, 6 pages): the same embedded fonts in `pdffonts`, and the six pages at 110 dpi are the same PNG bytes.
-- Storybook (218 stories, 1280 by 900): 207 stories give the same PNG bytes; 91 of them load Clash Display. The other 11 stories also differ between two runs of the old build (charts and animations), so their difference is not from the font.
-- Web build: the same client files and the same CSS, except the content hash in the names of the four font files. Vite names an asset by its bytes, so the font URLs change one time.
+`packages/rendering/src/font-data.ts` holds the fonts of the PDF and the OG card as base64. It is generated, so Git ignores it. `pnpm install` and `pnpm generate` write it (`tooling/rendering/embed-fonts.ts`), and the Vite plugin `tooling/fonts/vite-plugin.ts` writes it before the tests of `packages/rendering` and `apps/api`.
 
 ## Functions and routes
 
@@ -405,7 +379,7 @@ One review read the change and the Elixir sources without these conclusions. It 
 5. **The PDF and the OG text are in English and Dutch.** Phoenix rendered English for each locale.
 6. **The generated date is the date of the request, without a time of day.** The same request gives the same HTML. The PDF bytes still differ between two prints of that HTML, because Chromium writes the print time into the PDF; the stored `sha256` names one print.
 7. **The OG image is a PNG of about 135 to 240 KB, not 610 to 750 KB.** Both are 2400 by 1260 pixels. Until 2026-12-04 the new card was 1200 by 630; the audit of that date found the lower density.
-8. **The OG card of report v3 uses DM Sans for every text.** The card of report 4.0 uses the official OpenType file of Clash Display Bold for the domain, the score and the grade, as production does. The ITF Free Font License does not allow a format conversion of Clash Display (see "Fonts"), so each output takes an official file of the archive.
+8. **The OG card of report v3 uses DM Sans for every text.** The card of report 4.0 uses Archivo ExtraBold (a static TrueType instance of the OFL source) for the domain, the score and the grade, and Archivo Bold for the step labels and the brand. Until 2026-12-07 it used the official OpenType file of Clash Display Bold.
 9. **A bad download link gets a page with the message and `404` or `410`.** Phoenix redirected to the home page with a flash message. The web shell has no flash yet. A page of the router would hold the path, so the token, in its head, its router state and its analytics. The route therefore answers with its own document: the message and a link to the home page, styled with the site stylesheet, without a script and without the token. A failed print gets the same document with `503`.
 10. **The OG image of the latest scan has `max-age=300`.** Phoenix sent `max-age=3600, s-maxage=86400`, so a shared cache could show the old score for a day after a new scan.
 11. **An unknown OG target redirects to the default image** (`302`, `max-age=60`). Phoenix sent the bytes of the default image.
@@ -453,7 +427,7 @@ Measure there: the session time of a print (`X-Browser-Ms-Used` is not sent on a
 
 1. **Browser probe.** Resolved on 2026-12-03: the owner dropped the probe. See "Browser probe".
 2. **A report that fails three renders, or that finds no gate slot in 90 questions,** stays `pending`. A second start of the same request is the same finished run. Should the leads unit start a new run with an attempt number, or should a cron job retry pending requests once a day?
-3. **Font licence.** Resolved on 2026-12-03: the owner keeps Clash Display, and the repository holds no copy of its files. The licence allows the web font and the PDF embedding; it does not allow redistribution through a repository. See "Fonts". The Elixir copy in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12.
+3. **Font licence.** Resolved on 2026-12-03: the owner keeps Clash Display, and the repository holds no copy of its files. The licence allows the web font and the PDF embedding; it does not allow redistribution through a repository. See "Fonts". The Elixir copy in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12. Changed on 2026-12-07: the maintainer chose Archivo (OFL) for the headings, and the install-time download of Clash Display is gone.
 4. **R2 lifecycle** for old OG versions: 180 days on `og/` (proposal).
 5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static `og-default.png`, as in Phoenix.
 

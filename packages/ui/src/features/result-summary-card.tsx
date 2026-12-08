@@ -47,7 +47,7 @@ const Status = ({
   readonly tone: Tone;
 }): ReactElement => (
   <div className="flex items-baseline gap-1.5 text-sm">
-    <span className={cx("text-score font-bold tabular-nums", toneColors[tone])}>{value}</span>
+    <span className={cx("text-score tabular-nums", toneColors[tone])}>{value}</span>
     <span className="text-base-content/65">{label}</span>
   </div>
 );
@@ -93,7 +93,7 @@ const Score = ({
     {(grade !== null || auditMode) && (
       <div data-result-grade="" className="pb-2">
         <Eyebrow>{m.default_methodology_grade_f46726d1()}</Eyebrow>
-        <p className={cx("font-display mt-1 text-4xl font-bold", scoreColor(score))}>
+        <p className={cx("text-score mt-1 text-4xl", scoreColor(score))}>
           {grade ?? m.default_not_assessed_0d1165e7()}
         </p>
       </div>

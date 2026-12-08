@@ -665,6 +665,23 @@ const siteViews: Readonly<Record<SiteKey, SiteView>> = {
   },
 };
 
+/**
+ * The headline score and grade of a report older than contract 4.0 on a
+ * site, as the scan page of that site shows them. The OG card uses it.
+ */
+export const siteHeadline = (
+  site: SiteKey,
+  stored: StoredScan,
+  report: ReportV3,
+): { readonly score: number | null; readonly grade: string | null } => {
+  const view = siteViews[site];
+  const presentation = present(report, {
+    sourceCategories: stored.categories,
+    ...view.presentOptions,
+  });
+  return view.headline(report, stored, view.categories(presentation.categories));
+};
+
 /** The version is current, or the categories carry score roles. */
 const coreScoring = (
   auditMode: boolean,

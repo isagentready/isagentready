@@ -10,6 +10,8 @@ import * as Arr from "effect/Array";
 import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { beforeAll } from "vite-plus/test";
@@ -17,8 +19,8 @@ import { FONT_BASE64 } from "../src/font-data.ts";
 import { ogFontBytes } from "../src/fonts.ts";
 import { isPng } from "../src/keys.ts";
 import {
-  CLASH_BOLD_ADVANCE,
-  CLASH_FAMILY,
+  ARCHIVO_EXTRABOLD_ADVANCE,
+  DISPLAY_FAMILY,
   DM_SANS_BOLD_ADVANCE,
   fitDomain,
   OG_FONT_FAMILY,
@@ -29,7 +31,7 @@ import { OG_MIN_TEXT, ogCardV4, TILE_INNER_WIDTH } from "../src/og-card-v4.ts";
 import { ogPng } from "../src/og-png.ts";
 import { reportV4Model } from "../src/report-v4-model.ts";
 import { dataUriBytes } from "./support/data-uri.ts";
-import { advanceOf, missingCharacters } from "./support/font-tables.ts";
+import { advanceOf, missingCharacters, weightClassOf } from "./support/font-tables.ts";
 import { hasHiddenCharacters, markupShape, outside, strayAngles } from "./support/markup.ts";
 import {
   gradeCV4,
@@ -39,6 +41,7 @@ import {
   perfectV4,
   notMeasurableV4,
   scoredV4,
+  unavailableInterfacesV4,
 } from "./support/reports-v4.ts";
 import { repeated } from "./support/repeat.ts";
 import { englishTexts } from "./support/texts.ts";
@@ -123,6 +126,33 @@ const cases = [
 ] as const;
 
 describe("ogCardV4", () => {
+  it("shows the Agent interfaces score and its name on the card of WebMCP Audit", () => {
+    const report = scoredV4();
+    const interfaces = Option.getOrUndefined(
+      Arr.findFirst(report.categories, (category) => category.id === "agent_interfaces"),
+    );
+    expect(report.overall_score).toBe(96);
+    expect(interfaces?.percentage).toBe(75);
+    const svg = ogCardV4(reportV4Model(report, "webmcpaudit"), englishTexts);
+    const runs = Arr.map(textRuns(svg), (run) => run.text);
+    expect(runs).toContain("75");
+    expect(runs).not.toContain("96");
+    expect(runs).toContain(interfaces?.grade);
+    expect(runs).toContain("Agent interfaces");
+    expect(count(svg, "headline-label")).toBe(1);
+    expect(count(card(report), "headline-label")).toBe(0);
+  });
+
+  it("shows no score on the card of WebMCP Audit when Agent interfaces has none", () => {
+    const svg = ogCardV4(reportV4Model(unavailableInterfacesV4(), "webmcpaudit"), englishTexts);
+    expect(count(svg, "score")).toBe(0);
+    expect(visibleText(svg)).toContain("Not scored");
+    const notApplicable = ogCardV4(reportV4Model(gradeCV4(), "webmcpaudit"), englishTexts);
+    expect(count(notApplicable, "score")).toBe(0);
+    expect(visibleText(notApplicable)).toContain("Not applicable");
+    expect(visibleText(notApplicable)).not.toContain("Score unavailable");
+  });
+
   it("shows the domain, the score, the grade and the four journey tiles of a scored scan", () => {
     const svg = card(scoredV4());
     const runs = Arr.map(textRuns(svg), (run) => run.text);
@@ -130,7 +160,7 @@ describe("ogCardV4", () => {
     expect(runs).toContain("96");
     expect(runs).toContain("/100");
     expect(
-      Arr.filter(textRuns(svg), (run) => run.family === CLASH_FAMILY && run.text === "A"),
+      Arr.filter(textRuns(svg), (run) => run.family === DISPLAY_FAMILY && run.text === "A"),
     ).toHaveLength(1);
     expect(count(svg, "step")).toBe(4);
     expect(
@@ -194,7 +224,7 @@ describe("ogCardV4", () => {
     ["en", englishTexts],
     ["nl", dutchCardTexts],
   ] as const)("fits each step label and value inside its tile in %s", (_locale, texts) => {
-    const clash = fontBytes("ClashDisplay-Bold.otf");
+    const archivo = fontBytes("Archivo-ExtraBold.ttf");
     for (const report of [scoredV4, gradeCV4, incompleteV4, perfectV4, noActV4]) {
       const svg = ogCardV4(reportV4Model(report()), texts);
       const parts = Arr.fromIterable(
@@ -208,7 +238,7 @@ describe("ogCardV4", () => {
         const width = Arr.reduce(
           Arr.fromIterable(unescape(part[2] ?? "")),
           0,
-          (total, character) => total + (advanceOf(clash, character) ?? 1) * size,
+          (total, character) => total + (advanceOf(archivo, character) ?? 1) * size,
         );
         expect({ text: part[2], fits: width <= TILE_INNER_WIDTH }).toEqual({
           text: part[2],
@@ -250,7 +280,7 @@ describe("ogCardV4", () => {
     (_name, _locale, report, texts) => {
       const files: Readonly<Record<string, ReadonlyArray<string>>> = {
         [OG_FONT_FAMILY]: ["DMSans-Medium.ttf", "DMSans-Bold.ttf"],
-        [CLASH_FAMILY]: ["ClashDisplay-Bold.otf"],
+        [DISPLAY_FAMILY]: ["Archivo-ExtraBold.ttf"],
       };
       for (const run of textRuns(ogCardV4(reportV4Model(report()), texts))) {
         for (const file of files[run.family] ?? ["missing family"]) {
@@ -259,6 +289,34 @@ describe("ogCardV4", () => {
             missing: [],
           });
         }
+      }
+    },
+  );
+
+  // Review finding: the step labels asked for 800, the weight of the large parts.
+  it.each(cases)(
+    "draws the large parts of the %s card in Archivo 800 and the smaller headings in Archivo 700",
+    (_name, report) => {
+      const svg = card(report());
+      const weightOf = (part: string): string | undefined =>
+        new RegExp(`<text data-part="${part}"[^>]*font-weight="(\\d+)"`).exec(svg)?.[1];
+      const loaded = Arr.filterMap(["Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"], (file) =>
+        Result.fromNullishOr(weightClassOf(fontBytes(file)), () => file),
+      );
+      expect(Arr.sort(loaded, Order.Number)).toEqual([700, 800]);
+      const archivoWeights = Arr.map(
+        Arr.fromIterable(
+          Str.matchAll(/<text[^>]*font-family="Archivo"[^>]*font-weight="(\d+)"/g)(svg),
+        ),
+        (match) => Number(match[1]),
+      );
+      expect(archivoWeights.length).toBeGreaterThan(0);
+      expect(Arr.filter(archivoWeights, (weight) => !loaded.includes(weight))).toEqual([]);
+      if (Str.includes('data-part="step-label"')(svg)) {
+        expect(weightOf("step-label")).toBe("700");
+      }
+      if (Str.includes('data-part="score"')(svg)) {
+        expect(weightOf("score")).toBe("800");
       }
     },
   );
@@ -288,7 +346,7 @@ describe("ogCardV4", () => {
       notMeasurable: "Niet meetbaar, toegang geweigerd",
     };
     const svg = ogCardV4(reportV4Model(report()), texts);
-    const clash = fontBytes("ClashDisplay-Bold.otf");
+    const archivo = fontBytes("Archivo-ExtraBold.ttf");
     const heading = Arr.findFirst(
       Arr.fromIterable(
         Str.matchAll(/<text data-part="outcome"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)(svg),
@@ -301,7 +359,7 @@ describe("ogCardV4", () => {
       const width = Arr.reduce(
         Arr.fromIterable(unescape(heading.value[2] ?? "")),
         0,
-        (total, character) => total + (advanceOf(clash, character) ?? 1) * size,
+        (total, character) => total + (advanceOf(archivo, character) ?? 1) * size,
       );
       expect(width).toBeLessThanOrEqual(space);
     }
@@ -310,12 +368,12 @@ describe("ogCardV4", () => {
 
 describe("the advance tables of fitDomain", () => {
   it.each([
-    ["ClashDisplay-Bold.otf", CLASH_BOLD_ADVANCE],
+    ["Archivo-ExtraBold.ttf", ARCHIVO_EXTRABOLD_ADVANCE],
     ["DMSans-Bold.ttf", DM_SANS_BOLD_ADVANCE],
   ] as const)("hold the advance widths of %s", (file, table) => {
     const bytes = fontBytes(file);
     const characters =
-      file === "ClashDisplay-Bold.otf"
+      file === "Archivo-ExtraBold.ttf"
         ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzëéïöü0123456789.,-_ ·–/"
         : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_ ";
     for (const character of characters) {
@@ -326,9 +384,9 @@ describe("the advance tables of fitDomain", () => {
     }
   });
 
-  it("fits a domain in Clash Display", () => {
-    expect(fitDomain("fallow.tools", "clash")).toEqual({ text: "FALLOW.TOOLS", size: 38 });
-    expect(fitDomain(`${repeated("w", 240)}.com`, "clash").text).toMatch(/…$/);
+  it("fits a domain in Archivo", () => {
+    expect(fitDomain("fallow.tools", "archivo")).toEqual({ text: "FALLOW.TOOLS", size: 38 });
+    expect(fitDomain(`${repeated("w", 240)}.com`, "archivo").text).toMatch(/…$/);
   });
 });
 

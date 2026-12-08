@@ -113,23 +113,32 @@ describe("the rankings notice on the page", () => {
     expect(html).not.toContain('id="rankings-rebuild-notice"');
   });
 
-  it("explains the rebuild in English above the lists", () => {
+  it("explains the rebuild in English in one line above the results", () => {
     const html = render("en", on, { kind: "view", view });
-    const notice =
-      html.split('id="rankings-rebuild-notice"')[1]?.split('id="ranking-lists"')[0] ?? "";
-    expect(notice).toContain("We are rebuilding the rankings");
-    expect(notice).toContain("Each new scan uses methodology 2027-01.");
+    const notice = html.split('id="rankings-rebuild-notice"')[1]?.split("</p>")[0] ?? "";
+    expect(notice).toContain("We are rebuilding the rankings.");
     expect(notice).toContain(
-      "A website appears in the rankings again when its new scan is complete.",
+      "Each new scan uses methodology 2027-01. A website returns to the rankings when its new scan is complete.",
     );
-    expect(html.indexOf("rankings-rebuild-notice")).toBeLessThan(html.indexOf("ranking-lists"));
+    // Below 1280 px only the first sentence shows, so the notice stays one line. The full Dutch
+    // text needs about 1000 px and wraps at 640, 768 and 1024 px (#287).
+    expect(notice).toMatch(/<span class="hidden xl:inline"> ?Each new scan/);
+    // One paragraph, not a card with a heading.
+    expect(notice).not.toContain("<h2");
+    expect(html.indexOf("ranking-lists")).toBeLessThan(html.indexOf("rankings-rebuild-notice"));
+    expect(html.indexOf("rankings-filter-form")).toBeLessThan(
+      html.indexOf("rankings-rebuild-notice"),
+    );
+    expect(html.indexOf("rankings-rebuild-notice")).toBeLessThan(
+      html.indexOf('id="rankings-results"'),
+    );
   });
 
   it("explains the rebuild in Dutch", () => {
     const html = render("nl", on, { kind: "view", view });
     expect(html).toContain("We bouwen de ranglijst opnieuw op");
     expect(html).toContain("Elke nieuwe scan gebruikt methodologie 2027-01.");
-    expect(html).toContain("Een website staat weer in de ranglijst zodra de nieuwe scan klaar is.");
+    expect(html).toContain("Een website komt terug in de ranglijst zodra de nieuwe scan klaar is.");
   });
 
   it("also shows on the list of websites without a ranking", () => {

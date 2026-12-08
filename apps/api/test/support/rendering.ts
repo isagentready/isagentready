@@ -217,14 +217,20 @@ export const reportRequest = (
   scanId: string,
   email = "owner@example.org",
   locale = "en",
-): ReturnType<typeof createReportRequest> => createReportRequest(scanId, email, locale);
+  site: "isagentready" | "webmcpaudit" = "isagentready",
+): ReturnType<typeof createReportRequest> => createReportRequest(scanId, email, locale, site);
 
-const createReportRequest = (scanId: string, email: string, locale: string) =>
+const createReportRequest = (
+  scanId: string,
+  email: string,
+  locale: string,
+  site: "isagentready" | "webmcpaudit",
+) =>
   Effect.gen(function* () {
     const leads = yield* Leads;
-    const lead = yield* leads.findOrCreate({ email, companyName: null, source: "isagentready" });
+    const lead = yield* leads.findOrCreate({ email, companyName: null, source: site });
     const scanning = yield* Scanning;
-    return yield* scanning.requestReport({ scanId, leadId: lead.lead.id, locale });
+    return yield* scanning.requestReport({ scanId, leadId: lead.lead.id, locale, site });
   });
 
 export const leadsLayer = Leads.layer;

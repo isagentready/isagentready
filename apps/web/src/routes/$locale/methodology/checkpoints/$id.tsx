@@ -59,7 +59,7 @@ const Checkpoint = (): ReactElement | null => {
   const { locale } = context;
   return (
     <>
-      <div className="content-product px-4 sm:px-6 py-16">
+      <div className="content-product px-4 sm:px-6 pb-16">
         <CheckpointHeader locale={locale} definition={definition} />
         <VerificationScope practices={practices} />
         <CheckpointFailRate locale={locale} aggregate={loaded.aggregate} />

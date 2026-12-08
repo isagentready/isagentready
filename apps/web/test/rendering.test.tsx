@@ -107,4 +107,15 @@ describe("ogImageResponse", () => {
     expect(seen[0]?.url).toBe("https://api.internal/og/scan/example.com?scan_id=abc");
     expect(seen[0]?.headers.get("if-none-match")).toBe('"og-abc"');
   });
+
+  it("forwards the site of the card", async () => {
+    const { api, seen } = fakeApi(() => new Response(null, { status: 304 }));
+    const request = new Request(
+      "https://webmcpaudit.com/og/scan/example.com?scan_id=abc&site=webmcpaudit",
+    );
+    await ogImageResponse(api, request, "example.com");
+    expect(seen[0]?.url).toBe(
+      "https://api.internal/og/scan/example.com?scan_id=abc&site=webmcpaudit",
+    );
+  });
 });

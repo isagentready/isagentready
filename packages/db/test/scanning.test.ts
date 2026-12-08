@@ -489,6 +489,15 @@ describe("Scanning reports", () => {
       });
       expect(duplicate.id).toBe(first.id);
       expect(duplicate.locale).toBe("en");
+      expect(first.site).toBe("isagentready");
+      const audit = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: two.id,
+        locale: "nl",
+        site: "webmcpaudit",
+      });
+      // The request of the lead exists: it keeps the site of the first request.
+      expect(audit.site).toBe("isagentready");
       expect(other.id).not.toBe(first.id);
       const legacy = yield* scanning.requestReport({
         scanId: scan.id,

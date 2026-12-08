@@ -3,7 +3,7 @@
  * the runtime coverage of Fallow Cloud. Rolldown and Vite accept the plugin.
  *
  * - The plugin instruments only `.ts`, `.tsx` and `.mts` files below `apps/`, `packages/` and
- *   `lib/` of the root. It skips dependencies, tests, fixtures and declaration files.
+ *   `lib/` of the root. It skips dependencies, tests, stories, fixtures and declaration files.
  * - The counters use the path relative to the root, for example `packages/scanner/src/x.ts`.
  *   The static inventory of `fallow coverage upload-inventory` uses the same paths, so the
  *   coverage needs no source map. No absolute path of the build machine reaches the bundle.
@@ -28,7 +28,7 @@ export type IstanbulPlugin = {
 };
 
 const SOURCE_FILE = /\.(?:ts|tsx|mts)$/;
-const TEST_FILE = /\.(?:test|spec)\.[mc]?tsx?$/;
+const TEST_FILE = /\.(?:test|spec|stories)\.[mc]?tsx?$/;
 const SOURCE_ROOTS = ["apps/", "packages/", "lib/"];
 const SKIPPED_PARTS = ["/node_modules/", "/test/", "/tests/", "/__tests__/", "/fixtures/"];
 

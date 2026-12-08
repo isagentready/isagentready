@@ -1,4 +1,5 @@
 import { m } from "@isagentready/i18n";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { Badge } from "@isagentready/ui/atoms/badge";
 import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import { Prose } from "@isagentready/ui/atoms/prose";
@@ -9,6 +10,7 @@ import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { SectionHeading } from "@isagentready/ui/features/section-heading";
 import { Link } from "@isagentready/ui/link";
 import { formatDate } from "@isagentready/ui/format-date";
+import { italicBodyFontUrl } from "@isagentready/ui/fonts";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { PostBody, preloadPostBody } from "../../../blog/post-body.tsx";
@@ -124,59 +126,62 @@ export const BlogPostView = ({
   return (
     <>
       <ReadingProgress targetId="blog-article" />
-      <article
-        id="blog-article"
-        className="content-reading px-4 sm:px-6 pt-20 pb-8 sm:pt-24 sm:pb-12"
-      >
-        <header className="mb-10">
-          <h1 className="text-editorial-heading text-3xl sm:text-4xl lg:text-5xl leading-tight">
-            {post.title}
-          </h1>
-          <PostDates post={post} locale={locale} />
-          <div className="mt-3 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <Link
-                key={tag}
-                href={`/${locale}/blog?tag=${tag}`}
-                className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-              >
-                <Badge variant="outline" className="normal-case tracking-normal">
-                  {formatBlogTag(tag, locale)}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-          <div className="mt-6 flex items-center gap-3 border-t border-base-content/8 pt-5">
-            <img
-              src="/images/bart-waardenburg.jpeg"
-              alt="Bart Waardenburg"
-              className="size-10 rounded-full object-cover shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold leading-tight">Bart Waardenburg</p>
-              <p className="text-xs text-base-content/65 leading-tight">
-                {m.default_ai_agent_readiness_expert_founder_032c8d31()}
-              </p>
-            </div>
-            <div className="ml-auto flex items-center gap-1 shrink-0">
-              <CopyButton
-                text={canonicalUrl}
-                label={postActionCopy[locale].copyLink}
-                variant="ghost"
-                size="md"
-              />
-              <a
-                href="https://www.linkedin.com/in/bartwaardenburg"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center size-11 rounded-full text-base-content/65 hover:bg-base-content/[0.08] hover:text-base-content transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-                aria-label={m.default_bart_waardenburg_on_linkedin_c27d6165()}
-              >
-                <span className="ph-linkedin-logo size-5" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-        </header>
+      <article id="blog-article" className="content-reading px-4 sm:px-6 pb-8 sm:pb-12">
+        <PageHeader
+          offset="breadcrumb"
+          className="mb-10"
+          meta={
+            <>
+              <PostDates post={post} locale={locale} />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={`/${locale}/blog?tag=${tag}`}
+                    className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                  >
+                    <Badge variant="outline" className="normal-case tracking-normal">
+                      {formatBlogTag(tag, locale)}
+                    </Badge>
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-6 flex items-center gap-3 border-t border-base-content/8 pt-5">
+                <img
+                  src="/images/bart-waardenburg.jpeg"
+                  alt="Bart Waardenburg"
+                  className="size-10 rounded-full object-cover shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold leading-tight">Bart Waardenburg</p>
+                  <p className="text-xs text-base-content/65 leading-tight">
+                    {m.default_ai_agent_readiness_expert_founder_032c8d31()}
+                  </p>
+                </div>
+                <div className="ml-auto flex items-center gap-1 shrink-0">
+                  <CopyButton
+                    text={canonicalUrl}
+                    snippet="blog-link"
+                    label={postActionCopy[locale].copyLink}
+                    variant="ghost"
+                    size="md"
+                  />
+                  <a
+                    href="https://www.linkedin.com/in/bartwaardenburg"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center size-11 rounded-full text-base-content/65 hover:bg-base-content/[0.08] hover:text-base-content transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                    aria-label={m.default_bart_waardenburg_on_linkedin_c27d6165()}
+                  >
+                    <span className="ph-linkedin-logo size-5" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            </>
+          }
+        >
+          {post.title}
+        </PageHeader>
         <Prose>
           <PostBody
             locale={locale}
@@ -313,6 +318,7 @@ export const Route = createFileRoute("/$locale/blog/$slug")({
     const { locale } = match.context;
     return pageHead(match, {
       pageTitle: post.title,
+      fontPreloads: post.usesItalic ? [italicBodyFontUrl] : [],
       seo: {
         title: post.title,
         description: post.description,

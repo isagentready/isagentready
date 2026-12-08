@@ -20,7 +20,7 @@ Prerequisites: Node 24.11.1 or later, pnpm 11, and Docker (for the scan runner c
 pnpm install
 ```
 
-`pnpm install` installs workspace dependencies, applies the Effect diagnostics patches to oxlint and `tsrs`, and downloads Clash Display into `.cache/fonts/`. See [NOTICE.md](NOTICE.md) for font licence details.
+`pnpm install` installs workspace dependencies, applies the Effect diagnostics patches to oxlint and `tsrs`, and writes the font data of the PDF report and the OG image. See [NOTICE.md](NOTICE.md) for font licence details.
 
 Start the complete local stack without a Cloudflare account:
 

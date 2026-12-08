@@ -2,13 +2,13 @@
  * The 404 and 500 error pages. Keeps the site navigation and footer and uses
  * catalog copy in the active locale.
  */
-import { m } from "@isagentready/i18n";
+import { baseLocale, isLocale, m } from "@isagentready/i18n";
 import { AppNav } from "@isagentready/ui/layout/app-nav";
-import { Footer } from "@isagentready/ui/layout/footer";
 import { LinkProvider, type RenderLink } from "@isagentready/ui/link";
 import { useContext, type ReactElement, type ReactNode } from "react";
+import { AnalyticsPageElement } from "./analytics.tsx";
 import { defaultShellConfig, shellSite, type ShellConfig } from "./context.ts";
-import { InsidePageLayoutContext } from "./page-layout.tsx";
+import { InsidePageLayoutContext, PageFooter } from "./page-layout.tsx";
 import { scanPath } from "./page-nav.ts";
 
 const renderNativeLink: RenderLink = (props) => <a {...props} />;
@@ -100,7 +100,7 @@ const ErrorShell = ({
     return (
       <>
         {children}
-        <Footer locale={locale} siteConfig={site} />
+        <PageFooter context={{ locale: isLocale(locale) ? locale : baseLocale, shell }} />
       </>
     );
   }
@@ -115,8 +115,11 @@ const ErrorShell = ({
         }}
       />
       <main id="main-content" className="relative z-0 flex flex-1 flex-col">
+        {/* Installs the analytics client for the settings control of the footer. An error page
+            has no public page data, so the client sends no page view. */}
+        <AnalyticsPageElement config={shell.analytics} page={null} />
         {children}
-        <Footer locale={locale} siteConfig={site} />
+        <PageFooter context={{ locale: isLocale(locale) ? locale : baseLocale, shell }} />
       </main>
     </LinkProvider>
   );

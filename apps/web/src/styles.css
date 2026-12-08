@@ -3,3 +3,17 @@
 @source "./";
 /* The blog posts use classes and icons that no other source uses, for example `my-8` below a grid. */
 @source "../content";
+
+/* The analytics settings button in the footer. It stays invisible until the analytics client
+   marks the root element, so a browser with Do Not Track, Global Privacy Control or no JavaScript
+   does not show it (`client/analytics.ts`). It keeps its space, so the footer does not move when
+   the button appears. An invisible button is not in the focus order or the accessibility tree.
+   The `hidden` attribute cannot do this: the preflight of Tailwind sets it with an important rule
+   in a layer. */
+[data-analytics-settings] {
+  visibility: hidden;
+}
+
+:root[data-analytics-controls] [data-analytics-settings] {
+  visibility: visible;
+}

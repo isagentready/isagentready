@@ -11,7 +11,7 @@ import {
   scanUrlError,
 } from "../src/pages/scan/copy.ts";
 import { routeHead } from "../src/pages/scan/head.ts";
-import { nextPollDelay } from "../src/pages/scan/live-progress.ts";
+import { nextPollDelay, nextSteps } from "../src/pages/scan/live-progress.ts";
 import { pageCacheControl } from "../src/shell/security.ts";
 import {
   scanExportResponse,
@@ -389,5 +389,36 @@ describe("the path of a Markdown request", () => {
     expect(decodeSegment("%C3%28.example")).toBe("\uFFFD(.example");
     expect(decodeSegment("plain.example")).toBe("plain.example");
     expect(decodeSegment("😀%20x")).toBe("😀 x");
+  });
+});
+
+describe("nextSteps", () => {
+  it("sets the status of the checker from its message", () => {
+    expect(nextSteps({}, "discovery", "Checking AI Content Discovery...")).toEqual({
+      discovery: "active",
+    });
+    expect(
+      nextSteps({ discovery: "active" }, "discovery", "AI Content Discovery timed out"),
+    ).toEqual({
+      discovery: "error",
+    });
+  });
+
+  it("does not guess the outcome of an earlier checker that is still active", () => {
+    // After a reconnect, the hub sends only its latest state. The completion or the timeout of
+    // the earlier checker can be missing, so the hook keeps its status.
+    expect(
+      nextSteps(
+        { discovery: "done", structured_data: "active" },
+        "semantics",
+        "Checking Content & Semantics...",
+      ),
+    ).toEqual({ discovery: "done", structured_data: "active", semantics: "active" });
+  });
+
+  it("keeps the steps for a state without a checker or a message", () => {
+    const steps = { discovery: "active" };
+    expect(nextSteps(steps, null, "Scan complete")).toBe(steps);
+    expect(nextSteps(steps, "discovery", null)).toBe(steps);
   });
 });

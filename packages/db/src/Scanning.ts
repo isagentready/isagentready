@@ -880,13 +880,15 @@ const make = Effect.gen(function* () {
     readonly leadId: string;
     readonly locale: string;
     readonly updatePendingLocale?: boolean | undefined;
+    /** The site of a new request. An existing request keeps its site. Default: `isagentready`. */
+    readonly site?: ReportRequestRow["site"] | undefined;
   }): Effect.Effect<ReportRequestRow, QueryError> =>
     Effect.gen(function* () {
       const id = yield* random.uuidV4();
       const now = yield* Clock.currentTimeMillis;
       const results = yield* db.batch("scanning.requestReport", [
-        sql`INSERT INTO report_requests (id, scan_id, lead_id, locale, status, inserted_at, updated_at)
-            VALUES (${id}, ${input.scanId}, ${input.leadId}, ${input.locale}, 'pending', ${now}, ${now})
+        sql`INSERT INTO report_requests (id, scan_id, lead_id, locale, site, status, inserted_at, updated_at)
+            VALUES (${id}, ${input.scanId}, ${input.leadId}, ${input.locale}, ${input.site ?? "isagentready"}, 'pending', ${now}, ${now})
             ON CONFLICT (scan_id, lead_id) DO NOTHING`,
         sql`UPDATE report_requests SET locale = ${input.locale}, updated_at = ${now}
             WHERE scan_id = ${input.scanId} AND lead_id = ${input.leadId} AND status = 'pending'

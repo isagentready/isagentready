@@ -7,8 +7,7 @@ Technical readiness scanner for websites, built with TypeScript, Effect 4, TanSt
 Node 24.11.1 or later, pnpm 11, and Docker for the runner containers.
 
 ```bash
-pnpm install                 # Installs workspace dependencies, patches oxlint and tsrs, and downloads Clash Display
-pnpm fonts                   # Downloads Clash Display to .cache/fonts/ when absent and writes packages/rendering/src/font-data.ts. See NOTICE.md
+pnpm install                 # Installs workspace dependencies, patches oxlint and tsrs, and writes the font data
 pnpm generate                # Writes font data and compiles the message catalog. pnpm check, test, fallow, test:stack, stack:dev and stack:deploy run it first
 pnpm check                   # vp check --deny-warnings: format, lint and tsrs type check
 pnpm test                    # vp test: unit tests of each package

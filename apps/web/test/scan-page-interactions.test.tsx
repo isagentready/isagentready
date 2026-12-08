@@ -152,6 +152,78 @@ describe("scan page browser interactions", () => {
     act(() => root.unmount());
   });
 
+  it.each([
+    ["a category tile", "a[data-category-tile]"],
+    ["a row of the weight table", "[data-composition-category] a"],
+  ])("moves from %s to its section, with and without a profile filter", async (_name, links) => {
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <RouterContextProvider router={router}>
+          <ScanPageView
+            model={scoredV4("example.com", currentScan().id)}
+            locale="en"
+            site="isagentready"
+            post={null}
+          />
+        </RouterContextProvider>,
+      );
+    });
+    const lens = (): string | null | undefined =>
+      container
+        .querySelector('[data-profile-lens="ai_search_visibility"]')
+        ?.getAttribute("aria-pressed");
+    const tiles = (): ReadonlyArray<HTMLAnchorElement> => [
+      ...container.querySelectorAll<HTMLAnchorElement>(links),
+    ];
+    const target = (tile: HTMLAnchorElement): HTMLDetailsElement | null =>
+      container.querySelector<HTMLDetailsElement>(tile.getAttribute("href") ?? "#none");
+    const click = (tile: HTMLAnchorElement, init: MouseEventInit = {}): boolean => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+      act(() => {
+        tile.dispatchEvent(event);
+      });
+      return event.defaultPrevented;
+    };
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-profile-lens="ai_search_visibility"]')
+        ?.click();
+    });
+    expect(lens()).toBe("true");
+    const shown = tiles().find((tile) => target(tile) !== null);
+    const hidden = tiles().find((tile) => target(tile) === null);
+    if (shown === undefined || hidden === undefined)
+      return expect.unreachable("expected a shown and a hidden category");
+
+    // A section that the filter shows: the filter stays, the section opens.
+    expect(click(shown)).toBe(true);
+    expect(lens()).toBe("true");
+    expect(target(shown)?.open).toBe(true);
+    expect(window.location.hash).toBe(shown.getAttribute("href"));
+    // The same fragment a second time opens the section again.
+    act(() => {
+      const section = target(shown);
+      if (section !== null) section.open = false;
+    });
+    click(shown);
+    expect(target(shown)?.open).toBe(true);
+
+    // A modified click stays with the browser and keeps the filter.
+    expect(click(hidden, { metaKey: true })).toBe(false);
+    expect(lens()).toBe("true");
+
+    // A section that the filter hides: the filter goes, then the section opens.
+    expect(click(hidden)).toBe(true);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(lens()).toBe("false");
+    expect(target(hidden)?.open).toBe(true);
+    expect(window.location.hash).toBe(hidden.getAttribute("href"));
+    act(() => root.unmount());
+  });
+
   it("opens enclosing category and target checkpoint for a checkpoint URL fragment", () => {
     window.location.hash = "#cp-ia.ai-crawler-directives";
     const root = createRoot(container);

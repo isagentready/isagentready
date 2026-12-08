@@ -15,7 +15,11 @@ export interface RenderTextsV4 {
   readonly gradeScale: string;
   readonly bandFrom: (grade: string, min: number) => string;
   readonly summary: (domain: string) => string;
+  /** The introduction of a report that leads with one category, as on WebMCP Audit. */
+  readonly summaryCategory: (domain: string, category: string) => string;
   readonly summaryScore: (score: number, grade: string) => string;
+  /** The summary of a category headline, as on WebMCP Audit. */
+  readonly summaryCategoryScore: (category: string, score: number, grade: string) => string;
   readonly summaryNotMeasurable: string;
   readonly summaryIncomplete: string;
   readonly checkpointsAssessed: (count: number) => string;
@@ -31,6 +35,10 @@ export interface RenderTextsV4 {
   readonly notApplicableInterfaces: string;
   readonly notApplicableInteraction: string;
   readonly scoreBreakdownNote: string;
+  /** The note of the breakdown when the headline is one category. */
+  readonly categoryBreakdownNote: (category: string) => string;
+  /** The note of the breakdown when the headline is one category without a score. */
+  readonly categoryBreakdownNeutralNote: string;
   readonly detailedResultsNote: string;
   readonly overallPoints: (points: number) => string;
   readonly beyondScore: string;
@@ -46,6 +54,10 @@ export interface RenderTextsV4 {
   readonly pointsLost: string;
   readonly whatToFixFirst: string;
   readonly whatToFixFirstNote: string;
+  /** The note of the action plan when the headline is a category: the order uses the site score. */
+  readonly whatToFixFirstSiteNote: string;
+  /** The note of the action plan when no issue has a score impact: the checkpoint points decide the order. */
+  readonly whatToFixFirstCheckpointNote: string;
   readonly howToFix: string;
   readonly verify: string;
   readonly allHeadlinePassed: string;

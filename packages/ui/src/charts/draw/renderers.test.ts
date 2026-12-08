@@ -6,6 +6,7 @@ import { mountRadarChart } from "./radar-chart.ts";
 import { mountScoreGauge } from "./score-gauge.ts";
 import { mountSegmentedGauge } from "./segmented-gauge.ts";
 import { renderSparkline } from "./sparkline-chart.ts";
+import { getScoreBandColor } from "./theme.ts";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -73,6 +74,37 @@ test("the segmented gauge draws one path for each segment with a value and a leg
   expect(element.querySelectorAll("[clip-path] path")).toHaveLength(categories.length);
   expect(texts(element)).toEqual(expect.arrayContaining(["AI Discovery", "Security"]));
   expect(element.querySelector("circle")).not.toBeNull();
+  stop();
+});
+
+test("the segmented gauge draws each band segment and the end dot in the color of the score band", () => {
+  const element = container("segmented-band", 180);
+  const stop = mountSegmentedGauge(element, {
+    segments: categories.map(({ axis, value, weight }) => ({
+      label: axis,
+      value,
+      max: 100,
+      weight,
+      color: "band",
+    })),
+    overallScore: 66,
+    grade: "C",
+    band: "orange",
+    size: "md",
+    label: null,
+    showValue: true,
+    showGrade: true,
+    showLegend: false,
+    animate: false,
+    trackColor: null,
+  });
+  const bandColor = getScoreBandColor("orange", element);
+  const fills = [...element.querySelectorAll("[clip-path] path")].map((path) =>
+    path.getAttribute("fill"),
+  );
+  expect(fills).toHaveLength(categories.length);
+  expect(new Set(fills)).toEqual(new Set([bandColor]));
+  expect(element.querySelector("circle")?.getAttribute("fill")).toBe(bandColor);
   stop();
 });
 

@@ -16,11 +16,12 @@ export type HeroProps = Omit<HTMLAttributes<HTMLElement>, "className" | "childre
 
 const containers: Readonly<Record<Size, readonly [editorial: string, legacy: string]>> = {
   md: ["content-product py-16 md:py-24", "max-w-3xl py-16 md:py-24"],
-  lg: ["content-product py-28 md:py-40", "max-w-4xl py-28 md:py-40"],
+  lg: ["content-product pt-12 pb-20 sm:py-28 md:py-40", "max-w-4xl py-28 md:py-40"],
 };
 const headings: Readonly<Record<Size, string>> = {
   md: "text-4xl md:text-5xl lg:text-6xl",
-  lg: "text-5xl md:text-6xl lg:text-7xl relative",
+  // On a phone, the side padding keeps the title off the screen edges.
+  lg: "text-5xl md:text-6xl lg:text-7xl relative px-2 sm:px-0 text-balance",
 };
 const subtitles: Readonly<Record<Size, string>> = {
   md: "mt-6 text-lg",

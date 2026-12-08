@@ -13,6 +13,11 @@ export type CheckpointRowProps = Omit<HTMLAttributes<HTMLElement>, "className" |
   readonly status: CheckpointStatus;
   /** The points, for example `3/3`. */
   readonly points?: string | null | undefined;
+  /**
+   * The color of the points: `status` follows the status of the row, `gain`
+   * shows a possible gain in the success tone. The default is `status`.
+   */
+  readonly pointsTone?: "status" | "gain" | undefined;
   /** Optional scoring or evidence context. */
   readonly meta?: string | null | undefined;
   readonly detail?: string | null | undefined;
@@ -104,15 +109,21 @@ const StatusIcon = ({
 const Points = ({
   status,
   points,
+  tone,
 }: {
   readonly status: CheckpointStatus;
   readonly points: string | null | undefined;
+  readonly tone: "status" | "gain";
 }): ReactElement | null =>
   isPresent(points) ? (
     <span
       data-checkpoint-points=""
       aria-label={pointsLabel(points)}
-      className={cx("text-sm font-mono font-medium shrink-0", statusStyles[status].points)}
+      className={
+        tone === "gain"
+          ? "text-sm font-bold whitespace-nowrap tabular-nums shrink-0 text-success"
+          : cx("text-sm font-mono font-medium shrink-0", statusStyles[status].points)
+      }
     >
       {points}
     </span>
@@ -141,6 +152,7 @@ export const CheckpointRow = ({
   label,
   status,
   points,
+  pointsTone = "status",
   meta,
   detail,
   icon,
@@ -160,14 +172,14 @@ export const CheckpointRow = ({
         >
           <StatusIcon status={status} icon={icon} />
           <div className="flex-1 min-w-0">
-            <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <span className="flex flex-col items-start gap-1 text-sm font-medium sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
               <Label label={label} meta={meta} />
             </span>
             {isPresent(detail) && (
               <span className="mt-0.5 block text-sm text-base-content/80">{linkify(detail)}</span>
             )}
           </div>
-          <Points status={status} points={points} />
+          <Points status={status} points={points} tone={pointsTone} />
         </div>
       </div>
     );
@@ -189,10 +201,10 @@ export const CheckpointRow = ({
         aria-controls={`${id}-detail`}
       >
         <StatusIcon status={status} icon={icon} />
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium">
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm font-medium break-words sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
           <Label label={label} meta={meta} />
         </span>
-        <Points status={status} points={points} />
+        <Points status={status} points={points} tone={pointsTone} />
         <span
           id={`${id}-chevron`}
           className="result-disclosure-caret ph-caret-down size-3.5 shrink-0 opacity-40 transition-transform duration-200"

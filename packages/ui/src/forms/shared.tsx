@@ -119,11 +119,14 @@ export const FormError = ({ error, id = null, className }: FormErrorProps): Reac
     </p>
   );
 
-/** The helper text below a field. */
+/**
+ * The helper text below a field. The default tone keeps a contrast above 4.5:1 on the page and
+ * card backgrounds of both themes (`/50` measured 3.36:1 in the light theme).
+ */
 export const HelperText = ({
   id,
   text,
-  className = "text-sm text-base-content/50",
+  className = "text-sm text-base-content/80",
 }: {
   readonly id: string | null;
   readonly text: string | undefined;

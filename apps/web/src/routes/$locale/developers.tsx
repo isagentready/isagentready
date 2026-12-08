@@ -1,4 +1,5 @@
 import { CodeBlock } from "@isagentready/ui/atoms/code-block";
+import { PageHeader } from "@isagentready/ui/core/header";
 import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { InlineCode } from "@isagentready/ui/atoms/prose";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
@@ -56,14 +57,11 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
     <>
       <section
         aria-labelledby="developer-page-heading"
-        className="content-product px-4 sm:px-6 py-16 sm:py-24"
+        className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
       >
-        <h1 id="developer-page-heading" className="text-editorial-heading text-4xl sm:text-5xl">
+        <PageHeader id="developer-page-heading" lead={copy.subtitle}>
           {copy.heading}
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg text-base-content/80 leading-relaxed">
-          {copy.subtitle}
-        </p>
+        </PageHeader>
 
         <nav
           id="developer-jump-nav"
@@ -133,11 +131,11 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
 
         <section id="developer-cli" data-developer-task="scan" className="mt-14 scroll-mt-28">
           <Card variant="default" size="md">
-            <h2 className="text-editorial-heading text-xl font-bold">{copy.cli_heading}</h2>
+            <h2 className="text-editorial-heading text-xl">{copy.cli_heading}</h2>
             <p className={`mt-3 ${text}`}>{copy.cli_body}</p>
             <div className="mt-4 space-y-2">
-              <CommandBlock command="npm install -g isagentready" />
-              <CommandBlock command="npx isagentready scan example.com" />
+              <CommandBlock command="npm install -g isagentready" snippet="cli-install" />
+              <CommandBlock command="npx isagentready scan example.com" snippet="cli-scan" />
             </div>
             <p className={`mt-3 ${text}`}>
               <TextLink href="/openapi.json" variant="primary">
@@ -150,14 +148,14 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
 
         <section id="developer-sdk" data-developer-task="sdk" className="mt-10 scroll-mt-28">
           <Card variant="default" size="md">
-            <h2 className="text-editorial-heading text-xl font-bold">{copy.sdk_heading}</h2>
+            <h2 className="text-editorial-heading text-xl">{copy.sdk_heading}</h2>
             <p className={`mt-3 ${text}`}>{copy.sdk_body}</p>
             <div className="mt-4">
-              <CommandBlock command="npm install isagentready" />
+              <CommandBlock command="npm install isagentready" snippet="sdk-install" />
             </div>
             <p className="mt-3">
               <TextLink
-                href="https://www.npmjs.com/package/isagentready"
+                href="https://npmx.dev/package/isagentready"
                 variant="primary"
                 trailingIcon="ph-arrow-up-right-bold"
               >
@@ -168,6 +166,7 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
               code={page.sdkExample}
               language="javascript"
               title="sdk.mjs"
+              snippet="sdk-example"
               className="mt-4"
             />
           </Card>
@@ -249,8 +248,12 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
               >
                 <p className={text}>{copy.probes_body}</p>
                 <div className="mt-4 space-y-2">
-                  {page.probeCommands.map((command) => (
-                    <CommandBlock key={command} command={command} />
+                  {page.probeCommands.map((command, index) => (
+                    <CommandBlock
+                      key={command}
+                      command={command}
+                      snippet={`probe-step-${index + 1}`}
+                    />
                   ))}
                 </div>
                 <p className={`mt-3 ${text}`}>{copy.probes_usage}</p>
@@ -289,6 +292,7 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
                   code={page.ciWorkflow}
                   language="yaml"
                   title={copy.ci_title}
+                  snippet="ci-workflow"
                   className="mt-4"
                 />
                 <p className={text}>{copy.ci_secrets}</p>

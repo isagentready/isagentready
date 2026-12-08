@@ -137,7 +137,7 @@ export const LinkConfirmation = ({
       </p>
       <h1
         id="monitoring-access-heading"
-        className="mt-3 font-display text-3xl font-black leading-tight sm:text-4xl"
+        className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl"
       >
         {titles(kind, locale)}
       </h1>
@@ -188,7 +188,7 @@ export const InvalidLink = ({ locale }: { readonly locale: Locale }): ReactEleme
     </p>
     <h1
       id="monitoring-invalid-heading"
-      className="mt-3 font-display text-3xl font-black leading-tight sm:text-4xl"
+      className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl"
     >
       {linkText.invalidHeading(locale)}
     </h1>
@@ -218,7 +218,11 @@ export const LinkResult = ({
   if (answer === "rate_limited") {
     return (
       <Frame tone="warning" labelledBy="monitoring-link-result">
-        <h1 id="monitoring-link-result" role="alert" className="font-display text-3xl font-black">
+        <h1
+          id="monitoring-link-result"
+          role="alert"
+          className="font-display text-3xl font-extrabold"
+        >
           {text("rate_limited_request", locale)}
         </h1>
         <Button href={`/${locale}/monitoring`} variant="primary" fullWidth className="mt-8">
@@ -231,7 +235,7 @@ export const LinkResult = ({
     case "Verified":
       return (
         <Frame tone="primary" labelledBy="monitoring-link-result">
-          <h1 id="monitoring-link-result" className="font-display text-3xl font-black">
+          <h1 id="monitoring-link-result" className="font-display text-3xl font-extrabold">
             {linkText.emailVerified(locale)}
           </h1>
           <Button href={`/${locale}/monitoring`} variant="primary" fullWidth className="mt-8">
@@ -242,7 +246,7 @@ export const LinkResult = ({
     case "Recovered":
       return (
         <Frame tone="primary" labelledBy="monitoring-link-result">
-          <h1 id="monitoring-link-result" className="font-display text-3xl font-black">
+          <h1 id="monitoring-link-result" className="font-display text-3xl font-extrabold">
             {linkText.confirmRecovery(locale)}
           </h1>
           <div
@@ -294,14 +298,14 @@ export const LegacyAccess = ({
 }): ReactElement =>
   state === "accepted" ? (
     <section className="mx-auto w-full max-w-xl px-6 py-16">
-      <h1 className="font-display text-3xl font-bold">{linkText.checkEmail(locale)}</h1>
+      <h1 className="font-display text-3xl font-extrabold">{linkText.checkEmail(locale)}</h1>
       <p role="status" className="mt-4">
         {linkText.legacyAccepted(locale)}
       </p>
     </section>
   ) : (
     <section className="mx-auto w-full max-w-xl px-6 py-16">
-      <h1 className="font-display text-3xl font-bold">{linkText.legacyHeading(locale)}</h1>
+      <h1 className="font-display text-3xl font-extrabold">{linkText.legacyHeading(locale)}</h1>
       <p className="mt-4">{linkText.legacyBody(locale)}</p>
       <form method="post" action={action} className="mt-8 space-y-4">
         <FormInput

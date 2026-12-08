@@ -2,7 +2,7 @@
  * The PostHog configuration from the stage to the page: the bindings of the
  * web Worker, the shell configuration and the consent controls of the root
  * layout. A preview stage has no token, so the page has no analytics and no
- * consent button. Production has the token, so the page has both, as Phoenix.
+ * consent controls. Production has the token, so the page has both, as Phoenix.
  */
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { analyticsBindings } from "../src/shell/analytics-bindings.ts";
-import { AnalyticsConsent } from "../src/shell/analytics.tsx";
+import { AnalyticsConsent, AnalyticsSettingsButton } from "../src/shell/analytics.tsx";
 import { shellConfig } from "../src/shell/config.ts";
 
 /** The values that a stage binds to the web Worker. */
@@ -46,10 +46,11 @@ describe("the analytics bindings of the web Worker", () => {
 });
 
 describe("the consent controls", () => {
-  it("render the hidden banner and the hidden settings button of Phoenix", () => {
+  it("render the hidden banner, and the settings button of the footer", () => {
     const html = renderToString(<AnalyticsConsent locale="nl" />);
     expect(html).toMatch(/<section[^>]*id="analytics-consent"[^>]*hidden/);
-    expect(html).toMatch(/<button[^>]*data-analytics-settings=""[^>]*hidden/);
-    expect(html).toContain("Analyticsinstellingen");
+    const button = renderToString(<AnalyticsSettingsButton locale="nl" />);
+    expect(button).toMatch(/<button[^>]*data-analytics-settings=""/);
+    expect(button).toContain("Analyticsinstellingen");
   });
 });

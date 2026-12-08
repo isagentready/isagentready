@@ -48,7 +48,7 @@ tooling/dev-without-credentials.sh --stage local
 
 ## Fonts and assets
 
-Do not commit Clash Display font files. `tooling/fonts/fetch-fonts.ts` downloads them into `.cache/fonts/` during `pnpm install`, and `tooling/fonts/test/committed-files.test.ts` rejects committed copies. See [NOTICE.md](NOTICE.md).
+Each committed font file must have a licence that allows redistribution, such as the SIL Open Font License. Add a new font file to `NOTICE.md` and to `ALLOWED_FONT_OBJECTS` in `tooling/fonts/committed-fonts.ts`. `tooling/fonts/test/committed-files.test.ts` rejects a font file that is not on that list. See [NOTICE.md](NOTICE.md).
 
 ## Code of conduct
 

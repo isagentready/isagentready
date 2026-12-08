@@ -159,18 +159,21 @@ For contract 4.0, the page uses the same report builder as the public API. The b
 
 ### The result view of contract 4.0
 
-The owner chose the design "B+C 2" on 2026-12-04: the score composition is the frame, and the agent journey is its first line. `apps/web/src/pages/scan/report-summary.tsx` and `report-details.tsx` render it. The parts, from top to bottom:
+The owner chose the design "B+C 2" on 2026-12-04. The UI plan of 2026-12-07 (variant A of the report top) moved the verdict and the first fixes into the first screen. `apps/web/src/pages/scan/report-summary.tsx` and `report-details.tsx` render the view. The parts of a scored report, from top to bottom:
 
 | Part | Content | Component |
 | --- | --- | --- |
-| Journey strip | Get in (the access gate), then Find, Read and Act with the percentages of their categories. On a phone the steps stack with a down arrow, as the owner asked on 2026-12-04. | `JourneyStrip` |
-| Score | The headline score, the grade and the grade bands of the report, with the score marked | `GradeScale` |
-| Step counts | The passed and assessed checkpoints of the categories of each step | `StageStrip` with `counts` |
-| How the score is built | One bar of 100 points, grouped by step, and a table with the percentage, the grade and the lost points of each category. The table is the text alternative of the bar. | `ScoreComposition` |
-| Profiles | Three toggle buttons. A pressed button filters the detailed results to the checkpoints of the profile; a step without a visible category disappears. | `ProfileFilter` |
-| Action plan | The first issue with the score now and after the fix, its fix steps and sources, then the other issues in report order (by potential gain) with the score change of each. The install command of the skills is the last row of the plan: in the "Then N more" list, or in the `action` row of the first card when the plan has one issue. | `NextFixCard`, `CheckpointRow`, `SkillInstallCard` |
-| Detailed results | The categories under the headings Find, Read and Act | `CategorySection`, `CheckpointRow` |
+| Header | The domain, then Compare, Rescan and one Share menu (LinkedIn, X, copy link). The title breaks the domain only after a dot, never with a hyphen. On a phone the Share button shows only its icon. | `ShareMenu` |
+| Score | The headline score, the grade, the grade bands with the score marked, and the next grade with its lowest score | `GradeScale` |
+| Fix these first | The first three issues of the action plan, each with its category and the change of the headline score. Each row links to the issue in the action plan. | `TopFixList` |
+| Category scores | One row with the score of each headline category. Each tile links to the category section. | `CategoryTiles` |
+| How the score is built | A closed disclosure: the journey strip, the checkpoints per step, and the bar and table of the category weights. Find, Read and Act footnote. On a phone the journey steps stack with a down arrow, as the owner asked on 2026-12-04. | `JourneyStrip`, `StageStrip`, `ScoreComposition` |
+| Scan history | The earlier scans, below the summary | `ResultDisclosure` |
+| Action plan | The first issue with the score now and after the fix, its fix steps and sources, then the other issues with the score change of each, in the success tone. The view model sorts the issues on the change of the headline score, then on the checkpoint points, so the numbers go down from the first row to the last row. A stored report keeps its own order. The install command of the skills is the last row of the plan: in the "Then N more" list, or in the `action` row of the first card when the plan has one issue. | `NextFixCard`, `CheckpointRow`, `SkillInstallCard` |
+| Detailed results | The profile filter, then the categories under the headings Find, Read and Act. A category lists failed checkpoints first, then partial, passed, not applicable and not measured. An open checkpoint shows its fix without a second card and without a second title. | `ProfileFilter`, `CategorySection`, `CheckpointRow`, `CheckpointFix` |
 | Beyond the score | The four panels as a grid of disclosures | `ResultDisclosure` |
+
+A report without a score keeps the journey strip at the top of the summary card, because the gate is the result.
 
 A not-measurable scan shows the failed gate and "not reached" for Find, Read and Act. Each category says "Not measured". The blocker and the remedy are the main content of the summary card:
 
@@ -179,7 +182,7 @@ A not-measurable scan shows the failed gate and "not reached" for Find, Read and
 
 The page shows no checkpoint rows and no panels: the scanner read a challenge or error page, not the site. "Next steps" keeps the developer tools. It has no badge card, because the badge shows the latest ranked grade and a not-measurable scan has none.
 
-The view model (`packages/scan-page/src/report-v4.ts`) supplies every number: `journey` (the step of each category and the counts), `share` and `points_lost` of each category, `profile_checkpoints`, `bot_protection`, and `reason`, the message of the reason code of a failing checkpoint. The page derives no score. The step of a category is the step that most of its checkpoints test. Two checkpoints test another step (Soft-404 hygiene in Find, aria-hidden misuse in Act); a footnote on the page says so.
+The view model (`packages/scan-page/src/report-v4.ts`) supplies every number and the order of the issues: `journey` (the step of each category and the counts), `share` and `points_lost` of each category, `profile_checkpoints`, `bot_protection`, and `reason`, the message of the reason code of a failing checkpoint. The page derives no score. The step of a category is the step that most of its checkpoints test. Two checkpoints test another step (Soft-404 hygiene in Find, aria-hidden misuse in Act); a footnote on the page says so.
 
 A snapshot reads the document of its scan ID. Only the latest page links to the latest 4.0 JSON for its domain and locale. The link says "Download the report as JSON"; its `title` names the contract version for developers. The export section says "Markdown or a prompt for your coding assistant". The exports use contract 3.2, but the visible text names no contract.
 

@@ -9,7 +9,7 @@ import * as Str from "effect/String";
 import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import type { StoredCategory, StoredScan } from "@isagentready/report/stored-scan";
 import { buildV4 } from "@isagentready/report/v4";
-import { buildScanPage, failureKind } from "../src/build.ts";
+import { buildScanPage, failureKind, siteHeadline } from "../src/build.ts";
 import {
   decodeScanPageModel,
   ScanPageModel,
@@ -19,6 +19,7 @@ import {
 import { scanReportView } from "../src/report-v4.ts";
 import { boundedText, limits, visibleText } from "../src/text.ts";
 import {
+  apiScan,
   currentScan,
   hostileScan,
   hostileText,
@@ -175,6 +176,21 @@ describe("buildScanPage", () => {
     expect(Arr.map(result.categories, (category) => category.id)).toEqual(["agent_protocols"]);
     expect(result.actions).toEqual([]);
     expect(result.training_exposure).toBeNull();
+  });
+
+  it("gives siteHeadline the headline of the page on each site", () => {
+    for (const stored of [currentScan(), apiScan(), olderScan()]) {
+      for (const site of ["isagentready", "webmcpaudit"] as const) {
+        const result = resultOf(scanPage(pageInput(stored, { site })));
+        const report = Result.getOrThrow(
+          dependencies.builder.buildV3(stored, "example.com", { locale: "en" }),
+        );
+        expect(siteHeadline(site, stored, report)).toEqual({
+          score: result.overall_score,
+          grade: result.letter_grade,
+        });
+      }
+    }
   });
 });
 
@@ -368,6 +384,35 @@ describe("contract 4.0 ScanPageModel", () => {
         }),
       ),
     );
+
+  it("orders the issues by the change of the headline score that the page shows", () => {
+    const report = Result.getOrThrow(
+      buildV4(
+        dependencies.builder,
+        dependencies,
+        scan2027({
+          "1.2": { status: "fail", reason: "ai_crawlers_all_disallowed" },
+          "1.4": { status: "fail" },
+          "2.1": { status: "fail" },
+          "2.2": { status: "partial" },
+          "3.1": { status: "fail" },
+        }),
+        "example.com",
+        { locale: "en" },
+      ),
+    );
+    // A stored report keeps the order of its build. Reverse it, so the view must sort.
+    const view = scanReportView({ ...report, issues: Arr.reverse(report.issues) });
+    const deltas = Arr.map(view.issues, (issue) => issue.score_impact?.score_delta ?? 0);
+    expect(new Set(deltas).size).toBeGreaterThan(1);
+    expect(deltas).toEqual(Arr.sort(deltas, Order.flip(Order.Number)));
+    const ids = (issues: ReadonlyArray<{ readonly checkpoint_id: string }>) =>
+      Arr.sort(
+        Arr.map(issues, (issue) => issue.checkpoint_id),
+        Order.String,
+      );
+    expect(ids(view.issues)).toEqual(ids(report.issues));
+  });
 
   it("groups the categories by journey step and counts the checkpoints of each step", () => {
     const view = viewOf(
