@@ -230,18 +230,15 @@ type ReadResume = (effect: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClien
 const makeConnection = ({ socket, state }: OpenSocket, method: string): Connection => {
   const decoder = makeHttp1Decoder(method);
   const waiters: Array<ReadResume> = [];
-  let detached = false;
-
-  const detach = (): void => {
-    if (detached) return;
-    detached = true;
-    state.notify = undefined;
-    socket.removeListener("readable", onSocketEvent);
-  };
+  let destroyed = false;
+  let draining = false;
 
   const destroySocket = (): void => {
+    if (destroyed) return;
+    destroyed = true;
     state.ended = true;
-    detach();
+    state.notify = undefined;
+    socket.removeListener("readable", onSocketEvent);
     socket.destroy();
     onSocketEvent();
   };
@@ -298,12 +295,15 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
   };
 
   const onSocketEvent = (): void => {
+    if (draining) return;
+    draining = true;
     while (waiters.length > 0) {
       const next = readOnce();
-      if (next === undefined) return;
+      if (next === undefined) break;
       const resume = waiters.shift();
       resume?.(next);
     }
+    draining = false;
   };
 
   state.notify = onSocketEvent;

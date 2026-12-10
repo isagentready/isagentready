@@ -16,6 +16,7 @@ import { Socket } from "node:net";
 import { bytesText } from "../src/Bytes.ts";
 import { elixirTerm } from "../src/Errors.ts";
 import { HttpClient, PosixReason } from "../src/HttpClient.ts";
+import { format } from "../src/IpAddress.ts";
 import { makeNodeHttpClient, trustedCertificates } from "../src/node/NodeHttpClient.ts";
 import { nodeTcpProbeLayer } from "../src/node/NodeTcpProbe.ts";
 import {
@@ -39,6 +40,7 @@ import {
 import { getCACertificates } from "node:tls";
 
 const loopback = address("127.0.0.1");
+const loopbackHost = format(loopback);
 const certificate = await selfSignedCertificate("tls.test");
 
 const layer = (resolver: Layer.Layer<Resolver>): Layer.Layer<OutboundTransport> =>
@@ -492,7 +494,7 @@ describe("the Node client on a local TCP server", () => {
       const client = makeNodeHttpClient();
       const spec = {
         scheme: "http" as const,
-        address: "127.0.0.1",
+        address: loopbackHost,
         family: "inet" as const,
         port: server.port,
         hostname: "stream.test",
@@ -505,11 +507,28 @@ describe("the Node client on a local TCP server", () => {
       };
 
       const pendingConnection = yield* client.open(spec);
-      const pendingFiber = yield* Effect.forkChild(pendingConnection.recv(1_000).pipe(Effect.flip));
-      yield* Effect.sleep(20);
-      yield* pendingConnection.close;
-      const pendingError = yield* Fiber.join(pendingFiber);
-      expect(pendingError.reason).toEqual(new PosixReason({ name: "closed" }));
+      const destroySpy = vi.spyOn(Socket.prototype, "destroy");
+      let destroyCalls = 0;
+      const pendingErrors = yield* Effect.gen(function* () {
+        const pendingFibers = yield* Effect.forEach(Arr.range(1, 6), () =>
+          Effect.forkChild(pendingConnection.recv(1_000).pipe(Effect.flip)),
+        );
+        yield* Effect.sleep(20);
+        destroySpy.mockClear();
+        yield* pendingConnection.close;
+        return yield* Effect.forEach(pendingFibers, (fiber) => Fiber.join(fiber));
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            destroyCalls = destroySpy.mock.calls.length;
+            destroySpy.mockRestore();
+          }),
+        ),
+      );
+      expect(Arr.map(pendingErrors, (error) => error.reason)).toEqual(
+        Arr.replicate(new PosixReason({ name: "closed" }), 6),
+      );
+      expect(destroyCalls).toBe(1);
 
       const closedConnection = yield* client.open(spec);
       yield* closedConnection.close;
@@ -533,7 +552,7 @@ describe("the Node client on a local TCP server", () => {
       const client = makeNodeHttpClient();
       const fifoConnection = yield* client.open({
         scheme: "http",
-        address: "127.0.0.1",
+        address: loopbackHost,
         family: "inet",
         port: server.port,
         hostname: "stream.test",
@@ -563,7 +582,7 @@ describe("the Node client on a local TCP server", () => {
       );
       const isolatedConnection = yield* client.open({
         scheme: "http",
-        address: "127.0.0.1",
+        address: loopbackHost,
         family: "inet",
         port: delayedServer.port,
         hostname: "stream.test",
