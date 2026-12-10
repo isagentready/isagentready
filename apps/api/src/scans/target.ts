@@ -11,6 +11,7 @@ import { parseAddress } from "@isagentready/outbound-transport/ip-address";
 import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { normalizeDomain } from "@isagentready/report/routes";
@@ -22,6 +23,37 @@ type ScanTarget =
 const MAX_URL_BYTES = 2048;
 
 const encoder = new TextEncoder();
+
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+
+const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
+
+const sliceAtBoundary = (value: string, length: number): string =>
+  length < value.length && Option.exists(Str.charCodeAt(length - 1)(value), isHighSurrogate)
+    ? Str.slice(0, length + 1)(value)
+    : Str.slice(0, length)(value);
+
+const lastCodePoint = (value: string): string =>
+  value.length >= 2 && Option.exists(Str.charCodeAt(value.length - 1)(value), isLowSurrogate)
+    ? Str.slice(-2)(value)
+    : Str.slice(-1)(value);
+
+/**
+ * Bounds a raw scan input to just over `MAX_URL_BYTES` so that an overlong
+ * input stays refused by `scanTarget` after trimming while staying bounded.
+ */
+export const boundScanInput = (input: string): string => {
+  const trimmed = Str.trim(input);
+  const limit = MAX_URL_BYTES + 1;
+  if (trimmed.length <= limit) {
+    return trimmed;
+  }
+  const prefix = sliceAtBoundary(trimmed, limit);
+  if (Str.trimEnd(prefix).length === prefix.length) {
+    return prefix;
+  }
+  return `${sliceAtBoundary(trimmed, MAX_URL_BYTES)}${lastCodePoint(trimmed)}`;
+};
 
 const refuse = (message: string): ScanTarget => ({ ok: false, message });
 

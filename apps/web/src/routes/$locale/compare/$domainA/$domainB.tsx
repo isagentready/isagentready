@@ -1,3 +1,4 @@
+import { boundScanInput } from "@isagentready/api/scan-target";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { CompareLoadView } from "../../../../pages/compare-page.tsx";
@@ -7,7 +8,7 @@ import {
   loadPair,
   webMcpRedirect,
 } from "../../../../pages/compare-route.ts";
-import { MAX_DOMAIN_INPUT, parseNotice } from "../../../../server/compare-request.ts";
+import { parseNotice } from "../../../../server/compare-request.ts";
 
 /**
  * Phoenix: `/:locale/compare/:domain_a/:domain_b` (`CompareLive`). GET shows the comparison, or
@@ -48,8 +49,8 @@ export const Route = createFileRoute("/$locale/compare/$domainA/$domainB")({
         return startScans(
           request,
           params.locale === "nl" ? "nl" : "en",
-          params.domainA.slice(0, MAX_DOMAIN_INPUT),
-          params.domainB.slice(0, MAX_DOMAIN_INPUT),
+          boundScanInput(params.domainA),
+          boundScanInput(params.domainB),
         );
       },
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { publicDomain, scanTarget } from "../src/scans/target.ts";
+import { boundScanInput, publicDomain, scanTarget } from "../src/scans/target.ts";
 
 describe("publicDomain", () => {
   it("normalizes a route domain as `PublicScanRoutes.normalize_domain/1`", () => {
@@ -99,5 +99,38 @@ describe("scanTarget", () => {
 
   it("lets a public IP literal through, as the DNS check of the runner decides", () => {
     expect(scanTarget("8.8.8.8")).toEqual({ ok: true, url: "https://8.8.8.8/", domain: "8.8.8.8" });
+  });
+});
+
+describe("boundScanInput", () => {
+  it("trims short inputs and keeps overlong inputs refused by scanTarget", () => {
+    expect(boundScanInput("  example.com  ")).toBe("example.com");
+    expect(boundScanInput(Str.repeat(2048)("a"))).toHaveLength(2048);
+
+    const overlong = `https://example.org/${Str.repeat(2100)("x")}`;
+    const bounded = boundScanInput(overlong);
+    expect(bounded).toHaveLength(2049);
+    expect(scanTarget(bounded)).toEqual({
+      ok: false,
+      message: "URL is too long (max 2048 characters)",
+    });
+
+    // Trailing spaces before the final character cannot drop the bounded string below 2049 bytes.
+    const spaced = `https://example.org/${Str.repeat(2100)(" ")}x`;
+    const boundedSpaced = boundScanInput(spaced);
+    expect(boundedSpaced).toHaveLength(2049);
+    expect(scanTarget(boundedSpaced)).toEqual({
+      ok: false,
+      message: "URL is too long (max 2048 characters)",
+    });
+
+    // Does not split a UTF-16 surrogate pair at the slice boundary.
+    const astral = Str.repeat(1025)("😀");
+    const boundedAstral = boundScanInput(astral);
+    expect(boundedAstral).toBe(astral);
+    expect(scanTarget(boundedAstral)).toEqual({
+      ok: false,
+      message: "URL is too long (max 2048 characters)",
+    });
   });
 });
