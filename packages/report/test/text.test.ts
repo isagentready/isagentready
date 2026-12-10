@@ -77,4 +77,15 @@ describe("report text sanitization", () => {
     );
     expect(hasUnsafeCharacter("😀\u200B𝔘")).toBe(true);
   });
+
+  it("pins all required unsafe ranges independently of the exported table", () => {
+    const sample =
+      "\u0000\u001F\u007F\u009F\u00AD\u061C\u180E\u200B\u200F\u2028\u202E\u2060\u2064\u2066\u206F\uFEFF\uFFF9\uFFFB";
+    expect(neutralizeControls(sample)).toBe(
+      "\\u0000\\u001F\\u007F\\u009F\\u00AD\\u061C\\u180E\\u200B\\u200F\\u2028\\u202E\\u2060\\u2064\\u2066\\u206F\\uFEFF\\uFFF9\\uFFFB",
+    );
+    expect(neutralizeControls("\u0020\u007E\u00A0\u2065\uFFFC")).toBe(
+      "\u0020\u007E\u00A0\u2065\uFFFC",
+    );
+  });
 });

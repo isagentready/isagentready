@@ -57,6 +57,14 @@ describe("visibleText", () => {
       "😀\\u0000\n\t\\u202E𝔘\uD800\\uFEFF",
     );
   });
+
+  it("pins all required unsafe ranges independently of the exported table", () => {
+    const sample =
+      "\u0000\u0008\t\n\u000B\r\u001F\u007F\u009F\u00AD\u061C\u180E\u200B\u200F\u2028\u202E\u2060\u2064\u2066\u206F\uFEFF\uFFF9\uFFFB";
+    expect(visibleText(sample)).toBe(
+      "\\u0000\\u0008\t\n\\u000B\n\\u001F\\u007F\\u009F\\u00AD\\u061C\\u180E\\u200B\\u200F\\u2028\\u202E\\u2060\\u2064\\u2066\\u206F\\uFEFF\\uFFF9\\uFFFB",
+    );
+  });
 });
 
 describe("boundedText", () => {
