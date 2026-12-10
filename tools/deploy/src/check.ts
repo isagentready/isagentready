@@ -163,6 +163,31 @@ const readArgument = (
     : unsupported(`argument ${index + 1}: argument ${index + 1} is a value without a flag.`);
 };
 
+/** The first non-repeatable flag that appears more than once, or none. */
+const duplicateFlag = (
+  selections: ReadonlyArray<Selection>,
+  isHelp: boolean,
+): Option.Option<string> => {
+  const seen = new Set<string>();
+  for (const selection of selections) {
+    const checkDuplicate =
+      !Arr.contains(REPEATABLE_FLAGS, selection.flag) && (!isHelp || selection.value !== null);
+    if (checkDuplicate && seen.has(selection.flag)) {
+      return Option.some(selection.flag);
+    }
+    seen.add(selection.flag);
+  }
+  return Option.none();
+};
+
+const selectionValue = (selections: ReadonlyArray<Selection>, flag: string): string | null =>
+  Option.getOrNull(
+    Option.flatMap(
+      Arr.findFirst(selections, (selection) => selection.flag === flag),
+      (selection) => Option.fromNullishOr(selection.value),
+    ),
+  );
+
 /**
  * The target of `alchemy deploy`. The tool reads only the argument forms that it reads exactly as
  * the Alchemy CLI does, and refuses each other form before the deploy starts. Another reading
@@ -178,6 +203,8 @@ const readArgument = (
  * - `--stage` is required and must match `STAGE_NAME_PATTERN`. Without it, Alchemy reads
  *   `ALCHEMY_STAGE` from the environment or from `.env`, or uses the user name, and the tool
  *   cannot read each of these with certainty.
+ * - A single `--help` or `-h` prints help in Alchemy before local flags validate, so it bypasses
+ *   other boolean duplicates and the stage pattern while still refusing duplicate help flags.
  */
 export const deployTarget = (
   args: ReadonlyArray<string>,
@@ -194,29 +221,24 @@ export const deployTarget = (
       const reading = yield* select("--config", operand, 0);
       selections.push(reading.selection);
     }
-    const seen = new Set<string>();
-    for (const selection of selections) {
-      if (!Arr.contains(REPEATABLE_FLAGS, selection.flag) && seen.has(selection.flag)) {
-        return yield* unsupported(`"${selection.flag}" more than once.`);
-      }
-      seen.add(selection.flag);
+    const helpCount = Arr.filter(selections, (selection) => selection.flag === "--help").length;
+    if (helpCount > 1) {
+      return yield* unsupported('"--help" more than once.');
     }
-    const valueOf = (flag: string): string | null =>
-      Option.getOrNull(
-        Option.flatMap(
-          Arr.findFirst(selections, (selection) => selection.flag === flag),
-          (selection) => Option.fromNullishOr(selection.value),
-        ),
-      );
-    const stage = valueOf("--stage");
-    const profile = valueOf("--profile");
-    const config = valueOf("--config");
+    const isHelp = helpCount === 1;
+    const duplicate = duplicateFlag(selections, isHelp);
+    if (Option.isSome(duplicate)) {
+      return yield* unsupported(`"${duplicate.value}" more than once.`);
+    }
+    const stage = selectionValue(selections, "--stage");
+    const profile = selectionValue(selections, "--profile");
+    const config = selectionValue(selections, "--config");
     if (stage === null) {
       return yield* unsupported(
         "a deploy without --stage: pnpm stack:deploy needs --stage <name>.",
       );
     }
-    if (!STAGE_NAME_PATTERN.test(stage)) {
+    if (!isHelp && !STAGE_NAME_PATTERN.test(stage)) {
       return yield* unsupported(
         'an invalid "--stage" value: a stage name must match ^[a-z0-9][-_a-z0-9]*$ (case-insensitive).',
       );

@@ -300,6 +300,12 @@ describe("deployTarget", () => {
     expect(target(["--stage", "review", "--yes", "--", "--yes"]).config).toBe("--yes");
   });
 
+  it("allows single --help or -h to bypass local stage pattern and other boolean duplicates, as Alchemy does", () => {
+    expect(target(["--stage", "review.v2", "--help"]).stage).toBe("review.v2");
+    expect(target(["--stage", "review", "--help", "--yes", "-y"]).stage).toBe("review");
+    expect(target(["--stage", "review", "-h", "--yes", "-y"]).stage).toBe("review");
+  });
+
   it("requires --stage: ALCHEMY_STAGE, .env and the user name are not certain", () => {
     expect(refusal(["--yes"])).toContain("needs --stage");
     expect(refusal([])).toContain("needs --stage");
