@@ -18,6 +18,34 @@ declare module "*/public/tools/discoverability-probe.mjs" {
     readonly urls: ReadonlyArray<string>;
   }
 
+  export interface ProbeSetManifest {
+    readonly schema_version: string;
+    readonly probe_set_version: string;
+    readonly probe_set_hash: string;
+    readonly site_prompt_template: string;
+    readonly limits: {
+      readonly max_evidence_bytes: number;
+    };
+    readonly probes: ReadonlyArray<ProbeDefinition & { readonly key: string }>;
+  }
+
+  export interface ProbeRunResult {
+    readonly probeKey: string;
+    readonly answer?: string;
+    readonly error?: string;
+    readonly observedAt: string;
+  }
+
+  export interface BuildObservationPayloadInput {
+    readonly probeSet: ProbeSetManifest;
+    readonly domain: string;
+    readonly provider: string;
+    readonly model: string;
+    readonly locale: string;
+    readonly requestId: string;
+    readonly results: ReadonlyArray<ProbeRunResult>;
+  }
+
   export const normalizeHost: (host: string) => string;
   export const buildPrompt: (
     probeSet: ProbeSetTemplate,
@@ -29,4 +57,7 @@ declare module "*/public/tools/discoverability-probe.mjs" {
     answer: string,
     domain: string,
   ) => ClassificationResult;
+  export const buildObservationPayload: (input: BuildObservationPayloadInput) => {
+    readonly [key: string]: unknown;
+  };
 }

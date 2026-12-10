@@ -183,6 +183,47 @@ describe("discoverability probe runner", () => {
         urls: [],
       });
     });
+
+    it("preserves IDNA dot equivalents when matching plain-text host tokens", () => {
+      expect(
+        classifyAnswer(mentionProbe, "Visit bücher.example．other.example", "bücher.example"),
+      ).toEqual({
+        status: "not_found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+
+      expect(
+        classifyAnswer(mentionProbe, "Visit bücher.example。other.example", "bücher.example"),
+      ).toEqual({
+        status: "not_found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+
+      expect(classifyAnswer(mentionProbe, "Visit bücher．example", "bücher.example")).toEqual({
+        status: "found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+
+      expect(classifyAnswer(mentionProbe, "Visit bücher。example", "bücher.example")).toEqual({
+        status: "found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+
+      expect(classifyAnswer(mentionProbe, "Visit bücher｡example", "bücher.example")).toEqual({
+        status: "found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+    });
   });
 
   describe("buildPrompt", () => {
