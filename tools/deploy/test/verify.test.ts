@@ -2,6 +2,7 @@
  * The checks after a deploy, with a stand-in `alchemy` first on the PATH and a stand-in Website
  * Worker on a free port. The tests of the health check run on the live clock: the retry waits.
  */
+import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -10,7 +11,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
-import { checkShippedBundle, verifyDeploy, type VerifyOptions } from "../src/verify.ts";
+import { DEFAULT_STACK } from "../src/check.ts";
+import {
+  checkShippedBundle,
+  resolveTarget,
+  verifyDeploy,
+  type VerifyOptions,
+} from "../src/verify.ts";
 import { alchemyStandIn, DEGRADED, OK, STALLED, website, type Answer } from "./support/standIns.ts";
 
 const ATTEMPTS = 3;
@@ -29,11 +36,16 @@ const failure = <A, E extends { readonly message: string }, R>(
 /** Runs the checks of a deploy to `stage` against a Website Worker with these answers. */
 const verifyAgainst = (
   answers: readonly [Answer, ...Array<Answer>],
-  selection: { readonly profile?: string; readonly config?: string } = {},
+  selection: {
+    readonly stack?: string;
+    readonly profile?: string;
+    readonly config?: string;
+  } = {},
 ) =>
   Effect.gen(function* () {
+    const stack = selection.stack ?? DEFAULT_STACK;
     const site = yield* website(answers);
-    const standIn = yield* alchemyStandIn(site.url);
+    const standIn = yield* alchemyStandIn(site.url, {}, `${stack}/verify-test/output`);
     const options: VerifyOptions = {
       attempts: ATTEMPTS,
       spacing: "10 millis",
@@ -43,6 +55,7 @@ const verifyAgainst = (
     const error = yield* failure(
       verifyDeploy(
         {
+          stack,
           stage: "verify-test",
           profile: selection.profile ?? null,
           config: selection.config ?? null,
@@ -57,11 +70,11 @@ const verifyAgainst = (
   });
 
 describe("verifyDeploy", () => {
-  it.live("reads the stack outputs with the config of the deploy", () =>
+  it.live("reads the stack outputs of the resolved stack with the config of the deploy", () =>
     Effect.gen(function* () {
-      const result = yield* verifyAgainst([OK], { config: "alternate.ts" });
+      const result = yield* verifyAgainst([OK], { stack: "demo", config: "alternate.ts" });
       expect(result.error).toBeNull();
-      expect(result.calls).toBe("state read isagentready/verify-test/output --config=alternate.ts");
+      expect(result.calls).toBe("state read demo/verify-test/output --config=alternate.ts");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -244,5 +257,46 @@ describe("checkShippedBundle", () => {
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-bundle-" });
       expect(yield* failure(checkShippedBundle(`${directory}/absent`, STARTED_AT))).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("resolveTarget", () => {
+  it.effect("uses DEFAULT_STACK when no alternate config is given", () =>
+    Effect.gen(function* () {
+      const resolved = yield* resolveTarget({ stage: "preview", profile: null, config: null });
+      expect(resolved).toEqual({
+        stack: DEFAULT_STACK,
+        stage: "preview",
+        profile: null,
+        config: null,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads the stack name from an alternate config file", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-resolve-" });
+      const file = `${directory}/alternate.mjs`;
+      yield* fs.writeFileString(
+        file,
+        'import { Stack } from "alchemy";\nexport default Stack("demo", {}, null);\n',
+      );
+      const resolved = yield* resolveTarget({ stage: "review", profile: null, config: file });
+      expect(resolved.stack).toBe("demo");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("matches DEFAULT_STACK for alchemy.run.ts of this repository", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const root = fileURLToPath(new URL("../../..", import.meta.url));
+      const resolved = yield* resolveTarget({
+        stage: "preview",
+        profile: null,
+        config: path.join(root, "alchemy.run.ts"),
+      });
+      expect(resolved.stack).toBe(DEFAULT_STACK);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

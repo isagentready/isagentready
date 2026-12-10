@@ -60,12 +60,12 @@ import {
   waitCommand,
   type DeployPlan,
 } from "./plan.ts";
-import { deployTarget, type DeployTarget } from "./check.ts";
+import { deployTarget, type ResolvedTarget } from "./check.ts";
 import { inventoryScope, trackedPaths } from "./inventory.ts";
 import { loadParser } from "./parser.ts";
 import { run, runEntry } from "./run.ts";
 import { guardCommand } from "./stages.ts";
-import { verifyDeploy } from "./verify.ts";
+import { resolveTarget, verifyDeploy } from "./verify.ts";
 
 /** The output of a git command. */
 const git = (args: ReadonlyArray<string>) =>
@@ -161,7 +161,7 @@ const deployWithCoverage = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
   projectId: string,
   deployArgs: ReadonlyArray<string>,
-  target: DeployTarget,
+  target: ResolvedTarget,
 ) =>
   Effect.gen(function* () {
     // Each untracked file counts, also with `status.showUntrackedFiles=no`: Fallow reads it.
@@ -200,7 +200,7 @@ const program = Effect.gen(function* () {
   yield* guardCommand(deployArgs, process.env);
   // The check after the deploy reads the stack of this target, so a target that the tool cannot
   // read with certainty stops the command before Alchemy starts.
-  const target = yield* deployTarget(deployArgs);
+  const target = yield* deployTarget(deployArgs).pipe(Effect.flatMap(resolveTarget));
   const plan = yield* deployPlan(process.env);
   if (deploysNothing(deployArgs)) {
     if (plan._tag === "WithoutCoverage") {

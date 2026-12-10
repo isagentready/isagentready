@@ -62,12 +62,13 @@ const runEntry = (
   extraArgs: ReadonlyArray<string> = [],
   variables: Readonly<Record<string, string>> = {},
   nodeArgs: ReadonlyArray<string> = [],
+  outputPath?: string,
 ): Effect.Effect<EntryResult, unknown, NodeServices.NodeServices> =>
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const site = yield* website([OK]);
-      const { bin, calls: marker } = yield* alchemyStandIn(site.url);
+      const { bin, calls: marker } = yield* alchemyStandIn(site.url, {}, outputPath);
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
@@ -165,32 +166,102 @@ const git = (cwd: string, args: ReadonlyArray<string>) =>
     ),
   );
 
+/** Writes an alternate Alchemy config file in a temporary folder and returns its path. */
+const writeAlternateConfig = (name: string, source: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-config-" });
+    const file = `${directory}/${name}`;
+    yield* fs.writeFileString(file, source);
+    return file;
+  });
+
+const DEMO_STACK_CONFIG =
+  'import { Stack } from "alchemy";\nexport default Stack("demo", {}, null);\n';
+
 describe("pnpm stack:deploy with an alternate Alchemy config", () => {
-  it.effect("reads the stack outputs of the same config", () =>
+  it.effect("reads the stack outputs of the stack declared by the alternate config", () =>
     Effect.gen(function* () {
-      const result = yield* runEntry("deploy", "pr-12", "preview", ["--config", "alternate.ts"]);
+      const config = yield* writeAlternateConfig("alternate.mjs", DEMO_STACK_CONFIG);
+      const result = yield* runEntry(
+        "deploy",
+        "review",
+        "preview",
+        ["--config", config],
+        {},
+        [],
+        "demo/review/output",
+      );
       expect(result.exitCode).toBe(0);
       expect(result.alchemyArgs).toBe(
-        "deploy --config alternate.ts --stage pr-12\nstate read isagentready/pr-12/output --config=alternate.ts",
+        `deploy --config ${config} --stage review\nstate read demo/review/output --config=${config}`,
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "refuses an alternate config whose stack name cannot be read before Alchemy starts",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* writeAlternateConfig(
+          "dynamic.mjs",
+          'import { makeStack } from "./helper.mjs";\nexport default makeStack("demo");\n',
+        );
+        const result = yield* runEntry("deploy", "review", "preview", ["--config", config]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("stack name");
+        expect(result.alchemyArgs).toBeNull();
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses an alternate config that does not exist before Alchemy starts", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-config-" });
+      const missing = `${directory}/missing.mjs`;
+      const result = yield* runEntry("deploy", "review", "preview", ["--config", missing]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(missing);
+      expect(result.alchemyArgs).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses an alternate config when oxc-parser does not load before Alchemy starts", () =>
+    Effect.gen(function* () {
+      const config = yield* writeAlternateConfig("alternate.mjs", DEMO_STACK_CONFIG);
+      const result = yield* runEntry(
+        "deploy",
+        "review",
+        "preview",
+        ["--config", config],
+        {},
+        MISSING_PARSER,
+      );
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("oxc-parser does not load");
+      expect(result.alchemyArgs).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
 describe("pnpm stack:deploy with the -- separator", () => {
   it.effect("passes the config after -- to Alchemy and reads the stack outputs of it", () =>
     Effect.gen(function* () {
-      const result = yield* runEntry("deploy", null, "preview", [
-        "--stage",
-        "review",
-        "--",
-        "alternate.ts",
-      ]);
+      const config = yield* writeAlternateConfig("alternate.ts", DEMO_STACK_CONFIG);
+      const result = yield* runEntry(
+        "deploy",
+        null,
+        "preview",
+        ["--stage", "review", "--", config],
+        {},
+        [],
+        "demo/review/output",
+      );
       expect(result.exitCode).toBe(0);
       expect(result.alchemyArgs).toBe(
-        "deploy --stage review -- alternate.ts\nstate read isagentready/review/output --config=alternate.ts",
+        `deploy --stage review -- ${config}\nstate read demo/review/output --config=${config}`,
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("refuses two configs with -- before Alchemy starts", () =>
