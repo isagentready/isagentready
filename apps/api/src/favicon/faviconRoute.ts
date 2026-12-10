@@ -8,15 +8,15 @@
  * gets `204` without a cache, as it may get its first scan soon. A lookup
  * over the hourly limit of the client gets `204` without a cache too.
  */
+import { downcase } from "@isagentready/scanner/elixir";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Str from "effect/String";
+import * as Option from "effect/Option";
 import { clientIp } from "../http/frame/frame.ts";
-import { getFavicon } from "./faviconCache.ts";
+import { getFavicon, toAsciiHost } from "./faviconCache.ts";
 
-const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u;
 const HIT_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 const MISS_CACHE = "public, max-age=1800";
 
@@ -28,8 +28,8 @@ export const faviconRoute = HttpRouter.add(
   "/favicon/:domain",
   Effect.gen(function* () {
     const params = yield* HttpRouter.params;
-    const domain = Str.toLowerCase(params["domain"] ?? "");
-    if (domain.length > 253 || !DOMAIN.test(domain)) {
+    const domain = downcase(params["domain"] ?? "");
+    if (Option.isNone(toAsciiHost(domain))) {
       return HttpServerResponse.empty({ status: 400 });
     }
     const request = yield* HttpServerRequest.HttpServerRequest;

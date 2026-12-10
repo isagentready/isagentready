@@ -2,11 +2,9 @@
  * The request of the compare page and the origin rule of its POST: the pure
  * parts of `compare-page.ts`, without the bindings of the Worker.
  */
+import { boundScanInput } from "@isagentready/api/scan-target";
 import { siteForHost } from "../shell/site.ts";
 import type { CompareView } from "@isagentready/rankings-page/compare-model";
-
-/** The longest raw domain that the page forwards. The scan API refuses a URL over 2 048 bytes. */
-export const MAX_DOMAIN_INPUT = 2_048;
 
 type CompareRequest = {
   readonly locale: "en" | "nl";
@@ -20,7 +18,7 @@ export type CompareLoad =
 
 const field = (input: unknown, key: string): string => {
   const value = typeof input === "object" && input !== null ? Reflect.get(input, key) : undefined;
-  return typeof value === "string" ? value.slice(0, MAX_DOMAIN_INPUT) : "";
+  return typeof value === "string" ? boundScanInput(value) : "";
 };
 
 export const compareRequest = (input: unknown): CompareRequest => ({
