@@ -40,6 +40,7 @@ const publicPaths = new Set([
   "/rankings",
   "/compare",
   "/developers",
+  "/methodology",
   "/tools",
   "/tools/robots-txt-tester",
   "/tools/llms-txt-generator",
@@ -49,10 +50,20 @@ const publicPaths = new Set([
 
 const collapsed = ["/scan", "/compare", "/rankings", "/research/state-of-agent-ready-web"];
 
+const checkpointIdPattern = /^ia\.[a-z0-9-]+$/;
+const methodologyVersionPattern = /^\d{4}-\d{2}(?:-\d{2})?$/;
+
 export type AnalyticsPageData = {
   readonly path: string;
   readonly locale: string;
   readonly blog_slug?: string;
+};
+
+/** Verified identifiers from the matched route, never taken raw from the URL. */
+type AnalyticsRouteData = {
+  readonly blogSlug?: string | undefined;
+  readonly checkpointId?: string | undefined;
+  readonly methodologyVersion?: string | undefined;
 };
 
 /** A blog post is public with its slug. */
@@ -65,6 +76,30 @@ const blogPage = (
     ? { path: `/${locale}/blog/${blogSlug}`, locale, blog_slug: blogSlug }
     : null;
 
+/** A methodology version or checkpoint page is public only with a verified slug from its loader. */
+const methodologyPage = (
+  locale: Locale,
+  path: string,
+  checkpointId: string | undefined,
+  methodologyVersion: string | undefined,
+): AnalyticsPageData | null => {
+  if (
+    path.startsWith("/methodology/checkpoints/") &&
+    checkpointId !== undefined &&
+    checkpointIdPattern.test(checkpointId)
+  ) {
+    return { path: `/${locale}/methodology/checkpoints/${checkpointId}`, locale };
+  }
+  if (
+    path.startsWith("/methodology/") &&
+    methodologyVersion !== undefined &&
+    methodologyVersionPattern.test(methodologyVersion)
+  ) {
+    return { path: `/${locale}/methodology/${methodologyVersion}`, locale };
+  }
+  return null;
+};
+
 /**
  * `Analytics.page/1`: the public metadata of a page. Private areas give null, and a scan,
  * compare, rankings or research path collapses to its section, so no domain leaves the browser.
@@ -72,7 +107,7 @@ const blogPage = (
 export const analyticsPage = (
   locale: Locale,
   path: string,
-  blogSlug: string | undefined,
+  routeData: AnalyticsRouteData = {},
 ): AnalyticsPageData | null => {
   const section = publicPaths.has(path)
     ? path
@@ -80,7 +115,10 @@ export const analyticsPage = (
   if (section !== undefined) {
     return { path: `/${locale}${section}`, locale };
   }
-  return blogPage(locale, path, blogSlug);
+  return (
+    blogPage(locale, path, routeData.blogSlug) ??
+    methodologyPage(locale, path, routeData.checkpointId, routeData.methodologyVersion)
+  );
 };
 
 type Bridge = ReturnType<typeof createAnalyticsBridge>;
