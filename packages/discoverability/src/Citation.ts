@@ -86,13 +86,54 @@ const parametersAreClean = (encoded: string | undefined): boolean =>
   ) &&
     !isCredentialValue(decodeWwwForm(encoded)));
 
-/** Port of `normalize_host/1`: trimmed, lower case, without final dots and one `www.` prefix. */
-const normalizeHost = (host: string): string => {
-  let value = downcase(trim(host));
-  while (Str.endsWith(value, ".")) {
+const stripTrailingDots = (host: string): string => {
+  let value = host;
+  while (
+    Str.endsWith(value, ".") ||
+    Str.endsWith(value, "。") ||
+    Str.endsWith(value, "．") ||
+    Str.endsWith(value, "｡")
+  ) {
     value = Str.slice(value, 0, -1);
   }
+  return value;
+};
+
+/** Port of `normalize_host/1`: trimmed, lower case, without final dots and one `www.` prefix. */
+const normalizeHost = (host: string): string => {
+  const value = stripTrailingDots(downcase(trim(host)));
   return Str.startsWith(value, "www.") ? Str.slice(value, 4) : value;
+};
+
+const hasNonAscii = (value: string): boolean => {
+  for (const character of value) {
+    if (character > "\u007f") {
+      return true;
+    }
+  }
+  return false;
+};
+
+const isPlainHostUrl = (parsed: URL): boolean =>
+  parsed.port === "" &&
+  parsed.username === "" &&
+  parsed.password === "" &&
+  parsed.pathname === "/" &&
+  parsed.search === "" &&
+  parsed.hash === "";
+
+/** Converts an internationalized host to its ASCII punycode form for comparison. */
+const canonicalHost = (host: string): string => {
+  const trimmed = stripTrailingDots(trim(host));
+  if (trimmed === "" || !hasNonAscii(trimmed) || Str.includes("%")(trimmed)) {
+    return normalizeHost(trimmed);
+  }
+  const candidate = `https://${trimmed}/`;
+  if (!URL.canParse(candidate)) {
+    return normalizeHost(trimmed);
+  }
+  const parsed = new URL(candidate);
+  return normalizeHost(isPlainHostUrl(parsed) ? parsed.hostname : trimmed);
 };
 
 /** Port of `validate_citation_host/3`. */
@@ -100,9 +141,12 @@ const hostAllowed = (host: string, ownedHost: string, probe: Probe): boolean => 
   if (!probe.same_site_citation_required) {
     return true;
   }
-  const citation = normalizeHost(host);
-  const site = normalizeHost(ownedHost);
-  return citation === site || (probe.allow_subdomains && Str.endsWith(citation, `.${site}`));
+  const citation = canonicalHost(host);
+  const site = canonicalHost(ownedHost);
+  return (
+    site !== "" &&
+    (citation === site || (probe.allow_subdomains && Str.endsWith(citation, `.${site}`)))
+  );
 };
 
 const isWebUri = (uri: Uri): uri is Uri & { readonly host: string } =>

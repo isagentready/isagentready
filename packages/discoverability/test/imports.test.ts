@@ -19,6 +19,7 @@ import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { monitoredSite, website } from "../../db/test/support/fixtures.ts";
 import { withDatabase } from "../../db/test/support/layers.ts";
+import { buildObservationPayload } from "../../../apps/web/public/tools/discoverability-probe.mjs";
 import { DiscoverabilityNotFound, ImportConflict, ImportRefused } from "../src/Errors.ts";
 import { deleteObservationBatch, importObservations } from "../src/Imports.ts";
 import { LIMITS, probeSetManifest } from "../src/Manifest.ts";
@@ -429,6 +430,70 @@ describe("schema", () => {
       expect(Result.isSuccess(yield* insert("66666666-7777-4888-8999-aaaaaaaaaaaa", owner))).toBe(
         true,
       );
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("probe runner to import integration", () => {
+  it.effect("accepts a runner payload with punycode citations for a Unicode verified domain", () =>
+    Effect.gen(function* () {
+      const site = yield* verifiedSite("bücher.example");
+      const observedAt = iso(-60);
+      const rawPayload = buildObservationPayload({
+        probeSet: probeSetManifest(),
+        domain: "bücher.example",
+        provider: "openai",
+        model: "gpt-5",
+        locale: "en",
+        requestId: "8f4b2c1a-9d3e-4f5a-8b6c-7d8e9f0a1b2c",
+        results: [
+          {
+            probeKey: "brand_discovery",
+            answer: "Official site: https://bücher.example/path",
+            observedAt,
+          },
+          {
+            probeKey: "developer_discovery",
+            answer: "Developer docs: https://docs.bücher.example/api",
+            observedAt,
+          },
+          {
+            probeKey: "recommendation_presence",
+            answer: "Visit bücher．example for books.",
+            observedAt,
+          },
+        ],
+      });
+      const decoded = yield* Schema.decodeUnknownEffect(Schema.Json)(rawPayload);
+      const imported = yield* importJson(site, decoded);
+      expect(imported.created).toBe(true);
+      expect(
+        Arr.map(imported.stored.observations, (item) => ({
+          probe_key: item.probe_key,
+          status: item.status,
+          citation_url: item.citation_url,
+        })),
+      ).toEqual([
+        {
+          probe_key: "brand_discovery",
+          status: "found",
+          citation_url: "https://xn--bcher-kva.example/path",
+        },
+        {
+          probe_key: "developer_discovery",
+          status: "found",
+          citation_url: "https://docs.xn--bcher-kva.example/api",
+        },
+        {
+          probe_key: "recommendation_presence",
+          status: "found",
+          citation_url: null,
+        },
+      ]);
+
+      expect(
+        yield* outcomeOf(importJson(site, validPayload("https://notbücher.example/path"))),
+      ).toBe("invalid_citation_url");
     }).pipe(Effect.provide(layer)),
   );
 });
