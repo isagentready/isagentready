@@ -89,9 +89,11 @@ describe("the built stylesheet", () => {
       ".ph-scan-duotone => canvastext",
       ":where(:any-link, summary) .ph-scan-duotone => linktext",
       ":where(button, input, select, textarea) .ph-scan-duotone => buttontext",
-      ":where(:disabled) .ph-scan-duotone => graytext",
+      ":where(:disabled, :disabled ~ *) .ph-scan-duotone => graytext",
     ]);
     expect(ruleOf(block ?? "", /\.ph-scan-duotone/)).toMatch(/forced-color-adjust:\s*none/);
+    // No forced colors rule replaces the background that paints the icon.
+    expect(block).not.toMatch(/background/);
     // The mask shows the background, so the background paints the forced color.
     expect(ruleOf(css, /\.ph-scan-duotone/)).toMatch(/background-color:\s*currentColor/i);
   });

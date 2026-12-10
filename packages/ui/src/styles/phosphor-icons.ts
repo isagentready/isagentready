@@ -66,7 +66,8 @@ export default plugin((api) => {
           // A forced colors mode resets the background to the page color, and the mask then
           // shows nothing. The icon keeps its own paint in the system color that the browser
           // gives the text around it: `CanvasText` in text, `LinkText` in a link or a summary,
-          // `ButtonText` in a form control and `GrayText` in a disabled control. The author color
+          // `ButtonText` in a form control and `GrayText` in a disabled control or next to it
+          // (the caret of a disabled select is a sibling of the select). The author color
           // does not apply, because it can match the forced background. A class such as `.btn`
           // does not change the system color of the text, so no rule uses a class.
           "@media (forced-colors: active)": {
@@ -74,7 +75,7 @@ export default plugin((api) => {
             color: "CanvasText !important",
             ":where(:any-link, summary) &": { color: "LinkText !important" },
             ":where(button, input, select, textarea) &": { color: "ButtonText !important" },
-            ":where(:disabled) &": { color: "GrayText !important" },
+            ":where(:disabled, :disabled ~ *) &": { color: "GrayText !important" },
           },
         };
       },
