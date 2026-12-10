@@ -85,6 +85,77 @@ describe("the favicon route", () => {
     );
   });
 
+  it.effect(
+    "serves an internationalized domain using its Unicode website row and punycode fetch",
+    () => {
+      const fetched: Array<string> = [];
+      const idnGoogle = "https://www.google.com/s2/favicons?domain=xn--bcher-kva.example&sz=64";
+      const sigmaGoogle = "https://www.google.com/s2/favicons?domain=xn--pxavbq.example&sz=64";
+      const middleDotGoogle = "https://www.google.com/s2/favicons?domain=xn--ll-0ea.example&sz=64";
+      const cafeGoogle = "https://www.google.com/s2/favicons?domain=xn--caf-dma.example&sz=64";
+      const shopGoogle = "https://www.google.com/s2/favicons?domain=shop.example.com&sz=64";
+      return run(
+        new Map([
+          [idnGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [sigmaGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [middleDotGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [cafeGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [shopGoogle, { status: 200, contentType: "image/png", body: PNG }],
+        ]),
+        fetched,
+        Effect.gen(function* () {
+          yield* website("bücher.example");
+          const response = yield* get(encodeURIComponent("Bücher.example"));
+          expect(response.status).toBe(200);
+          expect(response.headers.get("content-type")).toBe("image/png");
+          expect(fetched).toEqual([idnGoogle]);
+
+          yield* website("οδοσ.example");
+          const sigma = yield* get(encodeURIComponent("ΟΔΟΣ.example"));
+          expect(sigma.status).toBe(200);
+          expect(fetched).toEqual([idnGoogle, sigmaGoogle]);
+
+          yield* website("l·l.example");
+          const middleDot = yield* get(encodeURIComponent("l·l.example"));
+          expect(middleDot.status).toBe(200);
+          expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle]);
+
+          // A website scanned via its ASCII punycode form still resolves for Unicode lookups
+          // and shares the ASCII cache key.
+          yield* website("xn--caf-dma.example");
+          const cafe = yield* get(encodeURIComponent("café.example"));
+          expect(cafe.status).toBe(200);
+          expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle, cafeGoogle]);
+          expect((yield* get("xn--caf-dma.example")).status).toBe(200);
+          expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle, cafeGoogle]);
+
+          // IDNA dot equivalents (such as U+3002) resolve against the raw row or ASCII fallback.
+          yield* website("shop.example.com");
+          expect((yield* get(encodeURIComponent("shop.example。com"))).status).toBe(200);
+          expect((yield* get(encodeURIComponent("bücher。example"))).status).toBe(204);
+          expect(fetched).toEqual([
+            idnGoogle,
+            sigmaGoogle,
+            middleDotGoogle,
+            cafeGoogle,
+            shopGoogle,
+          ]);
+
+          for (const invalid of [
+            "-bücher.example",
+            "bücher-.example",
+            "bücher_test.example",
+            "bücher..example",
+            "bücher.example.",
+            "bücher.example:80",
+          ]) {
+            expect((yield* get(encodeURIComponent(invalid))).status).toBe(400);
+          }
+        }),
+      );
+    },
+  );
+
   it.effect("fetches an icon older than 30 days again, so a new logo shows", () => {
     const fetched: Array<string> = [];
     const responses = new Map([[GOOGLE, { status: 200, contentType: "image/png", body: PNG }]]);
