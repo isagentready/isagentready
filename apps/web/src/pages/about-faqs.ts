@@ -38,7 +38,7 @@ const mainFaqs = (): ReadonlyArray<Faq> => [
   },
   {
     question: m.default_can_i_scan_and_fix_issues_1b6186dd(),
-    answer: m.default_yes_install_the_isagentready_mcp_server_53069ebb(),
+    answer: m.default_yes_install_the_isagentready_mcp_server_e457b03e(),
   },
   {
     question: m.default_why_does_structured_data_matter_for_6ff976d4(),
