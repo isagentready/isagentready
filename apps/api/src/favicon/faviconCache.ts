@@ -142,17 +142,38 @@ export const validateFavicon = (
   return matches ? Option.some(sniffed) : Option.none();
 };
 
+const ASCII_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u;
+const UNICODE_LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?$/u;
+
+/** The ASCII (punycode) host of a lowercase Unicode or ASCII domain, or `None`. */
+export const toAsciiHost = (domain: string): Option.Option<string> => {
+  if (domain.length > 253) {
+    return Option.none();
+  }
+  const labels = Str.split(domain, ".");
+  if (labels.length < 2 || !Arr.every(labels, (label) => UNICODE_LABEL.test(label))) {
+    return Option.none();
+  }
+  return Option.liftThrowable((host: string) => new URL(`https://${host}`).hostname)(domain).pipe(
+    Option.filter((host) => host.length <= 253 && ASCII_DOMAIN.test(host)),
+  );
+};
+
 /** The sources of `fetch_and_persist/2`, in order. */
-const sources = (domain: string): ReadonlyArray<string> => [
-  `https://www.google.com/s2/favicons?domain=${domain}&sz=64`,
-  `https://icons.duckduckgo.com/ip3/${domain}.ico`,
-  `https://${domain}/favicon.ico`,
+const sources = (host: string): ReadonlyArray<string> => [
+  `https://www.google.com/s2/favicons?domain=${host}&sz=64`,
+  `https://icons.duckduckgo.com/ip3/${host}.ico`,
+  `https://${host}/favicon.ico`,
 ];
 
 const fetchFirst = (domain: string): Effect.Effect<Option.Option<Favicon>, never, FaviconFetcher> =>
   Effect.gen(function* () {
+    const asciiHost = toAsciiHost(domain);
+    if (Option.isNone(asciiHost)) {
+      return Option.none();
+    }
     const fetcher = yield* FaviconFetcher;
-    for (const url of sources(domain)) {
+    for (const url of sources(asciiHost.value)) {
       const fetched = yield* fetcher.fetch(url);
       if (Option.isSome(fetched) && fetched.value.status === 200 && fetched.value.body.length > 0) {
         const type = validateFavicon(fetched.value.contentType, fetched.value.body);

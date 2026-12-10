@@ -85,6 +85,44 @@ describe("the favicon route", () => {
     );
   });
 
+  it.effect(
+    "serves an internationalized domain using its Unicode website row and punycode fetch",
+    () => {
+      const fetched: Array<string> = [];
+      const idnGoogle = "https://www.google.com/s2/favicons?domain=xn--bcher-kva.example&sz=64";
+      const sigmaGoogle = "https://www.google.com/s2/favicons?domain=xn--pxavbq.example&sz=64";
+      return run(
+        new Map([
+          [idnGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [sigmaGoogle, { status: 200, contentType: "image/png", body: PNG }],
+        ]),
+        fetched,
+        Effect.gen(function* () {
+          yield* website("bücher.example");
+          const response = yield* get(encodeURIComponent("Bücher.example"));
+          expect(response.status).toBe(200);
+          expect(response.headers.get("content-type")).toBe("image/png");
+          expect(fetched).toEqual([idnGoogle]);
+
+          yield* website("οδοσ.example");
+          const sigma = yield* get(encodeURIComponent("ΟΔΟΣ.example"));
+          expect(sigma.status).toBe(200);
+          expect(fetched).toEqual([idnGoogle, sigmaGoogle]);
+
+          for (const invalid of [
+            "-bücher.example",
+            "bücher-.example",
+            "bücher_test.example",
+            "bücher..example",
+            "bücher.example.",
+          ]) {
+            expect((yield* get(encodeURIComponent(invalid))).status).toBe(400);
+          }
+        }),
+      );
+    },
+  );
+
   it.effect("fetches an icon older than 30 days again, so a new logo shows", () => {
     const fetched: Array<string> = [];
     const responses = new Map([[GOOGLE, { status: 200, contentType: "image/png", body: PNG }]]);
