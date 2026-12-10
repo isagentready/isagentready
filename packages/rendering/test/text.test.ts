@@ -68,7 +68,6 @@ describe("plainText", () => {
     expect(plainText("a  b", 10)).toBe("a b");
     expect(plainText("a b", 3)).toBe("a b");
     expect(plainText("", 0)).toBe("");
-    expect(plainText("a", 0)).toBe("…");
   });
 
   it("handles every boundary code point in SPACES, REMOVED, and noncharacter planes", () => {

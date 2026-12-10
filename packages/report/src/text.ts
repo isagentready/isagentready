@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 /** The code point ranges that a text export never writes raw. */
-const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
+export const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
   [0x0000, 0x001f], // C0 controls, with line feed and carriage return
   [0x007f, 0x009f], // DEL and C1 controls
   [0x00ad, 0x00ad], // soft hyphen

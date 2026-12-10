@@ -1,21 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { hasUnsafeCharacter, isUnsafeCodePoint, neutralizeControls } from "../src/text.ts";
-
-const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
-  [0x0000, 0x001f],
-  [0x007f, 0x009f],
-  [0x00ad, 0x00ad],
-  [0x061c, 0x061c],
-  [0x180e, 0x180e],
-  [0x200b, 0x200f],
-  [0x2028, 0x202e],
-  [0x2060, 0x2064],
-  [0x2066, 0x206f],
-  [0xfeff, 0xfeff],
-  [0xfff9, 0xfffb],
-];
+import {
+  hasUnsafeCharacter,
+  isUnsafeCodePoint,
+  neutralizeControls,
+  unsafeRanges,
+} from "../src/text.ts";
 
 const escapeHex = (codePoint: number): string =>
   `\\u${Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)))}`;

@@ -1,21 +1,8 @@
 import { describe, expect, it, vi } from "@effect/vitest";
+import { unsafeRanges } from "@isagentready/report/text";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { boundedOptional, boundedText, visibleText } from "../src/text.ts";
-
-const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
-  [0x0000, 0x001f],
-  [0x007f, 0x009f],
-  [0x00ad, 0x00ad],
-  [0x061c, 0x061c],
-  [0x180e, 0x180e],
-  [0x200b, 0x200f],
-  [0x2028, 0x202e],
-  [0x2060, 0x2064],
-  [0x2066, 0x206f],
-  [0xfeff, 0xfeff],
-  [0xfff9, 0xfffb],
-];
 
 const escapeHex = (codePoint: number): string =>
   `\\u${Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)))}`;
@@ -82,7 +69,17 @@ describe("boundedText", () => {
   it("counts surrogate pairs as single code points when bounding", () => {
     expect(boundedText("😀😀", 2)).toBe("😀😀");
     expect(boundedText("😀😀😀", 2)).toBe("😀😀…");
+    expect(boundedText("😀", 1.5)).toBe("😀");
     expect(boundedText("a", 0)).toBe("…");
+  });
+
+  it("matches Array.take semantics for fractional, negative, NaN, and infinite limits", () => {
+    expect(boundedText("abc", 1.5)).toBe("a…");
+    expect(boundedText("abc", Number.NaN)).toBe("…");
+    expect(boundedText("", Number.NaN)).toBe("…");
+    expect(boundedText("abc", -1)).toBe("…");
+    expect(boundedText("", -1)).toBe("…");
+    expect(boundedText("abc", Number.POSITIVE_INFINITY)).toBe("abc");
   });
 
   it("bounds after visibleText escaping", () => {
