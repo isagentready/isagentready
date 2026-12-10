@@ -261,6 +261,43 @@ describe("deployTarget", () => {
   it("takes the stage of the command, in both forms", () => {
     expect(target(["--stage", "preview"]).stage).toBe("preview");
     expect(target(["--stage=preview"]).stage).toBe("preview");
+    expect(target(["--stage", "Review_1-a"]).stage).toBe("Review_1-a");
+  });
+
+  it("refuses a stage name outside the pattern of Alchemy without echoing the value", () => {
+    for (const invalid of ["review.v2", "_review", "-review", "review/1", "review v2"]) {
+      const message = refusal([`--stage=${invalid}`]);
+      expect(message).toContain('invalid "--stage" value');
+      expect(message).not.toContain(invalid);
+    }
+    const secretStage = "SECRET.STAGE";
+    const message = refusal(["--stage", secretStage]);
+    expect(message).toContain('invalid "--stage" value');
+    expect(message).not.toContain(secretStage);
+  });
+
+  it("refuses a repeated boolean flag, including aliases, as Alchemy does", () => {
+    expect(refusal(["--stage", "review", "--yes", "-y"])).toContain('"--yes" more than once');
+    expect(refusal(["--stage", "review", "-y", "--yes"])).toContain('"--yes" more than once');
+    expect(refusal(["--stage", "review", "--yes", "--yes"])).toContain('"--yes" more than once');
+    expect(refusal(["--stage", "review", "-y", "-y"])).toContain('"--yes" more than once');
+    expect(refusal(["--stage", "review", "--help", "-h"])).toContain('"--help" more than once');
+    expect(refusal(["--stage", "review", "--dry-run", "--dry-run"])).toContain(
+      '"--dry-run" more than once',
+    );
+    expect(refusal(["--stage", "review", "--force", "--force"])).toContain(
+      '"--force" more than once',
+    );
+    expect(refusal(["--stage", "review", "--adopt", "--adopt"])).toContain(
+      '"--adopt" more than once',
+    );
+    expect(refusal(["--stage", "review", "--detailed", "--detailed"])).toContain(
+      '"--detailed" more than once',
+    );
+    expect(refusal(["--stage", "review", "--detect-drift", "--detect-drift"])).toContain(
+      '"--detect-drift" more than once',
+    );
+    expect(target(["--stage", "review", "--yes", "--", "--yes"]).config).toBe("--yes");
   });
 
   it("requires --stage: ALCHEMY_STAGE, .env and the user name are not certain", () => {

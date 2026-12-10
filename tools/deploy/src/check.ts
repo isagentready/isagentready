@@ -98,15 +98,33 @@ const unsupported = (message: string): Effect.Effect<never, DeployError> =>
 /** The value flags that Alchemy accepts more than once. Each other flag must be unique. */
 const REPEATABLE_FLAGS: ReadonlyArray<string> = ["--include", "--exclude"];
 
-/** One value flag of the command with its value. `-c` and the positional config are `--config`. */
+/** Short flag aliases mapped to their canonical long names in the Alchemy CLI. */
+const FLAG_ALIASES: Readonly<Record<string, string>> = {
+  "-c": "--config",
+  "-h": "--help",
+  "-y": "--yes",
+};
+
+const canonicalFlag = (flag: string): string => FLAG_ALIASES[flag] ?? flag;
+
+/**
+ * The stage name pattern of the Alchemy CLI (`alchemy/src/Cli/commands/flags.ts`).
+ * Equivalent to `/^[a-z0-9]+([-_a-z0-9]+)*$/i` without nested quantifiers.
+ */
+const STAGE_NAME_PATTERN = /^[a-z0-9][-_a-z0-9]*$/i;
+
+/**
+ * One flag of the command. Short aliases and the positional config use their canonical long name.
+ * `value` is null for a boolean flag.
+ */
 interface Selection {
   readonly flag: string;
-  readonly value: string;
+  readonly value: string | null;
 }
 
 /** What one argument gives, and how many arguments after it are its value. */
 interface Reading {
-  readonly selection: Option.Option<Selection>;
+  readonly selection: Selection;
   readonly extra: number;
 }
 
@@ -114,7 +132,7 @@ const select = (flag: string, value: string, extra: number): Effect.Effect<Readi
   value === "" || (extra === 1 && Str.startsWith("-")(value))
     ? unsupported(`"${flag}" without a value: "${flag}" needs a value.`)
     : Effect.succeed({
-        selection: Option.some({ flag: flag === "-c" ? "--config" : flag, value }),
+        selection: { flag: canonicalFlag(flag), value },
         extra,
       });
 
@@ -128,7 +146,7 @@ const readArgument = (
 ): Effect.Effect<Reading, DeployError> => {
   const arg = args[index] ?? "";
   if (Arr.contains(BOOLEAN_FLAGS, arg)) {
-    return Effect.succeed({ selection: Option.none(), extra: 0 });
+    return Effect.succeed({ selection: { flag: canonicalFlag(arg), value: null }, extra: 0 });
   }
   if (Arr.contains(VALUE_FLAGS, arg)) {
     return select(arg, args[index + 1] ?? "", 1);
@@ -155,10 +173,11 @@ const readArgument = (
  * - The config as the first argument.
  * - The config after the first `--`. Alchemy reads each argument after `--` as an operand, also
  *   an argument that starts with `-`, and takes the operand as the config path.
- * - Each value flag once, except `REPEATABLE_FLAGS`. One config at most: as a flag, as the first
- *   argument or after `--`.
- * - `--stage` is required. Without it, Alchemy reads `ALCHEMY_STAGE` from the environment or
- *   from `.env`, or uses the user name, and the tool cannot read each of these with certainty.
+ * - Each flag once, including boolean flags and short aliases, except `REPEATABLE_FLAGS`. One
+ *   config at most: as a flag, as the first argument or after `--`.
+ * - `--stage` is required and must match `STAGE_NAME_PATTERN`. Without it, Alchemy reads
+ *   `ALCHEMY_STAGE` from the environment or from `.env`, or uses the user name, and the tool
+ *   cannot read each of these with certainty.
  */
 export const deployTarget = (
   args: ReadonlyArray<string>,
@@ -168,27 +187,38 @@ export const deployTarget = (
     const selections: Array<Selection> = [];
     for (let index = 0; index < flags.length; index += 1) {
       const reading = yield* readArgument(flags, index);
-      if (Option.isSome(reading.selection)) {
-        selections.push(reading.selection.value);
-      }
+      selections.push(reading.selection);
       index += reading.extra;
     }
     for (const operand of operandsOf(args)) {
       const reading = yield* select("--config", operand, 0);
-      selections.push(...Option.toArray(reading.selection));
+      selections.push(reading.selection);
     }
-    const valueOf = (flag: string): Effect.Effect<string | null, DeployError> => {
-      const values = Arr.filter(selections, (selection) => selection.flag === flag);
-      return values.length > 1 && !Arr.contains(REPEATABLE_FLAGS, flag)
-        ? unsupported(`"${flag}" more than once.`)
-        : Effect.succeed(values[0]?.value ?? null);
-    };
-    const stage = yield* valueOf("--stage");
-    const profile = yield* valueOf("--profile");
-    const config = yield* valueOf("--config");
+    const seen = new Set<string>();
+    for (const selection of selections) {
+      if (!Arr.contains(REPEATABLE_FLAGS, selection.flag) && seen.has(selection.flag)) {
+        return yield* unsupported(`"${selection.flag}" more than once.`);
+      }
+      seen.add(selection.flag);
+    }
+    const valueOf = (flag: string): string | null =>
+      Option.getOrNull(
+        Option.flatMap(
+          Arr.findFirst(selections, (selection) => selection.flag === flag),
+          (selection) => Option.fromNullishOr(selection.value),
+        ),
+      );
+    const stage = valueOf("--stage");
+    const profile = valueOf("--profile");
+    const config = valueOf("--config");
     if (stage === null) {
       return yield* unsupported(
         "a deploy without --stage: pnpm stack:deploy needs --stage <name>.",
+      );
+    }
+    if (!STAGE_NAME_PATTERN.test(stage)) {
+      return yield* unsupported(
+        'an invalid "--stage" value: a stage name must match ^[a-z0-9][-_a-z0-9]*$ (case-insensitive).',
       );
     }
     return { stage, profile, config };
