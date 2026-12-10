@@ -86,7 +86,6 @@ export const parseUri = (value: string): Uri => {
 // Sticky ASCII class scanners for RFC 3986 components. Every valid URI
 // character is ASCII, so UTF-16 indices match code points until the first
 // rejecting character.
-const schemePattern = /[A-Za-z][A-Za-z0-9+.-]*:/y;
 const digitsPattern = /[0-9]*/y;
 const regNamePattern = /[A-Za-z0-9\-._~!$&'()*+,;=%]*/y;
 const userinfoPattern = /[A-Za-z0-9\-._~!$&'()*+,;=%:]*/y;
@@ -325,9 +324,35 @@ const parseAbsolute = (input: string, colon: number, parts: Parts): Step => {
   return parseHierPart(input, colon + 1, parts);
 };
 
+const isAsciiLetter = (char: string): boolean =>
+  (char >= "A" && char <= "Z") || (char >= "a" && char <= "z");
+
+const isSchemeChar = (char: string): boolean =>
+  isAsciiLetter(char) ||
+  (char >= "0" && char <= "9") ||
+  char === "+" ||
+  char === "." ||
+  char === "-";
+
+/**
+ * The index of the colon after `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`
+ * (RFC 3986, section 3.1). The loop reads each character one time.
+ */
 const schemeColon = (input: string): number | undefined => {
-  schemePattern.lastIndex = 0;
-  return schemePattern.test(input) ? schemePattern.lastIndex - 1 : undefined;
+  const first = input[0];
+  if (first === undefined || !isAsciiLetter(first)) {
+    return undefined;
+  }
+  for (let index = 1; index < input.length; index += 1) {
+    const char = input[index] ?? "";
+    if (char === ":") {
+      return index;
+    }
+    if (!isSchemeChar(char)) {
+      return undefined;
+    }
+  }
+  return undefined;
 };
 
 /** `URI.new/1`. The error carries the part that `:uri_string` rejected. */
