@@ -10,7 +10,6 @@
  * normalizes inputs that Elixir rejects or keeps as they are (spaces,
  * non-ASCII hosts, default ports, `..` segments, host case).
  */
-import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as Arr from "effect/Array";
 import { downcase, downcaseAscii } from "./elixir.ts";
@@ -84,42 +83,18 @@ export const parseUri = (value: string): Uri => {
 
 // ── :uri_string.parse/1 ──────────────────────────────────────────────────
 
-/** The code of a text of one UTF-16 unit, else -1. The checks below run for each character of a URI. */
-const codeOf = (character: string): number =>
-  character.length === 1 ? Option.getOrElse(Str.charCodeAt(character, 0), () => -1) : -1;
-const isAlphaCode = (code: number): boolean =>
-  (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
-const isDigitCode = (code: number): boolean => code >= 0x30 && code <= 0x39;
-const isAlpha = (character: string): boolean => isAlphaCode(codeOf(character));
-const isDigit = (character: string): boolean => isDigitCode(codeOf(character));
-const isUnreserved = (character: string): boolean => {
-  const code = codeOf(character);
-  return (
-    isAlphaCode(code) ||
-    isDigitCode(code) ||
-    code === 0x2d ||
-    code === 0x2e ||
-    code === 0x5f ||
-    code === 0x7e
-  );
-};
-const isSubDelim = (character: string): boolean =>
-  Str.includes("!$&'()*+,;=", character) && character !== "";
-const isPchar = (character: string): boolean =>
-  character === "%" ||
-  character === ":" ||
-  character === "@" ||
-  isUnreserved(character) ||
-  isSubDelim(character);
-const isSegmentNzNc = (character: string): boolean =>
-  character === "%" || character === "@" || isUnreserved(character) || isSubDelim(character);
-const isUserinfo = (character: string): boolean =>
-  character === "%" || character === ":" || isUnreserved(character) || isSubDelim(character);
-const isRegName = (character: string): boolean =>
-  character === "%" || isUnreserved(character) || isSubDelim(character);
-const isQueryOrFragment = (character: string): boolean =>
-  character === "/" || character === "?" || isPchar(character);
-const isIpv6Character = (character: string): boolean => /^[0-9A-Fa-f:.]$/.test(character);
+// Sticky ASCII class scanners for RFC 3986 components. Every valid URI
+// character is ASCII, so UTF-16 indices match code points until the first
+// rejecting character.
+const schemePattern = /[A-Za-z][A-Za-z0-9+.-]*:/y;
+const digitsPattern = /[0-9]*/y;
+const regNamePattern = /[A-Za-z0-9\-._~!$&'()*+,;=%]*/y;
+const userinfoPattern = /[A-Za-z0-9\-._~!$&'()*+,;=%:]*/y;
+const segmentNzNcPattern = /[A-Za-z0-9\-._~!$&'()*+,;=%@]*/y;
+const pathPattern = /[A-Za-z0-9\-._~!$&'()*+,;=%:@/]*/y;
+const queryFragmentPattern = /[A-Za-z0-9\-._~!$&'()*+,;=%:@/?]*/y;
+const ipv6Pattern = /[0-9A-Fa-f:.]*/y;
+const ipv6TailPattern = /[0-9A-Fa-f.]*/y;
 
 interface InvalidUri {
   readonly part: string;
@@ -140,63 +115,61 @@ type Step = { readonly ok: true } | { readonly ok: false; readonly error: Invali
 const ok: Step = { ok: true };
 const fail = (part: string): Step => ({ ok: false, error: { part } });
 
-/** Reads the characters of `input` from `start` while `accept` holds. Returns the stop index. */
-const scan = (
-  input: ReadonlyArray<string>,
-  start: number,
-  accept: (c: string) => boolean,
-): number => {
-  let index = start;
-  while (index < input.length && accept(input[index] ?? "")) {
-    index += 1;
-  }
-  return index;
+/** Reads the single Unicode code point at `index` (used only on parse errors). */
+const codePointAt = (input: string, index: number): string =>
+  index >= input.length ? "" : (Array.from(Str.slice(input, index, index + 2))[0] ?? "");
+
+const failAt = (input: string, index: number): Step => fail(codePointAt(input, index));
+
+/** Advances past the run matched by a sticky `*` pattern from `start`. */
+const scanPattern = (input: string, start: number, pattern: RegExp): number => {
+  pattern.lastIndex = start;
+  pattern.test(input);
+  return pattern.lastIndex;
 };
 
-const parseQueryAndFragment = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
+const parseQueryAndFragment = (input: string, start: number, parts: Parts): Step => {
   let index = start;
   if (input[index] === "?") {
-    const end = scan(input, index + 1, isQueryOrFragment);
+    const end = scanPattern(input, index + 1, queryFragmentPattern);
     const next = input[end];
     if (next !== undefined && next !== "#") {
-      return fail(next);
+      return failAt(input, end);
     }
-    parts.query = Arr.join(input.slice(index + 1, end), "");
+    parts.query = Str.slice(input, index + 1, end);
     index = end;
   }
   if (input[index] === "#") {
-    const end = scan(input, index + 1, isQueryOrFragment);
-    const next = input[end];
-    if (next !== undefined) {
-      return fail(next);
+    const end = scanPattern(input, index + 1, queryFragmentPattern);
+    if (end !== input.length) {
+      return failAt(input, end);
     }
-    parts.fragment = Arr.join(input.slice(index + 1, end), "");
+    parts.fragment = Str.slice(input, index + 1, end);
     index = end;
   }
-  return index === input.length ? ok : fail(input[index] ?? "");
+  return index === input.length ? ok : failAt(input, index);
 };
 
 /** A path made of `segment` characters and slashes, then an optional query and fragment. */
-const parsePathFrom = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
-  const end = scan(input, start, (c) => c === "/" || isPchar(c));
-  parts.path = Arr.join(input.slice(start, end), "");
+const parsePathFrom = (input: string, start: number, parts: Parts): Step => {
+  const end = scanPattern(input, start, pathPattern);
+  parts.path = Str.slice(input, start, end);
   return parseQueryAndFragment(input, end, parts);
 };
 
-const parsePort = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
-  const end = scan(input, start, isDigit);
+const parsePort = (input: string, start: number, parts: Parts): Step => {
+  const end = scanPattern(input, start, digitsPattern);
   const next = input[end];
   if (next !== undefined && next !== "/" && next !== "?" && next !== "#") {
-    return fail(next);
+    return failAt(input, end);
   }
-  const digits = Arr.join(input.slice(start, end), "");
-  if (digits !== "") {
-    parts.port = Number.parseInt(digits, 10);
+  if (end > start) {
+    parts.port = Number.parseInt(Str.slice(input, start, end), 10);
   }
   return next === "/" ? parsePathFrom(input, end, parts) : parseQueryAndFragment(input, end, parts);
 };
 
-const afterHost = (input: ReadonlyArray<string>, index: number, parts: Parts): Step => {
+const afterHost = (input: string, index: number, parts: Parts): Step => {
   const next = input[index];
   if (next === undefined) {
     return ok;
@@ -218,37 +191,32 @@ const isHostEnd = (character: string | undefined): boolean =>
   character === "#";
 
 /** `parse_ipv6_bin/3` and `parse_ipv6_bin_end/2`: a bracketed IPv6 address. */
-const parseIpLiteral = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
-  const close = scan(input, start + 1, isIpv6Character);
+const parseIpLiteral = (input: string, start: number, parts: Parts): Step => {
+  const close = scanPattern(input, start + 1, ipv6Pattern);
   if (input[close] !== "]") {
-    return fail(input[close] ?? "");
+    return failAt(input, close);
   }
-  const address = Arr.join(input.slice(start + 1, close), "");
+  const address = Str.slice(input, start + 1, close);
   if (parseIpv6Strict(address) === undefined) {
     return fail(address);
   }
   // `parse_ipv6_bin_end` accepts hex digits and dots after the bracket. A colon starts the port.
-  const end = scan(
-    input,
-    close + 1,
-    (character) => character !== ":" && isIpv6Character(character),
-  );
+  const end = scanPattern(input, close + 1, ipv6TailPattern);
   // `remove_brackets/1` strips both brackets only when the host ends with `]`.
-  const raw = Arr.join(input.slice(start, end), "");
-  parts.host = Str.endsWith(raw, "]") ? Str.slice(raw, 1, -1) : Str.slice(raw, 1);
+  parts.host = end === close + 1 ? address : Str.slice(input, start + 1, end);
   return afterHost(input, end, parts);
 };
 
 /** `parse_host/2`. An IPv4 address and a registered name accept the same characters here. */
-const parseHost = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
+const parseHost = (input: string, start: number, parts: Parts): Step => {
   if (input[start] === "[") {
     return parseIpLiteral(input, start, parts);
   }
-  const end = scan(input, start, isRegName);
+  const end = scanPattern(input, start, regNamePattern);
   if (!isHostEnd(input[end])) {
-    return fail(input[end] ?? "");
+    return failAt(input, end);
   }
-  parts.host = Arr.join(input.slice(start, end), "");
+  parts.host = Str.slice(input, start, end);
   return afterHost(input, end, parts);
 };
 
@@ -267,26 +235,52 @@ const setPart = <K extends keyof Parts>(parts: Parts, key: K, value: Parts[K]): 
   parts[key] = value;
 };
 
+const tryUserinfo = (input: string, start: number, userinfoEnd: number, parts: Parts): boolean => {
+  const attempt: Parts = { userinfo: Str.slice(input, start, userinfoEnd) };
+  const atEnd = userinfoEnd + 1 === input.length;
+  const step = atEnd ? ok : parseHost(input, userinfoEnd + 1, attempt);
+  if (!step.ok) {
+    return false;
+  }
+  copyParts(atEnd ? { ...attempt, host: "" } : attempt, parts);
+  return true;
+};
+
+const parseAuthorityColon = (input: string, start: number, regEnd: number, parts: Parts): Step => {
+  const userinfoEnd = scanPattern(input, regEnd + 1, userinfoPattern);
+  if (input[userinfoEnd] === "@" && tryUserinfo(input, start, userinfoEnd, parts)) {
+    return ok;
+  }
+  parts.host = Str.slice(input, start, regEnd);
+  return parsePort(input, regEnd + 1, parts);
+};
+
 /**
  * `parse_userinfo/2` with its fallback: a userinfo up to `@`, then the host.
- * When that fails, the whole authority is a host.
+ * When that fails, the whole authority is a host. Scanning `reg-name` first
+ * avoids reading plain hostnames twice when there is no `:` or `@`.
  */
-const parseAuthority = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
-  const userinfoEnd = scan(input, start, isUserinfo);
-  if (input[userinfoEnd] === "@") {
-    const attempt: Parts = { userinfo: Arr.join(input.slice(start, userinfoEnd), "") };
-    const atEnd = userinfoEnd + 1 === input.length;
-    const step = atEnd ? ok : parseHost(input, userinfoEnd + 1, attempt);
-    if (step.ok) {
-      copyParts(atEnd ? { ...attempt, host: "" } : attempt, parts);
-      return ok;
-    }
+const parseAuthority = (input: string, start: number, parts: Parts): Step => {
+  if (input[start] === "[") {
+    return parseIpLiteral(input, start, parts);
   }
-  return parseHost(input, start, parts);
+  const regEnd = scanPattern(input, start, regNamePattern);
+  const next = input[regEnd];
+  if (next === "@") {
+    return tryUserinfo(input, start, regEnd, parts) ? ok : failAt(input, regEnd);
+  }
+  if (next === ":") {
+    return parseAuthorityColon(input, start, regEnd, parts);
+  }
+  if (!isHostEnd(next)) {
+    return failAt(input, regEnd);
+  }
+  parts.host = Str.slice(input, start, regEnd);
+  return afterHost(input, regEnd, parts);
 };
 
 /** `parse_hier/2`: the part after `scheme:`, or a relative reference that starts with `/`, `?` or `#`. */
-const parseHierPart = (input: ReadonlyArray<string>, start: number, parts: Parts): Step => {
+const parseHierPart = (input: string, start: number, parts: Parts): Step => {
   const first = input[start];
   if (first === undefined) {
     return ok;
@@ -297,57 +291,54 @@ const parseHierPart = (input: ReadonlyArray<string>, start: number, parts: Parts
   if (first === "?" || first === "#") {
     return parseQueryAndFragment(input, start, parts);
   }
-  return first === "/" || isPchar(first) ? parsePathFrom(input, start, parts) : fail(first);
+  const end = scanPattern(input, start, pathPattern);
+  if (end === start) {
+    return failAt(input, start);
+  }
+  parts.path = Str.slice(input, start, end);
+  return parseQueryAndFragment(input, end, parts);
 };
 
 /** `parse_relative_part/2` for a first segment without a colon (`path-noscheme`). */
-const parseNoSchemePath = (input: ReadonlyArray<string>, parts: Parts): Step => {
-  const end = scan(input, 0, isSegmentNzNc);
+const parseNoSchemePath = (input: string, parts: Parts): Step => {
+  const end = scanPattern(input, 0, segmentNzNcPattern);
   const next = input[end];
   if (end === 0 || (next !== undefined && next !== "/" && next !== "?" && next !== "#")) {
-    return fail(next ?? "");
+    return failAt(input, end);
   }
   if (next === "/") {
     return parsePathFrom(input, 0, parts);
   }
-  parts.path = Arr.join(input.slice(0, end), "");
+  parts.path = Str.slice(input, 0, end);
   return parseQueryAndFragment(input, end, parts);
 };
 
-const parseRelative = (input: ReadonlyArray<string>, parts: Parts): Step => {
+const parseRelative = (input: string, parts: Parts): Step => {
   const first = input[0];
   return first === "/" || first === "?" || first === "#"
     ? parseHierPart(input, 0, parts)
     : parseNoSchemePath(input, parts);
 };
 
-const parseAbsolute = (input: ReadonlyArray<string>, colon: number, parts: Parts): Step => {
-  parts.scheme = Arr.join(input.slice(0, colon), "");
+const parseAbsolute = (input: string, colon: number, parts: Parts): Step => {
+  parts.scheme = Str.slice(input, 0, colon);
   return parseHierPart(input, colon + 1, parts);
 };
 
-const schemeColon = (input: ReadonlyArray<string>): number | undefined => {
-  if (!isAlpha(input[0] ?? "")) {
-    return undefined;
-  }
-  const end = scan(
-    input,
-    1,
-    (c) => isAlpha(c) || isDigit(c) || c === "+" || c === "-" || c === ".",
-  );
-  return input[end] === ":" ? end : undefined;
+const schemeColon = (input: string): number | undefined => {
+  schemePattern.lastIndex = 0;
+  return schemePattern.test(input) ? schemePattern.lastIndex - 1 : undefined;
 };
 
 /** `URI.new/1`. The error carries the part that `:uri_string` rejected. */
 export const newUri = (
   value: string,
 ): { readonly ok: true; readonly uri: Uri } | { readonly ok: false; readonly part: string } => {
-  const input = Array.from(value);
   const parts: Parts = {};
-  if (input.length > 0) {
-    const colon = schemeColon(input);
+  if (value.length > 0) {
+    const colon = schemeColon(value);
     const step =
-      colon === undefined ? parseRelative(input, parts) : parseAbsolute(input, colon, parts);
+      colon === undefined ? parseRelative(value, parts) : parseAbsolute(value, colon, parts);
     if (!step.ok) {
       // A failed absolute parse retries as a relative reference, which also fails at the colon.
       return { ok: false, part: colon === undefined ? step.error.part : ":" };

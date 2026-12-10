@@ -245,7 +245,7 @@ const drawValues = (
     const point = polygonDot(layout.g, angleOf(layout, index), layout.r(datum.value), animate);
     point.dot
       .attr("r", layout.type.dotRadius)
-      .attr("fill", datum.color === undefined ? mainColor : getColor(datum.color))
+      .attr("fill", datum.color === undefined ? mainColor : getColor(datum.color, element))
       .attr("stroke", layout.theme.bg)
       .attr("stroke-width", config.compact ? 2 : 2.5)
       .attr("pointer-events", "none");
@@ -265,7 +265,7 @@ const renderRadarChart = (
   }
   const { size, margin, narrow } = radarFrame(config, element.clientWidth);
   const radius = (size - margin * 2) / 2;
-  const mainColor = getColor(config.color);
+  const mainColor = getColor(config.color, element);
   select(element).select("svg").remove();
   const svg = select(element)
     .append("svg")

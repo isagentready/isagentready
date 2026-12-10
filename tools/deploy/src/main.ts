@@ -14,8 +14,11 @@
  * 4. Register the deployment of `HEAD` with Fallow Cloud. A failed registration does not stop the
  *    check after the deploy.
  *
- * A failed Fallow Cloud step ends the script with exit code 1 after the deploy and the check, so
- * an outage of Fallow Cloud never blocks a deploy, and the operator still sees the failure.
+ * A failed Fallow Cloud step does not stop the deploy or the check. When the deploy and the check
+ * pass, a failed Fallow Cloud step ends the script with exit code `DEPLOYED_WITH_COVERAGE_FAILURE`
+ * (75), not 1. So an outage of Fallow Cloud never blocks a deploy, the operator still sees the
+ * failure, and a caller can tell "deployed" from "not deployed". A failed deploy or check ends the
+ * script with exit code 1.
  *
  * The full key stays in this process and in the environment of `fallow`. No step prints it.
  *
@@ -25,6 +28,11 @@
  *
  * Before each step, the script refuses a stage that does not match `ISAGENTREADY_ENV`
  * (`stages.ts`): the production stage `prd` deploys only with the production values.
+ *
+ * The inventory scope and the API bundle check load `oxc-parser` only when they run (`parser.ts`).
+ * Without the native binding of the parser, the inventory upload fails and the deploy continues.
+ * The bundle check then fails when this deploy built a new API bundle, so that bundle is not
+ * accepted without a check.
  */
 import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
@@ -40,10 +48,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   alchemyEnv,
   commitSha,
+  CoverageStepError,
+  DEPLOYED_WITH_COVERAGE_FAILURE,
   DeployError,
   deployPlan,
   deploysNothing,
   inventoryArgs,
+  inventoryFailureMessage,
   requireCleanTree,
   resolveFallowProjectId,
   waitCommand,
@@ -51,6 +62,7 @@ import {
 } from "./plan.ts";
 import { deployTarget, type DeployTarget } from "./check.ts";
 import { inventoryScope, trackedPaths } from "./inventory.ts";
+import { loadParser } from "./parser.ts";
 import { run, runEntry } from "./run.ts";
 import { guardCommand } from "./stages.ts";
 import { verifyDeploy } from "./verify.ts";
@@ -102,14 +114,18 @@ const uploadInventory = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const tracked = trackedPaths(yield* git(["ls-files", "--stage", "-z"]));
-    const scope = yield* inventoryScope(tracked, (path) =>
-      fs
-        .readFileString(path)
-        .pipe(
-          Effect.mapError(
-            () => new DeployError({ message: `The inventory scope cannot read ${path}.` }),
+    const parse = yield* loadParser("The inventory scope");
+    const scope = yield* inventoryScope(
+      tracked,
+      (path) =>
+        fs
+          .readFileString(path)
+          .pipe(
+            Effect.mapError(
+              () => new DeployError({ message: `The inventory scope cannot read ${path}.` }),
+            ),
           ),
-        ),
+      parse,
     );
     yield* Console.log(
       `Fallow Cloud: the inventory holds the ${scope.files.length} files of the runner and API Worker bundles.`,
@@ -124,17 +140,22 @@ const uploadInventory = (
     Effect.mapError(
       (error) =>
         new DeployError({
-          message: `Fallow Cloud did not take the inventory of ${sha} (${error.message}). The deploy continues. Upload the inventory again with a new deploy.`,
+          message: inventoryFailureMessage(sha, {
+            message: error.message,
+            exitCode:
+              error._tag === "@isagentready/deploy-tool/DeployError" ? error.exitCode : undefined,
+          }),
         }),
     ),
   );
 
 /**
  * Deploys with coverage. The Fallow Cloud steps (inventory upload, registration) never stop the
- * deploy or the check after it (issue #366). A failed Fallow Cloud step still ends the script with
- * exit code 1, after the check. The entry prints the error that ends the script, and this function
- * prints each other error, so each error prints once. A failed deploy or a failed check is the
- * error that ends the script, because it is the most important one.
+ * deploy or the check after it (issue #366). A failed deploy or a failed check is the error that
+ * ends the script (exit code 1), because it is the most important one. When the deploy and the
+ * check pass, a failed Fallow Cloud step ends the script with a `CoverageStepError` (exit code 75).
+ * The entry prints the error that ends the script, and this function prints each other error, so
+ * each error prints once.
  */
 const deployWithCoverage = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
@@ -167,10 +188,10 @@ const deployWithCoverage = (
       return yield* verification.failure;
     }
     if (Arr.isReadonlyArrayNonEmpty(coverageFailures)) {
-      yield* Effect.forEach(Arr.initNonEmpty(coverageFailures), (error) =>
-        Console.error(error.message),
-      );
-      return yield* Arr.lastNonEmpty(coverageFailures);
+      yield* Effect.forEach(coverageFailures, (error) => Console.error(error.message));
+      return yield* new CoverageStepError({
+        message: `The requested deploy and the check passed for ${sha}. A Fallow Cloud step failed, so the script ends with exit code ${DEPLOYED_WITH_COVERAGE_FAILURE}.`,
+      });
     }
   });
 

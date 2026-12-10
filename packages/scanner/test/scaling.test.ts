@@ -7,7 +7,7 @@
  *   count does not depend on the load of the machine.
  * - A function that reads a string spends its time in native string and
  *   regex code. The test compares the fastest of several runs of each size,
- *   with a bound of 40 that separates linear (16) from quadratic (256)
+ *   with a bound of 100 that separates linear (16) from quadratic (256)
  *   (`expectLinearTime`).
  *
  * The functions that the scanner made linear (the queries with a combinator

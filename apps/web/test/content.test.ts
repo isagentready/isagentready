@@ -12,7 +12,8 @@ import { atomFeed } from "../src/server/feed.ts";
 import { prefersMarkdown } from "../src/server/site-markdown.ts";
 import { scanSitemap, sitemapIndex, staticSitemap } from "../src/server/sitemap.ts";
 import { sites } from "../src/shell/site.ts";
-import { parseFrontMatter, usesItalic } from "../vite-front-matter.ts";
+import { usesItalic } from "../italic-usage.ts";
+import { parseFrontMatter } from "../vite-front-matter.ts";
 
 const contentDir = new URL("../content/blog/", import.meta.url);
 
@@ -382,6 +383,282 @@ describe("usesItalic", () => {
         'export const Tag = "span"\nexport const f = () => { const Tag = "em"; return Tag }\n\n<Tag>why</Tag>\n',
       ),
     ).toBe(false);
+  });
+
+  it("resolves an element name through the nearest binding", () => {
+    // A callback parameter shadows the module constant.
+    expect(usesItalic('export const Tag = "em"\n\n{(Tag => <Tag>why</Tag>)("span")}\n')).toBe(
+      false,
+    );
+    // A function-body constant, a catch parameter and a block constant also shadow it.
+    expect(
+      usesItalic(
+        'export const Tag = "em"\n\n{(() => { const Tag = "span"; return <Tag>why</Tag> })()}\n',
+      ),
+    ).toBe(false);
+    expect(
+      usesItalic(
+        'export const Tag = "em"\n\n{(() => { try {} catch (Tag) { return <Tag>why</Tag> } })()}\n',
+      ),
+    ).toBe(false);
+    expect(
+      usesItalic(
+        'export const Tag = "em"\n\n{(() => { if (true) { var Tag = "span" } return <Tag>why</Tag> })()}\n',
+      ),
+    ).toBe(false);
+    // An inner binding does not hide the module constant outside its scope.
+    expect(
+      usesItalic(
+        'export const Tag = "em"\nexport const f = (Tag) => Tag\n\n{(() => { const Other = "span"; return <Tag>why</Tag> })()}\n',
+      ),
+    ).toBe(true);
+  });
+
+  it("finds an em or i element through a constant in a function body", () => {
+    expect(usesItalic('{(() => { const Tag = "i"; return <Tag>why</Tag> })()}\n')).toBe(true);
+    expect(usesItalic('{(() => { const A = "em"; const B = A; return <B>why</B> })()}\n')).toBe(
+      true,
+    );
+  });
+
+  it("finds an em or i element through an object member", () => {
+    expect(
+      usesItalic('export const Tags = { Stress: "em" }\n\n<Tags.Stress>why</Tags.Stress>\n'),
+    ).toBe(true);
+    expect(
+      usesItalic('export const Tags = { a: { b: "i" } }\n\n{<Tags.a.b>why</Tags.a.b>}\n'),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const Base = { Stress: "em" }\nexport const Tags = { ...Base }\n\n<Tags.Stress>why</Tags.Stress>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const Tags = { Stress: "em" }\nexport const Tag = Tags.Stress\n\n<Tag>why</Tag>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const Tags = { Stress: "em" }\nexport const Tag = Tags["Stress"]\n\n<Tag>why</Tag>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const Tags = { Stress: "em", Loud: "strong" }\n\n<Tags.Loud>why</Tags.Loud>\n',
+      ),
+    ).toBe(false);
+  });
+
+  it("finds an em or i element through a destructured constant", () => {
+    expect(usesItalic('export const [Tag] = ["em"]\n\n<Tag>why</Tag>\n')).toBe(true);
+    expect(usesItalic('export const { Stress: Tag } = { Stress: "i" }\n\n<Tag>why</Tag>\n')).toBe(
+      true,
+    );
+    expect(usesItalic('export const { Tag = "em" } = {}\n\n<Tag>why</Tag>\n')).toBe(true);
+    expect(usesItalic('export const [, Tag] = ["em", "span"]\n\n<Tag>why</Tag>\n')).toBe(false);
+    expect(usesItalic('{((Tag = "em") => <Tag>why</Tag>)()}\n')).toBe(true);
+  });
+
+  it("counts an imported element name, because the check does not read other modules", () => {
+    expect(
+      usesItalic('import { em as Stress } from "./tags.mjs"\n\n{<Stress>why</Stress>}\n'),
+    ).toBe(true);
+    expect(
+      usesItalic('import * as Tags from "./tags.mjs"\n\n<Tags.Stress>why</Tags.Stress>\n'),
+    ).toBe(true);
+  });
+
+  it("hides a binding only from the code that can see it", () => {
+    // A var in the function body is not visible to a parameter default.
+    expect(
+      usesItalic(
+        'export const Tag = "em"\n\n{((child = <Tag/>) => { var Tag; return child })()}\n',
+      ),
+    ).toBe(true);
+    // A var in a class static block stays in that block.
+    expect(
+      usesItalic('export const Tag = "em"\nexport class C { static { var Tag } }\n\n<Tag/>\n'),
+    ).toBe(true);
+    // A case declaration is not visible to the switch discriminant.
+    expect(
+      usesItalic(
+        'export const Tag = "em"\n\n{(() => { let child; switch (child = <Tag/>) { default: const Tag = "span" } return child })()}\n',
+      ),
+    ).toBe(true);
+    // The post body gets the page props, not an exported constant named props.
+    expect(
+      usesItalic(
+        'export const props = { Tag: "em" }\n\n{(() => { const Tag = props.Tag ?? "span"; return <Tag/> })()}\n',
+      ),
+    ).toBe(false);
+  });
+
+  it("reads an array item only through its exact index", () => {
+    expect(usesItalic('export const Tags = ["em"], Tag = Tags["00"] ?? "span"\n\n<Tag/>\n')).toBe(
+      false,
+    );
+  });
+
+  it("keeps one copy of each value when aliases join again", () => {
+    // Each level doubles the alias paths. Without one copy of each value, the list grows as 2^n.
+    const levels = Array.from(
+      { length: 30 },
+      (_, index) => `export const A${index + 1} = A${index} || A${index}\n`,
+    ).join("");
+    expect(usesItalic(`export const A0 = "em"\n${levels}\n<A30>why</A30>\n`)).toBe(true);
+  });
+
+  it("keeps one copy of each value when members join again", () => {
+    const levels = Array.from(
+      { length: 30 },
+      (_, index) => `export const A${index + 1} = { next: A${index} || A${index} }\n`,
+    ).join("");
+    const path = Array.from({ length: 30 }, () => "next").join(".");
+    expect(
+      usesItalic(
+        `export const A0 = "em"\n${levels}export const Tag = A30.${path}\n\n<Tag>why</Tag>\n`,
+      ),
+    ).toBe(true);
+  });
+
+  it("reads no array item through a key above the largest index", () => {
+    expect(usesItalic('export const Tag = [...["em"]][4294967295] ?? "span"\n\n<Tag/>\n')).toBe(
+      false,
+    );
+  });
+
+  it("keeps the fields of each object that a spread can copy", () => {
+    expect(
+      usesItalic(
+        'export const A = { T: "em" }, B = { T: "span" }, M = A || B || A, Tags = { ...M }\n\n<Tags.T/>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic('export const Tags = { ...(true ? { A: "em" } : { A: "span" }) }\n\n<Tags.A/>\n'),
+    ).toBe(true);
+  });
+
+  it("finds an em or i element through a computed key with a known value", () => {
+    expect(usesItalic('export const key = "tag", Tags = { [key]: "em" }\n\n<Tags.tag/>\n')).toBe(
+      true,
+    );
+    expect(usesItalic('export const Tags = { ["tag"]: "i" }\n\n<Tags.tag/>\n')).toBe(true);
+    expect(
+      usesItalic('export const k = x ? "a" : "b", Tags = { a: "span", [k]: "em" }\n\n<Tags.a/>\n'),
+    ).toBe(true);
+    expect(usesItalic('export const key = "other", Tags = { [key]: "em" }\n\n<Tags.tag/>\n')).toBe(
+      false,
+    );
+  });
+
+  it("finds an em or i element through a rest element", () => {
+    expect(
+      usesItalic('export const [first, ...Tags] = ["span", "em"], [Tag] = Tags\n\n<Tag/>\n'),
+    ).toBe(true);
+    expect(
+      usesItalic('export const [first, ...Tags] = ["em", "span"], [Tag] = Tags\n\n<Tag/>\n'),
+    ).toBe(false);
+    expect(usesItalic('export const { a, ...Tags } = { a: "span", b: "em" }\n\n<Tags.b/>\n')).toBe(
+      true,
+    );
+    expect(usesItalic('export const { b, ...Tags } = { a: "span", b: "em" }\n\n<Tags.b/>\n')).toBe(
+      false,
+    );
+  });
+
+  it("finds an em or i element through a destructured or indexed string", () => {
+    expect(usesItalic('export const [Tag] = "i"\n\n<Tag/>\n')).toBe(true);
+    expect(usesItalic('export const [, ...Tags] = "ai", [Tag] = Tags\n\n<Tag/>\n')).toBe(true);
+    expect(usesItalic('export const Tag = "ai"[1]\n\n<Tag/>\n')).toBe(true);
+    expect(usesItalic('export const [Tag] = "em"\n\n<Tag/>\n')).toBe(false);
+    expect(usesItalic('export const Tag = [..."i"][0]\n\n<Tag/>\n')).toBe(true);
+  });
+
+  it("keeps the old field values when a computed key or a spread can miss the field", () => {
+    expect(
+      usesItalic(
+        'export const key = false ? "tag" : true, Tags = { tag: "em", [key]: "span" }\n\n<Tags.tag/>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const key = "tag", Tags = { tag: "em", ...(false ? { [key]: "span" } : {}) }\n\n<Tags.tag/>\n',
+      ),
+    ).toBe(true);
+    expect(
+      usesItalic(
+        'export const Tags = { tag: "em", ...(false ? { tag: "span" } : {}) }\n\n<Tags.tag/>\n',
+      ),
+    ).toBe(true);
+  });
+
+  it("reads the indexed fields of an object in an array pattern or a spread", () => {
+    const tags =
+      'export const tags = { 0: "em", length: 1, [Symbol.iterator]: Array.prototype.values }';
+    expect(usesItalic(`${tags}, [Tag] = tags\n\n<Tag/>\n`)).toBe(true);
+    expect(usesItalic(`${tags}, [Tag] = [...tags]\n\n<Tag/>\n`)).toBe(true);
+    expect(usesItalic(`${tags}, [, ...Tags] = tags, [Tag] = Tags\n\n<Tag/>\n`)).toBe(true);
+  });
+
+  it(
+    "copies one rest object for a source that joins the same object again",
+    { timeout: 1000 },
+    () => {
+      // Without one copy per object, each level doubles the copies. At 22 levels, that takes
+      // seconds and runs past the time limit of this test.
+      const chain = Array.from(
+        { length: 22 },
+        (_, index) => `export const { ...A${index + 1} } = A${index} || A${index}\n`,
+      ).join("");
+      expect(usesItalic(`export const A0 = { Tag: "span" }\n${chain}\n<A22.Tag/>\n`)).toBe(false);
+    },
+  );
+
+  it(
+    "copies one rest object when two rest elements of the same source join again",
+    { timeout: 1000 },
+    () => {
+      // Without one copy per source value, each level doubles the copies.
+      const chain = Array.from({ length: 22 }, (_, index) => {
+        const [level, previous] = [index + 1, `A${index}`];
+        return `export const { ...L${level} } = ${previous}, { ...R${level} } = ${previous}, A${level} = L${level} || R${level}\n`;
+      }).join("");
+      expect(usesItalic(`export const A0 = { Tag: "span" }\n${chain}\n<A22.Tag/>\n`)).toBe(false);
+    },
+  );
+
+  it("reads one character of a long string through a known index", { timeout: 1000 }, () => {
+    const reads = Array.from({ length: 1024 }, (_, index) => `text[${index}]`).join(", ");
+    expect(
+      usesItalic(
+        `export const text = "${"a".repeat(32768)}", Tags = [${reads}], Tag = Tags[0]\n\n<Tag/>\n`,
+      ),
+    ).toBe(false);
+    expect(
+      usesItalic('export const text = "ai", Tag = text[2] ?? text["01"] ?? "span"\n\n<Tag/>\n'),
+    ).toBe(false);
+  });
+
+  it("removes the literal keys of a pattern from an object rest", () => {
+    expect(
+      usesItalic(
+        'export const k = "b", { [k]: b, a, ...rest } = { a: "em" }, Tag = rest.a ?? "span"\n\n<Tag/>\n',
+      ),
+    ).toBe(false);
+  });
+
+  it("reads the indices of an array or a string in an object rest", () => {
+    expect(usesItalic('export const { ...rest } = ["em"], Tag = rest[0]\n\n<Tag/>\n')).toBe(true);
+    expect(usesItalic('export const { ...rest } = "i", Tag = rest[0]\n\n<Tag/>\n')).toBe(true);
+    expect(
+      usesItalic('export const { 0: a, ...rest } = ["em", "span"], Tag = rest[0]\n\n<Tag/>\n'),
+    ).toBe(false);
+  });
+
+  it("ends on a constant that refers to itself", () => {
+    expect(usesItalic("export const A = B, B = A\n\n<A>why</A>\n")).toBe(false);
+    expect(usesItalic("export const Tags = { a: Tags }\n\n<Tags.a.a>why</Tags.a.a>\n")).toBe(false);
   });
 
   it("counts italic source that does not render, because a missed preload costs more", () => {

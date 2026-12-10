@@ -92,6 +92,7 @@ export const WebMcpAbout = ({
       >
         <ScanEntryForm
           locale={locale}
+          origin={{ type: "about" }}
           size="lg"
           placeholder={m.default_enter_website_url_ef09c32b()}
           buttonText={m.web_audit_now_1f01c17e()}

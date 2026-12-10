@@ -8,10 +8,11 @@ import { setFrame, stopFrame } from "./frames.ts";
 import { drawGaugeTexts, endAngle, gaugeSvg, startAngle, valueText, wobbleEase } from "./gauge.ts";
 import { createDimGlowFilter } from "./gradients.ts";
 import {
-  colorSequence,
   getColor,
   getScoreBandColor,
   getThemeColors,
+  getTrackColor,
+  sequenceColor,
   type ThemeColors,
 } from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
@@ -74,6 +75,7 @@ type Path = Selection<SVGPathElement, unknown, null, undefined>;
 const BAND_COLOR = "band";
 
 const segmentColor = (
+  element: Element,
   color: string | undefined,
   index: number,
   bandColor: string | null,
@@ -82,12 +84,13 @@ const segmentColor = (
     return bandColor;
   }
   return color === undefined || color === BAND_COLOR
-    ? (colorSequence[index % colorSequence.length] ?? "#E8614D")
-    : getColor(color);
+    ? getColor(sequenceColor(index), element)
+    : getColor(color, element);
 };
 
 /** The arc of each segment: its share of the gauge times its fill ratio. */
 const layoutSegments = (
+  element: Element,
   config: SegmentedGaugeConfig,
   bandColor: string | null,
 ): ReadonlyArray<Segment> => {
@@ -102,7 +105,7 @@ const layoutSegments = (
     const fill = Math.min(Math.max(segment.value / max, 0), 1);
     const start = angle;
     angle = start + (endAngle - startAngle) * proportion * fill;
-    const color = segmentColor(segment.color, index, bandColor);
+    const color = segmentColor(element, segment.color, index, bandColor);
     return {
       index,
       label: segment.label,
@@ -241,17 +244,10 @@ type GaugeLayout = {
 };
 
 /** Draws the track and the clip path and the glow filter of the filled parts. */
-const drawTrack = (
-  element: HTMLElement,
-  layout: GaugeLayout,
-  trackColor: string | null,
-  theme: ThemeColors,
-): void => {
+const drawTrack = (element: HTMLElement, layout: GaugeLayout, trackColor: string | null): void => {
   const { defs, g, center, ring, strokeWidth } = layout;
   const track = arc().cornerRadius(strokeWidth / 2)({ ...ring, startAngle, endAngle }) ?? "";
-  g.append("path")
-    .attr("d", track)
-    .attr("fill", trackColor === null ? theme.gridLine : getColor(trackColor));
+  g.append("path").attr("d", track).attr("fill", getTrackColor(trackColor, element));
   defs
     .append("clipPath")
     .attr("id", `${element.id}-gauge-clip`)
@@ -392,10 +388,10 @@ const renderSegmentedGauge = (
     ring: { innerRadius: radius - strokeWidth / 2, outerRadius: radius + strokeWidth / 2 },
     strokeWidth,
   };
-  drawTrack(element, layout, config.trackColor, theme);
+  drawTrack(element, layout, config.trackColor);
   const fillArc = (start: number, end: number): string =>
     arc().cornerRadius(0)({ ...layout.ring, startAngle: start, endAngle: end }) ?? "";
-  const segments = layoutSegments(config, getScoreBandColor(band, element));
+  const segments = layoutSegments(element, config, getScoreBandColor(band, element));
   const animate = animateNow && config.animate && !prefersReducedMotion();
   const paths = drawFills(element, layout, segments, fillArc, animate);
   bindHover(element, paths, hasWeights(config));

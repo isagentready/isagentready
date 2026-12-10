@@ -126,37 +126,73 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 export const graphemes = (value: string): ReadonlyArray<string> =>
   Array.from(segmenter.segment(value), (segment) => segment.segment);
 
+const countCrlf = (value: string): number => {
+  if (!Str.includes("\r\n")(value)) {
+    return 0;
+  }
+  let count = 0;
+  for (let index = 0; index < value.length - 1; index += 1) {
+    if (value[index] === "\r" && value[index + 1] === "\n") {
+      count += 1;
+      index += 1;
+    }
+  }
+  return count;
+};
+
 /** `String.length/1` counts grapheme clusters, not UTF-16 code units. */
 export const length = (value: string): number => {
   if (isAscii(value)) {
-    return Str.replace(value, /\r\n/g, "\n").length;
+    return value.length - countCrlf(value);
   }
-  return graphemes(value).length;
+  let count = 0;
+  for (const _segment of segmenter.segment(value)) {
+    count += 1;
+  }
+  return count;
 };
 
+const scanClusterWindow = (
+  prefix: string,
+  start: number,
+  end: number,
+): { readonly count: number; readonly fromOffset: number; readonly toOffset: number } => {
+  let count = 0;
+  let fromOffset = prefix.length;
+  let toOffset = 0;
+  for (const segment of segmenter.segment(prefix)) {
+    if (count === start) {
+      fromOffset = segment.index;
+    }
+    if (count === end) {
+      return { count: count + 1, fromOffset, toOffset };
+    }
+    count += 1;
+    toOffset = segment.index + segment.segment.length;
+  }
+  return { count, fromOffset, toOffset };
+};
+
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
+
 /**
- * The first `end` clusters of `value`. The function segments a window at the
+ * Clusters `[start, end)` of `value`. The function segments a window at the
  * start of the text and doubles it until the window holds more than `end`
  * clusters. A boundary before the last cluster of a window is final, because
  * a boundary depends only on the text before it and the character after it.
- * A short slice of a long text so reads only the start.
+ * Extending past a trailing high surrogate prevents splitting a surrogate pair.
  */
-const leadingClusters = (value: string, end: number): string => {
+const sliceClusters = (value: string, start: number, end: number): string => {
   let window = Math.max(end * 4, 64);
   for (;;) {
-    const prefix = window >= value.length ? value : Str.slice(value, 0, window);
-    let count = 0;
-    let stop = 0;
-    for (const segment of segmenter.segment(prefix)) {
-      if (count === end) {
-        count += 1;
-        break;
-      }
-      count += 1;
-      stop = segment.index + segment.segment.length;
-    }
+    const endIndex =
+      window < value.length && Option.exists(Str.charCodeAt(window - 1)(value), isHighSurrogate)
+        ? window + 1
+        : window;
+    const prefix = endIndex >= value.length ? value : Str.slice(value, 0, endIndex);
+    const { count, fromOffset, toOffset } = scanClusterWindow(prefix, start, end);
     if (count > end || prefix === value) {
-      return Str.slice(value, 0, stop);
+      return fromOffset >= toOffset ? "" : Str.slice(value, fromOffset, toOffset);
     }
     window *= 2;
   }
@@ -164,12 +200,26 @@ const leadingClusters = (value: string, end: number): string => {
 
 /** `String.slice/3` with a start and a count of grapheme clusters. */
 export const slice = (value: string, start: number, count: number): string => {
+  const take = Math.max(count, 0);
+  if (take === 0 || value === "") {
+    return "";
+  }
   if (start >= 0) {
-    return Arr.join(graphemes(leadingClusters(value, start + Math.max(count, 0))).slice(start), "");
+    const end = start + take;
+    // Check only the prefix plus one lookahead code unit so a short slice never scans a long tail.
+    const lookahead = value.length <= end ? value : Str.slice(value, 0, end + 1);
+    if (isAscii(lookahead) && !Str.includes("\r\n")(lookahead)) {
+      return Str.slice(value, start, end);
+    }
+    return sliceClusters(value, start, end);
+  }
+  if (isAscii(value) && !Str.includes("\r\n")(value)) {
+    const from = Math.max(value.length + start, 0);
+    return Str.slice(value, from, from + take);
   }
   const clusters = graphemes(value);
-  const from = start < 0 ? Math.max(clusters.length + start, 0) : start;
-  return Arr.join(clusters.slice(from, from + Math.max(count, 0)), "");
+  const from = Math.max(clusters.length + start, 0);
+  return Arr.join(clusters.slice(from, from + take), "");
 };
 
 const codePointByteSize = (character: string): number =>

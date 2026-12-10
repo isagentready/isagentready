@@ -17,20 +17,18 @@ import type { ReportV4 } from "@isagentready/report/next/report-v4";
 import type { ReportV3 } from "@isagentready/report/schema";
 import type { StoredScan } from "@isagentready/report/stored-scan";
 import { Scanning } from "@isagentready/db/Scanning";
-import { siteHeadline } from "@isagentready/scan-page/build";
 import { isUuid, OG_CARD_VERSION, ogObjectKey, sha256Hex } from "@isagentready/rendering/keys";
 import { type OgHeadline, ogCardSvg, ogModel } from "@isagentready/rendering/og-card";
 import { ogCardV4 } from "@isagentready/rendering/og-card-v4";
 import { type ReportSite, reportV4Model } from "@isagentready/rendering/report-v4-model";
 import { type OgRenderFailed, ogPng } from "@isagentready/rendering/og-png";
-import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
 import { publicDomain } from "../scans/target.ts";
 import { RenderBucket, type RenderStorageFailed } from "./services.ts";
+import { v3CategoryHeadline } from "./siteHeadline.ts";
 import { loadReport } from "./storedReport.ts";
 import { renderTexts } from "./texts.ts";
 
@@ -94,23 +92,11 @@ const resolveScan = (
  * The headline of a v3 card: the headline of the scan page of the site. On
  * WebMCP Audit the card names the protocol category that the score measures.
  */
-const v3Headline = (scan: StoredScan, report: ReportV3, site: ReportSite): OgHeadline => {
-  const headline = siteHeadline(site, scan, report);
-  if (site === "isagentready") {
-    return headline;
-  }
-  const protocols = Arr.findFirst(
-    report.categories,
-    (category) => category.id === "agent_protocols",
-  );
-  return {
-    ...headline,
-    category: Option.getOrElse(
-      Option.flatMapNullishOr(protocols, (category) => category.label),
-      () => renderTexts("en").categoryShort.agent_protocols,
-    ),
+const v3Headline = (scan: StoredScan, report: ReportV3, site: ReportSite): OgHeadline =>
+  v3CategoryHeadline(scan, report, site, renderTexts("en")) ?? {
+    score: report.overall_score,
+    grade: report.letter_grade,
   };
-};
 
 /**
  * The SVG of the OG card of a stored scan on a site. The card shows the
@@ -160,8 +146,7 @@ export const ogImage = (input: {
   Scanning | ScanDocumentStore | RenderBucket | RequestQuota | OgLocks | OgFonts
 > =>
   Effect.gen(function* () {
-    const domain =
-      input.domain.length > 253 ? undefined : publicDomain(Str.toLowerCase(input.domain));
+    const domain = input.domain.length > 253 ? undefined : publicDomain(input.domain);
     if (domain === undefined) {
       return fallback("invalid_domain");
     }

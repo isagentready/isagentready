@@ -25,7 +25,7 @@ export interface Target {
   readonly origin: string;
   /** The host as entered, in lower case. robots.txt names this host. */
   readonly host: string;
-  /** The host without `www.`. The scan call to action uses it. */
+  /** The host without one leading `www.` (`Helpers.extract_domain/1`). The llms.txt draft names the site with it. */
   readonly domain: string;
   /** The path and query of the input, or `null` for the site root. */
   readonly path: string | null;

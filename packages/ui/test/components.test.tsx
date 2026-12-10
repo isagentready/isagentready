@@ -358,6 +358,19 @@ const rewrite = (name: string, html: string): string =>
     .reduce((result, difference) => difference.phoenix?.(result) ?? result, html);
 
 describe("the known differences", () => {
+  it("add the card fill only to a light element with a bg-card class token", () => {
+    const card = '<div class="p-6 bg-card-teal text-ink" data-theme="light">A</div>';
+    expect(rewrite("cards/card", card)).toBe(
+      '<div class="p-6 bg-card-teal text-ink" data-theme="light" data-card-fill="teal">A</div>',
+    );
+    const hover = '<button class="hover:bg-card-coral" data-theme="light">A</button>';
+    const label = '<div aria-label="bg-card-teal" class="p-6" data-theme="light">A</div>';
+    const dark = '<div class="bg-card-gold" data-theme="dark">A</div>';
+    for (const html of [hover, label, dark]) {
+      expect(rewrite("cards/card", html)).toBe(html);
+    }
+  });
+
   it("remove the article heading weights only from the prose case", () => {
     const h3 = '<h3 class="text-editorial-heading text-xl font-semibold mt-8 mb-3">A</h3>';
     expect(rewrite("prose/default", h3)).toBe(

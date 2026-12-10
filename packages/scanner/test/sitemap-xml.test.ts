@@ -88,20 +88,23 @@ describe("parseSitemap", () => {
     expect(view(parseSitemap(body))).toEqual({ kind: "urlset", entries: [["x", ""]] });
   });
 
-  it(
-    "reads hostile input in linear time",
-    () => {
-      const bodies = (size: number): ReadonlyArray<string> => [
-        `<urlset>${Str.repeat("<url", 4 * size)}`,
-        `<urlset><url><loc>${Str.repeat("&amp", 4 * size)}`,
-        `<urlset>${Str.repeat("<!-- -", 3 * size)}`,
-        `<urlset><url a="${Str.repeat("&", 6 * size)}`,
-      ];
-      expectLinearTime(3_125, bodies, (list) => {
-        for (const body of list) {
-          parseSitemap(body);
-        }
-      });
+  it.each([
+    ["unclosed url tags", 6_250, (size: number) => `<urlset>${Str.repeat("<url", size)}`],
+    [
+      "unclosed entities in loc",
+      6_250,
+      (size: number) => `<urlset><url><loc>${Str.repeat("&amp", size)}`,
+    ],
+    ["unclosed comments", 4_500, (size: number) => `<urlset>${Str.repeat("<!-- -", size)}`],
+    [
+      "unclosed entities in attributes",
+      9_000,
+      (size: number) => `<urlset><url a="${Str.repeat("&", size)}`,
+    ],
+  ] as const)(
+    "reads hostile input (%s) in linear time",
+    (_name, size, make) => {
+      expectLinearTime(size, make, parseSitemap);
     },
     heavyTestTimeout,
   );

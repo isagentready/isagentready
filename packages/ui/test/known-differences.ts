@@ -56,6 +56,17 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "*",
     group: "all",
     reason:
+      "A coral, teal, cyan or gold card names its fill in `data-card-fill`. The charts in the card read it and draw in ink, because no palette color has 3:1 contrast on these fills. Phoenix has no such attribute.",
+    phoenix: (html) =>
+      html.replaceAll(
+        /<([a-z]+)\b(?=[^>]*\sdata-theme="light")(?=[^>]*\sclass="(?:[^"]*\s)?bg-card-(coral|teal|cyan|gold)[\s"])([^>]*)>/g,
+        '<$1$3 data-card-fill="$2">',
+      ),
+  },
+  {
+    story: "*",
+    group: "all",
+    reason:
       'Phoenix renders `src=""` on a hidden favicon image (company badge, URL input). React does not render an empty `src`. The browser makes no request in both cases, and the behaviour sets `src` on mount.',
     phoenix: (html) => html.replaceAll(/(<img[^>]*?) src(?:="")?(?=[\s>])/g, "$1"),
   },

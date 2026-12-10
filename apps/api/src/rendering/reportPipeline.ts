@@ -19,6 +19,8 @@ import { isPdf, reportObjectKey, sha256Hex } from "@isagentready/rendering/keys"
 import { reportHtml } from "@isagentready/rendering/report-html";
 import { reportHtmlV4 } from "@isagentready/rendering/report-v4";
 import { reportModel } from "@isagentready/rendering/report-model";
+import type { ReportSite } from "@isagentready/rendering/report-v4-model";
+import type { RenderLocale } from "@isagentready/rendering/texts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -36,7 +38,8 @@ import {
 } from "./services.ts";
 import { ReportDeliveryFailed, ReportMailer } from "../scanPage/services.ts";
 import { withInfraRetry } from "../workflow/steps.ts";
-import { loadReport } from "./storedReport.ts";
+import { v3CategoryHeadline } from "./siteHeadline.ts";
+import { type LoadedReport, loadReport } from "./storedReport.ts";
 import { renderLocale, renderTexts } from "./texts.ts";
 
 export interface ReportSettings {
@@ -133,6 +136,37 @@ const GateOutcome = Schema.Union([
   Schema.TaggedStruct("OverBudget", { retryAfterMs: Schema.Finite }),
 ]);
 
+/**
+ * The HTML of the PDF report of a loaded scan on a site. The headline is
+ * the headline of the scan page of that site. The printer turns the HTML
+ * into the PDF.
+ */
+export const reportDocumentHtml = (
+  loaded: LoadedReport,
+  options: {
+    readonly locale: RenderLocale;
+    readonly generatedAt: string;
+    readonly site: ReportSite;
+  },
+): string => {
+  const render = {
+    texts: renderTexts(options.locale),
+    fonts: reportFonts,
+    generatedAt: options.generatedAt,
+  };
+  const { report, scan } = loaded;
+  return report.schema_version === "4"
+    ? reportHtmlV4(report, render, options.site)
+    : reportHtml({
+        ...render,
+        model: reportModel(
+          report,
+          scan,
+          v3CategoryHeadline(scan, report, options.site, render.texts),
+        ),
+      });
+};
+
 /** `ReportJob.perform/1`: skip a missing or completed request, reuse an existing report. */
 const loadStep = (requestId: string) =>
   Activity.make({
@@ -210,16 +244,11 @@ const renderStep = (requestId: string, job: RenderJob) =>
       if (Option.isNone(loaded)) {
         return { _tag: "NoReport" as const };
       }
-      const options = {
-        texts: renderTexts(renderLocale(job.locale)),
-        fonts: reportFonts,
+      const html = reportDocumentHtml(loaded.value, {
+        locale: renderLocale(job.locale),
         generatedAt: DateTime.formatIso(DateTime.makeUnsafe(job.requestedAt)),
-      };
-      const { report, scan } = loaded.value;
-      const html =
-        report.schema_version === "4"
-          ? reportHtmlV4(report, options, job.site ?? "isagentready")
-          : reportHtml({ ...options, model: reportModel(report, scan) });
+        site: job.site ?? "isagentready",
+      });
       const printer = yield* PdfPrinter;
       const printed = yield* printer.print(html).pipe(
         Effect.timeoutOrElse({

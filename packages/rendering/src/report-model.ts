@@ -77,6 +77,11 @@ export interface ReportModel {
   readonly domain: string;
   /** The score and the grade, or `null` when either is missing (`headline_pair/2`). */
   readonly headline: { readonly score: number; readonly grade: string } | null;
+  /**
+   * The category that the headline measures, or `null` when the headline is
+   * the score of the site. WebMCP Audit leads with Agent interfaces.
+   */
+  readonly headlineCategory: string | null;
   readonly methodologyVersion: string;
   /** ISO 8601 time of the scan, or `null` when the report has none. */
   readonly scannedAt: string | null;
@@ -172,11 +177,23 @@ const checkpointRow = (
   profiles: profiles.get(checkpoint.id) ?? [],
 });
 
+/** The headline of a site that leads with one category, as the scan page of that site shows it. */
+export interface CategoryHeadline {
+  readonly score: number | null;
+  readonly grade: string | null;
+  readonly category: string;
+}
+
 /**
  * Builds the model of the PDF report from the public v3 report of a scan
- * and its stored source (for the profiles of each checkpoint).
+ * and its stored source (for the profiles of each checkpoint). Without a
+ * category headline, the headline is the score of the site.
  */
-export const reportModel = (report: ReportV3, source: StoredScan): ReportModel => {
+export const reportModel = (
+  report: ReportV3,
+  source: StoredScan,
+  categoryHeadline: CategoryHeadline | null = null,
+): ReportModel => {
   const profiles = profilesById(source);
   const categories = Arr.map(
     Arr.sort(report.categories, byCategoryRank),
@@ -209,13 +226,20 @@ export const reportModel = (report: ReportV3, source: StoredScan): ReportModel =
       text: plainText(issue.recommendation, TEXT_BOUNDS.recommendation),
     }),
   );
-  const score = integer(report.overall_score);
+  const headline = categoryHeadline ?? {
+    score: report.overall_score,
+    grade: report.letter_grade,
+    category: null,
+  };
+  const score = integer(headline.score);
   return {
     domain: plainText(report.domain, TEXT_BOUNDS.domain),
     headline:
-      score !== null && report.letter_grade !== null
-        ? { score, grade: plainText(report.letter_grade, 2) }
+      score !== null && headline.grade !== null
+        ? { score, grade: plainText(headline.grade, 2) }
         : null,
+    headlineCategory:
+      headline.category === null ? null : plainText(headline.category, TEXT_BOUNDS.categoryLabel),
     methodologyVersion: plainText(report.methodology_version, TEXT_BOUNDS.methodology),
     scannedAt: report.scanned_at,
     profiles: Arr.map(PROFILE_ORDER, (id) => ({ id, state: profileState(report.profiles[id]) })),

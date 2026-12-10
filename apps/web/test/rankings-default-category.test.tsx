@@ -275,7 +275,7 @@ describe("the filter form without JavaScript", () => {
     // Issue 332: without JavaScript a phone showed no category control. The Filters button and
     // the pills were hidden, and the table hides its category headers below 1024 px.
     const pillsWrapper = (html: string): string =>
-      /<div class="([^"]*)"><nav[^>]*id="category-filter"/.exec(html)?.[1] ?? "";
+      /<div[^>]*\sclass="([^"]*)"><nav[^>]*id="category-filter"/.exec(html)?.[1] ?? "";
     const withTable = pillsWrapper(render(defaultShellConfig, {}));
     expect(withTable.split(" ")).toContain("hidden");
     expect(withTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
@@ -283,6 +283,39 @@ describe("the filter form without JavaScript", () => {
     const withoutTable = pillsWrapper(render(defaultShellConfig, { rows: [], total: 0 }));
     expect(withoutTable.split(" ")).toContain("lg:block");
     expect(withoutTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
+  });
+
+  it("names the submit button Zoeken on the Dutch page", () => {
+    // Public issue 26: the button shared the message of the category label and read
+    // "Zoeksignalen" ("search signals").
+    const submit = (html: string): string =>
+      (
+        /<noscript>.*?<button[^>]*>(.*?)<\/button>.*?<\/noscript>/s.exec(html)?.[1] ?? ""
+      ).replaceAll(/<[^>]*>/g, "");
+    expect(submit(render(defaultShellConfig, {}, "nl"))).toBe("Zoeken");
+    expect(submit(render(defaultShellConfig, {}, "en"))).toBe("Search");
+  });
+});
+
+describe("the Filters button on a narrow screen", () => {
+  it("names each part that it shows in aria-controls", () => {
+    // Public issue 25: the button named only the selects, not the category pills.
+    const html = render(defaultShellConfig, {});
+    const controls = /aria-controls="([^"]*)"/.exec(tagOf(html, "rankings-filters-toggle"))?.[1];
+    const ids = (controls ?? "").split(" ");
+    expect(ids).toEqual(["rankings-filter-controls", "rankings-category-controls"]);
+    for (const id of ids) {
+      expect(tagOf(html, id)).not.toBe("");
+    }
+    expect(html).toMatch(/id="rankings-category-controls"[^>]*><nav[^>]*id="category-filter"/);
+  });
+
+  it("names only the selects on webmcpaudit.com, which shows no category pills", () => {
+    const html = render(webmcp, {});
+    expect(tagOf(html, "rankings-filters-toggle")).toContain(
+      'aria-controls="rankings-filter-controls"',
+    );
+    expect(html).not.toContain("rankings-category-controls");
   });
 });
 

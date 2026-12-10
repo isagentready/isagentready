@@ -3230,6 +3230,20 @@
           "In afwachting"
         ]
       }
+    },
+    {
+      "id": "web_search_ee8672ab",
+      "context": null,
+      "msgid": "Search",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Search"
+        ],
+        "nl": [
+          "Zoeken"
+        ]
+      }
     }
   ]
 }

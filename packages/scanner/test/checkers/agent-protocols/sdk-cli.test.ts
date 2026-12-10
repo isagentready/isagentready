@@ -165,6 +165,61 @@ describe("SdkCli (4.28)", () => {
     }),
   );
 
+  it.effect("an SDK registry link with white space around the href proves an SDK", () =>
+    Effect.gen(function* () {
+      for (const href of [
+        " https://www.npmjs.com/package/example-sdk",
+        "\nhttps://pypi.org/project/example-sdk/ ",
+      ]) {
+        const checkpoint = yield* run(`<a href="${href}">SDK</a><code>npx example-cli</code>`);
+        expect(checkpoint.status, href).toBe("pass");
+        expect(checkpoint.observed, href).toMatchObject({ cli: true, sdk: true });
+      }
+    }),
+  );
+
+  it.effect("a registry URL in an attribute other than href is no registry link", () =>
+    Effect.gen(function* () {
+      for (const attribute of ["data-href", "data-x-href", ":href"]) {
+        const checkpoint = yield* run(
+          `<a href="/docs" ${attribute}="https://www.npmjs.com/package/example-sdk">Docs</a>`,
+        );
+        expect(checkpoint.status, attribute).toBe("fail");
+        expect(checkpoint.observed, attribute).toMatchObject({ registries: [], sdk: false });
+      }
+    }),
+  );
+
+  it.effect("an SVG xlink:href link to Homebrew counts as a CLI registry link", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* run(
+        '<svg><a xlink:href="https://formulae.brew.sh/formula/jq"><text>Install jq</text></a></svg>',
+      );
+      expect(checkpoint.observed).toMatchObject({ registries: ["homebrew"], cli: true });
+    }),
+  );
+
+  it.effect("an href inside the value of another attribute is no registry link", () =>
+    Effect.gen(function* () {
+      const checkpoint = yield* run(
+        `<a data-href="example href='https://www.npmjs.com/package/example-sdk'">Docs</a>`,
+      );
+      expect(checkpoint.status).toBe("fail");
+      expect(checkpoint.observed).toMatchObject({ registries: [], sdk: false });
+    }),
+  );
+
+  it.effect("a no-break space before an SDK href is no SDK link", () =>
+    Effect.gen(function* () {
+      // The URL parser keeps U+00A0, so the link resolves on the site itself.
+      const checkpoint = yield* run(
+        '<a href="&nbsp;https://www.npmjs.com/package/example-sdk">SDK</a><code>npx example-cli</code>',
+      );
+      expect(checkpoint.status).toBe("partial");
+      expect(checkpoint.observed).toMatchObject({ cli: true, sdk: false });
+    }),
+  );
+
   it.effect("CLI installation docs alone are partial", () =>
     Effect.gen(function* () {
       const checkpoint = yield* run("<p>Home</p>", [

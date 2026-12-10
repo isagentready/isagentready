@@ -146,6 +146,32 @@ test(
   }),
 );
 
+test(
+  "the asset layer keeps each hashed build file for a year and keeps the indexing rule",
+  Effect.gen(function* () {
+    const { html } = yield* page("/en/rankings");
+    const files = Arr.dedupe(
+      Arr.map(
+        Array.from(Str.matchAll(/"(\/assets\/[^"]+\.(?:css|js))"/gu)(html)),
+        (m) => m[1] ?? "",
+      ),
+    );
+    expect(Arr.some(files, Str.endsWith(".css"))).toBe(true);
+    expect(Arr.some(files, Str.endsWith(".js"))).toBe(true);
+    for (const file of files) {
+      const { status, headers } = yield* page(file);
+      expect(status, file).toBe(200);
+      expect(headers["cache-control"], file).toBe("public, max-age=31536000, immutable");
+      // The stack lane stage blocks indexing, so the `/*` rule still applies to the same file.
+      expect(headers["x-robots-tag"], file).toBe("noindex, nofollow");
+    }
+    // A file outside `/assets/` keeps the default of the asset layer.
+    const { status, headers } = yield* page("/favicon.svg");
+    expect(status).toBe(200);
+    expect(headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
+  }),
+);
+
 /** The HTML between the first `start` and the next `end`, or "". */
 const between = (html: string, start: string, end: string): string =>
   Option.getOrElse(

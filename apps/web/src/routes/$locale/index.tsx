@@ -153,6 +153,7 @@ const Home = (): ReactElement => {
       >
         <ScanEntryForm
           locale={locale}
+          origin={{ type: "home" }}
           size="lg"
           placeholder={m.default_enter_website_url_ef09c32b()}
           buttonText={m.web_scan_now_1d74dd36()}

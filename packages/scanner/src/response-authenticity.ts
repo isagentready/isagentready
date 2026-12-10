@@ -10,6 +10,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { byteSize, takeBytes, trim } from "./elixir.ts";
@@ -480,106 +481,123 @@ export interface LlmsLinkEvidence {
   readonly successful_links: number;
 }
 
-const unicodeSpaceCharacter = new RegExp(`^${unicodeSpace}$`, "u");
+const unicodeSpaceInner = Str.slice(unicodeSpace, 1, -1);
+const runEndPattern = new RegExp(`[)${unicodeSpaceInner}]`, "gu");
+const nonSpacePattern = new RegExp(`[^${unicodeSpaceInner}]`, "gu");
 
-/**
- * Position tables for the link scan, each built in one backward pass:
- * the next `]`, the end of the target run (the next space or `)`), the next
- * non-space character and the next `"`. With them, each candidate costs a
- * fixed number of steps, so the scan is linear.
- */
-interface LinkTables {
-  readonly closing: Int32Array;
-  readonly runEnd: Int32Array;
-  readonly nonSpace: Int32Array;
-  readonly quote: Int32Array;
-}
-
-/** For each position, the first index at or after it where `matches` holds, else `fallback`. */
-const nextIndexes = (
-  body: string,
-  matches: (character: string) => boolean,
-  fallback: number,
-): Int32Array => {
-  const table = new Int32Array(body.length + 1).fill(fallback);
-  for (let index = body.length - 1; index >= 0; index -= 1) {
-    table[index] = matches(body[index] ?? "") ? index : (table[index + 1] ?? fallback);
-  }
-  return table;
+const indexOrEnd = (body: string, literal: string, from: number): number => {
+  const found = Str.indexOf(body, literal, from);
+  return Option.isSome(found) ? found.value : body.length;
 };
 
-const isSpace = (character: string): boolean => unicodeSpaceCharacter.test(character);
+const patternOrEnd = (pattern: RegExp, body: string, from: number): number => {
+  const found = indexFrom(pattern, body, from);
+  return found === -1 ? body.length : found;
+};
 
-const linkTables = (body: string): LinkTables => ({
-  closing: nextIndexes(body, (character) => character === "]", -1),
-  runEnd: nextIndexes(body, (character) => character === ")" || isSpace(character), body.length),
-  nonSpace: nextIndexes(body, (character) => !isSpace(character), body.length),
-  quote: nextIndexes(body, (character) => character === '"', -1),
-});
+/**
+ * Monotonic forward cursors for the Markdown link scan: the next `]`, the next
+ * target terminator (`)` or Unicode space), the next non-space character, and
+ * the next `"`. Because every query index advances monotonically, each cursor
+ * moves across `body` at most once without allocating full-body index tables.
+ */
+interface LinkCursors {
+  nextClose: number;
+  nextRunEnd: number;
+  nextNonSpace: number;
+  nextQuote: number;
+}
 
 /** The end of `\s+"[^"]*"\)` after the target run that ends at `runEnd`, or `undefined`. */
-const titleEnd = (body: string, tables: LinkTables, runEnd: number): number | undefined => {
-  const title = tables.nonSpace[runEnd] ?? body.length;
-  const close = body[title] === '"' ? (tables.quote[title + 1] ?? -1) : -1;
-  return close >= 0 && body[close + 1] === ")" ? close + 2 : undefined;
+const nextTitleEnd = (body: string, cursors: LinkCursors, runEnd: number): number | undefined => {
+  if (cursors.nextNonSpace < runEnd) {
+    cursors.nextNonSpace = patternOrEnd(nonSpacePattern, body, runEnd);
+  }
+  const title = cursors.nextNonSpace;
+  if (body[title] !== '"') {
+    return undefined;
+  }
+  if (cursors.nextQuote < title + 1) {
+    cursors.nextQuote = indexOrEnd(body, '"', title + 1);
+  }
+  const closeQuote = cursors.nextQuote;
+  return closeQuote < body.length && body[closeQuote + 1] === ")" ? closeQuote + 2 : undefined;
 };
 
 /**
  * The match of `\(([^\s)]+)(?:\s+"[^"]*")?\)` that starts at the `(` at
- * `open`, or `undefined`. The match is unique at a given `(`: the target run
- * stops at the first space or `)`.
+ * `openParen`, or `undefined`. The match is unique at a given `(`: the target
+ * run stops at the first space or `)`.
  */
-const linkTail = (
+const nextLinkTail = (
   body: string,
-  tables: LinkTables,
-  open: number,
+  cursors: LinkCursors,
+  openParen: number,
 ): { readonly end: number; readonly target: string } | undefined => {
-  const runEnd = tables.runEnd[open + 1] ?? body.length;
-  if (runEnd === open + 1 || runEnd >= body.length) {
+  const runStart = openParen + 1;
+  if (cursors.nextRunEnd < runStart) {
+    cursors.nextRunEnd = patternOrEnd(runEndPattern, body, runStart);
+  }
+  const runEnd = cursors.nextRunEnd;
+  if (runEnd === runStart || runEnd >= body.length) {
     return undefined;
   }
-  const end = body[runEnd] === ")" ? runEnd + 1 : titleEnd(body, tables, runEnd);
-  return end === undefined ? undefined : { end, target: Str.slice(body, open + 1, runEnd) };
+  const end = body[runEnd] === ")" ? runEnd + 1 : nextTitleEnd(body, cursors, runEnd);
+  return end === undefined ? undefined : { end, target: Str.slice(body, runStart, runEnd) };
 };
 
-/** The tail of a link whose `[` is at `open`, or `undefined`. */
-const linkAt = (
-  body: string,
-  tables: LinkTables,
-  open: number,
-): { readonly end: number; readonly target: string } | undefined => {
-  const close = tables.closing[open + 1] ?? -1;
-  return close > open + 1 && body[close + 1] === "("
-    ? linkTail(body, tables, close + 1)
-    : undefined;
+const nextClosingBracket = (body: string, cursors: LinkCursors, from: number): number => {
+  if (cursors.nextClose < from) {
+    cursors.nextClose = indexOrEnd(body, "]", from);
+  }
+  return cursors.nextClose;
 };
+
+const linkAtBracket = (
+  body: string,
+  cursors: LinkCursors,
+  open: number,
+  close: number,
+): { readonly end: number; readonly target: string } | undefined =>
+  close > open + 1 && body[close + 1] === "(" ? nextLinkTail(body, cursors, close + 1) : undefined;
 
 /**
- * The first `limit` leftmost matches of `@markdown_link_pattern`
- * (`\[[^\]]+\]\(([^\s)]+)(?:\s+"[^"]*")?\)` with the `u` flag), in order.
- * A JavaScript regex takes quadratic time on many `[` without a `]`. With
- * the position tables, each `[` costs a fixed number of steps.
+ * Visits leftmost matches of `@markdown_link_pattern`
+ * (`\[[^\]]+\]\(([^\s)]+)(?:\s+"[^"]*")?\)` with the `u` flag) in order.
+ * Stops when `visit` returns `false`.
  */
-const markdownLinks = (
-  body: string,
-  limit: number,
-): ReadonlyArray<{ readonly end: number; readonly target: string }> => {
-  const tables = linkTables(body);
-  const links: Array<{ readonly end: number; readonly target: string }> = [];
-  let open = indexFrom(/\[/g, body, 0);
-  while (open >= 0 && links.length < limit) {
-    const link = linkAt(body, tables, open);
-    if (link !== undefined) {
-      links.push(link);
+const visitMarkdownLinks = (body: string, visit: (target: string) => boolean): void => {
+  const cursors: LinkCursors = { nextClose: -1, nextRunEnd: -1, nextNonSpace: -1, nextQuote: -1 };
+  let open = indexOrEnd(body, "[", 0);
+  while (open < body.length) {
+    const close = nextClosingBracket(body, cursors, open + 1);
+    if (close >= body.length) {
+      break;
     }
-    open = indexFrom(/\[/g, body, link === undefined ? open + 1 : link.end);
+    const link = linkAtBracket(body, cursors, open, close);
+    if (link !== undefined) {
+      if (!visit(link.target)) {
+        break;
+      }
+      open = indexOrEnd(body, "[", link.end);
+      continue;
+    }
+    if (cursors.nextRunEnd >= body.length) {
+      break;
+    }
+    open = indexOrEnd(body, "[", body[close + 1] === "(" ? close + 2 : close + 1);
   }
-  return links;
 };
 
 /** The targets of all Markdown links of `body`, as `Regex.scan/3` with the link pattern gives them. */
-export const markdownLinkTargets = (body: string): ReadonlyArray<string> =>
-  Arr.map(markdownLinks(body, Number.POSITIVE_INFINITY), (link) => link.target);
+export const markdownLinkTargets = (body: string): ReadonlyArray<string> => {
+  const targets: Array<string> = [];
+  visitMarkdownLinks(body, (target) => {
+    targets.push(target);
+    return true;
+  });
+  return targets;
+};
 
 /** `markdown_targets/2`: same-origin targets in order, at most 3, from at most 64 links. */
 const markdownTargets = (
@@ -588,16 +606,14 @@ const markdownTargets = (
 ): { readonly targets: ReadonlyArray<string>; readonly candidates: number } => {
   const targets: Array<string> = [];
   let candidates = 0;
-  for (const link of markdownLinks(takeBytes(body, maxLlmsScanBytes), maxLlmsCandidates)) {
-    if (candidates >= maxLlmsCandidates || targets.length >= maxLlmsLinks) {
-      break;
-    }
-    const resolved = resolveUrl(baseUrl, link.target);
+  visitMarkdownLinks(takeBytes(body, maxLlmsScanBytes), (target) => {
+    const resolved = resolveUrl(baseUrl, target);
     if (resolved !== undefined && sameOrigin(baseUrl, resolved) && !targets.includes(resolved)) {
       targets.push(resolved);
     }
     candidates += 1;
-  }
+    return candidates < maxLlmsCandidates && targets.length < maxLlmsLinks;
+  });
   return { targets, candidates };
 };
 

@@ -13,6 +13,8 @@
  * renders it as text.
  */
 import { rankingBand } from "./ranking-colors.ts";
+import { CompositionTable, type StepCategory } from "./scan/composition.tsx";
+import { latestPath, snapshotPath } from "./scan/paths.ts";
 import { compareScoreSummary } from "./compare-summary.ts";
 import { groupTitles, outcomeReason } from "./ranking-outcomes.ts";
 import { m } from "@isagentready/i18n";
@@ -994,6 +996,75 @@ const Scoreboard = ({
   </Card>
 );
 
+/** The sides of a comparison of contract 4.0, each with its score composition. */
+const compositionSides = (
+  view: CompareResult,
+): ReadonlyArray<{ readonly side: SideResult; readonly categories: ReadonlyArray<StepCategory> }> =>
+  view.a.composition === undefined || view.b.composition === undefined
+    ? []
+    : [
+        { side: view.a, categories: view.a.composition },
+        { side: view.b, categories: view.b.composition },
+      ];
+
+/**
+ * The report of the compared scan. A later scan of the site does not change it, so a category
+ * row opens the same score that the row shows.
+ */
+const reportPath = (locale: string, side: SideResult): string => {
+  const domain = encodeURIComponent(side.domain);
+  return side.scanId === undefined
+    ? latestPath(locale, domain)
+    : snapshotPath(locale, domain, side.scanId);
+};
+
+/**
+ * How the score of each site is built: the same composition as the scan report, one card per
+ * site. A category row links to that category in the report of the compared scan.
+ */
+const Compositions = ({
+  locale,
+  view,
+}: {
+  readonly locale: string;
+  readonly view: CompareResult;
+}): ReactElement | null => {
+  const sides = compositionSides(view);
+  return sides.length === 0 ? null : (
+    <section
+      id="compare-composition"
+      aria-labelledby="compare-composition-title"
+      className="space-y-4"
+    >
+      <Eyebrow as="h2" id="compare-composition-title">
+        {m.web_how_the_score_is_built_a7ac4262()}
+      </Eyebrow>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {sides.map(({ side, categories }) => (
+          <Card key={side.domain} size="md" surface="default" data-compare-composition="">
+            <h3 className="flex min-w-0 items-center gap-2">
+              <CompanyBadge
+                url={`https://${side.domain}`}
+                name={side.domain}
+                size="xs"
+                aria-hidden="true"
+              />
+              <SiteName domain={side.domain} className="text-sm font-semibold" />
+            </h3>
+            <CompositionTable
+              className="mt-2"
+              categories={categories}
+              locale={locale}
+              href={(id) => `${reportPath(locale, side)}#cat-${id}`}
+              caption={`${side.domain}: ${m.web_category_scores_and_the_points_that_8b4a93f9()}`}
+            />
+          </Card>
+        ))}
+      </div>
+    </section>
+  );
+};
+
 /** The category cards of a comparison: one card per category, with the paired checkpoints. */
 const CategoryCards = ({ view }: { readonly view: CompareResult }): ReactElement => (
   <>
@@ -1197,6 +1268,7 @@ const CompareResultView = ({
                   ))}
                 </dl>
               </ResultDisclosure>
+              <Compositions locale={locale} view={view} />
               <CompareResults view={view} />
             </>
           )}

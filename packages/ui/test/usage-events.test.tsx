@@ -3,7 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { CodeBlock } from "../src/atoms/code-block.tsx";
 import { CopyButton } from "../src/atoms/copy-button.tsx";
 import { CommandBlock } from "../src/features/command-block.tsx";
-import { DevToolsCard, SkillInstallCard } from "../src/features/platform-install.tsx";
+import {
+  DevToolsCard,
+  SkillInstallCard,
+  type Platform,
+} from "../src/features/platform-install.tsx";
 import { ShareButtons } from "../src/features/share-buttons.tsx";
 import { installTabSelectedDetail, snippetCopiedDetail } from "../src/lib/usage-events.ts";
 
@@ -36,18 +40,27 @@ describe("usage events", () => {
     for (const value of ["example.test", "192.168.0.1", "isagentready.com"]) {
       expect(snippetCopiedDetail(element({ copySnippet: value }))).toBeNull();
     }
-    expect(snippetCopiedDetail(element({ copySnippet: "cli", copyText: "x" }, "deploy"))).toEqual({
-      snippet: "cli",
+    expect(
+      snippetCopiedDetail(element({ copySnippet: "cli-install", copyText: "x" }, "deploy")),
+    ).toEqual({
+      snippet: "cli-install",
       row: undefined,
     });
   });
 
+  it("reports only the ids of the known list, so a slug that no component uses never passes", () => {
+    for (const value of ["localhost", "claude-code", "code-rust", "probe-step-6", "admin"]) {
+      expect(snippetCopiedDetail(element({ copySnippet: value }))).toBeNull();
+      expect(installTabSelectedDetail(element({}, "scan"), value)).toBeNull();
+    }
+  });
+
   it("reports a tab choice only inside a scan or fix row", () => {
-    expect(installTabSelectedDetail(element({}, "scan"), "claude-code")).toEqual({
-      tool: "claude-code",
+    expect(installTabSelectedDetail(element({}, "scan"), "claude")).toEqual({
+      tool: "claude",
       row: "scan",
     });
-    expect(installTabSelectedDetail(element({}), "claude-code")).toBeNull();
+    expect(installTabSelectedDetail(element({}), "claude")).toBeNull();
     expect(installTabSelectedDetail(element({}, "fix"), "Claude Code")).toBeNull();
   });
 
@@ -71,8 +84,12 @@ describe("usage events", () => {
   });
 
   it("marks each install card row and names each copy button after its tool", () => {
-    const scan = [{ id: "docker", label: "Docker", command: "docker run x" }];
-    const fix = [{ id: "codex", label: "Codex", command: "codex skills add x" }];
+    const scan: ReadonlyArray<Platform> = [
+      { id: "docker", label: "Docker", command: "docker run x" },
+    ];
+    const fix: ReadonlyArray<Platform> = [
+      { id: "codex", label: "Codex", command: "codex skills add x" },
+    ];
     for (const variant of ["hero", "compact"] as const) {
       const html = renderToStaticMarkup(
         <DevToolsCard variant={variant} mcpPlatforms={scan} skillPlatforms={fix} />,

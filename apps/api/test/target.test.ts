@@ -27,10 +27,30 @@ describe("scanTarget", () => {
       url: "http://example.com/",
       domain: "example.com",
     });
+    expect(scanTarget("https://www.WWW.example.org/x")).toEqual({
+      ok: true,
+      url: "https://example.org/",
+      domain: "example.org",
+    });
+    // The lower case is `String.downcase/1`, as in the website rows of Phoenix:
+    // a final capital sigma becomes U+03C3, not U+03C2.
+    expect(scanTarget("WWW.ΟΣ-1.gr")).toMatchObject({ ok: true, domain: "οσ-1.gr" });
+    expect(publicDomain("WWW.ΟΣ-1.gr")).toBe("οσ-1.gr");
     expect(scanTarget("HTTPS://Sub.Example.co.uk")).toEqual({
       ok: true,
       url: "https://sub.example.co.uk/",
       domain: "sub.example.co.uk",
+    });
+  });
+
+  it("refuses a host that is a private address without its `www.` labels", () => {
+    expect(scanTarget("www.127.0.0.1")).toEqual({
+      ok: false,
+      message: "Cannot scan local or private addresses",
+    });
+    expect(scanTarget("http://www.www.10.0.0.8/")).toEqual({
+      ok: false,
+      message: "Cannot scan local or private addresses",
     });
   });
 

@@ -117,7 +117,7 @@ const colorBand = (score: number | undefined, grade: string): ScoreBand => {
 
 const Suffix = ({ suffix }: { readonly suffix: string | undefined }): ReactElement | null =>
   suffix === undefined ? null : (
-    <span className="text-[length:max(0.4em,0.75rem)] font-medium text-current/65">{suffix}</span>
+    <span className="text-[length:max(0.4em,0.75rem)] font-bold text-current/65">{suffix}</span>
   );
 
 const AnimatedScore = ({

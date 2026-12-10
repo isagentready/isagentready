@@ -41,7 +41,7 @@ import {
 } from "../src/pages/scan/state-views.tsx";
 import { headlineCategoryLabels, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { ReportDetails } from "../src/pages/scan/report-details.tsx";
-import { categoryNote, lostPoints } from "../src/pages/scan/report-copy.ts";
+import { categoryDesign, categoryNote, lostPoints } from "../src/pages/scan/report-copy.ts";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 
@@ -511,6 +511,10 @@ describe("contract 4.0", () => {
       ["Interaction", "done"],
       ["Agent interfaces", "done"],
     ]);
+    // Each step keeps the icon of its category on the report and in the rankings.
+    expect(progressSteps(base, true).map((step) => step.icon)).toEqual(
+      version202701.categories.map((category) => categoryDesign(category.id).icon),
+    );
 
     const nlResult = await paraglideMiddleware(
       new Request("https://isagentready.com/nl/scan/example.com"),

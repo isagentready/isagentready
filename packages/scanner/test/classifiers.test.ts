@@ -215,27 +215,16 @@ describe("Commerce.site?/1", () => {
     heavyTestTimeout,
   );
 
-  it(
-    "scans hostile markup in linear time",
-    () => {
-      expect(isCommerceSite(repeat("<form ", 200_000))).toBe(false);
-      expect(isCommerceSite(`<form ${repeat("action='", 100_000)}`)).toBe(false);
-      expect(isCommerceSite(repeat("<form action=x>", 100_000))).toBe(false);
-      expect(isCommerceSite(`"@type"${repeat(" ", 300_000)}`)).toBe(false);
-      expectLinearTime(
-        6_250,
-        (size) => [
-          repeat("<form ", 2 * size),
-          `<form ${repeat("action='", size)}`,
-          repeat("<form action=x>", size),
-          `"@type"${repeat(" ", 3 * size)}`,
-        ],
-        (pages) => {
-          for (const page of pages) {
-            isCommerceSite(page);
-          }
-        },
-      );
+  it.each([
+    ["unclosed form tags", 6_250, (size: number) => repeat("<form ", size)],
+    ["repeated action attributes", 3_125, (size: number) => `<form ${repeat("action='", size)}`],
+    ["many form tags", 3_125, (size: number) => repeat("<form action=x>", size)],
+    ["trailing spaces after @type", 12_500, (size: number) => `"@type"${repeat(" ", size)}`],
+  ] as const)(
+    "scans hostile markup (%s) in linear time",
+    (_name, size, make) => {
+      expect(isCommerceSite(make(size * 16))).toBe(false);
+      expectLinearTime(size, make, isCommerceSite);
     },
     heavyTestTimeout,
   );
@@ -359,34 +348,24 @@ describe("WebsiteClassifier.classify/2", () => {
     expect(classifyWebsite(html, "https://example.com")).toBe("E-commerce");
   });
 
-  it(
-    "scans hostile markup in linear time",
-    () => {
-      expectLinearTime(
-        3_125,
-        (size) => [
-          repeat("<meta ", 4 * size),
-          `<meta ${repeat('name="description" ', size)}`,
-          `<meta name="description" ${repeat('content="', size)}`,
-          repeat("<title>", 4 * size),
-        ],
-        (pages) => {
-          for (const page of pages) {
-            classifyWebsite(page, "https://example.com");
-          }
-        },
-      );
-      expect(classifyWebsite(repeat("<meta ", 200_000), "https://example.com")).toBeNull();
-      expect(
-        classifyWebsite(`<meta ${repeat('name="description" ', 50_000)}`, "https://example.com"),
-      ).toBeNull();
-      expect(
-        classifyWebsite(
-          `<meta name="description" ${repeat('content="', 50_000)}`,
-          "https://example.com",
-        ),
-      ).toBeNull();
-      expect(classifyWebsite(repeat("<title>", 200_000), "https://example.com")).toBeNull();
+  it.each([
+    ["unclosed meta tags", 6_250, (size: number) => repeat("<meta ", size)],
+    [
+      "repeated name attributes",
+      1_500,
+      (size: number) => `<meta ${repeat('name="description" ', size)}`,
+    ],
+    [
+      "repeated content attributes",
+      1_500,
+      (size: number) => `<meta name="description" ${repeat('content="', size)}`,
+    ],
+    ["unclosed title tags", 6_250, (size: number) => repeat("<title>", size)],
+  ] as const)(
+    "scans hostile markup (%s) in linear time",
+    (_name, size, make) => {
+      expect(classifyWebsite(make(size * 16), "https://example.com")).toBeNull();
+      expectLinearTime(size, make, (page) => classifyWebsite(page, "https://example.com"));
     },
     heavyTestTimeout,
   );

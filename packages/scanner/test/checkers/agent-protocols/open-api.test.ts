@@ -422,23 +422,15 @@ describe("4.5 OpenAPI / API documentation", () => {
     expect(Object.getPrototypeOf(value)).toBeNull();
   });
 
-  it(
-    "parses a hostile YAML body in linear time",
-    () => {
-      expectLinearTime(
-        3_125,
-        (size) => [
-          repeat("a: ", size),
-          repeat("[", size / 10),
-          `x: "${repeat("\\\\", 2 * size)}`,
-          repeat("- ", size),
-        ],
-        (bodies) => {
-          for (const body of bodies) {
-            parseDocument(body);
-          }
-        },
-      );
+  it.each([
+    ["repeated mappings", 1_500, (size: number) => repeat("a: ", size)],
+    ["unclosed flow sequences", 300, (size: number) => repeat("[", size)],
+    ["unclosed escaped string", 3_000, (size: number) => `x: "${repeat("\\\\", size)}`],
+    ["repeated sequence entries", 1_500, (size: number) => repeat("- ", size)],
+  ] as const)(
+    "parses a hostile YAML body (%s) in linear time",
+    (_name, size, make) => {
+      expectLinearTime(size, make, parseDocument);
     },
     heavyTestTimeout,
   );

@@ -1,7 +1,9 @@
 import { m } from "@isagentready/i18n";
 import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElement } from "react";
 import { cx } from "../lib/cx.ts";
-import { highlight, type HighlightLanguage } from "../lib/highlight.ts";
+import { highlight } from "../lib/highlight.ts";
+import type { HighlightLanguage } from "../lib/highlight-languages.ts";
+import type { SnippetId } from "../lib/usage-events.ts";
 import { CopyButton } from "./copy-button.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
 
@@ -18,7 +20,7 @@ export type CodeBlockProps = Omit<
   /** Wraps long lines instead of clipping behind horizontal scroll. */
   readonly wrap?: boolean | undefined;
   /** The usage id of the copy button. The default is `code-<language>`. */
-  readonly snippet?: string | undefined;
+  readonly snippet?: SnippetId | undefined;
   readonly className?: string | undefined;
 };
 

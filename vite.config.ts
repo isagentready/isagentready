@@ -146,6 +146,7 @@ export default defineConfig({
           "apps/web/test/**",
           "apps/web/scripts/**",
           "apps/web/vite-front-matter.ts",
+          "apps/web/italic-usage.ts",
           "tooling/rendering/**",
           "tooling/fonts/**",
         ],

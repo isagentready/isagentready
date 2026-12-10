@@ -5,7 +5,13 @@ import { hostChart } from "./chart-host.ts";
 import { drawGaugeTexts, endAngle, gaugeSvg, startAngle, valueText, wobbleEase } from "./gauge.ts";
 import { createDimGlowFilter } from "./gradients.ts";
 import { setFrame, stopFrame } from "./frames.ts";
-import { getColor, getScoreBandColor, getThemeColors, type ThemeColors } from "./theme.ts";
+import {
+  getColor,
+  getScoreBandColor,
+  getThemeColors,
+  getTrackColor,
+  type ThemeColors,
+} from "./theme.ts";
 
 type ScoreGaugeConfig = {
   readonly value: number;
@@ -44,11 +50,11 @@ const gaugeColors = (
   config: ScoreGaugeConfig,
   theme: ThemeColors,
 ): { readonly track: string; readonly score: string } => ({
-  track: config.trackColor === null ? theme.gridLine : getColor(config.trackColor),
+  track: getTrackColor(config.trackColor, element),
   score:
     config.color === "auto"
       ? (getScoreBandColor(config.band, element) ?? theme.text)
-      : getColor(config.color),
+      : getColor(config.color, element),
 });
 
 /** Moves the arc and the counter from zero to the value with the wobble ease. */

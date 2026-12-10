@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import { flagsOf } from "./arguments.ts";
 
 /** The default project of this repository in Fallow Cloud. Override with `FALLOW_PROJECT_ID`. */
 const FALLOW_PROJECT_ID = "BartWaardenburg/isagentready.com";
@@ -24,9 +25,26 @@ const INGEST_KEY_PREFIXES = ["fallow_pub_k1_", "fallow_srv_k1_"] as const;
 const isIngestKey = (key: string): boolean =>
   Arr.some(INGEST_KEY_PREFIXES, (prefix) => Str.startsWith(prefix)(key));
 
-/** A deploy that cannot start. The message names variables, never their values. */
+/**
+ * A deploy that cannot start. The message names variables, never their values. `exitCode` is the
+ * code of a command that ended with another code than 0 (`run.ts`).
+ */
 export class DeployError extends Schema.TaggedError<DeployError>()(
   "@isagentready/deploy-tool/DeployError",
+  { message: Schema.String, exitCode: Schema.optional(Schema.Int) },
+) {}
+
+/**
+ * The exit code of `pnpm stack:deploy` when the deploy and the check after it passed, but a Fallow
+ * Cloud step (inventory upload or registration) failed. The value is
+ * `EX_TEMPFAIL` of `sysexits.h`: a new deploy can send the Fallow Cloud steps again. Exit code 1
+ * stays the code of a deploy or a check that failed.
+ */
+export const DEPLOYED_WITH_COVERAGE_FAILURE = 75;
+
+/** The deploy and the check passed, and one or more Fallow Cloud steps failed. */
+export class CoverageStepError extends Schema.TaggedError<CoverageStepError>()(
+  "@isagentready/deploy-tool/CoverageStepError",
   { message: Schema.String },
 ) {}
 
@@ -109,10 +127,11 @@ const NO_DEPLOY_FLAGS = ["--dry-run", "--help", "-h"];
 
 /**
  * Whether the arguments deploy nothing. Then the script uploads no inventory and registers no
- * deployment, because Fallow Cloud would expect coverage of a SHA that does not run.
+ * deployment, because Fallow Cloud would expect coverage of a SHA that does not run. Only the
+ * flags before `--` count: Alchemy reads a later `--dry-run` as the config path.
  */
 export const deploysNothing = (args: ReadonlyArray<string>): boolean =>
-  Arr.some(args, (arg) => Arr.contains(NO_DEPLOY_FLAGS, arg));
+  Arr.some(flagsOf(args), (arg) => Arr.contains(NO_DEPLOY_FLAGS, arg));
 
 /**
  * The environment changes for `alchemy deploy`. The runners get the SHA. The deploy gets no full
@@ -128,10 +147,9 @@ export const alchemyEnv = (sha: string): Record<string, string | undefined> => (
 
 /**
  * The arguments of `fallow coverage upload-inventory` for one deploy. The globs of `excludes`
- * (`inventory.ts`) limit the function list to the files of the runner bundles, the only code
- * that sends coverage. `--with-callers` adds caller edges and route links for Fallow Cloud
- * blast-radius analysis; in Fallow 3.52.0, `--exclude-paths` (and `--production`) do not filter
- * those caller-edge sources or detected routes, so they cover the whole repository.
+ * (`inventory.ts`) limit the uploaded functions, caller edges, and routes to the files of the
+ * runner and API Worker bundles, the only code that sends coverage. `--with-callers` adds caller
+ * edges and route links for Fallow Cloud blast-radius analysis.
  */
 export const inventoryArgs = (
   projectId: string,
@@ -145,6 +163,36 @@ export const inventoryArgs = (
   `--git-sha=${sha}`,
   ...Arr.map(excludes, (glob) => `--exclude-paths=${glob}`),
 ];
+
+/**
+ * The exit codes that Fallow 3.56.0 documents for `fallow coverage upload-inventory`. Fallow
+ * retries pre-server failures (DNS, connect, connect timeout, HTTP 429, and HTTP 503) up to
+ * 3 attempts total. After code 7, the server can still have read the upload before the
+ * connection closed.
+ */
+const UPLOAD_EXIT_CODES: Readonly<Record<number, string>> = {
+  7: "network error; Fallow Cloud can still have the inventory",
+  10: "validation error",
+  11: "payload too large",
+  12: "authentication rejected",
+  13: "server error",
+};
+
+/**
+ * The message of a failed inventory upload. It does not claim that Fallow Cloud has no inventory:
+ * after a network error, the server can have it. A documented fallow exit code gets its meaning.
+ */
+export const inventoryFailureMessage = (
+  sha: string,
+  cause: { readonly message: string; readonly exitCode?: number | undefined },
+): string => {
+  const meaning = cause.exitCode === undefined ? undefined : UPLOAD_EXIT_CODES[cause.exitCode];
+  const detail =
+    meaning === undefined
+      ? cause.message
+      : `${Str.replace(/\.$/, "")(cause.message)} (${meaning}).`;
+  return `The inventory upload of ${sha} did not complete: ${detail} The deploy continues. Upload the inventory again with a new deploy.`;
+};
 
 /** The command that waits until Fallow Cloud reports each setup step of this SHA as done. */
 export const waitCommand = (sha: string, projectId: string = FALLOW_PROJECT_ID): string =>

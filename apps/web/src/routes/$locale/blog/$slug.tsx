@@ -6,7 +6,6 @@ import { Prose } from "@isagentready/ui/atoms/prose";
 import { NavCard } from "@isagentready/ui/cards/nav-card";
 import { BlogCard, formatBlogTag } from "@isagentready/ui/features/blog-card";
 import { CtaCard } from "@isagentready/ui/features/cta-card";
-import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { SectionHeading } from "@isagentready/ui/features/section-heading";
 import { Link } from "@isagentready/ui/link";
 import { formatDate } from "@isagentready/ui/format-date";
@@ -19,6 +18,7 @@ import { ReadingProgress } from "../../../blog/reading-progress.tsx";
 import { shellSite, type PageContext } from "../../../shell/context.ts";
 import { breadcrumbList, notFoundHead, pageHead, type JsonLdNode } from "../../../shell/head.ts";
 import { PageFooter } from "../../../shell/page-layout.tsx";
+import { ScanEntryForm } from "../../../slots/scan-entry.tsx";
 import { localeUrl, siteBaseUrl, sites } from "../../../shell/site.ts";
 
 /** The blog post page. JSON-LD uses the main site URL. */
@@ -212,11 +212,10 @@ export const BlogPostView = ({
             </ul>
           }
           action={
-            <ScanForm
+            <ScanEntryForm
               size="md"
-              action={`/${locale}/scan`}
-              method="post"
-              name="scan[url]"
+              locale={locale}
+              origin={{ type: "blog", slug: post.slug }}
               placeholder={m.default_enter_website_url_ef09c32b()}
               buttonText={m.web_scan_now_1d74dd36()}
               className="!flex-col"

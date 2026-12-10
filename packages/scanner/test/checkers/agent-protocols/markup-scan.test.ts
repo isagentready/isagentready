@@ -20,6 +20,21 @@ const formCart = /<form[^>]+action=["'][^"']*\/cart/i;
 const markdownLink = new RegExp(`\\[([^\\]]+)\\]\\([^)\\t\\n\\v\\f\\r ]+\\)`, "g");
 const markdownCode = /```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`/g;
 
+/**
+ * The `href` scan, but only the matches of an attribute named `href` or
+ * `xlink:href`: the name starts the input or follows white space, a slash or
+ * a quote. A match of another name still takes its text.
+ */
+const scanHrefAttributes = (input: string): ReadonlyArray<string> =>
+  Arr.flatMap(Array.from(Str.matchAll(input, href)), (match) => {
+    const start = match.index ?? 0;
+    const nameStart = /^xlink:$/i.test(Str.slice(input, Math.max(0, start - 6), start))
+      ? start - 6
+      : start;
+    const before = input[nameStart - 1];
+    return before === undefined || /[\t\n\v\f\r /"']/.test(before) ? [match[1] ?? ""] : [];
+  });
+
 /** `Regex.scan(..., capture: :all_but_first) |> List.flatten()` with PCRE group reporting. */
 const scanCaptures = (pattern: RegExp, input: string): ReadonlyArray<string> =>
   Arr.flatMap(Array.from(Str.matchAll(input, pattern)), (match) => {
@@ -67,6 +82,11 @@ const htmlPieces = [
   "href",
   "HREF",
   "xhref",
+  "data-",
+  "xlink:",
+  "XLINK:",
+  ":",
+  "/",
   " ",
   "\t",
   "=",
@@ -91,7 +111,7 @@ describe("linear body scans", () => {
 
   it("hrefs match the PCRE pattern", () => {
     for (const input of sample(htmlPieces, 4000, 2)) {
-      expect(scanHrefValues(input), input).toEqual(scanCaptures(href, input));
+      expect(scanHrefValues(input), input).toEqual(scanHrefAttributes(input));
     }
   });
 
@@ -118,27 +138,65 @@ describe("linear body scans", () => {
     expect(scanMarkdownCode("a `x` b ```js\ncode\n``` `y`")).toEqual(["", "x", "code\n", "", "y"]);
   });
 
-  it(
-    "stays linear on hostile bodies",
-    () => {
-      const inputs = (size: number): ReadonlyArray<string> => [
-        repeat("<a ", size / 3) + 'href="' + repeat("x", size),
-        repeat("<form ", size / 6) + "action='" + repeat("x", size),
-        repeat("[", size),
-        repeat("[x]", size / 3),
-        repeat("`", size),
-        repeat("```", size / 3) + "\n",
-        repeat('href="', size / 6),
-      ];
-      expectLinearTime(12_000, inputs, (list) => {
-        for (const input of list) {
-          scanAnchorHrefValues(input);
-          scanHrefValues(input);
-          hasFormActionPath(input, "cart");
-          scanMarkdownLinkTexts(input);
-          scanMarkdownCode(input);
-        }
-      });
+  it.each([
+    [
+      "scanAnchorHrefValues on unclosed anchor href",
+      4_000,
+      (size: number) => `${repeat("<a ", size)}href="${repeat("x", 3 * size)}`,
+      scanAnchorHrefValues,
+    ],
+    [
+      "scanAnchorHrefValues on repeated unclosed href",
+      2_000,
+      (size: number) => repeat('href="', size),
+      scanAnchorHrefValues,
+    ],
+    [
+      "scanHrefValues on long unclosed anchor href",
+      4_000,
+      (size: number) => `${repeat("<a ", size)}href="${repeat("x", 3 * size)}`,
+      scanHrefValues,
+    ],
+    [
+      "scanHrefValues on repeated unclosed href",
+      2_000,
+      (size: number) => repeat('href="', size),
+      scanHrefValues,
+    ],
+    [
+      "hasFormActionPath on unclosed form action",
+      2_000,
+      (size: number) => `${repeat("<form ", size)}action='${repeat("x", 6 * size)}`,
+      (input: string) => hasFormActionPath(input, "cart"),
+    ],
+    [
+      "scanMarkdownLinkTexts on unclosed brackets",
+      12_000,
+      (size: number) => repeat("[", size),
+      scanMarkdownLinkTexts,
+    ],
+    [
+      "scanMarkdownLinkTexts on bare bracket pairs",
+      4_000,
+      (size: number) => repeat("[x]", size),
+      scanMarkdownLinkTexts,
+    ],
+    [
+      "scanMarkdownCode on unclosed backticks",
+      12_000,
+      (size: number) => repeat("`", size),
+      scanMarkdownCode,
+    ],
+    [
+      "scanMarkdownCode on unclosed code fences",
+      4_000,
+      (size: number) => `${repeat("```", size)}\n`,
+      scanMarkdownCode,
+    ],
+  ] as const)(
+    "stays linear for %s",
+    (_name, size, make, run) => {
+      expectLinearTime(size, make, run);
     },
     heavyTestTimeout,
   );
@@ -153,9 +211,15 @@ describe("linear body scans", () => {
       'href="a"href="b"',
       "<a b><a href='x'>",
       "<form action='/x/cart'",
+      '<a data-href="x" href="y">',
+      '<a :href="x"/href="y">',
+      '<a title="t"href="x">',
+      '<a xlink:href="x" data-xlink:href="y" :href="z">',
+      'xlink:href="x"',
+      "<a data-href=\"a href='b'\">",
     ]) {
       expect(scanAnchorHrefValues(input), input).toEqual(scanCaptures(anchorHref, input));
-      expect(scanHrefValues(input), input).toEqual(scanCaptures(href, input));
+      expect(scanHrefValues(input), input).toEqual(scanHrefAttributes(input));
       expect(scanMarkdownLinkTexts(input), input).toEqual(scanCaptures(markdownLink, input));
       expect(hasFormActionPath(input, "cart"), input).toBe(formCart.test(input));
     }
@@ -180,7 +244,7 @@ describe("linear body scans", () => {
     ];
     for (const input of sample(pieces, 3000, 6)) {
       expect(scanAnchorHrefValues(input), input).toEqual(scanCaptures(anchorHref, input));
-      expect(scanHrefValues(input), input).toEqual(scanCaptures(href, input));
+      expect(scanHrefValues(input), input).toEqual(scanHrefAttributes(input));
       expect(scanMarkdownLinkTexts(input), input).toEqual(scanCaptures(markdownLink, input));
       expect(hasFormActionPath(input, "cart"), input).toBe(formCart.test(input));
     }

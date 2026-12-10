@@ -4,7 +4,8 @@
  * The Elixir modules run these PCRE patterns on page bodies and on llms.txt:
  *
  * - `<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']` (AgentCheckout),
- * - `\bhref\s*=\s*["']([^"']+)["']` (SdkCli),
+ * - `\bhref\s*=\s*["']([^"']+)["']` (SdkCli; the port reads only an attribute named
+ *   exactly `href`, see `scanHrefValues`),
  * - `<form[^>]+action=["'][^"']*\/cart` and `/checkout` (Commerce),
  * - `\[([^\]]+)\]\([^)\s]+\)` and ```` ```[^\n]*\n(.*?)```|`([^`\n]+)` ```` (SdkCli).
  *
@@ -113,13 +114,46 @@ const hrefMatches = (input: string): ReadonlyArray<ScanMatch> => {
   return matches;
 };
 
-/** `Regex.scan(~r/\bhref\s*=\s*["']([^"']+)["']/i, html, capture: :all_but_first)`, flattened. */
+/** The start of an attribute name: the start of the input, or after white space, a slash or a quote. */
+const isNameStart = (input: string, index: number): boolean => {
+  const before = input[index - 1];
+  return (
+    before === undefined ||
+    isAsciiSpace(before) ||
+    before === "/" ||
+    before === '"' ||
+    before === "'"
+  );
+};
+
+/**
+ * An attribute named exactly `href` or `xlink:href` (the SVG link). A name
+ * such as `data-href` or `:href` holds no link that a reader can follow.
+ */
+const isHrefAttribute = (input: string, match: ScanMatch): boolean => {
+  const prefix = match.start - "xlink:".length;
+  return (
+    isNameStart(input, match.start) ||
+    (prefix >= 0 &&
+      downcaseAscii(Str.slice(input, prefix, match.start)) === "xlink:" &&
+      isNameStart(input, prefix))
+  );
+};
+
+/**
+ * `Regex.scan(~r/\bhref\s*=\s*["']([^"']+)["']/i, html, capture: :all_but_first)`,
+ * flattened, but only the values of an attribute named `href` or `xlink:href`. A
+ * match of another name, such as `data-href`, still takes its text, so an
+ * `href=` inside its value never counts.
+ */
 export const scanHrefValues = (input: string): ReadonlyArray<string> => {
   const values: Array<string> = [];
   let end = 0;
   for (const match of hrefMatches(input)) {
     if (match.start >= end) {
-      values.push(match.capture);
+      if (isHrefAttribute(input, match)) {
+        values.push(match.capture);
+      }
       end = match.end;
     }
   }

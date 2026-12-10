@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Rec from "effect/Record";
@@ -496,38 +496,53 @@ describe("verifyLlmsLinks", () => {
 });
 
 describe("markdownLinkTargets", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   // Each expectation is `Regex.scan/3` with `@markdown_link_pattern` on Elixir 1.20.5.
   it.each([
     ["[Docs](/docs)", ["/docs"]],
     ['[Docs](/docs "Title")', ["/docs"]],
     ['[Docs](/docs  "Title" )', []],
     ["[[a](/x)", ["/x"]],
+    ["[[](/x)", ["/x"]],
+    ["[[](bad )[ok](/y)", ["/y"]],
     ["[](/x)", []],
+    ["[a]()", []],
+    ["[a]( /x)[b](/y)", ["/y"]],
     ["[a](/x y)", []],
+    ['[a](/x "t1" "t2")', []],
+    ['[a](/x "unclosed[b](/y "t")', ["/y"]],
+    ['[a](foo[b](/y "t"x) "z")', []],
+    ['[a](foo[b](/y) "t"x)', ["foo[b](/y"]],
     ['[a](/x\u0085"t")', ["/x"]],
+    ['[😀](/x "🎉")', ["/x"]],
     ["[a]\n(/x)", []],
     ["[a\n](/x)[b](/y)", ["/x", "/y"]],
   ])("scans %j", (input, expected) => {
     expect(markdownLinkTargets(input)).toEqual(expected);
   });
 
-  it(
-    "scans hostile input in linear time",
-    () => {
-      expectLinearTime(
-        12_500,
-        (size) => [
-          Str.repeat("[", 2 * size),
-          Str.repeat("[a](x", size),
-          `${Str.repeat("[a", size)}](${Str.repeat("x", size)}`,
-          Str.repeat('[a](x "', size),
-        ],
-        (bodies) => {
-          for (const body of bodies) {
-            markdownLinkTargets(body);
-          }
-        },
-      );
+  it("scans links without allocating Int32Array position tables", () => {
+    const int32Spy = vi.spyOn(globalThis, "Int32Array");
+    expect(markdownLinkTargets('[Docs](/docs "Title")\n[API](/api)')).toEqual(["/docs", "/api"]);
+    expect(int32Spy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["unclosed link brackets", 12_500, (size: number) => Str.repeat("[", size)],
+    ["unclosed link targets", 6_250, (size: number) => Str.repeat("[a](x", size)],
+    [
+      "nested brackets before a target",
+      6_250,
+      (size: number) => `${Str.repeat("[a", size)}](${Str.repeat("x", size)}`,
+    ],
+    ["unclosed link titles", 6_250, (size: number) => Str.repeat('[a](x "', size)],
+  ] as const)(
+    "scans hostile input (%s) in linear time",
+    (_name, size, make) => {
+      expectLinearTime(size, make, markdownLinkTargets);
     },
     heavyTestTimeout,
   );

@@ -62,6 +62,13 @@ describe("guardCommand", () => {
     expect(refused(["--stage", "pr-12"], "preview")).toBeNull();
   });
 
+  it("lets the command of the hourly production deploy run", () => {
+    expect(refused(["--stage", "prd", "--yes"], "production")).toBeNull();
+    expect(refused(["--stage", "prd", "--yes"], "preview")).toContain(
+      "ISAGENTREADY_ENV=production",
+    );
+  });
+
   it("reads the stage of --stage in both forms", () => {
     expect(refused(["--stage=prd", "--yes"], "preview")).toContain("ISAGENTREADY_ENV=production");
     expect(refused(["--stage=pr-12"], "preview")).toBeNull();
@@ -104,5 +111,16 @@ describe("guardCommand", () => {
     expect(refused(["--stage", "pr-12", "--", "--stage=prd.ts"], "preview")).toBeNull();
     expect(refused(["--", "--stage=prd"], "preview")).toContain("needs --stage <name>");
     expect(refused(["--stage", "--", "prd"], "preview")).toContain('"--stage" needs a value');
+  });
+
+  it("reads --env-file only before --, because Alchemy reads a later one as a config path", () => {
+    expect(refused(["--stage", "pr-12", "--", "--env-file=example.ts"], "preview")).toBeNull();
+    expect(refused(["--stage", "pr-12", "--", "--env-file", "example.ts"], "preview")).toBeNull();
+    expect(refused(["--env-file=stage.env", "--stage", "pr-12", "--"], "preview")).toContain(
+      "--env-file",
+    );
+    expect(refused(["--stage", "prd", "--", "--env-file=example.ts"], "preview")).toContain(
+      "ISAGENTREADY_ENV=production",
+    );
   });
 });

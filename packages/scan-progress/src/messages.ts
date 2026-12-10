@@ -14,7 +14,9 @@
  * that is not ready yet. A `queued` scan waits for a free scanner and has a
  * position in the queue.
  */
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 
 /** The phase of a scan. The last three are terminal. */
 export const ScanPhase = Schema.Literals([
@@ -31,6 +33,10 @@ export const terminalPhases: ReadonlyArray<ScanPhase> = ["completed", "failed", 
 
 export const isTerminalPhase = (phase: ScanPhase): boolean => terminalPhases.includes(phase);
 
+/** The status of one checker step in a scan. */
+export const StepStatus = Schema.Literals(["active", "done", "error"]);
+export type StepStatus = typeof StepStatus.Type;
+
 /** The latest known state of one scan. */
 export const ScanProgressState = Schema.Struct({
   scan_id: Schema.String,
@@ -45,6 +51,10 @@ export const ScanProgressState = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** The place of a queued scan in the scanner queue. 1 is next. `null` when the scan does not wait. */
   queue_position: Schema.NullOr(Schema.Int),
+  /** The latest known status of each checker, keyed by checker id. */
+  steps: Schema.Record(Schema.String, StepStatus).pipe(
+    Schema.withDecodingDefaultKey(Effect.sync(() => ({}))),
+  ),
   /** Goes up by one with each change. A client ignores a lower number. */
   sequence: Schema.Int,
   /** Milliseconds since 1970-01-01 UTC. */
@@ -84,9 +94,21 @@ export const initialState = (scanId: string, now: number): ScanProgressState => 
   percent: null,
   error: null,
   queue_position: null,
+  steps: {},
   sequence: 0,
   updated_at: now,
 });
+
+/** Derives the step status from the English scanner message. */
+const stepStatus = (message: string): StepStatus => {
+  if (Str.includes("Checking")(message)) {
+    return "active";
+  }
+  if (Str.includes("complete")(message)) {
+    return "done";
+  }
+  return Str.includes("failed")(message) || Str.includes("timed out")(message) ? "error" : "active";
+};
 
 const clampPercent = (value: number): number => Math.min(100, Math.max(0, Math.round(value)));
 
@@ -115,7 +137,13 @@ const nextFields = (
     case "Queued":
       return queuedFields(state, update.position);
     case "Starting":
-      return { phase: "starting", message: update.message, queue_position: null };
+      return {
+        phase: "starting",
+        checker: null,
+        message: update.message,
+        queue_position: null,
+        steps: {},
+      };
     case "Running":
       return { phase: "running", queue_position: null };
     case "Progress":
@@ -125,6 +153,9 @@ const nextFields = (
         checker: update.checker,
         message: update.message,
         percent: maxPercent(state.percent, update.percent),
+        ...(update.checker === null
+          ? {}
+          : { steps: { ...state.steps, [update.checker]: stepStatus(update.message) } }),
       };
     case "Completed":
       return { phase: "completed", percent: 100, checker: null, queue_position: null };

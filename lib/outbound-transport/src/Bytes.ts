@@ -4,66 +4,86 @@
  * `Location` value, and a text form for the response map.
  */
 
-import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 const utf8 = new TextDecoder("utf-8");
+const nonAscii = /[\u0080-\uffff]/;
+const asciiUpper = /[A-Z]+/g;
 
 /** The UTF-16 code unit of the first character, or 0 for an empty text. */
 export const charCode = (char: string): number =>
   Option.getOrElse(Str.charCodeAt(char, 0), () => 0);
 
 /** `String.downcase(text, :ascii)`: only A to Z change. */
-export const lowerAscii = (text: string): string =>
-  Arr.join(
-    Arr.map(Array.from(text), (char) =>
-      char >= "A" && char <= "Z" ? Str.toLowerCase(char) : char,
-    ),
-    "",
-  );
+export const lowerAscii = (text: string): string => {
+  if (!nonAscii.test(text)) return Str.toLowerCase(text);
+  asciiUpper.lastIndex = 0;
+  let match = asciiUpper.exec(text);
+  if (match === null) return text;
+  let result = "";
+  let cursor = 0;
+  while (match !== null) {
+    result += Str.slice(text, cursor, match.index) + Str.toLowerCase(match[0]);
+    cursor = match.index + match[0].length;
+    match = asciiUpper.exec(text);
+  }
+  return result + Str.slice(text, cursor);
+};
+
+const isContinuation = (byte: number | undefined): boolean =>
+  byte !== undefined && byte >= 0x80 && byte <= 0xbf;
+
+const threeByteLength = (
+  bytes: Uint8Array,
+  index: number,
+  first: number,
+  second: number,
+): number => {
+  const low = first === 0xe0 ? 0xa0 : 0x80;
+  const high = first === 0xed ? 0x9f : 0xbf;
+  return second >= low && second <= high && isContinuation(bytes[index + 2]) ? 3 : 0;
+};
+
+const fourByteLength = (
+  bytes: Uint8Array,
+  index: number,
+  first: number,
+  second: number,
+): number => {
+  const low = first === 0xf0 ? 0x90 : 0x80;
+  const high = first === 0xf4 ? 0x8f : 0xbf;
+  return second >= low &&
+    second <= high &&
+    isContinuation(bytes[index + 2]) &&
+    isContinuation(bytes[index + 3])
+    ? 4
+    : 0;
+};
 
 /**
- * The lead bytes of UTF-8 (RFC 3629, table 3-7 of Unicode): the range of the
- * lead byte, the length of the sequence, and the range of the second byte.
- * The other continuation bytes are 0x80 to 0xBF. A byte outside the table
- * (0x80 to 0xC1, 0xF5 to 0xFF) is invalid.
+ * The length of the multibyte UTF-8 sequence at `index` (RFC 3629, table 3-7
+ * of Unicode), or 0 when invalid (overlong, surrogate, above U+10FFFF).
  */
-const leadBytes: ReadonlyArray<
-  readonly [low: number, high: number, length: number, secondLow: number, secondHigh: number]
-> = [
-  [0x00, 0x7f, 1, 0x80, 0xbf],
-  [0xc2, 0xdf, 2, 0x80, 0xbf],
-  [0xe0, 0xe0, 3, 0xa0, 0xbf],
-  [0xe1, 0xec, 3, 0x80, 0xbf],
-  [0xed, 0xed, 3, 0x80, 0x9f],
-  [0xee, 0xef, 3, 0x80, 0xbf],
-  [0xf0, 0xf0, 4, 0x90, 0xbf],
-  [0xf1, 0xf3, 4, 0x80, 0xbf],
-  [0xf4, 0xf4, 4, 0x80, 0x8f],
-];
-
-const inRange = (byte: number | undefined, low: number, high: number): boolean =>
-  byte !== undefined && byte >= low && byte <= high;
-
-/** The length of the UTF-8 sequence at `index`, or 0 when it is invalid (overlong, surrogate, above U+10FFFF). */
-const sequenceLength = (bytes: Uint8Array, index: number): number => {
-  const first = bytes[index] ?? 0;
-  const lead = Arr.findFirst(leadBytes, ([low, high]) => first >= low && first <= high);
-  if (lead._tag === "None") return 0;
-  const [, , length, secondLow, secondHigh] = lead.value;
-  if (length > 1 && !inRange(bytes[index + 1], secondLow, secondHigh)) return 0;
-  for (let offset = 2; offset < length; offset += 1) {
-    if (!inRange(bytes[index + offset], 0x80, 0xbf)) return 0;
-  }
-  return length;
+const multiByteLength = (bytes: Uint8Array, index: number, first: number): number => {
+  const second = bytes[index + 1];
+  if (second === undefined || first < 0xc2) return 0;
+  if (first <= 0xdf) return isContinuation(second) ? 2 : 0;
+  if (first <= 0xef) return threeByteLength(bytes, index, first, second);
+  if (first <= 0xf4) return fourByteLength(bytes, index, first, second);
+  return 0;
 };
 
 /** `String.valid?/1`: the bytes are valid UTF-8. */
 export const isValidUtf8 = (bytes: Uint8Array): boolean => {
   let index = 0;
   while (index < bytes.length) {
-    const length = sequenceLength(bytes, index);
+    const first = bytes[index] ?? 0;
+    if (first <= 0x7f) {
+      index += 1;
+      continue;
+    }
+    const length = multiByteLength(bytes, index, first);
     if (length === 0) return false;
     index += length;
   }

@@ -308,7 +308,10 @@ export const buildCompare = (input: CompareBuildInput): CompareResult => {
   if (a === null && b === null) return legacyCompare(input);
   const mixedSide = (side: CompareInput, headline: typeof a): SideResult => {
     const waf = wafProvider(side.scan);
-    if (headline !== null) return { ...headlineSide(headline, waf), segments: [], stages: [] };
+    if (headline !== null) {
+      const { composition: _composition, scanId: _scanId, ...side } = headlineSide(headline, waf);
+      return { ...side, segments: [], stages: [] };
+    }
     const projection = Result.getOrNull(
       input.builder.canonicalScanProjection(side.scan, side.domain),
     );

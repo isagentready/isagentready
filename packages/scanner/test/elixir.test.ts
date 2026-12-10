@@ -85,12 +85,48 @@ describe("String.downcase/1", () => {
 });
 
 describe("String.length/1 and String.slice/3", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("count grapheme clusters, not UTF-16 code units", () => {
     expect(length("👍🏽🇳🇱")).toBe(2);
     expect("👍🏽🇳🇱".length).toBe(8);
     expect(length("é")).toBe(1);
     expect(length("a\r\nb")).toBe(3);
+    expect(length("a\r\nb\r\n")).toBe(4);
+    expect(length("plain ascii")).toBe(11);
     expect(slice("👍🏽👍🏽👍🏽", 1, 1)).toBe("👍🏽");
+    expect(slice("a👨‍👩‍👧‍👦bc", 1, 2)).toBe("👨‍👩‍👧‍👦b");
+    expect(slice("abc", 10, 2)).toBe("");
+    expect(slice("abc", 1, 0)).toBe("");
+    expect(slice("abc", -2, 2)).toBe("bc");
+    expect(slice("a\r\nb", 1, 1)).toBe("\r\n");
+  });
+
+  it("counts and slices non-ASCII clusters without allocating a grapheme array via Array.from", () => {
+    const fromSpy = vi.spyOn(Array, "from");
+    expect(length("© 2026 • 👍🏽🇳🇱")).toBe(11);
+    expect(slice("© 2026 • 👍🏽🇳🇱", 9, 2)).toBe("👍🏽🇳🇱");
+    expect(fromSpy.mock.calls.length).toBe(0);
+  });
+
+  it("slices a short prefix of a 2M-character string in bounded time and respects lookahead boundaries", () => {
+    // Lookahead catches combining marks and CRLF right at the boundary of `end`.
+    expect(slice("abc\u0301def", 0, 3)).toBe("abc\u0301");
+    expect(slice("ab\r\ncd", 0, 3)).toBe("ab\r\n");
+    // Internal window must not split a trailing high surrogate pair at the 64-unit boundary.
+    const surrogateBoundary = `a${Str.repeat("\u0301", 62)}\u{E0100}b`;
+    expect(slice(surrogateBoundary, 0, 1)).toBe(`a${Str.repeat("\u0301", 62)}\u{E0100}`);
+
+    const longAscii = Str.repeat("a", 2_000_000);
+    // Warm up and verify 80 short prefix slices finish well within bounded prefix time.
+    expect(slice(longAscii, 0, 20)).toBe(Str.repeat("a", 20));
+    const started = performance.now();
+    for (let index = 0; index < 80; index += 1) {
+      expect(slice(longAscii, 0, 20)).toBe(Str.repeat("a", 20));
+    }
+    expect(performance.now() - started).toBeLessThan(25);
   });
 });
 
@@ -172,6 +208,10 @@ describe("Kernel.round/1, div/2 and rem/2", () => {
 });
 
 describe("URI.parse/1 and URI.new/1", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("parse is lenient and keeps the host as written", () => {
     expect(parseUri("HTTP://User@Ex.com:8080/p?q#f\nx")).toEqual({
       scheme: "http",
@@ -202,9 +242,78 @@ describe("URI.parse/1 and URI.new/1", () => {
       },
     });
   });
+
+  it("new matches :uri_string.parse/1 edge cases without splitting valid inputs with Array.from", () => {
+    expect(newUri("https://user:pass@example.com:8443/p?q=1#f")).toEqual({
+      ok: true,
+      uri: {
+        scheme: "https",
+        userinfo: "user:pass",
+        host: "example.com",
+        port: 8443,
+        path: "/p",
+        query: "q=1",
+        fragment: "f",
+      },
+    });
+    expect(newUri("//user@")).toEqual({
+      ok: true,
+      uri: {
+        scheme: undefined,
+        userinfo: "user",
+        host: "",
+        port: undefined,
+        path: undefined,
+        query: undefined,
+        fragment: undefined,
+      },
+    });
+    expect(newUri("//:")).toEqual({
+      ok: true,
+      uri: {
+        scheme: undefined,
+        userinfo: undefined,
+        host: "",
+        port: undefined,
+        path: undefined,
+        query: undefined,
+        fragment: undefined,
+      },
+    });
+    expect(newUri("//a:b@c:d/")).toEqual({ ok: false, part: "b" });
+    expect(newUri("//user@[bad]/")).toEqual({ ok: false, part: "@" });
+    expect(newUri("https://[::1]:8443/p")).toEqual({
+      ok: true,
+      uri: {
+        scheme: "https",
+        userinfo: undefined,
+        host: "::1",
+        port: 8443,
+        path: "/p",
+        query: undefined,
+        fragment: undefined,
+      },
+    });
+    expect(newUri("foo😀bar")).toEqual({ ok: false, part: "😀" });
+
+    const arrayFromSpy = vi.spyOn(Array, "from");
+    expect(newUri("https://example.com/docs/guide?v=1#top").ok).toBe(true);
+    expect(newUri("/relative/path?x=1#y").ok).toBe(true);
+    expect(newUri("https://user:pass@example.com:8080/p").ok).toBe(true);
+    expect(newUri("https://[::1]/p").ok).toBe(true);
+    expect(arrayFromSpy).not.toHaveBeenCalled();
+  });
+
+  it("restores Array.from after the spy test", () => {
+    expect(vi.isMockFunction(Array.from)).toBe(false);
+  });
 });
 
 describe("Jason.decode/1", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("keeps the first value of a repeated key, unlike JSON.parse", () => {
     const decoded = decodeJson(`{"a":1,"a":2}`);
     expect(Result.isSuccess(decoded) ? decoded.success : undefined).toEqual({ a: 1 });
@@ -284,6 +393,26 @@ describe("Jason.decode/1", () => {
     expect(Result.isSuccess(decodeJson(`${repeat("[", 100_000)}${repeat("]", 100_000)}`))).toBe(
       true,
     );
+  });
+
+  it("decodes objects, escapes, surrogate pairs, and error positions without Object.defineProperty", () => {
+    const defineSpy = vi.spyOn(Object, "defineProperty");
+    const decoded = decodeJson(
+      `{\n  "plain": "hello",\n  "esc": "a\\nb\\u0041\\ud83d\\ude00",\n  "flags": [true, false, null, 0, -1, 2.5e1]\n}`,
+    );
+    expect(Result.isSuccess(decoded) ? decoded.success : undefined).toEqual({
+      plain: "hello",
+      esc: "a\nbA😀",
+      flags: [true, false, null, 0, -1, 25],
+    });
+    expect(defineSpy).not.toHaveBeenCalled();
+
+    expect(decodeJson('"a\nb"')).toEqual(Result.fail({ position: 2 }));
+    expect(decodeJson('"\\ud800x"')).toEqual(Result.fail({ position: 7 }));
+    expect(decodeJson("-")).toEqual(Result.fail({ position: 1 }));
+    expect(decodeJson("1.")).toEqual(Result.fail({ position: 2 }));
+    expect(decodeJson("1e+")).toEqual(Result.fail({ position: 3 }));
+    expect(decodeJson("true false")).toEqual(Result.fail({ position: 5 }));
   });
 });
 

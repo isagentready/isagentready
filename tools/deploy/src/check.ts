@@ -16,7 +16,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { parseSync } from "oxc-parser";
+import { flagsOf, operandsOf } from "./arguments.ts";
+import type { Parse } from "./parser.ts";
 import { DeployError } from "./plan.ts";
 
 /** The name of the stack in `alchemy.run.ts`. */
@@ -81,7 +82,7 @@ const LONG_VALUE_FLAGS = Arr.filter(VALUE_FLAGS, Str.startsWith("--"));
 const unsupported = (message: string): Effect.Effect<never, DeployError> =>
   Effect.fail(
     new DeployError({
-      message: `pnpm stack:deploy does not accept ${message} The check after the deploy must read the config and the profile of Alchemy with certainty. Use --config <file>, --config=<file>, -c <file> or the config as the first argument, and the flags ${Arr.join(BOOLEAN_FLAGS, ", ")}, ${Arr.join(VALUE_FLAGS, ", ")}.`,
+      message: `pnpm stack:deploy does not accept ${message} The check after the deploy must read the config and the profile of Alchemy with certainty. Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join(BOOLEAN_FLAGS, ", ")}, ${Arr.join(VALUE_FLAGS, ", ")}.`,
     }),
   );
 
@@ -143,7 +144,10 @@ const readArgument = (
  * - A flag of `BOOLEAN_FLAGS`, or a flag of `VALUE_FLAGS` with its value as the next argument.
  * - A long value flag as `<flag>=<value>`.
  * - The config as the first argument.
- * - Each value flag once, except `REPEATABLE_FLAGS`.
+ * - The config after the first `--`. Alchemy reads each argument after `--` as an operand, also
+ *   an argument that starts with `-`, and takes the operand as the config path.
+ * - Each value flag once, except `REPEATABLE_FLAGS`. One config at most: as a flag, as the first
+ *   argument or after `--`.
  * - `--stage` is required. Without it, Alchemy reads `ALCHEMY_STAGE` from the environment or
  *   from `.env`, or uses the user name, and the tool cannot read each of these with certainty.
  */
@@ -151,13 +155,18 @@ export const deployTarget = (
   args: ReadonlyArray<string>,
 ): Effect.Effect<DeployTarget, DeployError> =>
   Effect.gen(function* () {
+    const flags = flagsOf(args);
     const selections: Array<Selection> = [];
-    for (let index = 0; index < args.length; index += 1) {
-      const reading = yield* readArgument(args, index);
+    for (let index = 0; index < flags.length; index += 1) {
+      const reading = yield* readArgument(flags, index);
       if (Option.isSome(reading.selection)) {
         selections.push(reading.selection.value);
       }
       index += reading.extra;
+    }
+    for (const operand of operandsOf(args)) {
+      const reading = yield* select("--config", operand, 0);
+      selections.push(...Option.toArray(reading.selection));
     }
     const valueOf = (flag: string): Effect.Effect<string | null, DeployError> => {
       const values = Arr.filter(selections, (selection) => selection.flag === flag);
@@ -214,8 +223,8 @@ const siblingOf = (request: string): Option.Option<string> =>
  * The value of an `import()` argument, when it is a string literal or a template literal without
  * a substitution. The oxc parser decodes the escapes.
  */
-const literalOf = (text: string): Option.Option<string> => {
-  const statement = parseSync("argument.js", `${text};`).program.body[0];
+const literalOf = (parse: Parse, text: string): Option.Option<string> => {
+  const statement = parse("argument.js", `${text};`).program.body[0];
   if (statement?.type !== "ExpressionStatement") {
     return Option.none();
   }
@@ -232,8 +241,12 @@ const literalOf = (text: string): Option.Option<string> => {
  * The imports of a module. The oxc parser reads the module record, so text in a string or a
  * comment is not an import.
  */
-const importsOf = (name: string, source: string): Effect.Effect<ModuleImports, DeployError> => {
-  const parsed = parseSync(name, source, { sourceType: "module" });
+const importsOf = (
+  parse: Parse,
+  name: string,
+  source: string,
+): Effect.Effect<ModuleImports, DeployError> => {
+  const parsed = parse(name, source, { sourceType: "module" });
   if (!Arr.isArrayEmpty(parsed.errors)) {
     return refuse(`cannot parse ${name}: ${parsed.errors[0]?.message ?? "unknown error"}.`);
   }
@@ -251,7 +264,7 @@ const importsOf = (name: string, source: string): Effect.Effect<ModuleImports, D
     dynamic: Arr.getSomes(
       Arr.map(record.dynamicImports, (entry) =>
         Option.flatMap(
-          literalOf(Str.slice(entry.moduleRequest.start, entry.moduleRequest.end)(source)),
+          literalOf(parse, Str.slice(entry.moduleRequest.start, entry.moduleRequest.end)(source)),
           siblingOf,
         ),
       ),
@@ -264,6 +277,7 @@ const importsOf = (name: string, source: string): Effect.Effect<ModuleImports, D
  * imports statically.
  */
 const startModules = (
+  parse: Parse,
   entry: string,
   files: ReadonlyMap<string, string>,
 ): Effect.Effect<ReadonlyMap<string, ModuleImports>, DeployError> =>
@@ -275,7 +289,7 @@ const startModules = (
       if (seen.has(name) || source === undefined) {
         continue;
       }
-      const imports = yield* importsOf(name, source);
+      const imports = yield* importsOf(parse, name, source);
       seen.set(name, imports);
       pending.push(...imports.static);
     }
@@ -284,10 +298,11 @@ const startModules = (
 
 /**
  * Accepts the API bundle only when the start evaluates no init chunk and loads one with a dynamic
- * import.
+ * import. `parse` comes from `loadParser` (`parser.ts`).
  */
 export const checkApiBundle = (
   bundle: ReadonlyArray<BundleFile>,
+  parse: Parse,
 ): Effect.Effect<void, DeployError> => {
   const files = new Map(
     Arr.map(bundle, (file): readonly [string, string] => [file.name, file.source]),
@@ -306,7 +321,7 @@ export const checkApiBundle = (
     );
   }
   return Effect.gen(function* () {
-    const start = yield* startModules(entry.value, files);
+    const start = yield* startModules(parse, entry.value, files);
     const staticInit = Arr.findFirst(initChunks, (chunk) => start.has(chunk));
     if (Option.isSome(staticInit)) {
       return yield* refuse(

@@ -90,8 +90,15 @@ const drawGrid = ({ g, y, innerWidth, theme }: Layout): void => {
     .attr("stroke-dasharray", "2,3");
 };
 
+/**
+ * An active bar takes the gradient of the bar color. Each other bar takes a light fill and a sage
+ * outline. The outline keeps 3:1 contrast on the surface (WCAG 1.4.11), and the active bar stays
+ * the strongest mark.
+ */
 const barFill = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? `url(#${layout.element.id}-bar-grad)` : layout.theme.gridLine;
+const barStroke = (layout: Layout, datum: BarDatum): string =>
+  datum.active === true ? "none" : getColor("sage", layout.element);
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? `url(#${layout.element.id}-glow)` : "none";
 
@@ -130,6 +137,8 @@ const drawBars = (layout: Layout, animate: boolean): void => {
     .append("path")
     .attr("class", "bar")
     .attr("fill", (datum) => barFill(layout, datum))
+    .attr("stroke", (datum) => barStroke(layout, datum))
+    .attr("stroke-width", 1.5)
     .attr("cursor", "pointer")
     .style("filter", (datum) => barFilter(layout, datum));
   if (animate) {
@@ -235,7 +244,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
   };
   const innerWidth = containerWidth - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
-  const barColor = getColor(config.color);
+  const barColor = getColor(config.color, element);
   select(element).select("svg").remove();
   const svg = select(element)
     .append("svg")

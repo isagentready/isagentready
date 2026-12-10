@@ -2,6 +2,12 @@ import type { ReactElement } from "react";
 import { CategoryTiles, ScoreComposition } from "../../src/features/score-composition.tsx";
 import { compositionText, gradeCComposition, scoredComposition } from "./fixtures.ts";
 
+const dutchSteps: Readonly<Record<string, string>> = {
+  find: "Vinden",
+  read: "Lezen",
+  act: "Handelen",
+};
+
 export default {
   title: "Next/Score Composition",
   component: ScoreComposition,
@@ -27,6 +33,21 @@ export const CategoryNotApplicable = {
   render: (): ReactElement => (
     <div className="max-w-xl">
       <ScoreComposition groups={gradeCComposition} {...compositionText} />
+    </div>
+  ),
+};
+
+/** Dutch step names in a phone column: the narrow "Handelen" group shows its icon only. */
+export const NarrowStepDutch = {
+  render: (): ReactElement => (
+    <div className="max-w-[358px]">
+      <ScoreComposition
+        groups={gradeCComposition.map((group) => ({
+          ...group,
+          label: dutchSteps[group.id] ?? group.label,
+        }))}
+        {...compositionText}
+      />
     </div>
   ),
 };

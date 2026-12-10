@@ -3,6 +3,13 @@
  */
 import { m } from "@isagentready/i18n";
 import type { ReactNode } from "react";
+import {
+  type CategoryTone,
+  type HeadlineCategory,
+  headlineCategoryTones,
+} from "../tokens/category-tones.ts";
+
+export type { CategoryTone, HeadlineCategory };
 
 /** Formats an integer with a comma as the thousands separator, the same as the CountUp `comma` format. */
 export const formatInteger = (value: number): string =>
@@ -38,37 +45,34 @@ export const bandColor = (band: ScoreBand): string => scoreBandColors[band];
 export const scoreColor = (score: number | null | undefined, band?: ScoreBand): string | null =>
   score === null || score === undefined ? null : scoreBandColors[band ?? scoreBand(score)];
 
-/** The five color tones of the scanner categories. Each has a `--color-cat-<tone>` token. */
-export type CategoryTone = "discovery" | "search" | "protocols" | "semantics" | "security";
-
-/** The scored categories of methodology 2027-01, by the slug of the rankings filter. */
-export type HeadlineCategory =
-  | "access-discovery"
-  | "readable-content"
-  | "interaction"
-  | "agent-interfaces";
+/** The color tone and the icon of a category of methodology 2027-01. */
+export type HeadlineCategoryStyle = { readonly tone: CategoryTone; readonly icon: string };
 
 /**
- * The color tone and the icon of each category of methodology 2027-01. This table is the one
- * place that maps them. Each category has its own icon. The color reuses the token of the
- * closest category of the earlier methodology.
+ * The color tone and the icon of each category of methodology 2027-01. The tone comes from
+ * `headlineCategoryTones`, which the PDF report also reads. Each category has its own icon.
  */
-export const headlineCategoryStyles: Readonly<
-  Record<HeadlineCategory, { readonly tone: CategoryTone; readonly icon: string }>
-> = {
-  "access-discovery": { tone: "discovery", icon: "ph-magnifying-glass-duotone" },
-  "readable-content": { tone: "semantics", icon: "ph-tree-structure-duotone" },
-  interaction: { tone: "search", icon: "ph-cursor-click-duotone" },
-  "agent-interfaces": { tone: "protocols", icon: "ph-plugs-connected-duotone" },
+export const headlineCategoryStyles: Readonly<Record<HeadlineCategory, HeadlineCategoryStyle>> = {
+  "access-discovery": {
+    tone: headlineCategoryTones["access-discovery"],
+    icon: "ph-magnifying-glass-duotone",
+  },
+  "readable-content": {
+    tone: headlineCategoryTones["readable-content"],
+    icon: "ph-tree-structure-duotone",
+  },
+  interaction: { tone: headlineCategoryTones.interaction, icon: "ph-cursor-click-duotone" },
+  "agent-interfaces": {
+    tone: headlineCategoryTones["agent-interfaces"],
+    icon: "ph-plugs-connected-duotone",
+  },
 };
 
 export const isHeadlineCategory = (value: string): value is HeadlineCategory =>
   Object.hasOwn(headlineCategoryStyles, value);
 
 /** The style of a 2027-01 category by its slug (`agent-interfaces`) or its id (`agent_interfaces`). */
-const headlineStyle = (
-  category: string,
-): { readonly tone: CategoryTone; readonly icon: string } | undefined => {
+const headlineStyle = (category: string): HeadlineCategoryStyle | undefined => {
   const slug = category.replaceAll("_", "-");
   return isHeadlineCategory(slug) ? headlineCategoryStyles[slug] : undefined;
 };
@@ -140,6 +144,15 @@ const cardThemes: Readonly<Partial<Record<CardVariant, "dark" | "light">>> = {
  */
 export const cardDataTheme = (variant: CardVariant): "dark" | "light" | undefined =>
   cardThemes[variant];
+
+const chartFills: ReadonlySet<CardVariant> = new Set(["coral", "teal", "cyan", "gold"]);
+
+/**
+ * The `data-card-fill` of a card variant. No chart color of the palette has 3:1 contrast on
+ * each of these bright fills, so the charts in these cards draw in ink (`theme.ts`).
+ */
+export const cardChartFill = (variant: CardVariant): CardVariant | undefined =>
+  chartFills.has(variant) ? variant : undefined;
 
 const cardVariants: Readonly<Record<CardVariant, string>> = {
   default: "bg-base-200 text-base-content",

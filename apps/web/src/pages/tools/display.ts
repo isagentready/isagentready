@@ -5,6 +5,9 @@
  * over its limit ends in an ellipsis. Lists show their first items only.
  */
 
+import { scanTarget } from "@isagentready/api/scan-target";
+import { downcase } from "@isagentready/scanner/elixir";
+
 /**
  * C0 and C1 control characters (without tab, line feed and carriage return),
  * the Arabic letter mark, the directional marks, the embeddings and
@@ -51,7 +54,8 @@ export const boundedList = <A>(
 });
 
 /**
- * The host of a domain or URL that a visitor entered, in lower case, as
+ * The host of a domain or URL that a visitor entered, in lower case
+ * (`String.downcase/1`, the rule of the scan API), as
  * `Target.parse/1` takes it from `URI.parse/1`: without the scheme, the
  * credentials, the port and the path. An internationalized name stays as
  * entered (`new URL` would give punycode).
@@ -63,19 +67,22 @@ export const inputHost = (input: string): string => {
   const host = hostAndPort.startsWith("[")
     ? hostAndPort.slice(1, Math.max(hostAndPort.indexOf("]"), 1))
     : (hostAndPort.split(":")[0] ?? "");
-  return host.toLowerCase();
+  return downcase(host);
 };
 
-/** A host that the scan form takes: a name with a dot, not an IPv6 address. */
-const scannableHost = (host: string): boolean => /^[^\s/:[\]]+\.[^\s/:[\]]+$/.test(host);
+/** The domain that the scan API (`scanTarget`) scans for an input, or null when it refuses the input. */
+const scanTargetDomain = (input: string): string | null => {
+  const target = scanTarget(input);
+  return target.ok ? target.domain : null;
+};
 
 /**
- * The domain of the scan call to action: the host of the final URL of a tool
- * result, without `www.`, so the button names the shown result, also after a
- * redirect to another domain. When the scan form refuses that host (an IPv6
- * address), the domain of the submitted input stays.
+ * The domain of the scan call to action: the domain that the scan API gives
+ * for the final URL of a tool result, so the button names the shown result,
+ * also after a redirect to another domain. When the scan API refuses that
+ * URL (an IPv6 address), the domain of the submitted input stays. When the
+ * scan API refuses both (`www.www.com`), the result is null and the button
+ * links to the scan form.
  */
-export const scanDomainOf = (finalUrl: string, submitted: string): string => {
-  const final = inputHost(finalUrl).replace(/^www\./, "");
-  return scannableHost(final) ? final : inputHost(submitted).replace(/^www\./, "");
-};
+export const scanDomainOf = (finalUrl: string, submitted: string): string | null =>
+  scanTargetDomain(finalUrl) ?? scanTargetDomain(submitted);

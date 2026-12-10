@@ -4,6 +4,7 @@
  * paths, and the bare hostname check for shell commands.
  */
 import { downcase, trim } from "@isagentready/scanner/elixir";
+import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -21,15 +22,6 @@ export class InvalidPublicDomain extends Schema.TaggedError<InvalidPublicDomain>
 
 const schemePattern = /^https?:\/\//i;
 
-/** `String.replace_leading/3`: removes every leading repetition of the prefix. */
-const replaceLeading = (value: string, prefix: string): string => {
-  let rest = value;
-  while (Str.startsWith(rest, prefix)) {
-    rest = Str.slice(rest, prefix.length);
-  }
-  return rest;
-};
-
 /**
  * `PublicScanRoutes.normalize_domain/1`: the host in lower case without
  * leading `www.` labels. A value without a scheme gets `https://`.
@@ -38,7 +30,7 @@ export const normalizeDomain = (domain: string): Result.Result<string, InvalidPu
   const url = schemePattern.test(domain) ? trim(domain) : `https://${trim(domain)}`;
   const host = parseUri(url).host;
   return typeof host === "string" && host !== ""
-    ? Result.succeed(replaceLeading(downcase(host), "www."))
+    ? Result.succeed(canonicalSiteDomain(host))
     : Result.fail(new InvalidPublicDomain({ domain }));
 };
 

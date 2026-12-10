@@ -557,6 +557,64 @@ describe("full scan card on a tool page", () => {
     },
   );
 
+  it("names the domain that the scan API scans after the robots.txt fetch", () => {
+    const view: ToolView = {
+      kind: "robots",
+      input: { action: "fetch", url: "www.www.example.org", path: "/", body: "" },
+      reply: {
+        _tag: "Completed",
+        result: {
+          target: {
+            url: "https://www.www.example.org/",
+            origin: "https://www.www.example.org",
+            host: "www.www.example.org",
+            domain: "www.example.org",
+            path: null,
+          },
+          found: true,
+          path: "/",
+          verdicts: [],
+        },
+      },
+    };
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <RobotsPage locale="en" checkpointCount={74} initial={view} />,
+    );
+    expect(
+      container.querySelector<HTMLInputElement>("#robots-scan-cta input[name='scan[url]']")?.value,
+    ).toBe("example.org");
+  });
+
+  it("reads the submitted spelling for the robots.txt scan domain, as the scan API does", () => {
+    const view: ToolView = {
+      kind: "robots",
+      input: { action: "fetch", url: "WWW.WWW.ΟΣ-1.gr", path: "/", body: "" },
+      reply: {
+        _tag: "Completed",
+        result: {
+          target: {
+            url: "https://www.www.οσ-1.gr/",
+            origin: "https://www.www.οσ-1.gr",
+            host: "www.www.οσ-1.gr",
+            domain: "www.οσ-1.gr",
+            path: null,
+          },
+          found: true,
+          path: "/",
+          verdicts: [],
+        },
+      },
+    };
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <RobotsPage locale="en" checkpointCount={74} initial={view} />,
+    );
+    expect(
+      container.querySelector<HTMLInputElement>("#robots-scan-cta input[name='scan[url]']")?.value,
+    ).toBe("οσ-1.gr");
+  });
+
   it("stays small before a result and shows the full card for a domain result", async () => {
     const before = renderToStaticMarkup(
       <RobotsPage locale="en" checkpointCount={74} initial={null} />,

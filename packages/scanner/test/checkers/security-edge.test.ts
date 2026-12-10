@@ -714,15 +714,44 @@ describe("hostile input stays linear", () => {
   );
 
   it.effect(
-    "runs the checker on a hostile auth.md and page in bounded time",
+    "runs the checker on a hostile page in linear time",
     () =>
       Effect.gen(function* () {
         const scan = (size: number) =>
           runSecurity(
             securityInput({
               html: `${repeat("<a href='/x'>", size)}${repeat("sign in ", size)}`,
+            }),
+            makeStubFetcher({}),
+          );
+        yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
+      }),
+    heavyTestTimeout,
+  );
+
+  it.effect(
+    "runs the checker on a hostile HSTS header in linear time",
+    () =>
+      Effect.gen(function* () {
+        const scan = (size: number) =>
+          runSecurity(
+            securityInput({
               headers: { "strict-transport-security": repeat("max-age ", 5 * size) },
             }),
+            makeStubFetcher({}),
+          );
+        yield* expectLinearTimeEffect((scale) => scan(1_250 * scale));
+      }),
+    heavyTestTimeout,
+  );
+
+  it.effect(
+    "runs the checker on a hostile auth.md in linear time",
+    () =>
+      Effect.gen(function* () {
+        const scan = (size: number) =>
+          runSecurity(
+            securityInput({}),
             makeStubFetcher({
               text: {
                 "https://example.com/auth.md": markdown(

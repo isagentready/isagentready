@@ -20,7 +20,9 @@
  * 2 MB does not fit in the processor caches (measured on this machine at a
  * load average of 20 to 35). The bound of 100 leaves a factor of 2.5 on each
  * side. Load slows down both sizes, and the fastest run of each keeps the
- * ratio.
+ * ratio. A time ratio catches a quadratic term only when it dominates the
+ * linear work at size 16n. A mild quadratic term with a large constant
+ * divisor can stay below `maxTimeRatio`.
  */
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";

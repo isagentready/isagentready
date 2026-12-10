@@ -157,7 +157,7 @@ describe("scan progress step icons", () => {
         id="scan-progress-icons"
         steps={[
           { label: "Access and discovery", status: "done", icon: "ph-magnifying-glass-duotone" },
-          { label: "Readable content", status: "error", icon: "ph-article-duotone" },
+          { label: "Readable content", status: "error", icon: "ph-tree-structure-duotone" },
           { label: "Interaction", status: "active", icon: "ph-cursor-click-duotone" },
           { label: "Agent interfaces", status: "pending", icon: "ph-plugs-connected-duotone" },
         ]}
@@ -166,7 +166,7 @@ describe("scan progress step icons", () => {
     expect(html).toContain("ph-check-bold");
     expect(html).toContain("ph-x-bold");
     expect(html).not.toContain("ph-magnifying-glass-duotone");
-    expect(html).not.toContain("ph-article-duotone");
+    expect(html).not.toContain("ph-tree-structure-duotone");
     expect(html).toContain("ph-cursor-click-duotone");
     expect(html).toContain("ph-plugs-connected-duotone");
   });

@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactElement } from "react";
 import { CodeBlock } from "../atoms/code-block.tsx";
 import { cx } from "../lib/cx.ts";
-import type { HighlightLanguage } from "../lib/highlight.ts";
+import type { HighlightLanguage } from "../lib/highlight-languages.ts";
 
 export type FixStepCode = {
   readonly code: string;

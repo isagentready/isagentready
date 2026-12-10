@@ -13,25 +13,19 @@ import { FactList, type Fact } from "@isagentready/ui/features/fact-list";
 import { GradeScale, type GradeScaleBand } from "@isagentready/ui/features/grade-scale";
 import { JourneyStrip, type JourneyStep } from "@isagentready/ui/features/journey-strip";
 import { TopFixList, type TopFix } from "@isagentready/ui/features/next-fix-card";
-import {
-  CategoryTiles,
-  ScoreComposition,
-  type CategoryTile,
-  type CompositionGroup,
-} from "@isagentready/ui/features/score-composition";
+import { CategoryTiles, type CategoryTile } from "@isagentready/ui/features/score-composition";
 import { ProfileFilter } from "@isagentready/ui/features/profile-filter";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { RobotsGroupCard } from "@isagentready/ui/features/robots-group-card";
 import { StageStrip, type StageCount } from "@isagentready/ui/features/stage-strip";
 import { bandColor, type ScoreBand } from "@isagentready/ui/helpers";
 import type { ReactElement } from "react";
+import { CompositionTable, type StepCategory } from "./composition.tsx";
 import { profileLabel } from "./copy.ts";
 import { internalDetailHref } from "./paths.ts";
 import {
-  categoryDesign,
   categoryNote,
   gateFailure,
-  lostPoints,
   reasonText,
   reportGradeBand,
   shownGain,
@@ -136,31 +130,11 @@ const journeySteps = (report: PageReport): ReadonlyArray<JourneyStep> => {
   ];
 };
 
-/** The groups of the score composition, by journey step. */
-const compositionGroups = (report: PageReport, locale: string): ReadonlyArray<CompositionGroup> =>
-  report.journey.map((step) => ({
-    id: step.step,
-    label: stepDesign[step.step].label(),
-    icon: stepDesign[step.step].icon,
-    categories: categoriesOf(report, step.categories).map((category) => ({
-      id: category.id,
-      label: category.label,
-      note: categoryNote(category),
-      icon: categoryDesign[category.id].icon,
-      tone: categoryDesign[category.id].tone,
-      share: category.share,
-      shareText:
-        category.share === null
-          ? null
-          : m.web_points_pts_99055386({ points: Math.round(category.share) }),
-      percentage: category.state === "scored" ? category.percentage : null,
-      grade: category.grade,
-      band: reportGradeBand(category.grade) ?? null,
-      lost: category.points_lost === null ? null : lostPoints(category.points_lost, locale),
-      losesPoints: (category.points_lost ?? 0) >= 0.05,
-      href: `#cat-${category.id}`,
-    })),
-  }));
+/** The categories of the report with their journey step, in journey order. */
+const stepCategories = (report: PageReport): ReadonlyArray<StepCategory> =>
+  report.journey.flatMap((step) =>
+    categoriesOf(report, step.categories).map((category) => ({ ...category, step: step.step })),
+  );
 
 const gradeBands = (report: PageReport): ReadonlyArray<GradeScaleBand> =>
   report.grade_bands.map((band) => ({
@@ -334,68 +308,47 @@ const ScoreBuild = ({
   readonly headline: Headline;
   readonly locale: string;
   readonly onCategory: (href: string) => boolean;
-}): ReactElement => {
-  const scoredWeightSum = report.categories.reduce(
-    (sum, category) => (category.state === "scored" ? sum + category.weight : sum),
-    0,
-  );
-  return (
-    <ResultDisclosure
-      id="score-build"
-      icon="ph-chart-bar-bold"
-      title={m.web_how_the_score_is_built_a7ac4262()}
-      subtitle={m.web_journey_weights_and_checkpoints_0761d6fc()}
-      data-score-build=""
-    >
-      <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
-        <div className="space-y-3">
-          <CheckpointLine report={report} />
-          <StageStrip
-            checkpoints={[]}
-            label={m.web_checkpoints_passed_per_step_7b2a754d()}
-            counts={report.journey.map((step) => ({
-              stage: step.step,
-              passed: step.passed,
-              total: step.assessed,
-              tone: bandToStageTone(lowestBand(categoriesOf(report, step.categories))),
-            }))}
-          />
-        </div>
-        <div>
-          {scoredWeightSum > 0 && scoredWeightSum !== 100 && (
-            <p className="text-xs text-base-content/65" data-weight-scale-note="">
-              {m.web_scored_category_weights_weight_rescale_to_5adc2f1e({
-                weight: scoredWeightSum,
-              })}
-            </p>
-          )}
-          <ScoreComposition
-            className="mt-3"
-            groups={compositionGroups(report, locale)}
-            caption={m.web_category_scores_and_the_points_that_8b4a93f9()}
-            headers={{
-              category: m.web_category_3f59cbf7(),
-              score: m.rendering_score_4785b26f(),
-              lost: m.web_points_lost_a49a447e(),
-            }}
-            notScored={m.default_n_a_2a62c25b()}
-            onFollow={onCategory}
-          />
-        </div>
+}): ReactElement => (
+  <ResultDisclosure
+    id="score-build"
+    icon="ph-chart-bar-bold"
+    title={m.web_how_the_score_is_built_a7ac4262()}
+    subtitle={m.web_journey_weights_and_checkpoints_0761d6fc()}
+    data-score-build=""
+  >
+    <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
+    <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+      <div className="space-y-3">
+        <CheckpointLine report={report} />
+        <StageStrip
+          checkpoints={[]}
+          label={m.web_checkpoints_passed_per_step_7b2a754d()}
+          counts={report.journey.map((step) => ({
+            stage: step.step,
+            passed: step.passed,
+            total: step.assessed,
+            tone: bandToStageTone(lowestBand(categoriesOf(report, step.categories))),
+          }))}
+        />
       </div>
-      {headline.steps && (
-        <p
-          data-steps-footnote=""
-          className="mt-5 flex items-start gap-1.5 text-xs leading-relaxed text-base-content/65"
-        >
-          <span className="ph-info-bold mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {m.web_find_read_and_act_group_the_6f7a7ff6()}
-        </p>
-      )}
-    </ResultDisclosure>
-  );
-};
+      <CompositionTable
+        categories={stepCategories(report)}
+        locale={locale}
+        href={(id) => `#cat-${id}`}
+        onFollow={onCategory}
+      />
+    </div>
+    {headline.steps && (
+      <p
+        data-steps-footnote=""
+        className="mt-5 flex items-start gap-1.5 text-xs leading-relaxed text-base-content/65"
+      >
+        <span className="ph-info-bold mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        {m.web_find_read_and_act_group_the_6f7a7ff6()}
+      </p>
+    )}
+  </ResultDisclosure>
+);
 
 /**
  * The first screen of a scored report: the score and the grade next to the

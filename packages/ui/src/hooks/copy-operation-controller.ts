@@ -4,11 +4,14 @@ export const copyFeedbackDurationMs = 2000;
 
 export type CopyOutcome = "success" | "failure";
 
+/** The text of a copy: a fixed text, or a promise of a text that loads after the click. */
+export type CopyText = string | Promise<string>;
+
 type Timer = ReturnType<typeof setTimeout>;
 
 type CopyOperationOptions = {
   readonly announce: (outcome: CopyOutcome) => void;
-  readonly write: ((text: string) => Promise<unknown>) | null;
+  readonly write: ((text: CopyText) => Promise<unknown>) | null;
   readonly clear?: () => void;
   readonly schedule?: ((callback: () => void, duration: number) => Timer | string) | null;
   readonly cancelSchedule?: (timer: Timer | string) => void;
@@ -16,7 +19,7 @@ type CopyOperationOptions = {
 };
 
 type CopyOperationController = {
-  readonly copy: (text: string) => Promise<CopyOutcome>;
+  readonly copy: (text: CopyText) => Promise<CopyOutcome>;
   readonly cancel: () => void;
 };
 
@@ -54,14 +57,16 @@ export const createCopyOperationController = ({
     return outcome;
   };
 
-  const copy = (text: string): Promise<CopyOutcome> => {
+  const copy = (text: CopyText): Promise<CopyOutcome> => {
     cancelCleanup();
     latestOperation += 1;
     const operation = latestOperation;
+    // The write starts in the click: Safari accepts a clipboard write only during the click. The
+    // executor also turns a synchronous error of the write into a rejection.
     const written =
       write === null
         ? Promise.reject(new Error("Clipboard unavailable"))
-        : Promise.resolve().then(() => write(text));
+        : new Promise<unknown>((resolve) => resolve(write(text)));
     return written.then(
       () => finish(operation, "success"),
       () => finish(operation, "failure"),

@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 import { ArrowLink } from "../atoms/arrow-link.tsx";
 import { cx } from "../lib/cx.ts";
 import {
+  cardChartFill,
   cardDataTheme,
   cardHoverClass,
   cardVariantClasses,
@@ -180,6 +181,7 @@ export const Card = ({
 }: CardProps): ReactElement => (
   <Tag
     data-theme={cardTheme(variant, surface)}
+    data-card-fill={cardChartFill(variant)}
     data-surface={dataSurface(variant, surface)}
     className={cardClass(variant, size, surface, href !== undefined, className)}
     {...rest}

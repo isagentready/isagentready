@@ -7,6 +7,7 @@ import {
   PanelV4,
   ReportV4,
 } from "@isagentready/report/next/report-v4";
+import { categoryComposition } from "@isagentready/report/next/composition";
 import { stepOfHeadlineCategory, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { fillVerify } from "@isagentready/report/routes";
 import { Fix, FixStep } from "@isagentready/report/schema";
@@ -238,29 +239,6 @@ const journeyOf = (report: ReportV4): ScanReportView["journey"] =>
     ];
   });
 
-/** The share of each scored category and the points that it loses. `null` without a headline. */
-const compositionOf = (
-  report: ReportV4,
-  category: ReportV4["categories"][number],
-): { readonly share: number | null; readonly points_lost: number | null } => {
-  const total = Arr.reduce(report.categories, 0, (sum, entry) =>
-    entry.state === "scored" ? sum + entry.weight : sum,
-  );
-  if (
-    report.outcome.status !== "scored" ||
-    category.state !== "scored" ||
-    category.percentage === null ||
-    total === 0
-  ) {
-    return { share: null, points_lost: null };
-  }
-  const share = (category.weight * 100) / total;
-  return {
-    share,
-    points_lost: Math.round(((share * (100 - category.percentage)) / 100) * 10) / 10,
-  };
-};
-
 const stableIdOf: ReadonlyMap<string, string> = new Map(
   Arr.flatMap(version202701.checkpoints, (cp) => [
     [cp.id, cp.stableId] as const,
@@ -322,7 +300,7 @@ export const scanReportView = (report: ReportV4): ScanReportView => ({
   },
   categories: Arr.map(report.categories, (category) => ({
     ...category,
-    ...compositionOf(report, category),
+    ...categoryComposition(report, category),
     checkpoints: Arr.map(category.checkpoints, (cp) => checkpointView(cp, report.domain)),
   })),
   journey: journeyOf(report),

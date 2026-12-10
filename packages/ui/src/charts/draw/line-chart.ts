@@ -23,7 +23,7 @@ import type { ChartRender } from "./chart-host.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createAreaGradient, createGlowFilter, type Defs } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
-import { colorSequence, getColor, getThemeColors, type ThemeColors } from "./theme.ts";
+import { getColor, getThemeColors, sequenceColor, type ThemeColors } from "./theme.ts";
 import { hideTooltip, showTooltip, type TooltipItem } from "./tooltip.ts";
 
 type Point = { readonly x: number | string; readonly y: number };
@@ -354,7 +354,7 @@ export const renderLineChart: ChartRender<LineChartConfig> = (element, config, a
   const innerHeight = config.height - margin.top - margin.bottom;
   const series: ReadonlyArray<Series> = config.series.map((item, index) => ({
     ...item,
-    color: getColor(item.color ?? colorSequence[index % colorSequence.length] ?? "coral"),
+    color: getColor(item.color ?? sequenceColor(index), element),
   }));
   select(element).select("svg").remove();
   const svg = select(element)

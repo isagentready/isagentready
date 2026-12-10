@@ -7,6 +7,7 @@ import {
   initialState,
   type ProgressUpdate,
   type ScanProgressState,
+  ScanProgressState as ScanProgressStateSchema,
   ServerMessage,
 } from "../src/messages.ts";
 
@@ -33,10 +34,90 @@ describe("applyUpdate", () => {
       percent: 100,
       error: null,
       queue_position: null,
+      steps: { discovery: "active" },
       sequence: 4,
       updated_at: 1_003,
     });
   });
+
+  it("records each checker outcome in steps and resets steps on a new start", () => {
+    const running = fold([
+      { _tag: "Starting", message: "Starting the scanner..." },
+      { _tag: "Running" },
+      { _tag: "Progress", checker: null, message: "Fetching page...", percent: 0 },
+      {
+        _tag: "Progress",
+        checker: "structured_data",
+        message: "Checking AI Search Signals...",
+        percent: null,
+      },
+      {
+        _tag: "Progress",
+        checker: "structured_data",
+        message: "AI Search Signals complete",
+        percent: 26,
+      },
+      {
+        _tag: "Progress",
+        checker: "semantics",
+        message: "Checking Content & Semantics...",
+        percent: null,
+      },
+      {
+        _tag: "Progress",
+        checker: "semantics",
+        message: "Content & Semantics timed out",
+        percent: 42,
+      },
+      {
+        _tag: "Progress",
+        checker: "agent_protocols",
+        message: "Agent Protocols failed",
+        percent: 58,
+      },
+      {
+        _tag: "Progress",
+        checker: "discovery",
+        message: "Checking AI Content Discovery...",
+        percent: null,
+      },
+    ]);
+    expect(running.steps).toEqual({
+      structured_data: "done",
+      semantics: "error",
+      agent_protocols: "error",
+      discovery: "active",
+    });
+
+    const restarted = applyUpdate(
+      running,
+      { _tag: "Starting", message: "Starting the scanner..." },
+      2_000,
+    );
+    expect(restarted).toMatchObject({
+      phase: "starting",
+      checker: null,
+      steps: {},
+    });
+  });
+
+  it.effect("decodes a stored state without steps as an empty map", () =>
+    Effect.gen(function* () {
+      const legacy = {
+        scan_id: "scan-1",
+        phase: "running",
+        checker: "discovery",
+        message: "Checking AI Content Discovery...",
+        percent: 80,
+        error: null,
+        queue_position: null,
+        sequence: 5,
+        updated_at: 1_005,
+      };
+      const decoded = yield* Schema.decodeUnknownEffect(ScanProgressStateSchema)(legacy);
+      expect(decoded.steps).toEqual({});
+    }),
+  );
 
   it("keeps a terminal state when a late progress event arrives", () => {
     const failed = fold([{ _tag: "Running" }, { _tag: "Failed", error: "Domain not found." }]);

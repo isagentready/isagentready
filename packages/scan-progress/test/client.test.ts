@@ -43,6 +43,7 @@ const base: ClientState = {
   percent: null,
   error: null,
   queue_position: null,
+  steps: {},
   sequence: 0,
   updated_at: 1,
 };
@@ -113,6 +114,29 @@ describe("parseServerMessage", () => {
     expect(await parseServerMessage(JSON.stringify({ type: "state", state: queued }))).toEqual(
       queued,
     );
+    const withSteps = {
+      ...base,
+      checker: "discovery",
+      steps: { structured_data: "done", semantics: "error", discovery: "active" },
+    };
+    expect(await parseServerMessage(JSON.stringify({ type: "state", state: withSteps }))).toEqual(
+      withSteps,
+    );
+    const { steps: _omitted, ...legacy } = base;
+    expect(await parseServerMessage(JSON.stringify({ type: "state", state: legacy }))).toEqual(
+      base,
+    );
+    expect(
+      await parseServerMessage(
+        JSON.stringify({
+          type: "state",
+          state: { ...base, steps: { discovery: "done", semantics: "skipped" } },
+        }),
+      ),
+    ).toEqual({ ...base, steps: { discovery: "done" } });
+    expect(
+      await parseServerMessage(JSON.stringify({ type: "state", state: { ...base, steps: [] } })),
+    ).toBeUndefined();
     expect(await parseServerMessage(new Uint8Array([1]))).toBeUndefined();
   });
 

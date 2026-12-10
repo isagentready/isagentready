@@ -4,6 +4,7 @@
  * scan without a cancel token, not a 500 (#337).
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -29,15 +30,23 @@ const controlWith = (register: Effect.Effect<void>): Layer.Layer<ScanControl> =>
     stop: () => Effect.void,
   });
 
-const startScan = (control: Layer.Layer<ScanControl>) =>
+const startRequest = (path: string): Request =>
+  new Request(`${BASE}${path}`, {
+    method: "POST",
+    body: '{"url":"https://busy.example"}',
+    headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.9" },
+  });
+
+/** Sends one start request for each path, in order, to one set of services. */
+const startScans = (control: Layer.Layer<ScanControl>, paths: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const recorder = yield* makeRecorder;
     const open = yield* Ref.make(true);
-    const response = yield* serve(
-      new Request(`${BASE}/api/v1/scan`, {
-        method: "POST",
-        body: '{"url":"https://busy.example"}',
-        headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.9" },
+    const answers = yield* Effect.forEach(paths, (path) =>
+      Effect.gen(function* () {
+        const response = yield* serve(startRequest(path));
+        const body: unknown = yield* Effect.promise(() => response.json());
+        return { response, body };
       }),
     ).pipe(
       Effect.provide(
@@ -50,9 +59,15 @@ const startScan = (control: Layer.Layer<ScanControl>) =>
         ),
       ),
     );
-    const body: unknown = yield* Effect.promise(() => response.json());
-    return { response, body, started: yield* Ref.get(recorder.started) };
+    return { answers, started: yield* Ref.get(recorder.started) };
   });
+
+const startScan = (control: Layer.Layer<ScanControl>, path = "/api/v1/scan") =>
+  Effect.map(startScans(control, [path]), ({ answers: [first], started }) => ({
+    response: first?.response ?? new Response(null, { status: 599 }),
+    body: first?.body,
+    started,
+  }));
 
 describe("POST /api/v1/scan when the cancel token cannot be stored", () => {
   it.effect("answers 202 without a cancel token when the registration dies", () =>
@@ -111,6 +126,42 @@ describe("POST /api/v1/scan when the cancel token cannot be stored", () => {
       const { response, body } = yield* startScan(controlWith(Effect.void));
       expect(response.status).toBe(202);
       expect(body).toHaveProperty("cancel_token");
+    }),
+  );
+});
+
+describe("POST /internal/web/scans", () => {
+  const dies = controlWith(Effect.die(new RpcCallError({ method: "registerCancelToken" })));
+
+  it.effect("reports a created scan also when the cancel token cannot be stored (#409)", () =>
+    Effect.gen(function* () {
+      const { response, body, started } = yield* startScan(dies, "/internal/web/scans");
+      expect(response.status).toBe(202);
+      expect(body).toMatchObject({ domain: "busy.example", initiation: "created" });
+      expect(body).not.toHaveProperty("cancel_token");
+      expect(started).toHaveLength(1);
+    }),
+  );
+
+  it.effect("reports a reused scan as active", () =>
+    Effect.gen(function* () {
+      const { answers, started } = yield* startScans(controlWith(Effect.void), [
+        "/internal/web/scans",
+        "/internal/web/scans",
+      ]);
+      expect(Arr.map(answers, ({ response }) => response.status)).toEqual([202, 202]);
+      expect(Arr.map(answers, ({ body }) => Reflect.get(Object(body), "initiation"))).toEqual([
+        "created",
+        "active",
+      ]);
+      expect(started).toHaveLength(1);
+    }),
+  );
+
+  it.effect("keeps the initiation out of the public answer", () =>
+    Effect.gen(function* () {
+      const { body } = yield* startScan(controlWith(Effect.void));
+      expect(body).not.toHaveProperty("initiation");
     }),
   );
 });

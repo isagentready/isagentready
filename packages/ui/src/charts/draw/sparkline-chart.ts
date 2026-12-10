@@ -121,7 +121,7 @@ export const renderSparkline: ChartRender<SparklineConfig> = (element, config, a
   if (width <= 0 || data.length < 2) {
     return;
   }
-  const color = getColor(config.color);
+  const color = getColor(config.color, element);
   const padding = showEndDot ? 4 : 1;
   select(element).select("svg").remove();
   const svg = select(element)

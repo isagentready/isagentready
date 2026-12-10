@@ -3,6 +3,7 @@
  * `IsagentreadyWeb.NavAssigns`. A route returns `{ nav }` from `beforeLoad`, and the layout reads
  * the value of the deepest match.
  */
+import { scanTarget } from "@isagentready/api/scan-target";
 import type { ScoreBand } from "@isagentready/ui/helpers";
 import type { Breadcrumb } from "@isagentready/ui/layout/app-nav";
 import type { WebMcpToolSet } from "./web-mcp.tsx";
@@ -33,11 +34,23 @@ export const scanDomainFromPath = (path: string): string | undefined => {
   return domain === undefined || domain === "" ? undefined : domain;
 };
 
-/** The URL of the scan page for a domain or URL that a visitor enters. */
+/** The host of an input that the scan API refuses, as the scan form found it before. */
+const refusedInputHost = (input: string): string =>
+  URL.canParse(input)
+    ? new URL(input).hostname
+    : (input
+        .replace(/^[a-z][a-z0-9+\-.]*:\/\//iu, "")
+        .replace(/^\/+/u, "")
+        .split(/[/?#]/u)[0] ?? "");
+
+/**
+ * The URL of the scan page for a domain or URL that a visitor enters. For an input that the
+ * scan API accepts, the domain is the one that it scans (`scanTarget`). An internationalized
+ * name stays as entered: `new URL` would give punycode.
+ */
 export const scanPath = (locale: string, input: string): string => {
   const trimmed = input.trim();
-  const host = URL.canParse(trimmed)
-    ? new URL(trimmed).hostname
-    : (trimmed.replace(/^\/+/, "").split(/[/?#]/)[0] ?? "");
-  return host === "" ? `/${locale}/scan` : `/${locale}/scan/${encodeURIComponent(host)}`;
+  const target = scanTarget(trimmed);
+  const domain = target.ok ? target.domain : refusedInputHost(trimmed);
+  return domain === "" ? `/${locale}/scan` : `/${locale}/scan/${encodeURIComponent(domain)}`;
 };

@@ -26,6 +26,7 @@ import {
   websiteUrl,
   type DeployTarget,
 } from "./check.ts";
+import { loadParser } from "./parser.ts";
 import { alchemyEnv, DeployError } from "./plan.ts";
 
 /**
@@ -87,7 +88,7 @@ export const checkShippedBundle = (
         Effect.map(fs.readFileString(`${directory}/${name}`), (source) => ({ name, source })),
       { concurrency: 4 },
     );
-    yield* checkApiBundle(files);
+    yield* checkApiBundle(files, yield* loadParser("API bundle check"));
     yield* Console.log("API bundle check: the start loads the init only with a dynamic import.");
   });
 

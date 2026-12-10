@@ -8,6 +8,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { flagsOf } from "./arguments.ts";
 import { DeployError } from "./plan.ts";
 
 /** The name of the production stage (migration plan, "Patterns from Maple"). */
@@ -17,9 +18,6 @@ export const PRODUCTION_STAGE = "prd";
 const PRODUCTION_ENVIRONMENT = "production";
 
 const STAGE_FLAG = "--stage";
-
-/** The argument after which the Alchemy CLI reads no flag (`effect/src/cli/internal/lexer.ts`). */
-const OPERANDS_SEPARATOR = "--";
 
 const refuseStage = (message: string): Effect.Effect<never, DeployError> =>
   Effect.fail(new DeployError({ message }));
@@ -43,8 +41,7 @@ const stageValue = (args: ReadonlyArray<string>, index: number): Option.Option<s
  * read each of these with certainty, so it refuses the command (issue #272).
  */
 const stageOf = (args: ReadonlyArray<string>): Effect.Effect<string, DeployError> => {
-  // The Alchemy CLI reads each argument after the first `--` as a positional argument.
-  const flags = Arr.takeWhile(args, (arg) => arg !== OPERANDS_SEPARATOR);
+  const flags = flagsOf(args);
   const stages = Arr.getSomes(Arr.map(flags, (_, index) => stageValue(flags, index)));
   const [stage, ...others] = stages;
   if (stage === undefined) {
@@ -89,13 +86,17 @@ const ENV_FILE_FLAG = "--env-file";
  * The guard of one Alchemy command: its arguments and the environment of `varlock run`. It
  * refuses `--env-file`: Alchemy reads `ALCHEMY_STAGE` from that file, and the guard does not, so
  * the file could name `prd` past the guard. Varlock gives the values of each stage instead. It
+ * reads `--env-file` only before the first `--`: Alchemy reads a later one as a config path. It
  * also refuses a command without exactly one `--stage <name>` (`stageOf`).
  */
 export const guardCommand = (
   args: ReadonlyArray<string>,
   variables: NodeJS.ProcessEnv,
 ): Effect.Effect<void, DeployError> =>
-  Arr.some(args, (arg) => arg === ENV_FILE_FLAG || Str.startsWith(`${ENV_FILE_FLAG}=`)(arg))
+  Arr.some(
+    flagsOf(args),
+    (arg) => arg === ENV_FILE_FLAG || Str.startsWith(`${ENV_FILE_FLAG}=`)(arg),
+  )
     ? Effect.fail(
         new DeployError({
           message: `${ENV_FILE_FLAG} is not allowed: the file can name a stage that the guard does not see. Use ISAGENTREADY_ENV and --stage.`,

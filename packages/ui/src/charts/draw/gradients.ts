@@ -35,7 +35,10 @@ export const createAreaGradient = (
     ["100%", color, endOpacity],
   ]);
 
-/** A vertical gradient between two colors, for a bar. */
+/**
+ * A vertical gradient between two opaque colors, for a bar. Both stops stay opaque, so the bar
+ * keeps the contrast of its colors on the surface (WCAG 1.4.11).
+ */
 export const createBarGradient = (
   defs: Defs,
   id: string,
@@ -44,7 +47,7 @@ export const createBarGradient = (
 ): void =>
   verticalGradient(defs, id, [
     ["0%", colorStart, 1],
-    ["100%", colorEnd, 0.7],
+    ["100%", colorEnd, 1],
   ]);
 
 /** A colored glow around the source graphic. */

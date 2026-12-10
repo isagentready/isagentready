@@ -34,7 +34,7 @@ test("announces success only after the clipboard write resolves", async () => {
   const announcements: Array<CopyOutcome> = [];
   const controller = createCopyOperationController({
     announce: (outcome) => announcements.push(outcome),
-    write: async (text) => writes.push(text),
+    write: async (text) => writes.push(await text),
   });
   expect(await controller.copy("npm install example")).toBe("success");
   expect(writes).toEqual(["npm install example"]);

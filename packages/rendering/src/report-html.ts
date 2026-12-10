@@ -178,8 +178,8 @@ const gauge = (model: ReportModel, texts: RenderTexts): string => {
       : `<circle cx="100" cy="100" r="80" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${GAUGE_CIRCUMFERENCE}" stroke-dashoffset="${gaugeOffset(score)}" transform="rotate(-90 100 100)"/>`;
   const center =
     score === null
-      ? `<div class="gauge-score unavailable" style="color:${scoreTextHex(null)}">${e(texts.scoreUnavailable)}</div><div class="gauge-label">${e(texts.coverage)}</div>`
-      : `<div class="gauge-score" style="color:${scoreTextHex(score)}">${score}</div><div class="gauge-label">${e(texts.coverageOutOf100)}</div>`;
+      ? `<div class="gauge-score unavailable" style="color:${scoreTextHex(null)}">${e(texts.scoreUnavailable)}</div><div class="gauge-label">${e(model.headlineCategory ?? texts.coverage)}</div>`
+      : `<div class="gauge-score" style="color:${scoreTextHex(score)}">${score}</div><div class="gauge-label">${e(model.headlineCategory ?? texts.coverageOutOf100)}</div>`;
   const grade =
     model.headline === null
       ? ""
@@ -274,10 +274,15 @@ export const footer = (texts: RenderTexts, generated: string, className: string)
 
 const cover = (input: ReportHtmlInput, generated: string): string => {
   const { model, texts } = input;
+  const category = model.headlineCategory;
   const summaryScore =
-    model.headline === null
-      ? texts.summaryUnavailable
-      : texts.summaryScore(model.headline.score, model.headline.grade);
+    category === null
+      ? model.headline === null
+        ? texts.summaryUnavailable
+        : texts.summaryScore(model.headline.score, model.headline.grade)
+      : model.headline === null
+        ? texts.summaryCategoryUnavailable(category)
+        : texts.v4.summaryCategoryScore(category, model.headline.score, model.headline.grade);
   return `<section class="cover"><div class="accent-line"></div>
 <div class="cover-brand-row">${logo()}<div class="cover-brand">IsAgentReady.com</div></div>
 <p class="cover-subtitle">${e(texts.reportTitle)}</p>

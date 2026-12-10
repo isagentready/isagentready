@@ -2,11 +2,12 @@ import { m } from "@isagentready/i18n";
 import type { HTMLAttributes, ReactElement } from "react";
 import { CopyButton } from "../atoms/copy-button.tsx";
 import { cx } from "../lib/cx.ts";
+import type { SnippetId } from "../lib/usage-events.ts";
 
 export type CommandBlockProps = Omit<HTMLAttributes<HTMLDivElement>, "className" | "children"> & {
   readonly command: string;
   /** The usage id of the copy button, for example `cli-install`. The default is `command`. */
-  readonly snippet?: string | undefined;
+  readonly snippet?: SnippetId | undefined;
   readonly className?: string | undefined;
 };
 

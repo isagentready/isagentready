@@ -6,8 +6,9 @@
 import {
   installRow,
   installTabSelectedEvent,
+  installTool,
   snippetCopiedEvent,
-  usageSlug,
+  snippetId,
 } from "@isagentready/ui/usage-events";
 import { attempt } from "./attempt.ts";
 
@@ -57,6 +58,11 @@ type ScanRequest = {
   readonly result: string;
   readonly origin_type: string;
   readonly blog_slug?: string | undefined;
+  /**
+   * The locale of the form that started the scan. The visitor can leave that page before the
+   * answer arrives, so the current page does not always have it.
+   */
+  readonly locale?: string | undefined;
 };
 
 type ScanResult = {
@@ -405,8 +411,8 @@ export const installAnalytics = (
     }
   };
   /**
-   * A usage event of a public page. The properties come from an allow list: a slug, the install
-   * row, the sanitized page path and the locale. A private page has no `page`, so it sends nothing.
+   * A usage event of a public page. The properties come from an allow list: a known snippet id or
+   * tool, the install row, the sanitized page path and the locale. A private page has no `page`, so it sends nothing.
    */
   const usage = (event: string, properties: Readonly<Record<string, string | undefined>>): void => {
     const visible = screen === undefined ? page : screen;
@@ -458,13 +464,13 @@ export const installAnalytics = (
     }
   });
   doc.addEventListener?.(snippetCopiedEvent, (event) => {
-    const snippet = usageSlug(field(event.detail, "snippet"));
+    const snippet = snippetId(field(event.detail, "snippet"));
     if (snippet !== undefined) {
       usage("snippet_copied", { snippet, row: installRow(field(event.detail, "row")) });
     }
   });
   doc.addEventListener?.(installTabSelectedEvent, (event) => {
-    const tool = usageSlug(field(event.detail, "tool"));
+    const tool = installTool(field(event.detail, "tool"));
     const row = installRow(field(event.detail, "row"));
     if (tool !== undefined && row !== undefined) {
       usage("install_tab_selected", { tool, row });
@@ -497,7 +503,7 @@ export const installAnalytics = (
       if (!acceptsRequest(value) || !permitted()) {
         return;
       }
-      const properties = requestProperties(value, page?.locale ?? "en");
+      const properties = requestProperties(value, value.locale ?? page?.locale ?? "en");
       if (asPending(read(tab, PENDING_KEY))?.request_id === value.request_id) {
         return;
       }
@@ -575,4 +581,5 @@ const isScanRequest = (value: unknown): value is ScanRequest =>
   typeof field(value, "scan_id") === "string" &&
   typeof field(value, "request_id") === "string" &&
   typeof field(value, "result") === "string" &&
-  typeof field(value, "origin_type") === "string";
+  typeof field(value, "origin_type") === "string" &&
+  ["string", "undefined"].includes(typeof field(value, "locale"));

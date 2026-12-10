@@ -133,6 +133,42 @@ describe("ScoreComposition", () => {
     expect(doc.body.innerHTML).not.toContain("text-[11px]");
     expect(doc.body.innerHTML).not.toContain("text-base-content/60");
   });
+
+  it("shows a step label complete or not at all, and names each step icon in the table", () => {
+    const doc = parse(
+      renderToStaticMarkup(<ScoreComposition groups={gradeCComposition} {...compositionText} />),
+    );
+    const steps = [...doc.querySelectorAll("[data-composition-step]")];
+    expect(steps).toHaveLength(3);
+    for (const step of steps) {
+      // One line of fixed height that clips the rest: a label that does not fit
+      // next to the icon wraps to the second line and is hidden, never cut.
+      expect(step.className).toContain("flex-wrap");
+      expect(step.className).toContain("h-4");
+      expect(step.className).toContain("leading-4");
+      expect(step.className).toContain("overflow-hidden");
+      expect(step.className).not.toContain("truncate");
+      const label = step.querySelector("[data-composition-step-label]");
+      expect(label?.className).toContain("whitespace-nowrap");
+      expect(label?.className).not.toContain("truncate");
+      // In a forced colors mode, the icon is the only mark of a narrow step, so it keeps its paint.
+      expect(step.firstElementChild?.className).toContain("forced-colors:forced-color-adjust-none");
+      expect(step.firstElementChild?.className).toContain("forced-colors:text-[CanvasText]");
+    }
+    expect(
+      steps.map((step) => step.querySelector("[data-composition-step-label]")?.textContent),
+    ).toEqual(gradeCComposition.map((group) => group.label));
+    // The table repeats the step icon next to the step name, so an icon alone in the bar keeps a name.
+    const headings = [...doc.querySelectorAll('th[scope="rowgroup"]')];
+    expect(headings.map((heading) => heading.textContent)).toEqual(
+      gradeCComposition.map((group) => group.label),
+    );
+    headings.forEach((heading, index) => {
+      const icon = heading.querySelector('[aria-hidden="true"]');
+      expect(icon?.className).toContain(gradeCComposition[index]?.icon);
+      expect(icon?.className).toContain("forced-colors:forced-color-adjust-none");
+    });
+  });
 });
 
 describe("GradeScale", () => {

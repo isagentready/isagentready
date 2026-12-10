@@ -18,7 +18,8 @@
     "./fonts": "./src/styles/fonts.ts",
     "./format-date": "./src/lib/format-date.ts",
     "./monitoring-format": "./src/monitoring/format.ts",
-    "./usage-events": "./src/lib/usage-events.ts"
+    "./usage-events": "./src/lib/usage-events.ts",
+    "./category-tones": "./src/tokens/category-tones.ts"
   },
   "scripts": {
     "storybook": "storybook dev --port 6006 --no-open",

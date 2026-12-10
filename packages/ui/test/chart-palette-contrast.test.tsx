@@ -1,0 +1,443 @@
+// @vitest-environment happy-dom
+/**
+ * Guards the chart palette:
+ * 1. WCAG 1.4.11: each chart color has at least 3:1 contrast on each base surface and on the
+ *    tooltip of the theme that the chart renders in. The score band tokens too.
+ * 2. The light colors of a set stay apart for readers with a color vision deficiency.
+ * 3. A chart draws again when a card changes its own `data-theme`.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vite-plus/test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Card } from "../src/cards/card.tsx";
+import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
+import { hostChart } from "../src/charts/draw/chart-host.ts";
+import { mountComparisonRadarChart } from "../src/charts/draw/comparison-radar-chart.ts";
+import { mountScoreGauge } from "../src/charts/draw/score-gauge.ts";
+import {
+  chartColorNames,
+  colorSequence,
+  getColor,
+  getScoreBandColor,
+} from "../src/charts/draw/theme.ts";
+import { showSimpleTooltip, showTooltip, tooltipSurfaces } from "../src/charts/draw/tooltip.ts";
+import {
+  colorVisionDeficiencies,
+  compositeRgba,
+  contrastRatio,
+  extractBlock,
+  extractCustomProp,
+  oklabDistance,
+  parseColorToLinearRgb,
+  simulateDeficiency,
+  type Rgb,
+} from "./color-contrast.ts";
+
+const sourceCss = readFileSync(path.join(import.meta.dirname, "../src/styles/app.css"), "utf8");
+
+const themes = ["light", "dark"] as const;
+type Theme = (typeof themes)[number];
+
+const themeBlock = (theme: Theme): string =>
+  extractBlock(sourceCss, new RegExp(`@plugin "daisyui\\/theme"\\s*\\{\\s*name:\\s*"${theme}"`));
+
+const token = (theme: Theme, name: string): string =>
+  extractCustomProp(themeBlock(theme), name) ?? "";
+
+const baseSurfaces = (theme: Theme): ReadonlyArray<readonly [string, Rgb]> =>
+  ["--color-base-100", "--color-base-200", "--color-base-300"].map((name) => [
+    `${theme} ${name}`,
+    parseColorToLinearRgb(token(theme, name)),
+  ]);
+
+/** A chart container inside an element with the `data-theme` of the theme. */
+const chartIn = (theme: string): HTMLElement => {
+  const root = document.createElement("div");
+  root.setAttribute("data-theme", theme);
+  const chart = document.createElement("div");
+  root.appendChild(chart);
+  document.body.appendChild(root);
+  return chart;
+};
+
+/** The ratios below 3:1 of each color against each surface. An rgba color lies over the surface. */
+const lowContrast = (
+  colors: ReadonlyArray<readonly [string, string]>,
+  surfaces: ReadonlyArray<readonly [string, Rgb]>,
+): ReadonlyArray<string> =>
+  colors.flatMap(([name, color]) =>
+    surfaces.flatMap(([label, surface]) => {
+      const paint = color.startsWith("rgba(")
+        ? compositeRgba(color, surface)
+        : parseColorToLinearRgb(color);
+      const ratio = contrastRatio(paint, surface);
+      return ratio >= 3 ? [] : [`${name} on ${label}: ${ratio.toFixed(2)}:1`];
+    }),
+  );
+
+const allColors = (chart: Element): ReadonlyArray<readonly [string, string]> =>
+  [...chartColorNames, ...colorSequence].map((name) => [name, getColor(name, chart)]);
+
+/** A CSS token of the theme. A token outside the theme blocks has one value for both themes. */
+const themedToken = (theme: Theme, name: string): string =>
+  extractCustomProp(themeBlock(theme), name) ?? extractCustomProp(sourceCss, name) ?? "";
+
+const categoryTokens = [
+  "--color-cat-discovery",
+  "--color-cat-search",
+  "--color-cat-protocols",
+  "--color-cat-semantics",
+  "--color-cat-security",
+  "--color-cat-training",
+];
+
+/** The fills of the colored cards that hold light charts. */
+const cardFills = ["coral", "teal", "cyan", "gold"] as const;
+
+/** A chart container with a width and an id, because happy-dom does no layout. */
+const sizedChartIn = (theme: string, id: string): HTMLElement => {
+  const chart = chartIn(theme);
+  chart.id = id;
+  Object.defineProperty(chart, "clientWidth", { value: 400 });
+  return chart;
+};
+
+/** The solid paint values of the attribute on the elements, without gradients and `none`. */
+const paints = (
+  elements: Iterable<Element>,
+  attribute: string,
+): ReadonlyArray<readonly [string, string]> =>
+  [...elements].flatMap((element) => {
+    const value = element.getAttribute(attribute) ?? "none";
+    return value === "none" || value.startsWith("url(")
+      ? []
+      : [[`${element.tagName.toLowerCase()} ${attribute}`, value] as const];
+  });
+
+/** An opaque hex color with an opacity, as an rgba color. */
+const withOpacity = (hex: string, opacity: number): string => {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${opacity})`;
+};
+
+/** The stops of the gradient that a `url(#id)` paint names, as rgba colors. */
+const gradientStops = (root: Element, paint: string): ReadonlyArray<readonly [string, string]> => {
+  const id = /^url\(#(.+)\)$/.exec(paint)?.[1] ?? "";
+  const gradient = [...root.querySelectorAll("linearGradient")].find((node) => node.id === id);
+  return [...(gradient?.querySelectorAll("stop") ?? [])].map((stop) => [
+    `gradient stop ${stop.getAttribute("offset") ?? ""}`,
+    withOpacity(
+      stop.getAttribute("stop-color") ?? "",
+      Number(stop.getAttribute("stop-opacity") ?? "1"),
+    ),
+  ]);
+};
+
+afterEach(() => {
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute("data-theme");
+});
+
+describe("chart palette contrast", () => {
+  for (const theme of themes) {
+    it(`gives each chart color at least 3:1 on the ${theme} surfaces`, () => {
+      const surfaces = baseSurfaces(theme);
+      expect(surfaces.every(([, value]) => value.every(Number.isFinite))).toBe(true);
+      expect(lowContrast(allColors(chartIn(theme)), surfaces)).toEqual([]);
+    });
+
+    it(`gives each chart color at least 3:1 on the ${theme} tooltip`, () => {
+      const background = tooltipSurfaces[theme]?.["background"] ?? "";
+      const surfaces = baseSurfaces(theme).map(([label, value]): readonly [string, Rgb] => [
+        `${theme} tooltip over ${label}`,
+        compositeRgba(background, value),
+      ]);
+      expect(surfaces.every(([, value]) => value.every(Number.isFinite))).toBe(true);
+      expect(lowContrast(allColors(chartIn(theme)), surfaces)).toEqual([]);
+    });
+
+    it(`gives the tooltip labels at least 4.5:1 on the ${theme} tooltip`, () => {
+      const surface = tooltipSurfaces[theme] ?? {};
+      const muted = parseColorToLinearRgb(surface["--tooltip-muted"] ?? "");
+      const low = baseSurfaces(theme).flatMap(([label, value]) => {
+        const ratio = contrastRatio(muted, compositeRgba(surface["background"] ?? "", value));
+        return ratio >= 4.5 ? [] : [`tooltip label over ${label}: ${ratio.toFixed(2)}:1`];
+      });
+      expect(low).toEqual([]);
+      const chart = chartIn(theme);
+      showTooltip(chart, 0, 0, [{ color: getColor("teal", chart), label: "Series", value: "1" }]);
+      const rowLabel = [...chart.querySelectorAll("span")].find(
+        (span) => span.textContent === "Series",
+      );
+      showSimpleTooltip(chart, 0, 0, "Label", 1);
+      const simpleLabel = [...chart.querySelectorAll("div")].find(
+        (div) => div.textContent === "Label",
+      );
+      for (const element of [rowLabel, simpleLabel]) {
+        expect(element?.style.getPropertyValue("color")).toBe("var(--tooltip-muted)");
+        expect(element?.style.getPropertyValue("opacity")).toBe("");
+      }
+    });
+
+    it(`gives each category token at least 3:1 on the ${theme} surfaces`, () => {
+      const tokens = categoryTokens.map((name): readonly [string, string] => [
+        name,
+        themedToken(theme, name),
+      ]);
+      expect(tokens.every(([, value]) => value !== "")).toBe(true);
+      expect(lowContrast(tokens, baseSurfaces(theme))).toEqual([]);
+    });
+
+    it(`gives both comparison radar series at least 3:1 on the ${theme} surfaces`, () => {
+      const chart = sizedChartIn(theme, `radar-${theme}`);
+      const data = [
+        { axis: "A", value: 80 },
+        { axis: "B", value: 60 },
+        { axis: "C", value: 40 },
+      ];
+      const stop = mountComparisonRadarChart(chart, {
+        data1: data,
+        data2: data.map((datum) => ({ ...datum, value: datum.value - 20 })),
+        domain1: "a.example",
+        domain2: "b.example",
+        height: 320,
+        showLabels: true,
+        showValues: true,
+        showWeights: false,
+        showGrid: true,
+        levels: 5,
+        animate: false,
+      });
+      const series = [
+        ...paints(chart.querySelectorAll('path[stroke-width="2.5"]'), "stroke"),
+        ...paints(chart.querySelectorAll('circle[r="5"]'), "fill"),
+      ];
+      // Where an outline crosses the fill of the other site, its halo is the adjacent color.
+      const outlines = [...chart.querySelectorAll('path[stroke-width="2.5"]')];
+      const halos = outlines.map((outline): readonly [string, Rgb] => {
+        const halo = outline.previousElementSibling;
+        const ok =
+          halo?.hasAttribute("data-halo") === true &&
+          halo.getAttribute("d") === outline.getAttribute("d") &&
+          Number(halo.getAttribute("stroke-width")) > 2.5;
+        return [
+          "halo",
+          ok ? parseColorToLinearRgb(halo?.getAttribute("stroke") ?? "") : [Number.NaN, 0, 0],
+        ];
+      });
+      stop();
+      expect(outlines).toHaveLength(2);
+      // Each outline has a solid stroke. A missing stroke must not pass as "no low contrast".
+      expect(paints(outlines, "stroke")).toHaveLength(2);
+      outlines.forEach((outline, index) => {
+        const halo = halos[index];
+        expect(halo === undefined ? [] : lowContrast(paints([outline], "stroke"), [halo])).toEqual(
+          [],
+        );
+      });
+      expect(new Set(series.map(([, color]) => color)).size).toBeGreaterThanOrEqual(2);
+      expect(lowContrast(series, baseSurfaces(theme))).toEqual([]);
+    });
+
+    it(`grows each radar halo with its outline in the ${theme} theme`, () => {
+      const chart = sizedChartIn(theme, `radar-grow-${theme}`);
+      const data = [
+        { axis: "A", value: 80 },
+        { axis: "B", value: 60 },
+        { axis: "C", value: 40 },
+      ];
+      const stop = mountComparisonRadarChart(chart, {
+        data1: data,
+        data2: data.map((datum) => ({ ...datum, value: datum.value - 20 })),
+        domain1: "a.example",
+        domain2: "b.example",
+        height: 320,
+        showLabels: false,
+        showValues: false,
+        showWeights: false,
+        showGrid: false,
+        levels: 5,
+        animate: true,
+      });
+      const outlines = [...chart.querySelectorAll('path[stroke-width="2.5"]')];
+      const shapes = outlines.map((outline) => [
+        outline.getAttribute("d"),
+        outline.previousElementSibling?.getAttribute("d"),
+      ]);
+      stop();
+      expect(outlines).toHaveLength(2);
+      for (const [outline, halo] of shapes) {
+        expect(halo).toBe(outline);
+      }
+    });
+
+    it(`gives each bar at least 3:1 on the ${theme} surfaces`, () => {
+      const chart = sizedChartIn(theme, `bars-${theme}`);
+      renderBarChart(
+        chart,
+        {
+          data: [
+            { label: "A", value: 3, active: true },
+            { label: "B", value: 5 },
+            { label: "C", value: 2 },
+          ],
+          color: "teal",
+          height: 200,
+          showLabels: true,
+          showValues: true,
+          showGrid: true,
+          animate: false,
+          valueFormat: "number",
+          barRadius: 4,
+        },
+        false,
+      );
+      const bars = chart.querySelectorAll(".bar");
+      expect(bars).toHaveLength(3);
+      const [active, ...inactive] = [...bars];
+      // The active bar: each stop of its gradient, with its opacity, over the surface.
+      const stops = gradientStops(chart, active?.getAttribute("fill") ?? "");
+      expect(stops.length).toBeGreaterThanOrEqual(2);
+      expect(lowContrast(stops, baseSurfaces(theme))).toEqual([]);
+      // The inactive bars: the outline.
+      const outlines = paints(inactive, "stroke");
+      expect(outlines).toHaveLength(2);
+      expect(lowContrast(outlines, baseSurfaces(theme))).toEqual([]);
+    });
+
+    it(`gives each score band token at least 3:1 on the ${theme} surfaces`, () => {
+      const bands = ["--color-success", "--color-warning", "--color-error"].map(
+        (name): readonly [string, string] => [name, token(theme, name)],
+      );
+      expect(bands.every(([, value]) => value !== "")).toBe(true);
+      expect(lowContrast(bands, baseSurfaces(theme))).toEqual([]);
+    });
+  }
+
+  for (const fill of cardFills) {
+    it(`gives each chart color at least 3:1 on the ${fill} card`, () => {
+      const host = document.createElement("div");
+      host.innerHTML = renderToStaticMarkup(<Card variant={fill}>{""}</Card>);
+      document.body.appendChild(host);
+      const placed = document.createElement("div");
+      host.firstElementChild?.appendChild(placed);
+      expect(placed.parentElement).not.toBeNull();
+      const surface: ReadonlyArray<readonly [string, Rgb]> = [
+        [
+          `${fill} card`,
+          parseColorToLinearRgb(extractCustomProp(sourceCss, `--color-card-${fill}`) ?? ""),
+        ],
+      ];
+      const colors = [
+        ...allColors(placed),
+        ...["green", "orange", "red"].map((band): readonly [string, string] => [
+          band,
+          getScoreBandColor(band, placed) ?? "",
+        ]),
+      ];
+      expect(lowContrast(colors, surface)).toEqual([]);
+    });
+
+    const gaugeCases = [
+      { name: "a named track", color: "auto", trackColor: "gold" },
+      { name: "an explicit track", color: "#FFFFFF", trackColor: "#1A1D23" },
+    ];
+    for (const gauge of gaugeCases) {
+      it(`keeps the gauge value apart from ${gauge.name} on the ${fill} card`, () => {
+        const host = document.createElement("div");
+        host.innerHTML = renderToStaticMarkup(<Card variant={fill}>{""}</Card>);
+        document.body.appendChild(host);
+        const chart = document.createElement("div");
+        chart.id = `gauge-${fill}`;
+        Object.defineProperty(chart, "clientWidth", { value: 160 });
+        host.firstElementChild?.appendChild(chart);
+        const stop = mountScoreGauge(chart, {
+          value: 50,
+          max: 100,
+          grade: "C",
+          band: "orange",
+          size: "md",
+          color: gauge.color,
+          label: "Score",
+          showValue: true,
+          showGrade: true,
+          animate: false,
+          trackColor: gauge.trackColor,
+        });
+        const [track, value] = [...chart.querySelectorAll("path")].map(
+          (path) => path.getAttribute("fill") ?? "",
+        );
+        stop();
+        const cardFill = parseColorToLinearRgb(
+          extractCustomProp(sourceCss, `--color-card-${fill}`) ?? "",
+        );
+        const trackPaint = (track ?? "").startsWith("rgba(")
+          ? compositeRgba(track ?? "", cardFill)
+          : parseColorToLinearRgb(track ?? "");
+        expect(lowContrast([["value", value ?? ""]], [["track", trackPaint]])).toEqual([]);
+      });
+    }
+  }
+
+  it("keeps the light colors of each set apart for each color vision deficiency", () => {
+    const chart = chartIn("light");
+    const sets: Readonly<Record<string, ReadonlyArray<string>>> = {
+      sequence: colorSequence,
+      categories: ["discovery", "search", "protocols", "semantics", "security"],
+      scores: ["green", "orange", "red"],
+    };
+    const close: Array<string> = [];
+    for (const [setName, names] of Object.entries(sets)) {
+      for (const [deficiency, matrix] of Object.entries(colorVisionDeficiencies)) {
+        const seen = names.map((name) =>
+          simulateDeficiency(parseColorToLinearRgb(getColor(name, chart)), matrix),
+        );
+        names.forEach((first, i) => {
+          names.slice(i + 1).forEach((second, offset) => {
+            const [a, b] = [seen[i], seen[i + 1 + offset]];
+            const distance = a === undefined || b === undefined ? 0 : oklabDistance(a, b);
+            if (distance < 0.06) {
+              close.push(`${setName} ${first}/${second} (${deficiency}): ${distance.toFixed(3)}`);
+            }
+          });
+        });
+      }
+    }
+    expect(close).toEqual([]);
+  });
+
+  it("uses the theme of the nearest data-theme element", () => {
+    document.documentElement.setAttribute("data-theme", "dark");
+    expect(getColor("teal", chartIn("light"))).not.toBe(getColor("teal", chartIn("dark")));
+  });
+
+  it("passes a value that is not a color name through unchanged", () => {
+    expect(getColor("#123456", chartIn("light"))).toBe("#123456");
+  });
+
+  it("draws the chart again when a card changes its own data-theme", async () => {
+    const chart = chartIn("light");
+    const colors: Array<string> = [];
+    const stop = hostChart(chart, null, (element) => {
+      colors.push(getColor("teal", element));
+    });
+    chart.parentElement?.setAttribute("data-theme", "dark");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    stop();
+    expect(colors).toEqual([getColor("teal", chartIn("light")), getColor("teal", chartIn("dark"))]);
+  });
+
+  it("does not draw the chart again when another card changes its data-theme", async () => {
+    const chart = chartIn("light");
+    const sibling = chartIn("light");
+    let renders = 0;
+    const stop = hostChart(chart, null, () => {
+      renders += 1;
+    });
+    sibling.parentElement?.setAttribute("data-theme", "dark");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    stop();
+    expect(renders).toBe(1);
+  });
+});

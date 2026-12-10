@@ -5,6 +5,7 @@ import {
   lineRadial,
   scaleLinear,
   select,
+  selectAll,
   type Selection,
 } from "d3";
 import { prefersReducedMotion } from "./animations.ts";
@@ -24,7 +25,7 @@ import {
   type Group,
   type RadarDot,
 } from "./radar-geometry.ts";
-import { getThemeColors, type ThemeColors } from "./theme.ts";
+import { getColor, getThemeColors, type ThemeColors } from "./theme.ts";
 
 type Datum = {
   readonly axis: string;
@@ -46,16 +47,16 @@ type ComparisonRadarConfig = {
   readonly animate: boolean;
 };
 
-const seriesColors = [
-  { fill: "#8B5CF6", stroke: "#7C3AED" },
-  { fill: "#2DD4BF", stroke: "#14B8A6" },
-] as const;
+/** The named colors of the first and the second website. */
+const seriesNames = ["violet", "teal"] as const;
 
 type Layout = {
   readonly config: ComparisonRadarConfig;
   readonly g: Group;
   readonly radius: number;
   readonly theme: ThemeColors;
+  /** The color of each website for the theme of the chart. */
+  readonly series: readonly [string, string];
   readonly narrow: boolean;
   readonly labelOffset: number;
 };
@@ -67,7 +68,7 @@ const labelTypes = {
 } as const;
 
 const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index: number): void => {
-  const { config, g, radius, theme, narrow, labelOffset } = layout;
+  const { config, g, radius, theme, series, narrow, labelOffset } = layout;
   const type = labelTypes[narrow ? "narrow" : "wide"];
   const angle = axisAngle(index, config.data1.length);
   const hasWeight = showsWeight(config.showWeights, datum.weight);
@@ -89,11 +90,11 @@ const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index
       .attr("font-size", type.value)
       .attr("font-weight", "700")
       .attr("font-family", "var(--font-display, sans-serif)");
-    value.append("tspan").attr("fill", seriesColors[0].stroke).text(formatPercent(datum.value));
+    value.append("tspan").attr("fill", series[0]).text(formatPercent(datum.value));
     value.append("tspan").attr("fill", theme.textMuted).text(" / ");
     value
       .append("tspan")
-      .attr("fill", seriesColors[1].stroke)
+      .attr("fill", series[1])
       .text(formatPercent(other?.value ?? 0));
   }
   if (hasWeight) {
@@ -113,7 +114,7 @@ const drawLegend = (
   layout: Layout,
   center: number,
 ): void => {
-  const { config, theme, radius, labelOffset } = layout;
+  const { config, theme, series, radius, labelOffset } = layout;
   const domains = [config.domain1, config.domain2];
   const widths = domains.map((domain) => {
     const probe = svg.append("text").attr("font-size", "12px").text(domain);
@@ -134,7 +135,7 @@ const drawLegend = (
       .attr("cx", x + 6)
       .attr("cy", 0)
       .attr("r", 6)
-      .attr("fill", seriesColors[index === 0 ? 0 : 1].fill);
+      .attr("fill", series[index === 0 ? 0 : 1]);
     legend
       .append("text")
       .attr("x", x + 6 * 2 + 6)
@@ -159,13 +160,23 @@ const drawPolygon = (
   readonly area: Selection<SVGPathElement, unknown, null, undefined>;
   readonly dots: ReadonlyArray<RadarDot>;
 } => {
-  const colors = seriesColors[index];
-  const area = layout.g
+  const color = layout.series[index];
+  const d = path(data.map((datum) => datum.value));
+  // A halo in the surface color keeps 3:1 at the outline where it crosses the other fill.
+  const halo = layout.g
     .append("path")
-    .attr("d", path(data.map((datum) => datum.value)))
-    .attr("fill", colors.fill)
+    .attr("d", d)
+    .attr("fill", "none")
+    .attr("stroke", layout.theme.bg)
+    .attr("stroke-width", 6.5)
+    .attr("stroke-linejoin", "round")
+    .attr("data-halo", "");
+  const outline = layout.g
+    .append("path")
+    .attr("d", d)
+    .attr("fill", color)
     .attr("fill-opacity", 0.15)
-    .attr("stroke", colors.stroke)
+    .attr("stroke", color)
     .attr("stroke-width", 2.5)
     .attr("stroke-linejoin", "round");
   const dots = data.map((datum, axis) => {
@@ -173,12 +184,15 @@ const drawPolygon = (
     const point = polygonDot(layout.g, angle, radiusOf(datum.value), animate);
     point.dot
       .attr("r", 5)
-      .attr("fill", colors.stroke)
+      .attr("fill", color)
       .attr("stroke", layout.theme.bg)
       .attr("stroke-width", 2)
       .attr("pointer-events", "none");
     return point;
   });
+  const area = selectAll<SVGPathElement, unknown>(
+    [halo.node(), outline.node()].filter((node): node is SVGPathElement => node !== null),
+  );
   return { area, dots };
 };
 
@@ -252,6 +266,7 @@ const renderComparisonRadar = (
     g: svg.append("g").attr("transform", `translate(${size / 2}, ${size / 2})`),
     radius,
     theme: getThemeColors(element),
+    series: [getColor(seriesNames[0], element), getColor(seriesNames[1], element)],
     narrow,
     labelOffset: narrow ? 18 : 24,
   };

@@ -4,8 +4,9 @@ import { websiteObservability } from "@isagentready/api/observability";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import { indexingAssets, searchIndexing } from "@isagentready/api/indexing";
+import { searchIndexing } from "@isagentready/api/indexing";
 import { analyticsBindings } from "./shell/analytics-bindings.ts";
+import { websiteAssets } from "./shell/asset-headers.ts";
 import { rankingsNoticeBindings } from "./shell/rankings-notice-binding.ts";
 import { zoneRoutes } from "./shell/zone-routes.ts";
 
@@ -34,12 +35,12 @@ const stageConfig = Config.String("ISAGENTREADY_ENV").pipe(Config.withDefault("d
  */
 export const websiteProps = Effect.gen(function* () {
   const stage = yield* stageConfig;
-  const assets = indexingAssets(searchIndexing(stage));
   return {
     env: { ...websiteEnv, ISAGENTREADY_ENV: stage },
     observability: websiteObservability,
     routes: zoneRoutes(stage),
-    ...(assets === undefined ? {} : { assets }),
+    // The cache rule of the hashed build files, plus the indexing rules of the stage (`shell/asset-headers.ts`).
+    assets: websiteAssets(searchIndexing(stage)),
   };
 }).pipe(Effect.orDie);
 

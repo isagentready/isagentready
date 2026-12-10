@@ -11,12 +11,16 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { build, type Rolldown } from "vite-plus";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
+import {
+  contrastRatio,
+  extractBlock,
+  extractCustomProp,
+  parseColorToLinearRgb,
+} from "./color-contrast.ts";
 
 const entry = path.join(import.meta.dirname, "../src/styles/app.css");
 const uiSourceRoot = path.join(import.meta.dirname, "../src");
 const webSourceRoot = path.join(import.meta.dirname, "../../../apps/web/src");
-
-type Rgb = readonly [r: number, g: number, b: number];
 
 const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
   typeof value === "object" && value !== null && "output" in value;
@@ -33,69 +37,6 @@ const buildCss = async (): Promise<string> => {
     .flatMap((output) => output.output)
     .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
     .join("\n");
-};
-
-const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
-
-/** Converts an OKLCH color (L in 0..1, C, H in degrees) to linear-light sRGB. */
-const oklchToLinearRgb = (lNorm: number, chroma: number, hueDeg: number): Rgb => {
-  const radians = (hueDeg * Math.PI) / 180;
-  const a = chroma * Math.cos(radians);
-  const b = chroma * Math.sin(radians);
-  const lPrime = lNorm + 0.3963377774 * a + 0.2158037573 * b;
-  const mPrime = lNorm - 0.1055613458 * a - 0.0638541728 * b;
-  const sPrime = lNorm - 0.0894841775 * a - 1.291485548 * b;
-  const l = lPrime ** 3;
-  const m = mPrime ** 3;
-  const s = sPrime ** 3;
-  return [
-    clamp01(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    clamp01(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    clamp01(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-  ];
-};
-
-const srgbChannelToLinear = (channel: number): number =>
-  channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-
-const parseColorToLinearRgb = (raw: string): Rgb => {
-  const value = raw.trim();
-  const hexMatch = /^#([0-9a-f]{6})$/i.exec(value);
-  if (hexMatch?.[1] !== undefined) {
-    const hex = Number.parseInt(hexMatch[1], 16);
-    return [
-      srgbChannelToLinear(((hex >> 16) & 255) / 255),
-      srgbChannelToLinear(((hex >> 8) & 255) / 255),
-      srgbChannelToLinear((hex & 255) / 255),
-    ];
-  }
-  const oklchMatch = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*\)$/i.exec(value);
-  if (oklchMatch !== null) {
-    const lightness = Number(oklchMatch[1]);
-    const lNorm = oklchMatch[2] === "%" ? lightness / 100 : lightness;
-    return oklchToLinearRgb(lNorm, Number(oklchMatch[3]), Number(oklchMatch[4]));
-  }
-  return [Number.NaN, Number.NaN, Number.NaN];
-};
-
-const relativeLuminance = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-
-const contrastRatio = (foreground: Rgb, background: Rgb): number => {
-  const fgLum = relativeLuminance(foreground);
-  const bgLum = relativeLuminance(background);
-  const lighter = Math.max(fgLum, bgLum);
-  const darker = Math.min(fgLum, bgLum);
-  return (lighter + 0.05) / (darker + 0.05);
-};
-
-const extractCustomProp = (block: string, name: string): string | null => {
-  const match = new RegExp(`${name}\\s*:\\s*([^;}\\n]+)`).exec(block);
-  return match?.[1]?.trim() ?? null;
-};
-
-const extractBlock = (css: string, headerPattern: RegExp): string => {
-  const match = new RegExp(`${headerPattern.source}([^}]*)\\}`, "s").exec(css);
-  return match?.[1] ?? "";
 };
 
 const collectSourceFiles = (dir: string): ReadonlyArray<string> => {
