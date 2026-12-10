@@ -19,7 +19,7 @@ catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.87
   "@alchemy.run/frontend-frameworks": 2.0.0-beta.87
   "@alchemy.run/test": 2.0.0-beta.87
-  vite-plus: 1.8.0
+  vite-plus: 1.9.0
   parse5: 8.1.1
 
 # These versions are younger than the minimum release age of pnpm.

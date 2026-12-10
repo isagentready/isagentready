@@ -6,6 +6,6 @@
     "@effect/platform-node": "catalog:",
     "@isagentready/coverage-instrument": "workspace:*",
     "effect": "catalog:",
-    "oxc-parser": "0.155.0"
+    "oxc-parser": "0.161.0"
   }
 }
