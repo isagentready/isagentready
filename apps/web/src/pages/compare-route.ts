@@ -148,7 +148,9 @@ export const normalizeCompareDomain = (input: string): string => {
   if (target.ok) {
     return target.domain;
   }
-  const bounded = boundScanInput(input);
+  // Replace line breaks with spaces (same UTF-8 byte length) so `<input type="text">`
+  // does not strip them during form serialization.
+  const bounded = boundScanInput(input.replaceAll(/[\r\n]/g, " "));
   const fallback = downcase(Array.from(bounded).slice(0, 253).join(""))
     .replace(/^https?:\/\//u, "")
     .replace(/^www\./u, "")

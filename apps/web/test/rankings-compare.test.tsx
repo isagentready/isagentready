@@ -603,10 +603,16 @@ describe("compare requests", () => {
       `https://example.org/${"x".repeat(2_100)}`,
       `https://example.org/${"é".repeat(1_025)}`,
       `https://example.org/${" ".repeat(2_100)}x`,
+      `https://example.org/a\n${"x".repeat(2_100)}`,
+      `https://example.org/a\r\n${"x".repeat(2_100)}`,
+      `https://example.org/a${"\n".repeat(2_100)}x`,
       "a".repeat(2_049),
     ]) {
       const prefill = normalizeCompareDomain(overlong);
-      expect(scanTarget(prefill)).toEqual({
+      // `<input type="text">` strips CR and LF before submitting the form.
+      const serialized = prefill.replaceAll(/[\r\n]/g, "");
+      expect(serialized).toBe(prefill);
+      expect(scanTarget(serialized)).toEqual({
         ok: false,
         message: "URL is too long (max 2048 characters)",
       });
@@ -614,6 +620,13 @@ describe("compare requests", () => {
     // A bare domain whose https:// origin exceeds 2048 bytes stays refused.
     const overlongOrigin = `a.${"b".repeat(2_040)}.com`;
     expect(scanTarget(normalizeCompareDomain(overlongOrigin))).toEqual({
+      ok: false,
+      message: "Please enter a valid domain",
+    });
+    // An embedded line break in a short invalid host stays refused after input sanitization.
+    const embeddedNewline = normalizeCompareDomain("https://exa\nmple.com");
+    expect(embeddedNewline.replaceAll(/[\r\n]/g, "")).toBe(embeddedNewline);
+    expect(scanTarget(embeddedNewline)).toEqual({
       ok: false,
       message: "Please enter a valid domain",
     });
