@@ -1310,6 +1310,17 @@ describe("contract 4.0", () => {
     );
   });
 
+  it("marks the prompt and Markdown export links as nofollow", () => {
+    const html = render(page(pageInput(stored([]))));
+    const exportsSection = html.split('id="report-exports"')[1]?.split("</section>")[0] ?? "";
+    expect(exportsSection).toMatch(
+      /<a\b[^>]*href="\/en\/scan\/example\.com\?export=prompt"[^>]*rel="nofollow"|<a\b[^>]*rel="nofollow"[^>]*href="\/en\/scan\/example\.com\?export=prompt"/,
+    );
+    expect(exportsSection).toMatch(
+      /<a\b[^>]*href="\/en\/scan\/example\.com\?export=markdown"[^>]*rel="nofollow"|<a\b[^>]*rel="nofollow"[^>]*href="\/en\/scan\/example\.com\?export=markdown"/,
+    );
+  });
+
   it("does not repeat Not applicable in the header of a non-interface category", () => {
     const base = page(pageInput(stored([])));
     if (base.result === null || !("contract_version" in base.result)) {

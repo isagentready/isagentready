@@ -55,6 +55,7 @@ const download = (text: string, format: ExportFormat): Response =>
       "content-type": exportFormats[format].type,
       "content-disposition": `attachment; filename="${exportFormats[format].file}"`,
       "x-content-type-options": "nosniff",
+      "x-robots-tag": "noindex, nofollow",
     },
   });
 
