@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -19,12 +20,15 @@ import * as Str from "effect/String";
 import {
   apiBundleDirectory,
   checkApiBundle,
+  DEFAULT_STACK,
   ENTRY_NAMES,
   healthIsOk,
   isModuleFile,
   outputReadArgs,
+  stackNameOf,
   websiteUrl,
   type DeployTarget,
+  type ResolvedTarget,
 } from "./check.ts";
 import { loadParser } from "./parser.ts";
 import { alchemyEnv, DeployError } from "./plan.ts";
@@ -129,11 +133,41 @@ const requestHealth = (url: string, timeout: Duration.Input): Effect.Effect<void
   );
 
 /**
+ * Resolves the stack name of a deploy target before Alchemy starts. The default config
+ * (`alchemy.run.ts`) uses `DEFAULT_STACK` without reading files or loading `oxc-parser`. An
+ * alternate config is parsed statically so the check after the deploy reads the deployed stack.
+ */
+export const resolveTarget = (
+  target: DeployTarget,
+): Effect.Effect<ResolvedTarget, DeployError, FileSystem.FileSystem | Path.Path> => {
+  const configPath = target.config;
+  if (configPath === null) {
+    return Effect.succeed({ ...target, stack: DEFAULT_STACK });
+  }
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const resolvedPath = path.resolve(configPath);
+    const source = yield* fs.readFileString(resolvedPath).pipe(
+      Effect.mapError(
+        () =>
+          new DeployError({
+            message: "pnpm stack:deploy cannot read the Alchemy config file.",
+          }),
+      ),
+    );
+    const parse = yield* loadParser("Stack config check");
+    const stack = yield* stackNameOf(resolvedPath, source, parse);
+    return { ...target, stack };
+  });
+};
+
+/**
  * Requests `/health/detailed` of the Website Worker until it gives 200 `{"status":"ok"}`. The
  * route calls the API Worker, so the request runs the init of the API Worker.
  */
 const checkHealth = (
-  target: DeployTarget,
+  target: ResolvedTarget,
   options: VerifyOptions,
 ): Effect.Effect<
   void,
@@ -164,7 +198,7 @@ const checkHealth = (
 
 /** The checks after a deploy that started at `startedAt`. Each failure is a deploy error. */
 export const verifyDeploy = (
-  target: DeployTarget,
+  target: ResolvedTarget,
   startedAt: DateTime.Utc,
   options: VerifyOptions = DEFAULT_OPTIONS,
 ): Effect.Effect<
@@ -173,6 +207,6 @@ export const verifyDeploy = (
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > =>
   Effect.gen(function* () {
-    yield* checkShippedBundle(apiBundleDirectory(target.stage), startedAt);
+    yield* checkShippedBundle(apiBundleDirectory(target), startedAt);
     yield* checkHealth(target, options);
   });

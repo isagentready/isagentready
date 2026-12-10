@@ -60,12 +60,12 @@ import {
   waitCommand,
   type DeployPlan,
 } from "./plan.ts";
-import { deployTarget, type DeployTarget } from "./check.ts";
+import { deployTarget, type ResolvedTarget } from "./check.ts";
 import { inventoryScope, trackedPaths } from "./inventory.ts";
 import { loadParser } from "./parser.ts";
 import { run, runEntry } from "./run.ts";
 import { guardCommand } from "./stages.ts";
-import { verifyDeploy } from "./verify.ts";
+import { resolveTarget, verifyDeploy } from "./verify.ts";
 
 /** The output of a git command. */
 const git = (args: ReadonlyArray<string>) =>
@@ -161,7 +161,7 @@ const deployWithCoverage = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
   projectId: string,
   deployArgs: ReadonlyArray<string>,
-  target: DeployTarget,
+  target: ResolvedTarget,
 ) =>
   Effect.gen(function* () {
     // Each untracked file counts, also with `status.showUntrackedFiles=no`: Fallow reads it.
@@ -211,13 +211,14 @@ const program = Effect.gen(function* () {
     yield* run("alchemy", ["deploy", ...deployArgs], alchemyEnv(""));
     return;
   }
+  const resolved = yield* resolveTarget(target);
   if (plan._tag === "WithoutCoverage") {
     const startedAt = yield* DateTime.now;
     yield* run("alchemy", ["deploy", ...deployArgs], {});
-    yield* verifyDeploy(target, startedAt);
+    yield* verifyDeploy(resolved, startedAt);
     return;
   }
-  yield* deployWithCoverage(plan, resolveFallowProjectId(process.env), deployArgs, target);
+  yield* deployWithCoverage(plan, resolveFallowProjectId(process.env), deployArgs, resolved);
 });
 
 runEntry(program);

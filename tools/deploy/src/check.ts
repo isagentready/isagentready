@@ -16,15 +16,19 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import type * as OxcParser from "oxc-parser";
 import { flagsOf, operandsOf } from "./arguments.ts";
 import type { Parse } from "./parser.ts";
 import { DeployError } from "./plan.ts";
 
 /** The name of the stack in `alchemy.run.ts`. */
-const STACK = "isagentready";
+export const DEFAULT_STACK = "isagentready";
 
 /** The id of the API Worker resource in `alchemy.run.ts`. */
 const API_RESOURCE = "Api";
+
+/** The module specifiers from which Alchemy exports `Stack`. */
+const ALCHEMY_SPECIFIERS = new Set(["alchemy", "alchemy/Stack"]);
 
 /**
  * The names that the entry module of the API bundle can have: the build of
@@ -44,13 +48,18 @@ export interface BundleFile {
   readonly source: string;
 }
 
-/** The stage and the Alchemy profile of a deploy. The check after it uses the same two. */
+/** The stage, profile and config of a deploy. The check after it uses the same values. */
 export interface DeployTarget {
   readonly stage: string;
   /** The value of `--profile`, or null: then Alchemy uses `ALCHEMY_PROFILE` or `default`. */
   readonly profile: string | null;
   /** The Alchemy config of the deploy, or null: then Alchemy uses `alchemy.run.ts`. */
   readonly config: string | null;
+}
+
+/** A deploy target whose stack name is known with certainty before Alchemy starts. */
+export interface ResolvedTarget extends DeployTarget {
+  readonly stack: string;
 }
 
 /** The flags of `alchemy deploy` without a value that the tool accepts. */
@@ -190,10 +199,10 @@ export const deployTarget = (
  * state store, so the read uses the config and the profile of the deploy. Each value goes in the
  * `<flag>=<value>` form: a value that starts with `-` is then not a flag.
  */
-export const outputReadArgs = (target: DeployTarget): ReadonlyArray<string> => [
+export const outputReadArgs = (target: ResolvedTarget): ReadonlyArray<string> => [
   "state",
   "read",
-  `${STACK}/${target.stage}/output`,
+  `${target.stack}/${target.stage}/output`,
   ...(target.profile === null ? [] : [`--profile=${target.profile}`]),
   ...(target.config === null ? [] : [`--config=${target.config}`]),
 ];
@@ -202,8 +211,254 @@ export const outputReadArgs = (target: DeployTarget): ReadonlyArray<string> => [
  * The folder where `alchemy deploy` writes the API bundle that it uploads. Alchemy clears the
  * folder before each build (`outputDirectory` in `alchemy/src/Bundle/Bundle.ts`).
  */
-export const apiBundleDirectory = (stage: string): string =>
-  `.alchemy/bundles/${STACK}-${stage}-${API_RESOURCE}`;
+export const apiBundleDirectory = (target: Pick<ResolvedTarget, "stack" | "stage">): string =>
+  `.alchemy/bundles/${target.stack}-${target.stage}-${API_RESOURCE}`;
+
+const isValidStackName = (name: string): boolean =>
+  name !== "" &&
+  name !== "." &&
+  name !== ".." &&
+  !Str.includes("/")(name) &&
+  !Str.includes("\\")(name) &&
+  !Str.startsWith("-")(name);
+
+/** The string value of a string literal or a template literal without substitutions. */
+const stringLiteralOf = (expression: OxcParser.Expression): Option.Option<string> => {
+  if (expression.type === "Literal" && typeof expression.value === "string") {
+    return Option.some(expression.value);
+  }
+  return expression.type === "TemplateLiteral" && Arr.isArrayEmpty(expression.expressions)
+    ? Option.fromNullishOr(expression.quasis[0]?.value.cooked)
+    : Option.none();
+};
+
+const unwrapExpression = (expression: OxcParser.Expression): OxcParser.Expression => {
+  let current = expression;
+  for (;;) {
+    if (
+      current.type === "ParenthesizedExpression" ||
+      current.type === "TSAsExpression" ||
+      current.type === "TSSatisfiesExpression" ||
+      current.type === "TSNonNullExpression" ||
+      current.type === "TSInstantiationExpression"
+    ) {
+      current = current.expression;
+    } else {
+      return current;
+    }
+  }
+};
+
+const resolveExpression = (
+  expression: OxcParser.Expression,
+  bindings: ReadonlyMap<string, OxcParser.Expression>,
+): OxcParser.Expression => {
+  let current = unwrapExpression(expression);
+  const seen = new Set<string>();
+  while (current.type === "Identifier" && !seen.has(current.name)) {
+    const next = bindings.get(current.name);
+    if (next === undefined) {
+      break;
+    }
+    seen.add(current.name);
+    current = unwrapExpression(next);
+  }
+  return current;
+};
+
+const moduleExportName = (name: OxcParser.ModuleExportName): string =>
+  name.type === "Identifier" ? name.name : name.value;
+
+interface AlchemyImports {
+  readonly namespaces: ReadonlySet<string>;
+  readonly stackFunctions: ReadonlySet<string>;
+}
+
+const alchemyImportSpecifiers = (
+  statement: OxcParser.Statement,
+): ReadonlyArray<OxcParser.ImportDeclarationSpecifier> =>
+  statement.type === "ImportDeclaration" &&
+  statement.importKind !== "type" &&
+  ALCHEMY_SPECIFIERS.has(statement.source.value)
+    ? statement.specifiers
+    : [];
+
+const collectAlchemyImports = (statements: ReadonlyArray<OxcParser.Statement>): AlchemyImports => {
+  const namespaces = new Set<string>();
+  const stackFunctions = new Set<string>();
+  for (const specifier of Arr.flatMap(statements, alchemyImportSpecifiers)) {
+    if (specifier.type === "ImportNamespaceSpecifier") {
+      namespaces.add(specifier.local.name);
+    } else if (
+      specifier.type === "ImportSpecifier" &&
+      specifier.importKind !== "type" &&
+      moduleExportName(specifier.imported) === "Stack"
+    ) {
+      stackFunctions.add(specifier.local.name);
+    }
+  }
+  return { namespaces, stackFunctions };
+};
+
+const collectConstBindings = (
+  statements: ReadonlyArray<OxcParser.Statement>,
+): ReadonlyMap<string, OxcParser.Expression> => {
+  const bindings = new Map<string, OxcParser.Expression>();
+  for (const statement of statements) {
+    if (statement.type !== "VariableDeclaration" || statement.kind !== "const") {
+      continue;
+    }
+    for (const declarator of statement.declarations) {
+      if (declarator.id.type === "Identifier" && declarator.init !== null) {
+        bindings.set(declarator.id.name, declarator.init);
+      }
+    }
+  }
+  return bindings;
+};
+
+const defaultExportFromStatement = (
+  statement: OxcParser.Statement,
+): Option.Option<OxcParser.Expression> => {
+  if (statement.type === "ExportDefaultDeclaration") {
+    const declaration = statement.declaration;
+    return declaration.type !== "FunctionDeclaration" &&
+      declaration.type !== "ClassDeclaration" &&
+      declaration.type !== "TSInterfaceDeclaration"
+      ? Option.some(declaration)
+      : Option.none();
+  }
+  if (
+    statement.type !== "ExportNamedDeclaration" ||
+    statement.exportKind === "type" ||
+    statement.source !== null
+  ) {
+    return Option.none();
+  }
+  const found = Arr.findFirst(
+    statement.specifiers,
+    (specifier) =>
+      specifier.exportKind !== "type" &&
+      moduleExportName(specifier.exported) === "default" &&
+      specifier.local.type === "Identifier",
+  );
+  return Option.flatMap(found, (specifier) =>
+    specifier.local.type === "Identifier" ? Option.some(specifier.local) : Option.none(),
+  );
+};
+
+const defaultExportOf = (
+  statements: ReadonlyArray<OxcParser.Statement>,
+): Option.Option<OxcParser.Expression> =>
+  Arr.last(Arr.getSomes(Arr.map(statements, defaultExportFromStatement)));
+
+const isStackCallee = (callee: OxcParser.Expression, imports: AlchemyImports): boolean => {
+  if (callee.type === "Identifier") {
+    return imports.stackFunctions.has(callee.name);
+  }
+  if (callee.type !== "MemberExpression") {
+    return false;
+  }
+  const object = unwrapExpression(callee.object);
+  if (object.type !== "Identifier" || !imports.namespaces.has(object.name)) {
+    return false;
+  }
+  if (!callee.computed) {
+    return callee.property.type === "Identifier" && callee.property.name === "Stack";
+  }
+  return Option.getOrUndefined(stringLiteralOf(unwrapExpression(callee.property))) === "Stack";
+};
+
+const callsAlchemyStack = (call: OxcParser.CallExpression, imports: AlchemyImports): boolean => {
+  const callee = unwrapExpression(call.callee);
+  return (
+    isStackCallee(callee, imports) ||
+    (callee.type === "CallExpression" &&
+      Arr.isArrayEmpty(callee.arguments) &&
+      isStackCallee(unwrapExpression(callee.callee), imports))
+  );
+};
+
+const propertyName = (property: {
+  readonly computed: boolean;
+  readonly key: OxcParser.PropertyKey;
+}): Option.Option<string> => {
+  if (property.key.type === "PrivateIdentifier") {
+    return Option.none();
+  }
+  if (!property.computed) {
+    return property.key.type === "Identifier"
+      ? Option.some(property.key.name)
+      : stringLiteralOf(property.key);
+  }
+  return stringLiteralOf(unwrapExpression(property.key));
+};
+
+/** The public option keys of `Alchemy.Stack` (`StackProps`). Other keys can override stack identity. */
+const ALLOWED_STACK_OPTION_KEYS = new Set(["providers", "state", "secrets"]);
+
+const optionsCanOverrideName = (argument: OxcParser.Argument | undefined): boolean => {
+  if (argument === undefined || argument.type === "SpreadElement") {
+    return true;
+  }
+  // Inline object literals only: a `const` object binding can be mutated before `Stack(...)`.
+  const options = unwrapExpression(argument);
+  if (options.type !== "ObjectExpression") {
+    return true;
+  }
+  return Arr.some(options.properties, (entry) => {
+    if (entry.type !== "Property" || entry.kind !== "init") {
+      return true;
+    }
+    const key = propertyName(entry);
+    return Option.isNone(key) || !ALLOWED_STACK_OPTION_KEYS.has(key.value);
+  });
+};
+
+/**
+ * Reads the stack name declared by the default export of an Alchemy config file, or refuses it
+ * when the tool cannot read the name with certainty before Alchemy starts.
+ */
+export const stackNameOf = (
+  configPath: string,
+  source: string,
+  parse: Parse,
+): Effect.Effect<string, DeployError> => {
+  const refuseConfig = (reason: string): Effect.Effect<never, DeployError> =>
+    Effect.fail(
+      new DeployError({
+        message: `pnpm stack:deploy cannot read the stack name from the Alchemy config: ${reason} Export Alchemy.Stack("<name>", { ... }, ...) or Stack("<name>", { ... }, ...) as the default export with a literal stack name and plain options.`,
+      }),
+    );
+  const parsed = parse(configPath, source, { sourceType: "module" });
+  if (!Arr.isArrayEmpty(parsed.errors)) {
+    return refuseConfig(`cannot parse file (${parsed.errors[0]?.message ?? "unknown error"}).`);
+  }
+  const statements = parsed.program.body;
+  const defaultExport = defaultExportOf(statements);
+  if (Option.isNone(defaultExport)) {
+    return refuseConfig("the file has no default export expression.");
+  }
+  const bindings = collectConstBindings(statements);
+  const resolvedExport = resolveExpression(defaultExport.value, bindings);
+  if (resolvedExport.type !== "CallExpression") {
+    return refuseConfig("the default export is not a Stack(...) call.");
+  }
+  if (!callsAlchemyStack(resolvedExport, collectAlchemyImports(statements))) {
+    return refuseConfig("the default export does not call Stack from alchemy.");
+  }
+  const firstArgument = resolvedExport.arguments[0];
+  if (firstArgument === undefined || firstArgument.type === "SpreadElement") {
+    return refuseConfig("the Stack(...) call has no literal stack name as its first argument.");
+  }
+  if (optionsCanOverrideName(resolvedExport.arguments[1])) {
+    return refuseConfig("the Stack(...) options may override the stack name.");
+  }
+  const name = stringLiteralOf(resolveExpression(firstArgument, bindings));
+  return Option.isSome(name) && isValidStackName(name.value)
+    ? Effect.succeed(name.value)
+    : refuseConfig("the stack name is not a valid literal string.");
+};
 
 const refuse = (message: string): Effect.Effect<never, DeployError> =>
   Effect.fail(new DeployError({ message: `API bundle check: ${message}` }));
@@ -225,15 +480,8 @@ const siblingOf = (request: string): Option.Option<string> =>
  */
 const literalOf = (parse: Parse, text: string): Option.Option<string> => {
   const statement = parse("argument.js", `${text};`).program.body[0];
-  if (statement?.type !== "ExpressionStatement") {
-    return Option.none();
-  }
-  const expression = statement.expression;
-  if (expression.type === "Literal" && typeof expression.value === "string") {
-    return Option.some(expression.value);
-  }
-  return expression.type === "TemplateLiteral" && Arr.isArrayEmpty(expression.expressions)
-    ? Option.fromNullishOr(expression.quasis[0]?.value.cooked)
+  return statement?.type === "ExpressionStatement"
+    ? stringLiteralOf(statement.expression)
     : Option.none();
 };
 

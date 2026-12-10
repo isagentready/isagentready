@@ -6,9 +6,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   apiBundleDirectory,
   checkApiBundle,
+  DEFAULT_STACK,
   deployTarget,
   outputReadArgs,
   healthIsOk,
+  stackNameOf,
   websiteUrl,
   type BundleFile,
 } from "../src/check.ts";
@@ -312,13 +314,16 @@ describe("deployTarget", () => {
 
 describe("outputReadArgs", () => {
   it("passes each value in the <flag>=<value> form: a value can start with a dash", () => {
-    const args = outputReadArgs(
-      Effect.runSync(deployTarget(["--config=-alternate.ts", "--stage=preview", "--profile=-p"])),
-    );
+    const args = outputReadArgs({
+      ...Effect.runSync(
+        deployTarget(["--config=-alternate.ts", "--stage=preview", "--profile=-p"]),
+      ),
+      stack: "demo",
+    });
     expect(args).toEqual([
       "state",
       "read",
-      "isagentready/preview/output",
+      "demo/preview/output",
       "--profile=-p",
       "--config=-alternate.ts",
     ]);
@@ -327,6 +332,159 @@ describe("outputReadArgs", () => {
 
 describe("apiBundleDirectory", () => {
   it("is the folder where Alchemy writes the bundle of the Api resource", () => {
-    expect(apiBundleDirectory("preview")).toBe(".alchemy/bundles/isagentready-preview-Api");
+    expect(apiBundleDirectory({ stack: DEFAULT_STACK, stage: "preview" })).toBe(
+      ".alchemy/bundles/isagentready-preview-Api",
+    );
+    expect(apiBundleDirectory({ stack: "demo", stage: "review" })).toBe(
+      ".alchemy/bundles/demo-review-Api",
+    );
+  });
+});
+
+describe("stackNameOf", () => {
+  const stackName = (path: string, source: string) =>
+    Effect.runSync(stackNameOf(path, source, parseSync));
+  const refusal = (path: string, source: string) => failure(stackNameOf(path, source, parseSync));
+
+  it("reads Alchemy.Stack and named Stack calls with literal names", () => {
+    expect(
+      stackName(
+        "alternate.ts",
+        'import * as Alchemy from "alchemy";\nexport default Alchemy.Stack("demo", {}, eff);\n',
+      ),
+    ).toBe("demo");
+    expect(
+      stackName(
+        "alternate.mjs",
+        'import { Stack } from "alchemy";\nexport default Stack(`demo`, {}, eff);\n',
+      ),
+    ).toBe("demo");
+    expect(
+      stackName(
+        "alternate.ts",
+        'import { Stack as MakeStack } from "alchemy/Stack";\nexport default MakeStack("demo", {}, eff);\n',
+      ),
+    ).toBe("demo");
+    expect(
+      stackName(
+        "alternate.ts",
+        'import * as Alchemy from "alchemy";\nexport default Alchemy["Stack"]("demo", {}, eff);\n',
+      ),
+    ).toBe("demo");
+  });
+
+  it("reads curried Stack<Self>()(name, ...) calls and const bindings", () => {
+    expect(
+      stackName(
+        "alternate.ts",
+        'import * as Alchemy from "alchemy";\nexport default Alchemy.Stack<Self>()("demo", {}, eff);\n',
+      ),
+    ).toBe("demo");
+    expect(
+      stackName(
+        "alternate.ts",
+        'import { Stack } from "alchemy";\nconst NAME = "demo";\nconst stack = Stack(NAME, {}, eff);\nexport default stack;\n',
+      ),
+    ).toBe("demo");
+    expect(
+      stackName(
+        "alternate.ts",
+        'import { Stack } from "alchemy";\nconst stack = Stack("demo", {}, eff);\nexport { stack as default };\n',
+      ),
+    ).toBe("demo");
+  });
+
+  it("refuses configs whose stack name cannot be read with certainty", () => {
+    expect(
+      refusal(
+        "helper.mjs",
+        'import { makeStack } from "./helper.mjs";\nexport default makeStack("demo");\n',
+      ),
+    ).toContain("does not call Stack from alchemy");
+    expect(
+      refusal(
+        "wrong-import.ts",
+        'import { Stack } from "./fake-alchemy.ts";\nexport default Stack("demo", {}, eff);\n',
+      ),
+    ).toContain("does not call Stack from alchemy");
+    expect(
+      refusal(
+        "computed.ts",
+        'import { Stack } from "alchemy";\nexport default Stack(process.env.STACK ?? "demo", {}, eff);\n',
+      ),
+    ).toContain("not a valid literal string");
+    expect(
+      refusal(
+        "mutable.ts",
+        'import { Stack } from "alchemy";\nlet name = "demo";\nexport default Stack(name, {}, eff);\n',
+      ),
+    ).toContain("not a valid literal string");
+    expect(refusal("reexport.ts", 'export { default } from "./other.ts";\n')).toContain(
+      "no default export expression",
+    );
+    expect(refusal("broken.ts", "export default Stack(")).toContain("cannot parse file");
+  });
+
+  it("refuses options that can override the stack name", () => {
+    expect(
+      refusal(
+        "override.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { name: "actual", providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "spread.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { ...extra, providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "computed-key.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { [key]: "actual", providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "opaque-options.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "const-override.ts",
+        'import { Stack } from "alchemy";\nconst opts = { name: "actual", providers, state };\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "mutated-const-options.ts",
+        'import { Stack } from "alchemy";\nconst opts = { providers, state };\nObject.assign(opts, { name: "actual" });\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "stack-override.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { providers, state, stack: { name: "actual" } }, eff);\n',
+      ),
+    ).toContain("options");
+  });
+
+  it("never prints the raw config path in refusal messages", () => {
+    const message = refusal("broken.mjs?ref=EXAMPLE_SECRET", "export default Stack(");
+    expect(message).not.toBeNull();
+    expect(message).not.toContain("EXAMPLE_SECRET");
+    expect(message).not.toContain("ref=");
+  });
+
+  it("refuses invalid stack names", () => {
+    for (const literal of ['""', '"."', '".."', '"a/b"', '"a\\\\b"', '"-demo"']) {
+      expect(
+        refusal(
+          "bad.ts",
+          `import { Stack } from "alchemy";\nexport default Stack(${literal}, {}, eff);\n`,
+        ),
+      ).toContain("not a valid literal string");
+    }
   });
 });

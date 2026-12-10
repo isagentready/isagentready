@@ -95,13 +95,15 @@ interface AlchemyStandIn {
 /**
  * Writes a stand-in `alchemy` into a new temporary folder. Each call appends its arguments to
  * `calls`. `state read` prints a log line and then the stack outputs with `websiteUrl`, as the
- * Alchemy CLI does. The folder also holds a stand-in `fallow` that appends each argument of
- * each call as one line to `fallowCalls`. `exitCodes` sets the exit code of `alchemy deploy` and of
- * `fallow` (default 0).
+ * Alchemy CLI does. When `outputPath` is set, `state read` prints the stack outputs only for that
+ * exact path, and prints `null` for each other path. The folder also holds a stand-in `fallow`
+ * that appends each argument of each call as one line to `fallowCalls`. `exitCodes` sets the exit
+ * code of `alchemy deploy` and of `fallow` (default 0).
  */
 export const alchemyStandIn = (
   websiteUrl: string,
   exitCodes: { readonly deploy?: number; readonly fallow?: number } = {},
+  outputPath?: string,
 ): Effect.Effect<
   AlchemyStandIn,
   PlatformError.PlatformError,
@@ -113,6 +115,24 @@ export const alchemyStandIn = (
     const bin = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-stand-in-" });
     const calls = path.join(bin, "calls");
     const script = path.join(bin, "alchemy");
+    const stateReadBody =
+      outputPath === undefined
+        ? [
+            "  echo '{'",
+            `  echo '  "apiUrl": "http://127.0.0.1:1",'`,
+            `  echo '  "websiteUrl": "${websiteUrl}"'`,
+            "  echo '}'",
+          ]
+        : [
+            `  if [ "$2" = "read" ] && [ "$3" = "${outputPath}" ]; then`,
+            "    echo '{'",
+            `    echo '  "apiUrl": "http://127.0.0.1:1",'`,
+            `    echo '  "websiteUrl": "${websiteUrl}"'`,
+            "    echo '}'",
+            "  else",
+            "    echo 'null'",
+            "  fi",
+          ];
     yield* fs.writeFileString(
       script,
       Arr.join(
@@ -121,10 +141,7 @@ export const alchemyStandIn = (
           `echo "$@" >> "${calls}"`,
           'if [ "$1" = "state" ]; then',
           '  echo "[00:00:00.000] WARN: a notice of the Alchemy CLI"',
-          "  echo '{'",
-          `  echo '  "apiUrl": "http://127.0.0.1:1",'`,
-          `  echo '  "websiteUrl": "${websiteUrl}"'`,
-          "  echo '}'",
+          ...stateReadBody,
           "fi",
           `if [ "$1" = "deploy" ]; then exit ${exitCodes.deploy ?? 0}; fi`,
           "",
