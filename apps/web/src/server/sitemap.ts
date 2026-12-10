@@ -3,7 +3,7 @@
  * equals the Phoenix output byte for byte.
  */
 import type { Post } from "../blog/posts.ts";
-import type { ScannedDomain } from "../slots/sitemap-providers.ts";
+import type { ScannedDomain } from "./api-client.ts";
 import { siteBaseUrl, type Site } from "../shell/site.ts";
 
 const locales = ["en", "nl"] as const;

@@ -36,6 +36,13 @@ export type ApiResult<A> =
 
 type Health = { readonly status: "ok" };
 
+/** One scanned domain entry for the XML sitemap. */
+export type ScannedDomain = {
+  readonly domain: string;
+  /** The ISO date and time of the completed scan, or null. */
+  readonly completedAt: string | null;
+};
+
 /** The address of the visitor, from `cf-connecting-ip`. `null` outside a visitor request. */
 export type Visitor = { readonly ip: string | null };
 
@@ -86,6 +93,8 @@ export type ApiClient = {
     format: "markdown" | "prompt",
     visitor: Visitor,
   ) => Promise<ApiResult<ScanExport>>;
+  /** The domains with a completed public scan, for the XML sitemap. */
+  readonly sitemapDomains: (visitor: Visitor) => Promise<ApiResult<ReadonlyArray<ScannedDomain>>>;
   /**
    * Starts a scan through `POST /internal/web/scans`: the answer of `POST /api/v1/scan` plus the
    * initiation state.
@@ -224,6 +233,15 @@ const field = (value: unknown, key: string): unknown =>
 
 const isExport = Schema.is(Schema.Struct({ text: Schema.String, path: Schema.String }));
 
+const isScannedDomains = Schema.is(
+  Schema.Array(
+    Schema.Struct({
+      domain: Schema.String,
+      completedAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+);
+
 /** An export of a report and the canonical path of the report. */
 export type ScanExport = { readonly text: string; readonly path: string };
 
@@ -291,6 +309,8 @@ export const createApiClient = (api: ApiFetcher): ApiClient => ({
     params.set("format", format);
     return getJson(api, `/internal/web/scan-export?${params}`, isExport, visitor);
   },
+  sitemapDomains: (visitor) =>
+    getJson(api, "/internal/web/sitemap-domains", isScannedDomains, visitor),
   startScan: async (url, visitor) =>
     scanStartOf(
       await send(

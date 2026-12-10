@@ -14,6 +14,8 @@ import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
+import { TestClock } from "effect/testing";
+import { pendingScan, rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
 
 import {
   currentScan,
@@ -559,6 +561,46 @@ describe("POST /internal/web/report-requests", () => {
           yield* post("/internal/web/report-requests", form("x", "bad"), "192.0.2.44"),
         );
         expect(field(limited, "status")).toBe("rate_limited");
+      }),
+    ),
+  );
+});
+
+describe("GET /internal/web/sitemap-domains", () => {
+  it.effect("returns seeded domains whose newest scan is completed and ranked, in rank order", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* rankedWebsite("second.example", 50, Date.UTC(2026, 10, 29, 8, 0, 0), { rankNl: 2 });
+        yield* rankedWebsite("first.example", 60, Date.UTC(2026, 10, 30, 10, 0, 0), { rankNl: 1 });
+        yield* seedScan("unranked.example", "completed");
+        const { website: busy } = yield* rankedWebsite(
+          "busy.example",
+          60,
+          Date.UTC(2026, 10, 28, 12, 0, 0),
+          { rankNl: 3 },
+        );
+        yield* TestClock.setTime(Date.UTC(2026, 10, 30, 12, 0, 0));
+        yield* pendingScan(busy.id);
+        const response = yield* get("/internal/web/sitemap-domains");
+        expect(response.status).toBe(200);
+        expect(yield* json(response)).toEqual([
+          { domain: "first.example", completedAt: "2026-11-30T10:00:00.000Z" },
+          { domain: "second.example", completedAt: "2026-11-29T08:00:00.000Z" },
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("limits requests with the web_read bucket", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const quota = yield* RequestQuota;
+        const ip = "192.0.2.99";
+        for (let index = 0; index < scanPageLimits.read; index += 1) {
+          yield* quota.hit(`web_read:${ip}`, scanPageLimits.read);
+        }
+        const limited = yield* get("/internal/web/sitemap-domains", ip);
+        expect(limited.status).toBe(429);
       }),
     ),
   );

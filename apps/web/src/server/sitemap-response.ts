@@ -13,16 +13,31 @@ const xml = (body: string): Response =>
     },
   });
 
-const input = async (request: Request): Promise<SitemapInput> => {
+const input = async (request: Request): Promise<SitemapInput | Response> => {
   const site = siteForHost(new URL(request.url).hostname);
-  const [scannedDomains, industrySlugs, toolPaths] = await Promise.all([
-    sitemapProviders.scannedDomains(),
+  const visitor = { ip: request.headers.get("cf-connecting-ip") };
+  const [scannedDomainsResult, industrySlugs, toolPaths] = await Promise.all([
+    sitemapProviders.scannedDomains(visitor),
     sitemapProviders.industrySlugs(),
     sitemapProviders.toolPaths(),
   ]);
+  if (!scannedDomainsResult.ok) {
+    return scannedDomainsResult.error.kind === "rate-limited"
+      ? new Response(new TextEncoder().encode("Too many requests"), {
+          status: 429,
+          headers: {
+            "retry-after": String(scannedDomainsResult.error.retryAfterSeconds),
+            "cache-control": "no-store",
+          },
+        })
+      : new Response(new TextEncoder().encode("Service unavailable"), {
+          status: 503,
+          headers: { "cache-control": "no-store" },
+        });
+  }
   return {
     site,
-    scannedDomains,
+    scannedDomains: scannedDomainsResult.data,
     posts: site.showBlog ? listPosts("en") : [],
     industrySlugs,
     toolPaths,
@@ -33,6 +48,9 @@ const input = async (request: Request): Promise<SitemapInput> => {
 /** `index` gives `/sitemap.xml`. Each other name is a file of `/sitemaps`. */
 export const sitemapResponse = async (request: Request, file: string): Promise<Response> => {
   const data = await input(request);
+  if (data instanceof Response) {
+    return data;
+  }
   if (file === "index") {
     return xml(sitemapIndex(data));
   }

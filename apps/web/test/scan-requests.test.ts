@@ -41,6 +41,7 @@ const fakeApi = (overrides: Partial<ApiClient>): ApiClient => ({
   scanState: () => expect.unreachable("scanState"),
   scanTarget: () => expect.unreachable("scanTarget"),
   scanExport: () => expect.unreachable("scanExport"),
+  sitemapDomains: () => expect.unreachable("sitemapDomains"),
   startScan: () => expect.unreachable("startScan"),
   requestReport: () => expect.unreachable("requestReport"),
   rankingsPage: () => expect.unreachable("rankingsPage"),
