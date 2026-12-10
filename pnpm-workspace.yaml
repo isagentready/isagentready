@@ -56,6 +56,9 @@ overrides:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
   "ws@>=8.0.0 <8.23.0": ^8.23.1
+  # miniflare 4 for local D1 brings these packages. The overrides lift them above the high advisories.
+  "sharp@<0.35.5": ^0.35.5
+  "undici@>=7.0.0 <7.30.1": ^7.30.1
 
 patchedDependencies:
   alchemy@2.0.0-beta.87: patches/alchemy@2.0.0-beta.87.patch
