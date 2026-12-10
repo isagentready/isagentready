@@ -76,6 +76,8 @@ const startErrorOutcome = (error: InitiationError): Effect.Effect<ScanStart, Que
       return error.reason === "active_scan_changed"
         ? Effect.succeed({ kind: "busy" })
         : Effect.succeed({ kind: "failed" });
+    case "@isagentready/api/ScanServiceUnavailable":
+      return Effect.succeed({ kind: "busy" });
     case "@isagentready/db/DatabaseError":
     case "@isagentready/db/LimitExceeded":
       return Effect.fail(error);

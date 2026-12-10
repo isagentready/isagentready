@@ -133,7 +133,7 @@ export class ScanGroup extends HttpApiGroup.make("scans")
         ).pipe(HttpApiSchema.status(202)),
         ScanResult,
       ],
-      error: [problemStatus(400), problemStatus(422), problemStatus(429)],
+      error: [problemStatus(400), problemStatus(422), problemStatus(429), problemStatus(503)],
     }).annotateMerge(
       operation({
         operationId: "createScan",
@@ -172,6 +172,16 @@ export class ScanGroup extends HttpApiGroup.make("scans")
               "Rate limit exceeded; retry after the number of seconds in the Retry-After header",
             headers: {
               "Retry-After": { description: "Seconds to wait before retrying", schema: Schema.Int },
+            },
+          },
+          503: {
+            description:
+              "Service temporarily unavailable; retry after the number of seconds in the Retry-After header",
+            headers: {
+              "Retry-After": {
+                description: "Seconds to wait before retrying",
+                schema: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+              },
             },
           },
         },

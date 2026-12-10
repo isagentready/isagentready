@@ -130,6 +130,24 @@ describe("contractDocument", () => {
       },
     });
   });
+
+  it("documents 503 with Retry-After on POST /api/v1/scan", () => {
+    expect(paths).toMatchObject({
+      "/api/v1/scan": {
+        post: {
+          responses: {
+            "503": {
+              headers: {
+                "Retry-After": {
+                  schema: { type: "integer", minimum: 1 },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
 });
 
 describe("the differences of oasdiff", () => {

@@ -140,4 +140,31 @@ describe("reserveUnits", () => {
       expect(entries.get("scan:ip")?.get(`window:${10 * HOUR_MS}`)).toBe(1);
     }),
   );
+
+  it.effect("gives the first bucket its units back when the second dies", () =>
+    Effect.gen(function* () {
+      const entries = new Map<string, Map<string, unknown>>();
+      const storeOf = (key: string) => {
+        const map = entries.get(key) ?? new Map<string, unknown>();
+        entries.set(key, map);
+        return memoryStore(map);
+      };
+      const quota = ScanQuota.of({
+        consume: (bucket, request) =>
+          bucket.key === "scan_session:s"
+            ? Effect.die("rpc_failed")
+            : consume(storeOf(bucket.key), { ...request, limit: bucket.limit, now: at }),
+        refund: (key, requestId) => refund(storeOf(key), requestId),
+      });
+      const buckets = [
+        { key: "scan:ip", limit: 5 },
+        { key: "scan_session:s", limit: 1 },
+      ];
+      const exit = yield* Effect.exit(
+        reserveUnits(buckets, "a", 1).pipe(Effect.provideService(ScanQuota, quota)),
+      );
+      expect(exit._tag).toBe("Failure");
+      expect(entries.get("scan:ip")?.get(`window:${10 * HOUR_MS}`)).toBe(0);
+    }),
+  );
 });

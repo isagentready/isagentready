@@ -21,6 +21,7 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
@@ -53,12 +54,27 @@ export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()
   { reason: Schema.String },
 ) {}
 
+/** A quota or workflow status call failed before the scan existed. */
+class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
+  "@isagentready/api/ScanServiceUnavailable",
+  { reason: Schema.String },
+) {}
+
 export type InitiationError =
   | ScanValidationFailed
   | ScanRateLimited
   | ScanCreationFailed
+  | ScanServiceUnavailable
   | DatabaseError
   | LimitExceeded;
+
+/** The tag or class name of a defect, never its message. */
+const defectKind = (defect: unknown): string => {
+  if (Predicate.isObject(defect) && Predicate.isString(defect["_tag"])) {
+    return defect["_tag"];
+  }
+  return defect instanceof Error ? defect.name : typeof defect;
+};
 
 /** The workflow of each scan, by scan id. */
 export class ScanWorkflows extends Context.Service<
@@ -110,7 +126,16 @@ type Prepared =
 const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const workflows = yield* ScanWorkflows;
-    if (yield* workflows.isLive(scan.id)) {
+    const live = yield* workflows
+      .isLive(scan.id)
+      .pipe(
+        Effect.catchDefect((defect) =>
+          Effect.fail(
+            new ScanServiceUnavailable({ reason: `workflow_status:${defectKind(defect)}` }),
+          ),
+        ),
+      );
+    if (live) {
       return true;
     }
     const now = yield* Clock.currentTimeMillis;
@@ -228,7 +253,11 @@ const attempt = (
     }
     const buckets = scanBuckets(actor, settings.limits);
     const requestId = yield* random.uuidV4();
-    const reserved = yield* reserveUnits(buckets, requestId, units);
+    const reserved = yield* reserveUnits(buckets, requestId, units).pipe(
+      Effect.catchDefect((defect) =>
+        Effect.fail(new ScanServiceUnavailable({ reason: `quota_consume:${defectKind(defect)}` })),
+      ),
+    );
     if (reserved._tag === "Denied") {
       return {
         _tag: "Denied",
@@ -241,7 +270,15 @@ const attempt = (
       return plan === undefined ? [] : [plan];
     });
     const created = yield* scanning.createScans(plans, { methodologyVersion }).pipe(
-      Effect.tapError(() => refundUnits(buckets, requestId)),
+      Effect.tapError(() =>
+        refundUnits(buckets, requestId).pipe(
+          Effect.catchDefect((defect) =>
+            Effect.fail(
+              new ScanServiceUnavailable({ reason: `quota_refund:${defectKind(defect)}` }),
+            ),
+          ),
+        ),
+      ),
       Effect.result,
     );
     if (created._tag === "Failure") {

@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
@@ -251,9 +252,16 @@ export class ScanQuota extends Context.Service<
   }
 >()("@isagentready/api/ScanQuota") {}
 
+const defectKind = (defect: unknown): string => {
+  if (Predicate.isObject(defect) && Predicate.isString(defect["_tag"])) {
+    return defect["_tag"];
+  }
+  return defect instanceof Error ? defect.name : typeof defect;
+};
+
 /**
- * Takes `units` from each bucket, in key order. When one bucket denies, the
- * buckets before it get their units back.
+ * Takes `units` from each bucket, in key order. When one bucket denies or
+ * dies, the buckets before it get their units back.
  */
 export const reserveUnits = (
   buckets: ReadonlyArray<QuotaBucket>,
@@ -264,7 +272,26 @@ export const reserveUnits = (
     const quota = yield* ScanQuota;
     const taken: Array<QuotaBucket> = [];
     for (const bucket of buckets) {
-      const result = yield* quota.consume(bucket, { requestId, units });
+      const result = yield* quota
+        .consume(bucket, { requestId, units })
+        .pipe(
+          Effect.onError(() =>
+            Effect.forEach(
+              taken,
+              (previous) =>
+                quota
+                  .refund(previous.key, requestId)
+                  .pipe(
+                    Effect.catchDefect((defect) =>
+                      Effect.logWarning("Quota rollback refund failed").pipe(
+                        Effect.annotateLogs({ defect: defectKind(defect) }),
+                      ),
+                    ),
+                  ),
+              { discard: true },
+            ),
+          ),
+        );
       if (result._tag === "Denied") {
         yield* Effect.forEach(taken, (previous) => quota.refund(previous.key, requestId), {
           discard: true,
