@@ -2,8 +2,14 @@
  * The URL rules of the shell. The cases come from `locale_redirect_controller_test.exs`,
  * `set_locale_test.exs` and `site_resolver_test.exs`.
  */
-import { describe, expect, it } from "vite-plus/test";
+import { createRouter } from "@tanstack/react-router";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { routeTree } from "../src/routeTree.gen.ts";
+import { defaultShellConfig } from "../src/shell/context.ts";
 import { hostRedirect, localeRedirect, rootRedirect } from "../src/shell/redirects.ts";
+import { matchRoute } from "../src/shell/route-match.ts";
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
 
 /** The paths below `/:locale` in this test: the pages of the route table that the cases use. */
 const localeRoutes = new Set(["/", "/rankings", "/about", "/blog/some-post"]);
@@ -88,4 +94,42 @@ describe("hostRedirect", () => {
       expect(hostRedirect(new URL(url))).toBeNull();
     },
   );
+});
+
+describe("localeRedirect with real router matcher", () => {
+  const router = createRouter({
+    routeTree,
+    trailingSlash: "preserve",
+    context: { shell: defaultShellConfig },
+  });
+  const matchesRealRoute = (rest: string): boolean =>
+    matchRoute(router, `/en${rest}`).kind === "locale";
+
+  it.each([
+    ["/rankings", "/en/rankings"],
+    ["/tools", "/en/tools"],
+    ["/blog/some-post", "/en/blog/some-post"],
+    ["/de/about", "/en/about"],
+    ["/de", "/en"],
+    ["/de/", "/en/"],
+    ["/scan/a/b", "/en/scan/a/b"],
+    ["/de/scan/a/b", "/en/scan/a/b"],
+  ])("%s redirects with 301 to %s", (pathname, location) => {
+    expect(localeRedirect(pathname, matchesRealRoute)).toEqual({ status: 301, location });
+  });
+
+  it.each([
+    "/docs",
+    "/pricing",
+    "/missing-page",
+    "/about/extra",
+    "/de/about/extra",
+    "/tools/extra",
+    "/de/tools/extra",
+    "/blog/article/extra",
+    "/de/blog/article/extra",
+    "/rankings/finance/extra",
+  ])("%s ends in a 404 without redirecting", (pathname) => {
+    expect(localeRedirect(pathname, matchesRealRoute)).toBeNull();
+  });
 });

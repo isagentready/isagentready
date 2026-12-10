@@ -7,7 +7,8 @@ import { paraglideMiddleware } from "@isagentready/i18n/server";
 import { matchingRouter } from "./router.tsx";
 import { workerEnv } from "./server/env.ts";
 import { internalApi, type ApiFetcher } from "./server/internal-api.ts";
-import { handleStageRequest, type RouteInfo } from "./shell/pipeline.ts";
+import { handleStageRequest } from "./shell/pipeline.ts";
+import { matchRoute } from "./shell/route-match.ts";
 
 const BENCHMARK_CACHE_TTL_MS = 30_000;
 let benchmarkCache: { readonly published: boolean; readonly expiresAt: number } | null = null;
@@ -53,34 +54,7 @@ const startHandler = createStartHandler(defaultStreamHandler);
 
 const router = matchingRouter();
 
-const noRoute: RouteInfo = { kind: "none", methods: new Set() };
-
-/** The methods of the server handlers of a route. */
-const handlerMethods = (options: object): ReadonlyArray<string> => {
-  const handlers = field(field(options, "server"), "handlers");
-  return typeof handlers === "object" && handlers !== null ? Object.keys(handlers) : [];
-};
-
-/** The methods of a route: a page answers GET and HEAD, a server route its handlers. */
-const routeMethods = (options: object): ReadonlySet<string> => {
-  const methods = [
-    ...(field(options, "component") === undefined ? [] : ["GET"]),
-    ...handlerMethods(options),
-  ];
-  return new Set(methods.includes("GET") ? [...methods, "HEAD"] : methods);
-};
-
-const route = (pathname: string): RouteInfo => {
-  const [, , foundRoute] = router.getMatchedRoutes(pathname);
-  // The layout route alone is not a page: an unknown path below `/:locale` matches only it.
-  if (foundRoute === undefined || foundRoute.id === "/$locale") {
-    return noRoute;
-  }
-  return {
-    kind: foundRoute.id.startsWith("/$locale") ? "locale" : "plain",
-    methods: routeMethods(foundRoute.options),
-  };
-};
+const route = (pathname: string) => matchRoute(router, pathname);
 
 export default {
   fetch: (request: Request): Promise<Response> => {
