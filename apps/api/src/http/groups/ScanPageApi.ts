@@ -21,6 +21,11 @@ export class ScanPageGroup extends HttpApiGroup.make("scanPage")
   .add(HttpApiEndpoint.get("scanTarget", "/internal/web/scan-target", { success: Schema.Unknown }))
   .add(HttpApiEndpoint.get("scanExport", "/internal/web/scan-export", { success: Schema.Unknown }))
   .add(
+    HttpApiEndpoint.get("sitemapDomains", "/internal/web/sitemap-domains", {
+      success: Schema.Unknown,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("reportRequest", "/internal/web/report-requests", {
       success: Schema.Unknown,
     }),

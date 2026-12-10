@@ -5,14 +5,17 @@
  *
  * | Endpoint | Bucket | Limit per hour |
  * | --- | --- | --- |
- * | `scan-page`, `scans/:id/state`, `scan-export` | `web_read:<ip>` | 1 200 |
+ * | `scan-page`, `scans/:id/state`, `scan-export`, `sitemap-domains` | `web_read:<ip>` | 1 200 |
  * | `scan-target` | `web_check:<ip>` | 600 |
  * | `report-requests` | `lead:<ip>` | 20 (`leads_per_ip_per_hour`) |
  * | `leads/verify` | `email_link:<ip>` | 100 (`email_links_per_ip_per_hour`) |
  * | `leads/unsubscribe` | exempt (RFC 8058 one-click) | signed token authorizes the update |
  */
+import { Scanning } from "@isagentready/db/Scanning";
 import type { Locale } from "@isagentready/report/routes";
 import type { SiteKey } from "@isagentready/scan-page/build";
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -176,6 +179,22 @@ export const scanPageHandlers: GroupLayer<"scanPage"> = HttpApiBuilder.group(
               onSome: (value) => Effect.succeed(jsonResponse(value)),
             });
           }),
+        ).pipe(Effect.orDie),
+      )
+      .handle("sitemapDomains", () =>
+        withLimit(
+          "web_read",
+          scanPageLimits.read,
+          Effect.map(
+            Effect.flatMap(Scanning, (scanning) => scanning.sitemapDomains),
+            (rows) =>
+              jsonResponse(
+                Arr.map(rows, (row) => ({
+                  domain: row.domain,
+                  completedAt: DateTime.formatIso(DateTime.makeUnsafe(row.completed_at)),
+                })),
+              ),
+          ),
         ).pipe(Effect.orDie),
       )
       .handle("reportRequest", () => reportRequest.pipe(Effect.orDie))
