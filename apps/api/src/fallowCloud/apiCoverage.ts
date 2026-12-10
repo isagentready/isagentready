@@ -126,9 +126,19 @@ export const apiCoverageConfig: Config.Config<ApiCoverageSettings | null> = Conf
   ),
 );
 
-const isFetchOnlyPath = (filePath: string): boolean =>
-  !NON_FETCH_ONLY_FILES.has(filePath) &&
-  Arr.some(FETCH_ONLY_PREFIXES, (prefix) => Str.startsWith(prefix)(filePath));
+const fetchOnlyPathCache = new Map<string, boolean>();
+
+const isFetchOnlyPath = (filePath: string): boolean => {
+  const cached = fetchOnlyPathCache.get(filePath);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const fetchOnly =
+    !NON_FETCH_ONLY_FILES.has(filePath) &&
+    Arr.some(FETCH_ONLY_PREFIXES, (prefix) => Str.startsWith(prefix)(filePath));
+  fetchOnlyPathCache.set(filePath, fetchOnly);
+  return fetchOnly;
+};
 
 /**
  * Marks unhit functions outside the fetch-only API directories as `untracked` so shared
