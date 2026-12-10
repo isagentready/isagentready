@@ -8,13 +8,13 @@
  * response, as Phoenix does.
  */
 import * as Context from "effect/Context";
-import { pipe } from "effect/Function";
 import type * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Str from "effect/String";
 import { rateLimitedBadge } from "../../badge/badgeSvg.ts";
 import type { HitResult } from "../../scans/quota.ts";
 import { problemBody } from "./problem.ts";
+import { routePath } from "./routePath.ts";
 
 type RequestBucket = "api" | "mcp" | "discovery" | "badge";
 
@@ -48,33 +48,41 @@ interface RateRule {
   readonly advertise: boolean;
 }
 
-/**
- * The scan start of the web app is `POST /api/v1/scan` with the initiation state (#409). The
- * router ignores the case and a trailing slash, and accepts a segment parameter after `;`, so
- * each spelling that reaches the handler counts.
- */
-const isWebScanStart = (path: string): boolean =>
-  pipe(path, Str.toLowerCase, Str.replace(/;[^/]*/gu, ""), Str.replace(/\/+$/u, "")) ===
-  "/internal/web/scans";
+/** True when `path` is `prefix` or a subpath beneath `prefix/`. */
+const underPrefix = (prefix: string, path: string): boolean =>
+  path === prefix || Str.startsWith(`${prefix}/`)(path);
 
-/** `rate_check/2` and `rate_check_path/2` of `RateLimiter`. */
+/**
+ * `rate_check/2` and `rate_check_path/2` of `RateLimiter`. Uses the same
+ * canonical path as the router so letter case, trailing slashes, repeated
+ * slashes, percent escapes and `;` suffixes cannot bypass a bucket.
+ */
 export const rateRule = (path: string): RateRule | undefined => {
-  if (Str.startsWith("/health")(path)) {
+  const canonical = routePath(path);
+  if (Str.startsWith("/health")(canonical)) {
     return undefined;
   }
-  if (Str.startsWith("/.well-known/")(path) || path === "/sitemap.xml" || path === "/feed.xml") {
+  if (
+    underPrefix("/.well-known", canonical) ||
+    canonical === "/sitemap.xml" ||
+    canonical === "/feed.xml"
+  ) {
     return { bucket: "discovery", advertise: false };
   }
-  if (Str.startsWith("/api/")(path) || Str.startsWith("/a2a/")(path) || isWebScanStart(path)) {
+  if (
+    underPrefix("/api", canonical) ||
+    underPrefix("/a2a", canonical) ||
+    canonical === "/internal/web/scans"
+  ) {
     return { bucket: "api", advertise: true };
   }
-  if (path === "/mcp") {
+  if (canonical === "/mcp") {
     return { bucket: "mcp", advertise: true };
   }
-  if (Str.startsWith("/og/")(path)) {
+  if (underPrefix("/og", canonical)) {
     return { bucket: "api", advertise: false };
   }
-  if (Str.startsWith("/badge/")(path)) {
+  if (underPrefix("/badge", canonical)) {
     return { bucket: "badge", advertise: false };
   }
   return undefined;
@@ -157,23 +165,24 @@ export const limitedResponse = (
   limit: number,
   retryAfter: number,
 ): HttpServerResponse.HttpServerResponse => {
+  const canonical = routePath(path);
   const accept = acceptHeaders(headers);
   const responseHeaders = limitedHeaders(limit, retryAfter);
-  if (Str.startsWith("/badge/")(path)) {
+  if (underPrefix("/badge", canonical)) {
     return HttpServerResponse.text(rateLimitedBadge(), {
       status: 429,
       contentType: "image/svg+xml; charset=utf-8",
       headers: { ...responseHeaders, "cache-control": "no-store" },
     });
   }
-  if (Str.startsWith("/a2a/")(path) || Str.includes("application/a2a+json")(accept)) {
+  if (underPrefix("/a2a", canonical) || Str.includes("application/a2a+json")(accept)) {
     return HttpServerResponse.jsonUnsafe(a2aLimited(retryAfter), {
       status: 429,
       contentType: "application/a2a+json; charset=utf-8",
       headers: responseHeaders,
     });
   }
-  if (Str.startsWith("/api/")(path) || Str.includes("application/json")(accept)) {
+  if (underPrefix("/api", canonical) || Str.includes("application/json")(accept)) {
     return HttpServerResponse.jsonUnsafe(
       problemBody(path, 429, "rate_limited", {
         detail: "Rate limit exceeded. Retry after the number of seconds in Retry-After.",
