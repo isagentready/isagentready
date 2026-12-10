@@ -61,6 +61,7 @@ export const ExportSection = ({
           <li>
             <TextLink
               href={exportHref(page, locale, "prompt")}
+              rel="nofollow"
               icon="ph-download-simple-bold"
               className="min-h-6"
             >
@@ -70,6 +71,7 @@ export const ExportSection = ({
           <li>
             <TextLink
               href={exportHref(page, locale, "markdown")}
+              rel="nofollow"
               icon="ph-download-simple-bold"
               className="min-h-6"
             >
