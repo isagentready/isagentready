@@ -15,6 +15,8 @@ describe("extractDomain", () => {
     expect(extractDomain("https://bücher.рф")).toBe("bücher.рф");
     expect(extractDomain("https://example.भारत")).toBe("example.भारत");
     expect(extractDomain("https://l·l.example")).toBe("l·l.example");
+    expect(extractDomain("https://shop.example。com")).toBe("shop.example。com");
+    expect(extractDomain("https://bücher。example")).toBe("bücher。example");
     expect(extractDomain("https://%65xample.com")).toBe("example.com");
     expect(extractDomain("https://b%C3%BCcher.example")).toBe("bücher.example");
     expect(extractDomain("https://user:pass@Bücher.example:8443/path?a=1#h")).toBe(

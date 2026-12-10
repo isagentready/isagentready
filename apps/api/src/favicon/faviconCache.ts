@@ -144,13 +144,14 @@ export const validateFavicon = (
 
 const ASCII_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u;
 const FORBIDDEN_HOST_CHAR = /[\p{Cc}\s/?#@:\\[\]%_]/u;
+const LABEL_SEPARATOR = /[.。\uFF0E\uFF61]/u;
 
 /** The ASCII (punycode) host of a lowercase Unicode or ASCII domain, or `None`. */
 export const toAsciiHost = (domain: string): Option.Option<string> => {
   if (domain.length > 253 || FORBIDDEN_HOST_CHAR.test(domain)) {
     return Option.none();
   }
-  const labels = Str.split(domain, ".");
+  const labels = Str.split(domain, LABEL_SEPARATOR);
   if (
     labels.length < 2 ||
     !Arr.every(

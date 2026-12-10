@@ -33,6 +33,13 @@ const decodePercent = (value: string): string => {
   return new TextDecoder().decode(Uint8Array.from(bytes));
 };
 
+/** IDNA label separators: ASCII dot and its three Unicode equivalents (UTS #46). */
+const DOT_CLASS = "[.。\uFF0E\uFF61]";
+const LEADING_DOT = new RegExp(`^${DOT_CLASS}`, "u");
+const TRAILING_DOT = new RegExp(`${DOT_CLASS}$`, "u");
+const DOUBLE_DOT = new RegExp(`${DOT_CLASS}{2}`, "u");
+const TLD = new RegExp(`${DOT_CLASS}(?:(?:\\p{L}\\p{M}*){2,}|xn--[a-z0-9]+)$`, "u");
+
 /** The clean domain of a URL that a person types, or null. The top-level domain has at least two letters. */
 export const extractDomain = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? "";
@@ -48,13 +55,11 @@ export const extractDomain = (value: string | null | undefined): string | null =
   const rawHost = decodePercent(hostWithPort.split(":", 1)[0] ?? "");
   const clean = downcase(rawHost)
     .replace(/^(?:www\.)+/, "")
-    .replace(/\.$/, "");
-  if (clean === "" || /\s/u.test(clean) || clean.startsWith(".") || clean.includes("..")) {
+    .replace(TRAILING_DOT, "");
+  if (clean === "" || /\s/u.test(clean) || LEADING_DOT.test(clean) || DOUBLE_DOT.test(clean)) {
     return null;
   }
-  return clean.includes(".") && /\.(?:(?:\p{L}\p{M}*){2,}|xn--[a-z0-9]+)$/u.test(clean)
-    ? clean
-    : null;
+  return TLD.test(clean) ? clean : null;
 };
 
 /** Loads a favicon into an image. The proxy answers 204 without an icon, which is an error for the image. */

@@ -93,12 +93,14 @@ describe("the favicon route", () => {
       const sigmaGoogle = "https://www.google.com/s2/favicons?domain=xn--pxavbq.example&sz=64";
       const middleDotGoogle = "https://www.google.com/s2/favicons?domain=xn--ll-0ea.example&sz=64";
       const cafeGoogle = "https://www.google.com/s2/favicons?domain=xn--caf-dma.example&sz=64";
+      const shopGoogle = "https://www.google.com/s2/favicons?domain=shop.example.com&sz=64";
       return run(
         new Map([
           [idnGoogle, { status: 200, contentType: "image/png", body: PNG }],
           [sigmaGoogle, { status: 200, contentType: "image/png", body: PNG }],
           [middleDotGoogle, { status: 200, contentType: "image/png", body: PNG }],
           [cafeGoogle, { status: 200, contentType: "image/png", body: PNG }],
+          [shopGoogle, { status: 200, contentType: "image/png", body: PNG }],
         ]),
         fetched,
         Effect.gen(function* () {
@@ -126,6 +128,18 @@ describe("the favicon route", () => {
           expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle, cafeGoogle]);
           expect((yield* get("xn--caf-dma.example")).status).toBe(200);
           expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle, cafeGoogle]);
+
+          // IDNA dot equivalents (such as U+3002) resolve against the raw row or ASCII fallback.
+          yield* website("shop.example.com");
+          expect((yield* get(encodeURIComponent("shop.example。com"))).status).toBe(200);
+          expect((yield* get(encodeURIComponent("bücher。example"))).status).toBe(204);
+          expect(fetched).toEqual([
+            idnGoogle,
+            sigmaGoogle,
+            middleDotGoogle,
+            cafeGoogle,
+            shopGoogle,
+          ]);
 
           for (const invalid of [
             "-bücher.example",
