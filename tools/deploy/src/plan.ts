@@ -10,7 +10,7 @@ import * as Str from "effect/String";
 import { flagsOf } from "./arguments.ts";
 
 /** The default project of this repository in Fallow Cloud. Override with `FALLOW_PROJECT_ID`. */
-const FALLOW_PROJECT_ID = "BartWaardenburg/isagentready.com";
+const FALLOW_PROJECT_ID = "isagentready/isagentready";
 
 /** Resolves the Fallow Cloud project identifier from the environment, falling back to `FALLOW_PROJECT_ID`. */
 export const resolveFallowProjectId = (variables: NodeJS.ProcessEnv): string => {

@@ -49,7 +49,7 @@ import { SourceMap, type SourceMapPayload } from "node:module";
 import { fileURLToPath } from "node:url";
 
 /** The project of this repository in Fallow Cloud. */
-export const FALLOW_PROJECT_ID = "BartWaardenburg/isagentready.com";
+export const FALLOW_PROJECT_ID = "isagentready/isagentready";
 
 const DEFAULT_ENDPOINT = "https://api.fallow.cloud";
 const PUBLISHABLE_INGEST_KEY_PREFIX = "fallow_pub_k1_";

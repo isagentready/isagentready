@@ -182,13 +182,13 @@ describe("coverageSettings", () => {
         FALLOW_INGEST_KEY: TEST_SERVER_INGEST_KEY,
         FALLOW_COMMIT_SHA: SHA,
         FALLOW_API_URL: ENDPOINT,
-        FALLOW_PROJECT_ID: "isagentready/isagentready",
+        FALLOW_PROJECT_ID: "fork/repo",
       }),
     ).toEqual({
       ingestKey: TEST_SERVER_INGEST_KEY,
       commitSha: SHA,
       endpoint: ENDPOINT,
-      projectId: "isagentready/isagentready",
+      projectId: "fork/repo",
       cpuProfile: true,
     });
   });
