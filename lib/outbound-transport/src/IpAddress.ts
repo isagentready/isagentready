@@ -446,7 +446,7 @@ const compress = (groups: ReadonlyArray<number>): string => {
 };
 
 /** Whether `parts` starts with `prefix`. */
-export const hasPrefix = (parts: ReadonlyArray<number>, prefix: ReadonlyArray<number>): boolean =>
+const hasPrefix = (parts: ReadonlyArray<number>, prefix: ReadonlyArray<number>): boolean =>
   Arr.every(prefix, (part, index) => parts[index] === part);
 
 /** The `ntoa/1` clauses for an IPv4 address in the last two groups. */

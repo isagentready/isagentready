@@ -271,23 +271,28 @@ export const div = (dividend: number, divisor: number): number => Math.trunc(div
 /** `Kernel.rem/2`: the remainder has the sign of the dividend, as `%` in JavaScript. */
 export const rem = (dividend: number, divisor: number): number => dividend % divisor;
 
-/** Compares two strings by code point, which is the byte order of their UTF-8 forms. */
-const codePoints = (value: string): ReadonlyArray<number> =>
-  Array.from(value, (character) => Option.getOrElse(Str.codePointAt(0)(character), () => 0));
+const hasSurrogate = /[\ud800-\udfff]/;
 
+/** Compares two strings by code point, which is the byte order of their UTF-8 forms. */
 export const compareCodePoints = (left: string, right: string): number => {
-  const leftPoints = codePoints(left);
-  const rightPoints = codePoints(right);
-  for (const [index, point] of leftPoints.entries()) {
-    const other = rightPoints[index];
-    if (other === undefined) {
-      return 1;
-    }
-    if (point !== other) {
-      return point - other;
-    }
+  if (left === right) {
+    return 0;
   }
-  return leftPoints.length - rightPoints.length;
+  if (!hasSurrogate.test(left) && !hasSurrogate.test(right)) {
+    return left < right ? -1 : 1;
+  }
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const leftPoint = Option.getOrElse(Str.codePointAt(leftIndex)(left), () => 0);
+    const rightPoint = Option.getOrElse(Str.codePointAt(rightIndex)(right), () => 0);
+    if (leftPoint !== rightPoint) {
+      return leftPoint - rightPoint;
+    }
+    leftIndex += leftPoint > 0xffff ? 2 : 1;
+    rightIndex += rightPoint > 0xffff ? 2 : 1;
+  }
+  return leftIndex < left.length ? 1 : -1;
 };
 
 /**
