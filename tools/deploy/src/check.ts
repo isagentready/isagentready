@@ -394,23 +394,24 @@ const propertyName = (property: {
   return stringLiteralOf(unwrapExpression(property.key));
 };
 
-const optionsCanOverrideName = (
-  argument: OxcParser.Argument | undefined,
-  bindings: ReadonlyMap<string, OxcParser.Expression>,
-): boolean => {
+/** The public option keys of `Alchemy.Stack` (`StackProps`). Other keys can override stack identity. */
+const ALLOWED_STACK_OPTION_KEYS = new Set(["providers", "state", "secrets"]);
+
+const optionsCanOverrideName = (argument: OxcParser.Argument | undefined): boolean => {
   if (argument === undefined || argument.type === "SpreadElement") {
     return true;
   }
-  const options = resolveExpression(argument, bindings);
+  // Inline object literals only: a `const` object binding can be mutated before `Stack(...)`.
+  const options = unwrapExpression(argument);
   if (options.type !== "ObjectExpression") {
     return true;
   }
   return Arr.some(options.properties, (entry) => {
-    if (entry.type !== "Property") {
+    if (entry.type !== "Property" || entry.kind !== "init") {
       return true;
     }
     const key = propertyName(entry);
-    return Option.isNone(key) || key.value === "name";
+    return Option.isNone(key) || !ALLOWED_STACK_OPTION_KEYS.has(key.value);
   });
 };
 
@@ -450,7 +451,7 @@ export const stackNameOf = (
   if (firstArgument === undefined || firstArgument.type === "SpreadElement") {
     return refuseConfig("the Stack(...) call has no literal stack name as its first argument.");
   }
-  if (optionsCanOverrideName(resolvedExport.arguments[1], bindings)) {
+  if (optionsCanOverrideName(resolvedExport.arguments[1])) {
     return refuseConfig("the Stack(...) options may override the stack name.");
   }
   const name = stringLiteralOf(resolveExpression(firstArgument, bindings));

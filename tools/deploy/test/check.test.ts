@@ -456,6 +456,18 @@ describe("stackNameOf", () => {
         'import { Stack } from "alchemy";\nconst opts = { name: "actual", providers, state };\nexport default Stack("demo", opts, eff);\n',
       ),
     ).toContain("options");
+    expect(
+      refusal(
+        "mutated-const-options.ts",
+        'import { Stack } from "alchemy";\nconst opts = { providers, state };\nObject.assign(opts, { name: "actual" });\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "stack-override.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { providers, state, stack: { name: "actual" } }, eff);\n',
+      ),
+    ).toContain("options");
   });
 
   it("never prints the raw config path in refusal messages", () => {
