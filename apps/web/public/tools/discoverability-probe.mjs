@@ -22,7 +22,7 @@
 //   node discoverability-probe.mjs --dry-run  Run the probes and print the payload only.
 
 import {randomUUID} from "node:crypto"
-import {pathToFileURL} from "node:url"
+import {domainToASCII, pathToFileURL} from "node:url"
 
 export const RUNNER_NAME = "isagentready-discoverability-probe"
 export const RUNNER_VERSION = "1"
@@ -62,7 +62,7 @@ const SECRET_VALUE =
 const ASSIGNMENT = /([A-Za-z][A-Za-z0-9_-]{0,63})\s*[:=]\s*([^\s&#]+)/g
 const URL_PATTERN = /https?:\/\/[^\s<>"'`()[\]{}|\\^]+/gi
 const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/
-const HOST_TOKEN = /[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?/gi
+const HOST_TOKEN = /[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}.-]*[\p{L}\p{N}\p{M}])?/gu
 
 /** Returns true when a key name looks like a credential field. */
 export const isSecretKey = (key) => {
@@ -102,7 +102,14 @@ export const truncateBytes = (text, maxBytes) => {
 
 /** Normalizes a host the same way the import does. */
 export const normalizeHost = (host) =>
-  String(host).trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "")
+  String(host).trim().toLowerCase().replace(/\.+$/, "").replace(/^www\./, "")
+
+const canonicalHost = (host) => {
+  const trimmed = String(host).trim().replace(/\.+$/, "")
+  if (trimmed === "") return ""
+  const ascii = domainToASCII(trimmed)
+  return normalizeHost(ascii === "" ? trimmed : ascii)
+}
 
 /** Builds the exact prompt for one probe and one site domain. */
 export const buildPrompt = (probeSet, probe, domain) =>
@@ -151,16 +158,18 @@ export const extractUrls = (text) => {
 }
 
 const onSite = (url, domain, allowSubdomains) => {
-  const host = normalizeHost(new URL(url).hostname)
-  const site = normalizeHost(domain)
+  const host = canonicalHost(new URL(url).hostname)
+  const site = canonicalHost(domain)
+  if (site === "") return false
   return host === site || (allowSubdomains && host.endsWith(`.${site}`))
 }
 
 // Compares whole host-like tokens, so "notexample.com" and
 // "example.com.evil.net" do not count as a mention of "example.com".
 const mentionsDomain = (text, domain) => {
-  const site = normalizeHost(domain)
-  return Array.from(String(text).matchAll(HOST_TOKEN), ([token]) => normalizeHost(token)).includes(
+  const site = canonicalHost(domain)
+  if (site === "") return false
+  return Array.from(String(text).matchAll(HOST_TOKEN), ([token]) => canonicalHost(token)).includes(
     site,
   )
 }
