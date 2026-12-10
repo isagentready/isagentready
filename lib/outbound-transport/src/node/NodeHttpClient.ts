@@ -224,25 +224,26 @@ const writeAll = (socket: Socket, bytes: Uint8Array): Effect.Effect<void, HttpCl
     });
   });
 
+type ReadResume = (effect: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError>) => void;
+
 /** The read side of one connection: socket events become reads of a passive socket. */
 const makeConnection = ({ socket, state }: OpenSocket, method: string): Connection => {
   const decoder = makeHttp1Decoder(method);
-  let waiter:
-    | ((effect: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError>) => void)
-    | undefined;
+  const waiters: Array<ReadResume> = [];
   let detached = false;
 
   const detach = (): void => {
     if (detached) return;
     detached = true;
-    waiter = undefined;
     state.notify = undefined;
     socket.removeListener("readable", onSocketEvent);
   };
 
   const destroySocket = (): void => {
+    state.ended = true;
     detach();
     socket.destroy();
+    onSocketEvent();
   };
 
   const handleDecodeResult = ({
@@ -270,12 +271,17 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
 
   const failed = (reason: ClientReason): DecodeResult => ({ events: [], error: reason });
 
+  const closedFailure: Effect.Effect<
+    ReadonlyArray<ResponseEvent>,
+    HttpClientError
+  > = Effect.suspend(() => {
+    destroySocket();
+    return Effect.fail(clientError("recv", new PosixReason({ name: "closed" })));
+  });
+
   /** One read: data, the end of the stream, an error, or nothing yet. */
   const readOnce = (): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> | undefined => {
-    if (decoder.closed()) {
-      destroySocket();
-      return Effect.fail(clientError("recv", new PosixReason({ name: "closed" })));
-    }
+    if (decoder.closed()) return closedFailure;
     const chunk: unknown = socket.read();
     if (chunk instanceof Uint8Array) return decoded(() => decoder.handleData(chunk));
     if (state.failure !== undefined) {
@@ -285,26 +291,23 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
         return failed(reason);
       });
     }
-    if (state.ended || socket.readableEnded) return decoded(() => decoder.handleClose());
+    if (state.ended || socket.readableEnded || socket.destroyed) {
+      return decoded(() => decoder.handleClose());
+    }
     return undefined;
   };
 
   const onSocketEvent = (): void => {
-    const resume = waiter;
-    if (resume === undefined) return;
-    const next = readOnce();
-    if (next !== undefined) {
-      waiter = undefined;
-      resume(next);
+    while (waiters.length > 0) {
+      const next = readOnce();
+      if (next === undefined) return;
+      const resume = waiters.shift();
+      resume?.(next);
     }
   };
 
   state.notify = onSocketEvent;
   socket.on("readable", onSocketEvent);
-
-  const clearWaiter = Effect.sync(() => {
-    waiter = undefined;
-  });
 
   /** Waits for the next socket event that gives a read result. */
   const waitForRead: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> = Effect.callback<
@@ -312,10 +315,12 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
     HttpClientError
   >((resume) => {
     if (
+      decoder.closed() ||
       socket.readableLength > 0 ||
       state.failure !== undefined ||
       state.ended ||
-      socket.readableEnded
+      socket.readableEnded ||
+      socket.destroyed
     ) {
       const ready = readOnce();
       if (ready !== undefined) {
@@ -323,8 +328,11 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
         return;
       }
     }
-    waiter = resume;
-    return clearWaiter;
+    waiters.push(resume);
+    return Effect.sync(() => {
+      const index = waiters.indexOf(resume);
+      if (index !== -1) waiters.splice(index, 1);
+    });
   });
 
   const recv = (

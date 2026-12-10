@@ -15,7 +15,7 @@ import * as Str from "effect/String";
 import { Socket } from "node:net";
 import { bytesText } from "../src/Bytes.ts";
 import { elixirTerm } from "../src/Errors.ts";
-import { HttpClient } from "../src/HttpClient.ts";
+import { HttpClient, PosixReason } from "../src/HttpClient.ts";
 import { makeNodeHttpClient, trustedCertificates } from "../src/node/NodeHttpClient.ts";
 import { nodeTcpProbeLayer } from "../src/node/NodeTcpProbe.ts";
 import {
@@ -415,12 +415,13 @@ describe("the Node client on a local TCP server", () => {
 
   it.live("reads a slow trickled response when each gap stays within the receive timeout", () =>
     Effect.gen(function* () {
+      const chunks = 10;
       const server = yield* tcpServer((socket) =>
         Effect.gen(function* () {
           yield* readRequest(socket);
           yield* write(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
-          for (let index = 0; index < 8; index += 1) {
-            yield* Effect.sleep(20);
+          for (let index = 0; index < chunks; index += 1) {
+            yield* Effect.sleep(35);
             yield* write(socket, "2\r\nok\r\n");
           }
           yield* write(socket, "0\r\n\r\n");
@@ -429,10 +430,10 @@ describe("the Node client on a local TCP server", () => {
       expect(
         summary(
           yield* localRequest(`http://stream.test:${server.port}/trickle`, {
-            receiveTimeoutMillis: 250,
+            receiveTimeoutMillis: 200,
           }),
         ),
-      ).toEqual([200, Str.repeat("ok", 8)]);
+      ).toEqual([200, Str.repeat("ok", chunks)]);
     }),
   );
 
@@ -480,6 +481,111 @@ describe("the Node client on a local TCP server", () => {
       yield* Effect.sleep(20);
       yield* Fiber.interrupt(fiber);
       expect(yield* server.first).toBe("closed");
+    }),
+  );
+
+  it.live("settles pending and immediate reads as closed when connection.close runs", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.andThen(readRequest(socket), waitForClose(socket, 1_000)),
+      );
+      const client = makeNodeHttpClient();
+      const spec = {
+        scheme: "http" as const,
+        address: "127.0.0.1",
+        family: "inet" as const,
+        port: server.port,
+        hostname: "stream.test",
+        connectTimeoutMillis: 500,
+        method: "GET" as const,
+        path: "/close-pending",
+        headers: [["host", `stream.test:${server.port}`] as const],
+        body: null,
+        exchange: { request: 0, attempt: 0 },
+      };
+
+      const pendingConnection = yield* client.open(spec);
+      const pendingFiber = yield* Effect.forkChild(pendingConnection.recv(1_000).pipe(Effect.flip));
+      yield* Effect.sleep(20);
+      yield* pendingConnection.close;
+      const pendingError = yield* Fiber.join(pendingFiber);
+      expect(pendingError.reason).toEqual(new PosixReason({ name: "closed" }));
+
+      const closedConnection = yield* client.open(spec);
+      yield* closedConnection.close;
+      const immediateError = yield* closedConnection.recv(200).pipe(Effect.flip);
+      expect(immediateError.reason).toEqual(new PosixReason({ name: "closed" }));
+    }),
+  );
+
+  it.live("serves concurrent pending recv calls in FIFO order and isolates timeouts", () =>
+    Effect.gen(function* () {
+      const releaseHeaders = yield* Deferred.make<void>();
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* Deferred.await(releaseHeaders);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n");
+          yield* Effect.sleep(30);
+          yield* write(socket, "ok");
+        }),
+      );
+      const client = makeNodeHttpClient();
+      const fifoConnection = yield* client.open({
+        scheme: "http",
+        address: "127.0.0.1",
+        family: "inet",
+        port: server.port,
+        hostname: "stream.test",
+        connectTimeoutMillis: 500,
+        method: "GET",
+        path: "/fifo",
+        headers: [["host", `stream.test:${server.port}`]],
+        body: null,
+        exchange: { request: 0, attempt: 0 },
+      });
+      const firstFiber = yield* Effect.forkChild(fifoConnection.recv(1_000));
+      const secondFiber = yield* Effect.forkChild(fifoConnection.recv(1_000));
+      yield* Effect.sleep(20);
+      yield* Deferred.succeed(releaseHeaders, undefined);
+      const firstEvents = yield* Fiber.join(firstFiber);
+      const secondEvents = yield* Fiber.join(secondFiber);
+      yield* fifoConnection.close;
+      expect(Arr.map(firstEvents, (event) => event.type)).toEqual(["status", "headers"]);
+      expect(Arr.map(secondEvents, (event) => event.type)).toEqual(["data", "done"]);
+
+      const delayedServer = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* Effect.sleep(120);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+        }),
+      );
+      const isolatedConnection = yield* client.open({
+        scheme: "http",
+        address: "127.0.0.1",
+        family: "inet",
+        port: delayedServer.port,
+        hostname: "stream.test",
+        connectTimeoutMillis: 500,
+        method: "GET",
+        path: "/isolate-timeout",
+        headers: [["host", `stream.test:${delayedServer.port}`]],
+        body: null,
+        exchange: { request: 1, attempt: 0 },
+      });
+      const expiringFiber = yield* Effect.forkChild(isolatedConnection.recv(50).pipe(Effect.flip));
+      const survivingFiber = yield* Effect.forkChild(isolatedConnection.recv(1_000));
+      const expiringError = yield* Fiber.join(expiringFiber);
+      const survivingEvents = yield* Fiber.join(survivingFiber);
+      yield* isolatedConnection.close;
+      expect(expiringError.reason).toEqual(new PosixReason({ name: "timeout" }));
+      expect(Arr.map(survivingEvents, (event) => event.type)).toEqual([
+        "status",
+        "headers",
+        "data",
+        "done",
+      ]);
     }),
   );
 });
