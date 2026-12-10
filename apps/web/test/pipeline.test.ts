@@ -22,9 +22,11 @@ const setup = (
     "/en/": { kind: "locale", methods: pageMethods },
     "/en/about": { kind: "locale", methods: pageMethods },
     "/en/rankings": { kind: "locale", methods: pageMethods },
+    "/en/blog/some-post": { kind: "locale", methods: pageMethods },
     "/nl/rankings/finance": { kind: "locale", methods: pageMethods },
     "/en/scan": { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) },
     "/en/verify/tok_123": { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) },
+    "/en/unsubscribe/tok_123": { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) },
     "/nl/unsubscribe/tok_123": { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) },
     "/unsubscribe/tok_123": { kind: "plain", methods: new Set(["GET", "HEAD", "POST"]) },
     "/sitemap.xml": { kind: "plain", methods: pageMethods },
@@ -233,13 +235,29 @@ describe("handleRequest", () => {
     expect(response.headers.get("content-security-policy")).toBeNull();
   });
 
-  it("redirects a legacy path and keeps the security headers", async () => {
+  it.each([
+    ["/rankings", "/en/rankings"],
+    ["/blog/some-post", "/en/blog/some-post"],
+    ["/de/about", "/en/about"],
+    ["/de", "/en"],
+  ])("redirects legacy path %s to %s and keeps the security headers", async (path, location) => {
     const { dependencies } = setup();
-    const response = await handleRequest(get("https://isagentready.com/rankings"), dependencies);
+    const response = await handleRequest(get(`https://isagentready.com${path}`), dependencies);
     expect(response.status).toBe(301);
-    expect(response.headers.get("location")).toBe("/en/rankings");
+    expect(response.headers.get("location")).toBe(location);
     expect(response.headers.get("strict-transport-security")).not.toBeNull();
   });
+
+  it.each(["/docs", "/pricing", "/missing-page", "/de/nonexistent"])(
+    "answers 404 directly for unknown path %s without redirecting",
+    async (path) => {
+      const { dependencies } = setup();
+      const response = await handleRequest(get(`https://isagentready.com${path}`), dependencies);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("strict-transport-security")).not.toBeNull();
+    },
+  );
 
   it.each(["POST", "PUT", "DELETE"])(
     "answers %s on a page without that method with a 404",

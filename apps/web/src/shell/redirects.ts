@@ -59,10 +59,9 @@ export const rootRedirect = (acceptLanguage: string | null): Redirect => ({
 });
 
 /**
- * The redirect of a path whose first segment is not a locale. `matchesLocaleRoute` tells if the
- * rest of the path is a page under `/:locale`. Then the `SetLocale` rule applies: a locale-shaped
- * segment becomes `en`, each other segment gets the `/en` prefix. Else the legacy rule applies:
- * the path gets the `/en` prefix. The result is null when the path ends in a 404.
+ * Redirects a path without a supported locale prefix to `/en` when the target matches a route
+ * under `/:locale`. A locale-shaped first segment becomes `en`; another segment gets the `/en`
+ * prefix. Returns `null` when the target matches no route or the path is unsafe.
  */
 export const localeRedirect = (
   pathname: string,
@@ -70,21 +69,23 @@ export const localeRedirect = (
 ): Redirect | null => {
   const segments = pathname.split("/").filter((segment) => segment !== "");
   const first = segments[0];
-  if (first === undefined || supportedLocales.has(first) || pathname.startsWith("//")) {
-    return null;
-  }
-  const rest = `/${segments.slice(1).join("/")}`;
-  if (matchesLocaleRoute(rest)) {
-    const location = localeShaped.test(first)
-      ? pathname.replace(/^\/[^/]+/, "/en")
-      : `/en${pathname}`;
-    return location.startsWith("//") ? null : { status: 301, location };
-  }
-  if (first === ".well-known") {
+  if (
+    first === undefined ||
+    first === ".well-known" ||
+    supportedLocales.has(first) ||
+    pathname.startsWith("//")
+  ) {
     return null;
   }
   const path = segments.join("/");
-  return unsafeLegacyPath.test(path) || controlCharacter.test(path)
-    ? null
-    : { status: 301, location: `/en/${path}` };
+  if (unsafeLegacyPath.test(path) || controlCharacter.test(path)) {
+    return null;
+  }
+  const isLocalePrefix = localeShaped.test(first);
+  const target = isLocalePrefix ? `/${segments.slice(1).join("/")}` : `/${path}`;
+  if (!matchesLocaleRoute(target)) {
+    return null;
+  }
+  const location = isLocalePrefix ? pathname.replace(/^\/[^/]+/, "/en") : `/en${pathname}`;
+  return location.startsWith("//") ? null : { status: 301, location };
 };
