@@ -62,7 +62,8 @@ const SECRET_VALUE =
 const ASSIGNMENT = /([A-Za-z][A-Za-z0-9_-]{0,63})\s*[:=]\s*([^\s&#]+)/g
 const URL_PATTERN = /https?:\/\/[^\s<>"'`()[\]{}|\\^]+/gi
 const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/
-const HOST_TOKEN = /[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}.\u3002\uFF0E\uFF61-]*[\p{L}\p{N}\p{M}])?/gu
+const HOST_TOKEN =
+  /[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}.\u3002\uFF0E\uFF61\u00B7\u0375\u05F3\u05F4\u30FB\u200C\u200D-]*[\p{L}\p{N}\p{M}])?/gu
 
 /** Returns true when a key name looks like a credential field. */
 export const isSecretKey = (key) => {

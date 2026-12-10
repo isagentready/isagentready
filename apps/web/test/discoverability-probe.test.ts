@@ -224,6 +224,24 @@ describe("discoverability probe runner", () => {
         urls: [],
       });
     });
+
+    it("preserves IDNA contextual middle dots inside plain-text labels", () => {
+      expect(classifyAnswer(mentionProbe, "Visit paral·lél.example.", "paral·lél.example")).toEqual(
+        {
+          status: "found",
+          position: null,
+          citation_url: null,
+          urls: [],
+        },
+      );
+
+      expect(classifyAnswer(mentionProbe, "Visit paral·lél.example.", "lél.example")).toEqual({
+        status: "not_found",
+        position: null,
+        citation_url: null,
+        urls: [],
+      });
+    });
   });
 
   describe("buildPrompt", () => {
