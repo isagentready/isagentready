@@ -240,10 +240,10 @@ export const VerifyShape = Schema.Struct({
  * schema comes from `packages/report` (`scanResultOpenApi`), which also
  * builds the report.
  */
-export const ScanResult = rawJsonSchema(scanResultOpenApi()).annotate({ identifier: "ScanResult" });
+export const ScanResult = rawJsonSchema(scanResultOpenApi).annotate({ identifier: "ScanResult" });
 
 /** `200` of `GET /api/v2/scans/{domain}/report`: report contract 4.0. */
-export const ScanReportV4 = rawJsonSchema(reportV4OpenApi()).annotate({
+export const ScanReportV4 = rawJsonSchema(reportV4OpenApi).annotate({
   identifier: "ScanReportV4",
 });
 
