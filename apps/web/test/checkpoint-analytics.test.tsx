@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Methodology and checkpoint pages are public pages: they send `$pageview` and `snippet_copied`
- * events with consent, keeping the checkpoint id or methodology version in `$pathname`.
+ * events with consent, keeping the verified checkpoint id or methodology version in `$pathname`.
+ * Failed or unverified lookups send nothing.
  * Standalone file: the analytics client installs once per module.
  */
 import { overwriteGetLocale, isLocale, type Locale } from "@isagentready/i18n";
@@ -20,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { VerifySection } from "../src/pages/checkpoint-page.tsx";
 import { AnalyticsConsent, analyticsPage } from "../src/shell/analytics.tsx";
 import { defaultShellConfig, type ShellConfig } from "../src/shell/context.ts";
-import { NotFoundPage } from "../src/shell/error-pages.tsx";
+import { NotFoundPage, ServerErrorPage } from "../src/shell/error-pages.tsx";
 import { PageLayout } from "../src/shell/page-layout.tsx";
 
 overwriteGetLocale(() => "en");
@@ -54,10 +55,29 @@ const localeRoute = createRoute({
   notFoundComponent: (): ReactElement => <NotFoundPage locale="en" shell={analyticsOn} />,
 });
 
+const methodologyVersionRoute = createRoute({
+  getParentRoute: () => localeRoute,
+  path: "methodology/$version",
+  loader: ({ params }) => {
+    if (params.version === "2099-01-01") {
+      return Promise.reject("lookup failed");
+    }
+    return params.version === "2026-10-30" ? { version: "2026-10-30" } : notFound();
+  },
+  component: (): ReactElement => <h1>Methodology 2026-10-30</h1>,
+});
+
 const checkpointRoute = createRoute({
   getParentRoute: () => localeRoute,
   path: "methodology/checkpoints/$id",
-  loader: ({ params }) => (params.id === "ia.robots-txt" ? {} : notFound()),
+  loader: ({ params }) => {
+    if (params.id === "ia.review-marker") {
+      return Promise.reject("lookup failed");
+    }
+    return params.id === "ia.robots-txt"
+      ? { kind: "found", data: { definition: { id: "ia.robots-txt" } } }
+      : notFound();
+  },
   component: (): ReactElement => (
     <VerifySection
       verify={{
@@ -69,7 +89,9 @@ const checkpointRoute = createRoute({
   ),
 });
 
-const routeTree = rootRoute.addChildren([localeRoute.addChildren([checkpointRoute])]);
+const routeTree = rootRoute.addChildren([
+  localeRoute.addChildren([methodologyVersionRoute, checkpointRoute]),
+]);
 
 type CapturedEvent = {
   readonly event?: string;
@@ -126,6 +148,7 @@ const mount = async (path: string): Promise<void> => {
   const router = createRouter({
     routeTree,
     context: { shell: analyticsOn },
+    defaultErrorComponent: (): ReactElement => <ServerErrorPage locale="en" shell={analyticsOn} />,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   await router.load();
@@ -139,38 +162,61 @@ const mount = async (path: string): Promise<void> => {
 };
 
 describe("analyticsPage for methodology paths", () => {
-  it.each([
-    ["en", "/methodology", { path: "/en/methodology", locale: "en" }],
-    ["nl", "/methodology", { path: "/nl/methodology", locale: "nl" }],
-    ["en", "/methodology/2026-10-30", { path: "/en/methodology/2026-10-30", locale: "en" }],
-    ["nl", "/methodology/2027-01", { path: "/nl/methodology/2027-01", locale: "nl" }],
-    [
-      "en",
-      "/methodology/checkpoints/ia.robots-txt",
-      { path: "/en/methodology/checkpoints/ia.robots-txt", locale: "en" },
-    ],
-    [
-      "nl",
-      "/methodology/checkpoints/ia.a2a-agent-card",
-      { path: "/nl/methodology/checkpoints/ia.a2a-agent-card", locale: "nl" },
-    ],
-  ] as const)("keeps public methodology path %s %s", (locale, path, expected) => {
-    expect(analyticsPage(locale, path, undefined)).toEqual(expected);
+  it("keeps the /methodology index path", () => {
+    expect(analyticsPage("en", "/methodology", undefined)).toEqual({
+      path: "/en/methodology",
+      locale: "en",
+    });
+    expect(analyticsPage("nl", "/methodology", undefined)).toEqual({
+      path: "/nl/methodology",
+      locale: "nl",
+    });
+  });
+
+  it("uses verified methodology version and checkpoint ids", () => {
+    expect(
+      analyticsPage("en", "/methodology/2026-10-30", { methodologyVersion: "2026-10-30" }),
+    ).toEqual({ path: "/en/methodology/2026-10-30", locale: "en" });
+    expect(analyticsPage("nl", "/methodology/2027-01", { methodologyVersion: "2027-01" })).toEqual({
+      path: "/nl/methodology/2027-01",
+      locale: "nl",
+    });
+    expect(
+      analyticsPage("en", "/methodology/checkpoints/ia.robots-txt", {
+        checkpointId: "ia.robots-txt",
+      }),
+    ).toEqual({ path: "/en/methodology/checkpoints/ia.robots-txt", locale: "en" });
+    expect(
+      analyticsPage("nl", "/methodology/checkpoints/ia.a2a-agent-card", {
+        checkpointId: "ia.a2a-agent-card",
+      }),
+    ).toEqual({ path: "/nl/methodology/checkpoints/ia.a2a-agent-card", locale: "nl" });
   });
 
   it.each([
+    "/methodology/checkpoints/ia.review-marker",
     "/methodology/checkpoints/example.com",
     "/methodology/checkpoints/ia.robots-txt/extra",
     "/methodology/checkpoints/1.1",
     "/methodology/checkpoints",
+    "/methodology/2026-10-30",
     "/methodology/not-a-version",
     "/methodology/2026-10-30/extra",
-  ])("returns null for non-canonical methodology path %s", (path) => {
-    expect(analyticsPage("en", path, undefined)).toBeNull();
+  ])("returns null for unverified methodology path %s", (path) => {
+    expect(analyticsPage("en", path, {})).toBeNull();
+  });
+
+  it("rejects malformed verified ids", () => {
+    expect(
+      analyticsPage("en", "/methodology/checkpoints/example.com", { checkpointId: "example.com" }),
+    ).toBeNull();
+    expect(
+      analyticsPage("en", "/methodology/not-a-version", { methodologyVersion: "not-a-version" }),
+    ).toBeNull();
   });
 });
 
-describe("checkpoint page analytics events", () => {
+describe("checkpoint and methodology page analytics events", () => {
   it("sends a pageview and snippet_copied events for Verify and Rescan commands", async () => {
     await mount("/en/methodology/checkpoints/ia.robots-txt");
 
@@ -213,9 +259,34 @@ describe("checkpoint page analytics events", () => {
     });
   });
 
+  it("sends a pageview for a verified methodology version", async () => {
+    await mount("/en/methodology/2026-10-30");
+    const pageviews = capturedEvents(spy).filter((item) => item.event === "$pageview");
+    expect(pageviews).toHaveLength(1);
+    expect(pageviews[0]).toMatchObject({
+      event: "$pageview",
+      properties: {
+        $pathname: "/en/methodology/2026-10-30",
+        locale: "en",
+      },
+    });
+  });
+
   it("sends no pageview for a missing checkpoint id", async () => {
     await mount("/en/methodology/checkpoints/ia.unknown-checkpoint");
     expect(document.body.textContent).toContain("404");
+    expect(capturedEvents(spy)).toEqual([]);
+  });
+
+  it("sends no pageview when the checkpoint loader rejects", async () => {
+    await mount("/en/methodology/checkpoints/ia.review-marker");
+    expect(document.body.textContent).toContain("500");
+    expect(capturedEvents(spy)).toEqual([]);
+  });
+
+  it("sends no pageview when the methodology version loader rejects", async () => {
+    await mount("/en/methodology/2099-01-01");
+    expect(document.body.textContent).toContain("500");
     expect(capturedEvents(spy)).toEqual([]);
   });
 });
