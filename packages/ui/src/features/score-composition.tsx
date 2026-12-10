@@ -62,13 +62,8 @@ const iconColors: Readonly<Record<CategoryTone, string>> = {
   security: "text-[var(--color-cat-security)]",
 };
 
-/**
- * A step icon is a CSS mask that paints its current color as a background. A
- * forced colors mode resets that background to the page color, and the icon
- * disappears. The icon keeps its own paint, in the system text color.
- */
-const stepIcon =
-  "size-3.5 shrink-0 forced-colors:forced-color-adjust-none forced-colors:text-[CanvasText]";
+/** A step icon. The icon plugin keeps it visible in a forced colors mode. */
+const stepIcon = "size-3.5 shrink-0";
 
 const bandBar: Readonly<Record<ScoreBand, string>> = {
   green: "bg-success",
