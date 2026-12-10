@@ -39,6 +39,7 @@ import {
   RequestLimits,
 } from "./rateLimit.ts";
 import { REQUEST_ID_HEADER, requestId } from "./requestId.ts";
+import { routePath } from "./routePath.ts";
 
 /** The default of `Plug.Conn` for a response without its own `cache-control`. */
 export const DEFAULT_CACHE_CONTROL = "max-age=0, private, must-revalidate";
@@ -57,21 +58,6 @@ const pathOf = (request: HttpServerRequest.HttpServerRequest): string =>
     onSome: (url) => url.pathname,
   });
 
-/**
- * The path that the router matches: matrix suffix stripped, percent escapes
- * decoded with `decodeURI` (preserving `%2F` inside one segment, as
- * `FindMyWay` does), and repeated slashes collapsed. The guard, parser
- * bypass, quota and pipeline rules use this path.
- */
-export const routePath = (path: string): string => {
-  const withoutMatrix = Str.split(path, ";")[0] ?? path;
-  const decoded = Option.getOrElse(
-    Option.liftThrowable(decodeURI)(withoutMatrix),
-    () => withoutMatrix,
-  );
-  return Str.replaceAll(decoded, /\/{2,}/gu, "/");
-};
-
 const isApiPath = (path: string): boolean => Str.startsWith("/api/")(path) || path === "/api";
 
 /** The answer of the Phoenix endpoint to an exception in a controller. */
@@ -87,12 +73,13 @@ const route = <E, R>(
   app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   request: HttpServerRequest.HttpServerRequest,
   path: string,
+  matched: string,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, E, R> =>
   app.pipe(
     Effect.catchIf(isNotFound, () =>
       Effect.succeed(
         Option.getOrElse(unroutedAnswer(request.method, path), () =>
-          isApiPath(routePath(path))
+          isApiPath(matched)
             ? apiNotFound(path)
             : HttpServerResponse.text("Not Found", {
                 status: 404,
@@ -128,7 +115,7 @@ const hasLinkHeader = (path: string): boolean =>
   path === "/mcp" ||
   path === "/mcp/server-card" ||
   Str.startsWith("/.well-known/")(path) ||
-  path === "/AGENTS.md" ||
+  path === "/agents.md" ||
   path === "/auth.md";
 
 const linkHeaders = (path: string, request: HttpServerRequest.HttpServerRequest): Headers =>
@@ -139,16 +126,19 @@ const respond = <E, R>(
   app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   request: HttpServerRequest.HttpServerRequest,
   path: string,
+  matched: string,
 ): Effect.Effect<
   { readonly response: HttpServerResponse.HttpServerResponse; readonly headers: Headers },
   E,
   R | RequestQuota
 > =>
   Effect.gen(function* () {
-    const matched = routePath(path);
-    const rule = rateRule(matched);
+    const rule = rateRule(path);
     if (rule === undefined) {
-      return { response: yield* route(app, request, path), headers: linkHeaders(matched, request) };
+      return {
+        response: yield* route(app, request, path, matched),
+        headers: linkHeaders(matched, request),
+      };
     }
     const quotas = yield* RequestQuota;
     const limit = (yield* RequestLimits)[rule.bucket];
@@ -160,7 +150,7 @@ const respond = <E, R>(
         headers: {},
       };
     }
-    const response = yield* route(app, request, path);
+    const response = yield* route(app, request, path, matched);
     // A 429 of a handler is another limit; the hourly quota headers would say that quota remains.
     const advertise = rule.advertise && response.status !== 429;
     return {
@@ -199,15 +189,17 @@ export const frame = <E, R>(
     const request = yield* HttpServerRequest.HttpServerRequest;
     const started = yield* Clock.currentTimeMillis;
     const path = pathOf(request);
+    const matched = routePath(path);
     const id = yield* requestId(request.headers[REQUEST_ID_HEADER]);
     yield* Effect.logInfo(`${request.method} ${redactPath(path)}`);
-    const body = yield* parseBody(request, routePath(path));
+    const body = yield* parseBody(request, matched);
     const { response, headers } = Result.isFailure(body)
       ? { response: body.failure, headers: {} }
       : yield* respond(
           Effect.provideService(app, ParsedBody, { params: body.success }),
           request,
           path,
+          matched,
         );
     const finished = yield* Clock.currentTimeMillis;
     yield* Effect.logInfo(`Sent ${response.status} in ${finished - started}ms`);

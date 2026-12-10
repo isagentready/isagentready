@@ -257,6 +257,7 @@ const scanWorkflowsLayer = (workflow: WorkflowClient) =>
           runOf(workflow, scanId).pipe(
             Effect.flatMap((run) => run.status),
             Effect.map((status) => status._tag === "Running"),
+            Effect.orDie,
             Effect.provideContext(context),
           ),
         start: (scanId) =>
@@ -282,12 +283,12 @@ const scanQuotaLayer = (bindings: ScanBindings) =>
           bindings.counters
             .getByName(bucket.key)
             .consume({ ...request, limit: bucket.limit })
-            .pipe(Effect.provideContext(context)),
+            .pipe(Effect.orDie, Effect.provideContext(context)),
         refund: (bucketKey, requestId) =>
           bindings.counters
             .getByName(bucketKey)
             .refund(requestId)
-            .pipe(Effect.provideContext(context)),
+            .pipe(Effect.orDie, Effect.provideContext(context)),
       }),
     ),
   );

@@ -16,11 +16,13 @@
 import type { WebsiteRow, ScanRow } from "@isagentready/db/Rows";
 import { type ScanPlan, Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
@@ -53,12 +55,40 @@ export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()
   { reason: Schema.String },
 ) {}
 
+/** A quota or workflow status call failed before the scan existed. */
+class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
+  "@isagentready/api/ScanServiceUnavailable",
+  { reason: Schema.String },
+) {}
+
 export type InitiationError =
   | ScanValidationFailed
   | ScanRateLimited
   | ScanCreationFailed
+  | ScanServiceUnavailable
   | DatabaseError
   | LimitExceeded;
+
+/** The tag or class name of a cause, never its message. */
+const causeKind = (cause: Cause.Cause<unknown>): string => {
+  const error = Cause.squash(cause);
+  if (Predicate.isObject(error) && Predicate.isString(error["_tag"])) {
+    return error["_tag"];
+  }
+  return error instanceof Error ? error.name : typeof error;
+};
+
+/** Maps any non-interrupt failure or defect to `ScanServiceUnavailable`. */
+const mapUnavailable =
+  (operation: string) =>
+  <A, R>(effect: Effect.Effect<A, never, R>): Effect.Effect<A, ScanServiceUnavailable, R> =>
+    effect.pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterruptsOnly(cause),
+        (cause) =>
+          Effect.fail(new ScanServiceUnavailable({ reason: `${operation}:${causeKind(cause)}` })),
+      ),
+    );
 
 /** The workflow of each scan, by scan id. */
 export class ScanWorkflows extends Context.Service<
@@ -110,7 +140,8 @@ type Prepared =
 const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const workflows = yield* ScanWorkflows;
-    if (yield* workflows.isLive(scan.id)) {
+    const live = yield* workflows.isLive(scan.id).pipe(mapUnavailable("workflow_status"));
+    if (live) {
       return true;
     }
     const now = yield* Clock.currentTimeMillis;
@@ -228,7 +259,9 @@ const attempt = (
     }
     const buckets = scanBuckets(actor, settings.limits);
     const requestId = yield* random.uuidV4();
-    const reserved = yield* reserveUnits(buckets, requestId, units);
+    const reserved = yield* reserveUnits(buckets, requestId, units).pipe(
+      mapUnavailable("quota_consume"),
+    );
     if (reserved._tag === "Denied") {
       return {
         _tag: "Denied",
@@ -241,7 +274,7 @@ const attempt = (
       return plan === undefined ? [] : [plan];
     });
     const created = yield* scanning.createScans(plans, { methodologyVersion }).pipe(
-      Effect.tapError(() => refundUnits(buckets, requestId)),
+      Effect.tapError(() => refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund"))),
       Effect.result,
     );
     if (created._tag === "Failure") {

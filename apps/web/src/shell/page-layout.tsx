@@ -59,19 +59,51 @@ type Match = {
 };
 
 /**
- * True when the router renders a not-found page. The root head uses the first two tests for the
- * 404 title. A loader can also return `notFound: true` in its data and render its own 404 page,
- * as the scan route does for a path without a valid domain.
+ * True when the router renders an error or not-found page. The root head uses the first three
+ * tests for the 404 or 500 title. A loader can also return `notFound: true` in its data and render
+ * its own 404 page, as the scan route does for a path without a valid domain.
  */
-const isNotFound = (matches: ReadonlyArray<Match>): boolean =>
+const isErrorOrNotFound = (matches: ReadonlyArray<Match>): boolean =>
   matches.some(
     (match) =>
+      match.status === "error" ||
       match.status === "notFound" ||
       match._notFound === true ||
       (typeof match.loaderData === "object" &&
         match.loaderData !== null &&
         Reflect.get(match.loaderData, "notFound") === true),
   );
+
+const readString = (value: unknown, key: string): string | undefined => {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const field: unknown = Reflect.get(value, key);
+  return typeof field === "string" ? field : undefined;
+};
+
+const leafCheckpointId = (matches: ReadonlyArray<Match>): string | undefined => {
+  const leaf = matches.at(-1);
+  if (
+    leaf?.routeId !== "/$locale/methodology/checkpoints/$id" ||
+    typeof leaf.loaderData !== "object" ||
+    leaf.loaderData === null ||
+    Reflect.get(leaf.loaderData, "kind") !== "found"
+  ) {
+    return undefined;
+  }
+  const data: unknown = Reflect.get(leaf.loaderData, "data");
+  const definition: unknown =
+    typeof data === "object" && data !== null ? Reflect.get(data, "definition") : undefined;
+  return readString(definition, "id");
+};
+
+const leafMethodologyVersion = (matches: ReadonlyArray<Match>): string | undefined => {
+  const leaf = matches.at(-1);
+  return leaf?.routeId === "/$locale/methodology/$version"
+    ? readString(leaf.loaderData, "version")
+    : undefined;
+};
 
 const layoutContext = (matches: ReadonlyArray<Match>): PageContext => {
   const layout = matches.find((match) => match.routeId === "/$locale")?.context;
@@ -115,9 +147,13 @@ export const layoutState = (state: RouterSnapshot): LayoutState => {
       context.locale,
     ),
     nav,
-    page: isNotFound(state.matches)
+    page: isErrorOrNotFound(state.matches)
       ? null
-      : analyticsPage(context.locale, pathWithoutLocale(pageKey, context.locale), nav.blogSlug),
+      : analyticsPage(context.locale, pathWithoutLocale(pageKey, context.locale), {
+          blogSlug: nav.blogSlug,
+          checkpointId: leafCheckpointId(state.matches),
+          methodologyVersion: leafMethodologyVersion(state.matches),
+        }),
     pageKey,
   };
 };

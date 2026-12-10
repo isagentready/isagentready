@@ -1,7 +1,7 @@
 /** The guard of the internal endpoints: the shared secret of the web Worker. */
 import { describe, expect, it } from "@effect/vitest";
 import * as Redacted from "effect/Redacted";
-import { routePath } from "../src/http/frame/frame.ts";
+import { routePath } from "../src/http/frame/routePath.ts";
 import { internalAllowed } from "../src/http/frame/internal.ts";
 
 const secret = Redacted.make("a-shared-secret-of-the-lane");
@@ -44,6 +44,6 @@ describe("the internal guard", () => {
     }
     expect(
       routePath("/%61pi/v1/monitoring/sites/foo%2Fbar/outcome-imports/search-console;%ZZ"),
-    ).toBe("/api/v1/monitoring/sites/foo%2Fbar/outcome-imports/search-console");
+    ).toBe("/api/v1/monitoring/sites/foo%2fbar/outcome-imports/search-console");
   });
 });
