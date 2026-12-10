@@ -510,6 +510,26 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
     30_000,
   );
+
+  it.live(
+    "refuses an invalid stage name and a repeated boolean flag before inventory upload and Alchemy",
+    () =>
+      Effect.gen(function* () {
+        for (const args of [
+          ["--stage", "review.v2"],
+          ["--stage", "review", "--yes", "-y"],
+        ]) {
+          const result = yield* runCoverageDeploy({}, REGISTERED, [], args, "preview");
+          expect(result.exitCode).toBe(1);
+          expect(result.stderr).toContain("pnpm stack:deploy does not accept");
+          expect(result.fallowArgs).toEqual([]);
+          expect(result.alchemyArgs).toBeNull();
+          expect(result.fallowCloudPaths).toEqual([]);
+          expect(result.websitePaths).toEqual([]);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
 });
 
 describe("pnpm stack:deploy without the Fallow Cloud keys", () => {
