@@ -143,19 +143,36 @@ export const validateFavicon = (
 };
 
 const ASCII_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u;
-const UNICODE_LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?$/u;
+const FORBIDDEN_HOST_CHAR = /[\p{Cc}\s/?#@:\\[\]%_]/u;
 
 /** The ASCII (punycode) host of a lowercase Unicode or ASCII domain, or `None`. */
 export const toAsciiHost = (domain: string): Option.Option<string> => {
-  if (domain.length > 253) {
+  if (domain.length > 253 || FORBIDDEN_HOST_CHAR.test(domain)) {
     return Option.none();
   }
   const labels = Str.split(domain, ".");
-  if (labels.length < 2 || !Arr.every(labels, (label) => UNICODE_LABEL.test(label))) {
+  if (
+    labels.length < 2 ||
+    !Arr.every(
+      labels,
+      (label) => label !== "" && !Str.startsWith(label, "-") && !Str.endsWith(label, "-"),
+    )
+  ) {
     return Option.none();
   }
-  return Option.liftThrowable((host: string) => new URL(`https://${host}`).hostname)(domain).pipe(
-    Option.filter((host) => host.length <= 253 && ASCII_DOMAIN.test(host)),
+  return Option.liftThrowable((host: string) => new URL(`https://${host}`))(domain).pipe(
+    Option.filter(
+      (parsed) =>
+        parsed.pathname === "/" &&
+        parsed.search === "" &&
+        parsed.hash === "" &&
+        parsed.port === "" &&
+        parsed.username === "" &&
+        parsed.password === "" &&
+        parsed.hostname.length <= 253 &&
+        ASCII_DOMAIN.test(parsed.hostname),
+    ),
+    Option.map((parsed) => parsed.hostname),
   );
 };
 
@@ -166,14 +183,12 @@ const sources = (host: string): ReadonlyArray<string> => [
   `https://${host}/favicon.ico`,
 ];
 
-const fetchFirst = (domain: string): Effect.Effect<Option.Option<Favicon>, never, FaviconFetcher> =>
+const fetchFirst = (
+  asciiHost: string,
+): Effect.Effect<Option.Option<Favicon>, never, FaviconFetcher> =>
   Effect.gen(function* () {
-    const asciiHost = toAsciiHost(domain);
-    if (Option.isNone(asciiHost)) {
-      return Option.none();
-    }
     const fetcher = yield* FaviconFetcher;
-    for (const url of sources(asciiHost.value)) {
+    for (const url of sources(asciiHost)) {
       const fetched = yield* fetcher.fetch(url);
       if (Option.isSome(fetched) && fetched.value.status === 200 && fetched.value.body.length > 0) {
         const type = validateFavicon(fetched.value.contentType, fetched.value.body);
@@ -181,6 +196,29 @@ const fetchFirst = (domain: string): Effect.Effect<Option.Option<Favicon>, never
           return Option.some({ contentType: type.value, body: fetched.value.body });
         }
       }
+    }
+    return Option.none();
+  });
+
+interface LookupTarget {
+  readonly storageKey: string;
+  readonly asciiHost: string;
+}
+
+const resolveLookupTarget = (
+  domain: string,
+): Effect.Effect<Option.Option<LookupTarget>, QueryError, Scanning> =>
+  Effect.gen(function* () {
+    const asciiHost = toAsciiHost(domain);
+    if (Option.isNone(asciiHost)) {
+      return Option.none();
+    }
+    const scanning = yield* Scanning;
+    if (yield* scanning.websiteDomainExists(domain)) {
+      return Option.some({ storageKey: domain, asciiHost: asciiHost.value });
+    }
+    if (asciiHost.value !== domain && (yield* scanning.websiteDomainExists(asciiHost.value))) {
+      return Option.some({ storageKey: asciiHost.value, asciiHost: asciiHost.value });
     }
     return Option.none();
   });
@@ -204,13 +242,14 @@ export const getFavicon = (
   FaviconStore | FaviconFetcher | Scanning | RequestQuota
 > =>
   Effect.gen(function* () {
-    const scanning = yield* Scanning;
-    if (!(yield* scanning.websiteDomainExists(domain))) {
+    const target = yield* resolveLookupTarget(domain);
+    if (Option.isNone(target)) {
       return { _tag: "UnknownDomain" } as const;
     }
+    const { storageKey, asciiHost } = target.value;
     const store = yield* FaviconStore;
     const now = yield* Clock.currentTimeMillis;
-    const stored = Option.flatMap(yield* store.get(domain), (value) => {
+    const stored = Option.flatMap(yield* store.get(storageKey), (value) => {
       const type = value.body.length > 0 ? sniffContentType(value.body) : "";
       return type === "" || type === "application/octet-stream"
         ? Option.none()
@@ -224,7 +263,7 @@ export const getFavicon = (
       onNone: () => ({ _tag: "NotFound" }) as const,
       onSome: (value) => ({ _tag: "Found", icon: value.icon }) as const,
     });
-    const miss = yield* store.missUntil(domain);
+    const miss = yield* store.missUntil(storageKey);
     if (Option.isSome(miss) && miss.value > now) {
       return fallback;
     }
@@ -233,11 +272,11 @@ export const getFavicon = (
     if (lookup._tag === "Denied") {
       return Option.isSome(stored) ? fallback : ({ _tag: "Deferred" } as const);
     }
-    const fetched = yield* fetchFirst(domain);
+    const fetched = yield* fetchFirst(asciiHost);
     if (Option.isNone(fetched)) {
-      yield* store.putMiss(domain, now + MISS_TTL_MS);
+      yield* store.putMiss(storageKey, now + MISS_TTL_MS);
       return fallback;
     }
-    yield* store.put(domain, fetched.value);
+    yield* store.put(storageKey, fetched.value);
     return { _tag: "Found", icon: fetched.value } as const;
   });

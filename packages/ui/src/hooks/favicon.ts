@@ -12,6 +12,27 @@ const downcase = (value: string): string =>
     ? value.replaceAll("\u03a3", "\u03c3").toLowerCase()
     : value.toLowerCase();
 
+/** Decodes valid `%XX` byte escapes in a host without throwing on malformed sequences. */
+const decodePercent = (value: string): string => {
+  if (!value.includes("%")) {
+    return value;
+  }
+  const bytes: Array<number> = [];
+  const encoder = new TextEncoder();
+  for (let index = 0; index < value.length;) {
+    if (value[index] === "%" && /^[0-9a-f]{2}/i.test(value.slice(index + 1, index + 3))) {
+      bytes.push(Number.parseInt(value.slice(index + 1, index + 3), 16));
+      index += 3;
+    } else {
+      const codePoint = value.codePointAt(index) ?? 0;
+      const char = String.fromCodePoint(codePoint);
+      bytes.push(...encoder.encode(char));
+      index += char.length;
+    }
+  }
+  return new TextDecoder().decode(Uint8Array.from(bytes));
+};
+
 /** The clean domain of a URL that a person types, or null. The top-level domain has at least two letters. */
 export const extractDomain = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? "";
@@ -24,14 +45,16 @@ export const extractDomain = (value: string | null | undefined): string | null =
   if (hostWithPort.startsWith("[")) {
     return null;
   }
-  const rawHost = hostWithPort.split(":", 1)[0] ?? "";
+  const rawHost = decodePercent(hostWithPort.split(":", 1)[0] ?? "");
   const clean = downcase(rawHost)
     .replace(/^(?:www\.)+/, "")
     .replace(/\.$/, "");
   if (clean === "" || /\s/u.test(clean) || clean.startsWith(".") || clean.includes("..")) {
     return null;
   }
-  return clean.includes(".") && /\.(?:\p{L}{2,}|xn--[a-z0-9]+)$/u.test(clean) ? clean : null;
+  return clean.includes(".") && /\.(?:(?:\p{L}\p{M}*){2,}|xn--[a-z0-9]+)$/u.test(clean)
+    ? clean
+    : null;
 };
 
 /** Loads a favicon into an image. The proxy answers 204 without an icon, which is an error for the image. */
