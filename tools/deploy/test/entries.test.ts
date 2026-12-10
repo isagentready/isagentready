@@ -177,7 +177,10 @@ const writeAlternateConfig = (name: string, source: string) =>
   });
 
 const DEMO_STACK_CONFIG =
-  'import { Stack } from "alchemy";\nexport default Stack("demo", {}, null);\n';
+  'import * as Alchemy from "alchemy";\n' +
+  'import * as Effect from "effect/Effect";\n' +
+  'import * as Layer from "effect/Layer";\n' +
+  'export default Alchemy.Stack("demo", { providers: Layer.empty, state: Alchemy.localState() }, Effect.succeed({}));\n';
 
 describe("pnpm stack:deploy with an alternate Alchemy config", () => {
   it.effect("reads the stack outputs of the stack declared by the alternate config", () =>
@@ -214,16 +217,39 @@ describe("pnpm stack:deploy with an alternate Alchemy config", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("refuses an alternate config that does not exist before Alchemy starts", () =>
+  it.effect("refuses an alternate config that does not exist without echoing query strings", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-config-" });
-      const missing = `${directory}/missing.mjs`;
+      const missing = `${directory}/missing.mjs?ref=EXAMPLE_SECRET`;
       const result = yield* runEntry("deploy", "review", "preview", ["--config", missing]);
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain(missing);
+      expect(result.stderr).toContain("cannot read the Alchemy config");
+      expect(result.stderr).not.toContain("EXAMPLE_SECRET");
+      expect(result.stderr).not.toContain("ref=");
       expect(result.alchemyArgs).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each(["--dry-run", "--help"])(
+    "allows %s with a dynamic alternate config and without oxc-parser",
+    (modeFlag) =>
+      Effect.gen(function* () {
+        const config = yield* writeAlternateConfig(
+          "dynamic.mjs",
+          'import { makeStack } from "./helper.mjs";\nexport default makeStack("demo");\n',
+        );
+        const result = yield* runEntry(
+          "deploy",
+          "review",
+          "preview",
+          ["--config", config, modeFlag],
+          {},
+          MISSING_PARSER,
+        );
+        expect(result.exitCode).toBe(0);
+        expect(result.alchemyArgs).toBe(`deploy --config ${config} ${modeFlag} --stage review`);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("refuses an alternate config when oxc-parser does not load before Alchemy starts", () =>

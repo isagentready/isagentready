@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -138,23 +139,25 @@ const requestHealth = (url: string, timeout: Duration.Input): Effect.Effect<void
  */
 export const resolveTarget = (
   target: DeployTarget,
-): Effect.Effect<ResolvedTarget, DeployError, FileSystem.FileSystem> => {
+): Effect.Effect<ResolvedTarget, DeployError, FileSystem.FileSystem | Path.Path> => {
   const configPath = target.config;
   if (configPath === null) {
     return Effect.succeed({ ...target, stack: DEFAULT_STACK });
   }
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const source = yield* fs.readFileString(configPath).pipe(
+    const path = yield* Path.Path;
+    const resolvedPath = path.resolve(configPath);
+    const source = yield* fs.readFileString(resolvedPath).pipe(
       Effect.mapError(
         () =>
           new DeployError({
-            message: `pnpm stack:deploy cannot read the Alchemy config "${configPath}".`,
+            message: "pnpm stack:deploy cannot read the Alchemy config file.",
           }),
       ),
     );
     const parse = yield* loadParser("Stack config check");
-    const stack = yield* stackNameOf(configPath, source, parse);
+    const stack = yield* stackNameOf(resolvedPath, source, parse);
     return { ...target, stack };
   });
 };

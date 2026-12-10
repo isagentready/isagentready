@@ -379,6 +379,41 @@ const callsAlchemyStack = (call: OxcParser.CallExpression, imports: AlchemyImpor
   );
 };
 
+const propertyName = (property: {
+  readonly computed: boolean;
+  readonly key: OxcParser.PropertyKey;
+}): Option.Option<string> => {
+  if (property.key.type === "PrivateIdentifier") {
+    return Option.none();
+  }
+  if (!property.computed) {
+    return property.key.type === "Identifier"
+      ? Option.some(property.key.name)
+      : stringLiteralOf(property.key);
+  }
+  return stringLiteralOf(unwrapExpression(property.key));
+};
+
+const optionsCanOverrideName = (
+  argument: OxcParser.Argument | undefined,
+  bindings: ReadonlyMap<string, OxcParser.Expression>,
+): boolean => {
+  if (argument === undefined || argument.type === "SpreadElement") {
+    return true;
+  }
+  const options = resolveExpression(argument, bindings);
+  if (options.type !== "ObjectExpression") {
+    return true;
+  }
+  return Arr.some(options.properties, (entry) => {
+    if (entry.type !== "Property") {
+      return true;
+    }
+    const key = propertyName(entry);
+    return Option.isNone(key) || key.value === "name";
+  });
+};
+
 /**
  * Reads the stack name declared by the default export of an Alchemy config file, or refuses it
  * when the tool cannot read the name with certainty before Alchemy starts.
@@ -391,7 +426,7 @@ export const stackNameOf = (
   const refuseConfig = (reason: string): Effect.Effect<never, DeployError> =>
     Effect.fail(
       new DeployError({
-        message: `pnpm stack:deploy cannot read the stack name of "${configPath}": ${reason} Export Alchemy.Stack("<name>", ...) or Stack("<name>", ...) as the default export with a literal stack name.`,
+        message: `pnpm stack:deploy cannot read the stack name from the Alchemy config: ${reason} Export Alchemy.Stack("<name>", { ... }, ...) or Stack("<name>", { ... }, ...) as the default export with a literal stack name and plain options.`,
       }),
     );
   const parsed = parse(configPath, source, { sourceType: "module" });
@@ -414,6 +449,9 @@ export const stackNameOf = (
   const firstArgument = resolvedExport.arguments[0];
   if (firstArgument === undefined || firstArgument.type === "SpreadElement") {
     return refuseConfig("the Stack(...) call has no literal stack name as its first argument.");
+  }
+  if (optionsCanOverrideName(resolvedExport.arguments[1], bindings)) {
+    return refuseConfig("the Stack(...) options may override the stack name.");
   }
   const name = stringLiteralOf(resolveExpression(firstArgument, bindings));
   return Option.isSome(name) && isValidStackName(name.value)

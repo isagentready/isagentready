@@ -287,6 +287,29 @@ describe("resolveTarget", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("resolves the config path lexically like Alchemy before reading", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-resolve-link-" });
+      yield* fs.makeDirectory(`${directory}/sub/dir`, { recursive: true });
+      yield* fs.writeFileString(
+        `${directory}/alt.mjs`,
+        'import { Stack } from "alchemy";\nexport default Stack("lexical", {}, eff);\n',
+      );
+      yield* fs.writeFileString(
+        `${directory}/sub/alt.mjs`,
+        'import { Stack } from "alchemy";\nexport default Stack("physical", {}, eff);\n',
+      );
+      yield* fs.symlink(`${directory}/sub/dir`, `${directory}/link`);
+      const resolved = yield* resolveTarget({
+        stage: "review",
+        profile: null,
+        config: `${directory}/link/../alt.mjs`,
+      });
+      expect(resolved.stack).toBe("lexical");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("matches DEFAULT_STACK for alchemy.run.ts of this repository", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;

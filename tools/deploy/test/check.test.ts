@@ -425,6 +425,46 @@ describe("stackNameOf", () => {
     expect(refusal("broken.ts", "export default Stack(")).toContain("cannot parse file");
   });
 
+  it("refuses options that can override the stack name", () => {
+    expect(
+      refusal(
+        "override.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { name: "actual", providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "spread.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { ...extra, providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "computed-key.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", { [key]: "actual", providers, state }, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "opaque-options.ts",
+        'import { Stack } from "alchemy";\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+    expect(
+      refusal(
+        "const-override.ts",
+        'import { Stack } from "alchemy";\nconst opts = { name: "actual", providers, state };\nexport default Stack("demo", opts, eff);\n',
+      ),
+    ).toContain("options");
+  });
+
+  it("never prints the raw config path in refusal messages", () => {
+    const message = refusal("broken.mjs?ref=EXAMPLE_SECRET", "export default Stack(");
+    expect(message).not.toBeNull();
+    expect(message).not.toContain("EXAMPLE_SECRET");
+    expect(message).not.toContain("ref=");
+  });
+
   it("refuses invalid stack names", () => {
     for (const literal of ['""', '"."', '".."', '"a/b"', '"a\\\\b"', '"-demo"']) {
       expect(

@@ -200,7 +200,7 @@ const program = Effect.gen(function* () {
   yield* guardCommand(deployArgs, process.env);
   // The check after the deploy reads the stack of this target, so a target that the tool cannot
   // read with certainty stops the command before Alchemy starts.
-  const target = yield* deployTarget(deployArgs).pipe(Effect.flatMap(resolveTarget));
+  const target = yield* deployTarget(deployArgs);
   const plan = yield* deployPlan(process.env);
   if (deploysNothing(deployArgs)) {
     if (plan._tag === "WithoutCoverage") {
@@ -211,13 +211,14 @@ const program = Effect.gen(function* () {
     yield* run("alchemy", ["deploy", ...deployArgs], alchemyEnv(""));
     return;
   }
+  const resolved = yield* resolveTarget(target);
   if (plan._tag === "WithoutCoverage") {
     const startedAt = yield* DateTime.now;
     yield* run("alchemy", ["deploy", ...deployArgs], {});
-    yield* verifyDeploy(target, startedAt);
+    yield* verifyDeploy(resolved, startedAt);
     return;
   }
-  yield* deployWithCoverage(plan, resolveFallowProjectId(process.env), deployArgs, target);
+  yield* deployWithCoverage(plan, resolveFallowProjectId(process.env), deployArgs, resolved);
 });
 
 runEntry(program);
