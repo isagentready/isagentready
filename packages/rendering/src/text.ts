@@ -68,8 +68,49 @@ const SPACES: ReadonlyArray<Range> = [
   [0x3000, 0x3000],
 ];
 
-const inRanges = (ranges: ReadonlyArray<Range>, code: number): boolean =>
-  Arr.some(ranges, ([first, last]) => code >= first && code <= last);
+const unicodeRangePattern = (ranges: ReadonlyArray<Range>): string =>
+  Arr.join(
+    Arr.map(ranges, ([first, last]) =>
+      first === last
+        ? `\\u{${first.toString(16)}}`
+        : `\\u{${first.toString(16)}}-\\u{${last.toString(16)}}`,
+    ),
+    "",
+  );
+
+/** Noncharacters U+FFFE and U+FFFF across all 17 Unicode planes. */
+const NONCHARACTERS: ReadonlyArray<Range> = Arr.makeBy(17, (plane) => {
+  const base = plane * 0x10000;
+  return [base + 0xfffe, base + 0xffff];
+});
+
+/** Any `SPACES` range except plain space `U+0020`. */
+const NON_PLAIN_SPACES: ReadonlyArray<Range> = Arr.filter(
+  SPACES,
+  ([first, last]) => !(first === 0x20 && last === 0x20),
+);
+
+/**
+ * Matches any character that `plainText` must transform or remove: any
+ * non-plain space, any removed code point (including lone surrogates), or any
+ * Unicode noncharacter.
+ */
+const needsPlainTextClean = new RegExp(
+  `[${unicodeRangePattern([...NON_PLAIN_SPACES, ...REMOVED, ...NONCHARACTERS])}]`,
+  "u",
+);
+
+const nonPrintableAscii = /[^\x20-\x7e]/;
+const hasDoubleSpace = Str.includes("  ");
+
+const inRanges = (ranges: ReadonlyArray<Range>, code: number): boolean => {
+  for (const [first, last] of ranges) {
+    if (code >= first && code <= last) {
+      return true;
+    }
+  }
+  return false;
+};
 
 /** U+FFFE, U+FFFF and the same two at the end of each plane. */
 const isNoncharacter = (code: number): boolean => (code & 0xfffe) === 0xfffe;
@@ -78,6 +119,12 @@ type Kind = "space" | "removed" | "kept";
 
 const kindOf = (character: string): Kind => {
   const code = Option.getOrElse(Str.codePointAt(0)(character), () => 0);
+  if (code === 0x20) {
+    return "space";
+  }
+  if (code > 0x20 && code < 0x7f) {
+    return "kept";
+  }
   if (inRanges(SPACES, code)) {
     return "space";
   }
@@ -103,9 +150,21 @@ const withEllipsis = (
  * stops at the bound.
  */
 export const plainText = (value: string | null | undefined, maxCodePoints: number): string => {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+  if (
+    value.length <= maxCodePoints &&
+    value[0] !== " " &&
+    value[value.length - 1] !== " " &&
+    !hasDoubleSpace(value) &&
+    (!nonPrintableAscii.test(value) || !needsPlainTextClean.test(value))
+  ) {
+    return value;
+  }
   const parts: Array<string> = [];
   let pendingSpace = false;
-  for (const character of value ?? "") {
+  for (const character of value) {
     const kind = kindOf(character);
     if (kind === "space") {
       pendingSpace = parts.length > 0;
@@ -132,12 +191,19 @@ const MARKUP: Readonly<Record<string, string>> = {
   "'": "&#39;",
 };
 
+const markupPattern = /[&<>"']/;
+
 /** Escapes the markup characters of HTML and XML in one pass. */
-export const escapeMarkup = (text: string): string =>
-  Arr.join(
-    Arr.map(Arr.fromIterable(text), (character) => MARKUP[character] ?? character),
-    "",
-  );
+export const escapeMarkup = (text: string): string => {
+  if (!markupPattern.test(text)) {
+    return text;
+  }
+  let out = "";
+  for (const character of text) {
+    out += MARKUP[character] ?? character;
+  }
+  return out;
+};
 
 /** `plainText`, then `escapeMarkup`: the form of an untrusted value in HTML or SVG. */
 export const safeText = (value: string | null | undefined, maxCodePoints: number): string =>

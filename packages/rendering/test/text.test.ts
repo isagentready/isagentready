@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { repeated } from "./support/repeat.ts";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -57,7 +57,90 @@ describe("plainText", () => {
   });
 
   it("keeps a pair of surrogates as one code point", () => {
+    expect(plainText("😀😀", 2)).toBe("😀😀");
     expect(plainText("😀😀😀", 2)).toBe("😀…");
+  });
+
+  it("collapses consecutive spaces and trims leading or trailing spaces", () => {
+    expect(plainText(" ", 10)).toBe("");
+    expect(plainText(" a", 10)).toBe("a");
+    expect(plainText("a ", 10)).toBe("a");
+    expect(plainText("a  b", 10)).toBe("a b");
+    expect(plainText("a b", 3)).toBe("a b");
+    expect(plainText("", 0)).toBe("");
+    expect(plainText("a", 0)).toBe("…");
+  });
+
+  it("handles every boundary code point in SPACES, REMOVED, and noncharacter planes", () => {
+    const spaces: ReadonlyArray<readonly [number, number]> = [
+      [0x09, 0x0d],
+      [0x20, 0x20],
+      [0x85, 0x85],
+      [0xa0, 0xa0],
+      [0x1680, 0x1680],
+      [0x2000, 0x200a],
+      [0x2028, 0x2029],
+      [0x202f, 0x202f],
+      [0x205f, 0x205f],
+      [0x2800, 0x2800],
+      [0x3000, 0x3000],
+    ];
+    const removed: ReadonlyArray<readonly [number, number]> = [
+      [0x00, 0x1f],
+      [0x7f, 0x9f],
+      [0xad, 0xad],
+      [0x034f, 0x034f],
+      [0x061c, 0x061c],
+      [0x115f, 0x1160],
+      [0x17b4, 0x17b5],
+      [0x180b, 0x180f],
+      [0x200b, 0x200f],
+      [0x202a, 0x202e],
+      [0x2060, 0x206f],
+      [0x3164, 0x3164],
+      [0xd800, 0xdfff],
+      [0xfdd0, 0xfdef],
+      [0xfe00, 0xfe0f],
+      [0xfeff, 0xfeff],
+      [0xffa0, 0xffa0],
+      [0xfff9, 0xfffb],
+      [0x1bca0, 0x1bca3],
+      [0x1d173, 0x1d17a],
+      [0xe0000, 0xe0fff],
+    ];
+    const inAny = (ranges: ReadonlyArray<readonly [number, number]>, code: number): boolean =>
+      Arr.some(ranges, ([first, last]) => code >= first && code <= last);
+    const expectedFor = (code: number): string => {
+      if (inAny(spaces, code)) {
+        return "x y";
+      }
+      if (inAny(removed, code) || (code & 0xfffe) === 0xfffe) {
+        return "xy";
+      }
+      return `x${String.fromCodePoint(code)}y`;
+    };
+
+    for (const [first, last] of [...spaces, ...removed]) {
+      const candidates = [first > 0 ? first - 1 : first, first, last, last + 1];
+      for (const code of candidates) {
+        if (code > 0x10ffff) {
+          continue;
+        }
+        const ch =
+          code >= 0xd800 && code <= 0xdfff ? String.fromCharCode(code) : String.fromCodePoint(code);
+        expect(plainText(`x${ch}y`, 10)).toBe(expectedFor(code));
+      }
+    }
+
+    for (let plane = 0; plane <= 16; plane += 1) {
+      const base = plane * 0x10000;
+      const noncharA = base + 0xfffe;
+      const noncharB = base + 0xffff;
+      expect(plainText(`x${String.fromCodePoint(noncharA)}y`, 10)).toBe("xy");
+      expect(plainText(`x${String.fromCodePoint(noncharB)}y`, 10)).toBe("xy");
+      const before = base + 0xfffd;
+      expect(plainText(`x${String.fromCodePoint(before)}y`, 10)).toBe(expectedFor(before));
+    }
   });
 
   it("bounds the length in code points and ends a cut value with an ellipsis", () => {
@@ -84,6 +167,15 @@ describe("escapeMarkup", () => {
 
   it("leaves other text as it is", () => {
     expect(escapeMarkup("javascript:alert(1)")).toBe("javascript:alert(1)");
+    expect(escapeMarkup("Ünïcödé 日本語 𝔘 😀")).toBe("Ünïcödé 日本語 𝔘 😀");
+  });
+
+  it("does not allocate code-point arrays via Array.from on clean strings", () => {
+    const spy = vi.spyOn(Array, "from");
+    expect(escapeMarkup("No robots.txt file was found.")).toBe("No robots.txt file was found.");
+    expect(safeText("No robots.txt file was found.", 100)).toBe("No robots.txt file was found.");
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
 
