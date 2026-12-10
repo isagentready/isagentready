@@ -3,7 +3,17 @@ import { listPosts } from "../blog/posts.ts";
 import { siteForHost } from "../shell/site.ts";
 import { sitemapProviders } from "../slots/sitemap-providers.ts";
 import { currentCheckpointIds } from "./methodology.ts";
-import { scanSitemap, sitemapIndex, staticSitemap, type SitemapInput } from "./sitemap.ts";
+import {
+  scanSitemap,
+  scanSitemapPage,
+  sitemapIndex,
+  staticSitemap,
+  type SitemapInput,
+} from "./sitemap.ts";
+
+// `send_resp(conn, 404, "Not found")` sets no content type. A byte body gets none either.
+const notFound = (): Response =>
+  new Response(new TextEncoder().encode("Not found"), { status: 404 });
 
 const xml = (body: string): Response =>
   new Response(body, {
@@ -47,6 +57,9 @@ const input = async (request: Request): Promise<SitemapInput | Response> => {
 
 /** `index` gives `/sitemap.xml`. Each other name is a file of `/sitemaps`. */
 export const sitemapResponse = async (request: Request, file: string): Promise<Response> => {
+  if (file !== "index" && file !== "static.xml" && scanSitemapPage(file) === null) {
+    return notFound();
+  }
   const data = await input(request);
   if (data instanceof Response) {
     return data;
@@ -58,8 +71,5 @@ export const sitemapResponse = async (request: Request, file: string): Promise<R
     return xml(staticSitemap(data));
   }
   const page = scanSitemap(data, file);
-  return page === null
-    ? // `send_resp(conn, 404, "Not found")` sets no content type. A byte body gets none either.
-      new Response(new TextEncoder().encode("Not found"), { status: 404 })
-    : xml(page);
+  return page === null ? notFound() : xml(page);
 };

@@ -132,11 +132,16 @@ export const staticSitemap = (input: SitemapInput): string => {
   return urlset([...pages, ...industries, ...blog].map((entry) => localized(base, entry)).join(""));
 };
 
+/** The 1-based page number of `scans-<n>.xml`, or null for any other filename. */
+export const scanSitemapPage = (filename: string): number | null => {
+  const match = /^scans-([1-9][0-9]*)\.xml$/.exec(filename);
+  return match?.[1] === undefined ? null : Number(match[1]);
+};
+
 /** `/sitemaps/scans-<n>.xml`, or null when the page does not exist. */
 export const scanSitemap = (input: SitemapInput, filename: string): string | null => {
-  const match = /^scans-([1-9][0-9]*)\.xml$/.exec(filename);
-  const page = match?.[1] === undefined ? Number.NaN : Number(match[1]);
-  if (Number.isNaN(page) || page > scanPageCount(input.scannedDomains.length)) {
+  const page = scanSitemapPage(filename);
+  if (page === null || page > scanPageCount(input.scannedDomains.length)) {
     return null;
   }
   const base = siteBaseUrl(input.site);

@@ -129,4 +129,18 @@ describe("sitemapResponse", () => {
     expect(limited.headers.get("retry-after")).toBe("120");
     expect(limited.headers.get("cache-control")).toBe("no-store");
   });
+
+  it("returns 404 for invalid sitemap filenames without calling the internal API", async () => {
+    const calls: Array<string> = [];
+    apiState.fetch = async (request) => {
+      calls.push(request.url);
+      return new Response("error", { status: 503 });
+    };
+
+    for (const filename of ["missing.xml", "scans-0.xml", "../etc.xml"]) {
+      const response = await sitemapResponse(req(`/sitemaps/${filename}`), filename);
+      expect(response.status, filename).toBe(404);
+    }
+    expect(calls).toEqual([]);
+  });
 });
