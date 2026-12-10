@@ -20,14 +20,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
 import { loadDocument, pageBuilder } from "../reports/builder.ts";
 import { catalogTexts } from "../reports/texts.ts";
-import { scanTarget } from "../scans/target.ts";
+import { boundScanInput, scanTarget } from "../scans/target.ts";
 import { type PageLocale, pageJson, pageLocale, pageNotFound, requestUrl } from "./pageRequest.ts";
-
-/** The longest raw domain that the route reads. `scanTarget` refuses a URL over 2 048 bytes. */
-const MAX_INPUT_LENGTH = 2_048;
 
 type Locale = PageLocale;
 
@@ -138,8 +134,7 @@ const view = Effect.gen(function* () {
     return pageNotFound();
   }
   const url = yield* requestUrl;
-  const raw = (key: string): string =>
-    Str.slice(0, MAX_INPUT_LENGTH)(url.searchParams.get(key) ?? "");
+  const raw = (key: string): string => boundScanInput(url.searchParams.get(key) ?? "");
   const pair = validatePair(locale, raw("a"), raw("b"));
   return pageJson("state" in pair ? pair : yield* pairView(locale, pair));
 }).pipe(Effect.orDie);

@@ -209,6 +209,15 @@ describe("the compare view model", () => {
           errorA: null,
           errorB: "Voer twee verschillende domeinen in",
         });
+        expect(
+          yield* view(
+            `/pages/en/compare?a=${encodeURIComponent(`https://example.org/${Str.repeat(2_100)("x")}`)}&b=other.example`,
+          ),
+        ).toMatchObject({
+          state: "select",
+          errorA: "URL is too long (max 2048 characters)",
+          errorB: null,
+        });
         expect((yield* get("/pages/de/compare?a=a.example&b=b.example")).status).toBe(404);
       }),
     ),

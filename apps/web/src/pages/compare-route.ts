@@ -3,7 +3,7 @@
  * loaders. Port of the SEO of `CompareLive`. The components live in
  * `compare-page.tsx`, so the router can load them in the chunk of the route.
  */
-import { scanTarget } from "@isagentready/api/scan-target";
+import { boundScanInput, scanTarget } from "@isagentready/api/scan-target";
 import { downcase } from "@isagentready/scanner/elixir";
 import { compareScoreSummary } from "./compare-summary.ts";
 import { m } from "@isagentready/i18n";
@@ -140,15 +140,19 @@ export const compareHead = (match: HeadMatch, load: CompareLoad | undefined): He
 
 /**
  * The prefill of `/compare/:a`: the domain that the compare scans (`scanTarget`), without
- * each leading `www.` label. An input that `scanTarget` refuses stays as
- * `normalize_domain/1` of `CompareLive` gave it, so that the compare reports the error.
+ * each leading `www.` label. An input that `scanTarget` refuses stays refused with the same
+ * error so that the compare reports it on submit.
  */
 export const normalizeCompareDomain = (input: string): string => {
   const target = scanTarget(input);
-  return target.ok
-    ? target.domain
-    : downcase(Array.from(input.trim()).slice(0, 253).join(""))
-        .replace(/^https?:\/\//u, "")
-        .replace(/^www\./u, "")
-        .replace(/\/.*$/su, "");
+  if (target.ok) {
+    return target.domain;
+  }
+  const bounded = boundScanInput(input);
+  const fallback = downcase(Array.from(bounded).slice(0, 253).join(""))
+    .replace(/^https?:\/\//u, "")
+    .replace(/^www\./u, "")
+    .replace(/\/.*$/su, "");
+  const fallbackTarget = scanTarget(fallback);
+  return fallbackTarget.ok || fallbackTarget.message !== target.message ? bounded : fallback;
 };

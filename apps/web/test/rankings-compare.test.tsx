@@ -13,6 +13,7 @@ import {
 import { RankingsRouteView } from "../src/pages/rankings-page.tsx";
 import type { RankingsView } from "@isagentready/rankings-page/model";
 import { describe, expect, it } from "vite-plus/test";
+import { scanTarget } from "@isagentready/api/scan-target";
 import { normalizeCompareDomain } from "../src/pages/compare-route.ts";
 import { rankingsHead } from "../src/pages/rankings-head.ts";
 import { isPastEnd, rankingsLoader } from "../src/pages/rankings-route.ts";
@@ -597,11 +598,43 @@ describe("compare requests", () => {
     // A long URL with a valid domain keeps the full domain.
     const long = `${"a.".repeat(120)}ab.com`;
     expect(normalizeCompareDomain(`https://${long}`)).toBe(long);
+    // An overlong URL keeps its length refusal instead of stripping the path to a valid domain.
+    for (const overlong of [
+      `https://example.org/${"x".repeat(2_100)}`,
+      `https://example.org/${"é".repeat(1_025)}`,
+      `https://example.org/${" ".repeat(2_100)}x`,
+      "a".repeat(2_049),
+    ]) {
+      const prefill = normalizeCompareDomain(overlong);
+      expect(scanTarget(prefill)).toEqual({
+        ok: false,
+        message: "URL is too long (max 2048 characters)",
+      });
+    }
+    // A bare domain whose https:// origin exceeds 2048 bytes stays refused.
+    const overlongOrigin = `a.${"b".repeat(2_040)}.com`;
+    expect(scanTarget(normalizeCompareDomain(overlongOrigin))).toEqual({
+      ok: false,
+      message: "Please enter a valid domain",
+    });
   });
 
   it("bounds the domains and encodes the API path", () => {
     const request = compareRequest({ locale: "nl", a: "x".repeat(3_000), b: "b&c=d" });
-    expect(request.a).toHaveLength(2_048);
+    expect(request.a).toHaveLength(2_049);
+    expect(scanTarget(request.a)).toEqual({
+      ok: false,
+      message: "URL is too long (max 2048 characters)",
+    });
+    const overlong = compareRequest({
+      locale: "en",
+      a: `https://example.org/${"x".repeat(2_100)}`,
+      b: "other.example",
+    });
+    expect(scanTarget(overlong.a)).toEqual({
+      ok: false,
+      message: "URL is too long (max 2048 characters)",
+    });
     expect(compareApiPath({ ...request, a: "a.example" })).toBe(
       "/pages/nl/compare?a=a.example&b=b%26c%3Dd",
     );
