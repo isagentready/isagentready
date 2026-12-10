@@ -61,6 +61,7 @@ const problem = (
   problemResponse(requestPath(request.url), status, code, { detail, extra, headers });
 
 const pollHeaders = { "retry-after": String(POLL_INTERVAL_SECONDS) };
+const UNAVAILABLE_RETRY_AFTER_SECONDS = POLL_INTERVAL_SECONDS;
 
 const UrlPayload = Schema.Struct({ url: Schema.String });
 
@@ -111,6 +112,19 @@ const tooManyRequests = (
     },
   );
 
+const serviceUnavailable = (
+  request: HttpServerRequest.HttpServerRequest,
+  detail: string,
+): HttpServerResponse.HttpServerResponse =>
+  problem(
+    request,
+    503,
+    "unavailable",
+    detail,
+    { retry_after: UNAVAILABLE_RETRY_AFTER_SECONDS },
+    { "retry-after": String(UNAVAILABLE_RETRY_AFTER_SECONDS) },
+  );
+
 /** The response of a failed initiation. */
 const initiationProblem = (
   request: HttpServerRequest.HttpServerRequest,
@@ -129,9 +143,19 @@ const initiationProblem = (
           settings.limits.scansPerIpPerHour,
         ),
       );
+    case "@isagentready/api/ScanServiceUnavailable":
+      return Effect.as(
+        Effect.logWarning("Scan start dependency unavailable").pipe(
+          Effect.annotateLogs({ reason: error.reason }),
+        ),
+        serviceUnavailable(
+          request,
+          "The scan service is temporarily unavailable. Retry after the number of seconds in Retry-After.",
+        ),
+      );
     default:
       return Effect.as(
-        Effect.logError("Scan creation failed").pipe(Effect.annotateLogs({ error })),
+        Effect.logError("Scan creation failed").pipe(Effect.annotateLogs({ error: error._tag })),
         problem(request, 422, "validation_error", "The scan could not be started."),
       );
   }
@@ -154,7 +178,7 @@ const initiatedResponse = (
     if (first.state === "cooldown") {
       const report = yield* completedReport(first.scan.id, first.website.domain, {});
       return Option.match(report, {
-        onNone: () => problem(request, 503, "unavailable", "The scan result is not readable."),
+        onNone: () => serviceUnavailable(request, "The scan result is not readable."),
         onSome: (body) => jsonResponse(body),
       });
     }
