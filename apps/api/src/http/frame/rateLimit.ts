@@ -48,6 +48,10 @@ interface RateRule {
   readonly advertise: boolean;
 }
 
+/** True when `path` is `prefix` or a subpath beneath `prefix/`. */
+const underPrefix = (prefix: string, path: string): boolean =>
+  path === prefix || Str.startsWith(`${prefix}/`)(path);
+
 /**
  * `rate_check/2` and `rate_check_path/2` of `RateLimiter`. Uses the same
  * canonical path as the router so letter case, trailing slashes, repeated
@@ -59,15 +63,15 @@ export const rateRule = (path: string): RateRule | undefined => {
     return undefined;
   }
   if (
-    Str.startsWith("/.well-known/")(canonical) ||
+    underPrefix("/.well-known", canonical) ||
     canonical === "/sitemap.xml" ||
     canonical === "/feed.xml"
   ) {
     return { bucket: "discovery", advertise: false };
   }
   if (
-    Str.startsWith("/api/")(canonical) ||
-    Str.startsWith("/a2a/")(canonical) ||
+    underPrefix("/api", canonical) ||
+    underPrefix("/a2a", canonical) ||
     canonical === "/internal/web/scans"
   ) {
     return { bucket: "api", advertise: true };
@@ -75,10 +79,10 @@ export const rateRule = (path: string): RateRule | undefined => {
   if (canonical === "/mcp") {
     return { bucket: "mcp", advertise: true };
   }
-  if (Str.startsWith("/og/")(canonical)) {
+  if (underPrefix("/og", canonical)) {
     return { bucket: "api", advertise: false };
   }
-  if (Str.startsWith("/badge/")(canonical)) {
+  if (underPrefix("/badge", canonical)) {
     return { bucket: "badge", advertise: false };
   }
   return undefined;
@@ -164,21 +168,21 @@ export const limitedResponse = (
   const canonical = routePath(path);
   const accept = acceptHeaders(headers);
   const responseHeaders = limitedHeaders(limit, retryAfter);
-  if (Str.startsWith("/badge/")(canonical)) {
+  if (underPrefix("/badge", canonical)) {
     return HttpServerResponse.text(rateLimitedBadge(), {
       status: 429,
       contentType: "image/svg+xml; charset=utf-8",
       headers: { ...responseHeaders, "cache-control": "no-store" },
     });
   }
-  if (Str.startsWith("/a2a/")(canonical) || Str.includes("application/a2a+json")(accept)) {
+  if (underPrefix("/a2a", canonical) || Str.includes("application/a2a+json")(accept)) {
     return HttpServerResponse.jsonUnsafe(a2aLimited(retryAfter), {
       status: 429,
       contentType: "application/a2a+json; charset=utf-8",
       headers: responseHeaders,
     });
   }
-  if (Str.startsWith("/api/")(canonical) || Str.includes("application/json")(accept)) {
+  if (underPrefix("/api", canonical) || Str.includes("application/json")(accept)) {
     return HttpServerResponse.jsonUnsafe(
       problemBody(path, 429, "rate_limited", {
         detail: "Rate limit exceeded. Retry after the number of seconds in Retry-After.",
