@@ -19,7 +19,9 @@ import {
   ONE_OF,
   OPEN_OBJECT,
   RAW_JSON_SCHEMA,
+  RAW_JSON_SCHEMA_LAZY,
   REF_TYPE,
+  resolveLazyJsonSchema,
   UNTYPED,
 } from "./jsonSchema.ts";
 import { encodeJson } from "../frame/json.ts";
@@ -186,9 +188,16 @@ export const toSchema30 = (value: unknown): unknown => {
   }
   const raw = value[RAW_JSON_SCHEMA];
   if (raw !== undefined) {
-    return raw;
+    return Predicate.isFunction(raw) ? raw() : raw;
   }
-  const { [UNTYPED]: untyped, [REF_TYPE]: refType, ...node } = value;
+  const lazyId = value[RAW_JSON_SCHEMA_LAZY];
+  if (Predicate.isNumber(lazyId)) {
+    const resolved = resolveLazyJsonSchema(lazyId);
+    if (resolved !== undefined) {
+      return resolved;
+    }
+  }
+  const { [RAW_JSON_SCHEMA_LAZY]: _lazy, [UNTYPED]: untyped, [REF_TYPE]: refType, ...node } = value;
   const converted = liftTypeArray(
     liftNullable(convertKeywords(applyMarkers(Record.map(node, toSchema30)))),
   );

@@ -1,30 +1,103 @@
 /**
- * The OpenAPI text builds on the first request to `/openapi.json`, not at the start of the
- * Worker: the start of a Worker has a CPU limit of 1 s (cutover runbook, gap 11).
+ * The OpenAPI text and its raw report schemas build on the first request to `/openapi.json`,
+ * not at the start of the Worker: the start of a Worker has a CPU limit of 1 s (cutover
+ * runbook, gap 11).
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { vi } from "vite-plus/test";
 
 type DocumentModule = typeof import("../src/http/contract/document.ts");
+type ReportOpenApiModule = typeof import("@isagentready/report/openapi");
+type ReportJsonSchemaModule = typeof import("@isagentready/report/json-schema");
 
-const builds = vi.hoisted(() => ({ count: 0 }));
+const calls = vi.hoisted(() => ({
+  contractDocument: 0,
+  scanResultOpenApi: 0,
+  reportV4OpenApi: 0,
+  contractComponents: 0,
+  toOpenApi: 0,
+}));
 
 vi.mock("../src/http/contract/document.ts", (importOriginal) =>
   importOriginal<DocumentModule>().then((original) => ({
     ...original,
     contractDocument: (): Record<string, unknown> => {
-      builds.count += 1;
+      calls.contractDocument += 1;
       return original.contractDocument();
     },
   })),
 );
 
+vi.mock("@isagentready/report/openapi", (importOriginal) =>
+  importOriginal<ReportOpenApiModule>().then((original) => ({
+    ...original,
+    scanResultOpenApi: () => {
+      calls.scanResultOpenApi += 1;
+      return original.scanResultOpenApi();
+    },
+    reportV4OpenApi: () => {
+      calls.reportV4OpenApi += 1;
+      return original.reportV4OpenApi();
+    },
+    contractComponents: () => {
+      calls.contractComponents += 1;
+      return original.contractComponents();
+    },
+  })),
+);
+
+vi.mock("@isagentready/report/json-schema", (importOriginal) =>
+  importOriginal<ReportJsonSchemaModule>().then((original) => ({
+    ...original,
+    toOpenApi: (value: Parameters<ReportJsonSchemaModule["toOpenApi"]>[0]) => {
+      calls.toOpenApi += 1;
+      return original.toOpenApi(value);
+    },
+  })),
+);
+
 describe("the OpenAPI route", () => {
-  it.effect("builds no contract document when the module loads", () =>
+  it.effect("builds no contract document or OpenAPI schemas on load or non-OpenAPI requests", () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => import("../src/discovery/routes.ts"));
-      expect(builds.count).toBe(0);
+      const { discoveryRoutes } = yield* Effect.promise(() => import("../src/discovery/routes.ts"));
+      yield* Effect.promise(() => import("../src/http/Api.ts"));
+      expect(calls).toEqual({
+        contractDocument: 0,
+        scanResultOpenApi: 0,
+        reportV4OpenApi: 0,
+        contractComponents: 0,
+        toOpenApi: 0,
+      });
+
+      const app = HttpRouter.toWebHandler(discoveryRoutes, { disableLogger: true });
+      const agentResponse = yield* Effect.promise(() =>
+        app.handler(
+          new Request("https://isagentready.com/.well-known/agent.json", {
+            headers: { accept: "application/json" },
+          }),
+        ),
+      ).pipe(Effect.ensuring(Effect.promise(app.dispose)));
+      expect(agentResponse.status).toBe(200);
+      expect(calls).toEqual({
+        contractDocument: 0,
+        scanResultOpenApi: 0,
+        reportV4OpenApi: 0,
+        contractComponents: 0,
+        toOpenApi: 0,
+      });
+
+      const openApiApp = HttpRouter.toWebHandler(discoveryRoutes, { disableLogger: true });
+      const openApiResponse = yield* Effect.promise(() =>
+        openApiApp.handler(new Request("https://isagentready.com/openapi.json")),
+      ).pipe(Effect.ensuring(Effect.promise(openApiApp.dispose)));
+      expect(openApiResponse.status).toBe(200);
+      expect(calls.contractDocument).toBe(1);
+      expect(calls.scanResultOpenApi).toBeGreaterThanOrEqual(1);
+      expect(calls.reportV4OpenApi).toBe(1);
+      expect(calls.contractComponents).toBe(1);
+      expect(calls.toOpenApi).toBeGreaterThan(0);
     }),
   );
 });

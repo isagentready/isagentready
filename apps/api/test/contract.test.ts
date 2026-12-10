@@ -11,7 +11,9 @@ import { OutcomeDailyMetric } from "../src/http/contract/schemas/Outcomes.ts";
 import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
 import { compareDifferences, differences } from "../contract/differences.ts";
+import { includeAnnotationKey } from "../src/http/contract/annotationKeys.ts";
 import { contractDocument } from "../src/http/contract/document.ts";
+import { rawJsonSchema } from "../src/http/contract/jsonSchema.ts";
 import { hoistSharedParameters, toSchema30 } from "../src/http/contract/openApi.ts";
 
 describe("toSchema30", () => {
@@ -75,6 +77,21 @@ describe("toSchema30", () => {
   it("passes a raw JSON Schema through as it is", () => {
     const raw = { type: "object", oneOf: [{ properties: { a: { enum: [null] } } }] };
     expect(toSchema30({ "x-json-schema": raw })).toBe(raw);
+  });
+
+  it("resolves a lazy raw JSON Schema provider only during conversion", () => {
+    let calls = 0;
+    const raw = { type: "object", properties: { ok: { type: "boolean" } } };
+    const lazy = rawJsonSchema(() => {
+      calls += 1;
+      return raw;
+    });
+    expect(calls).toBe(0);
+    const jsonSchema = Schema.toJsonSchemaDocument(lazy, { includeAnnotationKey }).schema;
+    expect(calls).toBe(0);
+    expect(toSchema30(jsonSchema)).toBe(raw);
+    expect(calls).toBe(1);
+    expect(toSchema30({ "x-json-schema": () => raw })).toBe(raw);
   });
 
   it("merges an allOf member that only adds keywords, and unescapes a slash", () => {

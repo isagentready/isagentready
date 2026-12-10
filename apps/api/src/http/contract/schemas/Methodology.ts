@@ -6,10 +6,13 @@
 import { contractComponents } from "@isagentready/report/openapi";
 import { rawJsonSchema } from "../jsonSchema.ts";
 
-const components = contractComponents();
+let cachedComponents: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+
+const getComponents = (): Readonly<Record<string, Readonly<Record<string, unknown>>>> =>
+  (cachedComponents ??= contractComponents());
 
 const component = (name: string) =>
-  rawJsonSchema(components[name] ?? {}).annotate({ identifier: name });
+  rawJsonSchema(() => getComponents()[name] ?? {}).annotate({ identifier: name });
 
 export const CheckpointDefinition = component("CheckpointDefinition");
 export const CheckpointList = component("CheckpointList");
