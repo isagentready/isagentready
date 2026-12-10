@@ -87,20 +87,16 @@ describe("commitSha", () => {
 
 describe("waitCommand", () => {
   it("names the project and the deployed SHA", () => {
-    expect(waitCommand(SHA)).toContain("--project-id=BartWaardenburg/isagentready.com");
-    expect(waitCommand(SHA, "isagentready/isagentready")).toContain(
-      "--project-id=isagentready/isagentready",
-    );
+    expect(waitCommand(SHA)).toContain("--project-id=isagentready/isagentready");
+    expect(waitCommand(SHA, "fork/repo")).toContain("--project-id=fork/repo");
     expect(waitCommand(SHA)).toContain(`--git-sha=${SHA}`);
   });
 });
 
 describe("resolveFallowProjectId", () => {
   it("reads FALLOW_PROJECT_ID from the environment and falls back to the default", () => {
-    expect(resolveFallowProjectId({})).toBe("BartWaardenburg/isagentready.com");
-    expect(resolveFallowProjectId({ FALLOW_PROJECT_ID: "isagentready/isagentready" })).toBe(
-      "isagentready/isagentready",
-    );
+    expect(resolveFallowProjectId({})).toBe("isagentready/isagentready");
+    expect(resolveFallowProjectId({ FALLOW_PROJECT_ID: "fork/repo" })).toBe("fork/repo");
   });
 });
 

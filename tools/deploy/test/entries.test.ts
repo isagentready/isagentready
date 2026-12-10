@@ -432,7 +432,7 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
           "coverage",
           "upload-inventory",
           "--with-callers",
-          "--project-id=BartWaardenburg/isagentready.com",
+          "--project-id=isagentready/isagentready",
         ]);
         expect(result.fallowArgs.slice(5)).toEqual([
           "--exclude-paths=alchemy.run.ts",
