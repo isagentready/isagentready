@@ -31,6 +31,21 @@ const buildCss = async (): Promise<string> => {
 const reducedMotionBlocks = (css: string): ReadonlyArray<string> =>
   css.split("@media (prefers-reduced-motion: reduce)").slice(1);
 
+/** The body of each media query with the condition, up to its closing brace. */
+const mediaBlocks = (css: string, condition: string): ReadonlyArray<string> =>
+  css
+    .split(`@media ${condition}`)
+    .slice(1)
+    .map((rest) => {
+      const start = rest.indexOf("{");
+      let depth = 0;
+      for (let index = start; index < rest.length; index += 1) {
+        depth += rest[index] === "{" ? 1 : rest[index] === "}" ? -1 : 0;
+        if (depth === 0) return rest.slice(start + 1, index);
+      }
+      return rest.slice(start + 1);
+    });
+
 /** The declarations of the first rule for the selector in a block, or an empty string. */
 const ruleOf = (block: string, selector: RegExp): string => {
   const match = new RegExp(`${selector.source}[^{]*\\{([^}]*)\\}`).exec(block);
@@ -56,6 +71,23 @@ describe("the built stylesheet", () => {
     ]) {
       expect(css).toContain(`.${icon} {`);
     }
+  });
+
+  it("keeps each icon painted in a system color in a forced colors mode", () => {
+    // An icon is a mask over its background. A forced colors mode resets the background to the
+    // page color, so the icon keeps its own paint in the system color of its context.
+    const blocks = mediaBlocks(css, "(forced-colors: active)");
+    const rule = (selector: RegExp): string =>
+      blocks.map((block) => ruleOf(block, selector)).find((found) => found !== "") ?? "";
+    const icon = rule(/(?:^|\s)\.ph-scan-duotone\s*/);
+    expect(icon).toMatch(/forced-color-adjust:\s*none/);
+    expect(icon).toMatch(/color:\s*canvastext !important/i);
+    expect(rule(/:where\(a, \[role=['"]?link['"]?\]\) \.ph-scan-duotone/)).toMatch(
+      /color:\s*linktext !important/i,
+    );
+    expect(rule(/:where\(button, \.btn, \[role=['"]?button['"]?\]\) \.ph-scan-duotone/)).toMatch(
+      /color:\s*buttontext !important/i,
+    );
   });
 
   it("collapses every transition and animation with reduced motion", () => {

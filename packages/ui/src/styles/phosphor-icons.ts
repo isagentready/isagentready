@@ -63,6 +63,16 @@ export default plugin((api) => {
           display: "inline-block",
           width: String(api.theme("spacing.6")),
           height: String(api.theme("spacing.6")),
+          // A forced colors mode resets the background to the page color, and the mask then
+          // shows nothing. The icon keeps its own paint in a system color: `CanvasText` in text,
+          // `LinkText` in a link and `ButtonText` in a button. The author color does not apply,
+          // because it can match the forced background.
+          "@media (forced-colors: active)": {
+            "forced-color-adjust": "none",
+            color: "CanvasText !important",
+            ":where(a, [role='link']) &": { color: "LinkText !important" },
+            ":where(button, .btn, [role='button']) &": { color: "ButtonText !important" },
+          },
         };
       },
     },

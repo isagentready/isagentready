@@ -151,9 +151,9 @@ describe("ScoreComposition", () => {
       const label = step.querySelector("[data-composition-step-label]");
       expect(label?.className).toContain("whitespace-nowrap");
       expect(label?.className).not.toContain("truncate");
-      // In a forced colors mode, the icon is the only mark of a narrow step, so it keeps its paint.
-      expect(step.firstElementChild?.className).toContain("forced-colors:forced-color-adjust-none");
-      expect(step.firstElementChild?.className).toContain("forced-colors:text-[CanvasText]");
+      // In a forced colors mode, the icon is the only mark of a narrow step. It is a `ph-` icon,
+      // and the icon plugin keeps each `ph-` icon visible (see `styles.test.ts`).
+      expect(step.firstElementChild?.className).toMatch(/\bph-[\w-]+/);
     }
     expect(
       steps.map((step) => step.querySelector("[data-composition-step-label]")?.textContent),
@@ -166,7 +166,6 @@ describe("ScoreComposition", () => {
     headings.forEach((heading, index) => {
       const icon = heading.querySelector('[aria-hidden="true"]');
       expect(icon?.className).toContain(gradeCComposition[index]?.icon);
-      expect(icon?.className).toContain("forced-colors:forced-color-adjust-none");
     });
   });
 });
