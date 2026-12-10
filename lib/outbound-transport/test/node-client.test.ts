@@ -4,12 +4,15 @@
  * the test host names to 127.0.0.1, and the tests trust that one address.
  * The client never resolves a name: the fake host names have no DNS entry.
  */
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Str from "effect/String";
+import { Socket } from "node:net";
 import { bytesText } from "../src/Bytes.ts";
 import { elixirTerm } from "../src/Errors.ts";
 import { HttpClient } from "../src/HttpClient.ts";
@@ -372,6 +375,113 @@ describe("the Node client on a local TCP server", () => {
       expect(yield* server.first).toBe("closed");
     }),
   );
+
+  it.live("reads a multi-chunk response with one readable listener per connection", () =>
+    Effect.gen(function* () {
+      const chunks = 20;
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+          for (let index = 0; index < chunks; index += 1) {
+            yield* Effect.sleep(5);
+            yield* write(socket, "4\r\nabcd\r\n");
+          }
+          yield* write(socket, "0\r\n\r\n");
+        }),
+      );
+      const onSpy = vi.spyOn(Socket.prototype, "on");
+      const removeSpy = vi.spyOn(Socket.prototype, "removeListener");
+      let readableAdds = 0;
+      let readableRemoves = 0;
+      const response = yield* localRequest(`http://stream.test:${server.port}/multi`).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            readableAdds = Arr.filter(onSpy.mock.calls, ([event]) => event === "readable").length;
+            readableRemoves = Arr.filter(
+              removeSpy.mock.calls,
+              ([event]) => event === "readable",
+            ).length;
+            onSpy.mockRestore();
+            removeSpy.mockRestore();
+          }),
+        ),
+      );
+      expect(summary(response)).toEqual([200, Str.repeat("abcd", chunks)]);
+      expect(readableAdds).toBe(1);
+      expect(readableRemoves).toBe(1);
+    }),
+  );
+
+  it.live("reads a slow trickled response when each gap stays within the receive timeout", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+          for (let index = 0; index < 8; index += 1) {
+            yield* Effect.sleep(20);
+            yield* write(socket, "2\r\nok\r\n");
+          }
+          yield* write(socket, "0\r\n\r\n");
+        }),
+      );
+      expect(
+        summary(
+          yield* localRequest(`http://stream.test:${server.port}/trickle`, {
+            receiveTimeoutMillis: 250,
+          }),
+        ),
+      ).toEqual([200, Str.repeat("ok", 8)]);
+    }),
+  );
+
+  it.live("fails with timeout and closes the socket when a stream stalls mid-body", () =>
+    Effect.gen(function* () {
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(
+            socket,
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n",
+          );
+          return yield* waitForClose(socket, 1_000);
+        }),
+      );
+      expect(
+        yield* localRequest(`http://stream.test:${server.port}/stall`, {
+          receiveTimeoutMillis: 100,
+        }),
+      ).toBe("%Req.TransportError{reason: :timeout}");
+      expect(yield* server.first).toBe("closed");
+    }),
+  );
+
+  it.live("closes the socket when a fiber is interrupted mid-stream", () =>
+    Effect.gen(function* () {
+      const chunkSent = yield* Deferred.make<void>();
+      const server = yield* tcpServer((socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(
+            socket,
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n",
+          );
+          yield* Deferred.succeed(chunkSent, undefined);
+          return yield* waitForClose(socket, 1_000);
+        }),
+      );
+      const fiber = yield* Effect.forkChild(
+        localRequest(`http://stream.test:${server.port}/interrupt`, {
+          receiveTimeoutMillis: 5_000,
+        }),
+      );
+      yield* Deferred.await(chunkSent);
+      yield* Effect.sleep(20);
+      yield* Fiber.interrupt(fiber);
+      expect(yield* server.first).toBe("closed");
+    }),
+  );
 });
 
 describe("the Node client on a local TLS server", () => {
@@ -508,6 +618,43 @@ describe("the Node client on a local TLS server", () => {
       expect(
         yield* localRequest(`https://tls.test:${silent.port}/`, { connectTimeoutMillis: 150 }),
       ).toBe("%Req.TransportError{reason: :timeout}");
+    }),
+  );
+
+  it.live("reads a multi-chunk TLS response with one readable listener per connection", () =>
+    Effect.gen(function* () {
+      const chunks = 12;
+      const server = yield* tlsServer(certificate, (socket) =>
+        Effect.gen(function* () {
+          yield* readRequest(socket);
+          yield* write(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+          for (let index = 0; index < chunks; index += 1) {
+            yield* Effect.sleep(5);
+            yield* write(socket, "6\r\nsecure\r\n");
+          }
+          yield* write(socket, "0\r\n\r\n");
+        }),
+      );
+      const onSpy = vi.spyOn(Socket.prototype, "on");
+      const removeSpy = vi.spyOn(Socket.prototype, "removeListener");
+      let readableAdds = 0;
+      let readableRemoves = 0;
+      const response = yield* localRequest(`https://tls.test:${server.port}/multi`).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            readableAdds = Arr.filter(onSpy.mock.calls, ([event]) => event === "readable").length;
+            readableRemoves = Arr.filter(
+              removeSpy.mock.calls,
+              ([event]) => event === "readable",
+            ).length;
+            onSpy.mockRestore();
+            removeSpy.mockRestore();
+          }),
+        ),
+      );
+      expect(summary(response)).toEqual([200, Str.repeat("secure", chunks)]);
+      expect(readableAdds).toBe(1);
+      expect(readableRemoves).toBe(1);
     }),
   );
 });
