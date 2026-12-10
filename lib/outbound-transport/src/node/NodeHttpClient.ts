@@ -224,9 +224,38 @@ const writeAll = (socket: Socket, bytes: Uint8Array): Effect.Effect<void, HttpCl
     });
   });
 
+type ReadResume = (effect: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError>) => void;
+
 /** The read side of one connection: socket events become reads of a passive socket. */
 const makeConnection = ({ socket, state }: OpenSocket, method: string): Connection => {
   const decoder = makeHttp1Decoder(method);
+  const waiters: Array<ReadResume> = [];
+  let destroyed = false;
+  let draining = false;
+
+  const destroySocket = (): void => {
+    if (destroyed) return;
+    destroyed = true;
+    state.ended = true;
+    state.notify = undefined;
+    socket.removeListener("readable", onSocketEvent);
+    socket.destroy();
+    onSocketEvent();
+  };
+
+  const handleDecodeResult = ({
+    events,
+    error,
+  }: DecodeResult): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> => {
+    if (error === undefined) return Effect.succeed(events);
+    destroySocket();
+    return Effect.fail(clientError("recv", error));
+  };
+
+  const onDecoderDefect = (): HttpClientError => {
+    destroySocket();
+    return clientError("recv", new ProtocolReason({ name: "decoder_failure" }));
+  };
 
   /**
    * Runs the decoder for one read. A defect of the decoder becomes a protocol
@@ -235,23 +264,21 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
   const decoded = (
     run: () => DecodeResult,
   ): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> =>
-    Effect.try({
-      try: run,
-      catch: () => clientError("recv", new ProtocolReason({ name: "decoder_failure" })),
-    }).pipe(
-      Effect.flatMap(({ events, error }) => {
-        if (error === undefined) return Effect.succeed(events);
-        socket.destroy();
-        return Effect.fail(clientError("recv", error));
-      }),
-      Effect.tapError(() => Effect.sync(() => socket.destroy())),
-    );
+    Effect.flatMap(Effect.try({ try: run, catch: onDecoderDefect }), handleDecodeResult);
 
   const failed = (reason: ClientReason): DecodeResult => ({ events: [], error: reason });
 
+  const closedFailure: Effect.Effect<
+    ReadonlyArray<ResponseEvent>,
+    HttpClientError
+  > = Effect.suspend(() => {
+    destroySocket();
+    return Effect.fail(clientError("recv", new PosixReason({ name: "closed" })));
+  });
+
   /** One read: data, the end of the stream, an error, or nothing yet. */
   const readOnce = (): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> | undefined => {
-    if (decoder.closed()) return decoded(() => failed(new PosixReason({ name: "closed" })));
+    if (decoder.closed()) return closedFailure;
     const chunk: unknown = socket.read();
     if (chunk instanceof Uint8Array) return decoded(() => decoder.handleData(chunk));
     if (state.failure !== undefined) {
@@ -261,41 +288,68 @@ const makeConnection = ({ socket, state }: OpenSocket, method: string): Connecti
         return failed(reason);
       });
     }
-    if (state.ended || socket.readableEnded) return decoded(() => decoder.handleClose());
+    if (state.ended || socket.readableEnded || socket.destroyed) {
+      return decoded(() => decoder.handleClose());
+    }
     return undefined;
   };
 
+  const onSocketEvent = (): void => {
+    if (draining) return;
+    draining = true;
+    while (waiters.length > 0) {
+      const next = readOnce();
+      if (next === undefined) break;
+      const resume = waiters.shift();
+      resume?.(next);
+    }
+    draining = false;
+  };
+
+  state.notify = onSocketEvent;
+  socket.on("readable", onSocketEvent);
+
   /** Waits for the next socket event that gives a read result. */
   const waitForRead: Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> = Effect.callback<
-    Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError>
+    ReadonlyArray<ResponseEvent>,
+    HttpClientError
   >((resume) => {
-    const stop = (): void => {
-      state.notify = undefined;
-      socket.removeListener("readable", onReadable);
-    };
-    const onReadable = (): void => {
-      const next = readOnce();
-      if (next !== undefined) {
-        stop();
-        resume(Effect.succeed(next));
+    if (
+      decoder.closed() ||
+      socket.readableLength > 0 ||
+      state.failure !== undefined ||
+      state.ended ||
+      socket.readableEnded ||
+      socket.destroyed
+    ) {
+      const ready = readOnce();
+      if (ready !== undefined) {
+        resume(ready);
+        return;
       }
-    };
-    state.notify = onReadable;
-    socket.on("readable", onReadable);
-    return Effect.sync(stop);
-  }).pipe(Effect.flatten);
+    }
+    waiters.push(resume);
+    return Effect.sync(() => {
+      const index = waiters.indexOf(resume);
+      if (index !== -1) waiters.splice(index, 1);
+    });
+  });
 
   const recv = (
     timeoutMillis: number,
   ): Effect.Effect<ReadonlyArray<ResponseEvent>, HttpClientError> =>
-    Effect.suspend(() => readOnce() ?? waitForRead).pipe(
-      Effect.timeoutOrElse({
-        duration: timeoutMillis,
-        orElse: () => Effect.fail(timeoutError("recv")),
-      }),
+    Effect.suspend(
+      () =>
+        readOnce() ??
+        waitForRead.pipe(
+          Effect.timeoutOrElse({
+            duration: timeoutMillis,
+            orElse: () => Effect.fail(timeoutError("recv")),
+          }),
+        ),
     );
 
-  return { recv, close: Effect.sync(() => socket.destroy()) };
+  return { recv, close: Effect.sync(destroySocket) };
 };
 
 /** Encodes and writes the request on an open socket. */
