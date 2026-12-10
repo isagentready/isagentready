@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 
 /** The code point ranges that a text export never writes raw. */
-const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
+export const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
   [0x0000, 0x001f], // C0 controls, with line feed and carriage return
   [0x007f, 0x009f], // DEL and C1 controls
   [0x00ad, 0x00ad], // soft hyphen
@@ -20,21 +20,43 @@ const unsafeRanges: ReadonlyArray<readonly [number, number]> = [
   [0xfff9, 0xfffb], // interlinear annotation characters
 ];
 
+const hex = (codePoint: number): string =>
+  Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)));
+
+/** Compiled pattern matching any BMP code point in `unsafeRanges`. */
+const unsafePattern = new RegExp(
+  `[${Arr.join(
+    Arr.map(unsafeRanges, ([low, high]) =>
+      low === high ? `\\u${hex(low)}` : `\\u${hex(low)}-\\u${hex(high)}`,
+    ),
+    "",
+  )}]`,
+);
+
 /** True for a control character, a line break or an invisible format character. */
-export const isUnsafeCodePoint = (codePoint: number): boolean =>
-  Arr.some(unsafeRanges, ([low, high]) => codePoint >= low && codePoint <= high);
+export const isUnsafeCodePoint = (codePoint: number): boolean => {
+  if (codePoint < 0x0000 || codePoint > 0xfffb || (codePoint >= 0x0020 && codePoint <= 0x007e)) {
+    return false;
+  }
+  for (const [low, high] of unsafeRanges) {
+    if (codePoint >= low && codePoint <= high) {
+      return true;
+    }
+  }
+  return false;
+};
 
 const codePointOf = (character: string): number =>
   Option.getOrElse(Str.codePointAt(0)(character), () => 0);
-
-const hex = (codePoint: number): string =>
-  Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)));
 
 /**
  * Writes each unsafe character as a visible `\uXXXX` escape. In a JSON text
  * the escape is a valid JSON escape of the same character.
  */
 export const neutralizeControls = (value: string): string => {
+  if (!unsafePattern.test(value)) {
+    return value;
+  }
   let out = "";
   for (const character of value) {
     const codePoint = codePointOf(character);
@@ -44,14 +66,7 @@ export const neutralizeControls = (value: string): string => {
 };
 
 /** True when the text holds a character that `neutralizeControls` escapes. */
-export const hasUnsafeCharacter = (value: string): boolean => {
-  for (const character of value) {
-    if (isUnsafeCodePoint(codePointOf(character))) {
-      return true;
-    }
-  }
-  return false;
-};
+export const hasUnsafeCharacter = (value: string): boolean => unsafePattern.test(value);
 
 const encodeJson = Schema.encodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
