@@ -9,6 +9,7 @@
  * Object, so no other call runs between the read and the write.
  */
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
@@ -252,16 +253,18 @@ export class ScanQuota extends Context.Service<
   }
 >()("@isagentready/api/ScanQuota") {}
 
-const defectKind = (defect: unknown): string => {
-  if (Predicate.isObject(defect) && Predicate.isString(defect["_tag"])) {
-    return defect["_tag"];
+const causeKind = (cause: Cause.Cause<unknown>): string => {
+  const error = Cause.squash(cause);
+  if (Predicate.isObject(error) && Predicate.isString(error["_tag"])) {
+    return error["_tag"];
   }
-  return defect instanceof Error ? defect.name : typeof defect;
+  return error instanceof Error ? error.name : typeof error;
 };
 
 /**
  * Takes `units` from each bucket, in key order. When one bucket denies or
- * dies, the buckets before it get their units back.
+ * fails, the buckets before it (and on failure, the current bucket too, in
+ * case its reservation was written before the failure) get their units back.
  */
 export const reserveUnits = (
   buckets: ReadonlyArray<QuotaBucket>,
@@ -272,26 +275,26 @@ export const reserveUnits = (
     const quota = yield* ScanQuota;
     const taken: Array<QuotaBucket> = [];
     for (const bucket of buckets) {
-      const result = yield* quota
-        .consume(bucket, { requestId, units })
-        .pipe(
-          Effect.onError(() =>
-            Effect.forEach(
-              taken,
-              (previous) =>
-                quota
-                  .refund(previous.key, requestId)
-                  .pipe(
-                    Effect.catchDefect((defect) =>
-                      Effect.logWarning("Quota rollback refund failed").pipe(
-                        Effect.annotateLogs({ defect: defectKind(defect) }),
-                      ),
+      const result = yield* quota.consume(bucket, { requestId, units }).pipe(
+        Effect.onError((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : Effect.forEach(
+                [...taken, bucket],
+                (previous) =>
+                  quota.refund(previous.key, requestId).pipe(
+                    Effect.catchCauseIf(
+                      (refundCause) => !Cause.hasInterruptsOnly(refundCause),
+                      (refundCause) =>
+                        Effect.logWarning("Quota rollback refund failed").pipe(
+                          Effect.annotateLogs({ defect: causeKind(refundCause) }),
+                        ),
                     ),
                   ),
-              { discard: true },
-            ),
-          ),
-        );
+                { discard: true },
+              ),
+        ),
+      );
       if (result._tag === "Denied") {
         yield* Effect.forEach(taken, (previous) => quota.refund(previous.key, requestId), {
           discard: true,

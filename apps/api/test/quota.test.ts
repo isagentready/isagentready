@@ -167,4 +167,41 @@ describe("reserveUnits", () => {
       expect(entries.get("scan:ip")?.get(`window:${10 * HOUR_MS}`)).toBe(0);
     }),
   );
+
+  it.effect("refunds the current bucket when consume writes before failing", () =>
+    Effect.gen(function* () {
+      const entries = new Map<string, Map<string, unknown>>();
+      const storeOf = (key: string) => {
+        const map = entries.get(key) ?? new Map<string, unknown>();
+        entries.set(key, map);
+        return memoryStore(map);
+      };
+      let failFirst = true;
+      const quota = ScanQuota.of({
+        consume: (bucket, request) =>
+          Effect.gen(function* () {
+            const result = yield* consume(storeOf(bucket.key), {
+              ...request,
+              limit: bucket.limit,
+              now: at,
+            });
+            if (failFirst) {
+              failFirst = false;
+              return yield* Effect.die("alarm_or_transport_failed");
+            }
+            return result;
+          }),
+        refund: (key, requestId) => refund(storeOf(key), requestId),
+      });
+      const buckets = [{ key: "scan:ip", limit: 1 }];
+      const failed = yield* Effect.exit(
+        reserveUnits(buckets, "a", 1).pipe(Effect.provideService(ScanQuota, quota)),
+      );
+      expect(failed._tag).toBe("Failure");
+      const retry = yield* reserveUnits(buckets, "b", 1).pipe(
+        Effect.provideService(ScanQuota, quota),
+      );
+      expect(retry).toEqual({ _tag: "Allowed" });
+    }),
+  );
 });

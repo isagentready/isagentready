@@ -42,6 +42,7 @@ import {
   reportBuilder,
 } from "../reports/builder.ts";
 import { type InitiationSettings, initiateScans, type ScanWorkflows } from "../scans/initiation.ts";
+import { POLL_INTERVAL_SECONDS } from "../scans/report.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
@@ -63,6 +64,9 @@ const statusName = (status: number, reason: string): string => {
   }
   if (status === 429) {
     return "RESOURCE_EXHAUSTED";
+  }
+  if (status === 503) {
+    return "UNAVAILABLE";
   }
   return [
     "TASK_NOT_CANCELABLE",
@@ -393,6 +397,17 @@ const scanWebsite = (
           );
         case "@isagentready/api/ScanValidationFailed":
           return sendError(422, "INVALID_ARGUMENT", failure.message);
+        case "@isagentready/api/ScanServiceUnavailable":
+          yield* Effect.logWarning("Scan start dependency unavailable").pipe(
+            Effect.annotateLogs({ reason: failure.reason, operation: "a2a_scan" }),
+          );
+          return sendError(
+            503,
+            "UNAVAILABLE",
+            "The scan service is temporarily unavailable. Retry after the number of seconds in Retry-After.",
+            { retryAfter: POLL_INTERVAL_SECONDS },
+            { "retry-after": String(POLL_INTERVAL_SECONDS) },
+          );
         default:
           yield* Effect.logError("Scan creation failed").pipe(
             Effect.annotateLogs({ error: failure._tag, operation: "a2a_scan" }),
