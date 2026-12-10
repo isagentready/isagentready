@@ -11,7 +11,7 @@ import {
   scanUrlError,
 } from "../src/pages/scan/copy.ts";
 import { routeHead } from "../src/pages/scan/head.ts";
-import { nextPollDelay, nextSteps } from "../src/pages/scan/live-progress.ts";
+import { nextPollDelay } from "../src/pages/scan/live-progress.ts";
 import { pageCacheControl } from "../src/shell/security.ts";
 import {
   scanExportResponse,
@@ -66,8 +66,8 @@ const rendered = (context: PostContext): PostContext => context;
 describe("the form posts", () => {
   it("redirects a started scan and a scan in the cooldown to the page of the domain", async () => {
     for (const start of [
-      { kind: "started", domain: "example.com", scanId: "id" },
-      { kind: "cooldown", domain: "example.com" },
+      { kind: "started", domain: "example.com", scanId: "id", created: true },
+      { kind: "cooldown", domain: "example.com", scanId: "old" },
     ] satisfies ReadonlyArray<ScanStart>) {
       const response = await postResponse(
         form({ "scan[url]": "https://www.example.com/x" }),
@@ -117,7 +117,9 @@ describe("the form posts", () => {
       form({ "scan[url]": "example.com", rescan: "1" }),
       { locale: "en", _splat: "example.com" },
       rendered,
-      fakeApi({ startScan: async () => ({ kind: "cooldown", domain: "example.com" }) }),
+      fakeApi({
+        startScan: async () => ({ kind: "cooldown", domain: "example.com", scanId: "old" }),
+      }),
     );
     expect(outcome).toEqual({
       scanPost: { kind: "rescan", notice: { kind: "recent" } },
@@ -304,27 +306,52 @@ describe("the route decisions", () => {
 });
 
 describe("the scan start of the API client", () => {
-  const client = (response: Response | null): ApiClient =>
+  const client = (response: Response | null, paths: string[] = []): ApiClient =>
     createApiClient({
-      fetch: async () => (response === null ? Promise.reject(new TypeError("down")) : response),
+      fetch: async (request) => {
+        paths.push(new URL(request.url).pathname);
+        return response === null ? Promise.reject(new TypeError("down")) : response;
+      },
     });
 
-  it("reads each answer of POST /api/v1/scan", async () => {
+  it("reads each answer of POST /internal/web/scans", async () => {
     const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
       new Response(JSON.stringify(body), { status, headers });
+    const paths: string[] = [];
+    expect(
+      await client(
+        json(202, { id: "s", domain: "a.example", initiation: "active" }),
+        paths,
+      ).startScan("a.example", { ip: null }),
+    ).toEqual({ kind: "started", domain: "a.example", scanId: "s", created: false });
+    expect(paths).toEqual(["/internal/web/scans"]);
+    // The API omits the cancel token of a created scan when the token registration fails (#409).
+    expect(
+      await client(json(202, { id: "s", domain: "a.example", initiation: "created" })).startScan(
+        "a.example",
+        { ip: null },
+      ),
+    ).toEqual({ kind: "started", domain: "a.example", scanId: "s", created: true });
+    // The initiation decides, not the cancel token.
+    expect(
+      await client(
+        json(202, { id: "s", domain: "a.example", initiation: "active", cancel_token: "t" }),
+      ).startScan("a.example", { ip: null }),
+    ).toEqual({ kind: "started", domain: "a.example", scanId: "s", created: false });
+    // An answer without a known initiation counts as active. Each 202 of the route has one.
     expect(
       await client(json(202, { id: "s", domain: "a.example" })).startScan("a.example", {
         ip: null,
       }),
-    ).toEqual({
-      kind: "started",
-      domain: "a.example",
-      scanId: "s",
-    });
+    ).toEqual({ kind: "started", domain: "a.example", scanId: "s", created: false });
     expect(await client(json(200, { domain: "a.example" })).startScan("x", { ip: null })).toEqual({
       kind: "cooldown",
       domain: "a.example",
+      scanId: null,
     });
+    expect(
+      await client(json(200, { id: "old", domain: "a.example" })).startScan("x", { ip: null }),
+    ).toEqual({ kind: "cooldown", domain: "a.example", scanId: "old" });
     expect(
       await client(json(429, {}, { "retry-after": "90" })).startScan("x", { ip: null }),
     ).toEqual({ kind: "rate-limited", retryAfterSeconds: 90 });
@@ -356,7 +383,7 @@ describe("the texts of the page", () => {
     expect(categorySummary({ ...figures, failed: 1 })).toBe("1 failed checkpoint");
     expect(failureSuggestions(null)).toHaveLength(3);
     expect(scanUrlError("unknown text")).toBe("Please enter a valid domain");
-    expect(scanStartError({ kind: "started", domain: "a", scanId: "b" })).toBeNull();
+    expect(scanStartError({ kind: "started", domain: "a", scanId: "b", created: true })).toBeNull();
     expect(scanStartError({ kind: "failed" })).toBe("Something went wrong. Please try again.");
   });
 });
@@ -389,36 +416,5 @@ describe("the path of a Markdown request", () => {
     expect(decodeSegment("%C3%28.example")).toBe("\uFFFD(.example");
     expect(decodeSegment("plain.example")).toBe("plain.example");
     expect(decodeSegment("😀%20x")).toBe("😀 x");
-  });
-});
-
-describe("nextSteps", () => {
-  it("sets the status of the checker from its message", () => {
-    expect(nextSteps({}, "discovery", "Checking AI Content Discovery...")).toEqual({
-      discovery: "active",
-    });
-    expect(
-      nextSteps({ discovery: "active" }, "discovery", "AI Content Discovery timed out"),
-    ).toEqual({
-      discovery: "error",
-    });
-  });
-
-  it("does not guess the outcome of an earlier checker that is still active", () => {
-    // After a reconnect, the hub sends only its latest state. The completion or the timeout of
-    // the earlier checker can be missing, so the hook keeps its status.
-    expect(
-      nextSteps(
-        { discovery: "done", structured_data: "active" },
-        "semantics",
-        "Checking Content & Semantics...",
-      ),
-    ).toEqual({ discovery: "done", structured_data: "active", semantics: "active" });
-  });
-
-  it("keeps the steps for a state without a checker or a message", () => {
-    const steps = { discovery: "active" };
-    expect(nextSteps(steps, null, "Scan complete")).toBe(steps);
-    expect(nextSteps(steps, "discovery", null)).toBe(steps);
   });
 });

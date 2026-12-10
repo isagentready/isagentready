@@ -1,6 +1,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
+import { parseSync } from "oxc-parser";
 import { describe, expect, it } from "vite-plus/test";
 import {
   apiBundleDirectory,
@@ -48,7 +49,7 @@ const replace = (name: string, source: string): ReadonlyArray<BundleFile> =>
 
 describe("checkApiBundle", () => {
   it("accepts a bundle that loads the init only with a dynamic import", () => {
-    expect(failure(checkApiBundle(SHIPPED))).toBeNull();
+    expect(failure(checkApiBundle(SHIPPED, parseSync))).toBeNull();
   });
 
   it("accepts each quote of the dynamic import", () => {
@@ -57,7 +58,7 @@ describe("checkApiBundle", () => {
         "worker.js",
         `import{t}from"./rolldown-runtime-wltf3F7f.js";import(${quote}./ApiRuntime-Cq8zrdT9.js${quote});`,
       );
-      expect(failure(checkApiBundle(files))).toBeNull();
+      expect(failure(checkApiBundle(files, parseSync))).toBeNull();
     }
   });
 
@@ -66,7 +67,7 @@ describe("checkApiBundle", () => {
       replace("worker.js", 'import{t}from"./rolldown-runtime-wltf3F7f.js";const r=1;'),
       (file) => !Str.startsWith("ApiRuntime-")(file.name),
     );
-    expect(failure(checkApiBundle(inlined))).toContain("has no init chunk");
+    expect(failure(checkApiBundle(inlined, parseSync))).toContain("has no init chunk");
   });
 
   it("refuses a bundle whose start loads the init chunk with a static import", () => {
@@ -74,7 +75,7 @@ describe("checkApiBundle", () => {
       "Stream-BNqpmkY2.js",
       'import{t}from"./rolldown-runtime-wltf3F7f.js";import"./ApiRuntime-Cq8zrdT9.js";',
     );
-    expect(failure(checkApiBundle(files))).toContain(
+    expect(failure(checkApiBundle(files, parseSync))).toContain(
       "The start of the API Worker loads ApiRuntime-Cq8zrdT9.js with a static import",
     );
   });
@@ -84,12 +85,14 @@ describe("checkApiBundle", () => {
       "worker.js",
       'export*from"./ApiRuntime-Cq8zrdT9.js";import(`./ApiRuntime-Cq8zrdT9.js`);',
     );
-    expect(failure(checkApiBundle(files))).toContain("with a static import");
+    expect(failure(checkApiBundle(files, parseSync))).toContain("with a static import");
   });
 
   it("refuses a bundle whose start never imports the init chunk", () => {
     const files = replace("worker.js", 'import{t}from"./rolldown-runtime-wltf3F7f.js";');
-    expect(failure(checkApiBundle(files))).toContain("loads no init chunk with a dynamic import");
+    expect(failure(checkApiBundle(files, parseSync))).toContain(
+      "loads no init chunk with a dynamic import",
+    );
   });
 
   it("refuses an import() text inside a string: it loads nothing", () => {
@@ -97,7 +100,9 @@ describe("checkApiBundle", () => {
       "worker.js",
       'import{t}from"./rolldown-runtime-wltf3F7f.js";const s=\'import("./ApiRuntime-Cq8zrdT9.js")\';',
     );
-    expect(failure(checkApiBundle(files))).toContain("loads no init chunk with a dynamic import");
+    expect(failure(checkApiBundle(files, parseSync))).toContain(
+      "loads no init chunk with a dynamic import",
+    );
   });
 
   it("accepts static import text inside a string next to a real dynamic import", () => {
@@ -106,7 +111,7 @@ describe("checkApiBundle", () => {
       "console.log('import\"./ApiRuntime-Cq8zrdT9.js\" is lazy');" +
         "const r=()=>import(`./ApiRuntime-Cq8zrdT9.js`);",
     );
-    expect(failure(checkApiBundle(files))).toBeNull();
+    expect(failure(checkApiBundle(files, parseSync))).toBeNull();
   });
 
   it("accepts a chunk name with a dollar sign", () => {
@@ -114,7 +119,7 @@ describe("checkApiBundle", () => {
       { name: "worker.js", source: 'const r=()=>import("./ApiRuntime-$DsAXvQ2I.js");' },
       { name: "ApiRuntime-$DsAXvQ2I.js", source: "export const apiRuntime=1;" },
     ];
-    expect(failure(checkApiBundle(files))).toBeNull();
+    expect(failure(checkApiBundle(files, parseSync))).toBeNull();
   });
 
   it("reads the decoded value of an escaped string", () => {
@@ -122,7 +127,7 @@ describe("checkApiBundle", () => {
       { name: "worker.js", source: 'const r=()=>import("./ApiRuntime-\\x41.js");' },
       { name: "ApiRuntime-A.js", source: "export const apiRuntime=1;" },
     ];
-    expect(failure(checkApiBundle(files))).toBeNull();
+    expect(failure(checkApiBundle(files, parseSync))).toBeNull();
   });
 
   it("refuses a template literal with a substitution: the name is not known", () => {
@@ -130,17 +135,19 @@ describe("checkApiBundle", () => {
       "worker.js",
       "const h=`Cq8zrdT9`;const r=()=>import(`./ApiRuntime-${h}.js`);",
     );
-    expect(failure(checkApiBundle(files))).toContain("loads no init chunk with a dynamic import");
+    expect(failure(checkApiBundle(files, parseSync))).toContain(
+      "loads no init chunk with a dynamic import",
+    );
   });
 
   it("refuses an entry that does not parse", () => {
     const files = replace("worker.js", "import(`./ApiRuntime-Cq8zrdT9.js`");
-    expect(failure(checkApiBundle(files))).toContain("cannot parse worker.js");
+    expect(failure(checkApiBundle(files, parseSync))).toContain("cannot parse worker.js");
   });
 
   it("refuses a bundle without the entry module", () => {
     const files = Arr.filter(SHIPPED, (file) => file.name !== "worker.js");
-    expect(failure(checkApiBundle(files))).toContain("has no worker.js");
+    expect(failure(checkApiBundle(files, parseSync))).toContain("has no worker.js");
   });
 });
 
@@ -258,6 +265,42 @@ describe("deployTarget", () => {
     expect(refusal(["--yes"])).toContain("needs --stage");
     expect(refusal([])).toContain("needs --stage");
     expect(refusal(["--stage="])).toContain('"--stage" needs a value');
+  });
+
+  it("reads the config after the -- separator, as the Alchemy CLI does", () => {
+    expect(target(["--stage", "review", "--", "alternate.ts"]).config).toBe("alternate.ts");
+    expect(target(["--stage", "review", "--", "--env-file=example.ts"]).config).toBe(
+      "--env-file=example.ts",
+    );
+    expect(target(["--stage", "review", "--yes", "--"])).toEqual({
+      stage: "review",
+      profile: null,
+      config: null,
+    });
+  });
+
+  it("reads no flag after the -- separator", () => {
+    expect(target(["--stage", "x", "--", "--stage=prd"]).stage).toBe("x");
+    expect(target(["--stage", "x", "--", "--"]).config).toBe("--");
+    expect(refusal(["--", "--stage=x"])).toContain("needs --stage");
+    expect(refusal(["--stage", "--", "x"])).toContain('"--stage" needs a value');
+  });
+
+  it("refuses more than one config with the -- separator", () => {
+    expect(refusal(["--stage", "x", "--", "a.ts", "b.ts"])).toContain('"--config" more than once');
+    expect(refusal(["a.ts", "--stage", "x", "--", "b.ts"])).toContain('"--config" more than once');
+    expect(refusal(["--config", "a.ts", "--stage", "x", "--", "b.ts"])).toContain(
+      '"--config" more than once',
+    );
+    expect(refusal(["--stage", "x", "--", ""])).toContain('"--config" needs a value');
+  });
+
+  it("reads the command of the hourly production deploy", () => {
+    expect(target(["--stage", "prd", "--yes"])).toEqual({
+      stage: "prd",
+      profile: null,
+      config: null,
+    });
   });
 
   it("takes the profile of the command, in both forms", () => {

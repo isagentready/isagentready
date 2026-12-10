@@ -1276,6 +1276,20 @@
       }
     },
     {
+      "id": "rendering_the_category_score_is_not_available_a3046b11",
+      "context": null,
+      "msgid": "The %{category} score is not available for this scan.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The %{category} score is not available for this scan."
+        ],
+        "nl": [
+          "De score voor %{category} is niet beschikbaar voor deze scan."
+        ]
+      }
+    },
+    {
       "id": "rendering_the_headline_categories_with_their_weights_cc362346",
       "context": null,
       "msgid": "The headline categories with their weights. A category that does not apply leaves the score.",

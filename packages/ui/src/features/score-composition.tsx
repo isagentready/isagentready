@@ -1,8 +1,6 @@
 import type { HTMLAttributes, MouseEvent, ReactElement } from "react";
 import { cx } from "../lib/cx.ts";
-import { bandColor, categoryBarBg, type ScoreBand } from "../lib/helpers.tsx";
-
-export type CompositionTone = "discovery" | "search" | "semantics" | "protocols" | "security";
+import { bandColor, categoryBarBg, type CategoryTone, type ScoreBand } from "../lib/helpers.tsx";
 
 export type CompositionCategory = {
   readonly id: string;
@@ -11,7 +9,7 @@ export type CompositionCategory = {
   readonly note: string;
   /** The Phosphor icon of the category. */
   readonly icon: string;
-  readonly tone: CompositionTone;
+  readonly tone: CategoryTone;
   /** The part of the score that the category holds, from 0 to 100. `null` when it does not count. */
   readonly share: number | null;
   /** The text of the share, for example "35 pts". */
@@ -56,13 +54,21 @@ export type ScoreCompositionProps = Omit<
   readonly className?: string | undefined;
 };
 
-const iconColors: Readonly<Record<CompositionTone, string>> = {
+const iconColors: Readonly<Record<CategoryTone, string>> = {
   discovery: "text-[var(--color-cat-discovery)]",
   search: "text-[var(--color-cat-search)]",
   semantics: "text-[var(--color-cat-semantics)]",
   protocols: "text-[var(--color-cat-protocols)]",
   security: "text-[var(--color-cat-security)]",
 };
+
+/**
+ * A step icon is a CSS mask that paints its current color as a background. A
+ * forced colors mode resets that background to the page color, and the icon
+ * disappears. The icon keeps its own paint, in the system text color.
+ */
+const stepIcon =
+  "size-3.5 shrink-0 forced-colors:forced-color-adjust-none forced-colors:text-[CanvasText]";
 
 const bandBar: Readonly<Record<ScoreBand, string>> = {
   green: "bg-success",
@@ -99,9 +105,20 @@ const Bar = ({ groups }: { readonly groups: ReadonlyArray<CompositionGroup> }): 
         const categories = group.categories.filter((category) => (category.share ?? 0) > 0);
         return (
           <div key={group.id} className="min-w-0" style={{ width: `${width}%` }}>
-            <p className="mb-1.5 flex items-center gap-1 truncate text-xs font-semibold uppercase tracking-wide text-base-content/65">
-              <span className={cx(group.icon, "size-3.5 shrink-0")} />
-              {group.label}
+            {/*
+              One line of fixed height. A label that does not fit next to the
+              icon wraps to a second line, and the overflow hides it. A narrow
+              group thus shows its icon only, never a cut label. The table
+              below names each icon.
+            */}
+            <p
+              data-composition-step=""
+              className="mb-1.5 flex h-4 flex-wrap content-start items-center gap-x-1 overflow-hidden text-xs leading-4 font-semibold uppercase tracking-wide text-base-content/65"
+            >
+              <span className={cx(group.icon, stepIcon)} />
+              <span data-composition-step-label="" className="whitespace-nowrap">
+                {group.label}
+              </span>
             </p>
             <div className="flex h-5 gap-1">
               {categories.map((category) => (
@@ -306,7 +323,10 @@ export const ScoreComposition = ({
               colSpan={3}
               className="block pt-4 pb-1 text-left text-xs font-semibold uppercase tracking-wide text-base-content/65 sm:table-cell sm:pt-3 sm:pb-1"
             >
-              {group.label}
+              <span className="flex items-center gap-1">
+                <span className={cx(group.icon, stepIcon)} aria-hidden="true" />
+                {group.label}
+              </span>
             </th>
           </tr>
           {group.categories.map((category) => (

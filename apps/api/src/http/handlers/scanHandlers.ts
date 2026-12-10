@@ -137,8 +137,19 @@ const initiationProblem = (
   }
 };
 
+/**
+ * The audience of a scan start. The web app also gets the initiation state,
+ * because the cancel token is missing also for a created scan when its
+ * registration fails (#409). The public answer stays as the contract says.
+ */
+type StartAudience = "public" | "web";
+
 /** The response of a started or reused scan. */
-const initiatedResponse = (request: HttpServerRequest.HttpServerRequest, first: InitiatedScan) =>
+const initiatedResponse = (
+  request: HttpServerRequest.HttpServerRequest,
+  first: InitiatedScan,
+  audience: StartAudience,
+) =>
   Effect.gen(function* () {
     if (first.state === "cooldown") {
       const report = yield* completedReport(first.scan.id, first.website.domain, {});
@@ -151,10 +162,18 @@ const initiatedResponse = (request: HttpServerRequest.HttpServerRequest, first: 
       first.state === "created"
         ? Option.getOrUndefined(yield* issueCancelToken(first.scan.id))
         : undefined;
-    return jsonResponse(acceptedBody(first, token), { status: 202, headers: pollHeaders });
+    const body = acceptedBody(first, token);
+    return jsonResponse(audience === "web" ? { ...body, initiation: first.state } : body, {
+      status: 202,
+      headers: pollHeaders,
+    });
   });
 
-const createScan = (payload: { readonly url?: unknown }, settings: InitiationSettings) =>
+const createScan = (
+  payload: { readonly url?: unknown },
+  settings: InitiationSettings,
+  audience: StartAudience,
+) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     if (payload.url === undefined) {
@@ -173,7 +192,7 @@ const createScan = (payload: { readonly url?: unknown }, settings: InitiationSet
     const [first] = initiated.success.scans;
     return first === undefined
       ? problem(request, 422, "validation_error", "The scan could not be started.")
-      : yield* initiatedResponse(request, first);
+      : yield* initiatedResponse(request, first, audience);
   });
 
 /** The latest scan of a public domain, or none for a domain without a host. */
@@ -332,7 +351,12 @@ export const scanHandlers = (settings: InitiationSettings): GroupLayer<"scans"> 
   HttpApiBuilder.group(IsAgentReadyApi, "scans", (group) =>
     group
       .handle("createScan", () =>
-        Effect.flatMap(readScanPayload, (payload) => createScan(payload, settings)).pipe(
+        Effect.flatMap(readScanPayload, (payload) => createScan(payload, settings, "public")).pipe(
+          Effect.orDie,
+        ),
+      )
+      .handle("startWebScan", () =>
+        Effect.flatMap(readScanPayload, (payload) => createScan(payload, settings, "web")).pipe(
           Effect.orDie,
         ),
       )

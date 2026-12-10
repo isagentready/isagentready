@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElem
 import { copyToClipboard } from "../hooks/copy-to-clipboard.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
+import type { SnippetId } from "../lib/usage-events.ts";
 
 type Size = "sm" | "md" | "lg";
 type Variant = "subtle" | "default" | "primary" | "ghost";
@@ -16,7 +17,7 @@ export type CopyButtonProps = Omit<ComponentPropsWithoutRef<"button">, "classNam
    * A fixed id of the snippet, for example `code-json` or `cli-install`. With an id, a copy
    * dispatches a usage event. Without an id, a copy dispatches nothing: use no id for private text.
    */
-  readonly snippet?: string | undefined;
+  readonly snippet?: SnippetId | undefined;
   readonly size?: Size | undefined;
   /** `ghost` matches the ghost `IconButton` in a row of icon actions. */
   readonly variant?: Variant | undefined;

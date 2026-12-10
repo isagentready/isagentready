@@ -94,6 +94,51 @@ export const Segment = Schema.Struct({
 });
 export type Segment = typeof Segment.Type;
 
+/*
+ * The values of report contract 4.0 (`@isagentready/report/next/report-v4`). A package does not
+ * import the report package, so the model repeats them. The API Worker builds each value from
+ * a report, so its type check fails when the contract adds a value.
+ */
+const HeadlineCategoryId = Schema.Literals([
+  "access_discovery",
+  "readable_content",
+  "interaction",
+  "agent_interfaces",
+]);
+const CategoryState = Schema.Literals(["scored", "not_applicable", "unavailable"]);
+const UnavailableReason = Schema.Literals([
+  "access_challenge",
+  "access_blocked",
+  "access_error",
+  "checker_failed",
+  "contract_violation",
+  "not_measured",
+  "no_applicable_evidence",
+]);
+const GradeV4 = Schema.Literals(["A", "B", "C", "D", "F"]);
+
+/**
+ * A headline category of a report of contract 4.0 and its part of the score. The fields have
+ * the names of the scan report view, so the compare page and the scan page render them with
+ * the same code.
+ */
+export const CompositionCategory = Schema.Struct({
+  id: HeadlineCategoryId,
+  /** The step of the agent journey that the category belongs to. */
+  step: Schema.Literals(["find", "read", "act"]),
+  label: Schema.String,
+  weight: Int,
+  state: CategoryState,
+  unavailable_reason: Schema.NullOr(UnavailableReason),
+  percentage: Schema.NullOr(Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }))),
+  grade: Schema.NullOr(GradeV4),
+  /** The part of the headline score that the category holds, from 0 to 100. */
+  share: Schema.NullOr(Schema.Finite),
+  /** The points of the headline score that the category loses, to one decimal. */
+  points_lost: Schema.NullOr(Schema.Finite),
+});
+export type CompositionCategory = typeof CompositionCategory.Type;
+
 export const SideResult = Schema.Struct({
   outcome: Schema.optionalKey(Schema.Literals(["scored", "incomplete", "not_measurable"])),
   outcomeReason: Schema.optionalKey(NullableString),
@@ -106,6 +151,20 @@ export const SideResult = Schema.Struct({
   /** The scored categories that the gauge can show. */
   segments: Schema.Array(Segment),
   stages: Schema.Array(Schema.Struct({ stage: Schema.String, status: Schema.String })),
+  /**
+   * How the headline score of a side of contract 4.0 is built, in journey order. Absent for an
+   * earlier contract and for a comparison across methodology versions.
+   */
+  composition: Schema.optionalKey(Schema.Array(CompositionCategory)),
+  /**
+   * The id of the compared scan. The page links to its snapshot report, which a later scan does
+   * not change. Absent for an earlier contract.
+   */
+  scanId: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isPattern(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+    ),
+  ),
 });
 export type SideResult = typeof SideResult.Type;
 

@@ -21,6 +21,8 @@
 
 export type ScanPhase = "queued" | "starting" | "running" | "completed" | "failed" | "canceled";
 
+export type StepStatus = "active" | "done" | "error";
+
 export interface ScanProgressState {
   readonly scan_id: string;
   readonly phase: ScanPhase;
@@ -30,6 +32,8 @@ export interface ScanProgressState {
   readonly error: string | null;
   /** The place of a queued scan in the scanner queue. 1 is next. */
   readonly queue_position: number | null;
+  /** The latest known status of each checker, keyed by checker id. */
+  readonly steps: Readonly<Record<string, StepStatus>>;
   readonly sequence: number;
   readonly updated_at: number;
 }
@@ -78,6 +82,8 @@ const phases: ReadonlyArray<string> = [
 
 const terminal: ReadonlyArray<string> = ["completed", "failed", "canceled"];
 
+const stepStatuses: ReadonlyArray<string> = ["active", "done", "error"];
+
 /** The WebSocket URL of the progress of one scan, for an `http` or `https` origin. */
 export const scanProgressUrl = (origin: string, scanId: string): string => {
   const url = new URL(`/api/v1/scans/${encodeURIComponent(scanId)}/progress`, origin);
@@ -96,8 +102,34 @@ const isPhase = (value: unknown): value is ScanPhase =>
 
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 
+const isStepStatus = (value: unknown): value is StepStatus =>
+  typeof value === "string" && stepStatuses.includes(value);
+
+const parseSteps = (value: unknown): Readonly<Record<string, StepStatus>> | undefined => {
+  if (value === undefined) {
+    return {};
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const steps: Record<string, StepStatus> = {};
+  for (const [checker, status] of Object.entries(value)) {
+    if (
+      isStepStatus(status) &&
+      checker !== "__proto__" &&
+      checker !== "constructor" &&
+      checker !== "prototype"
+    ) {
+      steps[checker] = status;
+    }
+  }
+  return steps;
+};
+
 /** The check of each field of a state. */
-const fieldChecks: Readonly<Record<keyof ScanProgressState, (value: unknown) => boolean>> = {
+const fieldChecks: Readonly<
+  Record<Exclude<keyof ScanProgressState, "steps">, (value: unknown) => boolean>
+> = {
   scan_id: (value) => typeof value === "string",
   phase: isPhase,
   checker: isNullableString,
@@ -111,7 +143,7 @@ const fieldChecks: Readonly<Record<keyof ScanProgressState, (value: unknown) => 
 
 const isState = (
   value: Readonly<Record<string, unknown>>,
-): value is ScanProgressState & Readonly<Record<string, unknown>> =>
+): value is Omit<ScanProgressState, "steps"> & Readonly<Record<string, unknown>> =>
   Object.entries(fieldChecks).every(([key, check]) => check(value[key]));
 
 const toState = (value: unknown): ScanProgressState | undefined => {
@@ -122,6 +154,10 @@ const toState = (value: unknown): ScanProgressState | undefined => {
   if (!isRecord(state) || !isState(state)) {
     return undefined;
   }
+  const steps = parseSteps(state["steps"]);
+  if (steps === undefined) {
+    return undefined;
+  }
   return {
     scan_id: state.scan_id,
     phase: state.phase,
@@ -130,6 +166,7 @@ const toState = (value: unknown): ScanProgressState | undefined => {
     percent: state.percent,
     error: state.error,
     queue_position: state.queue_position,
+    steps,
     sequence: state.sequence,
     updated_at: state.updated_at,
   };

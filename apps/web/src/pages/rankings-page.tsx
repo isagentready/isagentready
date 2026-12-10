@@ -341,7 +341,7 @@ const SearchField = ({
 const NoScriptSubmit = (): ReactElement => (
   <noscript>
     <Button type="submit" variant="primary" shape="pill" size="sm" className="shrink-0 min-h-11">
-      {m.default_search_ee8672ab()}
+      {m.web_search_ee8672ab()}
     </Button>
   </noscript>
 );
@@ -471,13 +471,22 @@ const NO_SCRIPT_HIDDEN = "[@media(scripting:none)]:hidden";
 const NO_SCRIPT_CONTROLS =
   "max-lg:[@media(scripting:none)]:grid max-lg:[@media(scripting:none)]:grid-cols-1 sm:max-lg:[@media(scripting:none)]:grid-cols-3 max-lg:[@media(scripting:none)]:gap-2 sm:max-lg:[@media(scripting:none)]:gap-2.5";
 
+const FILTER_CONTROLS_ID = "rankings-filter-controls";
+const CATEGORY_CONTROLS_ID = "rankings-category-controls";
+
+/**
+ * The Filters button opens the selects and, when the site shows them, the category pills. Its
+ * `aria-controls` names each of these parts.
+ */
 const MobileFiltersToggle = ({
   open,
   count,
+  withPills,
   onToggle,
 }: {
   readonly open: boolean;
   readonly count: number;
+  readonly withPills: boolean;
   readonly onToggle: () => void;
 }): ReactElement => (
   <Button
@@ -487,7 +496,7 @@ const MobileFiltersToggle = ({
     shape="pill"
     size="sm"
     aria-expanded={open}
-    aria-controls="rankings-filter-controls"
+    aria-controls={withPills ? `${FILTER_CONTROLS_ID} ${CATEGORY_CONTROLS_ID}` : FILTER_CONTROLS_ID}
     onClick={onToggle}
     className={`lg:hidden shrink-0 min-h-11 ${NO_SCRIPT_HIDDEN}`}
   >
@@ -536,6 +545,7 @@ const Filters = ({
   const form = useFilterForm(locale, view);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const count = activeFilterCount(view);
+  const withPills = site !== "webmcpaudit";
   return (
     <Card size="sm" surface="default" className="mb-4">
       <div className="flex flex-col gap-3">
@@ -553,11 +563,12 @@ const Filters = ({
             <MobileFiltersToggle
               open={filtersOpen}
               count={count}
+              withPills={withPills}
               onToggle={() => setFiltersOpen((current) => !current)}
             />
           </div>
           <div
-            id="rankings-filter-controls"
+            id={FILTER_CONTROLS_ID}
             className={
               filtersOpen
                 ? "grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 lg:contents"
@@ -568,8 +579,11 @@ const Filters = ({
           </div>
           <NoScriptSubmit />
         </form>
-        {site !== "webmcpaudit" && (
-          <div className={categoryPillsClass(filtersOpen, view.rows.length > 0)}>
+        {withPills && (
+          <div
+            id={CATEGORY_CONTROLS_ID}
+            className={categoryPillsClass(filtersOpen, view.rows.length > 0)}
+          >
             <CategoryPills locale={locale} view={view} />
           </div>
         )}

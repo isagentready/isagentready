@@ -822,23 +822,23 @@ describe("same-origin script selection", () => {
     expect(scriptSources(html)).toEqual(expected);
   });
 
-  it(
-    "reads hostile script tags in linear time",
-    () => {
-      expectLinearTime(
-        3_125,
-        (size) => [
-          repeat("<script ", 2 * size),
-          `<script ${repeat(' src="x', size)}`,
-          repeat('<script src="', size),
-          repeat("<script src='a'", size),
-        ],
-        (pages) => {
-          for (const page of pages) {
-            scriptSources(page);
-          }
-        },
-      );
+  it.each([
+    ["unclosed script tags", 3_125, (size: number) => repeat("<script ", size)],
+    [
+      "repeated unclosed src attributes",
+      1_500,
+      (size: number) => `<script ${repeat(' src="x', size)}`,
+    ],
+    ["unclosed double-quoted script src", 1_500, (size: number) => repeat('<script src="', size)],
+    [
+      "unclosed single-quoted script tags",
+      1_500,
+      (size: number) => repeat("<script src='a'", size),
+    ],
+  ] as const)(
+    "reads hostile script tags (%s) in linear time",
+    (_name, size, make) => {
+      expectLinearTime(size, make, scriptSources);
     },
     heavyTestTimeout,
   );

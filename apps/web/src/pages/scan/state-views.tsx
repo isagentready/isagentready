@@ -18,6 +18,7 @@ import { categoryIcon } from "@isagentready/ui/helpers";
 import { useState, type ReactElement } from "react";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
 import { failureSuggestions } from "./copy.ts";
+import { categoryDesign } from "./report-copy.ts";
 import type { PageFailure } from "./route-data.ts";
 import {
   initialProgress,
@@ -41,31 +42,28 @@ const legacyLabels = new Map<string, () => string>(legacyStepCategories);
 /**
  * The four headline categories of methodology 2027-01 in the order of the report
  * (`version202701.categories`). The scanner runs `discovery` last, so the first step completes
- * last. A test keeps this order equal to the report order.
+ * last. A test keeps this order equal to the report order. The icon of each step comes from the
+ * design system table (`categoryDesign`).
  */
 const headlineProgressCategories = [
   {
     id: "access_discovery",
     label: () => m.scanner_access_and_discovery_d295a9ee(),
-    icon: "ph-magnifying-glass-duotone",
     checkers: ["discovery"],
   },
   {
     id: "readable_content",
     label: () => m.scanner_readable_content_6d4d8afe(),
-    icon: "ph-article-duotone",
     checkers: ["structured_data", "semantics"],
   },
   {
     id: "interaction",
     label: () => m.scanner_interaction_26d58a69(),
-    icon: "ph-cursor-click-duotone",
     checkers: ["semantics"],
   },
   {
     id: "agent_interfaces",
     label: () => m.scanner_agent_interfaces_dc97bf10(),
-    icon: "ph-plugs-connected-duotone",
     checkers: ["agent_protocols", "security"],
   },
 ] as const;
@@ -95,8 +93,8 @@ const rawCategoryStatus = (
 
 /**
  * True when a step with these checkers can be the running step. The scanner runs one checker at a
- * time. After a reconnect, the hub sends only its latest state, so an earlier checker can keep a
- * stale "active" status. When the current checker is known, only a step of that checker runs.
+ * time. If an earlier checker still has a stale "active" status (for example after a dropped
+ * publish or against an older hub), only a step of the current checker runs.
  */
 const mayRun = (checkers: ReadonlyArray<string>, current: string | null): boolean =>
   current === null || checkers.includes(current);
@@ -117,7 +115,7 @@ const headlineStepStatuses = (
     return {
       label: category.label(),
       status,
-      icon: category.icon,
+      icon: categoryDesign(category.id).icon,
     };
   });
 };

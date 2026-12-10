@@ -10,7 +10,7 @@ export const extractDomain = (value: string | null | undefined): string | null =
   if (trimmed === "" || !URL.canParse(url)) {
     return null;
   }
-  const clean = new URL(url).hostname.replace(/^www\./, "").replace(/\.$/, "");
+  const clean = new URL(url).hostname.replace(/^(?:www\.)+/, "").replace(/\.$/, "");
   return clean.includes(".") && /\.[a-z]{2,}$/i.test(clean) ? clean : null;
 };
 

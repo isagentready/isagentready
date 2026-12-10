@@ -20,10 +20,11 @@
  * 4. The plugin filter (`instrumentsPath`) removes tests, stories, fixtures and other skipped
  *    files, as it does for the counters.
  *
- * `fallow coverage upload-inventory` has no include option, only `--exclude-paths`. The script
- * gives each tracked folder without an inventory file as one glob, and each other tracked file
- * in a folder with an inventory file as its own path. A Git submodule is a folder for Fallow, so
- * it gives `<path>/**`.
+ * The script limits `fallow coverage upload-inventory` with `--exclude-paths`. It gives each
+ * tracked folder without an inventory file as one glob, and each other tracked file in a folder
+ * with an inventory file as its own path. A Git submodule is a folder for Fallow, so it gives
+ * `<path>/**`. Fallow 3.56.0 also supports `--include-paths` and applies path filters to
+ * functions, caller edges, and routes.
  *
  * An import that the script cannot resolve stops the upload: an inventory with a gap would show
  * runner functions as untracked. The deploy continues (`main.ts`).
@@ -36,7 +37,7 @@ import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { parseSync } from "oxc-parser";
+import type { Parse } from "./parser.ts";
 import { DeployError } from "./plan.ts";
 
 /** The stack module. Its runner entries and API Worker entry are the instrumented runtime roots. */
@@ -212,7 +213,7 @@ const literalText = (source: string): string | null => {
 };
 
 /** The parsed module information of oxc. */
-type ModuleInfo = ReturnType<typeof parseSync>["module"];
+type ModuleInfo = ReturnType<Parse>["module"];
 
 /**
  * Whether a statement is `import type ...` or `export type ...`. TypeScript removes only these
@@ -324,13 +325,14 @@ const dynamicImports = (
  * than a string literal fails: the bundle can load a module for it, and the walk cannot follow it.
  */
 const moduleSpecifiers = (
+  parse: Parse,
   path: string,
   source: string,
 ): Effect.Effect<ReadonlyArray<Specifier>, DeployError> => {
   if (Str.endsWith(".json")(path)) {
     return Effect.succeed([]);
   }
-  const parsed = parseSync(path, source, { sourceType: "module" });
+  const parsed = parse(path, source, { sourceType: "module" });
   if (parsed.errors.length > 0) {
     return Effect.fail(fail(`${path} does not parse, so the inventory scope is unknown.`));
   }
@@ -409,13 +411,14 @@ const loadWorkspaces = (
 
 /** Resolves each specifier of one module and keeps the repository files. */
 const moduleImports = (
+  parse: Parse,
   path: string,
   read: ReadFile,
   workspaces: ReadonlyMap<string, Workspace>,
   tracked: ReadonlySet<string>,
 ): Effect.Effect<ReadonlyArray<string>, DeployError> =>
   Effect.flatMap(read(path), (source) =>
-    Effect.flatMap(moduleSpecifiers(path, source), (specifiers) =>
+    Effect.flatMap(moduleSpecifiers(parse, path, source), (specifiers) =>
       Effect.map(
         Effect.forEach(specifiers, (specifier) =>
           resolveSpecifier(path, specifier, workspaces, tracked),
@@ -430,6 +433,7 @@ const moduleImports = (
  * entries that `STACK_MODULE` imports. `tracked` holds the output of `git ls-files`.
  */
 const coveredModules = (
+  parse: Parse,
   tracked: ReadonlyArray<string>,
   read: ReadFile,
 ): Effect.Effect<ReadonlyArray<string>, DeployError> =>
@@ -437,7 +441,7 @@ const coveredModules = (
     const trackedSet = new Set(tracked);
     const workspaces = yield* loadWorkspaces(tracked, read);
     const entries = Arr.filter(
-      yield* moduleImports(STACK_MODULE, read, workspaces, trackedSet),
+      yield* moduleImports(parse, STACK_MODULE, read, workspaces, trackedSet),
       isCoveredEntry,
     );
     if (entries.length === 0) {
@@ -448,7 +452,7 @@ const coveredModules = (
     const seen = new Set<string>(entries);
     const queue = [...entries];
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      for (const target of yield* moduleImports(next, read, workspaces, trackedSet)) {
+      for (const target of yield* moduleImports(parse, next, read, workspaces, trackedSet)) {
         if (!seen.has(target)) {
           seen.add(target);
           queue.push(target);
@@ -552,12 +556,16 @@ export const trackedPaths = (output: string): TrackedPaths => {
   return { files: Arr.dedupe(files), submodules };
 };
 
-/** The inventory scope of the runner and API Worker bundles for the tracked paths of `HEAD`. */
+/**
+ * The inventory scope of the runner and API Worker bundles for the tracked paths of `HEAD`.
+ * `parse` comes from `loadParser` (`parser.ts`).
+ */
 export const inventoryScope = (
   tracked: TrackedPaths,
   read: ReadFile,
+  parse: Parse,
 ): Effect.Effect<InventoryScope, DeployError> =>
-  Effect.map(coveredModules(tracked.files, read), (modules) => {
+  Effect.map(coveredModules(parse, tracked.files, read), (modules) => {
     const files = Arr.filter(modules, instrumentsPath);
     return { files, excludes: excludeGlobs(tracked.files, files, tracked.submodules) };
   });

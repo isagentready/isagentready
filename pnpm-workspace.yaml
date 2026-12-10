@@ -25,7 +25,7 @@ catalog:
 # These versions are younger than the minimum release age of pnpm.
 # - effect 4.2.0 and its packages: the migration plan pins Effect 4.2.0, and
 #   the Effect packages release together.
-# - fallow 3.52.0: the gate needs the rule pack fixes of this release.
+# - fallow 3.56.0: the deploy and coverage gates use the scoped inventory upload and cloud fixes of this release.
 # - storybook 11.0.0 and its packages: the design system uses the current Storybook.
 minimumReleaseAgeExclude:
   - "@effect/platform-bun@4.2.0"
@@ -35,15 +35,15 @@ minimumReleaseAgeExclude:
   - "@effect/sql-pg@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.0
-  - "@fallow-cli/darwin-arm64@3.52.0"
-  - "@fallow-cli/darwin-x64@3.52.0"
-  - "@fallow-cli/linux-arm64-gnu@3.52.0"
-  - "@fallow-cli/linux-arm64-musl@3.52.0"
-  - "@fallow-cli/linux-x64-gnu@3.52.0"
-  - "@fallow-cli/linux-x64-musl@3.52.0"
-  - "@fallow-cli/win32-arm64-msvc@3.52.0"
-  - "@fallow-cli/win32-x64-msvc@3.52.0"
-  - fallow@3.52.0
+  - "@fallow-cli/darwin-arm64@3.56.0"
+  - "@fallow-cli/darwin-x64@3.56.0"
+  - "@fallow-cli/linux-arm64-gnu@3.56.0"
+  - "@fallow-cli/linux-arm64-musl@3.56.0"
+  - "@fallow-cli/linux-x64-gnu@3.56.0"
+  - "@fallow-cli/linux-x64-musl@3.56.0"
+  - "@fallow-cli/win32-arm64-msvc@3.56.0"
+  - "@fallow-cli/win32-x64-msvc@3.56.0"
+  - fallow@3.56.0
   - "@storybook/builder-vite@11.0.0"
   - "@storybook/react-vite@11.0.0"
   - "@storybook/react@11.0.0"

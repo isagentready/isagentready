@@ -1,6 +1,7 @@
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as OpenApi from "effect/http-api/OpenApi";
 import * as Schema from "effect/Schema";
 import { operation, tag } from "../contract/operation.ts";
 import { open } from "../contract/jsonSchema.ts";
@@ -176,6 +177,13 @@ export class ScanGroup extends HttpApiGroup.make("scans")
         },
       }),
     ),
+  )
+  .add(
+    // The scan start of the web app: the answer of `createScan` plus `initiation`
+    // (`created` or `active`). Not part of the public contract (#409).
+    HttpApiEndpoint.post("startWebScan", "/internal/web/scans", {
+      success: Schema.Unknown,
+    }).annotateMerge(OpenApi.annotations({ exclude: true })),
   )
   .add(
     HttpApiEndpoint.post("cancelScan", "/api/v1/scans/:id/cancel", {

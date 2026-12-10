@@ -151,13 +151,55 @@ const convertAll = (nodes: ReadonlyArray<Parse5Node>): ReadonlyArray<HtmlNode> =
 };
 
 /**
- * The last parsed document. The checkers parse the same page many times, and
- * a large page costs a lot to parse. The tree is read-only, so the callers
- * share it.
+ * Recent parsed documents. Checkers parse the homepage and secondary pages
+ * interleaved across concurrent checks, and a large page costs a lot to parse.
+ * The trees are read-only, so callers share them within a bounded LRU cache.
  */
-const lastDocument: { html: string | undefined; nodes: ReadonlyArray<HtmlNode> } = {
-  html: undefined,
-  nodes: [],
+type CachedDocument = {
+  readonly nodes: ReadonlyArray<HtmlNode>;
+  readonly frozen: boolean;
+};
+
+const maxCachedDocuments = 8;
+const maxCachedChars = 8_000_000;
+const documentCache = new Map<string, CachedDocument>();
+let cachedChars = 0;
+
+const isTestEnv = (): boolean => {
+  const proc: unknown = Reflect.get(globalThis, "process");
+  if (typeof proc !== "object" || proc === null) {
+    return false;
+  }
+  const env: unknown = Reflect.get(proc, "env");
+  return typeof env === "object" && env !== null && Reflect.get(env, "NODE_ENV") === "test";
+};
+
+/**
+ * Deep-freezes a parsed `HtmlNode` tree iteratively (no recursion, so
+ * `maxTreeDepth`-deep trees never overflow the stack). Runs under
+ * `NODE_ENV=test` so tests fail if any checker mutates a cached tree.
+ */
+const freezeTree = (roots: ReadonlyArray<HtmlNode>): ReadonlyArray<HtmlNode> => {
+  Object.freeze(roots);
+  const stack: Array<HtmlNode> = [...roots];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (node === undefined || typeof node === "string") {
+      continue;
+    }
+    Object.freeze(node);
+    if (node.kind === "element") {
+      Object.freeze(node.attributes);
+      for (const attribute of node.attributes) {
+        Object.freeze(attribute);
+      }
+      Object.freeze(node.children);
+      for (const child of node.children) {
+        stack.push(child);
+      }
+    }
+  }
+  return roots;
 };
 
 /**
@@ -165,11 +207,33 @@ const lastDocument: { html: string | undefined; nodes: ReadonlyArray<HtmlNode> }
  * every string. The result holds the top-level comments and the `html` element.
  */
 export const parseDocument = (html: string): ReadonlyArray<HtmlNode> => {
-  if (lastDocument.html !== html) {
-    lastDocument.nodes = convertAll(parse(html, { scriptingEnabled: false }).childNodes);
-    lastDocument.html = html;
+  const freeze = isTestEnv();
+  const cached = documentCache.get(html);
+  if (cached !== undefined) {
+    if (cached.frozen === freeze) {
+      documentCache.delete(html);
+      documentCache.set(html, cached);
+      return cached.nodes;
+    }
+    documentCache.delete(html);
+    cachedChars -= html.length;
   }
-  return lastDocument.nodes;
+  const parsed = convertAll(parse(html, { scriptingEnabled: false }).childNodes);
+  const nodes = freeze ? freezeTree(parsed) : parsed;
+  while (
+    documentCache.size >= maxCachedDocuments ||
+    (documentCache.size > 0 && cachedChars + html.length > maxCachedChars)
+  ) {
+    const oldest = documentCache.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    documentCache.delete(oldest);
+    cachedChars -= oldest.length;
+  }
+  documentCache.set(html, { nodes, frozen: freeze });
+  cachedChars += html.length;
+  return nodes;
 };
 
 /**

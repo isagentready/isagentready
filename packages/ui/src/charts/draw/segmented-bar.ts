@@ -3,7 +3,7 @@ import { easeElasticOut, select, type Selection } from "d3";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
-import { colorSequence, getColor, getThemeColors, type ThemeColors } from "./theme.ts";
+import { getColor, getThemeColors, sequenceColor, type ThemeColors } from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
 
 type SegmentedBarConfig = {
@@ -36,6 +36,7 @@ type Group = Selection<SVGGElement, unknown, null, undefined>;
 const percent = (segment: Segment): string => `${Math.round(segment.proportion * 100)}%`;
 
 const layoutSegments = (
+  element: Element,
   config: SegmentedBarConfig,
   width: number,
   total: number,
@@ -48,10 +49,7 @@ const layoutSegments = (
       index,
       label: segment.label,
       value: segment.value,
-      color:
-        segment.color === undefined
-          ? (colorSequence[index % colorSequence.length] ?? "#E8614D")
-          : getColor(segment.color),
+      color: getColor(segment.color ?? sequenceColor(index), element),
       x,
       width: proportion * available,
       proportion,
@@ -235,7 +233,7 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
     .attr("rx", config.barRadius)
     .attr("fill", theme.gridLine);
   const bars = g.append("g").attr("clip-path", `url(#${clipId})`);
-  const segments = layoutSegments(config, width, total);
+  const segments = layoutSegments(element, config, width, total);
   for (const segment of segments) {
     createGlowFilter(defs, `${element.id}-seg-glow-${segment.index}`, segment.color, 4, 0.3);
     createDimGlowFilter(defs, `${element.id}-seg-glow-subtle-${segment.index}`, 2, 0.3);

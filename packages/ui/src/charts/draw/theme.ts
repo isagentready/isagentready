@@ -1,28 +1,39 @@
 import { scoreBandColor } from "../score-scale.ts";
 
-const colors: Readonly<Record<string, string>> = {
-  coral: "#E8614D",
-  teal: "#2DD4A8",
-  cyan: "#67E8F9",
-  gold: "#FBBF24",
-  violet: "#6B5CF6",
-  sage: "#9EAEAD",
+export type ChartTheme = "light" | "dark";
+
+/** A chart color with one value for each theme. */
+type ThemedColor = { readonly dark: string; readonly light: string };
+
+/**
+ * The named colors. The dark values are the brand colors. The light values keep the hue family
+ * and have at least 3:1 contrast on the light surfaces (WCAG 1.4.11). Their lightness also
+ * differs, so neighbouring colors stay apart for readers with a color vision deficiency.
+ * `test/chart-palette-contrast.test.tsx` checks both properties.
+ */
+const colors: Readonly<Record<string, ThemedColor>> = {
+  coral: { dark: "#E8614D", light: "#A52014" },
+  teal: { dark: "#2DD4A8", light: "#1A895F" },
+  cyan: { dark: "#67E8F9", light: "#075378" },
+  gold: { dark: "#FBBF24", light: "#AA6A08" },
+  violet: { dark: "#6B5CF6", light: "#5942E3" },
+  sage: { dark: "#9EAEAD", light: "#4D6666" },
 };
 
-/** The category colors. They match the `--color-cat-*` tokens. */
-const categoryColors: Readonly<Record<string, string>> = {
-  discovery: "#7C6BF0",
-  search: "#5ABDC6",
-  protocols: "#D4A843",
-  semantics: "#2DD4A8",
-  security: "#E05A4A",
+/** The category colors. Both values match the `--color-cat-*` tokens of the theme. */
+const categoryColors: Readonly<Record<string, ThemedColor>> = {
+  discovery: { dark: "#7C6BF0", light: "#5057DC" },
+  search: { dark: "#5ABDC6", light: "#075378" },
+  protocols: { dark: "#D4A843", light: "#AA6A08" },
+  semantics: { dark: "#2DD4A8", light: "#1A895F" },
+  security: { dark: "#E05A4A", light: "#A52014" },
 };
 
-/** The fallback colors of the score bands. They match the success, warning and error tokens. */
-const scoreColors: Readonly<Record<string, string>> = {
-  green: "#2DD4A8",
-  orange: "#D4A843",
-  red: "#E05A4A",
+/** The fallback colors of the score bands. They follow the success, warning and error tokens. */
+const scoreColors: Readonly<Record<string, ThemedColor>> = {
+  green: { dark: "#2DD4A8", light: "#1A895F" },
+  orange: { dark: "#D4A843", light: "#AA6A08" },
+  red: { dark: "#E05A4A", light: "#A52014" },
 };
 
 /** Each color name that `getColor` resolves. Other values go through unchanged as CSS colors. */
@@ -32,14 +43,19 @@ export const chartColorNames: ReadonlyArray<string> = [
   ...Object.keys(scoreColors),
 ];
 
+/** The color names of series and segments without their own color, in order. */
 export const colorSequence: ReadonlyArray<string> = [
-  "#E8614D",
-  "#2DD4A8",
-  "#6B5CF6",
-  "#FBBF24",
-  "#67E8F9",
-  "#9EAEAD",
+  "coral",
+  "teal",
+  "violet",
+  "gold",
+  "cyan",
+  "sage",
 ];
+
+/** The color name of the series or segment at the index. */
+export const sequenceColor = (index: number): string =>
+  colorSequence[index % colorSequence.length] ?? "coral";
 
 let colorContext: CanvasRenderingContext2D | null = null;
 
@@ -58,22 +74,44 @@ const resolveCssColor = (token: string, element: Element, fallback: string): str
   return typeof colorContext.fillStyle === "string" ? colorContext.fillStyle : fallback;
 };
 
+/** The theme of the nearest element with a `data-theme`. A light card in a dark page is light. */
+export const chartTheme = (element: Element = document.documentElement): ChartTheme =>
+  element.closest("[data-theme]")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
+
+/**
+ * The chart color on a coral, teal, cyan or gold card: the ink token. No palette color has 3:1
+ * contrast on each of these fills, so each series and each score band of such a chart is ink.
+ * Put a chart with more than one series on a neutral card.
+ */
+const cardFillInk = "#1A1D23";
+
+/** True when the nearest element with a `data-theme` is a card with a bright fill. */
+const onCardFill = (element: Element): boolean =>
+  element.closest("[data-theme]")?.hasAttribute("data-card-fill") === true;
+
 /** The color of a score band from the theme tokens of the element. */
 export const getScoreBandColor = (
   band: string | null | undefined,
   element: Element = document.documentElement,
 ): string | null =>
   scoreBandColor(band, (token) =>
-    resolveCssColor(token, element, scoreColors[band ?? ""] ?? "#000000"),
+    onCardFill(element)
+      ? cardFillInk
+      : resolveCssColor(
+          token,
+          element,
+          scoreColors[band ?? ""]?.[chartTheme(element)] ?? "#000000",
+        ),
   );
 
-/** A named color, a category color, a score color, or the value itself. */
-export const getColor = (name: string): string =>
-  colors[name] ?? categoryColors[name] ?? scoreColors[name] ?? name;
-
-/** True when the element is in the dark theme. */
-const isDarkMode = (element: Element = document.documentElement): boolean =>
-  element.getAttribute("data-theme") === "dark" || element.closest("[data-theme=dark]") !== null;
+/** A named color, a category color or a score color for the theme of the element, or the value itself. */
+export const getColor = (name: string, element: Element = document.documentElement): string => {
+  const themed = colors[name] ?? categoryColors[name] ?? scoreColors[name];
+  if (themed === undefined) {
+    return name;
+  }
+  return onCardFill(element) ? cardFillInk : themed[chartTheme(element)];
+};
 
 export type ThemeColors = {
   readonly text: string;
@@ -84,7 +122,7 @@ export type ThemeColors = {
 
 /** The chart colors of the theme of the element. */
 export const getThemeColors = (element: Element): ThemeColors => {
-  const dark = isDarkMode(element);
+  const dark = chartTheme(element) === "dark";
   const themeRoot = element.closest("[data-theme]") ?? document.documentElement;
   return {
     text: dark ? "rgba(255,255,255,0.87)" : "rgba(0,0,0,0.87)",
@@ -93,3 +131,13 @@ export const getThemeColors = (element: Element): ThemeColors => {
     bg: resolveCssColor("color-base-200", themeRoot, dark ? "#252830" : "#F5F0E5"),
   };
 };
+
+/**
+ * The track color of a gauge: the named color, or the grid line color without a name. On a bright
+ * card fill a palette name would turn to ink, like the value arc, so the track keeps the grid line
+ * color. A CSS color goes through unchanged, because the caller chose it.
+ */
+export const getTrackColor = (name: string | null, element: Element): string =>
+  name === null || (onCardFill(element) && chartColorNames.includes(name))
+    ? getThemeColors(element).gridLine
+    : getColor(name, element);

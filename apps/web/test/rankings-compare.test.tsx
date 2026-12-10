@@ -589,6 +589,16 @@ describe("compare requests", () => {
     expect(Array.from(normalizeCompareDomain("a".repeat(400)))).toHaveLength(253);
   });
 
+  it("prefills the domain that the compare scans", () => {
+    expect(normalizeCompareDomain("www.www.Example.com")).toBe("example.com");
+    expect(normalizeCompareDomain("https://WWW.ΟΣ-1.gr/x")).toBe("οσ-1.gr");
+    // An input that the scan API refuses stays, so the compare reports the error.
+    expect(normalizeCompareDomain("example.com:65536")).toBe("example.com:65536");
+    // A long URL with a valid domain keeps the full domain.
+    const long = `${"a.".repeat(120)}ab.com`;
+    expect(normalizeCompareDomain(`https://${long}`)).toBe(long);
+  });
+
   it("bounds the domains and encodes the API path", () => {
     const request = compareRequest({ locale: "nl", a: "x".repeat(3_000), b: "b&c=d" });
     expect(request.a).toHaveLength(2_048);
@@ -715,7 +725,7 @@ describe("rankings industry query redirect sanitization", () => {
     );
     expect(html).toContain('id="rankings-filters-toggle"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-controls="rankings-filter-controls"');
+    expect(html).toContain('aria-controls="rankings-filter-controls rankings-category-controls"');
     expect(html).toContain(">Filters<");
     expect(html).toContain('data-active-filter-count=""');
     expect(html).toContain(">4<");

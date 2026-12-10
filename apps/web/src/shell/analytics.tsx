@@ -8,6 +8,7 @@ import { Button } from "@isagentready/ui/core/button";
 import { footerLinkClass } from "@isagentready/ui/layout/footer";
 import { useEffect, useRef, type ReactElement } from "react";
 import { createAnalyticsBridge, installAnalytics } from "../client/analytics.ts";
+import { attempt } from "../client/attempt.ts";
 import type { AnalyticsConfig } from "./context.ts";
 
 /** The copy of the banner. Phoenix writes it inline per locale, outside Gettext. */
@@ -90,6 +91,36 @@ let bridge: Bridge | null = null;
 const analyticsBridge = (config: AnalyticsConfig): Bridge => {
   bridge ??= createAnalyticsBridge(Promise.resolve(installAnalytics(config, window, document)));
   return bridge;
+};
+
+/** The page with the scan form that started a scan. Only these pages count a scan request. */
+export type ScanOrigin =
+  | { readonly type: "home" }
+  | { readonly type: "about" }
+  | { readonly type: "blog"; readonly slug: string };
+
+/**
+ * Reports an accepted scan to the analytics client, as `push_scan_requested/3` of `ScanHelpers`.
+ * The event holds the result, the origin and the locale of the form, never the domain. Without a
+ * configuration, the page has no bridge and the call does nothing. A browser error stays here: it
+ * must never stop the navigation to the report.
+ */
+export const reportScanRequested = (
+  origin: ScanOrigin,
+  locale: string,
+  scanId: string,
+  result: "created" | "active" | "cooldown",
+): void => {
+  attempt(() =>
+    bridge?.("requested", {
+      scan_id: scanId,
+      request_id: crypto.randomUUID(),
+      result,
+      origin_type: origin.type,
+      locale,
+      ...(origin.type === "blog" ? { blog_slug: origin.slug } : {}),
+    }),
+  );
 };
 
 /**

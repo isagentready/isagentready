@@ -87,6 +87,7 @@ describe("the live region of a running scan", () => {
           percent: null,
           error: null,
           queue_position: null,
+          steps: {},
           sequence,
           updated_at: sequence,
           ...state,
@@ -99,36 +100,85 @@ describe("the live region of a running scan", () => {
     expect(region()).toBe("");
     send({ phase: "starting" });
     expect(region()).toBe("");
-    send({ checker: "discovery", message: "Checking AI Content Discovery...", percent: 5 });
+    send({
+      checker: "discovery",
+      message: "Checking AI Content Discovery...",
+      percent: 5,
+      steps: { discovery: "active" },
+    });
     expect(region()).toBe("AI Content Discovery: Running");
     // A tick: a new percentage and the same step status.
-    send({ checker: "discovery", message: "Checking AI Content Discovery...", percent: 12 });
+    send({
+      checker: "discovery",
+      message: "Checking AI Content Discovery...",
+      percent: 12,
+      steps: { discovery: "active" },
+    });
     expect(region()).toBe("AI Content Discovery: Running");
-    send({ checker: "discovery", message: "AI Content Discovery complete", percent: 20 });
+    send({
+      checker: "discovery",
+      message: "AI Content Discovery complete",
+      percent: 20,
+      steps: { discovery: "done" },
+    });
     expect(region()).toBe("AI Content Discovery: Done");
-    send({ checker: "security", message: "Security & Trust failed", percent: 60 });
+    send({
+      checker: "security",
+      message: "Security & Trust failed",
+      percent: 60,
+      steps: { discovery: "done", security: "error" },
+    });
     expect(region()).toBe("Security & Trust: Failed");
-    // A reconnect: the hub sends only its latest state, so the end of a checker is missing.
-    send({ checker: "agent_protocols", message: "Checking Agent Protocols...", percent: 70 });
+    // A reconnect: the hub sends its step map, so a missed completion reaches the browser.
+    send({
+      checker: "agent_protocols",
+      message: "Checking Agent Protocols...",
+      percent: 70,
+      steps: { discovery: "done", security: "error", agent_protocols: "active" },
+    });
     expect(region()).toBe("Agent Protocols: Running");
     send({
       checker: "training_exposure",
       message: "Checking AI Training Exposure...",
       percent: 95,
+      steps: {
+        discovery: "done",
+        security: "error",
+        agent_protocols: "done",
+        training_exposure: "active",
+      },
     });
-    // The missed end of Agent Protocols gives no guessed result: the step goes back to waiting.
-    expect(region()).toBe("AI Training Exposure: Running");
+    expect(region()).toBe("Agent Protocols: Done. AI Training Exposure: Running");
 
     const items = [...container.querySelectorAll('#scan-progress [role="listitem"]')];
     expect(items.map((item) => item.querySelector(".sr-only")?.textContent)).toEqual([
       ", Done",
       ", Waiting",
       ", Waiting",
-      ", Waiting",
+      ", Done",
       ", Failed",
       ", Running",
     ]);
     expect(container.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+
+    // A retry while disconnected: the browser misses `Starting` and reconnects on `Fetching page...`
+    // with an empty step map. Previous attempt outcomes clear at once.
+    send({
+      phase: "running",
+      checker: null,
+      message: "Fetching page...",
+      percent: 95,
+      steps: {},
+    });
+    const resetItems = [...container.querySelectorAll('#scan-progress [role="listitem"]')];
+    expect(resetItems.map((item) => item.querySelector(".sr-only")?.textContent)).toEqual([
+      ", Waiting",
+      ", Waiting",
+      ", Waiting",
+      ", Waiting",
+      ", Waiting",
+      ", Waiting",
+    ]);
     act(() => root.unmount());
   });
 });

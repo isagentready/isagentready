@@ -55,6 +55,25 @@ const recordFetch = (): Array<Sent> => {
 /** A `fetch` that never answers, as a Fallow Cloud that does not respond. */
 const hangingFetch = (): Promise<Response> => Effect.runPromise(Effect.never);
 
+/** Replaces `fetch`, records each request, and responds after `delay` while calling `onAck`. */
+const recordDelayedFetch = (delay: Duration.Input, onAck: () => void): Array<Sent> => {
+  const sent: Array<Sent> = [];
+  vi.stubGlobal("fetch", (input: string, init: RequestInit): Promise<Response> => {
+    const bytes = bodyBytes(init.body);
+    const gzip = new Headers(init.headers).get("content-encoding") === "gzip";
+    sent.push({ url: input, body: (gzip ? gunzipSync(bytes) : bytes).toString() });
+    return Effect.runPromise(
+      Effect.sleep(delay).pipe(
+        Effect.map(() => {
+          onAck();
+          return new Response(null, { status: 202 });
+        }),
+      ),
+    );
+  });
+  return sent;
+};
+
 let loads = 0;
 
 /**
@@ -237,6 +256,8 @@ describe("createSourceMapRemapper", () => {
               "../../../../Users/build/repo/packages/scanner/src/utf8.ts",
             ),
             "inline.mjs": `export const y = 2;\n${inlineMapComment("../apps/scan-runner/src/runtime.ts")}\n`,
+            "crlf.mjs": `export const w = 4;\r\n${inlineMapComment("../apps/scan-runner/src/runtime.ts")}\r\n\r\n`,
+            "literal.mjs": `export const example = "${inlineMapComment("../apps/scan-runner/src/runtime.ts")}";\n`,
             "unknown.mjs": `export const z = 3;\n${inlineMapComment("/private/machine/only.ts")}\n`,
           }),
         ),
@@ -253,6 +274,12 @@ describe("createSourceMapRemapper", () => {
         line: 10,
         column: 4,
       });
+      expect(remap("/app/crlf.mjs", 1, 0)).toEqual({
+        filePath: "apps/scan-runner/src/runtime.ts",
+        line: 10,
+        column: 4,
+      });
+      expect(remap("/app/literal.mjs", 1, 0)).toBeNull();
       expect(remap("/app/unknown.mjs", 1, 0)).toBeNull();
       expect(remap("/app/missing.mjs", 1, 0)).toBeNull();
     }),
@@ -340,6 +367,7 @@ const serverSettings = coverageSettings({
 
 const fakeInspector = (
   profile: V8CpuProfile,
+  onMethod?: (method: string) => void,
 ): { readonly api: InspectorApi; readonly methods: Array<string> } => {
   const methods: Array<string> = [];
   const api: InspectorApi = {
@@ -353,6 +381,7 @@ const fakeInspector = (
       },
       post: (method, _params, callback) => {
         methods.push(method);
+        onMethod?.(method);
         callback(null, method === "Profiler.stop" ? { profile } : undefined);
       },
     }),
@@ -515,6 +544,102 @@ describe("runnerCoverage", () => {
       expect(body).not.toContain("/Users/build/");
       expect(body).not.toContain(bundlePath);
     }),
+  );
+
+  it.live(
+    "loads a slow cold-start source map before capture and preserves the upload budget on flush",
+    () =>
+      Effect.gen(function* () {
+        const events: Array<string> = [];
+        const sent = recordDelayedFetch("850 millis", () => {
+          events.push("upload_ack");
+        });
+        const dir = "/app";
+        const bundlePath = `${dir}/index.mjs`;
+        const profile: V8CpuProfile = {
+          nodes: [
+            {
+              id: 1,
+              callFrame: { functionName: "(root)", url: "", lineNumber: -1, columnNumber: -1 },
+              children: [2],
+            },
+            {
+              id: 2,
+              callFrame: {
+                functionName: "decodeUtf8",
+                url: `file://${bundlePath}`,
+                lineNumber: 0,
+                columnNumber: 0,
+              },
+              hitCount: 5,
+            },
+          ],
+          samples: [2, 2, 2, 2, 2],
+          startTime: 0,
+          endTime: 5000,
+        };
+        const inspector = fakeInspector(profile, (method) => {
+          if (method === "Profiler.start" || method === "Profiler.stop") {
+            events.push(method);
+          }
+        });
+        const slowFs = Layer.merge(
+          FileSystem.layerNoop({
+            readDirectory: (path) => Effect.succeed(path === dir ? ["index.mjs"] : []),
+            readFileString: (path) =>
+              path === bundlePath
+                ? Effect.sleep("1350 millis").pipe(
+                    Effect.tap(() => Effect.sync(() => events.push("map_loaded"))),
+                    Effect.as(
+                      `export const decodeUtf8 = () => 1;\n${inlineMapComment("../../../../Users/build/repo/packages/scanner/src/utf8.ts")}\n`,
+                    ),
+                  )
+                : Effect.fail(
+                    PlatformError.systemError({
+                      _tag: "NotFound",
+                      module: "FileSystem",
+                      method: "readFileString",
+                      pathOrDescriptor: path,
+                    }),
+                  ),
+            realPath: (path) => Effect.succeed(path),
+          }),
+          Path.layer,
+        );
+        const coverage = runnerCoverage(serverSettings, "scan-runner", {
+          inspectorApi: inspector.api,
+          sourceMapDir: dir,
+        });
+        const flushElapsed = yield* Effect.ensuring(
+          Effect.gen(function* () {
+            yield* coverage.start.pipe(Effect.provide(slowFs));
+            yield* coverage.beginWindow;
+            yield* Effect.sleep("15 millis");
+            events.push("work_done");
+            const [elapsed] = yield* Effect.timed(coverage.flush);
+            events.push("flush_done");
+            return elapsed;
+          }),
+          coverage.stop,
+        );
+        // Maps load before capture, capture stops immediately after work, and the 850 ms upload finishes inside the 2 s cap.
+        expect(events).toEqual([
+          "map_loaded",
+          "Profiler.start",
+          "work_done",
+          "Profiler.stop",
+          "upload_ack",
+          "flush_done",
+        ]);
+        expect(Duration.toMillis(flushElapsed)).toBeLessThan(1_800);
+        const cpuRequests = Arr.filter(sent, (request) =>
+          Str.includes('"cpuProfile"')(request.body),
+        );
+        expect(cpuRequests.length).toBe(1);
+        const body = cpuRequests[0]?.body ?? "";
+        expect(body).toContain('"filePath":"packages/scanner/src/utf8.ts"');
+        expect(body).not.toContain(bundlePath);
+      }),
   );
 
   it.live("keeps a manual CPU profile window open past 60 s and closes it at 200 s", () =>

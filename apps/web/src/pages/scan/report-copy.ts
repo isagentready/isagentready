@@ -1,7 +1,11 @@
 import { m } from "@isagentready/i18n";
 import type { ScanPage } from "@isagentready/scan-page/model";
-import type { CompositionTone } from "@isagentready/ui/features/score-composition";
-import type { ScoreBand } from "@isagentready/ui/helpers";
+import {
+  headlineCategoryStyles,
+  type HeadlineCategory,
+  type HeadlineCategoryStyle,
+  type ScoreBand,
+} from "@isagentready/ui/helpers";
 import type { ScanPageSite } from "./paths.ts";
 
 export const reportGradeBand = (grade: string | undefined | null): ScoreBand | undefined => {
@@ -23,7 +27,21 @@ export type PageReport = Extract<NonNullable<ScanPage["result"]>, { contract_ver
 export type PageCategory = PageReport["categories"][number];
 export type PageCheckpoint = PageCategory["checkpoints"][number];
 export type PageIssue = PageReport["issues"][number];
-type JourneyStepId = PageReport["journey"][number]["step"];
+export type JourneyStepId = PageReport["journey"][number]["step"];
+
+/** The fields of a headline category that the score composition reads. */
+export type CompositionInput = Pick<
+  PageCategory,
+  | "id"
+  | "label"
+  | "weight"
+  | "state"
+  | "unavailable_reason"
+  | "percentage"
+  | "grade"
+  | "share"
+  | "points_lost"
+>;
 
 export const scanHeadline = (
   result: ScanPage["result"],
@@ -105,13 +123,21 @@ export const statusLabel = {
   not_measured: m.rendering_not_measured_0f06cd50,
 } satisfies Record<PageCheckpoint["status"], () => string>;
 
-/** The design of each headline category: the color tone of the rankings and compare pages, and an icon. */
-export const categoryDesign = {
-  access_discovery: { tone: "discovery", icon: "ph-magnifying-glass-duotone" },
-  readable_content: { tone: "semantics", icon: "ph-article-duotone" },
-  interaction: { tone: "search", icon: "ph-cursor-click-duotone" },
-  agent_interfaces: { tone: "protocols", icon: "ph-plugs-connected-duotone" },
-} satisfies Record<PageCategory["id"], { tone: CompositionTone; icon: string }>;
+/** The slug of the design system for each headline category id of the report. */
+const categorySlugs = {
+  access_discovery: "access-discovery",
+  readable_content: "readable-content",
+  interaction: "interaction",
+  agent_interfaces: "agent-interfaces",
+} satisfies Record<PageCategory["id"], HeadlineCategory>;
+
+/**
+ * The color tone and the icon of a headline category. The design system table
+ * (`headlineCategoryStyles`) holds them, so the report, the rankings and the
+ * compare page show the same icon for each category.
+ */
+export const categoryDesign = (id: PageCategory["id"]): HeadlineCategoryStyle =>
+  headlineCategoryStyles[categorySlugs[id]];
 
 /** The label and icon of each step of the agent journey. */
 export const stepDesign = {
@@ -121,7 +147,7 @@ export const stepDesign = {
 } satisfies Record<JourneyStepId, { label: () => string; icon: string }>;
 
 /** The second line of a category in the score composition. */
-export const categoryNote = (category: PageCategory): string => {
+export const categoryNote = (category: CompositionInput): string => {
   switch (category.state) {
     case "scored":
       return m.web_counts_for_points_of_the_score_ca88b8bf({

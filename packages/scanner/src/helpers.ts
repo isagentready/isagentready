@@ -178,8 +178,11 @@ const maxRobotMatchOctets = 2048;
 type PatternToken = string | typeof wildcard;
 const wildcard: unique symbol = Symbol("wildcard");
 
-const utf8Bytes = (value: string): ReadonlyArray<number> =>
-  Array.from(new TextEncoder().encode(value));
+const utf8Encoder = new TextEncoder();
+const hasPercentOrNonAscii = /[%\u0080-\uffff]/;
+const hasWildcardPercentOrNonAscii = /[%*\u0080-\uffff]/;
+
+const utf8Bytes = (value: string): Uint8Array => utf8Encoder.encode(value);
 
 const isHexByte = (byte: number | undefined): boolean =>
   byte !== undefined &&
@@ -198,7 +201,7 @@ const percentToken = (octet: number): string =>
  * reads. A valid `%XY` gives the decoded unreserved character or the
  * uppercase escape. A `%` without two hex digits gives `%25`.
  */
-const octetToken = (bytes: ReadonlyArray<number>, index: number): readonly [string, number] => {
+const octetToken = (bytes: Uint8Array, index: number): readonly [string, number] => {
   const byte = bytes[index] ?? 0;
   if (byte === 0x25) {
     return percentEscapeToken(bytes, index);
@@ -207,10 +210,7 @@ const octetToken = (bytes: ReadonlyArray<number>, index: number): readonly [stri
 };
 
 /** The token of a `%` at `index`: a decoded escape when two hex digits follow, else `%25`. */
-const percentEscapeToken = (
-  bytes: ReadonlyArray<number>,
-  index: number,
-): readonly [string, number] => {
+const percentEscapeToken = (bytes: Uint8Array, index: number): readonly [string, number] => {
   const high = bytes[index + 1];
   const low = bytes[index + 2];
   if (index + 2 >= bytes.length || !isHexByte(high) || !isHexByte(low)) {
@@ -222,8 +222,14 @@ const percentEscapeToken = (
 
 /** `normalize_octets/1`: one token per octet, percent-encoding normalized. */
 const normalizeOctets = (value: string): Array<string> => {
-  const bytes = utf8Bytes(value);
   const tokens: Array<string> = [];
+  if (!hasPercentOrNonAscii.test(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      tokens.push(value[index] ?? "");
+    }
+    return tokens;
+  }
+  const bytes = utf8Bytes(value);
   let index = 0;
   while (index < bytes.length) {
     const [token, length] = octetToken(bytes, index);
@@ -272,16 +278,35 @@ const nextRow = (
   }
 };
 
+const literalTokensMatch = (
+  pattern: ReadonlyArray<PatternToken>,
+  path: ReadonlyArray<string>,
+  anchored: boolean,
+): boolean => {
+  if (anchored ? pattern.length !== path.length : pattern.length > path.length) {
+    return false;
+  }
+  for (let index = 0; index < pattern.length; index += 1) {
+    if (pattern[index] !== path[index]) {
+      return false;
+    }
+  }
+  return true;
+};
+
 /**
  * Matches the pattern tokens against a prefix of the path, or against the
- * whole path when `anchored`. A dynamic program over two rows: time is
- * pattern length times path length, memory is linear in the path length.
+ * whole path when `anchored`. Patterns without wildcards match directly;
+ * wildcard patterns use a two-row dynamic program in linear memory.
  */
 const globMatch = (
   pattern: ReadonlyArray<PatternToken>,
   path: ReadonlyArray<string>,
   anchored: boolean,
 ): boolean => {
+  if (!Arr.some(pattern, (token) => token === wildcard)) {
+    return literalTokensMatch(pattern, path, anchored);
+  }
   let previous = new Uint8Array(path.length + 1);
   let current = new Uint8Array(path.length + 1);
   previous[0] = 1;
@@ -292,23 +317,49 @@ const globMatch = (
   return anchored ? previous[path.length] === 1 : previous.includes(1);
 };
 
-/**
- * `Helpers.robot_path_match/2`: matches an RFC 9309 path pattern. Returns the
- * literal octet count of the pattern (its specificity), or `undefined`.
- */
-export const robotPathMatch = (pattern: string, path: string): number | undefined => {
+const matchPlainAsciiPath = (body: string, anchored: boolean, path: string): number | undefined => {
+  if (body.length > maxRobotMatchOctets || path.length > maxRobotMatchOctets) {
+    return undefined;
+  }
+  const matched = anchored ? path === body : Str.startsWith(body)(path);
+  return matched ? body.length : undefined;
+};
+
+const matchRobotPath = (
+  pattern: string,
+  path: string,
+  pathIsPlainAscii: boolean,
+  getPathTokens: () => ReadonlyArray<string>,
+): number | undefined => {
   if (pattern === "") {
     return undefined;
   }
   const { body, anchored } = terminalAnchor(pattern);
+  if (pathIsPlainAscii && !hasWildcardPercentOrNonAscii.test(body)) {
+    return matchPlainAsciiPath(body, anchored, path);
+  }
   const tokens = patternTokens(body);
-  const pathTokens = normalizeOctets(path);
+  const pathTokens = getPathTokens();
   if (tokens.length > maxRobotMatchOctets || pathTokens.length > maxRobotMatchOctets) {
     return undefined;
   }
   return globMatch(tokens, pathTokens, anchored)
     ? Arr.filter(tokens, (token) => token !== wildcard).length
     : undefined;
+};
+
+/**
+ * `Helpers.robot_path_match/2`: matches an RFC 9309 path pattern. Returns the
+ * literal octet count of the pattern (its specificity), or `undefined`.
+ */
+export const robotPathMatch = (pattern: string, path: string): number | undefined => {
+  const pathIsPlainAscii = !hasPercentOrNonAscii.test(path);
+  let cachedPathTokens: ReadonlyArray<string> | undefined;
+  const getPathTokens = (): ReadonlyArray<string> => {
+    cachedPathTokens ??= normalizeOctets(path);
+    return cachedPathTokens;
+  };
+  return matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens);
 };
 
 /**
@@ -320,10 +371,19 @@ export const effectiveRobotRule = (
   rules: ReadonlyArray<RobotRule>,
   path: string,
 ): readonly [RobotDirective, string | null] => {
+  const pathIsPlainAscii = !hasPercentOrNonAscii.test(path);
+  if (pathIsPlainAscii && path.length > maxRobotMatchOctets) {
+    return ["allow", null];
+  }
+  let cachedPathTokens: ReadonlyArray<string> | undefined;
+  const getPathTokens = (): ReadonlyArray<string> => {
+    cachedPathTokens ??= normalizeOctets(path);
+    return cachedPathTokens;
+  };
   let best: readonly [RobotDirective, string | null, number] = ["allow", null, 0];
   let bestKey: readonly [number, number] | undefined;
   for (const [directive, pattern] of rules) {
-    const specificity = robotPathMatch(pattern, path);
+    const specificity = matchRobotPath(pattern, path, pathIsPlainAscii, getPathTokens);
     if (specificity === undefined) {
       continue;
     }

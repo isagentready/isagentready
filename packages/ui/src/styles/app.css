@@ -63,6 +63,13 @@
   --info-strong: var(--color-info);
   --accent-strong: var(--color-accent);
   --focus-ring: oklch(78% 0.16 170);
+  /* Category colors: the brand values, with 3:1 on the dark surfaces */
+  --color-cat-discovery: oklch(65% 0.18 272);
+  --color-cat-search: oklch(75% 0.12 200);
+  --color-cat-protocols: oklch(82% 0.17 85);
+  --color-cat-semantics: oklch(75% 0.17 170);
+  --color-cat-security: oklch(68% 0.2 25);
+  --color-cat-training: oklch(82% 0.17 85);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -106,6 +113,13 @@
   --info-strong: oklch(45% 0.1 200);
   --accent-strong: oklch(45% 0.14 55);
   --focus-ring: oklch(31% 0.11 170);
+  /* Category colors: the light values of the chart theme, with 3:1 on the light surfaces */
+  --color-cat-discovery: #5057dc;
+  --color-cat-search: #075378;
+  --color-cat-protocols: #aa6a08;
+  --color-cat-semantics: #1a895f;
+  --color-cat-security: #a52014;
+  --color-cat-training: #aa6a08;
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -252,14 +266,6 @@
   --color-score-green: oklch(75% 0.17 170);
   --color-score-orange: oklch(82% 0.17 85);
   --color-score-red: oklch(68% 0.2 25);
-
-  /* Category colors */
-  --color-cat-discovery: oklch(65% 0.18 272);
-  --color-cat-search: oklch(75% 0.12 200);
-  --color-cat-protocols: oklch(82% 0.17 85);
-  --color-cat-semantics: oklch(75% 0.17 170);
-  --color-cat-security: oklch(68% 0.2 25);
-  --color-cat-training: oklch(82% 0.17 85);
 
   /* Card accent fills: the same in both themes, with ink text on top.
      Coral and violet have their own text token, so secondary text at the

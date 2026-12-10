@@ -195,6 +195,9 @@ describe("a tree with 1,000,000 siblings", () => {
   // The full tree checks the result and the stack. The time ratio on 2,000
   // and 32,000 siblings checks the growth. A count of reads does not see the
   // work on the private lists of `find` and `text`, so the check uses time.
+  // The time ratio catches a quadratic term that dominates at 32,000 siblings.
+  // It can miss a mild term with a large constant divisor, such as a chunked
+  // copy over 512 parts.
   it.each([
     ["li:first-child", 1],
     ["li:last-of-type", 1],

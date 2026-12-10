@@ -2,12 +2,13 @@
  * The scan target of a submitted URL. Port of `Scanning.validate_scan_url_format/1`
  * and of the URL rules of `Website.changeset/2`.
  *
- * A website is an origin: the scheme and the host, without `www.`, port,
- * path, query or user info. The DNS part of `validate_scan_url/1` runs in
+ * A website is an origin: the scheme and the host, without the leading
+ * `www.` labels, the port, the path, the query or the user info. The DNS part of `validate_scan_url/1` runs in
  * the scan runner, which refuses a private address before the scan.
  */
 import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
 import { parseAddress } from "@isagentready/outbound-transport/ip-address";
+import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -38,9 +39,6 @@ const privateLiteral = (host: string): boolean => {
   return address !== undefined && !globallyRoutable(address);
 };
 
-const stripWww = (host: string): string =>
-  Str.startsWith(host, "www.") ? Str.slice(4)(host) : host;
-
 /** `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`. */
 const validDomain = (domain: string): boolean => {
   if (!/^[^\s/]+\.[^\s/]+$/.test(domain)) {
@@ -50,6 +48,20 @@ const validDomain = (domain: string): boolean => {
   // A trailing dot gives an empty last label, which Elixir drops.
   const named = Arr.lastNonEmpty(labels) === "" ? Arr.dropRight(labels, 1) : labels;
   return Arr.isReadonlyArrayNonEmpty(named) && Arr.every(named, (label) => label !== "");
+};
+
+/** The website origin and domain of a checked scheme and host. */
+const websiteOf = (scheme: string, host: string): ScanTarget => {
+  const domain = canonicalSiteDomain(host);
+  // A host such as `www.127.0.0.1` becomes an IP literal without its `www.` labels.
+  if (numericHost(domain) && privateLiteral(domain)) {
+    return refuse("Cannot scan local or private addresses");
+  }
+  const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
+  if (!validDomain(domain) || encoder.encode(origin).length > MAX_URL_BYTES) {
+    return refuse("Please enter a valid domain");
+  }
+  return { ok: true, url: origin, domain };
 };
 
 /** Checks a submitted URL and returns the website origin and domain. */
@@ -79,12 +91,7 @@ export const scanTarget = (input: string): ScanTarget => {
   if (uri.port !== undefined && (uri.port < 1 || uri.port > 65_535)) {
     return refuse("Please enter a valid domain");
   }
-  const domain = stripWww(Str.toLowerCase(host));
-  const origin = `${Str.toLowerCase(uri.scheme ?? "https")}://${domain}/`;
-  if (!validDomain(domain) || encoder.encode(origin).length > MAX_URL_BYTES) {
-    return refuse("Please enter a valid domain");
-  }
-  return { ok: true, url: origin, domain };
+  return websiteOf(uri.scheme ?? "https", host);
 };
 
 /**

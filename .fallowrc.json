@@ -75,6 +75,10 @@
         "patterns": ["packages/rendering/**"]
       },
       {
+        "name": "design-tokens",
+        "patterns": ["packages/ui/src/tokens/**"]
+      },
+      {
         "name": "packages",
         "patterns": ["packages/*/**"]
       },
@@ -93,6 +97,10 @@
     ],
     "rules": [
       {
+        "from": "design-tokens",
+        "allow": []
+      },
+      {
         "from": "scanner",
         "allow": []
       },
@@ -110,23 +118,32 @@
       },
       {
         "from": "scan-page",
-        "allow": ["report", "scanner", "packages"]
+        "allow": ["report", "scanner", "packages", "design-tokens"]
       },
       {
         "from": "rendering",
-        "allow": ["scanner", "report"]
+        "allow": ["scanner", "report", "design-tokens"]
       },
       {
         "from": "packages",
-        "allow": ["lib", "scanner"]
+        "allow": ["lib", "scanner", "design-tokens"]
       },
       {
         "from": "monitoring",
-        "allow": ["packages", "lib", "scanner"]
+        "allow": ["packages", "lib", "scanner", "design-tokens"]
       },
       {
         "from": "app-code",
-        "allow": ["scanner", "report", "rendering", "packages", "monitoring", "scan-page", "lib"],
+        "allow": [
+          "scanner",
+          "report",
+          "rendering",
+          "packages",
+          "monitoring",
+          "scan-page",
+          "lib",
+          "design-tokens"
+        ],
         "allowTypeOnly": ["app-entry"]
       },
       {
@@ -139,7 +156,8 @@
           "packages",
           "monitoring",
           "scan-page",
-          "lib"
+          "lib",
+          "design-tokens"
         ]
       },
       {
@@ -148,7 +166,15 @@
       },
       {
         "from": "stack-tests",
-        "allow": ["stack", "app-code", "report", "rendering", "packages", "scan-page"]
+        "allow": [
+          "stack",
+          "app-code",
+          "report",
+          "rendering",
+          "packages",
+          "scan-page",
+          "design-tokens"
+        ]
       },
       {
         "from": "test-lanes",
@@ -156,7 +182,7 @@
       },
       {
         "from": "tools",
-        "allow": ["report", "packages", "lib"]
+        "allow": ["report", "packages", "lib", "design-tokens"]
       },
       {
         "from": "deploy-tool",

@@ -15,9 +15,8 @@
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import type * as Schema from "effect/Schema";
-import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
-import { emptyRecord, setOwn } from "./record.ts";
+import { emptyRecord } from "./record.ts";
 
 export type JsonValue = Schema.Json;
 
@@ -56,9 +55,6 @@ type Container<N> =
       key: string | undefined;
     };
 
-const whitespace = (character: string | undefined): boolean =>
-  character === " " || character === "\t" || character === "\n" || character === "\r";
-
 const simpleEscapes: Readonly<Record<string, string>> = {
   '"': '"',
   "\\": "\\",
@@ -70,16 +66,19 @@ const simpleEscapes: Readonly<Record<string, string>> = {
   t: "\t",
 };
 
+// All UTF-16 code units >= 0x20 except `"` (0x22) and `\` (0x5c).
+const plainRunPattern = /[\u0020-\u0021\u0023-\u005b\u005d-\uffff]*/y;
+const hex4Pattern = /^[0-9A-Fa-f]{4}$/;
 const numberPattern = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+const floatMarker = /[.eE]/;
+const exponentMarker = /[eE]/;
+const negativeZeroExponent = /^-0[eE]/;
 
-type Step<N> =
-  | { readonly kind: "value"; readonly value: JsonTree<N> }
-  | { readonly kind: "need-value" }
-  | { readonly kind: "done"; readonly value: JsonTree<N> }
-  | { readonly kind: "fail" };
-
-const fail = { kind: "fail" } as const;
-const needValue = { kind: "need-value" } as const;
+const NEED_VALUE = 0;
+const HAS_VALUE = 1;
+const DONE = 2;
+const FAIL = 3;
+type StepCode = typeof NEED_VALUE | typeof HAS_VALUE | typeof DONE | typeof FAIL;
 
 const closing = <N>(container: Container<N>): string => (container.kind === "array" ? "]" : "}");
 
@@ -93,8 +92,10 @@ const addTo = <N>(container: Container<N>, value: JsonTree<N>): void => {
     return;
   }
   const key = container.key ?? "";
-  if (!Rec.has(container.entries, key)) {
-    setOwn(container.entries, key, value);
+  // `container.entries` comes from `emptyRecord()` (null prototype), so bracket
+  // assignment writes own data properties safely, including `__proto__`.
+  if (!(key in container.entries)) {
+    container.entries[key] = value;
   }
   container.key = undefined;
 };
@@ -102,256 +103,295 @@ const addTo = <N>(container: Container<N>, value: JsonTree<N>): void => {
 /** How the reader turns a number into a value: the literal, its double, and whether it is a float. */
 type NumberOf<N> = (literal: string, value: number, isFloat: boolean) => N;
 
-class JsonReader<N> {
-  readonly #text: string;
-  readonly #numberOf: NumberOf<N>;
-  #index = 0;
-
-  constructor(text: string, numberOf: NumberOf<N>) {
-    this.#text = text;
-    this.#numberOf = numberOf;
-  }
-
-  readonly #skipWhitespace = (): void => {
-    while (this.#index < this.#text.length && whitespace(this.#text[this.#index])) {
-      this.#index += 1;
-    }
-  };
-
-  readonly #hex4 = (start: number): number | undefined => {
-    const digits = Str.slice(this.#text, start, start + 4);
-    return /^[0-9A-Fa-f]{4}$/.test(digits) ? Number.parseInt(digits, 16) : undefined;
-  };
-
-  /** The end of a run of characters that need no escape handling. */
-  readonly #plainRun = (from: number): number => {
-    let index = from;
-    while (index < this.#text.length) {
-      const character = this.#text[index] ?? "";
-      if (character === '"' || character === "\\" || character < " ") {
-        break;
-      }
-      index += 1;
-    }
-    return index;
-  };
-
-  /** A `\u` escape at `index`. A high surrogate needs a low surrogate escape after it. */
-  readonly #unicodeEscape = (
-    index: number,
-  ): { readonly text: string; readonly next: number } | undefined => {
-    const unit = this.#hex4(index + 2);
-    if (unit === undefined || (unit >= 0xdc00 && unit <= 0xdfff)) {
-      return undefined;
-    }
-    if (unit < 0xd800 || unit > 0xdbff) {
-      return { text: String.fromCharCode(unit), next: index + 6 };
-    }
-    const low = this.#lowSurrogate(index);
-    return low === undefined
-      ? undefined
-      : { text: String.fromCharCode(unit, low), next: index + 12 };
-  };
-
-  /** The low surrogate escape that must follow a high surrogate escape at `index`. */
-  readonly #lowSurrogate = (index: number): number | undefined => {
-    const low = Str.startsWith(this.#text, "\\u", index + 6) ? this.#hex4(index + 8) : undefined;
-    return low !== undefined && low >= 0xdc00 && low <= 0xdfff ? low : undefined;
-  };
-
-  readonly #escape = (
-    index: number,
-  ): { readonly text: string; readonly next: number } | undefined => {
-    const simple = simpleEscapes[this.#text[index + 1] ?? ""];
-    if (simple !== undefined) {
-      return { text: simple, next: index + 2 };
-    }
-    return this.#text[index + 1] === "u" ? this.#unicodeEscape(index) : undefined;
-  };
-
-  /**
-   * Where Jason reports a bad escape at `index`: after a high surrogate
-   * escape without its low surrogate, else at the backslash.
-   */
-  readonly #escapeFailure = (index: number): number => {
-    const unit = this.#text[index + 1] === "u" ? this.#hex4(index + 2) : undefined;
-    return unit !== undefined && unit >= 0xd800 && unit <= 0xdbff ? index + 6 : index;
-  };
-
-  /** A string whose opening quote is at the current index. */
-  readonly #string = (): string | undefined => {
-    let value = "";
-    let index = this.#index + 1;
-    for (;;) {
-      const end = this.#plainRun(index);
-      value += Str.slice(this.#text, index, end);
-      const character = this.#text[end];
-      if (character === '"') {
-        this.#index = end + 1;
-        return value;
-      }
-      const escaped = character === "\\" ? this.#escape(end) : undefined;
-      if (escaped === undefined) {
-        this.#index = this.#escapeFailure(end);
-        return undefined;
-      }
-      value += escaped.text;
-      index = escaped.next;
-    }
-  };
-
-  /**
-   * A number at the current index. On a failure, the index is where Jason
-   * reports the error: after a minus sign, a dot or an exponent marker that
-   * has no digit after it, and at the start of a float outside the double range.
-   */
-  readonly #number = (): Step<N> => {
-    const start = this.#index;
-    numberPattern.lastIndex = start;
-    const match = numberPattern.exec(this.#text);
-    if (match === null) {
-      this.#index = this.#text[start] === "-" ? start + 1 : start;
-      return fail;
-    }
-    const end = start + match[0].length;
-    const missingDigits = this.#missingDigits(match[0], end);
-    if (missingDigits !== undefined) {
-      this.#index = missingDigits;
-      return fail;
-    }
-    // Jason drops the sign of `-0e0` (a zero without a fraction before the exponent).
-    const value = /^-0[eE]/.test(match[0]) ? 0 : Number(match[0]);
-    const isFloat = /[.eE]/.test(match[0]);
-    // Jason rejects a float outside the double range. An integer is a bignum in Elixir (see the port guide).
-    if (isFloat && !Number.isFinite(value)) {
-      return fail;
-    }
-    this.#index = end;
-    return { kind: "value", value: this.#numberOf(match[0], value, isFloat) };
-  };
-
-  /**
-   * The pattern stops before a fraction or an exponent without digits. Jason
-   * reads the dot, or the exponent marker and its sign, and then expects a
-   * digit: the position after them.
-   */
-  readonly #missingDigits = (number: string, end: number): number | undefined => {
-    const next = this.#text[end];
-    const hasExponent = /[eE]/.test(number);
-    if (next === "." && !Str.includes(number, ".") && !hasExponent) {
-      return end + 1;
-    }
-    if ((next === "e" || next === "E") && !hasExponent) {
-      const sign = this.#text[end + 1];
-      return sign === "+" || sign === "-" ? end + 2 : end + 1;
-    }
-    return undefined;
-  };
-
-  readonly #scalar = (): Step<N> => {
-    if (this.#text[this.#index] === '"') {
-      const value = this.#string();
-      return value === undefined ? fail : { kind: "value", value };
-    }
-    const literal = Arr.findFirst(literals, ([text]) =>
-      Str.startsWith(this.#text, text, this.#index),
-    );
-    if (literal._tag === "Some") {
-      this.#index += literal.value[0].length;
-      return { kind: "value", value: literal.value[1] };
-    }
-    return this.#number();
-  };
-
-  /** An object key and its colon. The value follows. */
-  readonly #key = (container: Container<N>): Step<N> => {
-    this.#skipWhitespace();
-    if (container.kind !== "object" || this.#text[this.#index] !== '"') {
-      return fail;
-    }
-    const key = this.#string();
-    this.#skipWhitespace();
-    if (key === undefined || this.#text[this.#index] !== ":") {
-      return fail;
-    }
-    this.#index += 1;
-    container.key = key;
-    return needValue;
-  };
-
-  /** Opens an array or an object, or gives the empty container at once. */
-  readonly #open = (stack: Array<Container<N>>, container: Container<N>): Step<N> => {
-    this.#index += 1;
-    this.#skipWhitespace();
-    if (this.#text[this.#index] === closing(container)) {
-      this.#index += 1;
-      return { kind: "value", value: valueOf(container) };
-    }
-    stack.push(container);
-    return container.kind === "array" ? needValue : this.#key(container);
-  };
-
-  /** A value where one must start: after `[`, `,` or `:`, or at the start. */
-  readonly #value = (stack: Array<Container<N>>): Step<N> => {
-    this.#skipWhitespace();
-    switch (this.#text[this.#index]) {
-      case "[":
-        return this.#open(stack, { kind: "array", items: [] });
-      case "{":
-        return this.#open(stack, { kind: "object", entries: emptyRecord(), key: undefined });
-      default:
-        return this.#scalar();
-    }
-  };
-
-  /** Adds a complete value to the open container, then reads `,` or the closing bracket. */
-  readonly #afterValue = (stack: Array<Container<N>>, value: JsonTree<N>): Step<N> => {
-    const top = stack[stack.length - 1];
-    if (top === undefined) {
-      return { kind: "done", value };
-    }
-    addTo(top, value);
-    this.#skipWhitespace();
-    const character = this.#text[this.#index];
-    this.#index += 1;
-    if (character === ",") {
-      return top.kind === "array" ? needValue : this.#key(top);
-    }
-    if (character === closing(top)) {
-      stack.pop();
-      return { kind: "value", value: valueOf(top) };
-    }
-    this.#index -= 1;
-    return fail;
-  };
-
-  readonly decode = (): Result.Result<JsonTree<N>, JsonDecodeError> => {
-    const stack: Array<Container<N>> = [];
-    let step = this.#value(stack);
-    while (step.kind === "value" || step.kind === "need-value") {
-      step = step.kind === "value" ? this.#afterValue(stack, step.value) : this.#value(stack);
-    }
-    if (step.kind !== "done") {
-      return Result.fail({ position: this.#index });
-    }
-    this.#skipWhitespace();
-    return this.#index === this.#text.length
-      ? Result.succeed(step.value)
-      : Result.fail({ position: this.#index });
-  };
+interface ReaderState<N> {
+  readonly text: string;
+  readonly numberOf: NumberOf<N>;
+  index: number;
+  value: JsonTree<N>;
 }
 
-const literals: ReadonlyArray<readonly [string, null | boolean]> = [
-  ["true", true],
-  ["false", false],
-  ["null", null],
-];
+const skipWhitespace = <N>(state: ReaderState<N>): void => {
+  const text = state.text;
+  let index = state.index;
+  let ch = text[index];
+  while (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
+    index += 1;
+    ch = text[index];
+  }
+  state.index = index;
+};
+
+const scanPlainRun = (text: string, from: number): number => {
+  plainRunPattern.lastIndex = from;
+  plainRunPattern.test(text);
+  return plainRunPattern.lastIndex;
+};
+
+const readHex4 = (text: string, start: number): number | undefined => {
+  const digits = Str.slice(text, start, start + 4);
+  return hex4Pattern.test(digits) ? Number.parseInt(digits, 16) : undefined;
+};
+
+/** The low surrogate escape that must follow a high surrogate escape at `index`. */
+const readLowSurrogate = (text: string, index: number): number | undefined => {
+  const low = Str.startsWith(text, "\\u", index + 6) ? readHex4(text, index + 8) : undefined;
+  return low !== undefined && low >= 0xdc00 && low <= 0xdfff ? low : undefined;
+};
+
+/** A `\u` escape at `index`. A high surrogate needs a low surrogate escape after it. */
+const readUnicodeEscape = (
+  text: string,
+  index: number,
+): { readonly text: string; readonly next: number } | undefined => {
+  const unit = readHex4(text, index + 2);
+  if (unit === undefined || (unit >= 0xdc00 && unit <= 0xdfff)) {
+    return undefined;
+  }
+  if (unit < 0xd800 || unit > 0xdbff) {
+    return { text: String.fromCharCode(unit), next: index + 6 };
+  }
+  const low = readLowSurrogate(text, index);
+  return low === undefined ? undefined : { text: String.fromCharCode(unit, low), next: index + 12 };
+};
+
+const readEscape = (
+  text: string,
+  index: number,
+): { readonly text: string; readonly next: number } | undefined => {
+  const simple = simpleEscapes[text[index + 1] ?? ""];
+  if (simple !== undefined) {
+    return { text: simple, next: index + 2 };
+  }
+  return text[index + 1] === "u" ? readUnicodeEscape(text, index) : undefined;
+};
+
+/**
+ * Where Jason reports a bad escape at `index`: after a high surrogate
+ * escape without its low surrogate, else at the backslash.
+ */
+const escapeFailure = (text: string, index: number): number => {
+  const unit = text[index + 1] === "u" ? readHex4(text, index + 2) : undefined;
+  return unit !== undefined && unit >= 0xd800 && unit <= 0xdbff ? index + 6 : index;
+};
+
+const readEscapedString = <N>(
+  state: ReaderState<N>,
+  prefix: string,
+  stop: number,
+): string | undefined => {
+  const text = state.text;
+  let value = prefix;
+  let end = stop;
+  for (;;) {
+    const escaped = text[end] === "\\" ? readEscape(text, end) : undefined;
+    if (escaped === undefined) {
+      state.index = escapeFailure(text, end);
+      return undefined;
+    }
+    value += escaped.text;
+    const nextStart = escaped.next;
+    end = scanPlainRun(text, nextStart);
+    value += Str.slice(text, nextStart, end);
+    if (text[end] === '"') {
+      state.index = end + 1;
+      return value;
+    }
+  }
+};
+
+/** A string whose opening quote is at the current index. */
+const readString = <N>(state: ReaderState<N>): string | undefined => {
+  const text = state.text;
+  const start = state.index + 1;
+  const end = scanPlainRun(text, start);
+  const head = Str.slice(text, start, end);
+  if (text[end] === '"') {
+    state.index = end + 1;
+    return head;
+  }
+  return readEscapedString(state, head, end);
+};
+
+/**
+ * The pattern stops before a fraction or an exponent without digits. Jason
+ * reads the dot, or the exponent marker and its sign, and then expects a
+ * digit: the position after them.
+ */
+const missingDigits = (text: string, number: string, end: number): number | undefined => {
+  const next = text[end];
+  if (next === ".") {
+    return !Str.includes(number, ".") && !exponentMarker.test(number) ? end + 1 : undefined;
+  }
+  if (next === "e" || next === "E") {
+    if (exponentMarker.test(number)) {
+      return undefined;
+    }
+    const sign = text[end + 1];
+    return sign === "+" || sign === "-" ? end + 2 : end + 1;
+  }
+  return undefined;
+};
+
+/**
+ * A number at the current index. On a failure, the index is where Jason
+ * reports the error: after a minus sign, a dot or an exponent marker that
+ * has no digit after it, and at the start of a float outside the double range.
+ */
+const readNumber = <N>(state: ReaderState<N>): StepCode => {
+  const start = state.index;
+  numberPattern.lastIndex = start;
+  const match = numberPattern.exec(state.text);
+  if (match === null) {
+    state.index = state.text[start] === "-" ? start + 1 : start;
+    return FAIL;
+  }
+  const literal = match[0];
+  const end = start + literal.length;
+  const missing = missingDigits(state.text, literal, end);
+  if (missing !== undefined) {
+    state.index = missing;
+    return FAIL;
+  }
+  // Jason drops the sign of `-0e0` (a zero without a fraction before the exponent).
+  const value = negativeZeroExponent.test(literal) ? 0 : Number(literal);
+  const isFloat = floatMarker.test(literal);
+  // Jason rejects a float outside the double range. An integer is a bignum in Elixir (see the port guide).
+  if (isFloat && !Number.isFinite(value)) {
+    return FAIL;
+  }
+  state.index = end;
+  state.value = state.numberOf(literal, value, isFloat);
+  return HAS_VALUE;
+};
+
+const readKeyword = <N>(state: ReaderState<N>, ch: string | undefined): StepCode => {
+  if (ch === "t" && Str.startsWith(state.text, "true", state.index)) {
+    state.index += 4;
+    state.value = true;
+    return HAS_VALUE;
+  }
+  if (ch === "f" && Str.startsWith(state.text, "false", state.index)) {
+    state.index += 5;
+    state.value = false;
+    return HAS_VALUE;
+  }
+  if (ch === "n" && Str.startsWith(state.text, "null", state.index)) {
+    state.index += 4;
+    state.value = null;
+    return HAS_VALUE;
+  }
+  return readNumber(state);
+};
+
+const readScalar = <N>(state: ReaderState<N>): StepCode => {
+  const ch = state.text[state.index];
+  if (ch === '"') {
+    const value = readString(state);
+    if (value === undefined) {
+      return FAIL;
+    }
+    state.value = value;
+    return HAS_VALUE;
+  }
+  return readKeyword(state, ch);
+};
+
+/** An object key and its colon. The value follows. */
+const readKey = <N>(state: ReaderState<N>, container: Container<N>): StepCode => {
+  skipWhitespace(state);
+  if (container.kind !== "object" || state.text[state.index] !== '"') {
+    return FAIL;
+  }
+  const key = readString(state);
+  skipWhitespace(state);
+  if (key === undefined || state.text[state.index] !== ":") {
+    return FAIL;
+  }
+  state.index += 1;
+  container.key = key;
+  return NEED_VALUE;
+};
+
+/** Opens an array or an object, or gives the empty container at once. */
+const openContainer = <N>(
+  state: ReaderState<N>,
+  stack: Array<Container<N>>,
+  container: Container<N>,
+): StepCode => {
+  state.index += 1;
+  skipWhitespace(state);
+  if (state.text[state.index] === closing(container)) {
+    state.index += 1;
+    state.value = valueOf(container);
+    return HAS_VALUE;
+  }
+  stack.push(container);
+  return container.kind === "array" ? NEED_VALUE : readKey(state, container);
+};
+
+/** A value where one must start: after `[`, `,` or `:`, or at the start. */
+const readValue = <N>(state: ReaderState<N>, stack: Array<Container<N>>): StepCode => {
+  skipWhitespace(state);
+  switch (state.text[state.index]) {
+    case "[":
+      return openContainer(state, stack, { kind: "array", items: [] });
+    case "{":
+      return openContainer(state, stack, {
+        kind: "object",
+        entries: emptyRecord(),
+        key: undefined,
+      });
+    default:
+      return readScalar(state);
+  }
+};
+
+/** Adds a complete value to the open container, then reads `,` or the closing bracket. */
+const afterValue = <N>(state: ReaderState<N>, stack: Array<Container<N>>): StepCode => {
+  const top = stack[stack.length - 1];
+  if (top === undefined) {
+    return DONE;
+  }
+  addTo(top, state.value);
+  skipWhitespace(state);
+  const character = state.text[state.index];
+  state.index += 1;
+  if (character === ",") {
+    return top.kind === "array" ? NEED_VALUE : readKey(state, top);
+  }
+  if (character === closing(top)) {
+    stack.pop();
+    state.value = valueOf(top);
+    return HAS_VALUE;
+  }
+  state.index -= 1;
+  return FAIL;
+};
+
+const decodeWith = <N>(
+  text: string,
+  numberOf: NumberOf<N>,
+): Result.Result<JsonTree<N>, JsonDecodeError> => {
+  const state: ReaderState<N> = { text, numberOf, index: 0, value: null };
+  const stack: Array<Container<N>> = [];
+  let step = readValue(state, stack);
+  while (step === HAS_VALUE || step === NEED_VALUE) {
+    step = step === HAS_VALUE ? afterValue(state, stack) : readValue(state, stack);
+  }
+  if (step !== DONE) {
+    return Result.fail({ position: state.index });
+  }
+  skipWhitespace(state);
+  return state.index === state.text.length
+    ? Result.succeed(state.value)
+    : Result.fail({ position: state.index });
+};
 
 /** `Jason.decode/1`. Jason decodes `-0` as the integer 0. */
 export const decodeJson = (text: string): Result.Result<JsonValue, JsonDecodeError> =>
-  new JsonReader<number>(text, (_literal, value, isFloat) =>
+  decodeWith<number>(text, (_literal, value, isFloat) =>
     Object.is(value, -0) && !isFloat ? 0 : value,
-  ).decode();
+  );
 
 /**
  * A number as Jason decodes it: an exact integer, or a float. JavaScript
@@ -377,7 +417,7 @@ export class JsonNumber {
 export const decodeJsonLiterals = (
   text: string,
 ): Result.Result<JsonTree<JsonNumber>, JsonDecodeError> =>
-  new JsonReader<JsonNumber>(
+  decodeWith<JsonNumber>(
     text,
     (literal, value, isFloat) => new JsonNumber(literal, value, isFloat),
-  ).decode();
+  );

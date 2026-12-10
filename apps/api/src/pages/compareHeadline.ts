@@ -7,9 +7,11 @@ import type {
   CheckpointPair,
   CheckpointSide,
   CompareResult,
+  CompositionCategory,
   ProfileState,
   SideResult,
 } from "@isagentready/rankings-page/compare-model";
+import { categoryComposition } from "@isagentready/report/next/composition";
 import type { ReportV4 } from "@isagentready/report/next/report-v4";
 import { profileLabel } from "@isagentready/scanner/methodology";
 import { stepOfHeadlineCategory } from "@isagentready/scanner/methodology-2027-01";
@@ -54,6 +56,30 @@ const pairedCheckpoints = (
   }));
 };
 
+const journeyOrder = ["find", "read", "act"] as const;
+
+/** How the headline score is built, with the numbers of the scan report, in journey order. */
+const composition = (report: ReportV4): ReadonlyArray<CompositionCategory> =>
+  Arr.flatMap(journeyOrder, (step) =>
+    Arr.flatMap(report.categories, (category) =>
+      stepOfHeadlineCategory[category.id] === step
+        ? [
+            {
+              id: category.id,
+              step,
+              label: category.label,
+              weight: category.weight,
+              state: category.state,
+              unavailable_reason: category.unavailable_reason,
+              percentage: category.percentage,
+              grade: category.grade,
+              ...categoryComposition(report, category),
+            },
+          ]
+        : [],
+    ),
+  );
+
 export const headlineSide = (report: ReportV4, waf: string | null): SideResult => ({
   domain: report.domain,
   score: report.overall_score,
@@ -84,6 +110,8 @@ export const headlineSide = (report: ReportV4, waf: string | null): SideResult =
         )
       : [],
   ),
+  composition: composition(report),
+  scanId: report.id,
 });
 
 const profileState = (profile: ReportV4["profiles"]["ai_search_visibility"]): ProfileState =>

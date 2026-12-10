@@ -6,7 +6,8 @@
     ".": "./src/worker.ts",
     "./http": "./src/http/Api.ts",
     "./observability": "./src/config/observability.ts",
-    "./indexing": "./src/config/indexing.ts"
+    "./indexing": "./src/config/indexing.ts",
+    "./scan-target": "./src/scans/target.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",

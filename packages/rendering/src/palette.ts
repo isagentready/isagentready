@@ -3,6 +3,11 @@
  * `IsagentreadyWeb.ReportHTML` and `OgImageGenerator`. Each color is a
  * constant: no value from a scanned site chooses a color.
  */
+import {
+  categoryTonePrintHex,
+  type HeadlineCategory,
+  headlineCategoryTones,
+} from "@isagentready/ui/category-tones";
 import * as Arr from "effect/Array";
 
 /** The five scored categories in the canonical order of the report. */
@@ -74,29 +79,43 @@ export const scoreTextHex = (score: number | null): string => {
   return score >= 40 ? "#A16207" : "#C53030";
 };
 
-/**
- * The color of each headline category of report 4.0: the `--color-cat-*`
- * tokens of `packages/ui` (OKLCH converted to sRGB), so the PDF and the OG
- * image use the colors of the result view.
- */
-export const headlineCategoryHex: Readonly<
-  Record<"access_discovery" | "readable_content" | "interaction" | "agent_interfaces", string>
-> = {
-  access_discovery: "#6B83FB",
-  readable_content: "#00CF9D",
-  interaction: "#2AC4CC",
-  agent_interfaces: "#F6B900",
+type HeadlineCategoryId =
+  | "access_discovery"
+  | "readable_content"
+  | "interaction"
+  | "agent_interfaces";
+
+/** The design system slug of a headline category id: `agent_interfaces` is `agent-interfaces`. */
+const headlineSlugs: Readonly<Record<HeadlineCategoryId, HeadlineCategory>> = {
+  access_discovery: "access-discovery",
+  readable_content: "readable-content",
+  interaction: "interaction",
+  agent_interfaces: "agent-interfaces",
 };
 
-/** The background of each headline category of report 4.0: the color at about 8 % on white. */
-export const headlineCategoryBgHex: Readonly<
-  Record<"access_discovery" | "readable_content" | "interaction" | "agent_interfaces", string>
-> = {
-  access_discovery: "#F0F3FF",
-  readable_content: "#EBFBF6",
-  interaction: "#ECF9FA",
-  agent_interfaces: "#FEF8E6",
+const headlinePrintColors = (
+  field: "color" | "background",
+): Readonly<Record<HeadlineCategoryId, string>> => {
+  const of = (id: HeadlineCategoryId): string =>
+    categoryTonePrintHex[headlineCategoryTones[headlineSlugs[id]]][field];
+  return {
+    access_discovery: of("access_discovery"),
+    readable_content: of("readable_content"),
+    interaction: of("interaction"),
+    agent_interfaces: of("agent_interfaces"),
+  };
 };
+
+/**
+ * The color of each headline category of report 4.0. The tone comes from the design system
+ * table `headlineCategoryTones`, so the PDF uses the colors of the result view.
+ */
+export const headlineCategoryHex: Readonly<Record<HeadlineCategoryId, string>> =
+  headlinePrintColors("color");
+
+/** The background of each headline category of report 4.0: a light tint of the color. */
+export const headlineCategoryBgHex: Readonly<Record<HeadlineCategoryId, string>> =
+  headlinePrintColors("background");
 
 /** The colors of a score tone of report 4.0: the vivid color, a dark text color and a background. */
 export const toneHex: Readonly<

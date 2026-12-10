@@ -24,6 +24,7 @@ import {
   importSearchConsole,
 } from "@isagentready/outcomes/imports";
 import { forSite } from "@isagentready/outcomes/timeline";
+import { downcase } from "@isagentready/scanner/elixir";
 import { formatIsoDate, parseIsoDate, parseIsoDateTime } from "@isagentready/scanner/iso8601";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -92,7 +93,7 @@ const trimLeading = (value: string, prefix: string): string => {
 /** `OutcomeImportController.normalize_property/1`. */
 const normalizeProperty = (property: string): string => {
   const withoutScheme = trimLeading(
-    trimLeading(Str.toLowerCase(Str.trim(property)), "https://"),
+    trimLeading(downcase(Str.trim(property)), "https://"),
     "http://",
   );
   const withoutTrailingSlash = Str.replace(/\/+$/u, "")(withoutScheme);

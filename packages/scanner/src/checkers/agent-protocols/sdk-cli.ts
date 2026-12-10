@@ -71,6 +71,23 @@ const sdkCommand = new RegExp(
   "gi",
 );
 const codeSelector = "pre, code, kbd, samp";
+
+/** A C0 control or a space: U+0000 to U+0020. */
+const isC0OrSpace = (character: string | undefined): boolean =>
+  character !== undefined && character <= " ";
+
+/** Strips C0 controls and spaces at both ends, as the URL parser does. */
+const stripUrlEdges = (value: string): string => {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isC0OrSpace(value[start])) {
+    start += 1;
+  }
+  while (end > start && isC0OrSpace(value[end - 1])) {
+    end -= 1;
+  }
+  return Str.slice(value, start, end);
+};
 const spaces = new RegExp(`${s}+`, "g");
 const cliWord = /\bCLI\b/;
 const sdkWord = /\bSDKs?\b/i;
@@ -126,7 +143,9 @@ const registryLinks = (html: string): ReadonlyArray<string> =>
 
 const isSdkRegistry = (html: string): boolean =>
   Arr.some(find(parseDocument(html), "a[href]"), (link) => {
-    const href = getAttribute(link, "href") ?? "";
+    // The URL parser strips only C0 controls and spaces around an href. A
+    // no-break space stays, and the link then resolves on the site itself.
+    const href = stripUrlEdges(getAttribute(link, "href") ?? "");
     return (
       sdkWord.test(text(link)) &&
       Arr.some(registries, ([registry, pattern]) => registry !== "homebrew" && pattern.test(href))

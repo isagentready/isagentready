@@ -12,6 +12,7 @@ import {
   isRedirect,
   RouterContextProvider,
 } from "@tanstack/react-router";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { RankingsRouteView } from "../src/pages/rankings-page.tsx";
@@ -91,11 +92,36 @@ const sortSelect = (html: string): string =>
 const results = (html: string): string =>
   html.split('id="rankings-results"')[1]?.split("<details")[0] ?? "";
 
+type Node = DefaultTreeAdapterMap["childNode"];
+type Element = DefaultTreeAdapterMap["element"];
+
+/** The elements of a tree with a tag name, in document order. */
+const elementsNamed = (nodes: ReadonlyArray<Node>, tagName: string): ReadonlyArray<Element> =>
+  nodes.flatMap((node) => [
+    ...("tagName" in node && node.tagName === tagName ? [node] : []),
+    ...("childNodes" in node ? elementsNamed(node.childNodes, tagName) : []),
+  ]);
+
+/** The text of all descendants of a node. */
+const textOf = (node: Node): string =>
+  node.nodeName === "#text" && "value" in node
+    ? node.value
+    : "childNodes" in node
+      ? node.childNodes.map(textOf).join("")
+      : "";
+
+/**
+ * The parsed fragment. A browser without scripts parses the content of a
+ * `noscript` element as elements, so the parser does the same.
+ */
+const parse = (html: string): ReadonlyArray<Node> =>
+  parseFragment(html, { scriptingEnabled: false }).childNodes;
+
 /** The links of a part of the page: the href and the visible text of each. */
 const links = (html: string): ReadonlyArray<readonly [string, string]> =>
-  Array.from(html.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs), (match) => [
-    (/href="([^"]*)"/.exec(match[1] ?? "")?.[1] ?? "").replaceAll("&amp;", "&"),
-    (match[2] ?? "").replaceAll(/<[^>]*>/g, "").trim(),
+  elementsNamed(parse(html), "a").map((anchor) => [
+    anchor.attrs.find((attribute) => attribute.name === "href")?.value ?? "",
+    textOf(anchor).trim(),
   ]);
 
 /** The opening tag of the element with an id. */
@@ -275,7 +301,7 @@ describe("the filter form without JavaScript", () => {
     // Issue 332: without JavaScript a phone showed no category control. The Filters button and
     // the pills were hidden, and the table hides its category headers below 1024 px.
     const pillsWrapper = (html: string): string =>
-      /<div class="([^"]*)"><nav[^>]*id="category-filter"/.exec(html)?.[1] ?? "";
+      /<div[^>]*\sclass="([^"]*)"><nav[^>]*id="category-filter"/.exec(html)?.[1] ?? "";
     const withTable = pillsWrapper(render(defaultShellConfig, {}));
     expect(withTable.split(" ")).toContain("hidden");
     expect(withTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
@@ -283,6 +309,40 @@ describe("the filter form without JavaScript", () => {
     const withoutTable = pillsWrapper(render(defaultShellConfig, { rows: [], total: 0 }));
     expect(withoutTable.split(" ")).toContain("lg:block");
     expect(withoutTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
+  });
+
+  it("names the submit button Zoeken on the Dutch page", () => {
+    // Public issue 26: the button shared the message of the category label and read
+    // "Zoeksignalen" ("search signals").
+    const submit = (html: string): string => {
+      const noscript = elementsNamed(parse(html), "noscript")[0];
+      const button = noscript === undefined ? undefined : elementsNamed([noscript], "button")[0];
+      return button === undefined ? "" : textOf(button);
+    };
+    expect(submit(render(defaultShellConfig, {}, "nl"))).toBe("Zoeken");
+    expect(submit(render(defaultShellConfig, {}, "en"))).toBe("Search");
+  });
+});
+
+describe("the Filters button on a narrow screen", () => {
+  it("names each part that it shows in aria-controls", () => {
+    // Public issue 25: the button named only the selects, not the category pills.
+    const html = render(defaultShellConfig, {});
+    const controls = /aria-controls="([^"]*)"/.exec(tagOf(html, "rankings-filters-toggle"))?.[1];
+    const ids = (controls ?? "").split(" ");
+    expect(ids).toEqual(["rankings-filter-controls", "rankings-category-controls"]);
+    for (const id of ids) {
+      expect(tagOf(html, id)).not.toBe("");
+    }
+    expect(html).toMatch(/id="rankings-category-controls"[^>]*><nav[^>]*id="category-filter"/);
+  });
+
+  it("names only the selects on webmcpaudit.com, which shows no category pills", () => {
+    const html = render(webmcp, {});
+    expect(tagOf(html, "rankings-filters-toggle")).toContain(
+      'aria-controls="rankings-filter-controls"',
+    );
+    expect(html).not.toContain("rankings-category-controls");
   });
 });
 

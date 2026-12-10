@@ -5,7 +5,7 @@ import type { ChartRender } from "./chart-host.ts";
 import { appendAll, legendItem, pathTransition, styledElement } from "./dom.ts";
 import { formatCompact, formatPercent } from "./formatters.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
-import { colorSequence, getColor, getThemeColors } from "./theme.ts";
+import { getColor, getThemeColors, sequenceColor } from "./theme.ts";
 import { hideTooltip, showSimpleTooltip } from "./tooltip.ts";
 
 type DonutChartConfig = {
@@ -63,7 +63,7 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
   const segments: ReadonlyArray<Segment> = config.segments.map((segment, index) => ({
     label: segment.label,
     value: segment.value,
-    color: getColor(segment.color ?? colorSequence[index % colorSequence.length] ?? "coral"),
+    color: getColor(segment.color ?? sequenceColor(index), element),
     glowId: `${element.id}-seg-glow-${segment.label.replaceAll(/\W/g, "")}`,
   }));
   select(element).select("svg").remove();

@@ -5,6 +5,7 @@ import type {
 } from "../../src/features/score-composition.tsx";
 import type { GradeScaleBand } from "../../src/features/grade-scale.tsx";
 import type { JourneyStep } from "../../src/features/journey-strip.tsx";
+import { headlineCategoryStyles } from "../../src/lib/helpers.tsx";
 
 export const gradeBands202701: ReadonlyArray<GradeScaleBand> = [
   { grade: "A", min: 90, band: "green" },
@@ -116,8 +117,7 @@ const access: CompositionCategory = {
   id: "access_discovery",
   label: "Access and discovery",
   note: "35 of 100 pts",
-  icon: "ph-magnifying-glass-duotone",
-  tone: "discovery",
+  ...headlineCategoryStyles["access-discovery"],
   share: 35,
   shareText: "35 pts",
   percentage: 100,
@@ -131,8 +131,7 @@ const readable: CompositionCategory = {
   ...access,
   id: "readable_content",
   label: "Readable content",
-  icon: "ph-article-duotone",
-  tone: "semantics",
+  ...headlineCategoryStyles["readable-content"],
 };
 
 const interaction: CompositionCategory = {
@@ -140,8 +139,7 @@ const interaction: CompositionCategory = {
   id: "interaction",
   label: "Interaction",
   note: "15 of 100 pts",
-  icon: "ph-cursor-click-duotone",
-  tone: "search",
+  ...headlineCategoryStyles["interaction"],
   share: 15,
   shareText: "15 pts",
 };
@@ -150,8 +148,7 @@ const agentInterfaces: CompositionCategory = {
   ...interaction,
   id: "agent_interfaces",
   label: "Agent interfaces",
-  icon: "ph-plugs-connected-duotone",
-  tone: "protocols",
+  ...headlineCategoryStyles["agent-interfaces"],
   percentage: 70,
   grade: "C",
   band: "orange",

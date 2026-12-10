@@ -86,18 +86,13 @@ describe("MCPResponse", () => {
     expect(bodyOf(`${repeat(": c\n\n", 99)}data: ${message}\n\n`)).not.toBe(invalid);
   });
 
-  it(
-    "reads a hostile stream in linear time",
-    () => {
-      expectLinearTime(
-        1,
-        (scale) => [repeat("data:\n", 2_500 * scale), `${repeat("\n", 12_500 * scale)}data: x\n\n`],
-        (streams) => {
-          for (const stream of streams) {
-            bodyOf(stream);
-          }
-        },
-      );
+  it.each([
+    ["many empty data lines", 2_500, (size: number) => repeat("data:\n", size)],
+    ["many leading newlines", 12_500, (size: number) => `${repeat("\n", size)}data: x\n\n`],
+  ] as const)(
+    "reads a hostile stream (%s) in linear time",
+    (_name, size, make) => {
+      expectLinearTime(size, make, bodyOf);
     },
     heavyTestTimeout,
   );

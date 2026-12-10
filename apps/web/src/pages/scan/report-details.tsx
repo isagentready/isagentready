@@ -386,8 +386,8 @@ const categoryState = (category: PageCategory, blocked: boolean): string => {
 const appearanceOf = (category: PageCategory): { icon: string; band?: ScoreBand } => {
   const band = reportGradeBand(category.grade);
   return band === undefined
-    ? { icon: categoryDesign[category.id].icon }
-    : { icon: categoryDesign[category.id].icon, band };
+    ? { icon: categoryDesign(category.id).icon }
+    : { icon: categoryDesign(category.id).icon, band };
 };
 
 /** The order of the checkpoint rows: failed, partial, passed, then not applicable and not measured. */
@@ -432,7 +432,7 @@ const CategoryResult = ({
     <CategorySection
       id={`cat-${category.id}`}
       label={category.label}
-      category={categoryDesign[category.id].tone}
+      category={categoryDesign(category.id).tone}
       appearance={appearanceOf(category)}
       score={scored ? category.percentage : null}
       weight={scored ? category.weight : null}

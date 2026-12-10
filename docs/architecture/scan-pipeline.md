@@ -155,7 +155,7 @@ Why 30 minutes (proposal): a visitor who waits longer has left the page, and a m
 One `ScanProgressHub` Durable Object exists for each scan. Its name is the scan id.
 
 - The pipeline sends `ProgressUpdate` values: `Queued` (with the queue position), `Starting`, `Running`, `Progress`, `Completed`, `Failed`, `Canceled`. A `Queued` update changes only a `queued` scan, and only when the position changes. Each later phase clears the position.
-- The object folds each update into one `ScanProgressState` (`applyUpdate` in `packages/scan-progress/src/messages.ts`) and keeps it in its storage. A terminal state does not change again. The percentage never goes down.
+- The object folds each update into one `ScanProgressState` (`applyUpdate` in `packages/scan-progress/src/messages.ts`) and keeps it in its storage. A terminal state does not change again. The percentage never goes down. `ScanProgressState` also keeps `steps`, a map from checker id to `active`, `done` or `error`, so a reconnecting subscriber receives the outcomes of earlier checkers. A `Starting` update clears `steps` for a retry.
 - Each change goes to each open WebSocket as `{ "type": "state", "state": ... }`. A new subscriber gets the current state at once. A subscriber never needs an earlier message.
 - The sockets hibernate. An object without a change costs nothing.
 - A message from a subscriber changes nothing. Only the pipeline publishes, over internal RPC.

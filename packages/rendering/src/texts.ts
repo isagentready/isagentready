@@ -93,6 +93,8 @@ export interface RenderTexts {
   readonly summary: (domain: string) => string;
   readonly summaryScore: (score: number, grade: string) => string;
   readonly summaryUnavailable: string;
+  /** The summary of a category headline without a score, as on WebMCP Audit. */
+  readonly summaryCategoryUnavailable: (category: string) => string;
   readonly methodology: (version: string) => string;
   readonly generatedBy: string;
   readonly categoryBreakdown: string;

@@ -13,6 +13,7 @@
  * match, because its region is a part of the first one. The scan then moves
  * to the next `>`. Searches for inner parts only move forward (see `finder`).
  */
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
@@ -47,7 +48,7 @@ export const finder = (pattern: RegExp, text: string): ((from: number) => Span |
   };
 };
 
-/** The page with tables of the next `>` and the next quote, built in one pass. */
+/** The page with cached forward lookups for the next `>` and the next quote. */
 export interface Markup {
   readonly html: string;
   /** The first `>` at or after `from`, or -1. */
@@ -56,33 +57,86 @@ export interface Markup {
   readonly nextQuote: (from: number) => number;
 }
 
-/**
- * The table of the next match of a one-character pattern for each index:
- * each index up to a match gets that match. One pass over the matches.
- */
-const nextTable = (html: string, pattern: RegExp): Int32Array => {
-  const table = new Int32Array(html.length + 1);
+const quotePattern = /["']/g;
+
+const buildDirectTable = (limit: number, findFrom: (start: number) => number): Int32Array => {
+  const table = new Int32Array(limit);
   let from = 0;
-  for (const match of Str.matchAll(html, pattern)) {
-    const index = match.index ?? from;
-    table.fill(index, from, index + 1);
-    from = index + 1;
+  while (from < limit) {
+    const found = findFrom(from);
+    if (found === -1 || found >= limit) {
+      table.fill(-1, from);
+      break;
+    }
+    table.fill(found, from, found + 1);
+    from = found + 1;
   }
-  table.fill(-1, from);
   return table;
 };
 
-export const makeMarkup = (html: string): Markup => {
-  const lookup =
-    (table: Int32Array) =>
-    (from: number): number =>
-      from >= html.length ? -1 : (table[Math.max(from, 0)] ?? -1);
-  return {
-    html,
-    nextGreater: lookup(nextTable(html, />/g)),
-    nextQuote: lookup(nextTable(html, /["']/g)),
+interface SearchState {
+  cachedFrom: number;
+  cachedIndex: number;
+  noMatchFrom: number;
+  table: Int32Array | undefined;
+}
+
+const lookupForward = (
+  state: SearchState,
+  start: number,
+  findFrom: (start: number) => number,
+): number => {
+  if (state.cachedFrom !== -1 && state.cachedIndex >= start) {
+    return state.cachedIndex;
+  }
+  const found = findFrom(start);
+  state.cachedFrom = start;
+  if (found === -1) {
+    state.noMatchFrom = Math.min(state.noMatchFrom, start);
+    state.cachedIndex = -1;
+    return -1;
+  }
+  state.cachedIndex = found;
+  return found;
+};
+
+/**
+ * Memoizes forward scans while queries stay monotonic. On the first backward
+ * lookup, builds a direct lookup table once up to `noMatchFrom` so every later
+ * lookup runs in O(1) while forward-only scans allocate no table.
+ */
+const cachedSearch = (
+  length: number,
+  findFrom: (start: number) => number,
+): ((from: number) => number) => {
+  const state: SearchState = {
+    cachedFrom: -1,
+    cachedIndex: -1,
+    noMatchFrom: length,
+    table: undefined,
+  };
+  return (from) => {
+    const start = Math.max(from, 0);
+    if (start >= state.noMatchFrom) {
+      return -1;
+    }
+    if (state.table === undefined && state.cachedFrom !== -1 && start < state.cachedFrom) {
+      state.table = buildDirectTable(state.noMatchFrom, findFrom);
+    }
+    return state.table !== undefined
+      ? (state.table[start] ?? -1)
+      : lookupForward(state, start, findFrom);
   };
 };
+
+export const makeMarkup = (html: string): Markup => ({
+  html,
+  nextGreater: cachedSearch(html.length, (start) => {
+    const found = Str.indexOf(html, ">", start);
+    return Option.isSome(found) ? found.value : -1;
+  }),
+  nextQuote: cachedSearch(html.length, (start) => indexFrom(quotePattern, html, start)),
+});
 
 /** The number of matches of a global pattern. No pattern of this checker matches the empty string. */
 export const countMatches = (pattern: RegExp, text: string): number => {

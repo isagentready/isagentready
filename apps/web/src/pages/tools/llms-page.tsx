@@ -45,7 +45,7 @@ export const downloadHref = (text: string): string =>
   `data:text/plain;charset=utf-8,${encodeUnreserved(text)}`;
 
 type Source = {
-  readonly domain: string;
+  readonly domain: string | null;
   readonly host: string;
   readonly draft: LlmsDraft;
 };

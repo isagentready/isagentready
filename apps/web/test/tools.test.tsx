@@ -22,6 +22,7 @@ import {
   displayText,
   inputHost,
   maxInlineLength,
+  scanDomainOf,
 } from "../src/pages/tools/display.ts";
 import { downloadHref, ExistingLlmsTxt, LlmsOutput } from "../src/pages/tools/llms-page.tsx";
 import { RobotsResult } from "../src/pages/tools/robots-page.tsx";
@@ -110,7 +111,26 @@ describe("displayText", () => {
     expect(inputHost(" https://www.example.com:8443/x ")).toBe("www.example.com");
     // `URI.parse/1` keeps an internationalized name; `new URL` gives punycode.
     expect(inputHost("bücher.invalid")).toBe("bücher.invalid");
+    expect(inputHost("ΟΣ-1.gr")).toBe("οσ-1.gr");
     expect(inputHost("https://user:pw@Shop.Example?q=1")).toBe("shop.example");
+  });
+
+  it("names the domain that the scan API scans, without each leading `www.` label", () => {
+    expect(scanDomainOf("https://www.www.example.org/", "www.www.example.org")).toBe("example.org");
+    expect(scanDomainOf("https://[2001:db8::1]/", "WWW.www.Example.org")).toBe("example.org");
+    // The lower case of the scan API (`String.downcase/1`).
+    expect(scanDomainOf("https://[2001:db8::1]/", "WWW.ΟΣ-1.gr")).toBe("οσ-1.gr");
+    expect(scanDomainOf("https://www.example.org/x", "example.org")).toBe("example.org");
+  });
+
+  it("gives no domain when the scan API refuses both hosts", () => {
+    expect(scanDomainOf("https://www.www.com/", "www.www.com")).toBeNull();
+    expect(scanDomainOf("https://[2001:db8::1]/", "www.www.www.")).toBeNull();
+  });
+
+  it("skips a final URL that the scan API refuses", () => {
+    expect(scanDomainOf("https://www.www.192.0.2.1/", "example.org")).toBe("example.org");
+    expect(scanDomainOf("https://a..example.org/", "example.org")).toBe("example.org");
   });
 });
 

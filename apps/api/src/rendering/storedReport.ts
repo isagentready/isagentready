@@ -18,7 +18,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { loadStoredScan, projectionBuilder, projectionDependencies } from "../reports/builder.ts";
 
-interface LoadedReport {
+export interface LoadedReport {
   readonly scan: StoredScan;
   readonly report: ReportV3 | ReportV4;
 }

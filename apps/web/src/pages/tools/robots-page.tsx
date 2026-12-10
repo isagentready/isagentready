@@ -17,7 +17,7 @@ import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { RobotsTest } from "@isagentready/tools/wire";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { robotsNotice } from "./copy.ts";
-import { displayText } from "./display.ts";
+import { displayText, scanDomainOf } from "./display.ts";
 import {
   ToolFailureCallout,
   ToolFormError,
@@ -570,7 +570,14 @@ export const RobotsPage = ({
       <ToolScanCta
         id="robots-scan-cta"
         locale={locale}
-        domain={tool.result?.target?.domain ?? null}
+        domain={
+          // The submitted URL keeps the spelling that the scan API reads.
+          tool.result?.target === undefined ||
+          tool.result.target === null ||
+          tool.resultInput === undefined
+            ? null
+            : scanDomainOf(tool.resultInput.url, tool.result.target.origin)
+        }
         tool="robots"
         checkpointCount={checkpointCount}
       />

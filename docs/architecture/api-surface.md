@@ -221,6 +221,7 @@ These endpoints sit under `/internal/web/*` and require `INTERNAL_API_SECRET`. T
 
 | Endpoint | Package function | Auth | Limit | State |
 | --- | --- | --- | --- | --- |
+| `POST /internal/web/scans` | `initiateScans`, as `POST /api/v1/scan`; the answer adds `initiation` (`created` or `active`) for the web analytics (#409) | internal secret | the limits of `POST /api/v1/scan` | done |
 | `POST /internal/web/report-requests` | `requestReport` (`scanPage/reportRequest.ts`), `LeadMailOutbox` | internal secret | `lead` (20 per hour per address) | done |
 | `POST /internal/web/leads/verify` | `verifyReportRequest`, `verifyLegacyEmail` (`packages/leads`), `ReportWorkflow.start` | internal secret; signed token in request body | `email_link` (100 per hour per address); `cache-control: no-store` | done |
 | `POST /internal/web/leads/unsubscribe` | `unsubscribe` (`packages/leads`) | internal secret; signed token in request body | exempt (RFC 8058 one-click); `cache-control: no-store` | done |

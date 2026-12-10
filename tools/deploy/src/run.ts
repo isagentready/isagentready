@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { DeployError } from "./plan.ts";
+import { CoverageStepError, DEPLOYED_WITH_COVERAGE_FAILURE, DeployError } from "./plan.ts";
 
 /** The wait between SIGTERM and SIGKILL when a command passes its time limit. */
 const FORCE_KILL_AFTER = "5 seconds";
@@ -45,7 +45,10 @@ export const run = (
       }),
     );
     if (exitCode !== 0) {
-      return yield* new DeployError({ message: `${name} ended with exit code ${exitCode}.` });
+      return yield* new DeployError({
+        message: `${name} ended with exit code ${exitCode}.`,
+        exitCode,
+      });
     }
   });
   return timeLimit === undefined
@@ -63,27 +66,35 @@ export const run = (
       );
 };
 
-/** Prints the message of a deploy error and makes the process end with exit code 1. */
-const report = (error: DeployError): Effect.Effect<void> =>
-  Console.error(error.message).pipe(
-    Effect.andThen(
-      Effect.sync(() => {
-        process.exitCode = 1;
-      }),
-    ),
-  );
+/** Prints the message of an error and makes the process end with `exitCode`. */
+const report =
+  (exitCode: number) =>
+  (error: DeployError | CoverageStepError): Effect.Effect<void> =>
+    Console.error(error.message).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          process.exitCode = exitCode;
+        }),
+      ),
+    );
 
-/** Runs an entry: a deploy error prints its message and sets exit code 1. */
+/**
+ * Runs an entry. A deploy error prints its message and sets exit code 1. A coverage step error
+ * prints its message and sets `DEPLOYED_WITH_COVERAGE_FAILURE`.
+ */
 export const runEntry = (
   program: Effect.Effect<
     void,
-    DeployError | PlatformError.PlatformError,
+    DeployError | CoverageStepError | PlatformError.PlatformError,
     NodeServices.NodeServices
   >,
 ): void =>
   NodeRuntime.runMain(
     program.pipe(
-      Effect.catchTag("@isagentready/deploy-tool/DeployError", report),
+      Effect.catchTags({
+        "@isagentready/deploy-tool/DeployError": report(1),
+        "@isagentready/deploy-tool/CoverageStepError": report(DEPLOYED_WITH_COVERAGE_FAILURE),
+      }),
       Effect.provide(NodeServices.layer),
     ),
   );

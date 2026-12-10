@@ -7,21 +7,19 @@
 import { m } from "@isagentready/i18n";
 import type { ScanPage } from "@isagentready/scan-page/model";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
-import { Button } from "@isagentready/ui/core/button";
+import { AsyncCopyButton } from "@isagentready/ui/core/async-copy-button";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { latestPath, snapshotPath } from "./paths.ts";
 import { loadScanExport } from "./server-functions.ts";
-import { dispatchSnippetCopied } from "@isagentready/ui/usage-events";
-
-type CopyStatus = "idle" | "copied" | "failed";
 
 /** The path of the page with the export query. */
 const exportHref = (page: ScanPage, locale: string, format: "markdown" | "prompt"): string =>
   `${page.snapshot ? snapshotPath(locale, page.domain, page.scan.id) : latestPath(locale, page.domain)}?export=${format}`;
 
-const copyPrompt = async (page: ScanPage, locale: string, site: string): Promise<CopyStatus> => {
-  const result = await loadScanExport({
+/** Loads the prompt. The promise rejects with the `ApiError` when the prompt does not load. */
+const loadPrompt = (page: ScanPage, locale: string, site: string): Promise<string> =>
+  loadScanExport({
     data: {
       domain: page.domain,
       scanId: page.snapshot ? page.scan.id : "",
@@ -30,15 +28,7 @@ const copyPrompt = async (page: ScanPage, locale: string, site: string): Promise
       site,
       format: "prompt",
     },
-  }).catch(() => null);
-  if (result === null || !result.ok) {
-    return "failed";
-  }
-  return navigator.clipboard.writeText(result.data.text).then(
-    (): CopyStatus => "copied",
-    (): CopyStatus => "failed",
-  );
-};
+  }).then((result) => (result.ok ? result.data.text : Promise.reject(result.error)));
 
 export const ExportSection = ({
   page,
@@ -48,63 +38,46 @@ export const ExportSection = ({
   readonly page: ScanPage;
   readonly locale: string;
   readonly site: string;
-}): ReactElement => {
-  const [status, setStatus] = useState<CopyStatus>("idle");
-  return (
-    <section id="report-exports">
-      <ResultDisclosure
-        icon="ph-export-bold"
-        title={m.web_markdown_or_a_prompt_for_your_cd22eefa()}
-        subtitle={m.web_markdown_for_your_notes_or_a_e92de77b()}
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-base-content/80">
-            {m.web_the_prompt_holds_text_from_the_39878dab()}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              icon="ph-copy-bold"
-              onClick={(event) => {
-                // A fixed id only: the prompt holds the scanned domain.
-                dispatchSnippetCopied(event.currentTarget, {
-                  snippet: "report-prompt",
-                  row: undefined,
-                });
-                void copyPrompt(page, locale, site).then(setStatus);
-              }}
+}): ReactElement => (
+  <section id="report-exports">
+    <ResultDisclosure
+      icon="ph-export-bold"
+      title={m.web_markdown_or_a_prompt_for_your_cd22eefa()}
+      subtitle={m.web_markdown_for_your_notes_or_a_e92de77b()}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-base-content/80">
+          {m.web_the_prompt_holds_text_from_the_39878dab()}
+        </p>
+        <AsyncCopyButton
+          load={() => loadPrompt(page, locale, site)}
+          snippet="report-prompt"
+          success={m.web_prompt_copied_3b3b758b()}
+          failure={m.web_could_not_copy_the_prompt_d4d32bdd()}
+        >
+          {m.web_copy_the_prompt_2fce9585()}
+        </AsyncCopyButton>
+        <ul className="space-y-1 text-sm">
+          <li>
+            <TextLink
+              href={exportHref(page, locale, "prompt")}
+              icon="ph-download-simple-bold"
+              className="min-h-6"
             >
-              {m.web_copy_the_prompt_2fce9585()}
-            </Button>
-            <span role="status" aria-live="polite" className="text-sm">
-              {status === "copied" && m.web_prompt_copied_3b3b758b()}
-              {status === "failed" && m.web_could_not_copy_the_prompt_d4d32bdd()}
-            </span>
-          </div>
-          <ul className="space-y-1 text-sm">
-            <li>
-              <TextLink
-                href={exportHref(page, locale, "prompt")}
-                icon="ph-download-simple-bold"
-                className="min-h-6"
-              >
-                {m.web_download_the_prompt_96e0c4a2()}
-              </TextLink>
-            </li>
-            <li>
-              <TextLink
-                href={exportHref(page, locale, "markdown")}
-                icon="ph-download-simple-bold"
-                className="min-h-6"
-              >
-                {m.web_download_markdown_858538ac()}
-              </TextLink>
-            </li>
-          </ul>
-        </div>
-      </ResultDisclosure>
-    </section>
-  );
-};
+              {m.web_download_the_prompt_96e0c4a2()}
+            </TextLink>
+          </li>
+          <li>
+            <TextLink
+              href={exportHref(page, locale, "markdown")}
+              icon="ph-download-simple-bold"
+              className="min-h-6"
+            >
+              {m.web_download_markdown_858538ac()}
+            </TextLink>
+          </li>
+        </ul>
+      </div>
+    </ResultDisclosure>
+  </section>
+);

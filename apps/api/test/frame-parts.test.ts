@@ -80,6 +80,14 @@ describe("rateRule (RateLimiter.rate_check_path/2)", () => {
     ["/health/detailed", undefined],
     ["/api/v2/rankings", { bucket: "api", advertise: true }],
     ["/a2a/v1/tasks", { bucket: "api", advertise: true }],
+    // The scan start of the web app counts as `POST /api/v1/scan` does (#409).
+    ["/internal/web/scans", { bucket: "api", advertise: true }],
+    ["/internal/web/scan-page", undefined],
+    // The router ignores a trailing slash and the case, and accepts a segment parameter.
+    ["/internal/web/scans/", { bucket: "api", advertise: true }],
+    ["/Internal/Web/Scans", { bucket: "api", advertise: true }],
+    ["/internal/web/scans;x", { bucket: "api", advertise: true }],
+    ["/internal/web/scans/abc/state", undefined],
     ["/mcp", { bucket: "mcp", advertise: true }],
     ["/mcp/server-card", undefined],
     ["/.well-known/api-catalog", { bucket: "discovery", advertise: false }],

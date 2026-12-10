@@ -3,6 +3,7 @@
  * exclude every other tracked file from `fallow coverage upload-inventory`.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { parseSync } from "oxc-parser";
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -92,7 +93,7 @@ const BASE: Record<string, string> = {
 const scopeFailure = (files: Record<string, string>): string => {
   const { tracked, read } = repository(files);
   return Effect.runSync(
-    Effect.match(inventoryScope(tracked, read), {
+    Effect.match(inventoryScope(tracked, read, parseSync), {
       onFailure: (error) => error.message,
       onSuccess: () => "no failure",
     }),
@@ -102,7 +103,7 @@ const scopeFailure = (files: Record<string, string>): string => {
 describe("inventoryScope", () => {
   it("keeps the runner and API Worker modules and their workspace imports, without tests, stories and fixtures", () => {
     const { tracked, read } = repository(BASE);
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toEqual([
       "apps/api/src/worker.ts",
       "apps/scan-runner/src/helper.ts",
@@ -147,7 +148,7 @@ describe("inventoryScope", () => {
       ),
       "apps/api/src/data.json": '{"ok": true}',
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("apps/api/src/worker.ts");
     expect(scope.files).not.toContain("packages/rendering/src/font-data.ts");
     expect(scope.files).not.toContain("apps/api/src/data.json");
@@ -163,7 +164,7 @@ describe("inventoryScope", () => {
       ),
       "packages/db/src/web.ts": "export const web = () => 1;",
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("packages/db/src/db.ts");
     expect(scope.files).not.toContain("packages/db/src/web.ts");
   });
@@ -178,7 +179,7 @@ describe("inventoryScope", () => {
       ),
       "packages/db/src/esm.ts": "export const esm = () => 1;",
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("packages/db/src/db.ts");
     expect(scope.files).not.toContain("packages/db/src/esm.ts");
   });
@@ -193,7 +194,7 @@ describe("inventoryScope", () => {
       ),
       "packages/db/src/web.ts": "export const web = () => 1;",
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("packages/db/src/db.ts");
     expect(scope.files).not.toContain("packages/db/src/web.ts");
   });
@@ -220,7 +221,7 @@ describe("inventoryScope", () => {
         "\n",
       ),
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).not.toContain("apps/scan-runner/src/kind.ts");
     expect(scope.files).toContain("apps/scan-runner/src/types.ts");
   });
@@ -274,7 +275,7 @@ describe("inventoryScope", () => {
       "apps/api/src/config/workerCoverage.ts": "export const workerCoverageBuild = () => ({});",
       "apps/api/src/worker.ts": 'export const load = () => import("./config/workerCoverage.ts");',
     });
-    const scope = Effect.runSync(inventoryScope(tracked, read));
+    const scope = Effect.runSync(inventoryScope(tracked, read, parseSync));
     expect(scope.files).toContain("apps/api/src/worker.ts");
     expect(scope.files).not.toContain("apps/api/src/ReplayDocuments.ts");
     expect(scope.files).not.toContain("apps/api/src/config/workerCoverage.ts");
@@ -326,10 +327,13 @@ describe("inventoryScope of this repository", () => {
         const path = yield* Path.Path;
         const root = fileURLToPath(new URL("../../..", import.meta.url));
         const tracked = trackedPaths(yield* git(root, ["ls-files", "--stage", "-z"]));
-        const scope = yield* inventoryScope(tracked, (file) =>
-          fs
-            .readFileString(path.join(root, file))
-            .pipe(Effect.mapError(() => new DeployError({ message: `cannot read ${file}` }))),
+        const scope = yield* inventoryScope(
+          tracked,
+          (file) =>
+            fs
+              .readFileString(path.join(root, file))
+              .pipe(Effect.mapError(() => new DeployError({ message: `cannot read ${file}` }))),
+          parseSync,
         );
         expect(scope.files).toContain("apps/scan-runner/src/runtime.ts");
         expect(scope.files).toContain("apps/api/src/worker.ts");

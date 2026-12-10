@@ -21,6 +21,32 @@ const ENTRIES = {
   destroy: fileURLToPath(new URL("../src/destroy.ts", import.meta.url)),
 };
 
+/**
+ * A module that fails at load like `oxc-parser` without the native binding of the platform. It
+ * declares the export, so the failure comes from the evaluation and not from the link.
+ */
+const BROKEN_PARSER = `data:text/javascript,${encodeURIComponent(
+  'export let parseSync; throw new Error("Cannot find native binding. npm has a bug related to optional dependencies.");',
+)}`;
+
+/**
+ * The Node arguments that resolve `oxc-parser` to `BROKEN_PARSER` (public issue #15). The hook
+ * replaces only that specifier, so every other module loads as in a deploy. `encodeURIComponent`
+ * encodes each double quote, so `BROKEN_PARSER` is safe in a double-quoted string.
+ */
+const MISSING_PARSER = [
+  "--import",
+  `data:text/javascript,${encodeURIComponent(
+    `import { registerHooks } from "node:module";
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === "oxc-parser"
+      ? { url: "${BROKEN_PARSER}", shortCircuit: true }
+      : next(specifier, context),
+});`,
+  )}`,
+];
+
 interface EntryResult {
   readonly exitCode: number;
   readonly stderr: string;
@@ -35,6 +61,7 @@ const runEntry = (
   environment: string,
   extraArgs: ReadonlyArray<string> = [],
   variables: Readonly<Record<string, string>> = {},
+  nodeArgs: ReadonlyArray<string> = [],
 ): Effect.Effect<EntryResult, unknown, NodeServices.NodeServices> =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -46,7 +73,12 @@ const runEntry = (
       const handle = yield* spawner.spawn(
         ChildProcess.make(
           process.execPath,
-          [ENTRIES[entry], ...extraArgs, ...(stage === null ? [] : ["--stage", stage])],
+          [
+            ...nodeArgs,
+            ENTRIES[entry],
+            ...extraArgs,
+            ...(stage === null ? [] : ["--stage", stage]),
+          ],
           { env: { ...variables, PATH: `${bin}:${searchPath}`, ISAGENTREADY_ENV: environment } },
         ),
       );
@@ -145,6 +177,38 @@ describe("pnpm stack:deploy with an alternate Alchemy config", () => {
   );
 });
 
+describe("pnpm stack:deploy with the -- separator", () => {
+  it.effect("passes the config after -- to Alchemy and reads the stack outputs of it", () =>
+    Effect.gen(function* () {
+      const result = yield* runEntry("deploy", null, "preview", [
+        "--stage",
+        "review",
+        "--",
+        "alternate.ts",
+      ]);
+      expect(result.exitCode).toBe(0);
+      expect(result.alchemyArgs).toBe(
+        "deploy --stage review -- alternate.ts\nstate read isagentready/review/output --config=alternate.ts",
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses two configs with -- before Alchemy starts", () =>
+    Effect.gen(function* () {
+      const result = yield* runEntry("deploy", null, "preview", [
+        "a.ts",
+        "--stage",
+        "review",
+        "--",
+        "b.ts",
+      ]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('"--config" more than once');
+      expect(result.alchemyArgs).toBeNull();
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
 describe("pnpm stack:deploy with arguments that it cannot read with certainty", () => {
   it.effect.each([
     ["--log-format", "json", "alternate.ts"],
@@ -188,11 +252,15 @@ interface CoverageDeployResult extends EntryResult {
 /**
  * Runs the deploy entry with both Fallow Cloud keys in a new repository with one commit. The
  * stand-ins exit with `exitCodes`. The stand-in Fallow Cloud gives `registration` to
- * `POST /v1/deployments`.
+ * `POST /v1/deployments`. `nodeArgs` go to Node before the entry, `deployArgs` go to the entry,
+ * and `environment` is the value of `ISAGENTREADY_ENV`.
  */
 const runCoverageDeploy = (
   exitCodes: { readonly deploy?: number; readonly fallow?: number },
   registration: Answer,
+  nodeArgs: ReadonlyArray<string> = [],
+  deployArgs: ReadonlyArray<string> = ["--stage", "pr-12"],
+  environment = "preview",
 ): Effect.Effect<CoverageDeployResult, unknown, NodeServices.NodeServices> =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -208,11 +276,11 @@ const runCoverageDeploy = (
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
-        ChildProcess.make(process.execPath, [ENTRIES.deploy, "--stage", "pr-12"], {
+        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy, ...deployArgs], {
           cwd: repository,
           env: {
             PATH: `${bin}:${searchPath}`,
-            ISAGENTREADY_ENV: "preview",
+            ISAGENTREADY_ENV: environment,
             FALLOW_API_KEY: "fallow_live_k1_entries-test-value",
             FALLOW_INGEST_KEY: "fallow_pub_k1_entries-test-value",
             FALLOW_API_URL: fallowCloud.url,
@@ -227,7 +295,9 @@ const runCoverageDeploy = (
         exitCode,
         stderr,
         alchemyArgs: (yield* fs.exists(calls)) ? Str.trim(yield* fs.readFileString(calls)) : null,
-        fallowArgs: Str.split("\n")(Str.trim(yield* fs.readFileString(fallowCalls))),
+        fallowArgs: (yield* fs.exists(fallowCalls))
+          ? Str.split("\n")(Str.trim(yield* fs.readFileString(fallowCalls)))
+          : [],
         fallowCloudPaths: [...fallowCloud.paths],
         websitePaths: [...site.paths],
       };
@@ -237,19 +307,25 @@ const runCoverageDeploy = (
 const REGISTERED: Answer = { status: 201, body: "{}" };
 const UNAVAILABLE: Answer = { status: 503, body: "{}" };
 const DEPLOYED = "deploy --stage pr-12\nstate read isagentready/pr-12/output";
-const INVENTORY_FAILED = "Fallow Cloud did not take the inventory";
+const INVENTORY_FAILED = "The inventory upload of ";
 const NOT_REGISTERED = "Fallow Cloud did not register the deployment";
+/** The exit code of a deploy that passed its check, while a Fallow Cloud step failed. */
+const DEPLOYED_WITH_COVERAGE_FAILURE = 75;
+// The summary does not claim that the whole stage runs the commit: `--include` and `--exclude`
+// deploy only the selected resources.
+const COVERAGE_SUMMARY = "The requested deploy and the check passed for ";
 
 /** The number of times that `text` holds `part`. */
 const occurrences = (text: string, part: string): number => Str.split(part)(text).length - 1;
 
 describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
   it.live(
-    "checks the API Worker also when Fallow Cloud refuses the registration, and exits 1",
+    "checks the API Worker also when Fallow Cloud refuses the registration, and exits 75",
     () =>
       Effect.gen(function* () {
         const result = yield* runCoverageDeploy({}, UNAVAILABLE);
-        expect(result.exitCode).toBe(1);
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
+        expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
         expect(occurrences(result.stderr, NOT_REGISTERED)).toBe(1);
         expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
         expect(result.alchemyArgs).toBe(DEPLOYED);
@@ -270,13 +346,18 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
   );
 
   it.live(
-    "deploys, registers and checks the API Worker when the inventory upload fails, and exits 1",
+    "deploys, registers and checks the API Worker when the inventory upload fails, and exits 75",
     () =>
       Effect.gen(function* () {
-        const result = yield* runCoverageDeploy({ fallow: 1 }, REGISTERED);
-        expect(result.exitCode).toBe(1);
+        // Exit code 7 is the network error of `fallow coverage upload-inventory`.
+        const result = yield* runCoverageDeploy({ fallow: 7 }, REGISTERED);
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
         expect(occurrences(result.stderr, INVENTORY_FAILED)).toBe(1);
+        expect(occurrences(result.stderr, "exit code 7 (network error;")).toBe(1);
+        expect(occurrences(result.stderr, "did not take")).toBe(0);
         expect(occurrences(result.stderr, NOT_REGISTERED)).toBe(0);
+        expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
+        expect(occurrences(result.stderr, "The stage runs")).toBe(0);
         expect(result.alchemyArgs).toBe(DEPLOYED);
         expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
         expect(result.websitePaths).toEqual(["/health/detailed"]);
@@ -289,7 +370,8 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
     () =>
       Effect.gen(function* () {
         const result = yield* runCoverageDeploy({ fallow: 1 }, UNAVAILABLE);
-        expect(result.exitCode).toBe(1);
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
+        expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
         expect(occurrences(result.stderr, INVENTORY_FAILED)).toBe(1);
         expect(occurrences(result.stderr, NOT_REGISTERED)).toBe(1);
         expect(result.alchemyArgs).toBe(DEPLOYED);
@@ -306,8 +388,98 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
         expect(result.exitCode).toBe(1);
         expect(occurrences(result.stderr, INVENTORY_FAILED)).toBe(1);
         expect(occurrences(result.stderr, "alchemy deploy ended with exit code 42.")).toBe(1);
+        expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(0);
         expect(result.alchemyArgs).toBe("deploy --stage pr-12");
         expect(result.fallowCloudPaths).toEqual([]);
+        expect(result.websitePaths).toEqual([]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+
+  it.live(
+    "deploys, registers and checks the API Worker when oxc-parser does not load, and exits 75",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runCoverageDeploy({}, REGISTERED, MISSING_PARSER);
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
+        expect(occurrences(result.stderr, INVENTORY_FAILED)).toBe(1);
+        expect(occurrences(result.stderr, "oxc-parser does not load")).toBe(1);
+        expect(occurrences(result.stderr, "Cannot find native binding")).toBe(1);
+        expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
+        expect(result.fallowArgs).toEqual([]);
+        expect(result.alchemyArgs).toBe(DEPLOYED);
+        expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
+        expect(result.websitePaths).toEqual(["/health/detailed"]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+});
+
+describe("pnpm stack:deploy without the Fallow Cloud keys", () => {
+  it.effect("deploys and checks the API Worker when oxc-parser does not load", () =>
+    Effect.gen(function* () {
+      const result = yield* runEntry("deploy", "pr-12", "preview", [], {}, MISSING_PARSER);
+      expect(result.exitCode).toBe(0);
+      expect(result.alchemyArgs).toBe(DEPLOYED);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("the hourly production deploy: pnpm stack:deploy --stage prd --yes", () => {
+  const HOURLY = ["--stage", "prd", "--yes"];
+
+  it.effect("deploys and checks prd without the Fallow Cloud keys, and exits 0", () =>
+    Effect.gen(function* () {
+      const result = yield* runEntry("deploy", null, "production", HOURLY);
+      expect(result.exitCode).toBe(0);
+      expect(result.alchemyArgs).toBe(
+        "deploy --stage prd --yes\nstate read isagentready/prd/output",
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "exits 0 with the keys when each step passes",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runCoverageDeploy({}, REGISTERED, [], HOURLY, "production");
+        expect(result.exitCode).toBe(0);
+        expect(result.alchemyArgs).toBe(
+          "deploy --stage prd --yes\nstate read isagentready/prd/output",
+        );
+        expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
+        expect(result.websitePaths).toEqual(["/health/detailed"]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+
+  it.live(
+    "exits 75 with the keys when only a Fallow Cloud step fails",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runCoverageDeploy({}, UNAVAILABLE, [], HOURLY, "production");
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
+        expect(result.alchemyArgs).toBe(
+          "deploy --stage prd --yes\nstate read isagentready/prd/output",
+        );
+        expect(result.websitePaths).toEqual(["/health/detailed"]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+
+  it.live(
+    "exits 1 with the keys when alchemy deploy fails",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runCoverageDeploy(
+          { deploy: 42 },
+          REGISTERED,
+          [],
+          HOURLY,
+          "production",
+        );
+        expect(result.exitCode).toBe(1);
+        expect(result.alchemyArgs).toBe("deploy --stage prd --yes");
         expect(result.websitePaths).toEqual([]);
       }).pipe(Effect.provide(NodeServices.layer)),
     30_000,

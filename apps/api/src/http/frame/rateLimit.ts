@@ -8,6 +8,7 @@
  * response, as Phoenix does.
  */
 import * as Context from "effect/Context";
+import { pipe } from "effect/Function";
 import type * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Str from "effect/String";
@@ -47,6 +48,15 @@ interface RateRule {
   readonly advertise: boolean;
 }
 
+/**
+ * The scan start of the web app is `POST /api/v1/scan` with the initiation state (#409). The
+ * router ignores the case and a trailing slash, and accepts a segment parameter after `;`, so
+ * each spelling that reaches the handler counts.
+ */
+const isWebScanStart = (path: string): boolean =>
+  pipe(path, Str.toLowerCase, Str.replace(/;[^/]*/gu, ""), Str.replace(/\/+$/u, "")) ===
+  "/internal/web/scans";
+
 /** `rate_check/2` and `rate_check_path/2` of `RateLimiter`. */
 export const rateRule = (path: string): RateRule | undefined => {
   if (Str.startsWith("/health")(path)) {
@@ -55,7 +65,7 @@ export const rateRule = (path: string): RateRule | undefined => {
   if (Str.startsWith("/.well-known/")(path) || path === "/sitemap.xml" || path === "/feed.xml") {
     return { bucket: "discovery", advertise: false };
   }
-  if (Str.startsWith("/api/")(path) || Str.startsWith("/a2a/")(path)) {
+  if (Str.startsWith("/api/")(path) || Str.startsWith("/a2a/")(path) || isWebScanStart(path)) {
     return { bucket: "api", advertise: true };
   }
   if (path === "/mcp") {

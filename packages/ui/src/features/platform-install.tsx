@@ -7,7 +7,7 @@ import { Card } from "../cards/card.tsx";
 import { platformTabs } from "../hooks/platform-tabs.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
-import type { InstallRow } from "../lib/usage-events.ts";
+import { installTool, type InstallRow } from "../lib/usage-events.ts";
 import { CommandBlock, scrollableCommand } from "./command-block.tsx";
 import { CtaCard } from "./cta-card.tsx";
 
@@ -109,7 +109,7 @@ const CommandPanels = ({
         >
           {platform.command}
         </code>
-        <CopyButton text={platform.command} snippet={platform.id} size="sm" />
+        <CopyButton text={platform.command} snippet={installTool(platform.id)} size="sm" />
       </TabPanel>
     ))}
   </>
@@ -188,7 +188,7 @@ export const SkillInstallCard = ({
             ))}
             <CopyButton
               text={first?.command ?? ""}
-              snippet={first?.id}
+              snippet={installTool(first?.id)}
               size="sm"
               data-copy-platform=""
             />
@@ -289,7 +289,7 @@ const InstallGroup = ({
             data-platform={platform.id}
             data-command={platform.command}
           >
-            <CommandBlock command={platform.command} snippet={platform.id} />
+            <CommandBlock command={platform.command} snippet={installTool(platform.id)} />
           </TabPanel>
         ))}
       </div>

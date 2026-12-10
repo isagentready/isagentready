@@ -2,10 +2,10 @@
  * The robots.txt pattern matcher against a direct reading of RFC 9309
  * matching, and its bounds on hostile patterns.
  */
-import { describe, expect, it } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { parseRobotsBlocks, robotPathMatch } from "../src/helpers.ts";
+import { effectiveRobotRule, parseRobotsBlocks, robotPathMatch } from "../src/helpers.ts";
 import { cpuNow } from "@isagentready/test-support/cpu-time";
 import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 
@@ -47,6 +47,10 @@ const word = (next: () => number, alphabet: string, max: number): string =>
   );
 
 describe("robotPathMatch", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("agrees with a backtracking matcher on generated patterns and paths", () => {
     const next = random(7);
     for (let index = 0; index < 4000; index += 1) {
@@ -58,6 +62,31 @@ describe("robotPathMatch", () => {
         reference(pattern, path),
       ]);
     }
+  });
+
+  it("handles anchors, percent-encoding, and UTF-8 rules without TextEncoder on plain ASCII rules", () => {
+    expect(robotPathMatch("$", "")).toBe(0);
+    expect(robotPathMatch("$", "/")).toBeUndefined();
+    expect(robotPathMatch("/~user", "/%7euser/page")).toBe(6);
+    expect(robotPathMatch("/café", "/caf%C3%A9/menu")).toBe(6);
+    expect(robotPathMatch("/a%2fb", "/a%2Fb/c")).toBe(4);
+    expect(robotPathMatch("/a%", "/a%25")).toBe(3);
+
+    const asciiRules = Arr.makeBy(50, (index) => ["disallow", `/section-${index}/`] as const);
+    const encodeSpy = vi.spyOn(TextEncoder.prototype, "encode");
+    expect(
+      effectiveRobotRule([...asciiRules, ["disallow", "/section-42/item$"]], "/section-42/item"),
+    ).toEqual(["disallow", "/section-42/item$"]);
+    expect(encodeSpy.mock.calls.length).toBe(0);
+
+    // Non-ASCII path is normalized once across all matching rules, not once per rule.
+    const utf8Rules = Arr.makeBy(20, (index) => ["disallow", `/other-${index}/`] as const);
+    expect(effectiveRobotRule([...utf8Rules, ["disallow", "/caf%C3%A9/"]], "/café/menu")).toEqual([
+      "disallow",
+      "/caf%C3%A9/",
+    ]);
+    // At most one encode for the non-ASCII path (rules without non-ASCII or % skip TextEncoder).
+    expect(encodeSpy.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
   it(

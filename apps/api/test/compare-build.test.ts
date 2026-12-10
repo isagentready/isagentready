@@ -247,6 +247,86 @@ describe("buildCompare (CompareLive.assign_comparison/5)", () => {
     expect(compareCounts).toEqual(reportCounts);
   });
 
+  /** The composition of the scan report of a scan, in the shape of the compare model. */
+  const reportComposition = (scan: StoredScan, domain: string, locale: "en" | "nl") => {
+    const page = buildScanPage(
+      { builder, catalog, texts: catalogTexts },
+      {
+        domain,
+        locale,
+        site: "isagentready",
+        snapshot: false,
+        scan: {
+          id: scan.id,
+          status: "completed",
+          error_message: null,
+          methodology_version: scan.methodology_version,
+          completed_at: 1_000,
+        },
+        stored: scan,
+        compared: null,
+        compareTo: null,
+        history: [],
+        queuePosition: 0,
+        website: null,
+      },
+    );
+    if (page.kind !== "scan" || page.result === null || !("journey" in page.result)) {
+      return null;
+    }
+    const report = page.result;
+    return Arr.flatMap(report.journey, (step) =>
+      Arr.map(
+        Arr.flatMap(step.categories, (id) =>
+          Arr.filter(report.categories, (entry) => entry.id === id),
+        ),
+        (category) => ({
+          id: category.id,
+          step: step.step,
+          label: category.label,
+          weight: category.weight,
+          state: category.state,
+          unavailable_reason: category.unavailable_reason,
+          percentage: category.percentage,
+          grade: category.grade,
+          share: category.share,
+          points_lost: category.points_lost,
+        }),
+      ),
+    );
+  };
+
+  it("gives each 4.0 side the score composition of its own scan report", () => {
+    const left = headlineScan(["1.3", "3.2", "3.9"]);
+    const right = headlineScan(["3.10", "3.11", "3.13"]);
+    const view = compare(left, right, "nl");
+    const expectedA = reportComposition(left, "a.example", "nl");
+    const expectedB = reportComposition(right, "b.example", "nl");
+    expect(view.a.composition).toEqual(expectedA);
+    expect(view.b.composition).toEqual(expectedB);
+    expect(expectedA).not.toEqual(expectedB);
+    expect(Arr.some(expectedA ?? [], (category) => (category.points_lost ?? 0) > 0)).toBe(true);
+    expect(Schema.is(CompareView)(view)).toBe(true);
+  });
+
+  it("names the compared scan of each 4.0 side", () => {
+    const scan = headlineScan();
+    const view = compare(scan, scan, "nl");
+    expect(view.a.scanId).toBe(scan.id);
+    expect(view.b.scanId).toBe(scan.id);
+    expect(Schema.is(CompareView)(view)).toBe(true);
+    const mixed = compare(reportScan(), scan);
+    expect(mixed.a.scanId).toBeUndefined();
+    expect(mixed.b.scanId).toBeUndefined();
+  });
+
+  it("gives no score composition to a legacy side or across methodology versions", () => {
+    expect(compare(completeCurrentScan(), withFailure()).a.composition).toBeUndefined();
+    const view = compare(reportScan(), headlineScan());
+    expect(view.a.composition).toBeUndefined();
+    expect(view.b.composition).toBeUndefined();
+  });
+
   it("produces the same Find, Read and Act counts as ResultSummaryCard for a legacy scan", () => {
     const scan = withFailure();
     const page = buildScanPage(

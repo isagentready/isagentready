@@ -3,7 +3,7 @@
  * are the trees that the HTML5 tree builder of a browser gives with scripting
  * off. Where the Mochiweb tree of Floki differs, the port guide lists the case.
  */
-import { describe, expect, it } from "@effect/vitest";
+import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -82,6 +82,71 @@ describe("the shared tree of a page", () => {
     const again = parseDocument(`${Str.slice(html, 0, 6)}${Str.slice(html, 6)}`);
     expect(again).toBe(first);
     expect(parseDocument("<p>other</p>")).not.toBe(first);
+  });
+
+  it("keeps recent pages cached when another page is parsed in between, with LRU and char-budget eviction", () => {
+    const pages = Arr.makeBy(9, (index) => `<html><body><h1>Page ${index}</h1></body></html>`);
+    const parsed = Arr.map(pages.slice(0, 8), (page) => parseDocument(page));
+    // Touch page 0 so page 1 becomes the least recently used entry.
+    expect(parseDocument(pages[0]!)).toBe(parsed[0]);
+    parseDocument(pages[8]!);
+    expect(parseDocument(pages[0]!)).toBe(parsed[0]);
+    expect(parseDocument(pages[1]!)).not.toBe(parsed[1]);
+
+    // Three 3M-char documents exceed the 8M-char budget even below 8 entries.
+    const big = Arr.makeBy(3, (index) => `<!-- ${index}${Str.repeat("x", 3_000_000)} -->`);
+    const big0 = parseDocument(big[0]!);
+    const big1 = parseDocument(big[1]!);
+    const big2 = parseDocument(big[2]!);
+    expect(parseDocument(big[1]!)).toBe(big1);
+    expect(parseDocument(big[2]!)).toBe(big2);
+    expect(parseDocument(big[0]!)).not.toBe(big0);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("deep-freezes cached trees under NODE_ENV=test so mutating a shared tree fails, and skips freezing in production", () => {
+    const html =
+      '<!-- note --><html><body><a href="/x" data-k="v"><span>hi</span></a></body></html>';
+    const doc = parseDocument(html);
+    expect(Object.isFrozen(doc)).toBe(true);
+    const comment = doc[0];
+    expect(comment !== undefined && typeof comment !== "string" && Object.isFrozen(comment)).toBe(
+      true,
+    );
+    const [link] = find(doc, "a");
+    expect(link).toBeDefined();
+    expect(Object.isFrozen(link)).toBe(true);
+    expect(Object.isFrozen(link?.attributes)).toBe(true);
+    expect(Object.isFrozen(link?.attributes[0])).toBe(true);
+    expect(Object.isFrozen(link?.children)).toBe(true);
+    expect(Object.isFrozen(link?.children[0])).toBe(true);
+    expect(() => {
+      Object.assign(link ?? {}, { tag: "div" });
+    }).toThrow(TypeError);
+    expect(() => {
+      Array.prototype.push.call(link?.children, "x");
+    }).toThrow(TypeError);
+    expect(Reflect.set(doc, "length", 0)).toBe(false);
+    expect(Reflect.set(link?.attributes[0] ?? [], 1, "/mutated")).toBe(false);
+
+    vi.stubEnv("NODE_ENV", "production");
+    const prodFromTest = parseDocument(html);
+    expect(Object.isFrozen(prodFromTest)).toBe(false);
+    expect(prodFromTest).not.toBe(doc);
+
+    const sameHtml = '<html><body><a href="/same">same</a></body></html>';
+    const prodFirst = parseDocument(sameHtml);
+    expect(Object.isFrozen(prodFirst)).toBe(false);
+
+    vi.stubEnv("NODE_ENV", "test");
+    const testAfterProd = parseDocument(sameHtml);
+    expect(Object.isFrozen(testAfterProd)).toBe(true);
+    expect(testAfterProd).not.toBe(prodFirst);
+    const [testLink] = find(testAfterProd, "a");
+    expect(Reflect.set(testLink?.attributes[0] ?? [], 1, "/mutated")).toBe(false);
   });
 
   it("gives the same matches for each selector on one tree", () => {

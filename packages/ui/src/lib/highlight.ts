@@ -4,22 +4,13 @@
  * of rules that the lexer tries in order at each position.
  */
 
+import type { HighlightLanguage } from "./highlight-languages.ts";
+
 type Token = {
   readonly kind: string | null;
   readonly text: string;
   readonly group?: number;
 };
-
-export type HighlightLanguage =
-  | "elixir"
-  | "heex"
-  | "html"
-  | "json"
-  | "javascript"
-  | "typescript"
-  | "python"
-  | "yaml"
-  | "plain";
 
 type Rule = readonly [kind: string, pattern: RegExp];
 

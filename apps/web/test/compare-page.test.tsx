@@ -4,6 +4,7 @@ import type {
   CompareResult,
   CompareSelect,
   CompareView,
+  CompositionCategory,
   SideResult,
 } from "@isagentready/rankings-page/compare-model";
 import {
@@ -310,6 +311,134 @@ describe("the compare page", () => {
       "ph-plugs-connected-duotone",
     ]);
     expect(html).not.toContain("ph-brackets-curly-duotone");
+  });
+
+  describe("the score composition", () => {
+    const category = (
+      id: CompositionCategory["id"],
+      step: CompositionCategory["step"],
+      label: string,
+      fields: Partial<CompositionCategory>,
+    ): CompositionCategory => ({
+      id,
+      step,
+      label,
+      weight: 35,
+      state: "scored",
+      unavailable_reason: null,
+      percentage: 100,
+      grade: "A",
+      share: 35,
+      points_lost: 0,
+      ...fields,
+    });
+    const composition = (interaction: number): ReadonlyArray<CompositionCategory> => [
+      category("access_discovery", "find", "Access and discovery", {
+        share: 41.2,
+        percentage: 80,
+        grade: "B",
+        points_lost: 8.2,
+      }),
+      category("readable_content", "read", "Readable content", { share: 41.2, points_lost: 0 }),
+      category("interaction", "act", "Interaction", {
+        weight: 15,
+        share: 17.6,
+        percentage: interaction,
+        grade: interaction < 40 ? "F" : "A",
+        points_lost: Math.round(((17.6 * (100 - interaction)) / 100) * 10) / 10,
+      }),
+      category("agent_interfaces", "act", "Agent interfaces", {
+        weight: 15,
+        state: "not_applicable",
+        percentage: null,
+        grade: null,
+        share: null,
+        points_lost: null,
+      }),
+    ];
+    const pair = (): CompareResult =>
+      scored(90, 75, {
+        a: side("first.example", {
+          score: 90,
+          grade: "A",
+          outcome: "scored",
+          composition: composition(100),
+          scanId: "0f8fad5b-d9cb-469f-a165-70867728950e",
+        }),
+        b: side("second.example", {
+          score: 75,
+          grade: "B",
+          outcome: "scored",
+          composition: composition(0),
+        }),
+      });
+
+    it("shows how the score of each site is built, before the category cards", async () => {
+      const { html } = await render(pair(), "en");
+      const section =
+        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
+      expect(html.indexOf('id="compare-composition"')).toBeLessThan(
+        html.indexOf('id="compare-results"'),
+      );
+      const cards = section.split("data-compare-composition").slice(1);
+      expect(cards).toHaveLength(2);
+      expect(cards[0]).toContain("first.example");
+      expect(cards[1]).toContain("second.example");
+      expect(section).toContain("How the score is built");
+      // The rows of each card: Find, Read and Act with the categories of each step.
+      for (const card of cards) {
+        expect(card.match(/data-composition-category="/g)).toHaveLength(4);
+        expect(card).toContain("Scored category weights (85) rescale");
+      }
+      expect(cards[1]).toContain("-17.6 pts");
+      expect(cards[0]).toContain("-8.2 pts");
+    });
+
+    it("gives each category row the icon of that category on the cards and in the rankings", async () => {
+      const { html } = await render(pair(), "en");
+      const card =
+        html.split('id="compare-composition"')[1]?.split("data-compare-composition")[1] ?? "";
+      const icons = [
+        ...card.matchAll(/data-composition-category="([a-z_]+)"[\s\S]*?class="(ph-[a-z-]+)/g),
+      ].map((match) => [match[1], match[2]]);
+      expect(icons).toEqual([
+        ["access_discovery", "ph-magnifying-glass-duotone"],
+        ["readable_content", "ph-tree-structure-duotone"],
+        ["interaction", "ph-cursor-click-duotone"],
+        ["agent_interfaces", "ph-plugs-connected-duotone"],
+      ]);
+    });
+
+    it("links each category row to that category in the report of the compared scan", async () => {
+      const { html } = await render(pair(), "nl");
+      const section =
+        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
+      expect(section).toContain(
+        'href="/nl/scan/first.example/snapshots/0f8fad5b-d9cb-469f-a165-70867728950e#cat-access_discovery"',
+      );
+      expect(section).not.toContain('href="/nl/scan/first.example#');
+      // A view without the id of the compared scan links to the latest report.
+      expect(section).toContain('href="/nl/scan/second.example#cat-interaction"');
+      expect(section).not.toContain('href="#cat-');
+    });
+
+    it("names the site in the caption of each table", async () => {
+      const { html } = await render(pair(), "en");
+      const section =
+        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
+      const captions = [...section.matchAll(/<caption[^>]*>([^<]*)<\/caption>/g)].map(
+        (match) => match[1],
+      );
+      expect(captions).toEqual([
+        "first.example: Category scores and the points that each category loses",
+        "second.example: Category scores and the points that each category loses",
+      ]);
+    });
+
+    it("shows no score composition for a comparison without it", async () => {
+      const { html } = await render(scored(70, 50, {}), "en");
+      expect(html).not.toContain('id="compare-composition"');
+    });
   });
 
   it("indexes the clean compare form and marks form errors and pending scans noindex", async () => {

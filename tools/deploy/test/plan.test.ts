@@ -7,6 +7,7 @@ import {
   deployPlan,
   deploysNothing,
   inventoryArgs,
+  inventoryFailureMessage,
   requireCleanTree,
   resolveFallowProjectId,
   waitCommand,
@@ -110,6 +111,9 @@ describe("deploysNothing", () => {
     expect(deploysNothing(["--stage", "production", "--dry-run"])).toBe(true);
     expect(deploysNothing(["--help"])).toBe(true);
     expect(deploysNothing(["-h"])).toBe(true);
+    // Alchemy reads each argument after `--` as the config path, not as a flag.
+    expect(deploysNothing(["--stage", "x", "--", "--dry-run"])).toBe(false);
+    expect(deploysNothing(["--stage", "x", "--dry-run", "--"])).toBe(true);
   });
 });
 
@@ -142,5 +146,54 @@ describe("inventoryArgs", () => {
       "--exclude-paths=alchemy.run.ts",
       "--exclude-paths=packages/scanner/test/**",
     ]);
+  });
+});
+
+describe("inventoryFailureMessage", () => {
+  it("does not claim that Fallow Cloud refused an upload that ended with a network error", () => {
+    const message = inventoryFailureMessage(SHA, {
+      message: "fallow coverage ended with exit code 7.",
+      exitCode: 7,
+    });
+    expect(message).toBe(
+      `The inventory upload of ${SHA} did not complete: fallow coverage ended with exit code 7 (network error; Fallow Cloud can still have the inventory). The deploy continues. Upload the inventory again with a new deploy.`,
+    );
+    expect(message).not.toContain("did not take");
+  });
+
+  it.each([
+    [10, "validation error"],
+    [11, "payload too large"],
+    [12, "authentication rejected"],
+    [13, "server error"],
+  ])("names the meaning of fallow exit code %i", (exitCode, meaning) => {
+    expect(
+      inventoryFailureMessage(SHA, {
+        message: `fallow coverage ended with exit code ${exitCode}.`,
+        exitCode,
+      }),
+    ).toContain(`ended with exit code ${exitCode} (${meaning}).`);
+  });
+
+  it("keeps the cause as it is for an exit code without a documented meaning", () => {
+    expect(
+      inventoryFailureMessage(SHA, {
+        message: "fallow coverage ended with exit code 1.",
+        exitCode: 1,
+      }),
+    ).toBe(
+      `The inventory upload of ${SHA} did not complete: fallow coverage ended with exit code 1. The deploy continues. Upload the inventory again with a new deploy.`,
+    );
+  });
+
+  it("keeps the cause of a failure without an exit code, for example a time limit", () => {
+    expect(
+      inventoryFailureMessage(SHA, {
+        message: "fallow coverage did not end within 10m.",
+        exitCode: undefined,
+      }),
+    ).toBe(
+      `The inventory upload of ${SHA} did not complete: fallow coverage did not end within 10m. The deploy continues. Upload the inventory again with a new deploy.`,
+    );
   });
 });

@@ -162,17 +162,22 @@ const parseSourceMapJson = (json: string): SourceMap | null => {
 
 /** Extracts an inline base64 source map from the last non-empty line of a bundled file. */
 const extractInlineSourceMap = (code: string): SourceMap | null => {
-  const trimmed = Str.trimEnd(code);
-  const lastLineAt = Str.lastIndexOf("\n")(trimmed);
-  const lastLine = Option.isSome(lastLineAt) ? Str.slice(lastLineAt.value + 1)(trimmed) : trimmed;
-  if (!Str.startsWith(INLINE_SOURCE_MAP_PREFIX)(lastLine)) {
+  const markerAt = Str.lastIndexOf(INLINE_SOURCE_MAP_PREFIX)(code);
+  if (Option.isNone(markerAt)) {
     return null;
   }
-  const base64At = Str.indexOf(BASE64_MARKER)(lastLine);
+  if (markerAt.value > 0 && code[markerAt.value - 1] !== "\n") {
+    return null;
+  }
+  const tail = Str.trimEnd(Str.slice(markerAt.value)(code));
+  if (Str.includes("\n")(tail)) {
+    return null;
+  }
+  const base64At = Str.indexOf(BASE64_MARKER)(tail);
   if (Option.isNone(base64At)) {
     return null;
   }
-  const encoded = Str.slice(base64At.value + BASE64_MARKER.length)(lastLine);
+  const encoded = Str.slice(base64At.value + BASE64_MARKER.length)(tail);
   return parseSourceMapJson(Buffer.from(encoded, "base64").toString("utf8"));
 };
 
@@ -192,13 +197,16 @@ export const loadDirectorySourceMaps = (
     const entries = yield* fs
       .readDirectory(directory)
       .pipe(Effect.orElseSucceed((): Array<string> => []));
+    const entrySet = new Set(entries);
     const maps = new Map<string, SourceMap>();
     for (const name of Arr.filter(entries, isBundleScript)) {
       const fullPath = path.join(directory, name);
-      const sibling = yield* fs.readFileString(`${fullPath}.map`).pipe(
-        Effect.map(parseSourceMapJson),
-        Effect.orElseSucceed(() => null),
-      );
+      const sibling = entrySet.has(`${name}.map`)
+        ? yield* fs.readFileString(`${fullPath}.map`).pipe(
+            Effect.map(parseSourceMapJson),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
       const sourceMap =
         sibling ??
         (yield* fs.readFileString(fullPath).pipe(
@@ -312,8 +320,15 @@ const coverageProfiler = (
 /** The longest wait for one send of the counts or profile. A slow Fallow Cloud does not hold a scan longer. */
 const FLUSH_LIMIT = "2 seconds";
 const BEGIN_WINDOW_LIMIT = "1 second";
+/**
+ * Budget for decoding bundle source maps once during container `ready()`.
+ * `runnerStart` allows 30 seconds for `ready()`, while cold 1/4 vCPU boots can
+ * exceed 1 second when decoding inline maps for large bundles.
+ */
+const SOURCE_MAP_LOAD_LIMIT = "5 seconds";
 
 const loadProfilerMaps = (
+  surface: RunnerSurface,
   sourceMapDir: string | undefined,
 ): Effect.Effect<ReadonlyMap<string, SourceMap>> =>
   Effect.gen(function* () {
@@ -323,12 +338,16 @@ const loadProfilerMaps = (
       return new Map<string, SourceMap>();
     }
     const directory = sourceMapDir ?? path.value.dirname(fileURLToPath(import.meta.url));
-    return yield* loadDirectorySourceMaps(directory).pipe(
+    const maps = yield* loadDirectorySourceMaps(directory).pipe(
       Effect.provideService(FileSystem.FileSystem, fs.value),
       Effect.provideService(Path.Path, path.value),
-      Effect.timeout(BEGIN_WINDOW_LIMIT),
+      Effect.timeout(SOURCE_MAP_LOAD_LIMIT),
       Effect.orElseSucceed((): ReadonlyMap<string, SourceMap> => new Map()),
     );
+    if (maps.size === 0) {
+      yield* Effect.logWarning(`Fallow Cloud CPU profiler loaded no source maps for ${surface}`);
+    }
+    return maps;
   });
 
 /** Optional overrides for tests. */
@@ -366,7 +385,7 @@ export const runnerCoverage = (
     beacon ??= coverageBeacon(settings, surface, options?.flushIntervalMs);
     beacon?.start();
     if (profiler === null && shouldProfile(settings, surface)) {
-      const maps = yield* loadProfilerMaps(options?.sourceMapDir);
+      const maps = yield* loadProfilerMaps(surface, options?.sourceMapDir);
       profiler = coverageProfiler(settings, surface, maps, options?.inspectorApi);
     }
     profiler?.start();

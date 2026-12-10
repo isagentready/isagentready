@@ -489,7 +489,7 @@ describe("analytics", () => {
   });
 
   describe("usage events", () => {
-    const copied = { snippet: "claude-code", row: "fix" };
+    const copied = { snippet: "claude", row: "fix" };
     const selected = { tool: "codex", row: "scan" };
 
     it("sends no request and queues nothing without consent", () => {
@@ -529,7 +529,7 @@ describe("analytics", () => {
         $process_person_profile: false,
         $geoip_disable: true,
       };
-      expect(events[0]?.properties).toEqual({ ...common, snippet: "claude-code", row: "fix" });
+      expect(events[0]?.properties).toEqual({ ...common, snippet: "claude", row: "fix" });
       expect(events[1]?.properties).toEqual({ ...common, snippet: "code-json" });
       expect(events[2]?.properties).toEqual({ ...common, tool: "codex", row: "scan" });
       expect(JSON.stringify(events)).not.toContain("secret");
@@ -569,6 +569,9 @@ describe("analytics", () => {
       dispatch("iar:snippet-copied", { snippet: "npx isagentready scan example.com" });
       dispatch("iar:snippet-copied", { snippet: "https://example.com/?q=secret" });
       dispatch("iar:snippet-copied", { snippet: "example.test" });
+      // A slug that no component uses, for example a host name without a dot, never passes.
+      dispatch("iar:snippet-copied", { snippet: "localhost" });
+      dispatch("iar:install-tab-selected", { tool: "localhost", row: "scan" });
       dispatch("iar:install-tab-selected", { tool: "10.0.0.1", row: "fix" });
       dispatch("iar:snippet-copied", null);
       dispatch("iar:install-tab-selected", { tool: "codex", row: "deploy" });

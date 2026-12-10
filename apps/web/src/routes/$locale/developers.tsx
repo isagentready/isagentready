@@ -7,6 +7,7 @@ import { Card } from "@isagentready/ui/cards/card";
 import { CommandBlock } from "@isagentready/ui/features/command-block";
 import { DevToolsCard } from "@isagentready/ui/features/platform-install";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
+import { probeStepSnippet } from "@isagentready/ui/usage-events";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, type ReactElement } from "react";
 import { developerPage } from "../../pages/page-copy.ts";
@@ -252,7 +253,7 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
                     <CommandBlock
                       key={command}
                       command={command}
-                      snippet={`probe-step-${index + 1}`}
+                      snippet={probeStepSnippet(index)}
                     />
                   ))}
                 </div>

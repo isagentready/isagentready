@@ -48,10 +48,16 @@ export type ScanPageQuery = {
   readonly site: string;
 };
 
-/** The answer of `POST /api/v1/scan` as the scan form needs it. */
+/** The answer of `POST /internal/web/scans` as the scan form needs it. */
 export type ScanStart =
-  | { readonly kind: "started"; readonly domain: string; readonly scanId: string }
-  | { readonly kind: "cooldown"; readonly domain: string }
+  | {
+      readonly kind: "started";
+      readonly domain: string;
+      readonly scanId: string;
+      /** True for a scan that this request created, false for a scan that was already active. */
+      readonly created: boolean;
+    }
+  | { readonly kind: "cooldown"; readonly domain: string; readonly scanId: string | null }
   | { readonly kind: "invalid"; readonly message: string }
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "failed" };
@@ -80,7 +86,10 @@ export type ApiClient = {
     format: "markdown" | "prompt",
     visitor: Visitor,
   ) => Promise<ApiResult<ScanExport>>;
-  /** Starts a scan through `POST /api/v1/scan`. */
+  /**
+   * Starts a scan through `POST /internal/web/scans`: the answer of `POST /api/v1/scan` plus the
+   * initiation state.
+   */
   readonly startScan: (url: string, visitor: Visitor) => Promise<ScanStart>;
   /** Requests the PDF report of a completed scan. */
   readonly requestReport: (
@@ -228,9 +237,15 @@ const acceptedStart = (status: number, body: unknown): ScanStart | null => {
   const domain = textField(body, "domain");
   const id = textField(body, "id");
   if (status === 202 && domain !== null && id !== null) {
-    return { kind: "started", domain, scanId: id };
+    // The cancel token is no proof: the API omits it when its registration fails (#409).
+    return {
+      kind: "started",
+      domain,
+      scanId: id,
+      created: textField(body, "initiation") === "created",
+    };
   }
-  return status === 200 && domain !== null ? { kind: "cooldown", domain } : null;
+  return status === 200 && domain !== null ? { kind: "cooldown", domain, scanId: id } : null;
 };
 
 /** 429 for the scan limit, 422 with the text of the URL check, else a failure. */
@@ -244,7 +259,7 @@ const refusedStart = (response: Response, body: unknown): ScanStart => {
     : { kind: "failed" };
 };
 
-/** The answer of `POST /api/v1/scan`. */
+/** The answer of `POST /internal/web/scans`. */
 const scanStartOf = async (response: Response | null): Promise<ScanStart> => {
   if (response === null) {
     return { kind: "failed" };
@@ -280,7 +295,7 @@ export const createApiClient = (api: ApiFetcher): ApiClient => ({
     scanStartOf(
       await send(
         api,
-        new Request(`${internalOrigin}/api/v1/scan`, {
+        new Request(`${internalOrigin}/internal/web/scans`, {
           method: "POST",
           headers: { ...headersFor(visitor), "content-type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ url }),

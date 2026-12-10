@@ -160,6 +160,37 @@ describe("ScanEntryForm", () => {
     act(() => root.unmount());
   });
 
+  it("does not open the report after the visitor left the page of the form", async () => {
+    const pending = deferred<{ readonly kind: "started"; readonly domain: string }>();
+    startScanMock.mockReturnValue(pending.promise);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <ScanEntryForm
+          locale="nl"
+          value="example.org"
+          placeholder="Enter website URL..."
+          buttonText="Scan Now"
+        />,
+      );
+    });
+    act(() => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    // The visitor opens another page, so the router unmounts the form.
+    act(() => root.unmount());
+    await act(async () => {
+      pending.resolve({ kind: "started", domain: "example.org" });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(invalidateMock).not.toHaveBeenCalled();
+  });
+
   it("navigates to a new scan path and invalidates when already on that scan path", async () => {
     startScanMock.mockResolvedValue({ kind: "started", domain: "example.org" });
     const root = createRoot(container);
