@@ -220,7 +220,22 @@ describe("the exports", () => {
     expect(response).toBeInstanceOf(Response);
     if (response instanceof Response) {
       expect(response.headers.get("content-disposition")).toBe('attachment; filename="report.md"');
+      expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
       expect(await response.text()).toBe("markdown of example.com latest");
+    }
+    const promptResponse = await scanExportResponse(
+      new Request(`${origin}/en/scan/example.com?export=prompt`),
+      { locale: "en", _splat: "example.com" },
+      () => "page",
+      api,
+    );
+    expect(promptResponse).toBeInstanceOf(Response);
+    if (promptResponse instanceof Response) {
+      expect(promptResponse.headers.get("content-disposition")).toBe(
+        'attachment; filename="prompt.txt"',
+      );
+      expect(promptResponse.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+      expect(await promptResponse.text()).toBe("prompt of example.com latest");
     }
     expect(
       await scanExportResponse(
