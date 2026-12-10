@@ -75,19 +75,25 @@ describe("the built stylesheet", () => {
 
   it("keeps each icon painted in a system color in a forced colors mode", () => {
     // An icon is a mask over its background. A forced colors mode resets the background to the
-    // page color, so the icon keeps its own paint in the system color of its context.
-    const blocks = mediaBlocks(css, "(forced-colors: active)");
-    const rule = (selector: RegExp): string =>
-      blocks.map((block) => ruleOf(block, selector)).find((found) => found !== "") ?? "";
-    const icon = rule(/(?:^|\s)\.ph-scan-duotone\s*/);
-    expect(icon).toMatch(/forced-color-adjust:\s*none/);
-    expect(icon).toMatch(/color:\s*canvastext !important/i);
-    expect(rule(/:where\(a, \[role=['"]?link['"]?\]\) \.ph-scan-duotone/)).toMatch(
-      /color:\s*linktext !important/i,
+    // page color, so the icon keeps its own paint in the system color that the browser gives the
+    // text around it. The rules have equal specificity, so the later rule wins: a disabled
+    // control is gray, also in a link.
+    const block = mediaBlocks(css, "(forced-colors: active)").find((found) =>
+      found.includes(".ph-scan-duotone"),
     );
-    expect(rule(/:where\(button, \.btn, \[role=['"]?button['"]?\]\) \.ph-scan-duotone/)).toMatch(
-      /color:\s*buttontext !important/i,
+    const rules = [...(block ?? "").matchAll(/([^{}]*\.ph-scan-duotone)\s*\{([^}]*)\}/g)].map(
+      ([, selector, body]) =>
+        `${selector?.trim()} => ${/color:\s*([a-z]+) !important/i.exec(body ?? "")?.[1]?.toLowerCase()}`,
     );
+    expect(rules).toEqual([
+      ".ph-scan-duotone => canvastext",
+      ":where(:any-link, summary) .ph-scan-duotone => linktext",
+      ":where(button, input, select, textarea) .ph-scan-duotone => buttontext",
+      ":where(:disabled) .ph-scan-duotone => graytext",
+    ]);
+    expect(ruleOf(block ?? "", /\.ph-scan-duotone/)).toMatch(/forced-color-adjust:\s*none/);
+    // The mask shows the background, so the background paints the forced color.
+    expect(ruleOf(css, /\.ph-scan-duotone/)).toMatch(/background-color:\s*currentColor/i);
   });
 
   it("collapses every transition and animation with reduced motion", () => {
