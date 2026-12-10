@@ -9,6 +9,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import {
   byteSize,
+  compareCodePoints,
   div,
   downcase,
   elixirMapEntries,
@@ -131,6 +132,10 @@ describe("String.length/1 and String.slice/3", () => {
 });
 
 describe("Elixir map order", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("orders string keys by UTF-8 bytes, as a small Elixir map iterates", () => {
     // Measured: Map.keys/1 of a map with these keys in the Docker image of the application.
     const keys = ["b", "a", "é", "\uFFFF", "😀", "B", "aa", ""];
@@ -151,6 +156,24 @@ describe("Elixir map order", () => {
       ["y", 2],
       ["z", 1],
     ]);
+  });
+
+  it("compares code points without allocating arrays via Array.from", () => {
+    const fromSpy = vi.spyOn(Array, "from");
+    expect(compareCodePoints("", "")).toBe(0);
+    expect(compareCodePoints("same", "same")).toBe(0);
+    expect(compareCodePoints("a", "aa")).toBeLessThan(0);
+    expect(compareCodePoints("aa", "a")).toBeGreaterThan(0);
+    expect(compareCodePoints("B", "a")).toBeLessThan(0);
+    expect(compareCodePoints("\uFFFF", "😀")).toBeLessThan(0);
+    expect(compareCodePoints("😀", "\uFFFF")).toBeGreaterThan(0);
+    expect(compareCodePoints("a😀b", "a😀c")).toBeLessThan(0);
+    expect(compareCodePoints("a😀", "a😀b")).toBeLessThan(0);
+    // Unpaired surrogates compare by their single UTF-16 code unit value.
+    expect(compareCodePoints("\uD800", "\uD801")).toBeLessThan(0);
+    expect(compareCodePoints("\uD800x", "😀")).toBeLessThan(0);
+    expect(compareCodePoints("\uDFFF", "\uE000")).toBeLessThan(0);
+    expect(fromSpy).not.toHaveBeenCalled();
   });
 });
 
