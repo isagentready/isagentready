@@ -40,6 +40,7 @@ const publicPaths = new Set([
   "/rankings",
   "/compare",
   "/developers",
+  "/methodology",
   "/tools",
   "/tools/robots-txt-tester",
   "/tools/llms-txt-generator",
@@ -48,6 +49,9 @@ const publicPaths = new Set([
 ]);
 
 const collapsed = ["/scan", "/compare", "/rankings", "/research/state-of-agent-ready-web"];
+
+const methodologySubpath =
+  /^\/methodology\/(?:\d{4}-\d{2}(?:-\d{2})?|checkpoints\/ia\.[a-z0-9-]+)$/;
 
 export type AnalyticsPageData = {
   readonly path: string;
@@ -65,6 +69,10 @@ const blogPage = (
     ? { path: `/${locale}/blog/${blogSlug}`, locale, blog_slug: blogSlug }
     : null;
 
+/** A methodology version or checkpoint page is public with its fixed slug. */
+const methodologyPage = (locale: Locale, path: string): AnalyticsPageData | null =>
+  methodologySubpath.test(path) ? { path: `/${locale}${path}`, locale } : null;
+
 /**
  * `Analytics.page/1`: the public metadata of a page. Private areas give null, and a scan,
  * compare, rankings or research path collapses to its section, so no domain leaves the browser.
@@ -80,7 +88,7 @@ export const analyticsPage = (
   if (section !== undefined) {
     return { path: `/${locale}${section}`, locale };
   }
-  return blogPage(locale, path, blogSlug);
+  return blogPage(locale, path, blogSlug) ?? methodologyPage(locale, path);
 };
 
 type Bridge = ReturnType<typeof createAnalyticsBridge>;
