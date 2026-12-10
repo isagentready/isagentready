@@ -8,8 +8,9 @@ import { handleStageRequest, type PipelineDependencies } from "../src/shell/pipe
 
 const dependencies = (stage: string | undefined): PipelineDependencies => ({
   env: stage === undefined ? {} : { ISAGENTREADY_ENV: stage },
-  start: async () =>
+  start: async (request) =>
     new Response("<html><body>page</body></html>", {
+      status: new URL(request.url).pathname.endsWith("/__no-such-page") ? 404 : 200,
       headers: { "content-type": "text/html; charset=utf-8" },
     }),
   api: async () => Response.json({ api: true }),

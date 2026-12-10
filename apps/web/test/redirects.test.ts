@@ -32,7 +32,6 @@ describe("localeRedirect", () => {
   it.each([
     ["/rankings", "/en/rankings"],
     ["/blog/some-post", "/en/blog/some-post"],
-    ["/old-path/with/segments", "/en/old-path/with/segments"],
     ["/de/about", "/en/about"],
     ["/de", "/en"],
   ])("%s redirects with 301 to %s", (pathname, location) => {
@@ -40,6 +39,12 @@ describe("localeRedirect", () => {
   });
 
   it.each([
+    "/docs",
+    "/pricing",
+    "/missing-page",
+    "/old-path/with/segments",
+    "/unknown/about",
+    "/de/nonexistent",
     "/en/nonexistent-page-xyz",
     "/nl/nonexistent-page-xyz",
     "/.well-known/unknown",
@@ -50,6 +55,16 @@ describe("localeRedirect", () => {
     "/old-path/foo%7f",
   ])("%s ends in a 404", (pathname) => {
     expect(localeRedirect(pathname, matches)).toBeNull();
+  });
+
+  it.each([
+    "/old-path/..%5C..%5C..%5Cvar/log/apache2/access.log",
+    "/old-path/foo%0d%0aSet-Cookie:%20evil",
+    "/old-path/foo%7f",
+    "/blog/foo%0d%0aSet-Cookie:%20evil",
+    "/de/foo%0d%0aSet-Cookie:%20evil",
+  ])("rejects unsafe path %s even when a dynamic locale route matches", (pathname) => {
+    expect(localeRedirect(pathname, () => true)).toBeNull();
   });
 });
 
