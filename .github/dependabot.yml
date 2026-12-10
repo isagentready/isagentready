@@ -15,6 +15,11 @@ updates:
       - dependency-name: "@effect/*"
       - dependency-name: "alchemy"
       - dependency-name: "@alchemy.run/*"
+      # vite-plus brings oxlint. The @effect/tsgo patch supports only some
+      # oxlint versions, so vite-plus and @effect/tsgo change together.
+      - dependency-name: "vite-plus"
+      # Local D1 pins miniflare at the version of wrangler 4.81.1 (tooling/d1/local.ts).
+      - dependency-name: "miniflare"
     groups:
       dependencies:
         patterns:

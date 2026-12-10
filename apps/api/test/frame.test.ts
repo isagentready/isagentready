@@ -250,6 +250,84 @@ describe("the request quota", () => {
       }),
     ),
   );
+
+  it.effect(
+    "uppercase, trailing-slash and parameter paths count in the same bucket and get matching 429 bodies",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const limited = Effect.provideService(RequestLimits, {
+            ...requestLimits,
+            api: 2,
+            badge: 1,
+            mcp: 2,
+          });
+          const apiScan = yield* limited(
+            serve(
+              new Request(`${BASE}/API/v1/scan`, {
+                method: "POST",
+                body: '{"url":"https://example.com"}',
+                headers: {
+                  "cf-connecting-ip": "198.51.100.7",
+                  "content-type": "application/json",
+                },
+              }),
+            ),
+          );
+          expect(apiScan.status).toBe(202);
+          expect(apiScan.headers.get("ratelimit-limit")).toBe("2");
+          expect(apiScan.headers.get("ratelimit-remaining")).toBe("1");
+
+          const a2a = yield* limited(get("/A2A/v1/tasks"));
+          expect(a2a.headers.get("ratelimit-limit")).toBe("2");
+          expect(a2a.headers.get("ratelimit-remaining")).toBe("0");
+
+          const apiLimited = yield* limited(get("/API/v1/scan/example.com;v=1"));
+          expect(apiLimited.status).toBe(429);
+          expect(apiLimited.headers.get("content-type")).toBe("application/json; charset=utf-8");
+          expect(yield* json(apiLimited)).toMatchObject({
+            status: 429,
+            instance: "/API/v1/scan/example.com;v=1",
+          });
+
+          const a2aLimited = yield* limited(get("/A2A/v1/tasks"));
+          expect(a2aLimited.status).toBe(429);
+          expect(a2aLimited.headers.get("content-type")).toBe(
+            "application/a2a+json; charset=utf-8",
+          );
+
+          const ogLimited = yield* limited(get("/OG/scan/example.com"));
+          expect(ogLimited.status).toBe(429);
+
+          const badgeFirst = yield* limited(get("/BADGE/example.com.svg"));
+          expect(badgeFirst.status).toBe(200);
+          const badgeLimited = yield* limited(get("/BADGE/example.com.svg"));
+          expect(badgeLimited.status).toBe(429);
+          expect(badgeLimited.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
+
+          const mcpSlash = yield* limited(
+            serve(
+              new Request(`${BASE}/MCP/`, {
+                method: "POST",
+                headers: { "cf-connecting-ip": "198.51.100.7" },
+              }),
+            ),
+          );
+          expect(mcpSlash.headers.get("ratelimit-limit")).toBe("2");
+          expect(mcpSlash.headers.get("ratelimit-remaining")).toBe("1");
+
+          const mcpParam = yield* limited(
+            serve(
+              new Request(`${BASE}/mcp;x`, {
+                method: "POST",
+                headers: { "cf-connecting-ip": "198.51.100.7" },
+              }),
+            ),
+          );
+          expect(mcpParam.headers.get("ratelimit-remaining")).toBe("0");
+        }),
+      ),
+  );
 });
 
 describe("the request identifier", () => {
