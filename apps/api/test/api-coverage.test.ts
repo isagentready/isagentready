@@ -314,4 +314,70 @@ describe("makeApiCoverage", () => {
         coverage.stop();
       }),
   );
+
+  it.live(
+    "memoizes path classification across repeated flushes while keeping classifications identical",
+    () =>
+      Effect.gen(function* () {
+        const sent = recordFetch();
+        const fetchOnlyPath = "apps/api/src/mcp/memoizedTool.ts";
+        const excludedPath = "apps/api/src/favicon/faviconCache.ts";
+        const nonFetchPath = "apps/api/src/scans/memoizedWorkflow.ts";
+        const trackedPaths = new Set([fetchOnlyPath, excludedPath, nonFetchPath]);
+
+        const hitFetchOnly = yield* loadModuleAt(fetchOnlyPath);
+        const hitExcluded = yield* loadModuleAt(excludedPath);
+        const hitNonFetch = yield* loadModuleAt(nonFetchPath);
+        expect(typeof hitFetchOnly).toBe("function");
+        expect(typeof hitExcluded).toBe("function");
+        expect(typeof hitNonFetch).toBe("function");
+
+        const flushOnce = () =>
+          Effect.gen(function* () {
+            const coverage = makeApiCoverage(onSettings, { minFlushIntervalMs: 60_000 });
+            const pending: Array<Promise<unknown>> = [];
+            coverage.flush((promise) => {
+              pending.push(promise);
+            });
+            yield* awaitAll(pending);
+            coverage.stop();
+          });
+
+        const flushCountingPrefixChecks = () =>
+          Effect.gen(function* () {
+            const startsWithSpy = vi.spyOn(String.prototype, "startsWith");
+            return yield* Effect.ensuring(
+              flushOnce().pipe(
+                Effect.map(() =>
+                  Arr.filter(startsWithSpy.mock.contexts, (context) =>
+                    trackedPaths.has(String(context)),
+                  ),
+                ),
+              ),
+              Effect.sync(() => {
+                startsWithSpy.mockRestore();
+              }),
+            );
+          });
+
+        const firstChecks = yield* flushCountingPrefixChecks();
+        expect(sent.length).toBe(1);
+        expect(firstChecks.length).toBeGreaterThan(0);
+        const firstFlush = yield* observed([sent[0]!]);
+        expect(firstFlush).toEqual([
+          `${fetchOnlyPath}:counted:never_called:0`,
+          `${fetchOnlyPath}:unused:never_called:0`,
+          `${excludedPath}:counted:untracked:0`,
+          `${excludedPath}:unused:untracked:0`,
+          `${nonFetchPath}:counted:untracked:0`,
+          `${nonFetchPath}:unused:untracked:0`,
+        ]);
+
+        const secondChecks = yield* flushCountingPrefixChecks();
+        expect(sent.length).toBe(2);
+        const secondFlush = yield* observed([sent[1]!]);
+        expect(secondFlush).toEqual(firstFlush);
+        expect(secondChecks).toEqual([]);
+      }),
+  );
 });
