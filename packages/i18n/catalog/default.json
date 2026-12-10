@@ -15674,16 +15674,16 @@
       }
     },
     {
-      "id": "default_yes_install_the_isagentready_mcp_server_53069ebb",
+      "id": "default_yes_install_the_isagentready_mcp_server_e457b03e",
       "context": null,
-      "msgid": "Yes. Install the IsAgentReady MCP server to scan websites directly from Claude Code, Cursor, Codex CLI, or any MCP-compatible editor. For fixing issues, install our open-source AI agent skills - they give your coding agent step-by-step playbooks for fixing what the scanner flags. Together they form a scan-fix-verify loop without leaving your editor.",
+      "msgid": "Yes. Install the IsAgentReady MCP server to scan websites directly from Claude Code, Grok Build, Codex CLI, or any MCP-compatible editor. For fixing issues, install our open-source AI agent skills - they give your coding agent step-by-step playbooks for fixing what the scanner flags. Together they form a scan-fix-verify loop without leaving your editor.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Cursor, Codex CLI of elke MCP-compatibele editor. Installeer voor het oplossen van problemen onze open-source AI-agentvaardigheden - ze geven je codeeragent stapsgewijze playbooks voor het oplossen van wat de scanner signaleert. Samen vormen ze een scan-fix-verify loop zonder je editor te verlaten."
+          "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Grok Build, Codex CLI of elke MCP-compatibele editor. Installeer voor het oplossen van problemen onze open-source AI-agentvaardigheden - ze geven je codeeragent stapsgewijze playbooks voor het oplossen van wat de scanner signaleert. Samen vormen ze een scan-fix-verify loop zonder je editor te verlaten."
         ]
       }
     },
