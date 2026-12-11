@@ -159,19 +159,27 @@ const drawLegend = (
   });
 };
 
-const drawPolygon = (
-  layout: Layout,
-  data: ReadonlyArray<Datum>,
-  index: 0 | 1,
-  path: (values: ReadonlyArray<number>) => string,
-  radiusOf: (value: number) => number,
-  animate: boolean,
-): {
+type Polygon = {
   readonly area: Selection<SVGPathElement, unknown, null, undefined>;
   readonly dots: ReadonlyArray<RadarDot>;
-} => {
-  const color = layout.series[index];
-  const d = path(data.map((datum) => datum.value));
+};
+
+/** The fill of one polygon. The chart draws both fills first, so no fill covers an outline. */
+const drawFill = (layout: Layout, d: string, index: 0 | 1): SVGPathElement | null =>
+  layout.g
+    .append("path")
+    .attr("d", d)
+    .attr("fill", layout.series[index])
+    .attr("fill-opacity", 0.15)
+    .attr("stroke", "none")
+    .node();
+
+/** The halo and the outline of one polygon, above both fills. */
+const drawOutline = (
+  layout: Layout,
+  d: string,
+  index: 0 | 1,
+): { readonly halo: SVGPathElement | null; readonly outline: SVGPathElement | null } => {
   // A halo in the surface color keeps 3:1 at the outline where it crosses the other fill.
   const halo = layout.g
     .append("path")
@@ -180,30 +188,67 @@ const drawPolygon = (
     .attr("stroke", layout.theme.bg)
     .attr("stroke-width", 6.5)
     .attr("stroke-linejoin", "round")
-    .attr("data-halo", "");
+    .attr("data-halo", "")
+    .node();
   const outline = layout.g
     .append("path")
     .attr("d", d)
-    .attr("fill", color)
-    .attr("fill-opacity", 0.15)
-    .attr("stroke", color)
+    .attr("fill", "none")
+    .attr("stroke", layout.series[index])
     .attr("stroke-width", 2.5)
-    .attr("stroke-linejoin", "round");
-  const dots = data.map((datum, axis) => {
-    const angle = axisAngle(axis, data.length);
-    const point = polygonDot(layout.g, angle, radiusOf(datum.value), animate);
+    .attr("stroke-linejoin", "round")
+    .node();
+  return { halo, outline };
+};
+
+const drawDots = (
+  layout: Layout,
+  data: ReadonlyArray<Datum>,
+  index: 0 | 1,
+  radiusOf: (value: number) => number,
+  animate: boolean,
+): ReadonlyArray<RadarDot> =>
+  data.map((datum, axis) => {
+    const point = polygonDot(
+      layout.g,
+      axisAngle(axis, data.length),
+      radiusOf(datum.value),
+      animate,
+    );
     point.dot
       .attr("r", 5)
-      .attr("fill", color)
+      .attr("fill", layout.series[index])
       .attr("stroke", layout.theme.bg)
       .attr("stroke-width", 2)
       .attr("pointer-events", "none");
     return point;
   });
-  const area = selectAll<SVGPathElement, unknown>(
-    [halo.node(), outline.node()].filter((node): node is SVGPathElement => node !== null),
-  );
-  return { area, dots };
+
+/**
+ * Draws the two polygons in layers: both fills, then both halos and outlines, then both dot sets.
+ * The fill of a larger polygon then never covers the outline of the smaller polygon.
+ */
+const drawPolygons = (
+  layout: Layout,
+  data: readonly [ReadonlyArray<Datum>, ReadonlyArray<Datum>],
+  path: (values: ReadonlyArray<number>) => string,
+  radiusOf: (value: number) => number,
+  animate: boolean,
+): readonly [Polygon, Polygon] => {
+  const indexes = [0, 1] as const;
+  const shapes = indexes.map((index) => path(data[index].map((datum) => datum.value)));
+  const fills = indexes.map((index) => drawFill(layout, shapes[index] ?? "", index));
+  const outlines = indexes.map((index) => drawOutline(layout, shapes[index] ?? "", index));
+  const polygon = (index: 0 | 1): Polygon => ({
+    area: selectAll<SVGPathElement, unknown>(
+      [fills[index], outlines[index]?.halo, outlines[index]?.outline].filter(
+        (node): node is SVGPathElement => node !== null && node !== undefined,
+      ),
+    ),
+    dots: drawDots(layout, data[index], index, radiusOf, animate),
+  });
+  const first = polygon(0);
+  return [first, polygon(1)];
 };
 
 /** The size and the radius of the radar, and whether the container is narrow. */
@@ -221,7 +266,7 @@ const comparisonFrame = (
 const growBoth = (
   element: HTMLElement,
   config: ComparisonRadarConfig,
-  polygons: readonly [ReturnType<typeof drawPolygon>, ReturnType<typeof drawPolygon>],
+  polygons: readonly [Polygon, Polygon],
   path: (values: ReadonlyArray<number>) => string,
   r: (value: number) => number,
 ): void =>
@@ -292,10 +337,9 @@ const renderComparisonRadar = (
       .radius((value) => r(value))
       .curve(curveLinearClosed)([...values]) ?? "";
   const animate = animateNow && config.animate;
-  const first = drawPolygon(layout, config.data1, 0, path, r, animate);
-  const second = drawPolygon(layout, config.data2, 1, path, r, animate);
+  const polygons = drawPolygons(layout, [config.data1, config.data2], path, r, animate);
   if (animate && !prefersReducedMotion()) {
-    growBoth(element, config, [first, second], path, r);
+    growBoth(element, config, polygons, path, r);
   }
   drawLabels(layout);
   drawLegend(svg, layout, size / 2);

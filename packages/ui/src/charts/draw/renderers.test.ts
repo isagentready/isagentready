@@ -219,6 +219,36 @@ test("the comparison radar draws both values of each axis and a legend", () => {
   stop();
 });
 
+test("the comparison radar draws both fills below each halo and outline", () => {
+  const element = container("comparison-order", 400);
+  const stop = mountComparisonRadarChart(element, {
+    data1: categories.map((datum) => ({ ...datum, value: 40 })),
+    data2: categories.map((datum) => ({ ...datum, value: 80 })),
+    domain1: "example.com",
+    domain2: "example.org",
+    height: 360,
+    showLabels: false,
+    showValues: false,
+    showWeights: false,
+    showGrid: false,
+    levels: 5,
+    animate: false,
+  });
+  const paths = [...element.querySelectorAll("path")];
+  const fills = paths.flatMap((path, index) => (path.hasAttribute("fill-opacity") ? [index] : []));
+  const strokes = paths.flatMap((path, index) =>
+    path.getAttribute("stroke-width") === "2.5" || path.hasAttribute("data-halo") ? [index] : [],
+  );
+  // An outline or a halo without `fill="none"` gets the default black fill and covers the radar.
+  const strokeFills = strokes.map((index) => paths[index]?.getAttribute("fill"));
+  stop();
+  expect(fills).toHaveLength(2);
+  expect(strokes).toHaveLength(4);
+  expect(strokeFills).toEqual(["none", "none", "none", "none"]);
+  // The fill of the larger second polygon must not cover the outline of the first polygon.
+  expect(Math.max(...fills)).toBeLessThan(Math.min(...strokes));
+});
+
 /**
  * The widest value row of a wide label, "100% 100%" with two dots at 13 px Archivo bold. Measured
  * in Chromium. happy-dom does no text layout, so the test uses this width.
