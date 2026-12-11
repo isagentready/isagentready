@@ -242,6 +242,21 @@ describe("deployTarget", () => {
     expect(refusal(["--stage", "x", "-x"])).toContain('"-x"');
   });
 
+  it("never prints a value that shares one argument with a long flag", () => {
+    for (const [arg, name] of [
+      ["--profile EXAMPLE_ONLY", '"--profile..."'],
+      ["--token\tEXAMPLE_ONLY", '"--token..."'],
+      ["--token:EXAMPLE_ONLY", '"--token..."'],
+      ["--tökenEXAMPLE_ONLY", '"--t..."'],
+      ["--\u00e9EXAMPLE_ONLY", '"--..."'],
+      ["--token=EXAMPLE_ONLY more", '"--token"'],
+    ] as const) {
+      const message = refusal(["--stage", "x", arg]);
+      expect(message).toContain(name);
+      expect(message).not.toContain("EXAMPLE_ONLY");
+    }
+  });
+
   it("refuses more than one config, and a flag without a value", () => {
     expect(refusal(["alternate.ts", "--config", "other.ts", "--stage", "x"])).toContain(
       '"--config" more than once',
