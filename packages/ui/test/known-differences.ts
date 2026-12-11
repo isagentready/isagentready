@@ -214,6 +214,17 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "page/footer",
     group: "all",
     reason:
+      "The resources group ends with a link to the public source code repository. Phoenix has no such link.",
+    phoenix: (html) =>
+      html.replace(
+        /(Site audit\s*<\/a>\s*<\/li>)/,
+        '$1<li><a href="https://github.com/isagentready/isagentready" target="_blank" rel="noopener noreferrer" class="text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200 inline-flex items-center gap-1">Source code<span class="ph-arrow-up-right-bold size-3" aria-hidden="true"></span></a></li>',
+      ),
+  },
+  {
+    story: "page/footer",
+    group: "all",
+    reason:
       "New scans run under methodology 2027-01 with 4 headline categories. The Phoenix footer keeps the 5 categories of methodology 2026-10-30.",
     phoenix: (html) =>
       html.replaceAll(

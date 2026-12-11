@@ -35,6 +35,22 @@ const groupLabels: Readonly<Record<NavGroup["key"], () => string>> = {
 export const footerLinkClass =
   "text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200";
 
+/** The public repository with the source code of the sites. */
+export const sourceCodeUrl = "https://github.com/isagentready/isagentready";
+
+/** The link to the source code. It opens the repository in a new tab. */
+const SourceCodeLink = (): ReactElement => (
+  <a
+    href={sourceCodeUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    className={cx(footerLinkClass, "inline-flex items-center gap-1")}
+  >
+    {m.web_source_code_64d688bf()}
+    <span className="ph-arrow-up-right-bold size-3" aria-hidden="true" />
+  </a>
+);
+
 const isPresent = (node: ReactNode): boolean =>
   node !== undefined && node !== null && node !== false;
 
@@ -84,6 +100,7 @@ const DefaultLinks = ({
         data-footer-navigation={group.key}
         title={groupLabels[group.key]()}
         links={group.links}
+        extra={group.key === "resources" ? <SourceCodeLink /> : null}
       />
     ))}
     <LinkGroup

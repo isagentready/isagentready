@@ -79,6 +79,7 @@ const forbiddenEnglishUi: ReadonlyArray<RegExp> = [
   /\bAll grades\b/i,
   /\bHighest Score\b/i,
   /\bAll Industries\b/i,
+  /\bSource code\b/i,
   /^Developers$/,
   /^Rankings$/,
   /^Research$/,
@@ -374,6 +375,20 @@ describe("Dutch (/nl) UI localization coverage", () => {
   it("renders /nl/about route without known English UI strings", async () => {
     const html = await renderRoute("/nl/about", AboutRoute.options.component);
     expect(findEnglishLeaks(html)).toEqual([]);
+  });
+
+  it("links /nl/about to the public repository in the page and in the footer", async () => {
+    const html = await renderRoute("/nl/about", AboutRoute.options.component);
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const repository = "https://github.com/isagentready/isagentready";
+    const named = (scope: Element | null, name: string): ReadonlyArray<HTMLAnchorElement> =>
+      [...(scope?.querySelectorAll<HTMLAnchorElement>(`a[href="${repository}"]`) ?? [])].filter(
+        (link) => link.textContent?.trim() === name,
+      );
+    expect(named(page.querySelector("#about-methodology-link"), "Lees de broncode")).toHaveLength(
+      1,
+    );
+    expect(named(page.querySelector("footer"), "Broncode")).toHaveLength(1);
   });
 
   it("renders /nl/tools index route without known English UI strings", async () => {
