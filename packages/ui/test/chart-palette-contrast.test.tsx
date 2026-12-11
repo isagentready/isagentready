@@ -580,24 +580,49 @@ describe("chart palette contrast", () => {
     expect(labelColorOn("RGB(17.6% 83.1% 65.9%)")).toBe(labelColorOn("#2DD4A8"));
   });
 
-  it("lays a translucent fill over the backdrop before it picks the label", () => {
-    // Half white over black is a mid grey: black text has more contrast than white text.
-    expect(labelColorOn("rgb(255 255 255 / 0.5)", "#000000")).not.toBe("#FFFFFF");
-    expect(labelColorOn("rgba(255, 255, 255, 50%)", "#000000")).not.toBe("#FFFFFF");
-    // An almost transparent white fill over a dark backdrop stays dark: white text.
-    expect(labelColorOn("rgb(255 255 255 / 0.05)", "#1A1D23")).toBe("#FFFFFF");
-    // An almost transparent black fill over a light backdrop stays light: dark text.
-    expect(labelColorOn("rgb(0 0 0 / 0.05)", "#F5F0E5")).not.toBe("#FFFFFF");
-    // A hex fill with an alpha byte lies over the backdrop too.
-    expect(labelColorOn("#FFFFFF80", "#000000")).not.toBe("#FFFFFF");
-    // A translucent backdrop layer lies over the layer below it.
-    expect(labelColorOn("rgb(255 255 255 / 0.05)", "#000000", "rgba(255,255,255,0.10)")).toBe(
-      "#FFFFFF",
+  it("keeps a white label on a translucent fill", () => {
+    // The track, the card and the glow below a translucent segment are not known here.
+    // White is the label of main for such a fill.
+    for (const fill of [
+      "rgb(0 0 0 / 5%)",
+      "rgb(400% 400% 400% / 15%)",
+      "rgba(255, 255, 255, 0.5)",
+      "#FFFFFF80",
+    ]) {
+      expect(labelColorOn(fill)).toBe("#FFFFFF");
+    }
+  });
+
+  it("gives a translucent segment a white value label", () => {
+    const chart = chartIn("light");
+    chart.id = "segments-translucent";
+    Object.defineProperty(chart, "clientWidth", { value: 400 });
+    renderSegmentedBar(
+      chart,
+      {
+        segments: [{ label: "translucent", value: 1, color: "rgb(0 0 0 / 43%)" }],
+        height: 32,
+        showLabels: false,
+        showValues: true,
+        showPercent: false,
+        animate: false,
+        barRadius: 8,
+        gap: 0,
+      },
+      false,
     );
+    expect(chart.querySelector(".seg-value")?.getAttribute("fill")).toBe("#FFFFFF");
   });
 
   it("keeps a white label for an rgb() value that it cannot read", () => {
-    for (const fill of ["rgb(255 255)", "rgb(a b c)", "rgb(1, 2, 3 / 0.5)", "rgb(1 2 3 4 5)"]) {
+    for (const fill of [
+      "rgb(255 255)",
+      "rgb(a b c)",
+      "rgb(1, 2, 3 / 0.5)",
+      "rgb(1 2 3 4 5)",
+      // The space form needs a slash before the alpha value. A browser rejects this fill.
+      "rgb(255 255 255 1)",
+    ]) {
       expect(labelColorOn(fill)).toBe("#FFFFFF");
     }
   });

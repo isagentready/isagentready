@@ -181,7 +181,11 @@ const rgbTokens = (inner: string): ReadonlyArray<string> => {
     return inner.split(",").map((token) => token.trim());
   }
   const [channels = "", ...alpha] = inner.split("/");
-  return [...channels.trim().split(/\s+/), ...alpha.map((token) => token.trim())];
+  const channelTokens = channels.trim().split(/\s+/);
+  // Without a slash, the space form has no alpha value: a fourth token makes the color invalid.
+  return channelTokens.length === 3
+    ? [...channelTokens, ...alpha.map((token) => token.trim())]
+    : [];
 };
 
 /**
@@ -227,14 +231,7 @@ const parseColor = (color: string): Rgba | null => {
   return normalized === null ? null : (parseHexColor(normalized) ?? parseRgbFunction(normalized));
 };
 
-/** A color over a backdrop. The browser blends the sRGB channels, so this function does too. */
-const composite = (color: Rgba, backdrop: Rgba): Rgba => {
-  const mix = (index: 0 | 1 | 2): number =>
-    color[index] * color[3] + backdrop[index] * (1 - color[3]);
-  return [mix(0), mix(1), mix(2), 1];
-};
-
-/** The relative luminance of an opaque color, or null for a value that `parseColor` cannot read. */
+/** The relative luminance of a color without its alpha value, or null for a value that `parseColor` cannot read. */
 const colorLuminance = (color: string): number | null => {
   const parsed = parseColor(color);
   return parsed === null ? null : channelLuminance(parsed[0], parsed[1], parsed[2]);
@@ -249,26 +246,18 @@ const labelColors: ReadonlyArray<readonly [color: string, luminance: number]> = 
 
 /**
  * The color of text on a fill: white, ink or black. The first color with 4.5:1 contrast on the
- * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque color, so a fill
- * that `parseColor` reads always gets a readable color. A fill in another format keeps white.
+ * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque color, so an
+ * opaque fill that `parseColor` reads always gets a readable color.
  *
- * The backdrop is the stack of layers below the fill, from the bottom up. A translucent fill
- * lies over that stack. The bottom layer counts as opaque. Without a backdrop, the fill counts
- * as opaque too.
+ * A translucent fill keeps white, like a fill in another format. The color below such a fill
+ * comes from the track, the card and the glow filter, and this function does not know them.
  */
-export const labelColorOn = (fill: string, ...backdrop: ReadonlyArray<string>): string => {
-  const fillColor = parseColor(fill);
-  if (fillColor === null) {
+export const labelColorOn = (fill: string): string => {
+  const color = parseColor(fill);
+  if (color === null || color[3] < 1) {
     return "#FFFFFF";
   }
-  const layers = backdrop.map(parseColor).filter((layer) => layer !== null);
-  const surface =
-    [...layers, fillColor].reduce<Rgba | null>(
-      (below, layer) =>
-        below === null ? [layer[0], layer[1], layer[2], 1] : composite(layer, below),
-      null,
-    ) ?? fillColor;
-  const fillLuminance = channelLuminance(surface[0], surface[1], surface[2]);
+  const fillLuminance = channelLuminance(color[0], color[1], color[2]);
   const contrast = (luminance: number): number =>
     (Math.max(luminance, fillLuminance) + 0.05) / (Math.min(luminance, fillLuminance) + 0.05);
   const readable = labelColors.find(([, luminance]) => contrast(luminance) >= 4.5);
