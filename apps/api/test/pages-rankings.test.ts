@@ -223,36 +223,41 @@ describe("the compare view model", () => {
     ),
   );
 
-  it.effect("keeps the length error when the form is sent again without line breaks", () =>
-    run(
+  it.effect("keeps the field error when the form is sent again without line breaks", () => {
+    // `<input type="text">` strips CR and LF before the browser sends the form.
+    const sendForm = (value: unknown): string => Str.replaceAll(/[\r\n]/g, "")(String(value));
+    const field = (body: unknown, key: string): unknown =>
+      typeof body === "object" && body !== null ? Reflect.get(body, key) : null;
+    const query = (side: "a" | "b", value: string): string => {
+      const other = side === "a" ? "b" : "a";
+      return `/pages/en/compare?${side}=${encodeURIComponent(value)}&${other}=other.example`;
+    };
+    return run(
       Effect.gen(function* () {
-        for (const overlong of [
-          `https://example.org/a\n\né${Str.repeat(2_100)("x")}`,
-          `https://example.org/a\r\n${Str.repeat(2_100)("x")}`,
-        ]) {
-          const first = yield* view(
-            `/pages/en/compare?a=${encodeURIComponent(overlong)}&b=other.example`,
-          );
-          expect(first).toMatchObject({
-            state: "select",
-            errorA: "URL is too long (max 2048 characters)",
-          });
-          const shown =
-            typeof first === "object" && first !== null ? Reflect.get(first, "domainA") : null;
-          expect(typeof shown).toBe("string");
-          // `<input type="text">` strips CR and LF before the browser sends the form.
-          const sent = Str.replaceAll(/[\r\n]/g, "")(String(shown));
-          expect(sent).toBe(shown);
-          expect(
-            yield* view(`/pages/en/compare?a=${encodeURIComponent(sent)}&b=other.example`),
-          ).toMatchObject({
-            state: "select",
-            errorA: "URL is too long (max 2048 characters)",
-          });
+        for (const [input, error] of [
+          [
+            `https://example.org/a\n\né${Str.repeat(2_100)("x")}`,
+            "URL is too long (max 2048 characters)",
+          ],
+          [
+            `https://example.org/a\r\n${Str.repeat(2_100)("x")}`,
+            "URL is too long (max 2048 characters)",
+          ],
+          ["https://\n@intranet", "Please enter a valid domain"],
+        ] as const) {
+          for (const [side, valueKey, errorKey] of [
+            ["a", "domainA", "errorA"],
+            ["b", "domainB", "errorB"],
+          ] as const) {
+            const first = yield* view(query(side, input));
+            expect(field(first, errorKey)).toBe(error);
+            const sent = sendForm(field(first, valueKey));
+            expect(field(yield* view(query(side, sent)), errorKey)).toBe(error);
+          }
         }
       }),
-    ),
-  );
+    );
+  });
 
   it.effect("gives the status of each side when a scan is missing", () =>
     run(
