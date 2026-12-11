@@ -26,7 +26,14 @@ const urls = [
   "https://[%3A%3A1]/",
   "https://[::1]/",
   "site。example",
+  "8.8.8.8",
+  "shop.xn--vermgensberater-ctb",
+  "https://Bücher.example:8443/x",
 ];
+
+/** The domain that the badge gives to the favicon proxy, or `undefined` without an image. */
+const badgeDomain = (url: string): string | undefined =>
+  /data-domain="([^"]*)"/.exec(renderToStaticMarkup(<CompanyBadge url={url} name="Site" />))?.[1];
 
 const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
   typeof value === "object" && value !== null && "output" in value;
@@ -75,5 +82,14 @@ describe("the company badge", () => {
       urls.map((url) => renderToStaticMarkup(<CompanyBadge url={url} name="Site" />)),
     );
     await page.close();
+  });
+
+  it("keeps the favicon of each scan target, and drops a host that the runtimes parse differently", () => {
+    expect(badgeDomain("https://www.example.com/path")).toBe("example.com");
+    expect(badgeDomain("8.8.8.8")).toBe("8.8.8.8");
+    expect(badgeDomain("shop.xn--vermgensberater-ctb")).toBe("shop.xn--vermgensberater-ctb");
+    expect(badgeDomain("https://Bücher.example:8443/x")).toBe("xn--bcher-kva.example");
+    expect(badgeDomain("not a url")).toBeUndefined();
+    expect(badgeDomain("[%3A%3A1]")).toBeUndefined();
   });
 });

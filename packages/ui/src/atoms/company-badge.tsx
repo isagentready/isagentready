@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElement } from "react";
-import { extractDomain } from "../hooks/favicon.ts";
 import { faviconFallback } from "../hooks/favicon-fallback.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
@@ -29,6 +28,26 @@ const initialSizes: Readonly<Record<Size, string>> = {
   lg: "text-lg",
 };
 
+/**
+ * The host text of a URL that the server (workerd) and the browser (Chromium) parse the same way:
+ * letters, digits, marks, `-`, `_` and the four IDNA dots. Chromium also accepts a space in a host
+ * and decodes `%3A` in an IPv6 literal, and workerd refuses both hosts.
+ */
+const PORTABLE_HOST = /^[\p{L}\p{N}\p{M}_.\u3002\uFF0E\uFF61-]+$/u;
+
+/** The domain of a URL without the protocol and without `www.`, or null. */
+const companyDomain = (url: string | null | undefined): string | null => {
+  if (url === null || url === undefined || url === "") {
+    return null;
+  }
+  const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  const authority = full.replace(/^https?:\/\//i, "").split(/[/?#\\]/, 1)[0] ?? "";
+  const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d*$/, "");
+  return PORTABLE_HOST.test(host) && URL.canParse(full)
+    ? new URL(full).hostname.replace(/^www\./, "") || null
+    : null;
+};
+
 /** A company badge with the favicon of the website. The first letter of the name is the fallback. */
 export const CompanyBadge = ({
   url,
@@ -39,11 +58,8 @@ export const CompanyBadge = ({
 }: CompanyBadgeProps): ReactElement => {
   const ref = useRef<HTMLDivElement>(null);
   const generatedId = `cb-${useId()}`;
-  // `extractDomain` reads the host text itself. The server (workerd) and the browser (Chromium)
-  // parse some hosts differently: Chromium accepts a space in a host and decodes `%3A` in an
-  // IPv6 literal. With the parser alone, the server rendered no image and the browser did, and
-  // React failed the hydration of the page.
-  const domain = extractDomain(url);
+  // The server and the browser must give the same domain, or React fails the hydration.
+  const domain = companyDomain(url);
   useEffect(() => mountOn(ref, faviconFallback), [domain]);
   return (
     <div
