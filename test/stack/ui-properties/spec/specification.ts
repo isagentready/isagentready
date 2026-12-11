@@ -382,15 +382,78 @@ const urlFieldActions = weighted([
 
 const visits = actions(() => DEEP_LINKS.map((path) => visit(path)));
 
-/** The default clicks, without the links to the seeded rankings rows (`isSeededRankingLink`). */
+/** The texts of the visible labels of a `<select>`. */
+const selectLabels = extract((state) =>
+  [...state.document.querySelectorAll("label")]
+    .filter((label) => label.control instanceof HTMLSelectElement && label.checkVisibility())
+    .map((label) => (label.textContent ?? "").trim()),
+);
+
+/** A text field of a fingerprint. The recorded fingerprint of Bombadil 0.8 uses snake case. */
+const fingerprintText = (fingerprint: object, camel: string, snake: string): string => {
+  const value: unknown = Reflect.get(fingerprint, camel) ?? Reflect.get(fingerprint, snake);
+  return typeof value === "string" ? value.trim() : "";
+};
+
+/**
+ * True for a click that opens the native popup of a `<select>`: a click on the select or on its
+ * label. Bombadil cannot pick an option in the popup, and on Linux the headless shell stopped
+ * with "previous begin frame still pending" after such a click. `chooseOption` sets the value.
+ */
+const opensSelect = (fingerprint: object): boolean => {
+  const tag = fingerprintText(fingerprint, "tag", "tag");
+  return (
+    tag === "select" ||
+    (tag === "label" &&
+      selectLabels.current.includes(fingerprintText(fingerprint, "textContent", "text_content")))
+  );
+};
+
+/**
+ * The default clicks, without the links to the seeded rankings rows (`isSeededRankingLink`)
+ * and without the clicks that open a select (`opensSelect`).
+ */
 const pageClicks = clicks.filter(
-  (action) => !(isAction(action, "Click") && isSeededRankingLink(action.Click.fingerprint.href)),
+  (action) =>
+    !(
+      isAction(action, "Click") &&
+      (isSeededRankingLink(action.Click.fingerprint.href) || opensSelect(action.Click.fingerprint))
+    ),
+);
+
+/** The number of options of each visible `<select>`, in document order. */
+const selectOptionCounts = extract((state) =>
+  [...state.document.querySelectorAll("select")]
+    .filter((select) => !select.disabled && select.checkVisibility())
+    .map((select) => select.options.length),
+);
+
+/** Sets the value of a visible select to one of its options, as a person who picks it. */
+const chooseOption = registerCustomAction(
+  "chooseOption",
+  async (document, _window, index: number, option: number): Promise<void> => {
+    const select = [...document.querySelectorAll("select")].filter(
+      (element) => !element.disabled && element.checkVisibility(),
+    )[index];
+    if (select !== undefined) {
+      select.selectedIndex = option;
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  },
+);
+
+const selectChoices = actions(() =>
+  selectOptionCounts.current.flatMap((count, index) =>
+    Array.from({ length: count }, (_, option) => chooseOption(index, option)),
+  ),
 );
 
 export const exploration = weighted([
   [100, pageClicks],
   [30, inputs],
   [25, urlFieldActions],
+  [10, selectChoices],
   [30, scroll],
   [10, navigation],
   [8, visits],
