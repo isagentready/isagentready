@@ -93,7 +93,7 @@ IsAgentReady.com is a website, not a package. It has no versioned releases.
 - A merge to `main` goes to production within about an hour. A scheduled deploy on the maintainer's machine deploys the newest `main` once each hour. No deploy runs in GitHub Actions.
 - Before the deploy, the scheduled deploy runs `pnpm install --frozen-lockfile` and `pnpm check`. A failure stops the deploy.
 - After the deploy, two health checks run:
-  - `pnpm stack:deploy` (`tools/deploy`) requests `/health/detailed` of the deployed Website Worker. The check passes on status 200 with `{"status":"ok"}`. The route also calls the API Worker.
+  - `tools/deploy/bin/stack-deploy` requests `/health/detailed` of the deployed Website Worker. The check passes on status 200 with `{"status":"ok"}`. The route also calls the API Worker.
   - The scheduled deploy requests pages on `https://isagentready.com` in English and Dutch, for example `/en/` and `/en/rankings`. Each page must give status 200.
 - A failed check fails the deploy run, and the maintainer acts on it.
 - A new D1 migration in `packages/db/migrations` stops the scheduled deploy. The maintainer deploys it by hand after a check of the migration.
