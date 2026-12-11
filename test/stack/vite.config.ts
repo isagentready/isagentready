@@ -113,13 +113,12 @@ const discoverStackTestFiles = (
     ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         const entries = yield* fs.readDirectory(dir).pipe(Effect.orDie);
-        const nested = yield* Effect.forEach(entries, (entry) => {
+        const ownEntries = Arr.filter(entries, (entry) => !OTHER_LANES.has(entry));
+        const nested = yield* Effect.forEach(ownEntries, (entry) => {
           const full = path.join(dir, entry);
           return Effect.flatMap(fs.stat(full).pipe(Effect.orDie), (info) => {
             if (info.type === "Directory") {
-              return OTHER_LANES.has(entry)
-                ? Effect.succeed<ReadonlyArray<string>>([])
-                : walk(full);
+              return walk(full);
             }
             if (info.type === "File" && Str.endsWith(".test.ts")(entry)) {
               const relative = Str.replaceAll("\\", "/")(path.relative(workspaceRoot, full));
