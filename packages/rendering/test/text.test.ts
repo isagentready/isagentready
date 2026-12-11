@@ -147,6 +147,22 @@ describe("plainText", () => {
     expect(plainText("abcdefg", 6)).toBe("abcde…");
     expect(codePoints(plainText(repeated("x", 100_000), 120))).toBe(120);
     expect(plainText("abcd efgh", 6)).toBe("abcd…");
+    expect(plainText("a", 1)).toBe("a");
+    expect(plainText("ab", 1)).toBe("…");
+    expect(plainText("abc", 2.5)).toBe("a…");
+    expect(plainText("ab", 2.5)).toBe("ab");
+  });
+
+  it("returns the empty string when maxCodePoints cannot fit a code point", () => {
+    expect(plainText("a", 0)).toBe("");
+    expect(plainText("hello", 0)).toBe("");
+    expect(plainText(" a ", 0)).toBe("");
+    expect(plainText("😀", 0)).toBe("");
+    expect(plainText("a", -1)).toBe("");
+    expect(plainText("a", Number.NEGATIVE_INFINITY)).toBe("");
+    expect(plainText("a", Number.NaN)).toBe("");
+    expect(plainText("a", 0.5)).toBe("");
+    expect(safeText("<b>", 0)).toBe("");
   });
 
   it("makes one pass: a value of a megabyte takes little time", () => {
