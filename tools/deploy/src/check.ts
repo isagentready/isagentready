@@ -180,6 +180,15 @@ const duplicateFlag = (
   return Option.none();
 };
 
+/**
+ * Whether the command combines `--detect-drift` with `--include` or `--exclude`. Alchemy refuses
+ * this combination (`validateSelectionOptions` in `alchemy/src/Cli/commands/flags.ts`).
+ */
+const filtersDriftDetection = (selections: ReadonlyArray<Selection>): boolean => {
+  const flags = new Set(Arr.map(selections, (selection) => selection.flag));
+  return flags.has("--detect-drift") && (flags.has("--include") || flags.has("--exclude"));
+};
+
 const selectionValue = (selections: ReadonlyArray<Selection>, flag: string): string | null =>
   Option.getOrNull(
     Option.flatMap(
@@ -219,6 +228,8 @@ const readSelections = (
  *   an argument that starts with `-`, and takes the operand as the config path.
  * - Each flag once, including boolean flags and short aliases, except `REPEATABLE_FLAGS`. One
  *   config at most: as a flag, as the first argument or after `--`.
+ * - No `--detect-drift` with `--include` or `--exclude`. Alchemy refuses this combination in
+ *   `validateSelectionOptions`, so the tool refuses it before the inventory upload runs.
  * - `--stage` is required and must match `STAGE_NAME_PATTERN`. Without it, Alchemy reads
  *   `ALCHEMY_STAGE` from the environment or from `.env`, or uses the user name, and the tool
  *   cannot read each of these with certainty.
@@ -238,6 +249,11 @@ export const deployTarget = (
     const duplicate = duplicateFlag(selections, isHelp);
     if (Option.isSome(duplicate)) {
       return yield* unsupported(`"${duplicate.value}" more than once.`);
+    }
+    if (!isHelp && filtersDriftDetection(selections)) {
+      return yield* unsupported(
+        '"--detect-drift" with "--include" or "--exclude": Alchemy refuses this combination.',
+      );
     }
     const stage = selectionValue(selections, "--stage");
     const profile = selectionValue(selections, "--profile");
