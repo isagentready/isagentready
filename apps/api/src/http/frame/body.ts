@@ -127,11 +127,14 @@ const multipartParams = (
  */
 export const parseBody = (
   request: HttpServerRequest.HttpServerRequest,
-  path: string,
+  path: Option.Option<string>,
 ): Effect.Effect<Result.Result<Params, HttpServerResponse.HttpServerResponse>> =>
   Effect.gen(function* () {
     const kind = parserOf(mediaType(request));
-    if (kind === undefined || bypassesParsers(request.method, path)) {
+    if (
+      kind === undefined ||
+      Option.exists(path, (matched) => bypassesParsers(request.method, matched))
+    ) {
       return Result.succeed({});
     }
     const wantsJson = errorFormat(request.headers["accept"]) === "json";

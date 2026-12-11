@@ -58,6 +58,14 @@ const RULES: ReadonlyArray<readonly [RegExp, Answer]> = [
 const decodes = (segment: string): boolean =>
   Option.isSome(Option.liftThrowable(decodeURIComponent)(segment));
 
+/** True when `path` is an undecodable API read path that `unroutedAnswer` handles as a controller. */
+export const isUnroutedApiPath = (path: string): boolean =>
+  Str.startsWith("/api/")(path) &&
+  Arr.some(RULES, ([pattern]) => {
+    const segment = pattern.exec(path)?.[1];
+    return segment !== undefined && !decodes(segment);
+  });
+
 /**
  * `method_not_allowed/2` of `McpController`: the server has no GET stream
  * and no session end, so it answers `405` with `Allow`.

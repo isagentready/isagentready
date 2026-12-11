@@ -127,6 +127,8 @@ describe("methodology and checkpoints (review findings 4 and 6)", () => {
         });
         const invalid = yield* get("/api/v2/checkpoints/%FF");
         expect(invalid.status).toBe(404);
+        expect(invalid.headers.get("ratelimit-limit")).toBe("100");
+        expect(invalid.headers.get("link")).toContain('rel="api-catalog"');
         expect(yield* json(invalid)).toMatchObject({
           error: "checkpoint_not_found",
           detail: "No checkpoint has the id <<255>>",
@@ -141,6 +143,8 @@ describe("methodology and checkpoints (review findings 4 and 6)", () => {
         for (const path of ["/api/v2/methodology/%FF", "/api/v2/methodology/%FF/scoring"]) {
           const response = yield* get(path);
           expect(response.status).toBe(404);
+          expect(response.headers.get("ratelimit-limit")).toBe("100");
+          expect(response.headers.get("link")).toContain('rel="api-catalog"');
           expect(yield* json(response)).toMatchObject({ error: "unknown_methodology_version" });
         }
         expect((yield* get("/favicon/%FF")).status).toBe(400);
