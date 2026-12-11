@@ -10,6 +10,7 @@ import { createElement, type ReactElement } from "react";
 import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
+import { platformUrlRewrite } from "./shell/url-rewrite.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
 export type RequestContext = { readonly shell: ShellConfig; readonly nonce: string };
@@ -33,6 +34,8 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
     // `?page=1` into `?page=%221%22` and redirect to it.
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith((value) => String(value)),
+    // The hrefs of the router use the URL encoding of workerd (`shell/url-rewrite.ts`).
+    rewrite: platformUrlRewrite,
     context: { shell },
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
     // The browser receives the shell config with the dehydrated state of the server.
