@@ -314,6 +314,43 @@ const comparisonFrame = (
   return { size, radius: (size - margin * 2) / 2, narrow };
 };
 
+/**
+ * The room for a side label past the edge of the container. The smallest padding of the card
+ * around the chart is 16 px (the large card below the `sm` breakpoint). A label keeps 8 px of it
+ * free, so the label does not touch the edge of the card.
+ */
+const labelOverhang = 8;
+
+/** The smallest radius of the radar when long labels take the room beside it. */
+const minRadius = 40;
+
+/**
+ * The largest radius that keeps each axis label inside the container and the card padding.
+ * The chart draws the labels in a hidden probe group, measures them and removes the probe.
+ * The box of a label also holds the `dx` gaps of the value row.
+ */
+const fitRadius = (layout: Layout, center: number, half: number): number => {
+  const { config } = layout;
+  if (!config.showLabels) {
+    return layout.radius;
+  }
+  const probe = layout.g.append("g").attr("visibility", "hidden");
+  drawLabels({ ...layout, g: probe });
+  const boxes = [...(probe.node()?.querySelectorAll<SVGGElement>(":scope > g") ?? [])].map(
+    (group) => group.getBBox(),
+  );
+  probe.remove();
+  const room = center + half;
+  const limits = boxes.flatMap((box, index) => {
+    const cosine = Math.cos(axisAngle(index, config.data1.length));
+    // The part of the label beyond its x, on the side of the label.
+    const reach = cosine > 0 ? box.x + box.width : -box.x;
+    return Math.abs(cosine) < 1e-6 ? [] : [(room - reach) / Math.abs(cosine) - layout.labelOffset];
+  });
+  // The floor only stops a long label from removing the radar. It never makes a radar larger.
+  return Math.min(layout.radius, Math.max(minRadius, Math.min(...limits)));
+};
+
 const growBoth = (
   element: HTMLElement,
   config: ComparisonRadarConfig,
@@ -332,26 +369,29 @@ const growBoth = (
     growEase,
   );
 
-/**
- * Replaces the SVG of the element. The SVG is at least 40 px higher than the radar and has room
- * for the legend at `legend` below the center.
- */
+/** Replaces the SVG of the element. `sizeSvg` sets the height when the radius is known. */
 const comparisonSvg = (
   element: HTMLElement,
   size: number,
-  legend: number,
   showLabels: boolean,
 ): Selection<SVGSVGElement, unknown, null, undefined> => {
   select(element).select("svg").remove();
-  const height = Math.max(size + 40, Math.ceil(size / 2 + legend + legendDot + 2));
   const svg = select(element)
     .append("svg")
     .attr("width", size)
-    .attr("height", height)
-    .attr("viewBox", `0 0 ${size} ${height}`)
     .style("overflow", showLabels ? "visible" : "hidden");
   svg.append("defs");
   return svg;
+};
+
+/** Sets the height of the SVG: at least 40 px more than the radar, with room for the legend. */
+const sizeSvg = (
+  svg: Selection<SVGSVGElement, unknown, null, undefined>,
+  size: number,
+  legend: number,
+): void => {
+  const height = Math.max(size + 40, Math.ceil(size / 2 + legend + legendDot + 2));
+  svg.attr("height", height).attr("viewBox", `0 0 ${size} ${height}`);
 };
 
 const drawLabels = (layout: Layout): void => {
@@ -370,21 +410,27 @@ const renderComparisonRadar = (
   if (Math.min(config.data1.length, config.data2.length) < 3) {
     return;
   }
-  const { size, radius, narrow } = comparisonFrame(config, element.clientWidth);
+  const { size, radius: frameRadius, narrow } = comparisonFrame(config, element.clientWidth);
   // A wide side label starts 14 px from the radar. The value row then fits inside a card with
   // 16 px padding at a width of 450 px. `renderers.test.ts` checks this room.
   const labelOffset = narrow ? 18 : 14;
-  const legend = legendY({ config, radius, narrow, labelOffset });
-  const svg = comparisonSvg(element, size, legend, config.showLabels);
-  const layout: Layout = {
+  const svg = comparisonSvg(element, size, config.showLabels);
+  const g = svg.append("g").attr("transform", `translate(${size / 2}, ${size / 2})`);
+  const base: Layout = {
     config,
-    g: svg.append("g").attr("transform", `translate(${size / 2}, ${size / 2})`),
-    radius,
+    g,
+    radius: frameRadius,
     theme: getThemeColors(element),
     series: [getColor(seriesNames[0], element), getColor(seriesNames[1], element)],
     narrow,
     labelOffset,
   };
+  // The container can be wider than the SVG. The SVG is centered, so each side has half the rest.
+  const half = Math.max(0, (element.clientWidth - size) / 2) + labelOverhang;
+  const radius = fitRadius(base, size / 2, half);
+  const layout: Layout = { ...base, radius };
+  const legend = legendY({ config, radius, narrow, labelOffset });
+  sizeSvg(svg, size, legend);
   if (config.showGrid) {
     drawRadarGrid(layout.g, config.data1.length, radius, config.levels, layout.theme, true);
   }
