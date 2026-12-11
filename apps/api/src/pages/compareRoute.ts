@@ -20,6 +20,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import { loadDocument, pageBuilder } from "../reports/builder.ts";
 import { catalogTexts } from "../reports/texts.ts";
 import { boundScanInput, scanTarget } from "../scans/target.ts";
@@ -40,6 +41,14 @@ const check = (locale: Locale, input: string): Checked => {
 
 const errorOf = (checked: Checked): string | null => ("error" in checked ? checked.error : null);
 
+/**
+ * The form value of a field. A browser strips CR and LF from `<input type="text">` before it
+ * sends the form, so a refused value shows each line break as a space. The space has the same
+ * UTF-8 length, so the form sent again gets the same error.
+ */
+const shown = (input: string, checked: Checked): string =>
+  "error" in checked ? Str.replaceAll(/[\r\n]/g, " ")(input) : input;
+
 /** `validate_comparison_pair/2`. */
 const validatePair = (
   locale: Locale,
@@ -59,7 +68,13 @@ const validatePair = (
         }
       : { a: left.domain, b: right.domain };
   }
-  return { state: "select", domainA: a, domainB: b, errorA: errorOf(left), errorB: errorOf(right) };
+  return {
+    state: "select",
+    domainA: shown(a, left),
+    domainB: shown(b, right),
+    errorA: errorOf(left),
+    errorB: errorOf(right),
+  };
 };
 
 /** The latest scan of a domain, in any state. */

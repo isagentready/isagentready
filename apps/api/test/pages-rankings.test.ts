@@ -223,6 +223,37 @@ describe("the compare view model", () => {
     ),
   );
 
+  it.effect("keeps the length error when the form is sent again without line breaks", () =>
+    run(
+      Effect.gen(function* () {
+        for (const overlong of [
+          `https://example.org/a\n\né${Str.repeat(2_100)("x")}`,
+          `https://example.org/a\r\n${Str.repeat(2_100)("x")}`,
+        ]) {
+          const first = yield* view(
+            `/pages/en/compare?a=${encodeURIComponent(overlong)}&b=other.example`,
+          );
+          expect(first).toMatchObject({
+            state: "select",
+            errorA: "URL is too long (max 2048 characters)",
+          });
+          const shown =
+            typeof first === "object" && first !== null ? Reflect.get(first, "domainA") : null;
+          expect(typeof shown).toBe("string");
+          // `<input type="text">` strips CR and LF before the browser sends the form.
+          const sent = Str.replaceAll(/[\r\n]/g, "")(String(shown));
+          expect(sent).toBe(shown);
+          expect(
+            yield* view(`/pages/en/compare?a=${encodeURIComponent(sent)}&b=other.example`),
+          ).toMatchObject({
+            state: "select",
+            errorA: "URL is too long (max 2048 characters)",
+          });
+        }
+      }),
+    ),
+  );
+
   it.effect("gives the status of each side when a scan is missing", () =>
     run(
       Effect.gen(function* () {
