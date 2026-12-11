@@ -83,15 +83,40 @@ const roundedTopBar = (
 
 const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) ?? 0;
 
-const drawGrid = ({ g, y, innerWidth, theme }: Layout): void => {
+/** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
+const gridGap = 3;
+
+type GridSegment = { readonly y: number; readonly x1: number; readonly x2: number };
+
+/**
+ * The parts of the grid line at `lineY` outside each bar that the line crosses, with a gap.
+ * A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
+ */
+const gridSegments = (layout: Layout, lineY: number): ReadonlyArray<GridSegment> => {
+  const { config, y, barWidth, innerWidth } = layout;
+  const crossed = config.data
+    .filter((datum) => lineY >= y(datum.value) - gridGap)
+    .map((datum) => left(layout, datum))
+    .toSorted((a, b) => a - b);
+  const starts = [0, ...crossed.map((x) => x + barWidth + gridGap)];
+  const ends = [...crossed.map((x) => x - gridGap), innerWidth];
+  return starts.flatMap((x1, index) => {
+    const x2 = ends[index] ?? innerWidth;
+    return x2 > x1 ? [{ y: lineY, x1, x2 }] : [];
+  });
+};
+
+const drawGrid = (layout: Layout): void => {
+  const { g, y, theme } = layout;
   g.selectAll(".grid-line")
-    .data(y.ticks(4))
+    .data(y.ticks(4).flatMap((tick) => gridSegments(layout, y(tick))))
     .enter()
     .append("line")
-    .attr("x1", 0)
-    .attr("x2", innerWidth)
-    .attr("y1", (tick) => y(tick))
-    .attr("y2", (tick) => y(tick))
+    .attr("class", "grid-line")
+    .attr("x1", (segment) => segment.x1)
+    .attr("x2", (segment) => segment.x2)
+    .attr("y1", (segment) => segment.y)
+    .attr("y2", (segment) => segment.y)
     .attr("stroke", theme.gridLine)
     .attr("stroke-dasharray", "2,3");
 };
