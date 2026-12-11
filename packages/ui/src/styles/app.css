@@ -344,6 +344,38 @@
   outline-offset: 2px;
 }
 
+/* daisyUI 5.8 draws a base-content outline on a collapse when a summary in it has the focus.
+   This includes a summary in the content of the collapse. Each summary has its own focus
+   ring, so the collapse shows no second outline. */
+.collapse:has(summary:focus-visible) {
+  outline: none;
+}
+
+/* daisyUI 5.8 gives each card a transparent 2px outline. A forced colors mode paints it,
+   so a card without focus gets a second border. Only a focused or selected card keeps the
+   outline of daisyUI. */
+.card:not(
+  :focus-visible,
+  [aria-checked="true"],
+  :has(> :checked, > :is([type="checkbox"], [type="radio"]):focus-visible)
+) {
+  outline-width: 0;
+}
+
+/* A collapse does not clip its content since daisyUI 5.6. The summary gets the box radius,
+   so its focus ring follows the rounded corners of the collapse. `inherit` does not work:
+   the summary inherits from the slot of the details element, not from the collapse. */
+.collapse > .collapse-title {
+  border-radius: var(--radius-box);
+}
+
+/* daisyUI 5.8 turns the arrow of an open collapse only when the visitor allows motion.
+   The arrow shows the open state, so it turns for every visitor. The transition stays
+   in the daisyUI motion query. */
+.collapse-arrow:is([open], .collapse-open) > .collapse-title::after {
+  transform: translateY(-50%) rotate(225deg);
+}
+
 /* Base typography - set on both html and body to prevent
    Tailwind's default --font-sans from leaking through */
 html,
