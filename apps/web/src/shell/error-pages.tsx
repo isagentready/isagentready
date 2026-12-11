@@ -8,6 +8,7 @@ import { LinkProvider, type RenderLink } from "@isagentready/ui/link";
 import { useContext, type ReactElement, type ReactNode } from "react";
 import { AnalyticsPageElement } from "./analytics.tsx";
 import { defaultShellConfig, shellSite, type ShellConfig } from "./context.ts";
+import { useHydrationEnd } from "./hydration-history.ts";
 import { InsidePageLayoutContext, PageFooter } from "./page-layout.tsx";
 import { scanPath } from "./page-nav.ts";
 
@@ -94,6 +95,7 @@ const ErrorShell = ({
   shell = defaultShellConfig,
   children,
 }: ErrorPageProps & { readonly children: ReactNode }): ReactElement => {
+  useHydrationEnd();
   const site = shellSite(shell);
   const inLayout = useContext(InsidePageLayoutContext);
   if (inLayout) {

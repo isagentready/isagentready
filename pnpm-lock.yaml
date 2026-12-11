@@ -267,6 +267,9 @@ importers:
       '@isagentready/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/history':
+        specifier: 1.162.5
+        version: 1.162.5
       '@tanstack/react-router':
         specifier: 1.170.46
         version: 1.170.46(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

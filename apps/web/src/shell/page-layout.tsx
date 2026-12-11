@@ -17,6 +17,7 @@ import {
 } from "./analytics.tsx";
 import { defaultShellConfig, shellSite, type PageContext } from "./context.ts";
 import { pathWithoutLocale } from "./head.ts";
+import { useHydrationEnd } from "./hydration-history.ts";
 import { isLeadPath } from "./leads-private.ts";
 import { scanDomainFromPath, scanPath, type PageNav } from "./page-nav.ts";
 import { renderRouterLink } from "./router-link.tsx";
@@ -162,6 +163,7 @@ const useLayoutState = (): LayoutState =>
   useRouterState({ select: layoutState, structuralSharing: false });
 
 export const PageLayout = (): ReactElement => {
+  useHydrationEnd();
   const { context, pathname, path, screenPath, nav, page, pageKey } = useLayoutState();
   const navigate = useNavigate();
   const site = shellSite(context.shell);
