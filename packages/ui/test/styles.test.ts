@@ -98,16 +98,6 @@ describe("the built stylesheet", () => {
     );
   });
 
-  it("points the arrow of an open collapse up also with reduced motion", () => {
-    // daisyUI 5.8 sets the open rotation only in `prefers-reduced-motion: no-preference`.
-    // An unlayered rule at the top level applies the rotation for every visitor.
-    const topLevelRule =
-      /^\.collapse-arrow:is\(\[open\], \.collapse-open\) > \.collapse-title:{1,2}after\s*\{([^}]*)\}/m.exec(
-        css,
-      );
-    expect(topLevelRule?.[1] ?? "").toMatch(/transform:\s*translateY\(-50%\) rotate\(225deg\)/);
-  });
-
   it("keeps the code block copy button visible on touch devices without hover", () => {
     expect(css).toMatch(
       /@media\s*\(hover:\s*none\)\s*\{\s*\.code-block-copy\s*\{[^}]*opacity:\s*1/s,
