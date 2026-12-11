@@ -50,6 +50,8 @@ const body = `
         { clipPath: ["circle(0px at var(--theme-x) var(--theme-y))", "circle(var(--theme-r) at var(--theme-x) var(--theme-y))"] },
         { duration: 500, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
       );
+    }, () => {
+      // The browser aborted the transition, for example on a navigation. The theme is already set.
     });
   };
   const origin = () => document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
