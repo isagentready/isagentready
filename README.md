@@ -1,5 +1,8 @@
 # IsAgentReady.com
 
+[![CI](https://github.com/isagentready/isagentready/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/isagentready/isagentready/actions/workflows/ci.yml)
+[![Licence: AGPL-3.0](https://img.shields.io/github/license/isagentready/isagentready)](LICENSE)
+
 IsAgentReady scans websites for technical agent readiness. It checks discovery files, readable content, interactive surfaces, agent interfaces, and security controls. It produces scored reports, public rankings, monitoring alerts, and site audits.
 
 ## Stack

@@ -156,6 +156,39 @@ describe("the favicon route", () => {
     },
   );
 
+  it.effect("resolves a legacy website row stored with a trailing dot", () => {
+    const fetched: Array<string> = [];
+    const dottedGoogle = "https://www.google.com/s2/favicons?domain=dotted.example&sz=64";
+    const idnDottedGoogle = "https://www.google.com/s2/favicons?domain=xn--bcher-kva.example&sz=64";
+    const punycodeDottedGoogle =
+      "https://www.google.com/s2/favicons?domain=xn--caf-dma.example&sz=64";
+    return run(
+      new Map([
+        [dottedGoogle, { status: 200, contentType: "image/png", body: PNG }],
+        [idnDottedGoogle, { status: 200, contentType: "image/png", body: PNG }],
+        [punycodeDottedGoogle, { status: 200, contentType: "image/png", body: PNG }],
+      ]),
+      fetched,
+      Effect.gen(function* () {
+        yield* website("dotted.example.");
+        const ascii = yield* get("dotted.example");
+        expect(ascii.status).toBe(200);
+        expect(ascii.headers.get("content-type")).toBe("image/png");
+        expect((yield* get("dotted.example")).status).toBe(200);
+
+        yield* website("bücher.example.");
+        const unicode = yield* get(encodeURIComponent("bücher.example"));
+        expect(unicode.status).toBe(200);
+
+        yield* website("xn--caf-dma.example.");
+        const punycode = yield* get(encodeURIComponent("café.example"));
+        expect(punycode.status).toBe(200);
+
+        expect(fetched).toEqual([dottedGoogle, idnDottedGoogle, punycodeDottedGoogle]);
+      }),
+    );
+  });
+
   it.effect("fetches an icon older than 30 days again, so a new logo shows", () => {
     const fetched: Array<string> = [];
     const responses = new Map([[GOOGLE, { status: 200, contentType: "image/png", body: PNG }]]);

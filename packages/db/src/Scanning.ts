@@ -224,6 +224,25 @@ const make = Effect.gen(function* () {
       Arr.isReadonlyArrayNonEmpty,
     );
 
+  const WebsiteDomainRow = Schema.Struct({ domain: Schema.String });
+
+  /** Domains from `candidates` that exist in `websites`, in one query. */
+  const existingWebsiteDomains = (
+    candidates: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyArray<string>, QueryError> =>
+    Effect.gen(function* () {
+      if (candidates.length === 0) {
+        return [];
+      }
+      const list = yield* db.json(candidates);
+      const rows = yield* db.all(
+        "scanning.existingWebsiteDomains",
+        WebsiteDomainRow,
+        sql`SELECT domain FROM websites WHERE domain IN (SELECT value FROM json_each(${list}))`,
+      );
+      return Arr.map(rows, (row) => row.domain);
+    });
+
   /** Port of `touch_website/1`. */
   const touchWebsite = (websiteId: string): Effect.Effect<void, QueryError> =>
     Effect.gen(function* () {
@@ -1030,6 +1049,7 @@ const make = Effect.gen(function* () {
     getWebsite,
     getWebsiteByDomain,
     websiteDomainExists,
+    existingWebsiteDomains,
     touchWebsite,
     updateWebsiteCategory,
     getScan,
