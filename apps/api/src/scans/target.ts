@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { normalizeDomain } from "@isagentready/report/routes";
-import { toAsciiHost } from "./asciiHost.ts";
+import { canonicalizeIdnaDomain, toAsciiHost } from "./asciiHost.ts";
 
 type ScanTarget =
   | { readonly ok: true; readonly url: string; readonly domain: string }
@@ -76,17 +76,35 @@ const privateLiteral = (host: string): boolean => {
   return address !== undefined && !globallyRoutable(address);
 };
 
+const isLocalOrPrivate = (domain: string): boolean =>
+  domain === "localhost" || (numericHost(domain) && privateLiteral(domain));
+
+const canonicalizeDomain = (rawDomain: string): Option.Option<string> =>
+  nonAsciiLabelSeparator.test(rawDomain)
+    ? Option.none()
+    : toAsciiHost(rawDomain).pipe(
+        Option.flatMap((asciiHost) => canonicalizeIdnaDomain(rawDomain, asciiHost)),
+        Option.map(canonicalSiteDomain),
+      );
+
 /** The website origin and domain of a checked scheme and host. */
 const websiteOf = (scheme: string, host: string): ScanTarget => {
-  const domain = canonicalSiteDomain(host);
+  const rawDomain = canonicalSiteDomain(host);
   // A host such as `www.127.0.0.1` or `127.0.0.1.` becomes an IP literal without its `www.` labels or trailing dot.
-  if (domain === "localhost" || (numericHost(domain) && privateLiteral(domain))) {
+  if (isLocalOrPrivate(rawDomain)) {
+    return refuse("Cannot scan local or private addresses");
+  }
+  const canonical = canonicalizeDomain(rawDomain);
+  if (Option.isNone(canonical)) {
+    return refuse("Please enter a valid domain");
+  }
+  const domain = canonical.value;
+  if (isLocalOrPrivate(domain)) {
     return refuse("Cannot scan local or private addresses");
   }
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
   if (
-    nonAsciiLabelSeparator.test(domain) ||
-    Option.isNone(toAsciiHost(domain)) ||
+    (domain !== rawDomain && Option.isNone(toAsciiHost(domain))) ||
     encoder.encode(origin).length > MAX_URL_BYTES
   ) {
     return refuse("Please enter a valid domain");
@@ -127,7 +145,11 @@ export const scanTarget = (input: string): ScanTarget => {
 /**
  * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
  * of `packages/report` (an optional scheme, the host in lower case, without
- * leading `www.` labels).
+ * leading `www.` labels), canonicalized with the same IDNA rule as `scanTarget`.
  */
 export const publicDomain = (input: string): string | undefined =>
-  Result.getOrUndefined(normalizeDomain(input));
+  Result.getOrUndefined(
+    Result.map(normalizeDomain(input), (domain) =>
+      Option.getOrElse(canonicalizeDomain(domain), () => domain),
+    ),
+  );
