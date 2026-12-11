@@ -386,22 +386,49 @@ describe("chart palette contrast", () => {
       expect(boxes).toHaveLength(5);
       const lines = [...chart.querySelectorAll("line[stroke-dasharray]")];
       expect(lines.length).toBeGreaterThan(0);
+      // SVG gives a missing coordinate the value 0.
+      const segments = lines.map((line) => {
+        const [x1 = 0, x2 = 0, y = 0] = ["x1", "x2", "y1"].map((name) =>
+          Number(line.getAttribute(name) ?? "0"),
+        );
+        return { left: Math.min(x1, x2), right: Math.max(x1, x2), y };
+      });
+      expect(segments.flatMap(Object.values).every(Number.isFinite)).toBe(true);
       // The gap holds the half stroke width of a grid line and of the outline of a bar.
       const gap = 2;
-      const touches = lines.flatMap((line) => {
-        const [x1 = Number.NaN, x2 = Number.NaN, y = Number.NaN] = ["x1", "x2", "y1"].map((name) =>
-          Number(line.getAttribute(name) ?? "NaN"),
-        );
-        return boxes.flatMap((box, index) =>
-          y >= box.top - gap &&
-          y <= box.bottom + gap &&
-          Math.min(x1, x2) < box.right + gap &&
-          Math.max(x1, x2) > box.left - gap
-            ? [`grid line at y ${y} touches bar ${index}`]
+      const crosses = (y: number, box: (typeof boxes)[number]): boolean =>
+        y >= box.top - gap && y <= box.bottom + gap;
+      const touches = segments.flatMap((segment) =>
+        boxes.flatMap((box, index) =>
+          crosses(segment.y, box) &&
+          segment.left < box.right + gap &&
+          segment.right > box.left - gap
+            ? [`grid line at y ${segment.y} touches bar ${index}`]
             : [],
-        );
-      });
+        ),
+      );
       expect(touches).toEqual([]);
+      // Each hole in a grid line is the gap around one bar that the line crosses. The chart is
+      // 400 px wide with a margin of 8 px on each side.
+      const innerWidth = 384;
+      const slack = 4;
+      const holes = [...new Set(segments.map((segment) => segment.y))].flatMap((y) => {
+        const row = segments
+          .filter((segment) => segment.y === y)
+          .toSorted((a, b) => a.left - b.left);
+        const edges = [0, ...row.flatMap((segment) => [segment.left, segment.right]), innerWidth];
+        return edges.flatMap((start, index) => {
+          const end = edges[index + 1] ?? start;
+          const explained = boxes.some(
+            (box) =>
+              crosses(y, box) && start >= box.left - gap - slack && end <= box.right + gap + slack,
+          );
+          return index % 2 === 0 && end - start > 0.5 && !explained
+            ? [`grid line at y ${y} has a hole from ${start} to ${end}`]
+            : [];
+        });
+      });
+      expect(holes).toEqual([]);
     });
 
     for (const color of chartColorNames) {
