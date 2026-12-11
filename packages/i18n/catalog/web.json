@@ -3244,6 +3244,34 @@
           "Zoeken"
         ]
       }
+    },
+    {
+      "id": "web_source_code_64d688bf",
+      "context": null,
+      "msgid": "Source code",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Source code"
+        ],
+        "nl": [
+          "Broncode"
+        ]
+      }
+    },
+    {
+      "id": "web_read_the_source_code_981b5eba",
+      "context": null,
+      "msgid": "Read the source code",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Read the source code"
+        ],
+        "nl": [
+          "Lees de broncode"
+        ]
+      }
     }
   ]
 }

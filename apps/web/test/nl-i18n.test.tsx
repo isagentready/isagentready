@@ -79,6 +79,7 @@ const forbiddenEnglishUi: ReadonlyArray<RegExp> = [
   /\bAll grades\b/i,
   /\bHighest Score\b/i,
   /\bAll Industries\b/i,
+  /\bSource code\b/i,
   /^Developers$/,
   /^Rankings$/,
   /^Research$/,
@@ -374,6 +375,12 @@ describe("Dutch (/nl) UI localization coverage", () => {
   it("renders /nl/about route without known English UI strings", async () => {
     const html = await renderRoute("/nl/about", AboutRoute.options.component);
     expect(findEnglishLeaks(html)).toEqual([]);
+  });
+
+  it("links /nl/about to the public repository in the page and in the footer", async () => {
+    const html = await renderRoute("/nl/about", AboutRoute.options.component);
+    const links = html.match(/<a [^>]*href="https:\/\/github\.com\/isagentready\/isagentready"/g);
+    expect(links).toHaveLength(2);
   });
 
   it("renders /nl/tools index route without known English UI strings", async () => {
