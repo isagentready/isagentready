@@ -50,6 +50,19 @@ const shrinkTimeLimit = Config.String("BOMBADIL_SHRINK_TIME_LIMIT").pipe(Config.
  */
 const noSandbox = Config.Boolean("BOMBADIL_NO_SANDBOX").pipe(Config.withDefault(false));
 
+/**
+ * The Chromium build of Bombadil: `headless-shell` or `full`. In runs of minutes on macOS, the
+ * full Chromium crashed four times (signal 5) on a click of the theme toggle, and the headless
+ * shell had no crash. On the Linux runner of CI, the headless shell stopped three times with
+ * "previous begin frame still pending", so CI uses the full Chromium.
+ * See docs/development/ui-properties.md.
+ */
+const chromeVariant = Config.Literals(["headless-shell", "full"], "BOMBADIL_CHROME_VARIANT").pipe(
+  Config.withDefault("headless-shell"),
+);
+
+type ChromeVariant = "headless-shell" | "full";
+
 /** The folder of the trace. CI keeps it as an artifact when a property fails. */
 const outputDir = Config.String("BOMBADIL_OUTPUT_DIR").pipe(Config.withDefault(`${root}.bombadil`));
 
@@ -88,13 +101,12 @@ type Viewport = (typeof VIEWPORTS)[number];
 const sharedOptions = (
   websiteUrl: string,
   viewport: Viewport,
+  variant: ChromeVariant,
   sandbox: boolean,
 ): ReadonlyArray<string> => [
-  // In runs of minutes with the full Chromium, the renderer crashed four times (signal 5) on a
-  // click of the theme toggle. 15 000 theme clicks alone and Playwright did not repeat it. The
-  // headless shell had no crash in the same runs. See docs/development/ui-properties.md.
+  "--headless",
   "--chrome-variant",
-  "headless-shell",
+  variant,
   ...(sandbox ? [] : ["--no-sandbox"]),
   "--width",
   String(viewport.width),
@@ -105,25 +117,29 @@ const sharedOptions = (
 ];
 
 /**
- * The path of the Chromium headless shell of the pinned Playwright, on macOS and on Linux.
- * Playwright has no public API for the path, but its default headless browser is the shell.
+ * The path of the Chromium of the pinned Playwright, on macOS and on Linux. Playwright has no
+ * public API for the path of the headless shell, but its default headless browser is the shell.
  */
-const headlessShell: Effect.Effect<string> = Effect.acquireUseRelease(
-  Effect.promise(() => chromium.launchServer()),
-  (server) => Effect.sync(() => server.process().spawnfile),
-  (server) => Effect.promise(() => server.close()),
-);
+const chromePath = (variant: ChromeVariant): Effect.Effect<string> =>
+  variant === "full"
+    ? Effect.sync(() => chromium.executablePath())
+    : Effect.acquireUseRelease(
+        Effect.promise(() => chromium.launchServer()),
+        (server) => Effect.sync(() => server.process().spawnfile),
+        (server) => Effect.promise(() => server.close()),
+      );
 
 /** Runs Bombadil with the output on the console of the lane, and gives its exit code. */
 const runBombadil = (
   args: ReadonlyArray<string>,
+  variant: ChromeVariant,
 ): Effect.Effect<number, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     return yield* spawner.exitCode(
       ChildProcess.make("node", [bombadil, ...args], {
         cwd: root,
-        env: { CHROME: yield* headlessShell },
+        env: { CHROME: yield* chromePath(variant) },
         extendEnv: true,
         stdout: "inherit",
         stderr: "inherit",
@@ -153,18 +169,27 @@ for (const viewport of VIEWPORTS) {
       const dir = yield* Effect.orDie(outputDir);
       yield* Effect.orDie((yield* FileSystem.FileSystem).makeDirectory(dir, { recursive: true }));
       const trace = `${dir}/${viewport.name}.bin`;
-      const options = sharedOptions(websiteUrl, viewport, !(yield* Effect.orDie(noSandbox)));
-      const code = yield* runBombadil([
-        "browser",
-        "test",
-        "--exit-on-violation",
-        "--time-limit",
-        limit,
-        "--output-path",
-        trace,
-        "--output-path-overwrite",
-        ...options,
-      ]);
+      const variant = yield* Effect.orDie(chromeVariant);
+      const options = sharedOptions(
+        websiteUrl,
+        viewport,
+        variant,
+        !(yield* Effect.orDie(noSandbox)),
+      );
+      const code = yield* runBombadil(
+        [
+          "browser",
+          "test",
+          "--exit-on-violation",
+          "--time-limit",
+          limit,
+          "--output-path",
+          trace,
+          "--output-path-overwrite",
+          ...options,
+        ],
+        variant,
+      );
       // Exit code 2 is a property violation. The stack still runs, so Bombadil shrinks the
       // trace to a shorter list of steps with the same violation. A trace can violate more than
       // one property in a state; the shrink then needs one of them.
@@ -173,20 +198,23 @@ for (const viewport of VIEWPORTS) {
       const shrinkCode =
         property === null
           ? null
-          : yield* runBombadil([
-              "browser",
-              "shrink",
-              "--trace",
-              trace,
-              "--property",
-              property,
-              "--time-limit",
-              yield* Effect.orDie(shrinkTimeLimit),
-              "--output-path",
-              shrunk,
-              "--output-path-overwrite",
-              ...options,
-            ]);
+          : yield* runBombadil(
+              [
+                "browser",
+                "shrink",
+                "--trace",
+                trace,
+                "--property",
+                property,
+                "--time-limit",
+                yield* Effect.orDie(shrinkTimeLimit),
+                "--output-path",
+                shrunk,
+                "--output-path-overwrite",
+                ...options,
+              ],
+              variant,
+            );
       const shrinkReport =
         shrinkCode === null
           ? []

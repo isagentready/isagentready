@@ -50,6 +50,8 @@ jobs:
       BOMBADIL_OUTPUT_DIR: ${{ github.workspace }}/.bombadil
       # The hosted runner has no user namespaces for the sandbox of Chromium.
       BOMBADIL_NO_SANDBOX: "true"
+      # The headless shell stopped on this runner with "previous begin frame still pending".
+      BOMBADIL_CHROME_VARIANT: full
     steps:
       # A wrong time limit fails here, before the stack starts.
       - name: Check the time limit
@@ -76,9 +78,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Bombadil starts the Chromium headless shell of the pinned Playwright.
-      - name: Install the Chromium headless shell
-        run: pnpm exec playwright install --with-deps chromium-headless-shell
+      # Bombadil starts the full Chromium of the pinned Playwright.
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       # The runner has no Cloudflare credentials. The lane runs the stack in
       # local workerd and Docker only.

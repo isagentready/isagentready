@@ -7,7 +7,7 @@ pnpm test:ui-properties                            # 2 minutes for each viewport
 BOMBADIL_TIME_LIMIT=10m pnpm test:ui-properties    # A longer exploration
 ```
 
-The lane needs Docker, as `pnpm test:stack` does. The npm package `@antithesishq/bombadil` holds the binary for macOS (Apple silicon) and Linux (x64 and arm64). Bombadil starts the Chromium headless shell of the pinned Playwright. Install it one time with `pnpm exec playwright install chromium-headless-shell`.
+The lane needs Docker, as `pnpm test:stack` does. The npm package `@antithesishq/bombadil` holds the binary for macOS (Apple silicon) and Linux (x64 and arm64). Bombadil starts a Chromium of the pinned Playwright: the headless shell by default, the full Chromium with `BOMBADIL_CHROME_VARIANT=full`. Install the one that you use with `pnpm exec playwright install chromium-headless-shell` or `pnpm exec playwright install chromium`.
 
 ## What the lane does
 
@@ -28,7 +28,7 @@ The properties:
 
 | Property                                                                     | Rule                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors`    | The defaults of Bombadil. A React hydration error is an uncaught exception.                                                   |
+| `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors`    | The defaults of Bombadil. A React hydration error is an uncaught exception, except after the router navigated in the page (issue #184). |
 | `noUnexpectedHttpStatus` | No page answers with a status of 400 or more. Allowed: a `422` with a field error, a `429` on a scan, compare, tool or site audit page or on `/api`, and the `404` of `/<locale>/scan`. |
 | `noHorizontalOverflow`                                                       | No page is wider than the viewport. The `culprit` value names the element that sticks out.                                    |
 | `themeFollowsChoice` | Each page of a locale has a theme choice. The theme is the chosen theme, or the color scheme of the browser for the system choice. |
@@ -52,7 +52,12 @@ The nav scan form sends an input without a host, for example an empty field, to 
 
 ## The Chromium variant
 
-The lane runs the headless shell of Chromium (`--chrome-variant headless-shell`). In runs of several minutes with the full Chromium, the renderer crashed four times with signal 5, each time on a click of the theme toggle. 15 000 theme clicks in short runs and the same steps in Playwright did not repeat the crash. Three runs of three minutes with the headless shell had no crash. A crash stops Bombadil with exit code 1, not 2.
+Each variant failed in a different way, so the lane takes the variant as a setting:
+
+- On macOS, the full Chromium crashed four times with signal 5 in runs of several minutes, each time on a click of the theme toggle. 15 000 theme clicks in short runs and the same steps in Playwright did not repeat the crash. The headless shell had no crash in the same runs, so it is the default.
+- On the Linux runner of CI, the headless shell stopped three times with "previous begin frame still pending". It renders frame by frame, and the runner has little CPU. CI uses the full Chromium.
+
+A crash or a driver error stops Bombadil with exit code 1, not 2.
 
 ## Settings
 
@@ -62,6 +67,7 @@ The lane runs the headless shell of Chromium (`--chrome-variant headless-shell`)
 | `BOMBADIL_SHRINK_TIME_LIMIT` | `5m`        | The time that Bombadil shrinks a trace with a violation.     |
 | `BOMBADIL_OUTPUT_DIR`        | `.bombadil` | The folder of the traces.                                    |
 | `BOMBADIL_NO_SANDBOX`        | `false`     | `true` runs Chromium without its sandbox. CI needs it.       |
+| `BOMBADIL_CHROME_VARIANT`    | `headless-shell` | `full` runs the full Chromium. CI uses it.              |
 
 These variables configure a test lane, as `STACK_MAX_WORKERS` does, so `.env.schema` does not list them.
 
