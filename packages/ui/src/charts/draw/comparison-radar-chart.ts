@@ -17,6 +17,7 @@ import {
   appendWeightLine,
   axisAngle,
   axisLabel,
+  axisLabelY,
   drawRadarGrid,
   growPolygons,
   polygonDot,
@@ -61,11 +62,65 @@ type Layout = {
   readonly labelOffset: number;
 };
 
+/** The part of the layout that sets the place of the axis labels. */
+type LabelFrame = Pick<Layout, "config" | "radius" | "narrow" | "labelOffset">;
+
 /** The font sizes and the offsets of the axis labels in a narrow and a wide container. */
 const labelTypes = {
   narrow: { label: "11px", value: "11px", weight: "9px", valueDy: 14, weightDy: 26 },
   wide: { label: "13px", value: "13px", weight: "11px", valueDy: 16, weightDy: 32 },
 } as const;
+
+/** The line height of a wrapped axis name. */
+const nameLineHeight = 15;
+
+/** The radius of a legend dot. The legend line is as high as the dot. */
+const legendDot = 6;
+
+/** The ease of the polygons when they grow. It goes past the value and settles back. */
+const growEase = easeElasticOut.amplitude(1.01).period(0.7);
+
+/** The largest value of the grow ease: how far past the outer ring a dot with 100 can go. */
+const growPeak = Math.max(1, ...Array.from({ length: 1001 }, (_, step) => growEase(step / 1000)));
+
+/** The radius of a polygon dot. Its 2 px stroke adds 1 px outside the radius. */
+const dotRadius = 5;
+
+/** The space between the lowest axis label and the legend. */
+const legendGap = 10;
+
+/** The lowest edge of the label of an axis, relative to the center of the radar. */
+const labelBottom = (layout: LabelFrame, datum: Datum, index: number): number => {
+  const { config, radius, narrow, labelOffset } = layout;
+  const type = labelTypes[narrow ? "narrow" : "wide"];
+  const angle = axisAngle(index, config.data1.length);
+  const hasWeight = showsWeight(config.showWeights, datum.weight);
+  const lines = narrow ? wrapLabel(datum.axis) : [datum.axis];
+  const shift = ((lines.length - 1) * nameLineHeight) / 2;
+  // Each line is centered on its y (`dominant-baseline: middle`), so half the font size is below it.
+  const half = (size: string): number => Number.parseFloat(size) / 2;
+  const name = shift + half(type.label);
+  const value = config.showValues ? type.valueDy + shift + half(type.value) : name;
+  const weight = hasWeight
+    ? (config.showValues ? type.weightDy : type.valueDy) + shift + half(type.weight)
+    : value;
+  return (
+    axisLabelY(angle, radius + labelOffset, config.showValues, hasWeight) +
+    Math.max(name, value, weight)
+  );
+};
+
+/** The y of the legend line, relative to the center of the radar. The legend is below each label. */
+const legendY = (layout: LabelFrame): number => {
+  const { config, radius, labelOffset } = layout;
+  if (!config.showLabels) {
+    return radius + labelOffset + 16;
+  }
+  const labels = config.data1.map((datum, index) => labelBottom(layout, datum, index));
+  // A polygon of the second website can have more axes than the labels, so the legend also stays
+  // below the lowest place of a dot with a value of 100, also at the peak of the grow ease.
+  return Math.max(radius * growPeak + dotRadius + 1, ...labels) + legendGap + legendDot;
+};
 
 const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index: number): void => {
   const { config, g, radius, theme, series, narrow, labelOffset } = layout;
@@ -81,9 +136,9 @@ const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index
       .attr("font-weight", "600")
       .attr("font-family", "var(--font-body, sans-serif)"),
     lines,
-    15,
+    nameLineHeight,
   );
-  const shift = ((lines.length - 1) * 15) / 2;
+  const shift = ((lines.length - 1) * nameLineHeight) / 2;
   if (config.showValues) {
     const value = text()
       .attr("dy", type.valueDy + shift)
@@ -123,32 +178,28 @@ const drawLegend = (
   svg: Selection<SVGSVGElement, unknown, null, undefined>,
   layout: Layout,
   center: number,
+  y: number,
 ): void => {
-  const { config, theme, series, radius, labelOffset } = layout;
+  const { config, theme, series } = layout;
   const domains = [config.domain1, config.domain2];
   const widths = domains.map((domain) => {
     const probe = svg.append("text").attr("font-size", "12px").text(domain);
     const width = probe.node()?.getComputedTextLength() ?? 0;
     probe.remove();
-    return 6 * 2 + 6 + width;
+    return legendDot * 2 + 6 + width;
   });
-  const legend = svg
-    .append("g")
-    .attr(
-      "transform",
-      `translate(${center}, ${center + radius + labelOffset + (config.showLabels ? 32 : 16)})`,
-    );
+  const legend = svg.append("g").attr("transform", `translate(${center}, ${center + y})`);
   let x = -((widths[0] ?? 0) + 16 + (widths[1] ?? 0)) / 2;
   domains.forEach((domain, index) => {
     legend
       .append("circle")
-      .attr("cx", x + 6)
+      .attr("cx", x + legendDot)
       .attr("cy", 0)
-      .attr("r", 6)
+      .attr("r", legendDot)
       .attr("fill", series[index === 0 ? 0 : 1]);
     legend
       .append("text")
-      .attr("x", x + 6 * 2 + 6)
+      .attr("x", x + legendDot * 2 + 6)
       .attr("y", 0)
       .attr("dominant-baseline", "central")
       .attr("fill", theme.text)
@@ -216,7 +267,7 @@ const drawDots = (
       animate,
     );
     point.dot
-      .attr("r", 5)
+      .attr("r", dotRadius)
       .attr("fill", layout.series[index])
       .attr("stroke", layout.theme.bg)
       .attr("stroke-width", 2)
@@ -278,21 +329,26 @@ const growBoth = (
     ],
     path,
     r,
-    easeElasticOut.amplitude(1.01).period(0.7),
+    growEase,
   );
 
-/** Replaces the SVG of the element. The SVG has room for the legend below the radar. */
+/**
+ * Replaces the SVG of the element. The SVG is at least 40 px higher than the radar and has room
+ * for the legend at `legend` below the center.
+ */
 const comparisonSvg = (
   element: HTMLElement,
   size: number,
+  legend: number,
   showLabels: boolean,
 ): Selection<SVGSVGElement, unknown, null, undefined> => {
   select(element).select("svg").remove();
+  const height = Math.max(size + 40, Math.ceil(size / 2 + legend + legendDot + 2));
   const svg = select(element)
     .append("svg")
     .attr("width", size)
-    .attr("height", size + 40)
-    .attr("viewBox", `0 0 ${size} ${size + 40}`)
+    .attr("height", height)
+    .attr("viewBox", `0 0 ${size} ${height}`)
     .style("overflow", showLabels ? "visible" : "hidden");
   svg.append("defs");
   return svg;
@@ -315,7 +371,11 @@ const renderComparisonRadar = (
     return;
   }
   const { size, radius, narrow } = comparisonFrame(config, element.clientWidth);
-  const svg = comparisonSvg(element, size, config.showLabels);
+  // A wide side label starts 14 px from the radar. The value row then fits inside a card with
+  // 16 px padding at a width of 450 px. `renderers.test.ts` checks this room.
+  const labelOffset = narrow ? 18 : 14;
+  const legend = legendY({ config, radius, narrow, labelOffset });
+  const svg = comparisonSvg(element, size, legend, config.showLabels);
   const layout: Layout = {
     config,
     g: svg.append("g").attr("transform", `translate(${size / 2}, ${size / 2})`),
@@ -323,9 +383,7 @@ const renderComparisonRadar = (
     theme: getThemeColors(element),
     series: [getColor(seriesNames[0], element), getColor(seriesNames[1], element)],
     narrow,
-    // A wide side label starts 14 px from the radar. The value row then fits inside a card with
-    // 16 px padding at a width of 450 px. `renderers.test.ts` checks this room.
-    labelOffset: narrow ? 18 : 14,
+    labelOffset,
   };
   if (config.showGrid) {
     drawRadarGrid(layout.g, config.data1.length, radius, config.levels, layout.theme, true);
@@ -342,7 +400,7 @@ const renderComparisonRadar = (
     growBoth(element, config, polygons, path, r);
   }
   drawLabels(layout);
-  drawLegend(svg, layout, size / 2);
+  drawLegend(svg, layout, size / 2, legend);
 };
 
 export const mountComparisonRadarChart = (

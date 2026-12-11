@@ -130,17 +130,25 @@ export const axisLabel = (
   showValues: boolean,
   hasWeight: boolean,
 ): (() => Text) => {
-  const nudge = nudgeOf(angle, (showValues ? 1 : 0) + (hasWeight ? 1 : 0));
   const anchor = anchorOf(angle);
   const group = g
     .append("g")
     .attr(
       "transform",
-      `translate(${labelRadius * Math.cos(angle)}, ${labelRadius * Math.sin(angle) + nudge})`,
+      `translate(${labelRadius * Math.cos(angle)}, ${axisLabelY(angle, labelRadius, showValues, hasWeight)})`,
     )
     .attr("pointer-events", "none");
   return () => group.append("text").attr("text-anchor", anchor).attr("dominant-baseline", "middle");
 };
+
+/** The y of the label group of an axis, relative to the center of the radar. */
+export const axisLabelY = (
+  angle: number,
+  labelRadius: number,
+  showValues: boolean,
+  hasWeight: boolean,
+): number =>
+  labelRadius * Math.sin(angle) + nudgeOf(angle, (showValues ? 1 : 0) + (hasWeight ? 1 : 0));
 
 /** Adds the weight line of an axis label. */
 export const appendWeightLine = (
