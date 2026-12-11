@@ -7,6 +7,7 @@ import { StatCard } from "@isagentready/ui/cards/stat-card";
 import { Hero } from "@isagentready/ui/features/hero";
 import { DevToolsCard } from "@isagentready/ui/features/platform-install";
 import { SectionHeading } from "@isagentready/ui/features/section-heading";
+import { sourceCodeUrl } from "@isagentready/ui/layout/footer";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { listPosts } from "../../blog/posts.ts";
@@ -86,9 +87,20 @@ const About = (): ReactElement => {
             })}
           />
         </div>
-        <div id="about-methodology-link" className="mt-6 text-center">
+        <div
+          id="about-methodology-link"
+          className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-center"
+        >
           <TextLink href={path("/methodology")} trailingIcon="ph-arrow-right-bold">
             {m.default_how_we_check_and_score_the_22def244()}
+          </TextLink>
+          <TextLink
+            href={sourceCodeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            icon="ph-github-logo-bold"
+          >
+            {m.web_read_the_source_code_981b5eba()}
           </TextLink>
         </div>
       </section>
