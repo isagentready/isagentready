@@ -347,7 +347,8 @@ const fitRadius = (layout: Layout, center: number, half: number): number => {
     const reach = cosine > 0 ? box.x + box.width : -box.x;
     return Math.abs(cosine) < 1e-6 ? [] : [(room - reach) / Math.abs(cosine) - layout.labelOffset];
   });
-  return Math.max(minRadius, Math.min(layout.radius, ...limits));
+  // The floor only stops a long label from removing the radar. It never makes a radar larger.
+  return Math.min(layout.radius, Math.max(minRadius, Math.min(...limits)));
 };
 
 const growBoth = (
