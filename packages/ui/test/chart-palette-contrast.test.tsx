@@ -614,6 +614,12 @@ describe("chart palette contrast", () => {
     expect(chart.querySelector(".seg-value")?.getAttribute("fill")).toBe("#FFFFFF");
   });
 
+  it("rounds a percentage channel to 8 bits, as the browser paints it", () => {
+    // 46.5% of 255 is 118.6. The browser paints 119 (#777777), where white has 4.48:1.
+    expect(labelColorOn("rgb(46.5% 46.5% 46.5%)")).toBe(labelColorOn("#777777"));
+    expect(labelColorOn("#777777")).not.toBe("#FFFFFF");
+  });
+
   it("keeps a white label for an rgb() value that it cannot read", () => {
     for (const fill of [
       "rgb(255 255)",
@@ -622,6 +628,16 @@ describe("chart palette contrast", () => {
       "rgb(1 2 3 4 5)",
       // The space form needs a slash before the alpha value. A browser rejects this fill.
       "rgb(255 255 255 1)",
+      // The comma form needs one unit for all channels. A browser rejects a mix.
+      "rgb(100%, 255, 255)",
+      // A CSS number has no trailing decimal point.
+      "rgb(255. 255. 255.)",
+      // CSS whitespace has no no-break space. A browser rejects this fill.
+      "rgb(255\u00a0255\u00a0255)",
+      "rgb(255,\u00a0255,\u00a0255)",
+      // A system color depends on the page. A detached canvas resolves it to another color.
+      "Canvas",
+      "currentColor",
     ]) {
       expect(labelColorOn(fill)).toBe("#FFFFFF");
     }

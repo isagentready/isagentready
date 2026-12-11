@@ -59,27 +59,19 @@ export const sequenceColor = (index: number): string =>
 
 let colorContext: CanvasRenderingContext2D | null = null;
 
-/**
- * A CSS color as the canvas serializes it: `#rrggbb` or `rgba(r, g, b, a)`. Null without a
- * canvas. The caller makes sure that the value is a valid color.
- */
-const canvasColor = (raw: string): string | null => {
-  colorContext ??= document.createElement("canvas").getContext("2d");
-  if (colorContext === null) {
-    return null;
-  }
-  colorContext.fillStyle = "#000000";
-  colorContext.fillStyle = raw;
-  return typeof colorContext.fillStyle === "string" ? colorContext.fillStyle : null;
-};
-
 /** Reads a CSS color token and converts it to a color that canvas and SVG accept. */
 const resolveCssColor = (token: string, element: Element, fallback: string): string => {
   const raw = getComputedStyle(element).getPropertyValue(`--${token}`).trim();
   if (raw === "") {
     return fallback;
   }
-  return canvasColor(raw) ?? fallback;
+  colorContext ??= document.createElement("canvas").getContext("2d");
+  if (colorContext === null) {
+    return fallback;
+  }
+  colorContext.fillStyle = "#000000";
+  colorContext.fillStyle = raw;
+  return typeof colorContext.fillStyle === "string" ? colorContext.fillStyle : fallback;
 };
 
 /** The theme of the nearest element with a `data-theme`. A light card in a dark page is light. */
@@ -164,7 +156,7 @@ type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
 
 /** A number or a percentage of the scale, or null for another value. */
 const colorComponent = (token: string, scale: number): number | null => {
-  const match = /^(\d+(?:\.\d*)?|\.\d+)(%?)$/.exec(token);
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(token);
   if (match === null) {
     return null;
   }
@@ -172,20 +164,28 @@ const colorComponent = (token: string, scale: number): number | null => {
   return match[2] === "%" ? (value / 100) * scale : value;
 };
 
+/** A channel value as the byte that the browser paints, or null. */
+const roundChannel = (value: number | null): number | null =>
+  value === null ? null : Math.round(Math.min(Math.max(value, 0), 255));
+
+/** The value without CSS whitespace at the ends. A no-break space is not CSS whitespace. */
+const trimCss = (value: string): string => value.replaceAll(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+
 /**
  * The components of the arguments of `rgb()`: three channels and an optional alpha value. The
  * comma form is `r, g, b` or `r, g, b, a`. The space form is `r g b` or `r g b / a`.
  */
 const rgbTokens = (inner: string): ReadonlyArray<string> => {
   if (inner.includes(",")) {
-    return inner.split(",").map((token) => token.trim());
+    const tokens = inner.split(",").map(trimCss);
+    // The comma form needs one unit for all channels: three numbers or three percentages.
+    const units = new Set(tokens.slice(0, 3).map((token) => token.endsWith("%")));
+    return units.size === 1 ? tokens : [];
   }
   const [channels = "", ...alpha] = inner.split("/");
-  const channelTokens = channels.trim().split(/\s+/);
+  const channelTokens = trimCss(channels).split(/[ \t\n\r\f]+/);
   // Without a slash, the space form has no alpha value: a fourth token makes the color invalid.
-  return channelTokens.length === 3
-    ? [...channelTokens, ...alpha.map((token) => token.trim())]
-    : [];
+  return channelTokens.length === 3 ? [...channelTokens, ...alpha.map(trimCss)] : [];
 };
 
 /**
@@ -194,12 +194,13 @@ const rgbTokens = (inner: string): ReadonlyArray<string> => {
  */
 const parseRgbFunction = (value: string): Rgba | null => {
   const inner = /^rgba?\(([^()]*)\)$/i.exec(value)?.[1] ?? "";
-  const tokens = rgbTokens(inner.trim());
+  const tokens = rgbTokens(trimCss(inner));
   if (tokens.length < 3 || tokens.length > 4) {
     return null;
   }
+  // The browser paints each channel as a byte, so a percentage channel is rounded.
   const [red, green, blue, alpha = 1] = tokens.map((token, index) =>
-    colorComponent(token, index < 3 ? 255 : 1),
+    index < 3 ? roundChannel(colorComponent(token, 255)) : colorComponent(token, 1),
   );
   return red == null || green == null || blue == null || alpha === null
     ? null
@@ -217,18 +218,10 @@ const parseHexColor = (value: string): Rgba | null => {
   return [byte(0), byte(2), byte(4), full.length === 8 ? byte(6) / 255 : 1];
 };
 
-/**
- * The channels and the alpha value of a CSS color, or null for a value that it cannot read. In
- * a browser, the canvas converts another valid color (a name, `hsl()`) to a form it reads.
- */
+/** The channels and the alpha value of a hex or `rgb()` color, or null for another value. */
 const parseColor = (color: string): Rgba | null => {
-  const value = color.trim();
-  const parsed = parseHexColor(value) ?? parseRgbFunction(value);
-  if (parsed !== null || typeof CSS === "undefined" || !CSS.supports("color", value)) {
-    return parsed;
-  }
-  const normalized = canvasColor(value);
-  return normalized === null ? null : (parseHexColor(normalized) ?? parseRgbFunction(normalized));
+  const value = trimCss(color);
+  return parseHexColor(value) ?? parseRgbFunction(value);
 };
 
 /** The relative luminance of a color without its alpha value, or null for a value that `parseColor` cannot read. */
