@@ -105,8 +105,11 @@ jobs:
           STACK_MAX_WORKERS: "2"
         run: pnpm test:stack
 
-  # The one required check of main. It passes only when each required job
-  # passes. A skipped or cancelled job fails the gate.
+  # The required check of this workflow. It passes only when each required
+  # job of this workflow passes. A skipped or cancelled job fails the gate.
+  # A gate cannot read the jobs of other workflows. Branch protection must
+  # also require "Dependency review", "Commit messages", "CodeQL" and its
+  # "Analyze" jobs.
   gate:
     name: CI gate
     if: always()
