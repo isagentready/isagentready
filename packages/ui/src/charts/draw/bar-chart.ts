@@ -3,6 +3,7 @@ import {
   color as parseColor,
   easeElasticOut,
   interpolate,
+  lab,
   scaleBand,
   select,
   type ScaleBand,
@@ -15,7 +16,7 @@ import { pathTransition } from "./dom.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createBarGradient, createGlowFilter } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
-import { getColor, getThemeColors, type ThemeColors } from "./theme.ts";
+import { chartTheme, getColor, getThemeColors, type ThemeColors } from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
 
 type BarDatum = {
@@ -50,6 +51,8 @@ type Layout = {
   readonly theme: ThemeColors;
   readonly format: (value: number) => string;
   readonly rotateLabels: boolean;
+  /** The filter of the active bar: the glow, or `none` when the theme has no glow. */
+  readonly activeFilter: string;
 };
 
 /** An SVG path of a rectangle with only the top corners rounded. */
@@ -94,13 +97,18 @@ const drawGrid = ({ g, y, innerWidth, theme }: Layout): void => {
  * An active bar takes the gradient of the bar color. Each other bar takes a light fill and a sage
  * outline. The outline keeps 3:1 contrast on the surface (WCAG 1.4.11), and the active bar stays
  * the strongest mark.
+ *
+ * In the dark theme the glow makes the surface next to the bar lighter. So the gradient ends on a
+ * lighter value of the bar color, and each stop keeps 3:1 on the glow. In the light theme the
+ * light bar colors have little more than 3:1 on the surface, and a glow would make the surface
+ * darker. So the light theme has no glow, and the gradient ends on a darker value.
  */
 const barFill = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? `url(#${layout.element.id}-bar-grad)` : layout.theme.gridLine;
 const barStroke = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? "none" : getColor("sage", layout.element);
 const barFilter = (layout: Layout, datum: BarDatum): string =>
-  datum.active === true ? `url(#${layout.element.id}-glow)` : "none";
+  datum.active === true ? layout.activeFilter : "none";
 
 const growBars = (
   layout: Layout,
@@ -158,7 +166,7 @@ const drawBars = (layout: Layout, animate: boolean): void => {
     .on("mouseenter", (event: MouseEvent, datum) => {
       pathTransition(event, 150)
         ?.attr("fill", `url(#${element.id}-bar-grad)`)
-        .style("filter", `url(#${element.id}-glow)`);
+        .style("filter", layout.activeFilter);
       const { x, y: top } = pointerIn(element, event);
       showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
     })
@@ -253,13 +261,18 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     .attr("viewBox", `0 0 ${containerWidth} ${height}`)
     .style("overflow", "visible");
   const defs = svg.append("defs");
-  createBarGradient(
-    defs,
-    `${element.id}-bar-grad`,
-    barColor,
-    parseColor(barColor)?.darker(0.5).formatHex() ?? barColor,
-  );
-  createGlowFilter(defs, `${element.id}-glow`, barColor, 6, 0.3);
+  const dark = chartTheme(element) === "dark";
+  // The lighter value steps up in Lab, so a bright color such as gold keeps its hue. A value that
+  // d3 cannot parse, for example a CSS variable, keeps one flat color.
+  const parsed = parseColor(barColor);
+  const gradientEnd =
+    parsed === null
+      ? barColor
+      : (dark ? lab(parsed).brighter(0.5) : parsed.darker(0.5)).formatHex();
+  createBarGradient(defs, `${element.id}-bar-grad`, barColor, gradientEnd);
+  if (dark) {
+    createGlowFilter(defs, `${element.id}-glow`, barColor, 6, 0.3);
+  }
   const x = scaleBand<string>()
     .domain(data.map((datum) => datum.label))
     .range([0, innerWidth])
@@ -283,6 +296,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     theme: getThemeColors(element),
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
+    activeFilter: dark ? `url(#${element.id}-glow)` : "none",
   };
   const animate = animateNow && config.animate;
   if (config.showGrid) {

@@ -349,6 +349,49 @@ describe("chart palette contrast", () => {
       expect(lowContrast(outlines, baseSurfaces(theme))).toEqual([]);
     });
 
+    for (const color of chartColorNames) {
+      it(`gives the active ${color} bar at least 3:1 on its glow in the ${theme} theme`, () => {
+        const chart = sizedChartIn(theme, `active-bar-${color}-${theme}`);
+        renderBarChart(
+          chart,
+          {
+            data: [{ label: "A", value: 3, active: true }],
+            color,
+            height: 200,
+            showLabels: false,
+            showValues: false,
+            showGrid: false,
+            animate: false,
+            valueFormat: "number",
+            barRadius: 4,
+          },
+          false,
+        );
+        const stops = gradientStops(chart, chart.querySelector(".bar")?.getAttribute("fill") ?? "");
+        expect(stops.length).toBeGreaterThanOrEqual(2);
+        // A Gaussian blur of a straight edge has half its alpha at the edge, and less farther out.
+        // So the glow next to the bar has at most half the flood opacity.
+        // A theme without a glow has no flood, and only the surfaces count.
+        const flood = chart.querySelector("feFlood");
+        const glow =
+          flood === null
+            ? null
+            : withOpacity(
+                flood.getAttribute("flood-color") ?? "",
+                Number(flood.getAttribute("flood-opacity") ?? "1") / 2,
+              );
+        const surfaces = baseSurfaces(theme).flatMap(([label, value]) =>
+          glow === null
+            ? [[label, value] as const]
+            : [
+                [label, value] as const,
+                [`glow over ${label}`, compositeRgba(glow, value)] as const,
+              ],
+        );
+        expect(lowContrast(stops, surfaces)).toEqual([]);
+      });
+    }
+
     it(`gives each segment value at least 4.5:1 on its segment in the ${theme} theme`, () => {
       const chart = chartIn(theme);
       chart.id = `segments-${theme}`;
