@@ -440,9 +440,10 @@ const renderComparisonRadar = (
       .angle((_, index) => ((Math.PI * 2) / values.length) * index)
       .radius((value) => r(value))
       .curve(curveLinearClosed)([...values]) ?? "";
-  const animate = animateNow && config.animate;
+  // With reduced motion, the chart draws the final shape and each dot at its value.
+  const animate = animateNow && config.animate && !prefersReducedMotion();
   const polygons = drawPolygons(layout, [config.data1, config.data2], path, r, animate);
-  if (animate && !prefersReducedMotion()) {
+  if (animate) {
     growBoth(element, config, polygons, path, r);
   }
   drawLabels(layout);

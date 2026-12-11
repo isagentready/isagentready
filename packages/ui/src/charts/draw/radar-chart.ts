@@ -311,9 +311,10 @@ const renderRadarChart = (
       .angle((_, index) => layout.angleSlice * index)
       .radius((value) => layout.r(value))
       .curve(curveLinearClosed)([...values]) ?? "";
-  const animate = animateNow && config.animate;
+  // With reduced motion, the chart draws the final shape and each dot at its value.
+  const animate = animateNow && config.animate && !prefersReducedMotion();
   const { area, dots } = drawValues(layout, path, mainColor, animate);
-  if (animate && !prefersReducedMotion()) {
+  if (animate) {
     growPolygons(
       element,
       [{ values: config.data.map((datum) => datum.value), area, dots }],
