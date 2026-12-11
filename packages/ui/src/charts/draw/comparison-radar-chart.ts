@@ -90,12 +90,22 @@ const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index
       .attr("font-size", type.value)
       .attr("font-weight", "700")
       .attr("font-family", "var(--font-display, sans-serif)");
-    value.append("tspan").attr("fill", series[0]).text(formatPercent(datum.value));
-    value.append("tspan").attr("fill", theme.textMuted).text(" / ");
-    value
-      .append("tspan")
-      .attr("fill", series[1])
-      .text(formatPercent(other?.value ?? 0));
+    // The value text has the text color for 4.5:1 (WCAG 1.4.3). A dot in the series color before
+    // each value links the value to its website. The dot is a graphic and needs 3:1.
+    // The dots are small and a space replaces the " / ", so the row keeps its old width.
+    // The space stays in the text, so the two values do not join into one word.
+    [datum.value, other?.value ?? 0].forEach((score, index) => {
+      if (index > 0) {
+        value.append("tspan").text(" ");
+      }
+      value
+        .append("tspan")
+        .attr("fill", series[index === 0 ? 0 : 1])
+        .attr("font-size", "0.75em")
+        .attr("aria-hidden", "true")
+        .text("\u25CF");
+      value.append("tspan").attr("fill", theme.text).attr("dx", 2).text(formatPercent(score));
+    });
   }
   if (hasWeight) {
     appendWeightLine(
@@ -268,7 +278,9 @@ const renderComparisonRadar = (
     theme: getThemeColors(element),
     series: [getColor(seriesNames[0], element), getColor(seriesNames[1], element)],
     narrow,
-    labelOffset: narrow ? 18 : 24,
+    // A wide side label starts 14 px from the radar. The value row then fits inside a card with
+    // 16 px padding at a width of 450 px. `renderers.test.ts` checks this room.
+    labelOffset: narrow ? 18 : 14,
   };
   if (config.showGrid) {
     drawRadarGrid(layout.g, config.data1.length, radius, config.levels, layout.theme, true);
