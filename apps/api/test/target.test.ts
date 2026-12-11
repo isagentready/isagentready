@@ -143,6 +143,47 @@ describe("scanTarget", () => {
     });
   });
 
+  it("refuses host characters and labels that DNS and favicon lookup refuse", () => {
+    const refused = [
+      "https://exa_mple.com",
+      "https://exa!mple.com",
+      "https://ex$ample.com",
+      "https://ex&ample.com",
+      "https://ex+ample.com",
+      "https://ex=ample.com",
+      "https://ex~ample.com",
+      "https://-example.com",
+      "https://example-.com",
+      "https://sub.-example.com",
+      "https://-bücher.example",
+      "https://bücher-.example",
+      "https://bücher_test.example",
+      "https://exa\tmple.com",
+      "https://exa\\mple.com",
+      "https://example。com",
+      "https://example．com",
+      "https://example｡com",
+      "https://sub。example.com",
+      "https://[::ffff:8.8.8.8]",
+      `https://${Str.repeat(64)("a")}.example`,
+      `https://${Str.repeat(63)("a")}.${Str.repeat(63)("b")}.${Str.repeat(63)("c")}.${Str.repeat(54)("d")}.example`,
+    ];
+    for (const input of refused) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+
+    const valid253 = `${Str.repeat(63)("a")}.${Str.repeat(63)("b")}.${Str.repeat(63)("c")}.${Str.repeat(53)("d")}.example`;
+    expect(valid253).toHaveLength(253);
+    expect(scanTarget(`https://${valid253}`)).toEqual({
+      ok: true,
+      url: `https://${valid253}/`,
+      domain: valid253,
+    });
+  });
+
   it("strips one trailing dot from domains and rejects repeated or bare trailing dots", () => {
     expect(scanTarget("https://dotted.example.")).toEqual({
       ok: true,

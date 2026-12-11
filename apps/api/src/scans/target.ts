@@ -8,13 +8,13 @@
  */
 import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
 import { parseAddress } from "@isagentready/outbound-transport/ip-address";
-import { canonicalSiteDomain, hasTrailingDot } from "@isagentready/scanner/site-domain";
+import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
 import { parseUri } from "@isagentready/scanner/uri";
-import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { normalizeDomain } from "@isagentready/report/routes";
+import { toAsciiHost } from "./asciiHost.ts";
 
 type ScanTarget =
   | { readonly ok: true; readonly url: string; readonly domain: string }
@@ -67,24 +67,13 @@ const ensureScheme = (url: string): string => (/^https?:\/\//i.test(url) ? url :
 
 const numericHost = (host: string): boolean => /^[\d.:]+$/.test(host);
 
+const nonAsciiLabelSeparator = /[。\uFF0E\uFF61]/u;
+
 /** `validate_url/1` gives `:private_ip` for an IP literal outside the public ranges. */
 const privateLiteral = (host: string): boolean => {
   const bare = Str.startsWith(host, "[") ? Str.slice(host, 1, -1) : host;
   const address = parseAddress(bare);
   return address !== undefined && !globallyRoutable(address);
-};
-
-/**
- * `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`.
- * Rejects `%` so `scanTarget` does not store literal percent-escapes in a hostname,
- * and rejects any remaining trailing dot after `canonicalSiteDomain` strips one trailing dot.
- */
-const validDomain = (domain: string): boolean => {
-  if (hasTrailingDot(domain) || !/^[^\s/%]+\.[^\s/%]+$/.test(domain)) {
-    return false;
-  }
-  const labels = Str.split(domain, ".");
-  return Arr.every(labels, (label) => label !== "");
 };
 
 /** The website origin and domain of a checked scheme and host. */
@@ -95,7 +84,11 @@ const websiteOf = (scheme: string, host: string): ScanTarget => {
     return refuse("Cannot scan local or private addresses");
   }
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
-  if (!validDomain(domain) || encoder.encode(origin).length > MAX_URL_BYTES) {
+  if (
+    nonAsciiLabelSeparator.test(domain) ||
+    Option.isNone(toAsciiHost(domain)) ||
+    encoder.encode(origin).length > MAX_URL_BYTES
+  ) {
     return refuse("Please enter a valid domain");
   }
   return { ok: true, url: origin, domain };
