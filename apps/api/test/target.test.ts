@@ -7,11 +7,28 @@ describe("publicDomain", () => {
   it("normalizes a route domain as `PublicScanRoutes.normalize_domain/1`", () => {
     expect(
       Arr.map(
-        ["example.com", "WWW.Example.com", "https://www.example.com/x", " example.com "],
+        [
+          "example.com",
+          "WWW.Example.com",
+          "https://www.example.com/x",
+          " example.com ",
+          "dotted.example.",
+          "https://WWW.Dotted.Example./x",
+          "bücher.example。",
+        ],
         publicDomain,
       ),
-    ).toEqual(["example.com", "example.com", "example.com", "example.com"]);
+    ).toEqual([
+      "example.com",
+      "example.com",
+      "example.com",
+      "example.com",
+      "dotted.example",
+      "dotted.example",
+      "bücher.example",
+    ]);
     expect(publicDomain("")).toBeUndefined();
+    expect(publicDomain(".")).toBeUndefined();
   });
 });
 
@@ -167,6 +184,7 @@ describe("scanTarget", () => {
     }
 
     for (const local of [
+      "https://www.localhost",
       "https://localhost.",
       "https://www.localhost.",
       "https://127.0.0.1.",
