@@ -160,6 +160,11 @@ describe("scanTarget", () => {
       "https://bücher_test.example",
       "https://exa\tmple.com",
       "https://exa\\mple.com",
+      "https://example。com",
+      "https://example．com",
+      "https://example｡com",
+      "https://sub。example.com",
+      "https://[::ffff:8.8.8.8]",
       `https://${Str.repeat(64)("a")}.example`,
       `https://${Str.repeat(63)("a")}.${Str.repeat(63)("b")}.${Str.repeat(63)("c")}.${Str.repeat(54)("d")}.example`,
     ];

@@ -67,6 +67,8 @@ const ensureScheme = (url: string): string => (/^https?:\/\//i.test(url) ? url :
 
 const numericHost = (host: string): boolean => /^[\d.:]+$/.test(host);
 
+const nonAsciiLabelSeparator = /[。\uFF0E\uFF61]/u;
+
 /** `validate_url/1` gives `:private_ip` for an IP literal outside the public ranges. */
 const privateLiteral = (host: string): boolean => {
   const bare = Str.startsWith(host, "[") ? Str.slice(host, 1, -1) : host;
@@ -82,7 +84,11 @@ const websiteOf = (scheme: string, host: string): ScanTarget => {
     return refuse("Cannot scan local or private addresses");
   }
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
-  if (Option.isNone(toAsciiHost(domain)) || encoder.encode(origin).length > MAX_URL_BYTES) {
+  if (
+    nonAsciiLabelSeparator.test(domain) ||
+    Option.isNone(toAsciiHost(domain)) ||
+    encoder.encode(origin).length > MAX_URL_BYTES
+  ) {
     return refuse("Please enter a valid domain");
   }
   return { ok: true, url: origin, domain };
