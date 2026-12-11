@@ -73,13 +73,16 @@ const route = <E, R>(
   app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   request: HttpServerRequest.HttpServerRequest,
   path: string,
-  matched: string,
+  matched: Option.Option<string>,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, E, R> =>
   app.pipe(
     Effect.catchIf(isNotFound, () =>
       Effect.succeed(
         Option.getOrElse(unroutedAnswer(request.method, path), () =>
-          isApiPath(matched)
+          Option.match(matched, {
+            onNone: () => isApiPath(Str.toLowerCase(path)),
+            onSome: isApiPath,
+          })
             ? apiNotFound(path)
             : HttpServerResponse.text("Not Found", {
                 status: 404,
@@ -118,15 +121,20 @@ const hasLinkHeader = (path: string): boolean =>
   path === "/agents.md" ||
   path === "/auth.md";
 
-const linkHeaders = (path: string, request: HttpServerRequest.HttpServerRequest): Headers =>
-  hasLinkHeader(path) ? { link: linkHeader(baseUrlOf(siteForHost(request.headers["host"]))) } : {};
+const linkHeaders = (
+  path: Option.Option<string>,
+  request: HttpServerRequest.HttpServerRequest,
+): Headers =>
+  Option.exists(path, hasLinkHeader)
+    ? { link: linkHeader(baseUrlOf(siteForHost(request.headers["host"]))) }
+    : {};
 
 /** The response of the router or of the quota, with the headers of the frame. */
 const respond = <E, R>(
   app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   request: HttpServerRequest.HttpServerRequest,
   path: string,
-  matched: string,
+  matched: Option.Option<string>,
 ): Effect.Effect<
   { readonly response: HttpServerResponse.HttpServerResponse; readonly headers: Headers },
   E,

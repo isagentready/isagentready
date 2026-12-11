@@ -567,4 +567,19 @@ describe("review findings", () => {
       }),
     ),
   );
+
+  it.effect("a path with a malformed percent escape is unroutable and skips rate limiting", () =>
+    run(
+      Effect.gen(function* () {
+        const response = yield* get("/api/v1/scan/x%ZZ");
+        expect(response.status).toBe(404);
+        expect(yield* json(response)).toMatchObject({
+          error: "not_found",
+          instance: "/api/v1/scan/x%ZZ",
+        });
+        expect(response.headers.get("ratelimit-limit")).toBeNull();
+        expect(response.headers.get("link")).toBeNull();
+      }),
+    ),
+  );
 });
