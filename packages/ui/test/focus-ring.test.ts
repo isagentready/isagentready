@@ -8,9 +8,8 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import tailwindcss from "@tailwindcss/vite";
-import { build, type Rolldown } from "vite-plus";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { buildCss, stylesheetEntry as entry } from "./build-css.ts";
 import {
   contrastRatio,
   extractBlock,
@@ -18,26 +17,8 @@ import {
   parseColorToLinearRgb,
 } from "./color-contrast.ts";
 
-const entry = path.join(import.meta.dirname, "../src/styles/app.css");
 const uiSourceRoot = path.join(import.meta.dirname, "../src");
 const webSourceRoot = path.join(import.meta.dirname, "../../../apps/web/src");
-
-const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
-  typeof value === "object" && value !== null && "output" in value;
-
-const buildCss = async (): Promise<string> => {
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    plugins: [tailwindcss()],
-    build: { write: false, minify: false, cssMinify: false, rollupOptions: { input: entry } },
-  });
-  return (Array.isArray(result) ? result : [result])
-    .filter(isOutput)
-    .flatMap((output) => output.output)
-    .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
-    .join("\n");
-};
 
 const collectSourceFiles = (dir: string): ReadonlyArray<string> => {
   const results: Array<string> = [];

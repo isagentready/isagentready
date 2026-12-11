@@ -2,30 +2,8 @@
  * The contracts of the stylesheet, checked on the CSS that Tailwind builds. A port of the CSS
  * checks in `assets/scripts/navigation-contract.test.mjs`.
  */
-import path from "node:path";
-import tailwindcss from "@tailwindcss/vite";
-import { build, type Rolldown } from "vite-plus";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
-
-const entry = path.join(import.meta.dirname, "../src/styles/app.css");
-
-const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
-  typeof value === "object" && value !== null && "output" in value;
-
-/** Builds the stylesheet without minification and returns the CSS. Lightning CSS still shortens values. */
-const buildCss = async (): Promise<string> => {
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    plugins: [tailwindcss()],
-    build: { write: false, minify: false, cssMinify: false, rollupOptions: { input: entry } },
-  });
-  return (Array.isArray(result) ? result : [result])
-    .filter(isOutput)
-    .flatMap((output) => output.output)
-    .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
-    .join("\n");
-};
+import { buildCss } from "./build-css.ts";
 
 /** The rule blocks inside each `prefers-reduced-motion: reduce` media query. */
 const reducedMotionBlocks = (css: string): ReadonlyArray<string> =>
