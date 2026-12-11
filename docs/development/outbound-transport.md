@@ -140,7 +140,7 @@ Each difference below gives its effect on a scan result. "Measured" means a test
 | Trust store | `:public_key.cacerts_get/0`: the store of the operating system | The union of the system store (`tls.getCACertificates("system")`) and the bundled Mozilla store of Node (`"bundled"`). See "Trust set in the container" | A site with a certificate that one store trusts and the other does not gives `tls_error` on one side. Rare (inferred) |
 | Chain checks | `depth: 4` and a partial chain function: an intermediate in the store ends the chain | OpenSSL defaults: no depth limit of 4, no partial chain | A chain with more than 4 intermediates passes in Node. A chain that ends at a trusted intermediate fails in Node. Rare (inferred) |
 | SNI for an IP literal host | Sends the IP text as SNI | Sends no SNI (Node refuses an IP as server name) | A server that needs the IP as SNI can answer differently. Rare (inferred) |
-| Cipher suites | The OTP default list | The Node default list | A server with only old ciphers can fail on one side. Rare (inferred) |
+| Cipher suites | The OTP default list | A fixed list in `TlsProfile.ts`: the defaults of Node 22 with OpenSSL 3.5. See [Scanner identity](scanner-identity.md) | A server with only old ciphers can fail on one side. Rare (inferred) |
 | TLS error reason | `{:tls_alert, _}`, `{:bad_cert, _}` | OpenSSL codes | Both give `tls_error`. A server that closes the handshake gives `closed` on both sides (inferred) |
 | Connect timeout | `:ssl.connect/4` covers TCP and TLS with one timeout | One timer covers TCP and TLS (measured with a silent TLS server) | None |
 | Receive timeout | For each `recv` | For each read (measured) | None |
@@ -170,6 +170,8 @@ The runner containers build from `RUNNER_IMAGE` (`apps/scan-runner/src/container
 So in production the trust set is the Mozilla store of the Node version in the image. A change of `RUNNER_IMAGE` can change it, so the trust set changes only with a commit. On macOS, the system store holds only the certificates that a user or an administrator added, which is why the client takes the union.
 
 `tooling/transport/check-image-trust.sh [image] [public host]` checks an image (default: `RUNNER_IMAGE`): inside the image, the trust set must accept a public site and refuse a self-signed certificate. It needs Docker, `openssl` on the host and network access, so it is a manual check before a change of the image or the Node version, not a CI test.
+
+`tooling/transport/check-image-ja4.sh [image]` checks the JA4 fingerprint of the client inside an image. See [Scanner identity](scanner-identity.md).
 
 ## Proofs
 

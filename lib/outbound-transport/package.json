@@ -14,7 +14,8 @@
     "./replay": "./src/replay/Replay.ts",
     "./replay/recording": "./src/replay/Recording.ts",
     "./bytes": "./src/Bytes.ts",
-    "./wire": "./src/Wire.ts"
+    "./wire": "./src/Wire.ts",
+    "./tls-profile": "./src/TlsProfile.ts"
   },
   "dependencies": {
     "effect": "catalog:"

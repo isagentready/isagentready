@@ -4,7 +4,10 @@ import {
   type RunnerSurface,
 } from "./fallowCloud/runnerCoverage.ts";
 
-/** Alchemy builds each runner from this image. Verify its trust store before an update. */
+/**
+ * Alchemy builds each runner from this image. Before an update, verify its trust store and its
+ * JA4 fingerprint (`docs/development/scanner-identity.md`).
+ */
 const RUNNER_IMAGE =
   "node:22.23.5-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb";
 

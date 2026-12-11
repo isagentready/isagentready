@@ -7,6 +7,7 @@
  * HTTPS uses the URL host for SNI and for the certificate check. One `recv`
  * is one read of the socket, as `Mint.HTTP.recv(conn, 0, timeout)`.
  */
+import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -35,6 +36,13 @@ import {
 } from "../HttpClient.ts";
 import { type DecodeResult, makeHttp1Decoder } from "./Http1Decoder.ts";
 import { encodeRequest } from "./Http1Request.ts";
+import {
+  alpnProtocols,
+  cipherSuites,
+  signatureAlgorithms,
+  supportedGroups,
+  tlsVersions,
+} from "../TlsProfile.ts";
 
 /** Node error codes with another Erlang name. Erlang reports a reset as `closed`. */
 const posixNames: Readonly<Record<string, string>> = {
@@ -93,11 +101,18 @@ export const trustedCertificates = (
 const systemCertificates = (): ReadonlyArray<string> =>
   trustedCertificates(getCACertificates("system"), getCACertificates("bundled"));
 
+/**
+ * The context pins the TLS client parameters of `TlsProfile.ts`, so a
+ * runtime update does not change the JA4 fingerprint of the scanner.
+ */
 const buildSecureContext = (ca: ReadonlyArray<string>): SecureContext =>
   createSecureContext({
     ca: [...ca],
-    minVersion: "TLSv1.2",
-    maxVersion: "TLSv1.3",
+    minVersion: tlsVersions.min,
+    maxVersion: tlsVersions.max,
+    ciphers: Arr.join(cipherSuites, ":"),
+    ecdhCurve: supportedGroups,
+    sigalgs: Arr.join(signatureAlgorithms, ":"),
   });
 
 let defaultSecureContext: SecureContext | undefined;
@@ -138,6 +153,7 @@ const tlsOptions = (spec: RequestSpec, secureContext: SecureContext): Connection
   ...(isIP(spec.hostname) === 0 ? { servername: spec.hostname } : {}),
   checkServerIdentity: (_host, certificate) => checkServerIdentity(spec.hostname, certificate),
   secureContext,
+  ALPNProtocols: [...alpnProtocols],
 });
 
 /**
