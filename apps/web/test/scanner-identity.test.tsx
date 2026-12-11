@@ -6,6 +6,7 @@
 import { scannerJa4, scannerJa4WithoutSni } from "@isagentready/outbound-transport/tls-profile";
 import { defaultFetcherConfig } from "@isagentready/scanner/fetcher";
 import { auditUserAgent } from "@isagentready/scanner/identity";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ScannerIdentityView } from "../src/routes/$locale/scanner-identity.tsx";
@@ -20,14 +21,19 @@ const render = (locale: PageContext["locale"]): string =>
     <ScannerIdentityView context={{ shell: shellConfig({}, "isagentready"), locale }} />,
   );
 
-/** The visible text of an HTML fragment, with the entities that React writes decoded. */
+type HtmlNode = DefaultTreeAdapterMap["childNode"];
+
+/** The text of a node and its children, one space between elements. */
+const textOf = (node: HtmlNode): string =>
+  node.nodeName === "#text" && "value" in node
+    ? node.value
+    : "childNodes" in node
+      ? node.childNodes.map(textOf).join(" ")
+      : "";
+
+/** The visible text of an HTML fragment, with the entities decoded. */
 const text = (html: string): string =>
-  html
-    .replaceAll(/<[^>]+>/gu, " ")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&amp;", "&")
-    .replaceAll(/\s+/gu, " ");
+  parseFragment(html).childNodes.map(textOf).join(" ").replaceAll(/\s+/gu, " ");
 
 /** The HTML of each rendered change entry, in the order of the page. */
 const renderedChanges = (html: string): ReadonlyArray<string> =>
