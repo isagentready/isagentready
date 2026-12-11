@@ -151,21 +151,94 @@ const channelLuminance = (red: number, green: number, blue: number): number => {
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 };
 
-/**
- * The relative luminance of a `#rgb`, `#rrggbb` or opaque `rgb()` color, or null for another
- * value. An `rgb()` color with an alpha value also gives null.
- */
-const colorLuminance = (color: string): number | null => {
-  const value = color.trim();
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
-  if (hex !== undefined) {
-    const digits = Number.parseInt(hex.length === 3 ? hex.replaceAll(/./g, "$&$&") : hex, 16);
-    return channelLuminance((digits >> 16) & 255, (digits >> 8) & 255, digits & 255);
+/** A color as sRGB channels in 0 to 255 and an alpha value in 0 to 1. */
+type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
+
+/** A number or a percentage of the scale, or null for another value. */
+const colorComponent = (token: string, scale: number): number | null => {
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(token);
+  if (match === null) {
+    return null;
   }
-  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*\)$/i.exec(
-    value,
+  const value = Number(match[1]);
+  return match[2] === "%" ? (value / 100) * scale : value;
+};
+
+/** A channel value as the byte that the browser paints, or null. */
+const roundChannel = (value: number | null): number | null =>
+  value === null ? null : Math.round(Math.min(Math.max(value, 0), 255));
+
+/** The value without CSS whitespace at the ends. A no-break space is not CSS whitespace. */
+const trimCss = (value: string): string => {
+  const isCssSpace = (index: number): boolean => " \t\n\r\f".includes(value.charAt(index));
+  let start = 0;
+  let end = value.length;
+  while (start < end && isCssSpace(start)) {
+    start += 1;
+  }
+  while (end > start && isCssSpace(end - 1)) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+};
+
+/**
+ * The components of the arguments of `rgb()`: three channels and an optional alpha value. The
+ * comma form is `r, g, b` or `r, g, b, a`. The space form is `r g b` or `r g b / a`.
+ */
+const rgbTokens = (inner: string): ReadonlyArray<string> => {
+  if (inner.includes(",")) {
+    const tokens = inner.split(",").map(trimCss);
+    // The comma form needs one unit for all channels: three numbers or three percentages.
+    const units = new Set(tokens.slice(0, 3).map((token) => token.endsWith("%")));
+    return units.size === 1 ? tokens : [];
+  }
+  const [channels = "", ...alpha] = inner.split("/");
+  const channelTokens = trimCss(channels).split(/[ \t\n\r\f]+/);
+  // Without a slash, the space form has no alpha value: a fourth token makes the color invalid.
+  return channelTokens.length === 3 ? [...channelTokens, ...alpha.map(trimCss)] : [];
+};
+
+/**
+ * The channels and the alpha value of an `rgb()` or `rgba()` color. Channels are numbers or
+ * percentages. The alpha value is a number or a percentage.
+ */
+const parseRgbFunction = (value: string): Rgba | null => {
+  const inner = /^rgba?\(([^()]*)\)$/i.exec(value)?.[1] ?? "";
+  const tokens = rgbTokens(trimCss(inner));
+  if (tokens.length < 3 || tokens.length > 4) {
+    return null;
+  }
+  // The browser paints each channel as a byte, so a percentage channel is rounded.
+  const [red, green, blue, alpha = 1] = tokens.map((token, index) =>
+    index < 3 ? roundChannel(colorComponent(token, 255)) : colorComponent(token, 1),
   );
-  return rgb === null ? null : channelLuminance(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]));
+  return red == null || green == null || blue == null || alpha === null
+    ? null
+    : [red, green, blue, Math.min(Math.max(alpha, 0), 1)];
+};
+
+/** The channels and the alpha value of a `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` color. */
+const parseHexColor = (value: string): Rgba | null => {
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(value)?.[1];
+  if (hex === undefined) {
+    return null;
+  }
+  const full = hex.length <= 4 ? hex.replaceAll(/./g, "$&$&") : hex;
+  const byte = (index: number): number => Number.parseInt(full.slice(index, index + 2), 16);
+  return [byte(0), byte(2), byte(4), full.length === 8 ? byte(6) / 255 : 1];
+};
+
+/** The channels and the alpha value of a hex or `rgb()` color, or null for another value. */
+const parseColor = (color: string): Rgba | null => {
+  const value = trimCss(color);
+  return parseHexColor(value) ?? parseRgbFunction(value);
+};
+
+/** The relative luminance of a color without its alpha value, or null for a value that `parseColor` cannot read. */
+const colorLuminance = (color: string): number | null => {
+  const parsed = parseColor(color);
+  return parsed === null ? null : channelLuminance(parsed[0], parsed[1], parsed[2]);
 };
 
 /** The label colors on a filled shape, in order of preference, with their luminance. */
@@ -177,14 +250,18 @@ const labelColors: ReadonlyArray<readonly [color: string, luminance: number]> = 
 
 /**
  * The color of text on a fill: white, ink or black. The first color with 4.5:1 contrast on the
- * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque fill, so a hex
- * fill always gets a readable color. A fill in another format keeps white.
+ * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque color, so an
+ * opaque fill that `parseColor` reads always gets a readable color.
+ *
+ * A translucent fill keeps white, like a fill in another format. The color below such a fill
+ * comes from the track, the card and the glow filter, and this function does not know them.
  */
 export const labelColorOn = (fill: string): string => {
-  const fillLuminance = colorLuminance(fill);
-  if (fillLuminance === null) {
+  const color = parseColor(fill);
+  if (color === null || color[3] < 1) {
     return "#FFFFFF";
   }
+  const fillLuminance = channelLuminance(color[0], color[1], color[2]);
   const contrast = (luminance: number): number =>
     (Math.max(luminance, fillLuminance) + 0.05) / (Math.min(luminance, fillLuminance) + 0.05);
   const readable = labelColors.find(([, luminance]) => contrast(luminance) >= 4.5);

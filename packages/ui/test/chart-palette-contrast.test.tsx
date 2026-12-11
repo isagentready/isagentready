@@ -570,6 +570,113 @@ describe("chart palette contrast", () => {
     expect(labelColorOn("rgb(26, 29, 35)")).toBe("#FFFFFF");
   });
 
+  it("picks a readable value label for an rgb() fill in percent or alpha form", () => {
+    const onWhite = labelColorOn("#FFFFFF");
+    expect(labelColorOn("rgb(100% 100% 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgb(100%, 100%, 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgb(255 255 255 / 1)")).toBe(onWhite);
+    expect(labelColorOn("rgb(255 255 255 / 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgba(255, 255, 255, 1)")).toBe(onWhite);
+    expect(labelColorOn("RGB(17.6% 83.1% 65.9%)")).toBe(labelColorOn("#2DD4A8"));
+  });
+
+  it("keeps a white label on a translucent fill", () => {
+    // The track, the card and the glow below a translucent segment are not known here.
+    // White is the label of main for such a fill.
+    for (const fill of [
+      "rgb(0 0 0 / 5%)",
+      "rgb(400% 400% 400% / 15%)",
+      "rgba(255, 255, 255, 0.5)",
+      "#FFFFFF80",
+    ]) {
+      expect(labelColorOn(fill)).toBe("#FFFFFF");
+    }
+  });
+
+  it("gives a translucent segment a white value label", () => {
+    const chart = chartIn("light");
+    chart.id = "segments-translucent";
+    Object.defineProperty(chart, "clientWidth", { value: 400 });
+    renderSegmentedBar(
+      chart,
+      {
+        segments: [{ label: "translucent", value: 1, color: "rgb(0 0 0 / 43%)" }],
+        height: 32,
+        showLabels: false,
+        showValues: true,
+        showPercent: false,
+        animate: false,
+        barRadius: 8,
+        gap: 0,
+      },
+      false,
+    );
+    expect(chart.querySelector(".seg-value")?.getAttribute("fill")).toBe("#FFFFFF");
+  });
+
+  it("rounds a percentage channel to 8 bits, as the browser paints it", () => {
+    // 46.5% of 255 is 118.6. The browser paints 119 (#777777), where white has 4.48:1.
+    expect(labelColorOn("rgb(46.5% 46.5% 46.5%)")).toBe(labelColorOn("#777777"));
+    expect(labelColorOn("#777777")).not.toBe("#FFFFFF");
+  });
+
+  it("reads a fill with a long run of whitespace in linear time", () => {
+    // A trim with a regular expression backtracks on each start position of the run.
+    const fill = `rgb(${"\t".repeat(100_000)}x)`;
+    const start = performance.now();
+    expect(labelColorOn(fill)).toBe("#FFFFFF");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("keeps a white label for an rgb() value that it cannot read", () => {
+    for (const fill of [
+      "rgb(255 255)",
+      "rgb(a b c)",
+      "rgb(1, 2, 3 / 0.5)",
+      "rgb(1 2 3 4 5)",
+      // The space form needs a slash before the alpha value. A browser rejects this fill.
+      "rgb(255 255 255 1)",
+      // The comma form needs one unit for all channels. A browser rejects a mix.
+      "rgb(100%, 255, 255)",
+      // A CSS number has no trailing decimal point.
+      "rgb(255. 255. 255.)",
+      // CSS whitespace has no no-break space. A browser rejects this fill.
+      "rgb(255\u00a0255\u00a0255)",
+      "rgb(255,\u00a0255,\u00a0255)",
+      // A system color depends on the page. A detached canvas resolves it to another color.
+      "Canvas",
+      "currentColor",
+    ]) {
+      expect(labelColorOn(fill)).toBe("#FFFFFF");
+    }
+  });
+
+  it("gives a white segment in percent form a dark value label", () => {
+    const chart = chartIn("dark");
+    chart.id = "segments-percent-white";
+    Object.defineProperty(chart, "clientWidth", { value: 400 });
+    const fills = ["rgb(100% 100% 100%)", "rgb(255 255 255 / 1)"];
+    renderSegmentedBar(
+      chart,
+      {
+        segments: fills.map((color) => ({ label: color, value: 1, color })),
+        height: 32,
+        showLabels: false,
+        showValues: true,
+        showPercent: false,
+        animate: false,
+        barRadius: 8,
+        gap: 0,
+      },
+      false,
+    );
+    const values = [...chart.querySelectorAll(".seg-value")].map((value) =>
+      value.getAttribute("fill"),
+    );
+    expect(values).toHaveLength(fills.length);
+    expect(values).not.toContain("#FFFFFF");
+  });
+
   it("passes a value that is not a color name through unchanged", () => {
     expect(getColor("#123456", chartIn("light"))).toBe("#123456");
   });
