@@ -259,6 +259,37 @@ describe("the compare view model", () => {
     );
   });
 
+  it.effect("keeps a valid field valid when the form is sent again after HTML parsing", () => {
+    // HTML parsing replaces NUL with U+FFFD (3 UTF-8 bytes); `<input type="text">` strips CR and LF.
+    const sendForm = (value: unknown): string =>
+      Str.replaceAll("\0", "\uFFFD")(Str.replaceAll(/[\r\n]/g, "")(String(value)));
+    const field = (body: unknown, key: string): unknown =>
+      typeof body === "object" && body !== null ? Reflect.get(body, key) : null;
+    const validWithNul = `https://example.org/\0${Str.repeat(2_027)("x")}`;
+    const query = (side: "a" | "b", value: string, otherValue: string): string => {
+      const other = side === "a" ? "b" : "a";
+      return `/pages/en/compare?${side}=${encodeURIComponent(value)}&${other}=${encodeURIComponent(otherValue)}`;
+    };
+    return run(
+      Effect.gen(function* () {
+        for (const [side, valueKey] of [
+          ["a", "domainA"],
+          ["b", "domainB"],
+        ] as const) {
+          for (const otherValue of ["", "example.org"]) {
+            const first = yield* view(query(side, validWithNul, otherValue));
+            expect(field(first, "state")).toBe("select");
+            const shownValue = String(field(first, valueKey));
+            expect(shownValue).not.toContain("\0");
+            const sent = sendForm(shownValue);
+            const second = yield* view(query(side, sent, "other.example"));
+            expect(field(second, "state")).toBe("pending");
+          }
+        }
+      }),
+    );
+  });
+
   it.effect("gives the status of each side when a scan is missing", () =>
     run(
       Effect.gen(function* () {
