@@ -28,7 +28,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
-import { gradeShortfall, minimumGradeChoices } from "./minimumGrade.ts";
+import { gradeShortfall, type MinimumGradeInput, minimumGradeChoices } from "./minimumGrade.ts";
 import { summaryLines } from "./summary.ts";
 
 /** A scan that ended without a result, with the reason that the Mix task prints. */
@@ -99,6 +99,19 @@ const report = (
     }
   });
 
+/** Fails with the reason when `result` does not reach the minimum score of `--min-grade`. */
+export const enforceMinimumGrade = (
+  result: MinimumGradeInput,
+  minimumScore: Option.Option<number>,
+): Effect.Effect<void, ScanCommandError> =>
+  Option.match(
+    Option.flatMap(minimumScore, (minimum) => gradeShortfall(result, minimum)),
+    {
+      onNone: () => Effect.void,
+      onSome: (message) => Effect.fail(new ScanCommandError({ message })),
+    },
+  );
+
 /** The scan command on the Node transport of the scan runner. */
 export const nodeScanCommand = Command.make(
   "scan",
@@ -141,11 +154,6 @@ export const nodeScanCommand = Command.make(
         ),
       );
       yield* report(result, options);
-      const shortfall = Option.flatMap(options.minGrade, (minimumScore) =>
-        gradeShortfall(result, minimumScore),
-      );
-      if (Option.isSome(shortfall)) {
-        return yield* new ScanCommandError({ message: shortfall.value });
-      }
+      yield* enforceMinimumGrade(result, options.minGrade);
     }),
 );

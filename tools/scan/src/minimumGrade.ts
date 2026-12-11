@@ -3,7 +3,10 @@
  * public site uses it: the scan fails when the grade falls below the minimum.
  * The grades are the grade bands of the current methodology.
  */
-import { currentGradeBands } from "@isagentready/scanner/current-version";
+import {
+  currentGradeBands,
+  currentMethodologyVersion,
+} from "@isagentready/scanner/current-version";
 import { gradeIn } from "@isagentready/scanner/headline-scoring";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -14,16 +17,29 @@ export const minimumGradeChoices: ReadonlyArray<readonly [string, number]> = Arr
   ([score, grade]): readonly [string, number] => [grade, score],
 );
 
+/** The fields of a scan result that the minimum grade reads. */
+export interface MinimumGradeInput {
+  readonly methodology_version: string;
+  readonly overall_score: number | null;
+  readonly letter_grade: string | null;
+}
+
 /**
- * The reason why `result` does not reach `minimumScore`, or none. A scan
- * without a score (an outcome that is not `scored`) has no grade, so it
- * does not reach any minimum.
+ * The reason why `result` does not reach `minimumScore`, or none. The
+ * minimum uses the grade bands of the current methodology, so a scan of
+ * another methodology does not reach it. A scan without a score (an outcome
+ * that is not `scored`) has no grade, so it does not reach any minimum.
  */
 export const gradeShortfall = (
-  result: { readonly overall_score: number | null; readonly letter_grade: string | null },
+  result: MinimumGradeInput,
   minimumScore: number,
 ): Option.Option<string> => {
   const minimumGrade = gradeIn(currentGradeBands, minimumScore);
+  if (result.methodology_version !== currentMethodologyVersion) {
+    return Option.some(
+      `The scan uses methodology ${result.methodology_version}. --min-grade needs methodology ${currentMethodologyVersion}.`,
+    );
+  }
   if (result.overall_score === null) {
     return Option.some("The scan has no score, so it has no grade.");
   }
