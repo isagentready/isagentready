@@ -46,4 +46,16 @@ describe("the internal guard", () => {
       routePath("/%61pi/v1/monitoring/sites/foo%2Fbar/outcome-imports/search-console;%ZZ"),
     ).toBe("/api/v1/monitoring/sites/foo%2fbar/outcome-imports/search-console");
   });
+
+  it("keeps %25 escapes intact in routePath to match FindMyWay", () => {
+    expect(routePath("/api/v1/scan/x%25y")).toBe("/api/v1/scan/x%25y");
+    expect(routePath("/%2569nternal/web/site-audits/offer")).toBe(
+      "/%2569nternal/web/site-audits/offer",
+    );
+    expect(routePath("/api/v1/scan/x%2525y")).toBe("/api/v1/scan/x%2525y");
+    expect(routePath("/api/v1/scan/x%25%61y")).toBe("/api/v1/scan/x%25ay");
+    expect(routePath("/api/v1/scan/x%25%ZZ")).toBe("/api/v1/scan/x%25%zz");
+    expect(routePath("/api/v1/scan/x%25y;v=1")).toBe("/api/v1/scan/x%25y");
+    expect(routePath("/api/v1/scan/x%252F")).toBe("/api/v1/scan/x%252f");
+  });
 });
