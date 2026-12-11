@@ -278,7 +278,9 @@ const renderComparisonRadar = (
     theme: getThemeColors(element),
     series: [getColor(seriesNames[0], element), getColor(seriesNames[1], element)],
     narrow,
-    labelOffset: narrow ? 18 : 24,
+    // A wide side label starts 14 px from the radar. The value row then fits inside a card with
+    // 16 px padding at a width of 450 px. `renderers.test.ts` checks this room.
+    labelOffset: narrow ? 18 : 14,
   };
   if (config.showGrid) {
     drawRadarGrid(layout.g, config.data1.length, radius, config.levels, layout.theme, true);

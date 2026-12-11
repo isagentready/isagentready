@@ -219,6 +219,45 @@ test("the comparison radar draws both values of each axis and a legend", () => {
   stop();
 });
 
+/**
+ * The widest value row of a wide label, "100% 100%" with two dots at 13 px Archivo bold. Measured
+ * in Chromium. happy-dom does no text layout, so the test uses this width.
+ */
+const widestValueRow = 85;
+
+/** The smallest padding of a card around a chart: the large card below the `sm` breakpoint. */
+const cardPadding = 16;
+
+test("the comparison radar keeps room for the widest value row beside the radar", () => {
+  // The narrowest container that uses the wide label type, at the height of the compare page.
+  const width = 450;
+  const element = container("comparison-room", width);
+  const axes = ["Access", "Content", "Interaction", "Security"].map((axis) => ({
+    axis,
+    value: 100,
+  }));
+  const stop = mountComparisonRadarChart(element, {
+    data1: axes,
+    data2: axes,
+    domain1: "example.com",
+    domain2: "example.org",
+    height: 420,
+    showLabels: true,
+    showValues: true,
+    showWeights: false,
+    showGrid: false,
+    levels: 5,
+    animate: false,
+  });
+  const starts = [...element.querySelectorAll('g[pointer-events="none"]')].map((group) =>
+    Number(/translate\(([^,]+),/.exec(group.getAttribute("transform") ?? "")?.[1] ?? Number.NaN),
+  );
+  stop();
+  expect(starts).toHaveLength(axes.length);
+  // The right label starts at its x and must end before the edge of the card padding.
+  expect(width / 2 + cardPadding - Math.max(...starts)).toBeGreaterThanOrEqual(widestValueRow);
+});
+
 test("the sparkline draws the area, the line and the end dot", () => {
   const element = container("spark", 200);
   const stop = hostChart(
