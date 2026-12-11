@@ -15,7 +15,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import { clientIp } from "../http/frame/frame.ts";
-import { getFavicon, toAsciiHost } from "./faviconCache.ts";
+import { toAsciiHost } from "../scans/asciiHost.ts";
+import { getFavicon } from "./faviconCache.ts";
 
 const HIT_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 const MISS_CACHE = "public, max-age=1800";
