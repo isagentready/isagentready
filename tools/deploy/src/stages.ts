@@ -73,7 +73,7 @@ export const guardStage = (
   if (stage !== PRODUCTION_STAGE && production) {
     return Effect.fail(
       new DeployError({
-        message: `ISAGENTREADY_ENV=production runs only on --stage ${PRODUCTION_STAGE}. The stage of this command is ${stage}.`,
+        message: `ISAGENTREADY_ENV=production runs only on --stage ${PRODUCTION_STAGE}. The stage of this command is another stage.`,
       }),
     );
   }

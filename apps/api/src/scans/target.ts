@@ -22,6 +22,9 @@ type ScanTarget =
 
 const MAX_URL_BYTES = 2048;
 
+/** The refusal of an input longer than `MAX_URL_BYTES`. */
+export const URL_TOO_LONG = "URL is too long (max 2048 characters)";
+
 const encoder = new TextEncoder();
 
 const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
@@ -105,7 +108,7 @@ export const scanTarget = (input: string): ScanTarget => {
     return refuse("Please enter a URL");
   }
   if (encoder.encode(url).length > MAX_URL_BYTES) {
-    return refuse("URL is too long (max 2048 characters)");
+    return refuse(URL_TOO_LONG);
   }
   if (explicitNonHttpScheme(url)) {
     return refuse("URL must use http:// or https://");
