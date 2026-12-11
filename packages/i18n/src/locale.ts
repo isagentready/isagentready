@@ -56,9 +56,24 @@ defineCustomServerStrategy("custom-path", {
     request === undefined ? undefined : localeFromPath(new URL(request.url).pathname),
 });
 
+/** Reads the path of the page in the browser. */
+let clientPath = (): string | undefined =>
+  typeof location === "undefined" ? undefined : location.pathname;
+
+/**
+ * Sets the function that gives the path of the page in the browser. The default is the path of
+ * the browser URL. The website gives the path of its router history: during the hydration, that
+ * path is the path that the server rendered, also after a Back or a Forward.
+ */
+export const readClientPathFrom = (read: () => string): void => {
+  clientPath = read;
+};
+
 defineCustomClientStrategy("custom-path", {
-  getLocale: () =>
-    typeof location === "undefined" ? undefined : localeFromPath(location.pathname),
+  getLocale: () => {
+    const path = clientPath();
+    return path === undefined ? undefined : localeFromPath(path);
+  },
   // The route owns the locale. A change of locale is a navigation to the other prefix.
   setLocale: () => undefined,
 });

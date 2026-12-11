@@ -1,22 +1,29 @@
 /**
  * The browser history of the router during the hydration.
  *
- * The router hydrates the route of the location that its history reports. A Back or Forward
- * before the end of the hydration changes the URL of the browser, but the server HTML stays the
- * HTML of the loaded URL. React then hydrates that HTML with the elements of another page and
- * fails (React error 418). See https://github.com/isagentready/isagentready/issues/184.
+ * React hydrates the server HTML of one URL: the rendered URL. The root document writes its path
+ * and query in the `data-rendered-url` attribute of `<html>`. Until the page has hydrated, the
+ * history reports that location, and three things follow it:
+ * - The router hydrates the route of the rendered URL, also after a Back or a Forward that
+ *   changed the URL of the browser. See https://github.com/isagentready/isagentready/issues/184.
+ * - The locale of `@isagentready/i18n` comes from the path of the history, not from the URL of
+ *   the browser (issue 193).
+ * - A push or a replace waits for the end of the hydration, and the router does not load it
+ *   before that (issue 194).
  *
- * This history reports the path and the query of the loaded document until the page has
- * hydrated. Then it reports the URL of the browser again. When a traversal changed the path or
- * the query in the meantime, the navigation blockers get the traversal:
- * - When a blocker refuses it, the history goes back to the entry of the loaded document.
- * - Otherwise the history replaces the location, and the router renders the page of the new URL.
+ * At the end of the hydration, the history reports the URL of the browser again:
+ * - When a traversal changed the path or the query, the navigation blockers get the traversal.
+ *   When a blocker refuses it, the history goes back to the entry of the loaded document.
+ *   Otherwise the history replaces the location, and the router renders the page of the new URL.
+ *   The traversal of the visitor wins over a waiting push or replace: the history drops them.
+ * - Without a traversal, the history does each waiting push and replace in order.
  *
  * React hydrates the route below the root route after the root: the `Outlet` of the root route
- * puts it in a Suspense boundary. The page layout and the error pages call `useHydrationEnd`.
- * Their effects run only after React hydrated that boundary. A timer ends the hydration of a page
- * without them.
+ * puts it in a Suspense boundary. Each page of the router renders the page layout or an error
+ * page, and these call `useHydrationEnd`. Their effects run only after React hydrated that
+ * boundary. Only `useHydrationEnd` ends the hydration (issue 192).
  */
+import { readClientPathFrom } from "@isagentready/i18n";
 import {
   createBrowserHistory,
   parseHref,
@@ -28,12 +35,26 @@ import { useEffect } from "react";
 
 type PathAndQuery = { readonly pathname: string; readonly search: string };
 
+/** The state of the history: the rendered location until the end of the hydration. */
+type Phase =
+  | {
+      readonly kind: "hydrating";
+      readonly rendered: PathAndQuery;
+      /** The pushes and replaces of the router, in the order of the calls. */
+      readonly waiting: Array<() => void>;
+    }
+  | { readonly kind: "hydrated" };
+
 /** The router history, and the function that ends the hydration. */
 export type HydrationHistory = {
   readonly history: RouterHistory;
   /** Reports the URL of the browser from now on. Only the first call has an effect. */
   readonly endHydration: () => Promise<void>;
 };
+
+/** The path and the query of a location, as the `data-rendered-url` attribute holds them. */
+export const renderedUrl = (location: PathAndQuery): string =>
+  `${location.pathname}${location.search}`;
 
 /** True when one of the blockers refuses the navigation. The blockers run in order. */
 const refused = async (
@@ -48,52 +69,72 @@ const refused = async (
 };
 
 /**
- * The path and the query of the URL that the browser loaded the document from, after redirects.
- * `undefined` when the browser gives no navigation entry: the history then reports the URL of
- * the browser at all times.
+ * The rendered location of the document. `undefined` when the document has no rendered URL of
+ * this origin, for example a static error page: the history then reports the URL of the browser.
  */
-const loadedPathAndQuery = (win: Window): PathAndQuery | undefined => {
-  const timeline: Partial<Pick<Performance, "getEntriesByType">> = win.performance;
-  const entry = timeline.getEntriesByType?.("navigation")[0];
-  if (entry === undefined) {
+const renderedLocation = (win: Window): PathAndQuery | undefined => {
+  const value = win.document.documentElement.getAttribute("data-rendered-url");
+  if (value === null || !value.startsWith("/") || value.startsWith("//")) {
     return undefined;
   }
-  const url = new URL(entry.name);
+  const url = new URL(value, win.location.origin);
   return { pathname: url.pathname, search: url.search };
 };
-
-/**
- * The longest hydration. A page that does not call `useHydrationEnd` must not keep the loaded
- * location: after this time, the history reports the URL of the browser.
- */
-const hydrationTimeout = 30_000;
 
 /** The history of the browser router. `useHydrationEnd` ends its hydration. */
 let active: HydrationHistory | undefined;
 
-/** A browser history that keeps the loaded location until the end of the hydration. */
+/** A browser history that keeps the rendered location until the end of the hydration. */
 export const hydrationHistory = (win: Window): HydrationHistory => {
-  let loaded = loadedPathAndQuery(win);
+  const rendered = renderedLocation(win);
+  let phase: Phase =
+    rendered === undefined ? { kind: "hydrated" } : { kind: "hydrating", rendered, waiting: [] };
   const history = createBrowserHistory({
     window: win,
     parseLocation: () => {
-      const { pathname, search } = loaded ?? win.location;
+      const { pathname, search } = phase.kind === "hydrating" ? phase.rendered : win.location;
       return parseHref(`${pathname}${search}${win.location.hash}`, win.history.state);
     },
   });
   const loadedIndex = history.location.state.__TSR_index;
+  const { push, replace } = history;
+  history.push = (...navigation) => {
+    if (phase.kind === "hydrating") {
+      phase.waiting.push(() => push(...navigation));
+      return;
+    }
+    push(...navigation);
+  };
+  history.replace = (...navigation) => {
+    if (phase.kind === "hydrating") {
+      phase.waiting.push(() => replace(...navigation));
+      return;
+    }
+    replace(...navigation);
+  };
+  // Without a subscriber, the router loads the next location itself at a push. Before the root
+  // has hydrated, the router has no subscriber yet. This subscriber keeps that load away until
+  // the end of the hydration: then the history does the waiting push, and the router loads it.
+  const endHold = history.subscribe(() => undefined);
+  readClientPathFrom(() => history.location.pathname);
+
   const endHydration = async (): Promise<void> => {
-    if (loaded === undefined) {
+    if (phase.kind === "hydrated") {
       return;
     }
-    const traversed =
-      loaded.pathname !== win.location.pathname || loaded.search !== win.location.search;
-    loaded = undefined;
-    if (!traversed) {
-      return;
-    }
+    const { rendered: held, waiting } = phase;
     // After a traversal, the held location has the state of the current entry.
     const currentLocation = history.location;
+    phase = { kind: "hydrated" };
+    endHold();
+    const traversed =
+      held.pathname !== win.location.pathname || held.search !== win.location.search;
+    if (!traversed) {
+      for (const navigate of waiting) {
+        navigate();
+      }
+      return;
+    }
     const nextLocation = parseHref(
       `${win.location.pathname}${win.location.search}${win.location.hash}`,
       win.history.state,
@@ -108,9 +149,8 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
       history.go(-delta, { ignoreBlocker: true });
       return;
     }
-    history.replace(nextLocation.href, win.history.state, { ignoreBlocker: true });
+    replace(nextLocation.href, win.history.state, { ignoreBlocker: true });
   };
-  win.setTimeout(() => void endHydration(), hydrationTimeout);
   active = { history, endHydration };
   return active;
 };

@@ -1,22 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { getLocale } from "@isagentready/i18n";
 import { hydrationHistory, type HydrationHistory } from "../src/shell/hydration-history.ts";
 
 const origin = window.location.origin;
 
-/** Loads a document at `path`: the URL of the window and its navigation entry. */
-const loadDocument = (path: string, entry: "navigation" | "none" = "navigation"): void => {
+/** Loads a document at `path`: the URL of the window and the rendered URL of the server HTML. */
+const loadDocument = (path: string, rendered: "rendered" | "none" = "rendered"): void => {
   window.history.replaceState(null, "", `${origin}${path}`);
-  const navigation: PerformanceEntry = {
-    name: `${origin}${path}`,
-    entryType: "navigation",
-    startTime: 0,
-    duration: 0,
-    toJSON: () => ({}),
-  };
-  vi.spyOn(window.performance, "getEntriesByType").mockImplementation((type) =>
-    entry === "navigation" && type === "navigation" ? [navigation] : [],
-  );
+  if (rendered === "rendered") {
+    document.documentElement.setAttribute("data-rendered-url", path.split("#")[0] ?? path);
+  } else {
+    document.documentElement.removeAttribute("data-rendered-url");
+  }
 };
 
 /** A Back or Forward of the browser to `path`. */
@@ -104,12 +100,87 @@ describe("hydrationHistory", () => {
     expect(hydration.history.location.pathname).toBe("/en/privacy");
   });
 
-  it("reports the browser URL when the browser gives no navigation entry", () => {
+  it("reports the browser URL when the document has no rendered URL", () => {
     loadDocument("/en/about", "none");
     const hydration = startHistory();
 
     traverse("/en/privacy");
 
+    expect(hydration.history.location.pathname).toBe("/en/privacy");
+  });
+
+  it("reports the rendered URL, not the URL of the browser at the start", () => {
+    // A Back before the scripts ran: the browser URL changed, the server HTML did not.
+    window.history.replaceState(null, "", `${origin}/en/privacy`);
+    document.documentElement.setAttribute("data-rendered-url", "/en/about?page=2");
+    const hydration = startHistory();
+
+    expect(hydration.history.location.pathname).toBe("/en/about");
+    expect(hydration.history.location.search).toBe("?page=2");
+  });
+
+  it("takes the locale from the rendered URL during the hydration", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    traverse("/nl/privacy");
+
+    expect(getLocale()).toBe("en");
+
+    await hydration.endHydration();
+
+    expect(getLocale()).toBe("nl");
+  });
+
+  it("holds a push of the router until the end of the hydration", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+
+    hydration.history.push("/en/contact");
+
+    expect(window.location.pathname).toBe("/en/about");
+    expect(hydration.notified()).toEqual([]);
+
+    await hydration.endHydration();
+
+    expect(window.location.pathname).toBe("/en/contact");
+    expect(hydration.history.location.pathname).toBe("/en/contact");
+    expect(hydration.notified()).toEqual(["/en/contact"]);
+  });
+
+  it("keeps a subscriber until the end of the hydration, so the router does not load a push", async () => {
+    // The router loads a pushed location itself when the history has no subscriber.
+    loadDocument("/en/about");
+    const { history, endHydration } = hydrationHistory(window);
+
+    expect(history.subscribers.size).toBe(1);
+
+    await endHydration();
+
+    expect(history.subscribers.size).toBe(0);
+  });
+
+  it("does the held pushes and replaces in order", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const length = window.history.length;
+
+    hydration.history.push("/en/contact");
+    hydration.history.replace("/en/privacy");
+    await hydration.endHydration();
+
+    expect(window.location.pathname).toBe("/en/privacy");
+    expect(window.history.length).toBe(length + 1);
+  });
+
+  it("drops the held push after a traversal of the visitor", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    hydration.history.push("/en/contact");
+    traverse("/en/privacy");
+
+    await hydration.endHydration();
+
+    expect(window.location.pathname).toBe("/en/privacy");
     expect(hydration.history.location.pathname).toBe("/en/privacy");
   });
 
@@ -153,14 +224,14 @@ describe("hydrationHistory", () => {
     expect(hydration.notified().at(-1)).toBe("/en/privacy");
   });
 
-  it("ends the hydration after the timeout when no page ends it", () => {
+  it("keeps the rendered URL without a call of endHydration", () => {
     vi.useFakeTimers();
     loadDocument("/en/about");
     const hydration = startHistory();
     traverse("/en/privacy");
 
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(120_000);
 
-    expect(hydration.history.location.pathname).toBe("/en/privacy");
+    expect(hydration.history.location.pathname).toBe("/en/about");
   });
 });
