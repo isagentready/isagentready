@@ -3,7 +3,13 @@ import { easeElasticOut, select, type Selection } from "d3";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
-import { getColor, getThemeColors, sequenceColor, type ThemeColors } from "./theme.ts";
+import {
+  getColor,
+  getThemeColors,
+  labelColorOn,
+  sequenceColor,
+  type ThemeColors,
+} from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
 
 type SegmentedBarConfig = {
@@ -75,7 +81,7 @@ const drawValues = (
     .attr("y", config.height / 2)
     .attr("text-anchor", "middle")
     .attr("dominant-baseline", "central")
-    .attr("fill", "rgba(255,255,255,0.95)")
+    .attr("fill", (segment) => labelColorOn(segment.color))
     .attr("font-size", `${Math.min(config.height * 0.4, 13)}px`)
     .attr("font-weight", "700")
     .attr("font-family", "var(--font-body, sans-serif)")
@@ -164,11 +170,11 @@ const drawBars = (
   }
   rects
     .on("mouseenter", (event: MouseEvent, segment) => {
+      // Only the glow marks the hover. The segment stays opaque, so its value keeps 4.5:1.
       if (event.currentTarget instanceof SVGRectElement) {
         select(event.currentTarget)
           .transition()
           .duration(150)
-          .attr("opacity", 0.85)
           .style("filter", `url(#${element.id}-seg-glow-${segment.index})`);
       }
       const { x, y } = pointerIn(element, event);
@@ -183,11 +189,7 @@ const drawBars = (
     .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
     .on("mouseleave", (event: MouseEvent, segment) => {
       if (event.currentTarget instanceof SVGRectElement) {
-        select(event.currentTarget)
-          .transition()
-          .duration(200)
-          .attr("opacity", 1)
-          .style("filter", subtle(segment));
+        select(event.currentTarget).transition().duration(200).style("filter", subtle(segment));
       }
       hideTooltip(element);
     });

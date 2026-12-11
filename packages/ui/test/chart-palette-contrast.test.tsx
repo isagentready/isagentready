@@ -15,11 +15,13 @@ import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { hostChart } from "../src/charts/draw/chart-host.ts";
 import { mountComparisonRadarChart } from "../src/charts/draw/comparison-radar-chart.ts";
 import { mountScoreGauge } from "../src/charts/draw/score-gauge.ts";
+import { renderSegmentedBar } from "../src/charts/draw/segmented-bar.ts";
 import {
   chartColorNames,
   colorSequence,
   getColor,
   getScoreBandColor,
+  labelColorOn,
 } from "../src/charts/draw/theme.ts";
 import { showSimpleTooltip, showTooltip, tooltipSurfaces } from "../src/charts/draw/tooltip.ts";
 import {
@@ -306,6 +308,72 @@ describe("chart palette contrast", () => {
       expect(lowContrast(outlines, baseSurfaces(theme))).toEqual([]);
     });
 
+    it(`gives each segment value at least 4.5:1 on its segment in the ${theme} theme`, () => {
+      const chart = chartIn(theme);
+      chart.id = `segments-${theme}`;
+      // A wide chart, so that each segment is wide enough for its value.
+      Object.defineProperty(chart, "clientWidth", { value: 1600 });
+      const names = [...chartColorNames, ...colorSequence];
+      renderSegmentedBar(
+        chart,
+        {
+          segments: names.map((name) => ({ label: name, value: 1, color: name })),
+          height: 32,
+          showLabels: false,
+          showValues: true,
+          showPercent: false,
+          animate: false,
+          barRadius: 8,
+          gap: 0,
+        },
+        false,
+      );
+      const segments = [...chart.querySelectorAll(".segment")];
+      const values = [...chart.querySelectorAll(".seg-value")];
+      expect(values).toHaveLength(names.length);
+      const low = values.flatMap((value, index) => {
+        const fill = parseColorToLinearRgb(segments[index]?.getAttribute("fill") ?? "");
+        const raw = value.getAttribute("fill") ?? "";
+        const paint = raw.startsWith("rgba(")
+          ? compositeRgba(raw, fill)
+          : parseColorToLinearRgb(raw);
+        const ratio = contrastRatio(paint, fill);
+        return ratio >= 4.5 ? [] : [`${names[index] ?? ""}: ${ratio.toFixed(2)}:1`];
+      });
+      expect(low).toEqual([]);
+    });
+
+    it(`keeps each segment opaque on hover in the ${theme} theme, so its value keeps 4.5:1`, async () => {
+      const chart = chartIn(theme);
+      chart.id = `segments-hover-${theme}`;
+      Object.defineProperty(chart, "clientWidth", { value: 400 });
+      renderSegmentedBar(
+        chart,
+        {
+          segments: colorSequence.map((name) => ({ label: name, value: 1, color: name })),
+          height: 32,
+          showLabels: false,
+          showValues: true,
+          showPercent: true,
+          animate: false,
+          barRadius: 8,
+          gap: 0,
+        },
+        false,
+      );
+      const segments = [...chart.querySelectorAll(".segment")];
+      expect(segments).toHaveLength(colorSequence.length);
+      for (const segment of segments) {
+        segment.dispatchEvent(new MouseEvent("mouseenter"));
+      }
+      // The hover transition takes 150 ms.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // A segment with less opacity mixes with the track, and its value loses contrast.
+      expect(segments.map((segment) => segment.getAttribute("opacity") ?? "1")).toEqual(
+        segments.map(() => "1"),
+      );
+    });
+
     it(`gives each score band token at least 3:1 on the ${theme} surfaces`, () => {
       const bands = ["--color-success", "--color-warning", "--color-error"].map(
         (name): readonly [string, string] => [name, token(theme, name)],
@@ -410,6 +478,12 @@ describe("chart palette contrast", () => {
   it("uses the theme of the nearest data-theme element", () => {
     document.documentElement.setAttribute("data-theme", "dark");
     expect(getColor("teal", chartIn("light"))).not.toBe(getColor("teal", chartIn("dark")));
+  });
+
+  it("picks a readable value label for an rgb() fill", () => {
+    expect(labelColorOn("rgb(255, 255, 255)")).toBe(labelColorOn("#FFFFFF"));
+    expect(labelColorOn("rgb(45 212 168)")).toBe(labelColorOn("#2DD4A8"));
+    expect(labelColorOn("rgb(26, 29, 35)")).toBe("#FFFFFF");
   });
 
   it("passes a value that is not a color name through unchanged", () => {
