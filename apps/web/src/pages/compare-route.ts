@@ -138,26 +138,42 @@ export const compareHead = (match: HeadMatch, load: CompareLoad | undefined): He
   }
 };
 
+const fallbackOf = (value: string): string =>
+  downcase(Array.from(value).slice(0, 253).join(""))
+    .replace(/^https?:\/\//u, "")
+    .replace(/^www\./u, "")
+    .replace(/\/.*$/su, "");
+
+const preservesRefusal = (candidate: string, message: string): boolean => {
+  const result = scanTarget(candidate);
+  return !result.ok && result.message === message;
+};
+
 /**
  * The prefill of `/compare/:a`: the domain that the compare scans (`scanTarget`), without
  * each leading `www.` label. An input that `scanTarget` refuses stays refused with the same
- * error so that the compare reports it on submit.
+ * error after `<input type="text">` strips CR and LF, so that the compare reports it on submit.
  */
 export const normalizeCompareDomain = (input: string): string => {
   const target = scanTarget(input);
   if (target.ok) {
     return target.domain;
   }
-  // A browser strips CR and LF from `<input type="text">` before it sends the form.
-  // A value that is too long replaces each line break with a space (same UTF-8 byte length)
-  // so the form sent again gets the same length error. Other refused values stay as they are,
-  // because a space can change their error.
-  const raw = target.message === URL_TOO_LONG ? input.replaceAll(/[\r\n]/g, " ") : input;
-  const bounded = boundScanInput(raw);
-  const fallback = downcase(Array.from(bounded).slice(0, 253).join(""))
-    .replace(/^https?:\/\//u, "")
-    .replace(/^www\./u, "")
-    .replace(/\/.*$/su, "");
-  const fallbackTarget = scanTarget(fallback);
-  return fallbackTarget.ok || fallbackTarget.message !== target.message ? bounded : fallback;
+  if (target.message === URL_TOO_LONG) {
+    // A browser strips CR and LF from `<input type="text">` before it sends the form.
+    // Replace each line break with a space (same UTF-8 byte length) so the form sent again
+    // gets the same length error.
+    return boundScanInput(input.replaceAll(/[\r\n]/g, " "));
+  }
+  const stripped = boundScanInput(input.replaceAll(/[\r\n]/g, ""));
+  const spaced = boundScanInput(input.replaceAll(/[\r\n]/g, " "));
+  const candidates = [
+    fallbackOf(stripped),
+    stripped,
+    fallbackOf(spaced),
+    spaced,
+    fallbackOf(spaced).replaceAll("@", " "),
+    spaced.replaceAll("@", " "),
+  ];
+  return candidates.find((candidate) => preservesRefusal(candidate, target.message)) ?? stripped;
 };
