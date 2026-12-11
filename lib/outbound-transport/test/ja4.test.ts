@@ -4,6 +4,9 @@
  * computes its JA4 value and compares it with `scannerJa4`, the value on
  * the public scanner identity page.
  *
+ * JA4 does not read the offered groups, so the test also compares the
+ * `supported_groups` and `key_share` lists with the pinned groups.
+ *
  * When this test fails, the fingerprint of the scanner changed. Follow
  * `docs/development/scanner-identity.md`: announce the change on the
  * identity page before the deploy, and update `scannerJa4`.
@@ -16,7 +19,7 @@ import type { Socket } from "node:net";
 import tls from "node:tls";
 import { HttpClient, type RequestSpec } from "../src/HttpClient.ts";
 import { makeNodeHttpClient } from "../src/node/NodeHttpClient.ts";
-import { scannerJa4 } from "../src/TlsProfile.ts";
+import { scannerJa4, scannerJa4WithoutSni } from "../src/TlsProfile.ts";
 import { loadFixture } from "./support/fixtures.ts";
 import { ja4, parseClientHello } from "./support/ja4.ts";
 import { selfSignedCertificate, tcpServer } from "./support/servers.ts";
@@ -47,12 +50,12 @@ const readRecord = (socket: Socket): Effect.Effect<Uint8Array> =>
     return Effect.sync(() => socket.removeListener("data", onData));
   });
 
-const spec = (port: number): RequestSpec => ({
+const spec = (port: number, hostname: string): RequestSpec => ({
   scheme: "https",
   address: "127.0.0.1",
   family: "inet",
   port,
-  hostname: "ja4.test",
+  hostname,
   connectTimeoutMillis: 1_000,
   method: "GET",
   path: "/",
@@ -61,17 +64,40 @@ const spec = (port: number): RequestSpec => ({
   exchange: { request: 0, attempt: 0 },
 });
 
-/** The JA4 value of the ClientHello that `client` sends. */
+interface Offer {
+  readonly ja4: string;
+  readonly supportedGroups: ReadonlyArray<number>;
+  readonly keyShareGroups: ReadonlyArray<number>;
+}
+
+/**
+ * The groups that `supportedGroups` of `TlsProfile.ts` gives, measured on
+ * the runner image: X25519MLKEM768, X25519, secp256r1, X448, secp384r1,
+ * secp521r1, ffdhe2048 and ffdhe3072. The key shares are X25519MLKEM768
+ * and X25519.
+ */
+const pinnedOffer = {
+  supportedGroups: [0x11ec, 0x001d, 0x0017, 0x001e, 0x0018, 0x0019, 0x0100, 0x0101],
+  keyShareGroups: [0x11ec, 0x001d],
+};
+
+/** The JA4 value and the offered groups of the ClientHello that `client` sends. */
 const measure = (
   client: HttpClient["Service"],
-): Effect.Effect<string | undefined, never, Digest.Digest> =>
+  hostname = "ja4.test",
+): Effect.Effect<Offer | undefined, never, Digest.Digest> =>
   Effect.scoped(
     Effect.gen(function* () {
       const server = yield* tcpServer(readRecord);
       // The server closes the connection after the ClientHello, so the open fails.
-      yield* Effect.ignore(client.open(spec(server.port)));
+      yield* Effect.ignore(client.open(spec(server.port, hostname)));
       const hello = parseClientHello(yield* server.first);
-      return hello === undefined ? undefined : yield* ja4(hello);
+      if (hello === undefined) return undefined;
+      return {
+        ja4: yield* ja4(hello),
+        supportedGroups: hello.supportedGroups,
+        keyShareGroups: hello.keyShareGroups,
+      };
     }),
   );
 
@@ -98,21 +124,38 @@ describe("JA4 of a ClientHello", () => {
   it("refuses bytes that are not a ClientHello", () => {
     expect(parseClientHello(Uint8Array.from([0x17, 0x03, 0x03, 0x00, 0x00]))).toBeUndefined();
   });
+
+  it("refuses a short record or a truncated ClientHello", () => {
+    const [first] = clientHellos.cases;
+    const record = Buffer.from(first?.record ?? "", "hex");
+    expect(record.length).toBeGreaterThan(100);
+    // A handshake header with an empty body.
+    expect(parseClientHello(Uint8Array.from([0x16, 3, 1, 0, 4, 1, 0, 0, 0]))).toBeUndefined();
+    // A record that ends before the length in its header.
+    expect(parseClientHello(Uint8Array.from(record.subarray(0, 60)))).toBeUndefined();
+    expect(parseClientHello(Uint8Array.from(record.subarray(0, 5)))).toBeUndefined();
+  });
 });
 
 describe("JA4 of the scanner", () => {
   const withDigest = Effect.provide(Digest.layerWebCrypto);
 
   it.live("is the documented value for the default trust store", () =>
-    Effect.map(measure(makeNodeHttpClient()), (value) => expect(value).toBe(scannerJa4)).pipe(
-      withDigest,
-    ),
+    Effect.map(measure(makeNodeHttpClient()), (offer) =>
+      expect(offer).toEqual({ ja4: scannerJa4, ...pinnedOffer }),
+    ).pipe(withDigest),
   );
 
   it.live("is the documented value for a custom trust store", () =>
     Effect.map(
       measure(makeNodeHttpClient({ certificateAuthorities: [certificate.cert] })),
-      (value) => expect(value).toBe(scannerJa4),
+      (offer) => expect(offer).toEqual({ ja4: scannerJa4, ...pinnedOffer }),
+    ).pipe(withDigest),
+  );
+
+  it.live("is the documented value without SNI for a URL with an IP address", () =>
+    Effect.map(measure(makeNodeHttpClient(), "192.0.2.10"), (offer) =>
+      expect(offer).toEqual({ ja4: scannerJa4WithoutSni, ...pinnedOffer }),
     ).pipe(withDigest),
   );
 
@@ -121,10 +164,10 @@ describe("JA4 of the scanner", () => {
       // A runtime update can change these defaults. The client pins its own values.
       tls.DEFAULT_CIPHERS = "ECDHE-RSA-AES128-GCM-SHA256:TLS_AES_128_GCM_SHA256";
       tls.DEFAULT_ECDH_CURVE = "P-256";
-      const value = yield* measure(
+      const offer = yield* measure(
         makeNodeHttpClient({ certificateAuthorities: [certificate.cert] }),
       );
-      expect(value).toBe(scannerJa4);
+      expect(offer).toEqual({ ja4: scannerJa4, ...pinnedOffer });
     }).pipe(withDigest),
   );
 });

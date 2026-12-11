@@ -1,8 +1,9 @@
 /**
  * The scanner identity page shows the values that the code sends, and its change list agrees with
- * them. A change of a user agent or of the JA4 fingerprint without a new entry fails here.
+ * them. A change of a user agent or of a JA4 value without a new entry fails here. The tests read
+ * the rendered text, so a page that drops a value or the change list fails too.
  */
-import { scannerJa4 } from "@isagentready/outbound-transport/tls-profile";
+import { scannerJa4, scannerJa4WithoutSni } from "@isagentready/outbound-transport/tls-profile";
 import { defaultFetcherConfig } from "@isagentready/scanner/fetcher";
 import { auditUserAgent } from "@isagentready/scanner/identity";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,40 +13,87 @@ import { identityChanges } from "../src/pages/scanner-identity.ts";
 import { shellConfig } from "../src/shell/config.ts";
 import type { PageContext } from "../src/shell/context.ts";
 
+const locales = ["en", "nl"] as const;
+
 const render = (locale: PageContext["locale"]): string =>
   renderToStaticMarkup(
     <ScannerIdentityView context={{ shell: shellConfig({}, "isagentready"), locale }} />,
   );
 
-const escaped = (text: string): string => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+/** The visible text of an HTML fragment, with the entities that React writes decoded. */
+const text = (html: string): string =>
+  html
+    .replaceAll(/<[^>]+>/gu, " ")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&amp;", "&")
+    .replaceAll(/\s+/gu, " ");
+
+/** The HTML of each rendered change entry, in the order of the page. */
+const renderedChanges = (html: string): ReadonlyArray<string> =>
+  html.match(/<li data-identity-change="[a-z]+"[\s\S]*?<\/li>/gu) ?? [];
+
+/** The HTML of one section of the page. */
+const section = (html: string, id: string): string =>
+  html.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`, "u"))?.[0] ?? "";
+
+const current = {
+  scannerUserAgent: defaultFetcherConfig.userAgent,
+  auditUserAgent,
+  ja4: scannerJa4,
+  ja4WithoutSni: scannerJa4WithoutSni,
+};
 
 describe("scanner identity page", () => {
-  it.each(["en", "nl"] as const)("shows the user agents and the JA4 value in /%s", (locale) => {
+  it.each(locales)("shows the user agents and the JA4 values as text in /%s", (locale) => {
     const html = render(locale);
-    for (const value of [defaultFetcherConfig.userAgent, auditUserAgent, scannerJa4]) {
-      expect(html).toContain(`data-identity-value="${escaped(value)}"`);
-    }
-    for (const id of ["user-agent", "ja4", "ip-addresses", "changes"]) {
+    expect(text(section(html, "user-agent"))).toContain(current.scannerUserAgent);
+    expect(text(section(html, "user-agent"))).toContain(current.auditUserAgent);
+    expect(text(section(html, "ja4"))).toContain(current.ja4);
+    expect(text(section(html, "ja4"))).toContain(current.ja4WithoutSni);
+    for (const id of ["user-agent", "ja4", "ip-addresses", "other-requests", "changes"]) {
       expect(html).toContain(`href="#${id}"`);
-      expect(html).toContain(`id="${id}"`);
+      expect(section(html, id)).not.toBe("");
     }
+  });
+
+  it.each(locales)("names the ownership check and the favicon request in /%s", (locale) => {
+    const other = text(section(render(locale), "other-requests"));
+    expect(other).toContain("/.well-known/isagentready-verification.txt");
+    expect(other).toContain("mint/1.11.0");
+    expect(other).toContain("/favicon.ico");
+  });
+
+  it.each(locales)("renders each change with its values in /%s", (locale) => {
+    const entries = renderedChanges(section(render(locale), "changes"));
+    expect(entries).toHaveLength(identityChanges.length);
+    entries.forEach((entry, index) => {
+      const change = identityChanges[index];
+      expect(change).toBeDefined();
+      if (change === undefined) return;
+      const visible = text(entry);
+      expect(visible).toContain(change.date);
+      expect(visible).toContain(change.summary[locale]);
+      for (const value of [
+        change.scannerUserAgent,
+        change.auditUserAgent,
+        change.ja4,
+        change.ja4WithoutSni,
+      ]) {
+        expect(visible).toContain(value);
+      }
+    });
   });
 
   it("lists the changes newest first", () => {
     const dates = identityChanges.map((change) => change.date);
     expect(dates).toEqual(dates.toSorted().toReversed());
-    for (const date of dates) expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const date of dates) expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
   });
 
   it("has a live entry with the values that the code sends", () => {
     const newestLive = identityChanges.find((change) => change.status === "live");
-    expect(newestLive).toEqual(
-      expect.objectContaining({
-        scannerUserAgent: defaultFetcherConfig.userAgent,
-        auditUserAgent,
-        ja4: scannerJa4,
-      }),
-    );
+    expect(newestLive).toEqual(expect.objectContaining(current));
   });
 
   it("puts each planned entry before the live entries", () => {

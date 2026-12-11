@@ -15,6 +15,7 @@
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import { createServer, type Socket } from "node:net";
+import type { HttpClientError } from "../../lib/outbound-transport/src/HttpClient.ts";
 import { makeNodeHttpClient } from "../../lib/outbound-transport/src/node/NodeHttpClient.ts";
 import { scannerJa4 } from "../../lib/outbound-transport/src/TlsProfile.ts";
 import { ja4, parseClientHello } from "../../lib/outbound-transport/test/support/ja4.ts";
@@ -28,14 +29,16 @@ const report = (record: Uint8Array): Effect.Effect<void> =>
     process.exitCode = value === scannerJa4 ? 0 : 1;
   }).pipe(Effect.provide(Digest.layerWebCrypto));
 
+/** True after the server received the first TLS record. */
+let received = false;
+
 const keepClientHello = (socket: Socket): void => {
-  let received = Buffer.alloc(0);
+  let bytes = Buffer.alloc(0);
   socket.on("data", (chunk: Buffer) => {
-    received = Buffer.concat([received, chunk]);
-    if (received.length < 5 || received.length < 5 + received.readUInt16BE(3)) return;
-    void Effect.runPromise(
-      report(Uint8Array.from(received.subarray(0, 5 + received.readUInt16BE(3)))),
-    );
+    bytes = Buffer.concat([bytes, chunk]);
+    if (bytes.length < 5 || bytes.length < 5 + bytes.readUInt16BE(3)) return;
+    received = true;
+    void Effect.runPromise(report(Uint8Array.from(bytes.subarray(0, 5 + bytes.readUInt16BE(3)))));
     socket.destroy();
     server.close();
   });
@@ -43,12 +46,27 @@ const keepClientHello = (socket: Socket): void => {
 
 const server = createServer(keepClientHello);
 
+/**
+ * The server closes the connection after the ClientHello, so the open
+ * always fails. When it fails before the server has the ClientHello, the
+ * check fails with the error of the client.
+ */
+const fail = (error: HttpClientError): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (received) return;
+    process.stdout.write(
+      `${process.version} no ClientHello: ${error.stage} ${error.reason._tag} ${"name" in error.reason ? error.reason.name : error.reason.detail}\n`,
+    );
+    process.exitCode = 1;
+    server.close();
+  });
+
 server.listen(0, "127.0.0.1", () => {
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   void Effect.runPromise(
-    Effect.ignore(
-      makeNodeHttpClient().open({
+    makeNodeHttpClient()
+      .open({
         scheme: "https",
         address: "127.0.0.1",
         family: "inet",
@@ -60,7 +78,7 @@ server.listen(0, "127.0.0.1", () => {
         headers: [],
         body: null,
         exchange: { request: 0, attempt: 0 },
-      }),
-    ),
+      })
+      .pipe(Effect.matchEffect({ onFailure: fail, onSuccess: () => Effect.void })),
   );
 });

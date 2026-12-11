@@ -9,6 +9,7 @@ import {
   identityChanges,
   identityHistoryUrl,
   type IdentityChange,
+  ownershipProofPath,
   scannerIdentityCopy,
   type ScannerIdentityCopy,
   tlsProfileUrl,
@@ -26,7 +27,7 @@ const sectionClass =
 
 const bodyClass = "mt-3 text-base-content/80 leading-relaxed";
 
-type SectionId = "user-agent" | "ja4" | "ip-addresses" | "changes";
+type SectionId = "user-agent" | "ja4" | "ip-addresses" | "other-requests" | "changes";
 
 const Section = ({
   id,
@@ -102,6 +103,8 @@ const ChangeEntry = ({
       <dd className="min-w-0 break-words font-mono text-xs leading-6">{change.auditUserAgent}</dd>
       <dt className="text-base-content/65">{copy.ja4Short}</dt>
       <dd className="min-w-0 break-all font-mono text-xs leading-6">{change.ja4}</dd>
+      <dt className="text-base-content/65">{copy.ja4WithoutSniShort}</dt>
+      <dd className="min-w-0 break-all font-mono text-xs leading-6">{change.ja4WithoutSni}</dd>
     </dl>
   </li>
 );
@@ -118,6 +121,7 @@ export const ScannerIdentityView = ({
     ["user-agent", copy.userAgentHeading],
     ["ja4", copy.ja4Heading],
     ["ip-addresses", copy.ipHeading],
+    ["other-requests", copy.otherHeading],
     ["changes", copy.changesHeading],
   ];
   return (
@@ -165,6 +169,12 @@ export const ScannerIdentityView = ({
 
               <Section id="ja4" title={copy.ja4Heading}>
                 <Value label={copy.ja4Label} value={currentIdentity.ja4} title="JA4" />
+                <Value
+                  label={copy.ja4WithoutSniLabel}
+                  value={currentIdentity.ja4WithoutSni}
+                  title="JA4"
+                />
+                <p className={bodyClass}>{copy.ja4HttpNote}</p>
                 <p className={bodyClass}>{copy.ja4Body}</p>
                 <p className="mt-4">
                   <TextLink
@@ -181,6 +191,14 @@ export const ScannerIdentityView = ({
               <Section id="ip-addresses" title={copy.ipHeading}>
                 <p className={bodyClass}>{copy.ipBody}</p>
                 <p className={bodyClass}>{copy.ipAdvice}</p>
+              </Section>
+
+              <Section id="other-requests" title={copy.otherHeading}>
+                <p className={bodyClass}>{copy.otherBody}</p>
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-base-content/80 leading-relaxed">
+                  <li>{copy.ownershipItem.replace("%{path}", ownershipProofPath)}</li>
+                  <li>{copy.faviconItem}</li>
+                </ul>
               </Section>
 
               <Section id="changes" title={copy.changesHeading}>

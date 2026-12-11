@@ -113,5 +113,12 @@ export const alpnProtocols: ReadonlyArray<string> = [];
 /** The lowest and highest TLS version. */
 export const tlsVersions = { min: "TLSv1.2", max: "TLSv1.3" } as const;
 
-/** The JA4 fingerprint of the ClientHello that these parameters give. */
+/** The JA4 fingerprint of the ClientHello for a URL with a host name. */
 export const scannerJa4 = "t13d521100_b262b3658495_8e6e362c5eac";
+
+/**
+ * The JA4 fingerprint of the ClientHello for a URL with an IP address.
+ * Node sends no SNI for an IP address (RFC 6066), so JA4 has `i` and one
+ * extension less.
+ */
+export const scannerJa4WithoutSni = "t13i521000_b262b3658495_8e6e362c5eac";

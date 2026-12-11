@@ -11,10 +11,22 @@ The public page `/en/scanner-identity` shows the values and a list of changes. T
 | Scan user agent | `scannerUserAgent` in `packages/scanner/src/identity.ts` | `apps/web/test/scanner-identity.test.tsx` |
 | Audit user agent | `auditUserAgent` in `packages/scanner/src/identity.ts` | `apps/web/test/scanner-identity.test.tsx` |
 | TLS client settings | `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
-| JA4 fingerprint | `scannerJa4` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
+| JA4 fingerprint, host name | `scannerJa4` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
+| JA4 fingerprint, IP address | `scannerJa4WithoutSni` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
 | Change list | `identityChanges` in `apps/web/src/pages/scanner-identity.ts` | `apps/web/test/scanner-identity.test.tsx` |
 
-Each request to a scanned site goes through `NodeHttpClient` in a runner container. The API Worker sends its outbound requests to the outbound runner, so they use the same client. All requests therefore have one JA4 fingerprint.
+## Which requests have this identity
+
+| Request | Client | User agent | JA4 |
+| --- | --- | --- | --- |
+| Scan | `NodeHttpClient` in the scan runner | `scannerUserAgent` | `scannerJa4`, or `scannerJa4WithoutSni` for an IP address |
+| Direct request of a site audit | `NodeHttpClient` in the audit runner | `auditUserAgent` | The same |
+| Ownership check of monitoring (`PROOF_PATH`) | `NodeHttpClient` in the outbound runner | `mint/1.11.0`, the default of `Http1Request.ts` | The same |
+| Favicon fallback (`https://<host>/favicon.ico`) | `FetchHttpClient` in the API Worker | None of ours | The fingerprint of Cloudflare |
+
+Node sends no SNI for an IP address (RFC 6066). JA4 then has `i` in place of `d` and one extension less. A request over plain HTTP has no JA4.
+
+The page names the ownership check and the favicon fallback. When one of them changes, update the page in the same pull request.
 
 ## The TLS client settings
 
@@ -28,15 +40,20 @@ Each request to a scanned site goes through `NodeHttpClient` in a runner contain
 
 The values are the defaults of Node 22 with OpenSSL 3.5. The pin keeps the ClientHello the same when a Node or OpenSSL update changes a default. OpenSSL still decides the list of extensions. A test detects a change of that list.
 
+A runtime that does not know a pinned cipher suite or signature algorithm refuses the `SecureContext`. Then each HTTPS request fails at the connect with the TLS reason `ERR_TLS_PROFILE_UNSUPPORTED`. The scan reports a TLS error, and the runner does not crash. A group with `?` is optional: a runtime that does not know it skips it.
+
 ## The tests
 
 `lib/outbound-transport/test/ja4.test.ts` does these checks:
 
-1. It computes the JA4 value of two recorded ClientHello messages. tshark 4.4 (`tls.handshake.ja4`) gave the expected values. This check proves the JA4 code.
-2. The client connects to a local TCP server. The server keeps the ClientHello. The test compares its JA4 value with `scannerJa4`.
-3. The test changes `tls.DEFAULT_CIPHERS` and `tls.DEFAULT_ECDH_CURVE`, as a runtime update can do. The JA4 value must not change.
+1. It computes the JA4 value of three recorded ClientHello messages. tshark 4.4 (`tls.handshake.ja4`) gave the expected values. This check proves the JA4 code. The parser refuses a short or a malformed record.
+2. The client connects to a local TCP server. The server keeps the ClientHello. The test compares its JA4 value with `scannerJa4`, and with `scannerJa4WithoutSni` for an IP address.
+3. JA4 does not read the offered groups. The test therefore also compares the `supported_groups` and `key_share` lists with the pinned groups.
+4. The test changes `tls.DEFAULT_CIPHERS` and `tls.DEFAULT_ECDH_CURVE`, as a runtime update can do. The JA4 value and the groups must not change.
 
-`apps/web/test/scanner-identity.test.tsx` compares the newest `live` entry of the change list with the values of the code. The entries hold literal values. When you change a value of the code and do not add an entry, the test fails.
+`lib/outbound-transport/test/tls-profile.test.ts` adds an unknown signature algorithm. The connect must fail with a typed TLS error.
+
+`apps/web/test/scanner-identity.test.tsx` compares the newest `live` entry of the change list with the values of the code. The entries hold literal values. When you change a value of the code and do not add an entry, the test fails. The test also reads the rendered text of the page in English and Dutch: each value and each change entry must show.
 
 CI runs the tests on the Node version of CI. Production runs the runner image in `apps/scan-runner/src/containerSettings.ts`. Before you update that image, run the check in the new image:
 
@@ -44,7 +61,7 @@ CI runs the tests on the Node version of CI. Production runs the runner image in
 tooling/transport/check-image-ja4.sh [image]
 ```
 
-The default image is `RUNNER_IMAGE`. The check needs Docker and no network. It prints the Node version and the JA4 value. It exits with status 1 when the value is not `scannerJa4`.
+The default image is `RUNNER_IMAGE`. The check needs Docker and no network. It prints the Node version and the JA4 value for a host name. It exits with status 1 when the value is not `scannerJa4`, or when the client fails before it sends a ClientHello.
 
 ## Change the identity
 
@@ -54,7 +71,7 @@ A change of a user agent or of the JA4 fingerprint is a change for site owners. 
 2. Open a pull request that adds a `planned` entry at the top of `identityChanges`. Give the planned date of the deploy and the new values. Merge it at least 7 days before that date.
 3. On the planned date, open the pull request with the change. In the same pull request:
    - change the code;
-   - update `scannerJa4` or the user agent constant;
+   - update `scannerJa4`, `scannerJa4WithoutSni` or the user agent constant;
    - change the status of the entry to `live` and set the date.
 4. Merge the change. The next deploy publishes the code and the page together.
 
