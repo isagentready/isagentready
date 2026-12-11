@@ -206,8 +206,8 @@ describe("deployTarget", () => {
   });
 
   it("refuses combined short flags", () => {
-    expect(refusal(["-yc=alternate.ts", "--stage", "x"])).toContain('"-yc"');
-    expect(refusal(["-c=alternate.ts", "--stage", "x"])).toContain('"-c"');
+    expect(refusal(["-yc=alternate.ts", "--stage", "x"])).toContain('"-y..."');
+    expect(refusal(["-c=alternate.ts", "--stage", "x"])).toContain('"-c..."');
   });
 
   it("refuses a positional config after another argument", () => {
@@ -227,6 +227,19 @@ describe("deployTarget", () => {
     expect(refusal(["--config", "EXAMPLE_ONLY", "-c", "b.ts", "--stage", "x"])).not.toContain(
       "EXAMPLE_ONLY",
     );
+  });
+
+  it("never prints a value that is attached to a short flag", () => {
+    for (const [arg, name] of [
+      ["-cEXAMPLE_ONLY", '"-c..."'],
+      ["-xEXAMPLE_ONLY", '"-x..."'],
+      ["-cEXAMPLE_ONLY=more", '"-c..."'],
+    ] as const) {
+      const message = refusal(["--stage", "x", arg]);
+      expect(message).toContain(name);
+      expect(message).not.toContain("EXAMPLE_ONLY");
+    }
+    expect(refusal(["--stage", "x", "-x"])).toContain('"-x"');
   });
 
   it("refuses more than one config, and a flag without a value", () => {

@@ -137,6 +137,17 @@ const select = (flag: string, value: string, extra: number): Effect.Effect<Readi
       });
 
 /**
+ * The name of an unknown flag without its value. A long flag ends at `=`. A short flag can hold
+ * its value directly after the letter (`-cVALUE`), so the name keeps the letter only.
+ */
+const flagName = (arg: string): string =>
+  Str.startsWith("--")(arg)
+    ? (Str.split("=")(arg)[0] ?? arg)
+    : arg.length > 2
+      ? `${Str.slice(0, 2)(arg)}...`
+      : arg;
+
+/**
  * Reads the argument at `index`, or refuses it when the tool cannot read it with certainty. A
  * refusal names the flag, never a value: a refused argument can hold a secret.
  */
@@ -156,7 +167,7 @@ const readArgument = (
     return select(long.value, Str.slice(long.value.length + 1)(arg), 0);
   }
   if (Str.startsWith("-")(arg)) {
-    return unsupported(`the flag "${Str.split("=")(arg)[0] ?? arg}".`);
+    return unsupported(`the flag "${flagName(arg)}".`);
   }
   return index === 0
     ? select("--config", arg, 0)
