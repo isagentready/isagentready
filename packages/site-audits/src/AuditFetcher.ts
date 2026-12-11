@@ -37,6 +37,7 @@ import {
 } from "@isagentready/scanner/fetcher";
 import { effectiveRobotAccess, type RobotRule } from "@isagentready/scanner/helpers";
 import { origin as originOf, sameOrigin } from "@isagentready/scanner/origin";
+import { auditUserAgent } from "@isagentready/scanner/identity";
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -45,9 +46,6 @@ import * as Order from "effect/Order";
 import type * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { maxBodyBytes, normalizeCandidate, type RobotsState } from "./Crawler.ts";
-
-/** The user agent of the direct transport requests (`transport/3`). */
-const auditUserAgent = "IsAgentReady/1.0 (+https://isagentready.com)";
 
 /** The bounds of the cache of one run. A response over them is not kept, and a next use fetches it again. */
 const maxCacheEntries = 4_096;
