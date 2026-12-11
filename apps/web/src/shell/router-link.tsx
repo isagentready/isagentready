@@ -34,9 +34,18 @@ const localeServerOnly = /^\/(en|nl)\/(reports\/|feed\.xml$)/;
 
 const pathOf = (href: string): string => href.split(/[?#]/, 1)[0] ?? href;
 
+/** The query of the href, without the fragment. */
+const queryOf = (href: string): URLSearchParams =>
+  new URLSearchParams(href.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "");
+
+/** The server answers `?export=` with a download, so the router does not handle it. */
+const serverOnlyParams: ReadonlyArray<string> = ["export"];
+
 const isServerOnly = (href: string): boolean => {
   const path = pathOf(href);
+  const query = queryOf(href);
   return (
+    serverOnlyParams.some((name) => query.has(name)) ||
     serverOnlyPaths.has(path) ||
     serverOnlyPrefixes.some((prefix) => path.startsWith(prefix)) ||
     localeServerOnly.test(path)
