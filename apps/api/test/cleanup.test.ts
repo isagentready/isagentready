@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 import { cleanupScans, defaultCleanupSettings, STALE_MESSAGE } from "../src/scans/cleanup.ts";
+import { ScanWorkflows } from "../src/scans/initiation.ts";
 import { makeRecorder, type Recorder, type TestServices, testServices } from "./support/harness.ts";
 
 const pending = (domain: string) =>
@@ -112,6 +113,29 @@ describe("cleanupScans", () => {
         yield* scanning.cancelScan(scanId);
         expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 0 });
         expect(yield* statusOf(scanId)).toEqual(Option.some(["canceled", null]));
+      }),
+    ),
+  );
+
+  it.effect("skips a scan whose workflow status fails and checks the next scans", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const unknown = yield* pending("unknown.example.com");
+        yield* TestClock.adjust("1 minute");
+        const stale = yield* pending("stale.example.com");
+        yield* TestClock.adjust("6 minutes");
+        const result = yield* cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideService(ScanWorkflows, {
+            isLive: (scanId) =>
+              scanId === unknown
+                ? Effect.die(new Error("workflow status failed"))
+                : Effect.succeed(false),
+            start: () => Effect.void,
+          }),
+        );
+        expect(result).toEqual({ failed: 1, repaired: 0 });
+        expect(yield* statusOf(unknown)).toEqual(Option.some(["pending", null]));
+        expect(yield* statusOf(stale)).toEqual(Option.some(["failed", STALE_MESSAGE]));
       }),
     ),
   );
