@@ -349,6 +349,61 @@ describe("chart palette contrast", () => {
       expect(lowContrast(outlines, baseSurfaces(theme))).toEqual([]);
     });
 
+    it(`keeps each grid dash away from each bar edge in the ${theme} theme`, () => {
+      // A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
+      // So each grid line stops at a gap around each bar that it crosses.
+      const chart = sizedChartIn(theme, `bar-grid-${theme}`);
+      renderBarChart(
+        chart,
+        {
+          data: [1, 4, 10, 7, 10].map((value, index) => ({
+            label: `L${index}`,
+            value,
+            active: index % 2 === 0,
+          })),
+          color: "violet",
+          height: 260,
+          showLabels: true,
+          showValues: true,
+          showGrid: true,
+          animate: false,
+          valueFormat: "number",
+          barRadius: 4,
+        },
+        false,
+      );
+      const boxes = [...chart.querySelectorAll(".bar")].map((bar) => {
+        const numbers = (bar.getAttribute("d") ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+        const xs = numbers.filter((_, index) => index % 2 === 0);
+        const ys = numbers.filter((_, index) => index % 2 === 1);
+        return {
+          left: Math.min(...xs),
+          right: Math.max(...xs),
+          top: Math.min(...ys),
+          bottom: Math.max(...ys),
+        };
+      });
+      expect(boxes).toHaveLength(5);
+      const lines = [...chart.querySelectorAll("line[stroke-dasharray]")];
+      expect(lines.length).toBeGreaterThan(0);
+      // The gap holds the half stroke width of a grid line and of the outline of a bar.
+      const gap = 2;
+      const touches = lines.flatMap((line) => {
+        const [x1 = Number.NaN, x2 = Number.NaN, y = Number.NaN] = ["x1", "x2", "y1"].map((name) =>
+          Number(line.getAttribute(name) ?? "NaN"),
+        );
+        return boxes.flatMap((box, index) =>
+          y >= box.top - gap &&
+          y <= box.bottom + gap &&
+          Math.min(x1, x2) < box.right + gap &&
+          Math.max(x1, x2) > box.left - gap
+            ? [`grid line at y ${y} touches bar ${index}`]
+            : [],
+        );
+      });
+      expect(touches).toEqual([]);
+    });
+
     for (const color of chartColorNames) {
       it(`gives the active ${color} bar at least 3:1 on its glow in the ${theme} theme`, () => {
         const chart = sizedChartIn(theme, `active-bar-${color}-${theme}`);
