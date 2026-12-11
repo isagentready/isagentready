@@ -197,6 +197,34 @@ describe("handleRequest", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("sends Vary: Accept on negotiated scan Markdown responses", async () => {
+    const { calls, dependencies } = setup();
+    const response = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/markdown" }),
+      {
+        ...dependencies,
+        api: async () =>
+          Response.json({
+            text: "# Report for example.com",
+            path: "/en/scan/example.com",
+          }),
+        route: (pathname) =>
+          pathname.startsWith("/en/scan/")
+            ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
+            : dependencies.route(pathname),
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get("vary")).toBe("Accept");
+    expect(response.headers.get("cache-control")).toBe("max-age=0, private, must-revalidate");
+    expect(response.headers.get("link")).toMatch(
+      /^<https:\/\/isagentready\.com\/en\/scan\/example\.com>; rel="canonical"; type="text\/markdown", /,
+    );
+    expect(await response.text()).toBe("# Report for example.com");
+    expect(calls).toHaveLength(0);
+  });
+
   it("bypasses scan Markdown negotiation for ?export=prompt and ?export=markdown", async () => {
     const { dependencies } = setup();
     const routerCalls: Array<string> = [];
