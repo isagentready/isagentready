@@ -161,6 +161,55 @@ describe("scanTarget", () => {
     });
   });
 
+  it("refuses malformed port suffixes while allowing valid ports and empty ports", () => {
+    const refused = [
+      "https://example.com:80%30",
+      "example.com:%38",
+      "https://example.com:abc",
+      "https://example.com:80abc",
+      "https://example.com:80:90",
+      "https://example.com::",
+      "https://example.com:0",
+      "https://example.com:65536",
+      "https://example.com:80 /path",
+      "https://example.com:80\\path",
+      "https://example.com:80\n/path",
+      "https://example.com:80\n@evil.com",
+      "https://example.com:８０",
+      "https://example.com:80%30/path?q=1#frag",
+      "https://@example.com:80%30",
+    ];
+    for (const input of refused) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+
+    for (const accepted of [
+      "https://example.com:443",
+      "https://example.com:65535/path",
+      "https://example.com:",
+      "https://example.com:/path",
+      "https://example.com/%38:80%30?p=:80%30#:80%30",
+    ]) {
+      expect(scanTarget(accepted)).toEqual({
+        ok: true,
+        url: "https://example.com/",
+        domain: "example.com",
+      });
+    }
+
+    expect(scanTarget("https://localhost:80%30")).toEqual({
+      ok: false,
+      message: "Cannot scan local or private addresses",
+    });
+    expect(scanTarget("https://user:pw@example.com:80%30")).toEqual({
+      ok: false,
+      message: "URL must not contain credentials",
+    });
+  });
+
   it("refuses host characters and labels that DNS and favicon lookup refuse", () => {
     const refused = [
       "https://exa_mple.com",

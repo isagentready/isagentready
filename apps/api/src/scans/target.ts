@@ -65,6 +65,25 @@ const explicitNonHttpScheme = (url: string): boolean =>
 
 const ensureScheme = (url: string): string => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
+const validAuthorityPort = (urlWithScheme: string): boolean => {
+  const withoutScheme = Str.replace(urlWithScheme, /^https?:\/\//i, "");
+  const authority = Str.split(withoutScheme, /[/?#]/)[0];
+  const hostPort = Str.startsWith(authority, "@") ? Str.slice(authority, 1) : authority;
+  if (Str.startsWith(hostPort, "[")) {
+    return Option.match(Str.indexOf("]")(hostPort), {
+      onNone: () => false,
+      onSome: (closeBracket) => {
+        const suffix = Str.slice(hostPort, closeBracket + 1);
+        return suffix === "" || /^:[0-9]*$/.test(suffix);
+      },
+    });
+  }
+  return Option.match(Str.indexOf(":")(hostPort), {
+    onNone: () => true,
+    onSome: (colonIndex) => /^[0-9]*$/.test(Str.slice(hostPort, colonIndex + 1)),
+  });
+};
+
 const numericHost = (host: string): boolean => /^[\d.:]+$/.test(host);
 
 const nonAsciiLabelSeparator = /[。\uFF0E\uFF61]/u;
@@ -124,7 +143,8 @@ export const scanTarget = (input: string): ScanTarget => {
   if (explicitNonHttpScheme(url)) {
     return refuse("URL must use http:// or https://");
   }
-  const uri = parseUri(ensureScheme(url));
+  const withScheme = ensureScheme(url);
+  const uri = parseUri(withScheme);
   const host = uri.host;
   if (host === undefined || host === "") {
     return refuse("Please enter a valid domain");
@@ -136,7 +156,10 @@ export const scanTarget = (input: string): ScanTarget => {
   if (uri.userinfo !== undefined) {
     return refuse("URL must not contain credentials");
   }
-  if (uri.port !== undefined && (uri.port < 1 || uri.port > 65_535)) {
+  if (
+    !validAuthorityPort(withScheme) ||
+    (uri.port !== undefined && (uri.port < 1 || uri.port > 65_535))
+  ) {
     return refuse("Please enter a valid domain");
   }
   return websiteOf(uri.scheme ?? "https", host);
