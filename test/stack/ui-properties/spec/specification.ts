@@ -51,24 +51,13 @@ const documentResponse = extract((state) => {
     : null;
 });
 
-/**
- * The uncaught exceptions since the previous action, as text, and whether the location differs
- * from the URL of the loaded document: the router navigated in the page.
- */
-const exceptions = extract((state) => {
-  const entry = state.window.performance.getEntriesByType("navigation")[0];
-  const loaded = entry instanceof PerformanceNavigationTiming ? new URL(entry.name) : null;
-  return {
-    texts: state.errors.uncaughtExceptions.map(
-      (exception) =>
-        `${exception.text} ${(exception.remote_object?.description ?? "").split("\n")[0] ?? ""}`,
-    ),
-    navigatedInPage:
-      loaded !== null &&
-      (loaded.pathname !== state.window.location.pathname ||
-        loaded.search !== state.window.location.search),
-  };
-});
+/** The uncaught exceptions since the previous action, as text. */
+const exceptions = extract((state) =>
+  state.errors.uncaughtExceptions.map(
+    (exception) =>
+      `${exception.text} ${(exception.remote_object?.description ?? "").split("\n")[0] ?? ""}`,
+  ),
+);
 
 /** The number of fields that show an error state (`aria-invalid="true"`). */
 const invalidFieldCount = extract(
@@ -214,18 +203,10 @@ const landmarks = extract((state) => ({
 /**
  * No uncaught exception, as the default property of Bombadil. A rejected promise has its own
  * property (`noUnhandledPromiseRejections`).
- *
- * One exception is allowed: React error 418 (a failed hydration) after the router navigated in
- * the page. A Back during the hydration makes the router render another page than the server
- * HTML (https://github.com/isagentready/isagentready/issues/184). A failed hydration of a page
- * that the browser loads directly still fails.
  */
 export const noUncaughtExceptions = always(() =>
-  exceptions.current.texts.every(
-    (text) =>
-      !text.startsWith("Uncaught") ||
-      text.startsWith("Uncaught (in promise)") ||
-      (exceptions.current.navigatedInPage && text.includes("Minified React error #418")),
+  exceptions.current.every(
+    (text) => !text.startsWith("Uncaught") || text.startsWith("Uncaught (in promise)"),
   ),
 );
 

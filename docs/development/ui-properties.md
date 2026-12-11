@@ -28,7 +28,7 @@ The properties:
 
 | Property                                                                     | Rule                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors`    | The defaults of Bombadil. A React hydration error is an uncaught exception, except after the router navigated in the page (issue #184). |
+| `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors`    | The defaults of Bombadil. A React hydration error is an uncaught exception.                                                   |
 | `noUnexpectedHttpStatus` | No page answers with a status of 400 or more. Allowed: a `422` with a field error, a `429` on a scan, compare, tool or site audit page or on `/api`, and the `404` of `/<locale>/scan`. |
 | `noHorizontalOverflow`                                                       | No page is wider than the viewport. The `culprit` value names the element that sticks out.                                    |
 | `themeFollowsChoice` | Each page of a locale has a theme choice. The theme is the chosen theme, or the color scheme of the browser for the system choice. |
