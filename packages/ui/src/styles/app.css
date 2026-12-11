@@ -70,6 +70,8 @@
   --color-cat-semantics: oklch(75% 0.17 170);
   --color-cat-security: oklch(68% 0.2 25);
   --color-cat-training: oklch(82% 0.17 85);
+  /* Progress track: a tint of the text color keeps 3:1 for each category bar */
+  --progress-track: oklch(from var(--color-base-content) l c h / 0.06);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -120,6 +122,8 @@
   --color-cat-semantics: #1a895f;
   --color-cat-security: #a52014;
   --color-cat-training: #aa6a08;
+  /* Progress track: a tint lowers the bar contrast under 3:1, a white track keeps 3:1 */
+  --progress-track: oklch(100% 0 0);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
