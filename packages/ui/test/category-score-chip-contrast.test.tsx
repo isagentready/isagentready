@@ -81,20 +81,38 @@ const chipStates = [
 const markup = (category: CategoryTone): string =>
   renderToStaticMarkup(<CategoryScoreChip label="Label" score={42} category={category} />);
 
-const sizes = new Set(["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "left", "center", "right"]);
+/** The classes of the score that set no color. Each other class must be a known color class. */
+const layoutClasses = new Set(["text-sm", "font-bold", "tabular-nums", "leading-none"]);
+
+/** A text color class: `text-(--x)`, `text-[var(--x)]`, `text-base-content/N` or `[color:var(--x)]`. */
+const colorClass =
+  /^(?:text-((?:\(--[\w-]+\))|(?:\[var\(--[\w-]+\)\])|base-content(?:\/\S+)?)|\[color:var\((--[\w-]+)\)\])$/;
 
 /**
- * The text color class of the score on hover: a `group-hover/chip:text-*` class first, then a
- * plain `text-*` color class. `null` means the score inherits the text color.
+ * The text color of the score on hover: a `group-hover/chip:` color class first, then a plain
+ * color class. `null` means the score inherits the text color. An unknown class gives
+ * `"unknown"`, so a new spelling of a color fails the contrast test instead of passing it.
  */
 const scoreHoverClass = (html: string): string | null => {
   const classes = /<span class="([^"]*)">42<\/span>/.exec(html)?.[1]?.split(/\s+/) ?? [];
-  const colorOf = (prefix: string): string | undefined =>
-    classes
-      .filter((name) => name.startsWith(prefix))
-      .map((name) => name.slice(prefix.length))
-      .find((value) => !sizes.has(value));
-  return colorOf("group-hover/chip:text-") ?? colorOf("text-") ?? null;
+  const extra = classes.filter((name) => !layoutClasses.has(name));
+  const colorOf = (name: string): string | null => {
+    const match = colorClass.exec(name);
+    if (match === null) {
+      return null;
+    }
+    return match[1] ?? `(${match[2] ?? ""})`;
+  };
+  const hover = extra.filter((name) => name.startsWith("group-hover/chip:"));
+  const plain = extra.filter((name) => !name.startsWith("group-hover/chip:"));
+  const values = [
+    ...hover.map((name) => colorOf(name.slice("group-hover/chip:".length))),
+    ...plain.map(colorOf),
+  ];
+  if (values.includes(null)) {
+    return "unknown";
+  }
+  return values[0] ?? null;
 };
 
 /** Resolves a Tailwind text color value over the chip background. Unknown values give NaN. */
@@ -125,6 +143,19 @@ describe("category score chip contrast", () => {
       "tabular-nums group-hover/chip:text-(--color-cat-semantics)",
     );
     expect(scoreHoverClass(hovered)).toBe("(--color-cat-semantics)");
+  });
+
+  it.each([
+    ["group-hover/chip:text-[var(--color-cat-semantics)]", "[var(--color-cat-semantics)]"],
+    ["group-hover/chip:[color:var(--color-cat-semantics)]", "(--color-cat-semantics)"],
+    ["[color:var(--color-cat-semantics)]", "(--color-cat-semantics)"],
+    ["group-hover/chip:text-base-content/80", "base-content/80"],
+    ["group-hover/chip:text-emerald-600", "unknown"],
+    ["group-hover/chip:[color:#1a895f]", "unknown"],
+    ["hover:text-(--color-cat-semantics)", "unknown"],
+  ])("reads the score color class %s as %s", (added, expected) => {
+    const html = markup("semantics").replace("tabular-nums", `tabular-nums ${added}`);
+    expect(scoreHoverClass(html)).toBe(expected);
   });
 
   it("draws each progress track with the theme track token, also on hover", () => {
