@@ -71,9 +71,12 @@ const privateLiteral = (host: string): boolean => {
   return address !== undefined && !globallyRoutable(address);
 };
 
-/** `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`. */
+/**
+ * `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`.
+ * Rejects `%` so `scanTarget` does not store literal percent-escapes in a hostname.
+ */
 const validDomain = (domain: string): boolean => {
-  if (!/^[^\s/]+\.[^\s/]+$/.test(domain)) {
+  if (!/^[^\s/%]+\.[^\s/%]+$/.test(domain)) {
     return false;
   }
   const labels = Str.split(domain, ".");

@@ -17,15 +17,14 @@ describe("extractDomain", () => {
     expect(extractDomain("https://l·l.example")).toBe("l·l.example");
     expect(extractDomain("https://shop.example。com")).toBe("shop.example。com");
     expect(extractDomain("https://bücher。example")).toBe("bücher。example");
-    expect(extractDomain("https://%65xample.com")).toBe("example.com");
-    expect(extractDomain("https://b%C3%BCcher.example")).toBe("bücher.example");
     expect(extractDomain("https://user:pass@Bücher.example:8443/path?a=1#h")).toBe(
       "bücher.example",
     );
     expect(extractDomain("https://bücher.example.")).toBe("bücher.example");
+    expect(extractDomain("https://example.com/%65?q=%20#%23")).toBe("example.com");
   });
 
-  it("returns null for invalid, local, or incomplete inputs", () => {
+  it("returns null for invalid, local, percent-escaped, or incomplete inputs", () => {
     expect(extractDomain("")).toBeNull();
     expect(extractDomain("localhost")).toBeNull();
     expect(extractDomain("127.0.0.1")).toBeNull();
@@ -33,5 +32,8 @@ describe("extractDomain", () => {
     expect(extractDomain("example.c")).toBeNull();
     expect(extractDomain("https://exa\tmple.com")).toBeNull();
     expect(extractDomain("https://a..b.example")).toBeNull();
+    expect(extractDomain("https://%65xample.com")).toBeNull();
+    expect(extractDomain("https://b%C3%BCcher.example")).toBeNull();
+    expect(extractDomain("%65xample.com")).toBeNull();
   });
 });

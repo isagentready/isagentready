@@ -12,27 +12,6 @@ const downcase = (value: string): string =>
     ? value.replaceAll("\u03a3", "\u03c3").toLowerCase()
     : value.toLowerCase();
 
-/** Decodes valid `%XX` byte escapes in a host without throwing on malformed sequences. */
-const decodePercent = (value: string): string => {
-  if (!value.includes("%")) {
-    return value;
-  }
-  const bytes: Array<number> = [];
-  const encoder = new TextEncoder();
-  for (let index = 0; index < value.length;) {
-    if (value[index] === "%" && /^[0-9a-f]{2}/i.test(value.slice(index + 1, index + 3))) {
-      bytes.push(Number.parseInt(value.slice(index + 1, index + 3), 16));
-      index += 3;
-    } else {
-      const codePoint = value.codePointAt(index) ?? 0;
-      const char = String.fromCodePoint(codePoint);
-      bytes.push(...encoder.encode(char));
-      index += char.length;
-    }
-  }
-  return new TextDecoder().decode(Uint8Array.from(bytes));
-};
-
 /** IDNA label separators: ASCII dot and its three Unicode equivalents (UTS #46). */
 const DOT_CLASS = "[.。\uFF0E\uFF61]";
 const LEADING_DOT = new RegExp(`^${DOT_CLASS}`, "u");
@@ -52,7 +31,10 @@ export const extractDomain = (value: string | null | undefined): string | null =
   if (hostWithPort.startsWith("[")) {
     return null;
   }
-  const rawHost = decodePercent(hostWithPort.split(":", 1)[0] ?? "");
+  const rawHost = hostWithPort.split(":", 1)[0] ?? "";
+  if (rawHost.includes("%")) {
+    return null;
+  }
   const clean = downcase(rawHost)
     .replace(/^(?:www\.)+/, "")
     .replace(TRAILING_DOT, "");
