@@ -169,7 +169,18 @@ const roundChannel = (value: number | null): number | null =>
   value === null ? null : Math.round(Math.min(Math.max(value, 0), 255));
 
 /** The value without CSS whitespace at the ends. A no-break space is not CSS whitespace. */
-const trimCss = (value: string): string => value.replaceAll(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+const trimCss = (value: string): string => {
+  const isCssSpace = (index: number): boolean => " \t\n\r\f".includes(value.charAt(index));
+  let start = 0;
+  let end = value.length;
+  while (start < end && isCssSpace(start)) {
+    start += 1;
+  }
+  while (end > start && isCssSpace(end - 1)) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+};
 
 /**
  * The components of the arguments of `rgb()`: three channels and an optional alpha value. The

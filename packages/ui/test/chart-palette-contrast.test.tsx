@@ -620,6 +620,14 @@ describe("chart palette contrast", () => {
     expect(labelColorOn("#777777")).not.toBe("#FFFFFF");
   });
 
+  it("reads a fill with a long run of whitespace in linear time", () => {
+    // A trim with a regular expression backtracks on each start position of the run.
+    const fill = `rgb(${"\t".repeat(100_000)}x)`;
+    const start = performance.now();
+    expect(labelColorOn(fill)).toBe("#FFFFFF");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("keeps a white label for an rgb() value that it cannot read", () => {
     for (const fill of [
       "rgb(255 255)",
