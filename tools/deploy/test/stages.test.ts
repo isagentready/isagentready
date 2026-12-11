@@ -29,6 +29,13 @@ describe("guardStage", () => {
     }
   });
 
+  it("refuses ISAGENTREADY_ENV=production on another stage without echoing the stage value", () => {
+    const secretStage = "EXAMPLE_SECRET_STAGE";
+    const message = refusal(secretStage, "production");
+    expect(message).toContain(`--stage ${PRODUCTION_STAGE}`);
+    expect(message).not.toContain(secretStage);
+  });
+
   it("lets each other stage run with a non-production environment", () => {
     expect(refusal("shadow", "preview")).toBeNull();
     expect(refusal("pr-12", "preview")).toBeNull();
@@ -60,6 +67,15 @@ describe("guardCommand", () => {
   it("checks the stage of the arguments", () => {
     expect(refused(["--stage", "prd"], "preview")).toContain("ISAGENTREADY_ENV=production");
     expect(refused(["--stage", "pr-12"], "preview")).toBeNull();
+  });
+
+  it("does not echo a mistyped --stage value on a production mismatch", () => {
+    const secretStage = "EXAMPLE_SECRET_STAGE";
+    for (const args of [["--stage", secretStage], [`--stage=${secretStage}`]]) {
+      const message = refused(args, "production");
+      expect(message).toContain(`--stage ${PRODUCTION_STAGE}`);
+      expect(message).not.toContain(secretStage);
+    }
   });
 
   it("lets the command of the hourly production deploy run", () => {
