@@ -135,6 +135,7 @@ Each path starts with `/:locale`, where the locale is `en` or `nl`.
 | GET | `/:locale/about` | `AboutLive` | shell | `routes/$locale/about.tsx` | done |
 | GET | `/:locale/contact` | `ContactLive` | shell | `routes/$locale/contact.tsx` | done |
 | GET | `/:locale/privacy` | `PrivacyLive` | shell | `routes/$locale/privacy.tsx` | done |
+| GET | `/:locale/scanner-identity` | none (new) | shell | `routes/$locale/scanner-identity.tsx` | done |
 | GET | `/:locale/developers` | `DeveloperLive` | shell | `routes/$locale/developers.tsx` | done |
 | GET | `/:locale/methodology` | `MethodologyLive` | shell | `routes/$locale/methodology/index.tsx` | done |
 | GET | `/:locale/methodology/checkpoints/:id` | `CheckpointLive` | shell | `routes/$locale/methodology/checkpoints/$id.tsx` | done |

@@ -507,10 +507,12 @@ const Remedy = ({
   report,
   rescanAction,
   domain,
+  locale,
 }: {
   readonly report: PageReport;
   readonly rescanAction: string | null;
   readonly domain: string;
+  readonly locale: string;
 }): ReactElement => {
   const gate = report.access_gate.checkpoint;
   return (
@@ -547,6 +549,14 @@ const Remedy = ({
             {m.web_about_this_check_86996ad4()}
           </TextLink>
         )}
+        <TextLink
+          href={`/${locale}/scanner-identity`}
+          trailingIcon="ph-arrow-right-bold"
+          className="min-h-11"
+          data-scanner-identity-link=""
+        >
+          {m.web_what_to_allowlist_1f48d0d7()}
+        </TextLink>
       </div>
     </AlertCard>
   );
@@ -557,11 +567,13 @@ const UnscoredFacts = ({
   headline,
   rescanAction,
   domain,
+  locale,
 }: {
   readonly report: PageReport;
   readonly headline: Headline;
   readonly rescanAction: string | null;
   readonly domain: string;
+  readonly locale: string;
 }): ReactElement => {
   const blocked = report.outcome.status === "not_measurable";
   return (
@@ -583,7 +595,9 @@ const UnscoredFacts = ({
         <p className="text-xs text-base-content/65">{headline.methodology}</p>
       </div>
       <div className="space-y-4">
-        {blocked && <Remedy report={report} rescanAction={rescanAction} domain={domain} />}
+        {blocked && (
+          <Remedy report={report} rescanAction={rescanAction} domain={domain} locale={locale} />
+        )}
         <GateFacts report={report} />
       </div>
     </div>
@@ -677,6 +691,7 @@ export const ReportSummary = ({
             headline={headline}
             rescanAction={rescanAction}
             domain={domain}
+            locale={locale}
           />
           {headline.steps && report.outcome.status !== "not_measurable" && (
             <p

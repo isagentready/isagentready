@@ -308,6 +308,10 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   const remedy = html.split("data-remedy=")[1]?.split("data-robots-summary=")[0] ?? "";
   expect(remedy).toContain('data-rescan-form=""');
   expect(remedy).toContain("min-h-11");
+  // The owner of a blocked site finds what to allowlist on the scanner identity page.
+  expect(remedy).toMatch(
+    /<a [^>]*href="\/nl\/scanner-identity"[^>]*data-scanner-identity-link=""[^>]*>[\s\S]*?Wat je moet toestaan/u,
+  );
   expect(html).toContain(
     "De scanner heeft de homepage niet ontvangen. De scanner kon de site niet lezen, dus de site krijgt geen score.",
   );
