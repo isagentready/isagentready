@@ -20,11 +20,17 @@ const WORKSPACE = fileURLToPath(new URL("../../../pnpm-workspace.yaml", import.m
 /** A value that stands for a secret in an argument. */
 const SECRET = "EXAMPLE_ONLY_SECRET";
 
-/** A script that accepts each argument and does nothing. It holds no character that JSON escapes. */
-const STAND_IN = "node -e 0 --";
+/**
+ * Stand-ins that accept each argument and end with the exit code. The failure is the path of a
+ * refusal of the deploy check. The scripts hold no character that JSON escapes.
+ */
+const STAND_INS = [
+  { outcome: "a success", script: "node -e 0 --", exitCode: 0 },
+  { outcome: "a failure", script: "node -e process.exitCode=1 --", exitCode: 1 },
+];
 
 describe.each(["stack:deploy", "stack:destroy"])("pnpm %s", (script) => {
-  it.effect("does not print its arguments", () =>
+  it.effect.each(STAND_INS)("does not print its arguments after $outcome", (standIn) =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -33,7 +39,7 @@ describe.each(["stack:deploy", "stack:destroy"])("pnpm %s", (script) => {
         yield* fs.copyFile(WORKSPACE, path.join(dir, "pnpm-workspace.yaml"));
         yield* fs.writeFileString(
           path.join(dir, "package.json"),
-          `{"name":"echo-check","private":true,"scripts":{"${script}":"${STAND_IN}"}}`,
+          `{"name":"echo-check","private":true,"scripts":{"${script}":"${standIn.script}"}}`,
         );
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const handle = yield* spawner.spawn(
@@ -47,7 +53,7 @@ describe.each(["stack:deploy", "stack:destroy"])("pnpm %s", (script) => {
           ],
           { concurrency: 3 },
         );
-        expect(exitCode).toBe(0);
+        expect(exitCode).toBe(standIn.exitCode);
         expect(`${stdout}${stderr}`).not.toContain(SECRET);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
