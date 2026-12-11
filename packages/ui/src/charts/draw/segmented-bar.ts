@@ -72,6 +72,7 @@ const drawValues = (
   bars: Group,
   segments: ReadonlyArray<Segment>,
   config: SegmentedBarConfig,
+  theme: ThemeColors,
   animate: boolean,
 ): void => {
   const labels = bars
@@ -84,7 +85,8 @@ const drawValues = (
     .attr("y", config.height / 2)
     .attr("text-anchor", "middle")
     .attr("dominant-baseline", "central")
-    .attr("fill", (segment) => labelColorOn(segment.color))
+    // A translucent segment lies over the track, and the track lies over the card.
+    .attr("fill", (segment) => labelColorOn(segment.color, theme.bg, theme.gridLine))
     .attr("font-size", `${Math.min(config.height * 0.4, 13)}px`)
     .attr("font-weight", "700")
     .attr("font-family", "var(--font-body, sans-serif)")
@@ -246,7 +248,7 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
   const animate = animateNow && config.animate && !prefersReducedMotion();
   drawBars(element, bars, segments, config, animate);
   if (config.showValues) {
-    drawValues(bars, segments, config, animate);
+    drawValues(bars, segments, config, theme, animate);
   }
   if (config.showLabels) {
     drawLegend(g, segments, config, width, theme);

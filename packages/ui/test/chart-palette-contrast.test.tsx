@@ -570,6 +570,64 @@ describe("chart palette contrast", () => {
     expect(labelColorOn("rgb(26, 29, 35)")).toBe("#FFFFFF");
   });
 
+  it("picks a readable value label for an rgb() fill in percent or alpha form", () => {
+    const onWhite = labelColorOn("#FFFFFF");
+    expect(labelColorOn("rgb(100% 100% 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgb(100%, 100%, 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgb(255 255 255 / 1)")).toBe(onWhite);
+    expect(labelColorOn("rgb(255 255 255 / 100%)")).toBe(onWhite);
+    expect(labelColorOn("rgba(255, 255, 255, 1)")).toBe(onWhite);
+    expect(labelColorOn("RGB(17.6% 83.1% 65.9%)")).toBe(labelColorOn("#2DD4A8"));
+  });
+
+  it("lays a translucent fill over the backdrop before it picks the label", () => {
+    // Half white over black is a mid grey: black text has more contrast than white text.
+    expect(labelColorOn("rgb(255 255 255 / 0.5)", "#000000")).not.toBe("#FFFFFF");
+    expect(labelColorOn("rgba(255, 255, 255, 50%)", "#000000")).not.toBe("#FFFFFF");
+    // An almost transparent white fill over a dark backdrop stays dark: white text.
+    expect(labelColorOn("rgb(255 255 255 / 0.05)", "#1A1D23")).toBe("#FFFFFF");
+    // An almost transparent black fill over a light backdrop stays light: dark text.
+    expect(labelColorOn("rgb(0 0 0 / 0.05)", "#F5F0E5")).not.toBe("#FFFFFF");
+    // A hex fill with an alpha byte lies over the backdrop too.
+    expect(labelColorOn("#FFFFFF80", "#000000")).not.toBe("#FFFFFF");
+    // A translucent backdrop layer lies over the layer below it.
+    expect(labelColorOn("rgb(255 255 255 / 0.05)", "#000000", "rgba(255,255,255,0.10)")).toBe(
+      "#FFFFFF",
+    );
+  });
+
+  it("keeps a white label for an rgb() value that it cannot read", () => {
+    for (const fill of ["rgb(255 255)", "rgb(a b c)", "rgb(1, 2, 3 / 0.5)", "rgb(1 2 3 4 5)"]) {
+      expect(labelColorOn(fill)).toBe("#FFFFFF");
+    }
+  });
+
+  it("gives a white segment in percent form a dark value label", () => {
+    const chart = chartIn("dark");
+    chart.id = "segments-percent-white";
+    Object.defineProperty(chart, "clientWidth", { value: 400 });
+    const fills = ["rgb(100% 100% 100%)", "rgb(255 255 255 / 1)"];
+    renderSegmentedBar(
+      chart,
+      {
+        segments: fills.map((color) => ({ label: color, value: 1, color })),
+        height: 32,
+        showLabels: false,
+        showValues: true,
+        showPercent: false,
+        animate: false,
+        barRadius: 8,
+        gap: 0,
+      },
+      false,
+    );
+    const values = [...chart.querySelectorAll(".seg-value")].map((value) =>
+      value.getAttribute("fill"),
+    );
+    expect(values).toHaveLength(fills.length);
+    expect(values).not.toContain("#FFFFFF");
+  });
+
   it("passes a value that is not a color name through unchanged", () => {
     expect(getColor("#123456", chartIn("light"))).toBe("#123456");
   });
