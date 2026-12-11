@@ -17,7 +17,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import { frame } from "../../src/http/frame/frame.ts";
 import { RequestQuota } from "../../src/http/frame/rateLimit.ts";
-import { workerRoutes } from "../../src/http/routes.ts";
+import { workerRouterConfig, workerRoutes } from "../../src/http/routes.ts";
 import {
   FaviconFetcher,
   FaviconStore,
@@ -95,7 +95,9 @@ export const serve = (
 ): Effect.Effect<Response, HttpServerError.HttpServerError, AppServices> =>
   Effect.scoped(
     Effect.gen(function* () {
-      const app = yield* HttpRouter.toHttpEffect(appLayerOf(testRoutes));
+      const app = yield* HttpRouter.toHttpEffect(appLayerOf(testRoutes)).pipe(
+        Effect.provideService(HttpRouter.RouterConfig, workerRouterConfig),
+      );
       const response = yield* frame(app).pipe(
         Effect.provideService(
           HttpServerRequest.HttpServerRequest,

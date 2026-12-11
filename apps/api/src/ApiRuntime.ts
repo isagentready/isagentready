@@ -18,7 +18,7 @@ import * as Str from "effect/String";
 import { frame } from "./http/frame/frame.ts";
 import { routePath } from "./http/frame/routePath.ts";
 import { INTERNAL_SECRET_HEADER, internalAllowed } from "./http/frame/internal.ts";
-import { workerRoutes } from "./http/routes.ts";
+import { workerRouterConfig, workerRoutes } from "./http/routes.ts";
 import { ApiRateLimit } from "./http/handlers/scanHandlers.ts";
 import { backfillRankingHeadlines } from "./scans/backfill.ts";
 import { cleanupScans, defaultCleanupSettings } from "./scans/cleanup.ts";
@@ -450,7 +450,11 @@ export const apiRuntime = Effect.gen(function* () {
         onSome: (pages) => monitoringTestRoutes(pages.hookServices, monitoringHooks),
       }),
       benchmarksOutcomes.testRoutes,
-    ).pipe(Layer.provide([HttpPlatform.layer, Etag.layer]), HttpRouter.toHttpEffect);
+    ).pipe(
+      Layer.provide([HttpPlatform.layer, Etag.layer]),
+      HttpRouter.toHttpEffect,
+      Effect.provideService(HttpRouter.RouterConfig, workerRouterConfig),
+    );
     // The Stripe webhook needs the raw body: it is answered before the frame reads anything.
     const webhook = webhookResponse.pipe(Effect.provide(auditServices));
     return {
