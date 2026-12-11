@@ -2,6 +2,7 @@
  * The server HTML of each state of the scan page, from synthetic stored scans. A hostile scan
  * checks that text from a scanned site stays text and that only http and https URLs are links.
  */
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import { ReportV4 } from "../../../packages/report/src/next/report-v4.ts";
 import * as Schema from "effect/Schema";
 import type { StoredScan } from "../../../packages/report/src/stored-scan.ts";
@@ -283,6 +284,32 @@ const expectScoredPage = (html: string, model: ScanPage, report: Report4): void 
   expect(html).toContain("Zo is de score opgebouwd");
 };
 
+type HtmlNode = DefaultTreeAdapterMap["childNode"];
+
+/** The text of a node and its children. */
+const textOf = (node: HtmlNode): string =>
+  node.nodeName === "#text" && "value" in node
+    ? node.value
+    : "childNodes" in node
+      ? node.childNodes.map(textOf).join("")
+      : "";
+
+/** The visible text of the first link to `href` in `html`, or `undefined` without such a link. */
+const linkText = (html: string, href: string): string | undefined => {
+  const find = (nodes: ReadonlyArray<HtmlNode>): HtmlNode | undefined => {
+    for (const node of nodes) {
+      if ("attrs" in node && node.nodeName === "a") {
+        if (node.attrs.some((attr) => attr.name === "href" && attr.value === href)) return node;
+      }
+      const inner = "childNodes" in node ? find(node.childNodes) : undefined;
+      if (inner !== undefined) return inner;
+    }
+    return undefined;
+  };
+  const link = find(parseFragment(html).childNodes);
+  return link === undefined ? undefined : textOf(link).trim();
+};
+
 /** The Dutch page of a 4.0 report without a score: the outcome, no plan, and for a blocked scan the gate. */
 const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): void => {
   const head = scanHead("isagentready", "nl", model);
@@ -308,6 +335,8 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   const remedy = html.split("data-remedy=")[1]?.split("data-robots-summary=")[0] ?? "";
   expect(remedy).toContain('data-rescan-form=""');
   expect(remedy).toContain("min-h-11");
+  // The owner of a blocked site finds what to allowlist on the scanner identity page.
+  expect(linkText(remedy, "/nl/scanner-identity")).toBe("Wat je moet toestaan");
   expect(html).toContain(
     "De scanner heeft de homepage niet ontvangen. De scanner kon de site niet lezen, dus de site krijgt geen score.",
   );

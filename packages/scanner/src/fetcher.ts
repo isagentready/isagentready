@@ -30,6 +30,7 @@ import { sameSite } from "./origin.ts";
 import { parseUri, type Uri } from "./uri.ts";
 import { decodeUtf8, sanitizeUtf8 } from "./utf8.ts";
 import { emptyRecord, setOwn } from "./record.ts";
+import { scannerUserAgent } from "./identity.ts";
 
 /** Normalized response headers: lowercase names, repeated values joined with `", "`. */
 export type Headers = Readonly<Record<string, string>>;
@@ -247,7 +248,7 @@ export interface FetcherConfig {
 
 /** The defaults of `Fetcher` (`@default_*` attributes). */
 export const defaultFetcherConfig: FetcherConfig = {
-  userAgent: "Mozilla/5.0 (compatible; IsAgentReady/1.0; +https://isagentready.com)",
+  userAgent: scannerUserAgent,
   connectTimeoutMillis: 5_000,
   receiveTimeoutMillis: 10_000,
   totalTimeoutMillis: 20_000,

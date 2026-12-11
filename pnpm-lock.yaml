@@ -239,6 +239,9 @@ importers:
       '@isagentready/monitoring-page':
         specifier: workspace:*
         version: link:../../packages/monitoring-page
+      '@isagentready/outbound-transport':
+        specifier: workspace:*
+        version: link:../../lib/outbound-transport
       '@isagentready/rankings-page':
         specifier: workspace:*
         version: link:../../packages/rankings-page
