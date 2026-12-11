@@ -3,7 +3,7 @@
  * loaders. Port of the SEO of `CompareLive`. The components live in
  * `compare-page.tsx`, so the router can load them in the chunk of the route.
  */
-import { boundScanInput, scanTarget } from "@isagentready/api/scan-target";
+import { boundScanInput, scanTarget, URL_TOO_LONG } from "@isagentready/api/scan-target";
 import { downcase } from "@isagentready/scanner/elixir";
 import { compareScoreSummary } from "./compare-summary.ts";
 import { m } from "@isagentready/i18n";
@@ -148,9 +148,12 @@ export const normalizeCompareDomain = (input: string): string => {
   if (target.ok) {
     return target.domain;
   }
-  // Replace line breaks with spaces (same UTF-8 byte length) so `<input type="text">`
-  // does not strip them during form serialization.
-  const bounded = boundScanInput(input.replaceAll(/[\r\n]/g, " "));
+  // A browser strips CR and LF from `<input type="text">` before it sends the form.
+  // A value that is too long replaces each line break with a space (same UTF-8 byte length)
+  // so the form sent again gets the same length error. Other refused values stay as they are,
+  // because a space can change their error.
+  const raw = target.message === URL_TOO_LONG ? input.replaceAll(/[\r\n]/g, " ") : input;
+  const bounded = boundScanInput(raw);
   const fallback = downcase(Array.from(bounded).slice(0, 253).join(""))
     .replace(/^https?:\/\//u, "")
     .replace(/^www\./u, "")

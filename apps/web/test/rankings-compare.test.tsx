@@ -623,10 +623,22 @@ describe("compare requests", () => {
       ok: false,
       message: "Please enter a valid domain",
     });
-    // An embedded line break in a short invalid host stays refused after input sanitization.
-    const embeddedNewline = normalizeCompareDomain("https://exa\nmple.com");
-    expect(embeddedNewline.replaceAll(/[\r\n]/g, "")).toBe(embeddedNewline);
-    expect(scanTarget(embeddedNewline)).toEqual({
+    // A refused value with another error keeps its line breaks so a space cannot change the error.
+    for (const [input, expected] of [
+      ["https://a\nb@intranet", "a\nb@intranet"],
+      ["https://a\r\nb@intranet", "a\r\nb@intranet"],
+      ["https://\n@intranet", "\n@intranet"],
+    ] as const) {
+      const prefill = normalizeCompareDomain(input);
+      expect(prefill).toBe(expected);
+      expect(scanTarget(prefill)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+    expect(
+      scanTarget(normalizeCompareDomain("https://\n@intranet").replaceAll(/[\r\n]/g, "")),
+    ).toEqual({
       ok: false,
       message: "Please enter a valid domain",
     });
