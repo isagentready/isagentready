@@ -10,9 +10,12 @@ import * as FileSystem from "effect/FileSystem";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import Stack from "../../../alchemy.run.ts";
+import { startFakeMonitoring } from "../support/fakeMonitoring.ts";
+import { startFakeStripe } from "../support/fakeStripe.ts";
 import { startGate } from "../support/gate.ts";
 import { postScan, waitForResult } from "../support/scanClient.ts";
 import { SCANNED_DOMAINS } from "./spec/routes.ts";
@@ -23,7 +26,8 @@ import { SCANNED_DOMAINS } from "./spec/routes.ts";
  *
  * Before the run, the lane scans the fixture sites of `SCANNED_DOMAINS`, so the
  * report and compare pages have data. The rankings come from the seed of
- * `../support/rankingsSeed.ts`.
+ * `../support/rankingsSeed.ts`. The fake Stripe and monitoring providers of the stack lane
+ * answer the site audit and monitoring flows.
  */
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -40,6 +44,12 @@ const timeLimit = Config.String("BOMBADIL_TIME_LIMIT").pipe(Config.withDefault("
 /** The time that Bombadil shrinks a trace with a violation. */
 const shrinkTimeLimit = Config.String("BOMBADIL_SHRINK_TIME_LIMIT").pipe(Config.withDefault("5m"));
 
+/**
+ * `true` runs Chromium without its sandbox. The hosted Linux runner of CI needs it: it has no
+ * user namespaces for the sandbox.
+ */
+const noSandbox = Config.Boolean("BOMBADIL_NO_SANDBOX").pipe(Config.withDefault(false));
+
 /** The folder of the trace. CI keeps it as an artifact when a property fails. */
 const outputDir = Config.String("BOMBADIL_OUTPUT_DIR").pipe(Config.withDefault(`${root}.bombadil`));
 
@@ -49,6 +59,8 @@ const context = beforeAll(
   Effect.gen(function* () {
     // The scan runner container asks the open gate before it serves.
     yield* startGate.pipe(Scope.provide(gateScope));
+    yield* startFakeStripe.pipe(Scope.provide(gateScope));
+    yield* startFakeMonitoring.pipe(Scope.provide(gateScope));
     const { apiUrl, websiteUrl } = yield* deploy(Stack);
     yield* Test.getWhenReady(`${apiUrl}/health`);
     yield* Test.getWhenReady(`${websiteUrl}/health`);
@@ -60,7 +72,7 @@ const context = beforeAll(
   }),
   { timeout: 900_000 },
 );
-afterAll(Effect.andThen(destroy(Stack), Scope.close(gateScope, Exit.void)), { timeout: 300_000 });
+afterAll(Effect.ensuring(destroy(Stack), Scope.close(gateScope, Exit.void)), { timeout: 300_000 });
 
 /** The viewports of the lane. Each viewport has its own Bombadil run of the full time limit. */
 const VIEWPORTS = [
@@ -74,14 +86,17 @@ type Viewport = (typeof VIEWPORTS)[number];
  * The options of each Bombadil command for a viewport. A reproduce or shrink run needs the same
  * options as the test run.
  */
-const sharedOptions = (websiteUrl: string, viewport: Viewport): ReadonlyArray<string> => [
+const sharedOptions = (
+  websiteUrl: string,
+  viewport: Viewport,
+  sandbox: boolean,
+): ReadonlyArray<string> => [
   // In runs of minutes with the full Chromium, the renderer crashed four times (signal 5) on a
   // click of the theme toggle. 15 000 theme clicks alone and Playwright did not repeat it. The
   // headless shell had no crash in the same runs. See docs/development/ui-properties.md.
   "--chrome-variant",
   "headless-shell",
-  // A hosted Linux runner has no user namespaces for the sandbox of Chromium.
-  ...(process.platform === "linux" ? ["--no-sandbox"] : []),
+  ...(sandbox ? [] : ["--no-sandbox"]),
   "--width",
   String(viewport.width),
   "--height",
@@ -117,6 +132,19 @@ const runBombadil = (
     );
   }).pipe(Effect.orDie);
 
+/** The first property that a trace violates, from `bombadil trace --json`. */
+const firstViolation = (
+  trace: string,
+): Effect.Effect<string | null, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(
+      ChildProcess.make("node", [bombadil, "trace", "--json", trace], { cwd: root }),
+    );
+    const output = yield* Stream.mkString(Stream.decodeText(handle.stdout));
+    return /"violations":\[\{"name":"([^"]+)"/.exec(output)?.[1] ?? null;
+  }).pipe(Effect.scoped, Effect.orDie);
+
 for (const viewport of VIEWPORTS) {
   test(
     `random exploration of the website keeps each UI property (${viewport.name})`,
@@ -126,7 +154,7 @@ for (const viewport of VIEWPORTS) {
       const dir = yield* Effect.orDie(outputDir);
       yield* Effect.orDie((yield* FileSystem.FileSystem).makeDirectory(dir, { recursive: true }));
       const trace = `${dir}/${viewport.name}.bin`;
-      const options = sharedOptions(websiteUrl, viewport);
+      const options = sharedOptions(websiteUrl, viewport, !(yield* Effect.orDie(noSandbox)));
       const code = yield* runBombadil([
         "browser",
         "test",
@@ -139,27 +167,37 @@ for (const viewport of VIEWPORTS) {
         ...options,
       ]);
       // Exit code 2 is a property violation. The stack still runs, so Bombadil shrinks the
-      // trace to a shorter list of steps with the same violation.
+      // trace to a shorter list of steps with the same violation. A trace can violate more than
+      // one property in a state; the shrink then needs one of them.
       const shrunk = `${dir}/${viewport.name}-shrunk.bin`;
+      const property = code === 2 ? yield* firstViolation(trace) : null;
       const shrinkCode =
-        code === 2
-          ? yield* runBombadil([
+        property === null
+          ? null
+          : yield* runBombadil([
               "browser",
               "shrink",
               "--trace",
               trace,
+              "--property",
+              property,
               "--time-limit",
               yield* Effect.orDie(shrinkTimeLimit),
               "--output-path",
               shrunk,
               "--output-path-overwrite",
               ...options,
-            ])
-          : null;
+            ]);
+      const shrinkReport =
+        shrinkCode === null
+          ? []
+          : shrinkCode === 0
+            ? [`Shrunk trace for ${property ?? ""}: ${shrunk}`]
+            : [`Shrinking for ${property ?? ""} stopped with exit code ${shrinkCode}.`];
       const report = Arr.join(
         [
           `Bombadil stopped with exit code ${code}. Trace: ${trace}`,
-          ...(shrinkCode === null ? [] : [`Shrunk trace (exit code ${shrinkCode}): ${shrunk}`]),
+          ...shrinkReport,
           "Inspect a trace: pnpm exec bombadil browser inspect <trace>",
         ],
         "\n",

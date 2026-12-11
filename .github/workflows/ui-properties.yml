@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       time-limit:
-        description: "The time that Bombadil explores each viewport, for example 10m"
+        description: "The time that Bombadil explores each viewport, at most 20m, for example 10m"
         required: false
         default: "10m"
 
@@ -38,7 +38,9 @@ jobs:
   explore:
     name: Bombadil exploration
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The stack start (about 10 minutes), two explorations of at most 20 minutes, and a shrink of
+    # at most 5 minutes for each viewport.
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -46,7 +48,20 @@ jobs:
       # each night, the input on a manual run.
       BOMBADIL_TIME_LIMIT: ${{ github.event_name == 'pull_request' && '2m' || inputs.time-limit || '10m' }}
       BOMBADIL_OUTPUT_DIR: ${{ github.workspace }}/.bombadil
+      # The hosted runner has no user namespaces for the sandbox of Chromium.
+      BOMBADIL_NO_SANDBOX: "true"
     steps:
+      # A wrong time limit fails here, before the stack starts.
+      - name: Check the time limit
+        run: |
+          case "${BOMBADIL_TIME_LIMIT}" in
+            [1-9]s | [1-9][0-9]s | [1-9]m | 1[0-9]m | 20m) ;;
+            *)
+              echo "The time limit must be from 1s to 20m, for example 10m."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

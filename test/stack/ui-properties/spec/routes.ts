@@ -53,10 +53,30 @@ export const URL_FIELD_VALUES: ReadonlyArray<string> = [
   "a".repeat(300),
 ];
 
+/** The four hostile domains of `HOSTILE_DOMAINS` in `../../support/rankingsSeed.ts`. */
+const HOSTILE_SEED_DOMAINS: ReadonlyArray<string> = [
+  '<script>alert("x")</script>.example',
+  "evil\u202Emoc.example",
+  "100%_off.example",
+  `${"a".repeat(230)}.example`,
+];
+
 /**
- * True for a link to the report or the comparison of a seeded rankings row. The seed of
- * `../../support/rankingsSeed.ts` writes the rankings rows of `.example` domains without a
- * stored report, so their report pages answer 503. A real completed scan always has a report.
+ * True for a path segment that names a seeded rankings row (`../../support/rankingsSeed.ts`):
+ * `site-00.example` to `site-59.example`, or a hostile domain as text or URL-encoded.
  */
-export const isSeededRankingLink = (href: string | null): boolean =>
-  href !== null && /\/(scan|compare)\/[^?#]*\.example(?:[/?#]|$)/.test(href);
+const isSeededSegment = (segment: string): boolean =>
+  /^site-\d{2}\.example$/.test(segment) ||
+  HOSTILE_SEED_DOMAINS.some(
+    (domain) => segment === domain || segment === encodeURIComponent(domain),
+  );
+
+/**
+ * True for a link to the report or the comparison of a seeded rankings row. The seed writes the
+ * rankings rows without a stored report, so their report pages answer 503. A real completed
+ * scan always has a report.
+ */
+export const isSeededRankingLink = (href: string | null): boolean => {
+  const match = href === null ? null : /^\/(?:en|nl)\/(?:scan|compare)\/([^?#]*)/.exec(href);
+  return match !== null && (match[1] ?? "").split("/").some(isSeededSegment);
+};

@@ -140,14 +140,21 @@ const brokenSvgAttributes = extract((state) => {
   return broken;
 });
 
-/** Fields with an error state whose error text is missing or empty. */
+/**
+ * Fields with an error state whose error text is missing or empty. The error text is a described
+ * element with `role="alert"` (`FormError` of the design system), not the helper text.
+ */
 const undescribedInvalidFields = extract((state) =>
   [...state.document.querySelectorAll('[aria-invalid="true"]')]
     .filter((field) => {
       const ids = (field.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
-      return !ids.some(
-        (id) => (state.document.getElementById(id)?.textContent ?? "").trim().length > 0,
-      );
+      return !ids.some((id) => {
+        const description = state.document.getElementById(id);
+        return (
+          description?.getAttribute("role") === "alert" &&
+          (description.textContent ?? "").trim().length > 0
+        );
+      });
     })
     .map((field) => field.getAttribute("name") ?? field.id),
 );
@@ -189,14 +196,17 @@ const landmarks = extract((state) => ({
 /**
  * No page answers with a status of 400 or more, except:
  * - `422`, the answer to a refused form, with at least one field error;
- * - `429`, the rate limit of the scan API;
+ * - `429` on a scan, compare or tool page: the rate limits of the scan API and of the tools;
  * - `404` of the scan path without a domain. The nav scan form goes there for an input without
  *   a host (`scanPath` of `apps/web/src/shell/page-nav.ts`).
  */
 export const noUnexpectedHttpStatus = always(() => {
   const response = documentResponse.current;
-  if (response === null || response.status < 400 || response.status === 429) {
+  if (response === null || response.status < 400) {
     return true;
+  }
+  if (response.status === 429) {
+    return /^\/(en|nl)\/(scan|compare|tools)(\/|$)/.test(response.path);
   }
   if (response.status === 404) {
     return /^\/(en|nl)\/scan\/?$/.test(response.path);
@@ -213,7 +223,9 @@ export const noHorizontalOverflow = always(() => horizontalOverflow.current.over
  */
 export const themeFollowsChoice = always(() => {
   const { choice, resolved, prefersDark } = theme.current;
-  if (!isHtml.current || choice === null) {
+  // Each page of a locale has the theme script; another HTML page, such as an error page of the
+  // browser, has no theme.
+  if (!isHtml.current || documentFacts.current.pathLocale === null) {
     return true;
   }
   if (choice === "system") {
@@ -222,11 +234,20 @@ export const themeFollowsChoice = always(() => {
   return (choice === "light" || choice === "dark") && resolved === choice;
 });
 
-/** Only a click or a key press changes the theme choice: a navigation or a reload keeps it. */
-const themeInteraction = (action: Action | null): boolean =>
-  action !== null &&
-  typeof action === "object" &&
-  ("Click" in action || "PressKey" in action || "TypeText" in action);
+/**
+ * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
+ * its name, or a key press on the focused control. A navigation, a reload or another click keeps
+ * the choice.
+ */
+const themeInteraction = (action: Action | null): boolean => {
+  if (action === null || typeof action !== "object") {
+    return false;
+  }
+  if ("PressKey" in action) {
+    return true;
+  }
+  return "Click" in action && /theme|thema/i.test(action.Click.fingerprint.accessibleName ?? "");
+};
 
 export const themeChoiceIsStable = always(
   now(() => {
@@ -285,16 +306,17 @@ export const oneMainAndHeading = always(
 
 // Actions.
 
-/** The URL fields that are on the page: scan, nav scan and compare fields. */
+/** The URL fields that are on the page: scan, nav scan, compare and site audit fields. */
 const urlFieldCount = extract(
   (state) =>
-    [...state.document.querySelectorAll("input[data-url-input]")].filter((field) =>
+    [...state.document.querySelectorAll("input[data-url-input], input[type=url]")].filter((field) =>
       field.checkVisibility(),
     ).length,
 );
 
 const focusedUrlField = extract(
-  (state) => state.document.activeElement?.matches("input[data-url-input]") ?? false,
+  (state) =>
+    state.document.activeElement?.matches("input[data-url-input], input[type=url]") ?? false,
 );
 
 /**
@@ -304,7 +326,7 @@ const focusedUrlField = extract(
 const submitUrl = registerCustomAction(
   "submitUrl",
   async (document, _window, index: number, value: string): Promise<void> => {
-    const fields = [...document.querySelectorAll("input[data-url-input]")].filter(
+    const fields = [...document.querySelectorAll("input[data-url-input], input[type=url]")].filter(
       (field) => field instanceof HTMLInputElement && field.checkVisibility(),
     );
     const field = fields[index % Math.max(fields.length, 1)];
