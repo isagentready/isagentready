@@ -214,11 +214,19 @@ const resolveLookupTarget = (
     if (Option.isNone(asciiHost)) {
       return Option.none();
     }
+    const candidates =
+      asciiHost.value === domain
+        ? [domain, `${domain}.`]
+        : [domain, `${domain}.`, asciiHost.value, `${asciiHost.value}.`];
     const scanning = yield* Scanning;
-    if (yield* scanning.websiteDomainExists(domain)) {
+    const existing = yield* scanning.existingWebsiteDomains(candidates);
+    if (existing.includes(domain) || existing.includes(`${domain}.`)) {
       return Option.some({ storageKey: domain, asciiHost: asciiHost.value });
     }
-    if (asciiHost.value !== domain && (yield* scanning.websiteDomainExists(asciiHost.value))) {
+    if (
+      asciiHost.value !== domain &&
+      (existing.includes(asciiHost.value) || existing.includes(`${asciiHost.value}.`))
+    ) {
       return Option.some({ storageKey: asciiHost.value, asciiHost: asciiHost.value });
     }
     return Option.none();

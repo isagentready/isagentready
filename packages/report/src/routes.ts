@@ -29,9 +29,13 @@ const schemePattern = /^https?:\/\//i;
 export const normalizeDomain = (domain: string): Result.Result<string, InvalidPublicDomain> => {
   const url = schemePattern.test(domain) ? trim(domain) : `https://${trim(domain)}`;
   const host = parseUri(url).host;
-  return typeof host === "string" && host !== ""
-    ? Result.succeed(canonicalSiteDomain(host))
-    : Result.fail(new InvalidPublicDomain({ domain }));
+  if (typeof host !== "string" || host === "") {
+    return Result.fail(new InvalidPublicDomain({ domain }));
+  }
+  const normalized = canonicalSiteDomain(host);
+  return normalized === ""
+    ? Result.fail(new InvalidPublicDomain({ domain }))
+    : Result.succeed(normalized);
 };
 
 /** `PublicScanRoutes.latest_path/2` for a domain that is already canonical. */

@@ -7,11 +7,28 @@ describe("publicDomain", () => {
   it("normalizes a route domain as `PublicScanRoutes.normalize_domain/1`", () => {
     expect(
       Arr.map(
-        ["example.com", "WWW.Example.com", "https://www.example.com/x", " example.com "],
+        [
+          "example.com",
+          "WWW.Example.com",
+          "https://www.example.com/x",
+          " example.com ",
+          "dotted.example.",
+          "https://WWW.Dotted.Example./x",
+          "bücher.example。",
+        ],
         publicDomain,
       ),
-    ).toEqual(["example.com", "example.com", "example.com", "example.com"]);
+    ).toEqual([
+      "example.com",
+      "example.com",
+      "example.com",
+      "example.com",
+      "dotted.example",
+      "dotted.example",
+      "bücher.example",
+    ]);
     expect(publicDomain("")).toBeUndefined();
+    expect(publicDomain(".")).toBeUndefined();
   });
 });
 
@@ -124,6 +141,60 @@ describe("scanTarget", () => {
       url: "https://example.com/",
       domain: "example.com",
     });
+  });
+
+  it("strips one trailing dot from domains and rejects repeated or bare trailing dots", () => {
+    expect(scanTarget("https://dotted.example.")).toEqual({
+      ok: true,
+      url: "https://dotted.example/",
+      domain: "dotted.example",
+    });
+    expect(scanTarget("http://WWW.Dotted.Example./path")).toEqual({
+      ok: true,
+      url: "http://dotted.example/",
+      domain: "dotted.example",
+    });
+    expect(scanTarget("https://bücher.example.")).toEqual({
+      ok: true,
+      url: "https://bücher.example/",
+      domain: "bücher.example",
+    });
+    expect(scanTarget("https://bücher.example。")).toEqual({
+      ok: true,
+      url: "https://bücher.example/",
+      domain: "bücher.example",
+    });
+    expect(scanTarget("8.8.8.8.")).toEqual({
+      ok: true,
+      url: "https://8.8.8.8/",
+      domain: "8.8.8.8",
+    });
+
+    for (const invalid of [
+      "https://dotted.example..",
+      "https://bücher.example。。",
+      "https://dotted.example.。",
+      "https://example.",
+      "https://.",
+    ]) {
+      expect(scanTarget(invalid)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+
+    for (const local of [
+      "https://www.localhost",
+      "https://localhost.",
+      "https://www.localhost.",
+      "https://127.0.0.1.",
+      "https://www.127.0.0.1.",
+    ]) {
+      expect(scanTarget(local)).toEqual({
+        ok: false,
+        message: "Cannot scan local or private addresses",
+      });
+    }
   });
 });
 

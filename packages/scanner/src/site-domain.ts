@@ -11,6 +11,10 @@ import * as Str from "effect/String";
 import { downcase } from "./elixir.ts";
 
 const www = "www.";
+const trailingDot = /[.。\uFF0E\uFF61]$/u;
+
+/** Whether a host ends with an ASCII or IDNA trailing dot. */
+export const hasTrailingDot = (host: string): boolean => trailingDot.test(host);
 
 /** The host without each leading `www.` label (`String.replace_leading/3`). */
 export const siteDomain = (host: string): string => {
@@ -22,8 +26,10 @@ export const siteDomain = (host: string): string => {
 };
 
 /**
- * The site domain of a host in any case: `String.downcase/1`, then without
- * each leading `www.` label. `String.downcase/1` is the rule of the website
- * rows of Phoenix. `toLowerCase` differs for a final capital sigma.
+ * The site domain of a host in any case: `String.downcase/1`, without each
+ * leading `www.` label, and without one trailing ASCII or IDNA dot.
+ * `String.downcase/1` is the rule of the website rows of Phoenix. `toLowerCase`
+ * differs for a final capital sigma.
  */
-export const canonicalSiteDomain = (host: string): string => siteDomain(downcase(host));
+export const canonicalSiteDomain = (host: string): string =>
+  Str.replace(trailingDot, "")(siteDomain(downcase(host)));
