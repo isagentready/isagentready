@@ -29,7 +29,6 @@ describe("Scanning websites", () => {
       });
       expect(second.id).toBe(first.id);
       expect(second.url).toBe("https://a.example:8443");
-      expect(yield* scanning.websiteDomainExists("a.example")).toBe(true);
       expect(
         yield* scanning.existingWebsiteDomains(["a.example", "a.example.", "missing.example"]),
       ).toEqual(["a.example"]);

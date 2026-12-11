@@ -217,13 +217,6 @@ const make = Effect.gen(function* () {
       sql`SELECT * FROM websites WHERE domain = ${domain}`,
     );
 
-  /** Port of `website_domain_exists?/1`. */
-  const websiteDomainExists = (domain: string): Effect.Effect<boolean, QueryError> =>
-    Effect.map(
-      db.run("scanning.websiteDomainExists", sql`SELECT 1 FROM websites WHERE domain = ${domain}`),
-      Arr.isReadonlyArrayNonEmpty,
-    );
-
   const WebsiteDomainRow = Schema.Struct({ domain: Schema.String });
 
   /** Domains from `candidates` that exist in `websites`, in one query. */
@@ -1048,7 +1041,6 @@ const make = Effect.gen(function* () {
     findOrCreateWebsite,
     getWebsite,
     getWebsiteByDomain,
-    websiteDomainExists,
     existingWebsiteDomains,
     touchWebsite,
     updateWebsiteCategory,
