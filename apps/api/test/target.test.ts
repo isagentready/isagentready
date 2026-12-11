@@ -30,6 +30,24 @@ describe("publicDomain", () => {
     expect(publicDomain("")).toBeUndefined();
     expect(publicDomain(".")).toBeUndefined();
   });
+
+  it("canonicalizes non-canonical IDNA host forms to match scanTarget", () => {
+    for (const input of [
+      "ｅxample.com",
+      "https://ｅxample.com/path",
+      "exa\u00admple.com",
+      "ｗｗｗ.example.com",
+      "https://w\u00adww.ｅxample.com.",
+    ]) {
+      expect(publicDomain(input)).toBe("example.com");
+    }
+
+    for (const input of ["bu\u0308cher.example", "bü\u00adcher.example", "bücher.ｅxample"]) {
+      expect(publicDomain(input)).toBe("bücher.example");
+    }
+
+    expect(publicDomain("xn--bcher-kva.example")).toBe("xn--bcher-kva.example");
+  });
 });
 
 describe("scanTarget", () => {
@@ -291,9 +309,17 @@ describe("scanTarget", () => {
       domain: "xn--bcher-kva.example",
     });
 
+    expect(scanTarget("https://１.１.１.１")).toEqual({
+      ok: true,
+      url: "https://1.1.1.1/",
+      domain: "1.1.1.1",
+    });
+
     for (const local of [
       "https://１２７.０.０.１",
       "https://１２７.１",
+      "https://0x7f.1",
+      "https://0x7f.0.0.1",
       "https://ｗｗｗ.localhost",
       "https://ｗｗｗ.loc\u00adalhost",
     ]) {

@@ -79,6 +79,14 @@ const privateLiteral = (host: string): boolean => {
 const isLocalOrPrivate = (domain: string): boolean =>
   domain === "localhost" || (numericHost(domain) && privateLiteral(domain));
 
+const canonicalizeDomain = (rawDomain: string): Option.Option<string> =>
+  nonAsciiLabelSeparator.test(rawDomain)
+    ? Option.none()
+    : toAsciiHost(rawDomain).pipe(
+        Option.flatMap((asciiHost) => canonicalizeIdnaDomain(rawDomain, asciiHost)),
+        Option.map(canonicalSiteDomain),
+      );
+
 /** The website origin and domain of a checked scheme and host. */
 const websiteOf = (scheme: string, host: string): ScanTarget => {
   const rawDomain = canonicalSiteDomain(host);
@@ -86,13 +94,7 @@ const websiteOf = (scheme: string, host: string): ScanTarget => {
   if (isLocalOrPrivate(rawDomain)) {
     return refuse("Cannot scan local or private addresses");
   }
-  if (nonAsciiLabelSeparator.test(rawDomain)) {
-    return refuse("Please enter a valid domain");
-  }
-  const canonical = toAsciiHost(rawDomain).pipe(
-    Option.flatMap((asciiHost) => canonicalizeIdnaDomain(rawDomain, asciiHost)),
-    Option.map(canonicalSiteDomain),
-  );
+  const canonical = canonicalizeDomain(rawDomain);
   if (Option.isNone(canonical)) {
     return refuse("Please enter a valid domain");
   }
@@ -143,7 +145,11 @@ export const scanTarget = (input: string): ScanTarget => {
 /**
  * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
  * of `packages/report` (an optional scheme, the host in lower case, without
- * leading `www.` labels).
+ * leading `www.` labels), canonicalized with the same IDNA rule as `scanTarget`.
  */
 export const publicDomain = (input: string): string | undefined =>
-  Result.getOrUndefined(normalizeDomain(input));
+  Result.getOrUndefined(
+    Result.map(normalizeDomain(input), (domain) =>
+      Option.getOrElse(canonicalizeDomain(domain), () => domain),
+    ),
+  );
