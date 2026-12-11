@@ -419,12 +419,24 @@ const markdownOf = (context: Context): string | null =>
     ? pageMarkdown(context.url.pathname, context.site, context.shell)
     : null;
 
+const scanExportFormats = new Set(["markdown", "prompt"]);
+
+const hasScanExport = (url: URL): boolean => {
+  const format = url.searchParams.get("export");
+  return format !== null && scanExportFormats.has(format);
+};
+
 /**
  * The Markdown of a completed scan report (`PublicReportNegotiation`), with its canonical path in
- * `Link` before the links of the site. `null` for another path or a report that does not exist.
+ * `Link` before the links of the site. `null` for another path, a `?export=` download request, or
+ * a report that does not exist.
  */
 const scanMarkdownOf = async (context: Context): Promise<Response | null> => {
-  if (!isReadOnly(context) || !prefersMarkdown(context.request.headers.get("accept"))) {
+  if (
+    !isReadOnly(context) ||
+    hasScanExport(context.url) ||
+    !prefersMarkdown(context.request.headers.get("accept"))
+  ) {
     return null;
   }
   // `/internal/*` of the API Worker requires the shared secret of the binding.

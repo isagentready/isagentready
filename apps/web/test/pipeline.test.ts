@@ -197,6 +197,116 @@ describe("handleRequest", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("bypasses scan Markdown negotiation for ?export=prompt and ?export=markdown", async () => {
+    const { dependencies } = setup();
+    const routerCalls: Array<string> = [];
+    const scanApiCalls: Array<string> = [];
+    const scanApi = async (request: Request): Promise<Response> => {
+      const url = new URL(request.url);
+      scanApiCalls.push(url.pathname);
+      if (url.pathname === "/internal/web/scan-export") {
+        const format = url.searchParams.get("format");
+        return Response.json({
+          text: format === "prompt" ? "Prompt text for example.com" : "# Report for example.com",
+          path: "/en/scan/example.com",
+        });
+      }
+      return Response.json({ api: true });
+    };
+    const scanDependencies: PipelineDependencies = {
+      ...dependencies,
+      api: scanApi,
+      route: (pathname) =>
+        pathname.startsWith("/en/scan/")
+          ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
+          : dependencies.route(pathname),
+      start: async (request) => {
+        routerCalls.push(request.url);
+        const format = new URL(request.url).searchParams.get("export");
+        if (format === "prompt") {
+          return new Response("Prompt text for example.com", {
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "content-disposition": 'attachment; filename="prompt.txt"',
+              "x-robots-tag": "noindex, nofollow",
+            },
+          });
+        }
+        if (format === "markdown") {
+          return new Response("# Report for example.com", {
+            headers: {
+              "content-type": "text/markdown; charset=utf-8",
+              "content-disposition": 'attachment; filename="report.md"',
+              "x-robots-tag": "noindex, nofollow",
+            },
+          });
+        }
+        return new Response("<html><body>scan page</body></html>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      },
+    };
+
+    const promptResponse = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com?export=prompt", {
+        accept: "text/markdown",
+      }),
+      scanDependencies,
+    );
+    expect(promptResponse.status).toBe(200);
+    expect(promptResponse.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(promptResponse.headers.get("content-disposition")).toBe(
+      'attachment; filename="prompt.txt"',
+    );
+    expect(promptResponse.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(await promptResponse.text()).toBe("Prompt text for example.com");
+
+    const markdownResponse = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com?export=markdown", {
+        accept: "text/markdown",
+      }),
+      scanDependencies,
+    );
+    expect(markdownResponse.status).toBe(200);
+    expect(markdownResponse.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(markdownResponse.headers.get("content-disposition")).toBe(
+      'attachment; filename="report.md"',
+    );
+    expect(markdownResponse.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(await markdownResponse.text()).toBe("# Report for example.com");
+
+    expect(routerCalls).toEqual([
+      "https://isagentready.com/en/scan/example.com?export=prompt",
+      "https://isagentready.com/en/scan/example.com?export=markdown",
+    ]);
+    expect(scanApiCalls).toEqual([]);
+
+    const negotiated = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", {
+        accept: "text/markdown",
+      }),
+      scanDependencies,
+    );
+    expect(negotiated.status).toBe(200);
+    expect(negotiated.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(negotiated.headers.get("content-disposition")).toBeNull();
+    expect(negotiated.headers.get("x-robots-tag")).toBeNull();
+    expect(await negotiated.text()).toBe("# Report for example.com");
+    expect(routerCalls).toHaveLength(2);
+
+    const unknownExport = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com?export=other", {
+        accept: "text/markdown",
+      }),
+      scanDependencies,
+    );
+    expect(unknownExport.status).toBe(200);
+    expect(unknownExport.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(unknownExport.headers.get("content-disposition")).toBeNull();
+    expect(await unknownExport.text()).toBe("# Report for example.com");
+    expect(routerCalls).toHaveLength(2);
+  });
+
   it("gives the router an HTML Accept for JSON and Markdown clients", async () => {
     const { calls, dependencies } = setup();
     await handleRequest(
