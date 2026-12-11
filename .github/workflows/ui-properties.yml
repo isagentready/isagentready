@@ -78,4 +78,6 @@ jobs:
         with:
           name: bombadil-traces
           path: .bombadil/
+          # The folder name starts with a dot.
+          include-hidden-files: true
           retention-days: 14

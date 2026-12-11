@@ -65,7 +65,11 @@ const invalidFieldCount = extract(
 const horizontalOverflow = extract((state) => {
   const root = state.document.documentElement;
   const overflow = root.scrollWidth - root.clientWidth;
-  if (overflow <= 1) {
+  // During a view transition, the overlay of the transition covers the viewport with the
+  // scrollbar. With a classic scrollbar (Linux, Windows), the page is then wider by the width of
+  // the scrollbar. The theme toggle starts such a transition. The next state after the
+  // transition shows a real overflow.
+  if (overflow <= 1 || state.document.activeViewTransition !== null) {
     return { overflow: 0, culprit: null };
   }
   const culprit = [...state.document.querySelectorAll("body *")]
