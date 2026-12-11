@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { website } from "../../../packages/db/test/support/fixtures.ts";
 import type { FetchedIcon } from "../src/favicon/faviconCache.ts";
@@ -84,6 +85,56 @@ describe("the favicon route", () => {
       }),
     );
   });
+
+  it.effect(
+    "serves valid hostnames longer than 100 characters up to 253 characters, including Unicode",
+    () => {
+      const fetched: Array<string> = [];
+      const domain109 = `${Str.repeat(50)("a")}.${Str.repeat(50)("b")}.example`;
+      const domain253 = `${Str.repeat(63)("a")}.${Str.repeat(63)("b")}.${Str.repeat(63)("c")}.${Str.repeat(53)("d")}.example`;
+      const unicodeLabel = Str.repeat(25)("ü");
+      const unicodeLong = `${unicodeLabel}.${unicodeLabel}.${unicodeLabel}.${unicodeLabel}.example`;
+      const unicodeLongAscii = new URL(`https://${unicodeLong}`).hostname;
+      const domain254 = `${Str.repeat(63)("a")}.${Str.repeat(63)("b")}.${Str.repeat(63)("c")}.${Str.repeat(54)("d")}.example`;
+      const google109 = `https://www.google.com/s2/favicons?domain=${domain109}&sz=64`;
+      const google253 = `https://www.google.com/s2/favicons?domain=${domain253}&sz=64`;
+      const googleUnicode = `https://www.google.com/s2/favicons?domain=${unicodeLongAscii}&sz=64`;
+      return run(
+        new Map([
+          [google109, { status: 200, contentType: "image/png", body: PNG }],
+          [google253, { status: 200, contentType: "image/png", body: PNG }],
+          [googleUnicode, { status: 200, contentType: "image/png", body: PNG }],
+        ]),
+        fetched,
+        Effect.gen(function* () {
+          expect(domain109).toHaveLength(109);
+          expect(domain253).toHaveLength(253);
+          expect(domain254).toHaveLength(254);
+          expect(unicodeLong.length).toBeGreaterThan(100);
+          expect(encodeURIComponent(unicodeLong).length).toBeGreaterThan(512);
+          expect(unicodeLongAscii.length).toBeLessThanOrEqual(253);
+
+          yield* website(domain109);
+          const response109 = yield* get(domain109);
+          expect(response109.status).toBe(200);
+          expect(response109.headers.get("content-type")).toBe("image/png");
+
+          yield* website(domain253);
+          const response253 = yield* get(domain253);
+          expect(response253.status).toBe(200);
+          expect(response253.headers.get("content-type")).toBe("image/png");
+
+          yield* website(unicodeLong);
+          const responseUnicode = yield* get(encodeURIComponent(unicodeLong));
+          expect(responseUnicode.status).toBe(200);
+          expect(responseUnicode.headers.get("content-type")).toBe("image/png");
+
+          expect((yield* get(domain254)).status).toBe(400);
+          expect(fetched).toEqual([google109, google253, googleUnicode]);
+        }),
+      );
+    },
+  );
 
   it.effect(
     "serves an internationalized domain using its Unicode website row and punycode fetch",

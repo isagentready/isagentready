@@ -6,6 +6,7 @@
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Etag from "effect/http/Etag";
+import type * as FindMyWay from "effect/http/FindMyWay";
 import type * as HttpPlatform from "effect/http/HttpPlatform";
 import type * as HttpRouter from "effect/http/HttpRouter";
 import * as Layer from "effect/Layer";
@@ -24,6 +25,15 @@ import { IsAgentReadyApi } from "./Api.ts";
 import { ApiNegotiation } from "./frame/negotiation.ts";
 import { apiHandlers } from "./handlers/apiHandlers.ts";
 import type { RouteRequirements } from "./services.ts";
+
+/**
+ * Router options shared by the Worker and its HTTP tests.
+ * Raises `maxParamLength` above the 100-character default so valid hostnames
+ * up to 253 characters (and suffixes such as `.svg`) reach route validators.
+ */
+export const workerRouterConfig: Partial<FindMyWay.RouterConfig> = {
+  maxParamLength: 512,
+};
 
 /** The routes of the Worker. `testRoutes` adds the routes of a test lane. */
 export const workerRoutes = (
