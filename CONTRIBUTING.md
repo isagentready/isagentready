@@ -72,6 +72,18 @@ The template has three optional sections for work that the change leaves:
 - "Possible follow-ups": ideas with no known need. These need no issue.
 - "Known limits": intended behavior, or a limit that only a change of the design can remove. These need no issue.
 
+### CI
+
+The "CI" workflow runs these jobs on each pull request and on each push to `main`:
+
+- "Check, test and fallow": gitleaks, the content checks, `pnpm check`, `pnpm test` and `pnpm fallow`.
+- "Stack tests": `pnpm test:stack` in local workerd and Docker. This job is not required yet.
+- "CI gate": passes only when each required job of the "CI" workflow passes.
+
+A gate job cannot read the jobs of other workflows. Branch protection of `main` requires "Check, test and fallow" today. The plan is to require "CI gate" in its place. The checks of the other workflows stay required: "Dependency review", "Commit messages", "CodeQL" and its "Analyze" jobs.
+
+The "Self-scan" workflow scans `https://isagentready.com` once each week with `pnpm scan --min-grade`. It fails when the grade falls below the minimum grade.
+
 A change to a score, a weight or a checkpoint needs a methodology version and a decision of the maintainer. Open an issue first. See [docs/features/methodology.md](docs/features/methodology.md).
 
 ## Deploys

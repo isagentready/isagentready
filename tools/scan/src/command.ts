@@ -1,5 +1,6 @@
 /**
- * The command of `pnpm scan <url> [--json] [--out file] [--methodology version]`:
+ * The command of
+ * `pnpm scan <url> [--json] [--out file] [--methodology version] [--min-grade grade]`:
  * one scan with the local scanner code, the replacement of
  * `mix isagentready.scan_url`. It needs no database and no queue, and it
  * stores nothing.
@@ -9,6 +10,10 @@
  * the scan runner: the same code as the scan runner container. The transport
  * refuses private and loopback addresses, so the command cannot scan a local
  * site.
+ *
+ * With `--min-grade`, the command exits with code 1 when the score of the
+ * site is below the minimum score of that grade. The weekly self-scan in CI
+ * uses it.
  */
 import { OutboundTransport as PinnedTransport } from "@isagentready/outbound-transport";
 import { nodeOutboundTransportLayer } from "@isagentready/outbound-transport/node";
@@ -23,6 +28,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
+import { gradeShortfall, type MinimumGradeInput, minimumGradeChoices } from "./minimumGrade.ts";
 import { summaryLines } from "./summary.ts";
 
 /** A scan that ended without a result, with the reason that the Mix task prints. */
@@ -93,6 +99,19 @@ const report = (
     }
   });
 
+/** Fails with the reason when `result` does not reach the minimum score of `--min-grade`. */
+export const enforceMinimumGrade = (
+  result: MinimumGradeInput,
+  minimumScore: Option.Option<number>,
+): Effect.Effect<void, ScanCommandError> =>
+  Option.match(
+    Option.flatMap(minimumScore, (minimum) => gradeShortfall(result, minimum)),
+    {
+      onNone: () => Effect.void,
+      onSome: (message) => Effect.fail(new ScanCommandError({ message })),
+    },
+  );
+
 /** The scan command on the Node transport of the scan runner. */
 export const nodeScanCommand = Command.make(
   "scan",
@@ -108,6 +127,12 @@ export const nodeScanCommand = Command.make(
     ),
     methodology: Flag.String("methodology").pipe(
       Flag.withDescription("The methodology version. Default: the current version."),
+      Flag.optional,
+    ),
+    minGrade: Flag.ChoiceWithValue("min-grade", minimumGradeChoices).pipe(
+      Flag.withDescription(
+        "Exit with code 1 when the grade is below this grade of the current methodology.",
+      ),
       Flag.optional,
     ),
   },
@@ -129,5 +154,6 @@ export const nodeScanCommand = Command.make(
         ),
       );
       yield* report(result, options);
+      yield* enforceMinimumGrade(result, options.minGrade);
     }),
 );
