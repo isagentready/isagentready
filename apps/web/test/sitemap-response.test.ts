@@ -3,7 +3,7 @@
  * wired through `sitemapProviders`, `internalApi`, and `api-client.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { sitemapResponse } from "../src/server/sitemap-response.ts";
+import { sitemapFileResponse, sitemapIndexResponse } from "../src/server/sitemap-response.ts";
 
 const apiState: {
   fetch: (request: Request) => Promise<Response>;
@@ -27,7 +27,7 @@ const req = (path: string, ip = "198.51.100.12") =>
     headers: { "cf-connecting-ip": ip },
   });
 
-describe("sitemapResponse", () => {
+describe("sitemap responses", () => {
   beforeEach(() => {
     apiState.secret = "test-internal-secret";
     apiState.fetch = () => Promise.resolve(new Response("[]", { status: 200 }));
@@ -55,7 +55,7 @@ describe("sitemapResponse", () => {
       });
     };
 
-    const indexResponse = await sitemapResponse(req("/sitemap.xml"), "index");
+    const indexResponse = await sitemapIndexResponse(req("/sitemap.xml"));
     expect(indexResponse.status).toBe(200);
     expect(indexResponse.headers.get("content-type")).toBe("application/xml; charset=utf-8");
     const indexXml = await indexResponse.text();
@@ -76,7 +76,7 @@ describe("sitemapResponse", () => {
       },
     ]);
 
-    const staticResponse = await sitemapResponse(req("/sitemaps/static.xml"), "static.xml");
+    const staticResponse = await sitemapFileResponse(req("/sitemaps/static.xml"), "static.xml");
     expect(staticResponse.status).toBe(200);
     const staticXml = await staticResponse.text();
     expect(staticXml).toContain(
@@ -86,25 +86,25 @@ describe("sitemapResponse", () => {
       "<loc>https://isagentready.com/en/rankings</loc>\n    <lastmod>2026-11-30</lastmod>",
     );
 
-    const chunk1 = await sitemapResponse(req("/sitemaps/scans-1.xml"), "scans-1.xml");
+    const chunk1 = await sitemapFileResponse(req("/sitemaps/scans-1.xml"), "scans-1.xml");
     expect(chunk1.status).toBe(200);
     const chunk1Xml = await chunk1.text();
     expect(chunk1Xml).toContain("<loc>https://isagentready.com/en/scan/site-0.example</loc>");
     expect(chunk1Xml).toContain("<loc>https://isagentready.com/nl/scan/site-399.example</loc>");
     expect(chunk1Xml).not.toContain("site-400.example");
 
-    const chunk2 = await sitemapResponse(req("/sitemaps/scans-2.xml"), "scans-2.xml");
+    const chunk2 = await sitemapFileResponse(req("/sitemaps/scans-2.xml"), "scans-2.xml");
     expect(chunk2.status).toBe(200);
     const chunk2Xml = await chunk2.text();
     expect(chunk2Xml).toContain("<loc>https://isagentready.com/en/scan/site-400.example</loc>");
 
-    const missing = await sitemapResponse(req("/sitemaps/scans-3.xml"), "scans-3.xml");
+    const missing = await sitemapFileResponse(req("/sitemaps/scans-3.xml"), "scans-3.xml");
     expect(missing.status).toBe(404);
   });
 
   it("returns 503 without caching when the internal API fails or returns invalid data", async () => {
     apiState.fetch = async () => new Response("error", { status: 503 });
-    const unavailable = await sitemapResponse(req("/sitemap.xml"), "index");
+    const unavailable = await sitemapIndexResponse(req("/sitemap.xml"));
     expect(unavailable.status).toBe(503);
     expect(unavailable.headers.get("cache-control")).toBe("no-store");
 
@@ -113,7 +113,7 @@ describe("sitemapResponse", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    const invalid = await sitemapResponse(req("/sitemaps/scans-1.xml"), "scans-1.xml");
+    const invalid = await sitemapFileResponse(req("/sitemaps/scans-1.xml"), "scans-1.xml");
     expect(invalid.status).toBe(503);
     expect(invalid.headers.get("cache-control")).toBe("no-store");
   });
@@ -124,7 +124,7 @@ describe("sitemapResponse", () => {
         status: 429,
         headers: { "retry-after": "120" },
       });
-    const limited = await sitemapResponse(req("/sitemap.xml"), "index");
+    const limited = await sitemapIndexResponse(req("/sitemap.xml"));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBe("120");
     expect(limited.headers.get("cache-control")).toBe("no-store");
@@ -137,8 +137,8 @@ describe("sitemapResponse", () => {
       return new Response("error", { status: 503 });
     };
 
-    for (const filename of ["missing.xml", "scans-0.xml", "../etc.xml"]) {
-      const response = await sitemapResponse(req(`/sitemaps/${filename}`), filename);
+    for (const filename of ["index", "missing.xml", "scans-0.xml", "../etc.xml"]) {
+      const response = await sitemapFileResponse(req(`/sitemaps/${filename}`), filename);
       expect(response.status, filename).toBe(404);
     }
     expect(calls).toEqual([]);

@@ -55,17 +55,23 @@ const input = async (request: Request): Promise<SitemapInput | Response> => {
   };
 };
 
-/** `index` gives `/sitemap.xml`. Each other name is a file of `/sitemaps`. */
-export const sitemapResponse = async (request: Request, file: string): Promise<Response> => {
-  if (file !== "index" && file !== "static.xml" && scanSitemapPage(file) === null) {
+/** `GET /sitemap.xml`: the sitemap index. */
+export const sitemapIndexResponse = async (request: Request): Promise<Response> => {
+  const data = await input(request);
+  if (data instanceof Response) {
+    return data;
+  }
+  return xml(sitemapIndex(data));
+};
+
+/** `GET /sitemaps/:filename`: `static.xml` or a `scans-<n>.xml` page. */
+export const sitemapFileResponse = async (request: Request, file: string): Promise<Response> => {
+  if (file !== "static.xml" && scanSitemapPage(file) === null) {
     return notFound();
   }
   const data = await input(request);
   if (data instanceof Response) {
     return data;
-  }
-  if (file === "index") {
-    return xml(sitemapIndex(data));
   }
   if (file === "static.xml") {
     return xml(staticSitemap(data));
