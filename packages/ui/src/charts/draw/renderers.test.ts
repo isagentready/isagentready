@@ -288,6 +288,65 @@ test("the comparison radar keeps room for the widest value row beside the radar"
   expect(width / 2 + cardPadding - Math.max(...starts)).toBeGreaterThanOrEqual(widestValueRow);
 });
 
+/** The y of a `translate(x, y)` transform. */
+const translateY = (element: Element | null | undefined): number =>
+  Number(/translate\([^,]+,\s*([^)]+)\)/.exec(element?.getAttribute("transform") ?? "")?.[1]);
+
+test.each([
+  { width: 450, axes: ["Access", "Content", "Interaction", "Security"] },
+  {
+    width: 340,
+    axes: ["Access and discovery", "Readable content", "Interaction", "Agent interfaces"],
+  },
+  { width: 450, axes: ["Access", "Content", "Interaction", "Security", "Speed"] },
+])(
+  "the comparison radar draws the legend below the bottom axis label (width $width, $axes.length axes)",
+  ({ width, axes }) => {
+    const element = container("comparison-legend", width);
+    const data = axes.map((axis) => ({ axis, value: 100, weight: 25 }));
+    const stop = mountComparisonRadarChart(element, {
+      data1: data,
+      data2: data,
+      domain1: "example.com",
+      domain2: "example.org",
+      height: 420,
+      showLabels: true,
+      showValues: true,
+      showWeights: true,
+      showGrid: false,
+      levels: 5,
+      animate: false,
+    });
+    const svg = element.querySelector("svg");
+    const center = translateY(svg?.querySelector(":scope > g"));
+    // The lowest edge of each axis label: the label position, plus the lowest line and half its font size.
+    const labelBottoms = [...element.querySelectorAll('g[pointer-events="none"]')].map((group) => {
+      const lines = [...group.querySelectorAll("text, tspan[x]")].map(
+        (line) =>
+          Number(line.getAttribute("dy") ?? 0) +
+          (line.tagName.toLowerCase() === "tspan"
+            ? Number(line.closest("text")?.getAttribute("dy") ?? 0)
+            : 0) +
+          Number.parseFloat(
+            line.getAttribute("font-size") ??
+              line.closest("text")?.getAttribute("font-size") ??
+              "0",
+          ) /
+            2,
+      );
+      return translateY(group) + Math.max(...lines);
+    });
+    const legend = element.querySelector('circle[r="6"]')?.parentElement;
+    const legendTop = translateY(legend) - 6;
+    const legendBottom = translateY(legend) + 6;
+    const height = Number(svg?.getAttribute("height"));
+    stop();
+    expect(labelBottoms).toHaveLength(axes.length);
+    expect(legendTop - center).toBeGreaterThan(Math.max(...labelBottoms));
+    expect(legendBottom).toBeLessThanOrEqual(height);
+  },
+);
+
 test("the sparkline draws the area, the line and the end dot", () => {
   const element = container("spark", 200);
   const stop = hostChart(
