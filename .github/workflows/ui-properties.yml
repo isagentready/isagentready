@@ -1,0 +1,100 @@
+name: UI properties
+
+# Bombadil explores the website of a local stack at random and checks the UI
+# properties of test/stack/ui-properties/spec/specification.ts in each state.
+# See docs/development/ui-properties.md.
+#
+# The job is not a part of the CI gate: the stack start takes about 10
+# minutes. A pull request that changes the website runs a short exploration
+# next to CI. Each night, a longer exploration runs on main.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/ui/**"
+      - "packages/i18n/**"
+      - "packages/scan-page/**"
+      - "packages/scan-progress/**"
+      - "packages/rankings-page/**"
+      - "packages/monitoring-page/**"
+      - "test/stack/ui-properties/**"
+      - ".github/workflows/ui-properties.yml"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      time-limit:
+        description: "The time that Bombadil explores each viewport, at most 20m, for example 10m"
+        required: false
+        default: "10m"
+
+permissions: {}
+
+concurrency:
+  group: ui-properties-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  explore:
+    name: Bombadil exploration
+    runs-on: ubuntu-latest
+    # The stack start (about 10 minutes), two explorations of at most 20 minutes, and a shrink of
+    # at most 5 minutes for each viewport.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      # The time for each viewport (phone and desktop): 2 minutes on a pull request, 10 minutes
+      # each night, the input on a manual run.
+      BOMBADIL_TIME_LIMIT: ${{ github.event_name == 'pull_request' && '2m' || inputs.time-limit || '10m' }}
+      BOMBADIL_OUTPUT_DIR: ${{ github.workspace }}/.bombadil
+      # The hosted runner has no user namespaces for the sandbox of Chromium.
+      BOMBADIL_NO_SANDBOX: "true"
+      # The headless shell stopped on this runner with "previous begin frame still pending".
+      BOMBADIL_CHROME_VARIANT: full
+    steps:
+      # A wrong time limit fails here, before the stack starts.
+      - name: Check the time limit
+        run: |
+          case "${BOMBADIL_TIME_LIMIT}" in
+            [1-9]s | [1-9][0-9]s | [1-9]m | 1[0-9]m | 20m) ;;
+            *)
+              echo "The time limit must be from 1s to 20m, for example 10m."
+              exit 1
+              ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Bombadil starts the full Chromium of the pinned Playwright.
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The runner has no Cloudflare credentials. The lane runs the stack in
+      # local workerd and Docker only.
+      - name: Explore
+        run: pnpm test:ui-properties
+
+      # The trace has a screenshot of each state. Open it with
+      # `pnpm exec bombadil browser inspect <file>`.
+      - name: Keep the traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bombadil-traces
+          path: .bombadil/
+          # The folder name starts with a dot.
+          include-hidden-files: true
+          retention-days: 14

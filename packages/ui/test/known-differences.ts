@@ -204,6 +204,17 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
       ),
   },
   {
+    story: "features/empty_state",
+    group: "all",
+    reason:
+      "The description wraps anywhere: a typed domain with a label of 63 characters made the page wider than a phone (`empty-state-wrap.test.tsx`).",
+    phoenix: (html) =>
+      html.replaceAll(
+        "text-sm text-base-content/65 max-w-sm mt-2 leading-relaxed",
+        "text-sm text-base-content/65 max-w-sm mt-2 leading-relaxed wrap-anywhere",
+      ),
+  },
+  {
     story: "features/stage_strip",
     group: 1,
     reason:

@@ -11,6 +11,7 @@
   "entry": [
     "alchemy.run.ts",
     "test/stack/**/*.test.ts",
+    "test/stack/ui-properties/spec/specification.ts",
     "tooling/oxlint/*.ts",
     "apps/web/scripts/*.ts",
     "tooling/rendering/embed-fonts.ts",

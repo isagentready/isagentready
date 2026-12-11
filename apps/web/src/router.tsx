@@ -1,15 +1,11 @@
 import { getLocale } from "@isagentready/i18n";
-import {
-  createRouter,
-  parseSearchWith,
-  stringifySearchWith,
-  useRouter,
-} from "@tanstack/react-router";
+import { createRouter, useRouter } from "@tanstack/react-router";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { createElement, type ReactElement } from "react";
 import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
+import { routerUrlOptions } from "./shell/router-url-options.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
 export type RequestContext = { readonly shell: ShellConfig; readonly nonce: string };
@@ -27,12 +23,7 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
     routeTree,
     defaultErrorComponent: DefaultServerError,
     scrollRestoration: true,
-    // Phoenix serves `/en` and `/en/` without a redirect. The router keeps the path as it is.
-    trailingSlash: "preserve",
-    // A query value is a plain string, as in Phoenix. The default JSON encoding would turn
-    // `?page=1` into `?page=%221%22` and redirect to it.
-    parseSearch: parseSearchWith((value) => value),
-    stringifySearch: stringifySearchWith((value) => String(value)),
+    ...routerUrlOptions,
     context: { shell },
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
     // The browser receives the shell config with the dehydrated state of the server.

@@ -19,6 +19,7 @@ npm-debug.log
 .fallow/
 .replay/
 .selfscan/
+.bombadil/
 
 # IDE and editor state
 .cursor/

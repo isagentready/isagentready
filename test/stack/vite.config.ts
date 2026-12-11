@@ -95,7 +95,13 @@ class StackSequencer extends BaseSequencer {
   }
 }
 
-/** Finds every `*.test.ts` file under `test/stack`, relative to `root`. */
+/**
+ * The folders of other lanes inside `test/stack`. They have their own Vitest config:
+ * `ui-properties` runs Bombadil (`pnpm test:ui-properties`).
+ */
+const OTHER_LANES: ReadonlySet<string> = new Set(["ui-properties"]);
+
+/** Finds every `*.test.ts` file under `test/stack`, outside `OTHER_LANES`, relative to `root`. */
 const discoverStackTestFiles = (
   workspaceRoot: string,
 ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
@@ -107,7 +113,8 @@ const discoverStackTestFiles = (
     ): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
         const entries = yield* fs.readDirectory(dir).pipe(Effect.orDie);
-        const nested = yield* Effect.forEach(entries, (entry) => {
+        const ownEntries = Arr.filter(entries, (entry) => !OTHER_LANES.has(entry));
+        const nested = yield* Effect.forEach(ownEntries, (entry) => {
           const full = path.join(dir, entry);
           return Effect.flatMap(fs.stat(full).pipe(Effect.orDie), (info) => {
             if (info.type === "Directory") {

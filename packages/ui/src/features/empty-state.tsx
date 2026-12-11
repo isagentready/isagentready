@@ -43,7 +43,10 @@ export const EmptyState = ({
         {title}
       </Heading>
       {description !== null && description !== undefined && (
-        <p className="text-sm text-base-content/65 max-w-sm mt-2 leading-relaxed">{description}</p>
+        // `wrap-anywhere`: a description can hold a typed domain with a label of 63 characters.
+        <p className="text-sm text-base-content/65 max-w-sm mt-2 leading-relaxed wrap-anywhere">
+          {description}
+        </p>
       )}
       {children !== undefined && children !== null && <div className="mt-6">{children}</div>}
     </div>
