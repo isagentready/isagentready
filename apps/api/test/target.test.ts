@@ -237,6 +237,85 @@ describe("scanTarget", () => {
       });
     }
   });
+
+  it("normalizes non-canonical IDNA host forms to the canonical website domain", () => {
+    for (const input of [
+      "https://ｅxample.com",
+      "https://ＥＸＡＭＰＬＥ.ＣＯＭ",
+      "https://exa\u00admple.com",
+      "https://ｗｗｗ.example.com",
+      "https://ｗｗｗ.ｅxample.com.",
+      "https://ＷＷＷ.www.w\u00adww.ｅxample.com",
+      "https://w\u00adww.example.com",
+      "https://example\u200b.com",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: true,
+        url: "https://example.com/",
+        domain: "example.com",
+      });
+    }
+
+    expect(scanTarget("https://ﬁle.example")).toEqual({
+      ok: true,
+      url: "https://file.example/",
+      domain: "file.example",
+    });
+
+    expect(scanTarget("https://日本語\u00ad.example")).toEqual({
+      ok: true,
+      url: "https://日本語.example/",
+      domain: "日本語.example",
+    });
+
+    for (const input of [
+      "https://bu\u0308cher.example",
+      "https://bü\u00adcher.example",
+      "https://bücher.ｅxample",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: true,
+        url: "https://bücher.example/",
+        domain: "bücher.example",
+      });
+    }
+
+    expect(scanTarget("https://straße.de")).toEqual({
+      ok: true,
+      url: "https://straße.de/",
+      domain: "straße.de",
+    });
+    expect(scanTarget("https://xn--bcher-kva.example")).toEqual({
+      ok: true,
+      url: "https://xn--bcher-kva.example/",
+      domain: "xn--bcher-kva.example",
+    });
+
+    for (const local of [
+      "https://１２７.０.０.１",
+      "https://１２７.１",
+      "https://ｗｗｗ.localhost",
+      "https://ｗｗｗ.loc\u00adalhost",
+    ]) {
+      expect(scanTarget(local)).toEqual({
+        ok: false,
+        message: "Cannot scan local or private addresses",
+      });
+    }
+
+    for (const invalid of [
+      "https://ｗｗｗ.com",
+      "https://ｗｗｗ.127.0.0.1",
+      "https://\u00ad.example.com",
+      "https://example.com.\u00ad",
+      "https://www.loc\u00adalhost",
+    ]) {
+      expect(scanTarget(invalid)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+  });
 });
 
 describe("boundScanInput", () => {

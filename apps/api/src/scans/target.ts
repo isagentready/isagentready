@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { normalizeDomain } from "@isagentready/report/routes";
-import { toAsciiHost } from "./asciiHost.ts";
+import { canonicalizeIdnaDomain, toAsciiHost } from "./asciiHost.ts";
 
 type ScanTarget =
   | { readonly ok: true; readonly url: string; readonly domain: string }
@@ -76,17 +76,33 @@ const privateLiteral = (host: string): boolean => {
   return address !== undefined && !globallyRoutable(address);
 };
 
+const isLocalOrPrivate = (domain: string): boolean =>
+  domain === "localhost" || (numericHost(domain) && privateLiteral(domain));
+
 /** The website origin and domain of a checked scheme and host. */
 const websiteOf = (scheme: string, host: string): ScanTarget => {
-  const domain = canonicalSiteDomain(host);
+  const rawDomain = canonicalSiteDomain(host);
   // A host such as `www.127.0.0.1` or `127.0.0.1.` becomes an IP literal without its `www.` labels or trailing dot.
-  if (domain === "localhost" || (numericHost(domain) && privateLiteral(domain))) {
+  if (isLocalOrPrivate(rawDomain)) {
+    return refuse("Cannot scan local or private addresses");
+  }
+  if (nonAsciiLabelSeparator.test(rawDomain)) {
+    return refuse("Please enter a valid domain");
+  }
+  const canonical = toAsciiHost(rawDomain).pipe(
+    Option.flatMap((asciiHost) => canonicalizeIdnaDomain(rawDomain, asciiHost)),
+    Option.map(canonicalSiteDomain),
+  );
+  if (Option.isNone(canonical)) {
+    return refuse("Please enter a valid domain");
+  }
+  const domain = canonical.value;
+  if (isLocalOrPrivate(domain)) {
     return refuse("Cannot scan local or private addresses");
   }
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
   if (
-    nonAsciiLabelSeparator.test(domain) ||
-    Option.isNone(toAsciiHost(domain)) ||
+    (domain !== rawDomain && Option.isNone(toAsciiHost(domain))) ||
     encoder.encode(origin).length > MAX_URL_BYTES
   ) {
     return refuse("Please enter a valid domain");
