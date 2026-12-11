@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { mountComparisonRadarChart } from "./comparison-radar-chart.ts";
 import { hostChart } from "./chart-host.ts";
 import { mountRadarChart } from "./radar-chart.ts";
@@ -384,6 +384,47 @@ test.each([
   expect(labelBottoms).toHaveLength(fixture.axes.length);
   expect(legendTop).toBeGreaterThan(Math.max(...labelBottoms, ...dotBottoms));
   expect(legendBottom).toBeLessThanOrEqual(height);
+});
+
+test("the comparison radar keeps the legend below the dots while the polygons grow", () => {
+  const frames: Array<FrameRequestCallback> = [];
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback): number =>
+    frames.push(callback),
+  );
+  const element = container("comparison-grow", 450);
+  const data = (axes: ReadonlyArray<string>): ReadonlyArray<{ axis: string; value: number }> =>
+    axes.map((axis) => ({ axis, value: 100 }));
+  const stop = mountComparisonRadarChart(element, {
+    data1: data(fourAxes.slice(0, 3)),
+    data2: data(fourAxes),
+    domain1: "example.com",
+    domain2: "example.org",
+    height: 420,
+    showLabels: true,
+    showValues: false,
+    showWeights: false,
+    showGrid: false,
+    levels: 5,
+    animate: true,
+  });
+  const center = translateY(element.querySelector("svg > g"));
+  const legendTop = translateY(element.querySelector('circle[r="6"]')?.parentElement) - 6 - center;
+  // The elastic ease goes past the value before it settles. Each frame is 4 ms after the last.
+  let lowestDot = Number.NEGATIVE_INFINITY;
+  for (let frame = frames.shift(); frame !== undefined; frame = frames.shift()) {
+    now += 4;
+    frame(now);
+    for (const dot of element.querySelectorAll('circle[r="5"]')) {
+      lowestDot = Math.max(lowestDot, Number(dot.getAttribute("cy")) + 6);
+    }
+  }
+  stop();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  expect(now).toBeGreaterThan(600);
+  expect(legendTop).toBeGreaterThan(lowestDot);
 });
 
 test("the sparkline draws the area, the line and the end dot", () => {

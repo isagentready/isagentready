@@ -77,6 +77,12 @@ const nameLineHeight = 15;
 /** The radius of a legend dot. The legend line is as high as the dot. */
 const legendDot = 6;
 
+/** The ease of the polygons when they grow. It goes past the value and settles back. */
+const growEase = easeElasticOut.amplitude(1.01).period(0.7);
+
+/** The largest value of the grow ease: how far past the outer ring a dot with 100 can go. */
+const growPeak = Math.max(1, ...Array.from({ length: 1001 }, (_, step) => growEase(step / 1000)));
+
 /** The radius of a polygon dot. Its 2 px stroke adds 1 px outside the radius. */
 const dotRadius = 5;
 
@@ -112,8 +118,8 @@ const legendY = (layout: LabelFrame): number => {
   }
   const labels = config.data1.map((datum, index) => labelBottom(layout, datum, index));
   // A polygon of the second website can have more axes than the labels, so the legend also stays
-  // below the outer ring, where a dot with a value of 100 can be.
-  return Math.max(radius + dotRadius + 1, ...labels) + legendGap + legendDot;
+  // below the lowest place of a dot with a value of 100, also at the peak of the grow ease.
+  return Math.max(radius * growPeak + dotRadius + 1, ...labels) + legendGap + legendDot;
 };
 
 const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index: number): void => {
@@ -323,7 +329,7 @@ const growBoth = (
     ],
     path,
     r,
-    easeElasticOut.amplitude(1.01).period(0.7),
+    growEase,
   );
 
 /**
