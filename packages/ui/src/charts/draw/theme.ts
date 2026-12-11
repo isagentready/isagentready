@@ -141,3 +141,52 @@ export const getTrackColor = (name: string | null, element: Element): string =>
   name === null || (onCardFill(element) && chartColorNames.includes(name))
     ? getThemeColors(element).gridLine
     : getColor(name, element);
+
+/** The relative luminance (WCAG 2) of the sRGB channels, each in 0 to 255. */
+const channelLuminance = (red: number, green: number, blue: number): number => {
+  const linear = (channel: number): number => {
+    const srgb = Math.min(Math.max(channel, 0), 255) / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+};
+
+/**
+ * The relative luminance of a `#rgb`, `#rrggbb` or opaque `rgb()` color, or null for another
+ * value. An `rgb()` color with an alpha value also gives null.
+ */
+const colorLuminance = (color: string): number | null => {
+  const value = color.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
+  if (hex !== undefined) {
+    const digits = Number.parseInt(hex.length === 3 ? hex.replaceAll(/./g, "$&$&") : hex, 16);
+    return channelLuminance((digits >> 16) & 255, (digits >> 8) & 255, digits & 255);
+  }
+  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*\)$/i.exec(
+    value,
+  );
+  return rgb === null ? null : channelLuminance(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]));
+};
+
+/** The label colors on a filled shape, in order of preference, with their luminance. */
+const labelColors: ReadonlyArray<readonly [color: string, luminance: number]> = [
+  ["#FFFFFF", 1],
+  [cardFillInk, colorLuminance(cardFillInk) ?? 0],
+  ["#000000", 0],
+];
+
+/**
+ * The color of text on a fill: white, ink or black. The first color with 4.5:1 contrast on the
+ * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque fill, so a hex
+ * fill always gets a readable color. A fill in another format keeps white.
+ */
+export const labelColorOn = (fill: string): string => {
+  const fillLuminance = colorLuminance(fill);
+  if (fillLuminance === null) {
+    return "#FFFFFF";
+  }
+  const contrast = (luminance: number): number =>
+    (Math.max(luminance, fillLuminance) + 0.05) / (Math.min(luminance, fillLuminance) + 0.05);
+  const readable = labelColors.find(([, luminance]) => contrast(luminance) >= 4.5);
+  return readable?.[0] ?? "#FFFFFF";
+};
