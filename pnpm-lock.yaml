@@ -46,7 +46,7 @@ overrides:
   undici@>=7.0.0 <7.30.1: ^7.30.1
 
 patchedDependencies:
-  '@alchemy.run/cloudflare@2.0.0-beta.87': 4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba
+  '@alchemy.run/cloudflare@2.0.0-beta.87': ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977
   alchemy@2.0.0-beta.87: 788c617ca40fdf9c375c8d6a18cadab1c37eec4cc0cc62fb7ae477c652e9e357
 
 importers:
@@ -55,7 +55,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba)(4ba6420788d9c6395714df7092e46f61)
+        version: 2.0.0-beta.87(patch_hash=ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977)(4ba6420788d9c6395714df7092e46f61)
       alchemy:
         specifier: 'catalog:'
         version: 2.0.0-beta.87(patch_hash=788c617ca40fdf9c375c8d6a18cadab1c37eec4cc0cc62fb7ae477c652e9e357)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.23)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(ws@8.23.1)
@@ -119,7 +119,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba)(4ba6420788d9c6395714df7092e46f61)
+        version: 2.0.0-beta.87(patch_hash=ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977)(4ba6420788d9c6395714df7092e46f61)
       '@fallow-cli/beacon':
         specifier: 0.12.0
         version: 0.12.0
@@ -201,7 +201,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba)(4ba6420788d9c6395714df7092e46f61)
+        version: 2.0.0-beta.87(patch_hash=ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977)(4ba6420788d9c6395714df7092e46f61)
       '@fallow-cli/beacon':
         specifier: 0.12.0
         version: 0.12.0
@@ -228,7 +228,7 @@ importers:
     dependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(patch_hash=4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba)(4ba6420788d9c6395714df7092e46f61)
+        version: 2.0.0-beta.87(patch_hash=ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977)(4ba6420788d9c6395714df7092e46f61)
       '@isagentready/api':
         specifier: workspace:*
         version: link:../api
@@ -5968,7 +5968,7 @@ snapshots:
       - vue-tsc
       - yaml
 
-  '@alchemy.run/cloudflare@2.0.0-beta.87(patch_hash=4663c692ffe1036423a66f7f6a2eae0aa53350e05f2580f2efd26c0eea4246ba)(4ba6420788d9c6395714df7092e46f61)':
+  '@alchemy.run/cloudflare@2.0.0-beta.87(patch_hash=ec6c3124e5f2621fa8723c0ce09687782d5078b5be0c180a7054161e7cf83977)(4ba6420788d9c6395714df7092e46f61)':
     dependencies:
       '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(patch_hash=788c617ca40fdf9c375c8d6a18cadab1c37eec4cc0cc62fb7ae477c652e9e357)(@alchemy.run/frontend-frameworks@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@vitejs/plugin-react@6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(effect@4.2.0)(hono@4.13.23)(jiti@2.7.0)(yaml@2.9.1))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(@types/react@19.3.3)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(ws@8.23.1))(effect@4.2.0)
       '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(@types/node@26.6.11)(effect@4.2.0)(esbuild@0.28.2)(jiti@2.7.0)(rolldown@1.2.16)(typescript@7.0.2)(yaml@2.9.1)

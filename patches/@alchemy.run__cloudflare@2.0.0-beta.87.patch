@@ -1,5 +1,5 @@
 diff --git a/lib/Workflows/NativeEngine.d.ts b/lib/Workflows/NativeEngine.d.ts
-index 8ba63f38feb46e872771b8cdd7e203a68400acee..aec3f6650168949a960c766501aa6e1d06f8a1f6 100644
+index 8ba63f38feb46e872771b8cdd7e203a68400acee..e5e22bb1388df74de1d1c2d85c22ebc83d503a8c 100644
 --- a/lib/Workflows/NativeEngine.d.ts
 +++ b/lib/Workflows/NativeEngine.d.ts
 @@ -3,7 +3,8 @@ import * as Layer from "effect/Layer";
@@ -12,16 +12,10 @@ index 8ba63f38feb46e872771b8cdd7e203a68400acee..aec3f6650168949a960c766501aa6e1d
  /**
   * The Cloudflare `step.do` config (timeout, native retries) that
   * `NativeEngine` runs every attempt of one Activity with. Set it with
-@@ -39,6 +40,22 @@ export declare const ActivityStepConfig: Context.Reference<WorkflowStepConfig |
-  * );
+@@ -40,6 +41,22 @@ export declare const ActivityStepConfig: Context.Reference<WorkflowStepConfig |
   * ```
   */
-+/**
-+ * An instance's status, or undefined if there's no such instance.
-+ *
-+ * isagentready patch: any other failure is a defect. A Workflows outage is
-+ * not a missing instance, so a caller does not read it as "not started".
-+ */
+ export declare const withStepConfig: (config: WorkflowStepConfig) => <Success extends Schema.Constraint, Error extends Schema.Constraint, R>(self: Activity.Activity<Success, Error, R>) => Activity.Activity<Success, Error, R>;
 +/**
 + * Send an event to an instance, and retry any failure for about a minute.
 + *
@@ -31,10 +25,16 @@ index 8ba63f38feb46e872771b8cdd7e203a68400acee..aec3f6650168949a960c766501aa6e1d
 +    type: string;
 +    payload?: unknown;
 +}) => Effect.Effect<void>;
++/**
++ * An instance's status, or undefined if there's no such instance.
++ *
++ * isagentready patch: any other failure is a defect. A Workflows outage is
++ * not a missing instance, so a caller does not read it as "not started".
++ */
 +export declare const instanceStatus: (handle: WorkflowHandle, id: string) => Effect.Effect<WorkflowInstanceStatus | undefined>;
- export declare const withStepConfig: (config: WorkflowStepConfig) => <Success extends Schema.Constraint, Error extends Schema.Constraint, R>(self: Activity.Activity<Success, Error, R>) => Activity.Activity<Success, Error, R>;
  /**
   * Run Effect workflows on Cloudflare Workflows. One Cloudflare Workflow class,
+  * `NativeEngine`, runs every workflow the Worker implements; each execution is
 diff --git a/lib/Workflows/NativeEngine.js b/lib/Workflows/NativeEngine.js
 index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77766450aa 100644
 --- a/lib/Workflows/NativeEngine.js
