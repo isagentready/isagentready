@@ -10,6 +10,7 @@
     "@isagentready/api": "workspace:*",
     "@isagentready/i18n": "workspace:*",
     "@isagentready/monitoring-page": "workspace:*",
+    "@isagentready/outbound-transport": "workspace:*",
     "@isagentready/rankings-page": "workspace:*",
     "@isagentready/rendering": "workspace:*",
     "@isagentready/scan-page": "workspace:*",

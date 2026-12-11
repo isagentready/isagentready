@@ -102,6 +102,9 @@ const About = (): ReactElement => {
           >
             {m.web_read_the_source_code_981b5eba()}
           </TextLink>
+          <TextLink href={path("/scanner-identity")} icon="ph-fingerprint-bold">
+            {m.web_scanner_identity_for_site_owners_5b499e11()}
+          </TextLink>
         </div>
       </section>
 

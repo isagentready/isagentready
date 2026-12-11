@@ -36,6 +36,7 @@ const publicPaths = new Set([
   "/about",
   "/contact",
   "/privacy",
+  "/scanner-identity",
   "/blog",
   "/rankings",
   "/compare",
