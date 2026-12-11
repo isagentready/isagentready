@@ -306,6 +306,23 @@ describe("deployTarget", () => {
     expect(target(["--stage", "review", "-h", "--yes", "-y"]).stage).toBe("review");
   });
 
+  it("refuses --detect-drift with --include or --exclude, as Alchemy does", () => {
+    for (const args of [
+      ["--stage", "review", "--detect-drift", "--include", "App"],
+      ["--stage", "review", "--exclude=App", "--detect-drift"],
+      ["--stage", "review", "--detect-drift", "--include", "App", "--exclude", "Api", "--dry-run"],
+    ]) {
+      expect(refusal(args)).toContain('"--detect-drift" with "--include" or "--exclude"');
+    }
+    expect(target(["--stage", "review", "--include", "App", "--exclude", "Api"]).stage).toBe(
+      "review",
+    );
+    expect(target(["--stage", "review", "--detect-drift"]).stage).toBe("review");
+    expect(target(["--stage", "review", "--detect-drift", "--include", "App", "-h"]).stage).toBe(
+      "review",
+    );
+  });
+
   it("requires --stage: ALCHEMY_STAGE, .env and the user name are not certain", () => {
     expect(refusal(["--yes"])).toContain("needs --stage");
     expect(refusal([])).toContain("needs --stage");
