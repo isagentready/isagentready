@@ -1,5 +1,6 @@
 /**
- * The command of `pnpm scan <url> [--json] [--out file] [--methodology version]`:
+ * The command of
+ * `pnpm scan <url> [--json] [--out file] [--methodology version] [--min-grade grade]`:
  * one scan with the local scanner code, the replacement of
  * `mix isagentready.scan_url`. It needs no database and no queue, and it
  * stores nothing.
@@ -9,6 +10,10 @@
  * the scan runner: the same code as the scan runner container. The transport
  * refuses private and loopback addresses, so the command cannot scan a local
  * site.
+ *
+ * With `--min-grade`, the command exits with code 1 when the score of the
+ * site is below the minimum score of that grade. The weekly self-scan in CI
+ * uses it.
  */
 import { OutboundTransport as PinnedTransport } from "@isagentready/outbound-transport";
 import { nodeOutboundTransportLayer } from "@isagentready/outbound-transport/node";
@@ -23,6 +28,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
+import { gradeShortfall, minimumGradeChoices } from "./minimumGrade.ts";
 import { summaryLines } from "./summary.ts";
 
 /** A scan that ended without a result, with the reason that the Mix task prints. */
@@ -110,6 +116,12 @@ export const nodeScanCommand = Command.make(
       Flag.withDescription("The methodology version. Default: the current version."),
       Flag.optional,
     ),
+    minGrade: Flag.ChoiceWithValue("min-grade", minimumGradeChoices).pipe(
+      Flag.withDescription(
+        "Exit with code 1 when the grade is below this grade of the current methodology.",
+      ),
+      Flag.optional,
+    ),
   },
   (options) =>
     Effect.gen(function* () {
@@ -129,5 +141,11 @@ export const nodeScanCommand = Command.make(
         ),
       );
       yield* report(result, options);
+      const shortfall = Option.flatMap(options.minGrade, (minimumScore) =>
+        gradeShortfall(result, minimumScore),
+      );
+      if (Option.isSome(shortfall)) {
+        return yield* new ScanCommandError({ message: shortfall.value });
+      }
     }),
 );
