@@ -5,7 +5,7 @@ import { createElement, type ReactElement } from "react";
 import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
-import { browserDocument, holdHydrationAfterTraversal } from "./shell/hydration-guard.ts";
+import { routerHistoryOption } from "./shell/hydration-history.ts";
 import { routerUrlOptions } from "./shell/router-url-options.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
@@ -25,18 +25,15 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
     defaultErrorComponent: DefaultServerError,
     scrollRestoration: true,
     ...routerUrlOptions,
+    // In the browser, the history keeps the loaded location until the page has hydrated. A Back
+    // or Forward during the hydration then becomes a client navigation.
+    ...routerHistoryOption(),
     context: { shell },
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
     // The browser receives the shell config with the dehydrated state of the server.
     dehydrate: () => ({ shell }),
-    // A Back or Forward before the hydration loads the new URL as a new document. The router
-    // would otherwise hydrate the server HTML of the old URL with the route of the new URL.
-    hydrate: (dehydrated: { readonly shell: ShellConfig }): Promise<void> | undefined => {
-      const held = holdHydrationAfterTraversal(browserDocument());
-      if (held === undefined) {
-        router.update({ ...router.options, context: { shell: dehydrated.shell } });
-      }
-      return held;
+    hydrate: (dehydrated: { readonly shell: ShellConfig }) => {
+      router.update({ ...router.options, context: { shell: dehydrated.shell } });
     },
   });
   return router;
