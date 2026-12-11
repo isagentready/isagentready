@@ -100,6 +100,31 @@ describe("scanTarget", () => {
   it("lets a public IP literal through, as the DNS check of the runner decides", () => {
     expect(scanTarget("8.8.8.8")).toEqual({ ok: true, url: "https://8.8.8.8/", domain: "8.8.8.8" });
   });
+
+  it("refuses percent-escapes in hostnames while allowing them in path, query and fragment", () => {
+    const refused = [
+      "https://%65xample.com",
+      "https://b%C3%BCcher.example",
+      "%65xample.com",
+      "https://www.%65xample.com",
+      "https://%77%77%77.example.com",
+      "https://example%2ecom",
+      "https://example.com%20",
+      "https://%ZZ.example.com",
+      "https://127.0.0.%31",
+    ];
+    for (const input of refused) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+    expect(scanTarget("https://example.com/%65?q=%20#%23")).toEqual({
+      ok: true,
+      url: "https://example.com/",
+      domain: "example.com",
+    });
+  });
 });
 
 describe("boundScanInput", () => {
