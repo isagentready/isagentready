@@ -1,0 +1,66 @@
+diff --git a/dist/cjs/utils.cjs b/dist/cjs/utils.cjs
+index 43c1a2694979b2fff4bc7205c33b66526c270415..22037d1677e95b9b79800be4350b468bce37eae9 100644
+--- a/dist/cjs/utils.cjs
++++ b/dist/cjs/utils.cjs
+@@ -160,7 +160,7 @@ function findLast(array, predicate) {
+ /**
+ * Re-encode characters that are unsafe in URL paths.
+ * Includes ASCII control characters (0x00-0x1F, 0x7F) and a subset of the
+-* WHATWG URL "path percent-encode set" (", <, >, `, {, }).
++* WHATWG URL "path percent-encode set" (", <, >, ^, `, {, }).
+ *
+ * Space (0x20) is intentionally excluded — decodeURI decodes %20 to space
+ * and the router stores decoded spaces in location.pathname. The existing
+@@ -170,7 +170,7 @@ function findLast(array, predicate) {
+ * in paths to match how upstream layers (CDNs, edge middleware, browsers)
+ * interpret the URL, preventing infinite redirect loops and path mismatches.
+ */
+-const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>`{}]/g;
++const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>^`{}]/g;
+ function sanitizePathSegment(segment) {
+ 	return segment.replace(PATH_UNSAFE_RE, (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+ }
+diff --git a/dist/esm/utils.js b/dist/esm/utils.js
+index 78cf75a32b36cb9449faeb3410b8ba4e7f01c9ec..00e5067e4f6f2514a42d4d33ac00db10c07e945a 100644
+--- a/dist/esm/utils.js
++++ b/dist/esm/utils.js
+@@ -160,7 +160,7 @@ function findLast(array, predicate) {
+ /**
+ * Re-encode characters that are unsafe in URL paths.
+ * Includes ASCII control characters (0x00-0x1F, 0x7F) and a subset of the
+-* WHATWG URL "path percent-encode set" (", <, >, `, {, }).
++* WHATWG URL "path percent-encode set" (", <, >, ^, `, {, }).
+ *
+ * Space (0x20) is intentionally excluded — decodeURI decodes %20 to space
+ * and the router stores decoded spaces in location.pathname. The existing
+@@ -170,7 +170,7 @@ function findLast(array, predicate) {
+ * in paths to match how upstream layers (CDNs, edge middleware, browsers)
+ * interpret the URL, preventing infinite redirect loops and path mismatches.
+ */
+-const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>`{}]/g;
++const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>^`{}]/g;
+ function sanitizePathSegment(segment) {
+ 	return segment.replace(PATH_UNSAFE_RE, (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+ }
+diff --git a/src/utils.ts b/src/utils.ts
+index 63aa5186953d7b38f419da832ea0b3843c4e5b04..e8a7bbed344b570744e66be353f0c5f6204d54cc 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -540,7 +540,7 @@ export function findLast<T>(
+ /**
+  * Re-encode characters that are unsafe in URL paths.
+  * Includes ASCII control characters (0x00-0x1F, 0x7F) and a subset of the
+- * WHATWG URL "path percent-encode set" (", <, >, `, {, }).
++ * WHATWG URL "path percent-encode set" (", <, >, ^, `, {, }).
+  *
+  * Space (0x20) is intentionally excluded — decodeURI decodes %20 to space
+  * and the router stores decoded spaces in location.pathname. The existing
+@@ -551,7 +551,7 @@ export function findLast<T>(
+  * interpret the URL, preventing infinite redirect loops and path mismatches.
+  */
+ // eslint-disable-next-line no-control-regex
+-const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>`{}]/g
++const PATH_UNSAFE_RE = /[\x00-\x1f\x7f"<>^`{}]/g
+ 
+ function sanitizePathSegment(segment: string): string {
+   return segment.replace(
