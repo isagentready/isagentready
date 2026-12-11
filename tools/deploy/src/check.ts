@@ -136,16 +136,24 @@ const select = (flag: string, value: string, extra: number): Effect.Effect<Readi
         extra,
       });
 
+/** The characters of a long flag name: `--`, then ASCII letters, digits and dashes. */
+const LONG_FLAG_NAME = /^--[a-z0-9-]*/i;
+
 /**
- * The name of an unknown flag without its value. A long flag ends at `=`. A short flag can hold
- * its value directly after the letter (`-cVALUE`), so the name keeps the letter only.
+ * The name of an unknown flag without its value. A long flag name keeps only the characters that
+ * `LONG_FLAG_NAME` allows. An argument can hold the value after a space or another character
+ * (`"--profile VALUE"`), so the name then ends with `...`. The `=` form keeps the plain name. A
+ * short flag can hold its value directly after the letter (`-cVALUE`), so the name keeps the
+ * letter only.
  */
-const flagName = (arg: string): string =>
-  Str.startsWith("--")(arg)
-    ? (Str.split("=")(arg)[0] ?? arg)
-    : arg.length > 2
-      ? `${Str.slice(0, 2)(arg)}...`
-      : arg;
+const flagName = (arg: string): string => {
+  if (!Str.startsWith("--")(arg)) {
+    return arg.length > 2 ? `${Str.slice(0, 2)(arg)}...` : arg;
+  }
+  const name = LONG_FLAG_NAME.exec(arg)?.[0] ?? "--";
+  const rest = Str.slice(name.length)(arg);
+  return rest === "" || Str.startsWith("=")(rest) ? name : `${name}...`;
+};
 
 /**
  * Reads the argument at `index`, or refuses it when the tool cannot read it with certainty. A
