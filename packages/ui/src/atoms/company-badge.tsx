@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElement } from "react";
+import { extractDomain } from "../hooks/favicon.ts";
 import { faviconFallback } from "../hooks/favicon-fallback.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
@@ -28,15 +29,6 @@ const initialSizes: Readonly<Record<Size, string>> = {
   lg: "text-lg",
 };
 
-/** The domain of a URL without the protocol and without `www.`, or null. */
-export const extractCompanyDomain = (url: string | null | undefined): string | null => {
-  if (url === null || url === undefined || url === "") {
-    return null;
-  }
-  const full = url.startsWith("http://") || url.startsWith("https://") ? url : `https://${url}`;
-  return URL.canParse(full) ? new URL(full).hostname.replace(/^www\./, "") || null : null;
-};
-
 /** A company badge with the favicon of the website. The first letter of the name is the fallback. */
 export const CompanyBadge = ({
   url,
@@ -47,7 +39,11 @@ export const CompanyBadge = ({
 }: CompanyBadgeProps): ReactElement => {
   const ref = useRef<HTMLDivElement>(null);
   const generatedId = `cb-${useId()}`;
-  const domain = extractCompanyDomain(url);
+  // `extractDomain` reads the host text itself. The server (workerd) and the browser (Chromium)
+  // parse some hosts differently: Chromium accepts a space in a host and decodes `%3A` in an
+  // IPv6 literal. With the parser alone, the server rendered no image and the browser did, and
+  // React failed the hydration of the page.
+  const domain = extractDomain(url);
   useEffect(() => mountOn(ref, faviconFallback), [domain]);
   return (
     <div
