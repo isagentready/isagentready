@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { siteDomain } from "../src/site-domain.ts";
+import { canonicalSiteDomain, siteDomain } from "../src/site-domain.ts";
 
 describe("siteDomain", () => {
   it("removes each leading `www.` label, as `String.replace_leading/3`", () => {
@@ -16,5 +16,13 @@ describe("siteDomain", () => {
 
   it("leaves the case to the caller", () => {
     expect(siteDomain("WWW.Example.org")).toBe("WWW.Example.org");
+  });
+});
+
+describe("canonicalSiteDomain", () => {
+  it("downcases, strips leading `www.` labels, and strips one trailing dot", () => {
+    expect(canonicalSiteDomain("WWW.Dotted.Example.")).toBe("dotted.example");
+    expect(canonicalSiteDomain("Bücher.example。")).toBe("bücher.example");
+    expect(canonicalSiteDomain("dotted.example..")).toBe("dotted.example.");
   });
 });
