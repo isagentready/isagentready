@@ -92,14 +92,19 @@ const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index
       .attr("font-family", "var(--font-display, sans-serif)");
     // The value text has the text color for 4.5:1 (WCAG 1.4.3). A dot in the series color before
     // each value links the value to its website. The dot is a graphic and needs 3:1.
+    // The dots are small and a space replaces the " / ", so the row keeps its old width.
+    // The space stays in the text, so the two values do not join into one word.
     [datum.value, other?.value ?? 0].forEach((score, index) => {
+      if (index > 0) {
+        value.append("tspan").text(" ");
+      }
       value
         .append("tspan")
         .attr("fill", series[index === 0 ? 0 : 1])
-        .attr("dx", index === 0 ? 0 : 8)
+        .attr("font-size", "0.75em")
         .attr("aria-hidden", "true")
-        .text("● ");
-      value.append("tspan").attr("fill", theme.text).text(formatPercent(score));
+        .text("\u25CF");
+      value.append("tspan").attr("fill", theme.text).attr("dx", 2).text(formatPercent(score));
     });
   }
   if (hasWeight) {

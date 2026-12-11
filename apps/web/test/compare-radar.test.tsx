@@ -129,7 +129,7 @@ it("keeps the radar of an older comparison, matches its axes and explains a pair
   );
   await vi.dynamicImportSettled();
   expect(container.querySelector("#compare-radar svg")?.textContent).toContain(
-    "\u25CF\u2009100%\u25CF\u20090%",
+    "\u25CF100% \u25CF0%",
   );
   render({
     ...view,
