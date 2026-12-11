@@ -292,60 +292,99 @@ test("the comparison radar keeps room for the widest value row beside the radar"
 const translateY = (element: Element | null | undefined): number =>
   Number(/translate\([^,]+,\s*([^)]+)\)/.exec(element?.getAttribute("transform") ?? "")?.[1]);
 
+const fontHalf = (line: Element): number =>
+  Number.parseFloat(
+    line.getAttribute("font-size") ?? line.closest("text")?.getAttribute("font-size") ?? "0",
+  ) / 2;
+
+/**
+ * The y of the lowest edge of each line of a label text. A `dy` moves the text position from the
+ * place of the previous line, so the test adds the `dy` values of the name lines.
+ */
+const lineBottoms = (text: Element): ReadonlyArray<number> => {
+  const base = Number(text.getAttribute("dy") ?? 0);
+  const lines = [...text.querySelectorAll("tspan[x]")];
+  if (lines.length === 0) {
+    return [base + fontHalf(text)];
+  }
+  let y = base;
+  return lines.map((line) => {
+    y += Number(line.getAttribute("dy") ?? 0);
+    return y + fontHalf(line);
+  });
+};
+
+const fourAxes = ["Access", "Content", "Interaction", "Security"];
+
 test.each([
-  { width: 450, axes: ["Access", "Content", "Interaction", "Security"] },
+  { name: "four axes", width: 450, axes: fourAxes, others: fourAxes, weights: true },
   {
+    name: "four axes without weights",
+    width: 450,
+    axes: fourAxes,
+    others: fourAxes,
+    weights: false,
+  },
+  {
+    name: "a wrapped bottom name",
     width: 340,
-    axes: ["Access and discovery", "Readable content", "Interaction", "Agent interfaces"],
+    axes: ["Readable content", "Agent interfaces", "Access and discovery", "Interaction"],
+    others: fourAxes,
+    weights: true,
   },
-  { width: 450, axes: ["Access", "Content", "Interaction", "Security", "Speed"] },
-])(
-  "the comparison radar draws the legend below the bottom axis label (width $width, $axes.length axes)",
-  ({ width, axes }) => {
-    const element = container("comparison-legend", width);
-    const data = axes.map((axis) => ({ axis, value: 100, weight: 25 }));
-    const stop = mountComparisonRadarChart(element, {
-      data1: data,
-      data2: data,
-      domain1: "example.com",
-      domain2: "example.org",
-      height: 420,
-      showLabels: true,
-      showValues: true,
-      showWeights: true,
-      showGrid: false,
-      levels: 5,
-      animate: false,
-    });
-    const svg = element.querySelector("svg");
-    const center = translateY(svg?.querySelector(":scope > g"));
-    // The lowest edge of each axis label: the label position, plus the lowest line and half its font size.
-    const labelBottoms = [...element.querySelectorAll('g[pointer-events="none"]')].map((group) => {
-      const lines = [...group.querySelectorAll("text, tspan[x]")].map(
-        (line) =>
-          Number(line.getAttribute("dy") ?? 0) +
-          (line.tagName.toLowerCase() === "tspan"
-            ? Number(line.closest("text")?.getAttribute("dy") ?? 0)
-            : 0) +
-          Number.parseFloat(
-            line.getAttribute("font-size") ??
-              line.closest("text")?.getAttribute("font-size") ??
-              "0",
-          ) /
-            2,
-      );
-      return translateY(group) + Math.max(...lines);
-    });
-    const legend = element.querySelector('circle[r="6"]')?.parentElement;
-    const legendTop = translateY(legend) - 6;
-    const legendBottom = translateY(legend) + 6;
-    const height = Number(svg?.getAttribute("height"));
-    stop();
-    expect(labelBottoms).toHaveLength(axes.length);
-    expect(legendTop - center).toBeGreaterThan(Math.max(...labelBottoms));
-    expect(legendBottom).toBeLessThanOrEqual(height);
+  {
+    name: "five axes",
+    width: 450,
+    axes: [...fourAxes, "Speed"],
+    others: [...fourAxes, "Speed"],
+    weights: true,
   },
-);
+  {
+    name: "three labels and a second polygon with four axes",
+    width: 450,
+    axes: fourAxes.slice(0, 3),
+    others: fourAxes,
+    weights: false,
+  },
+])("the comparison radar draws the legend below each label and dot ($name)", (fixture) => {
+  const element = container("comparison-legend", fixture.width);
+  const data = (
+    axes: ReadonlyArray<string>,
+  ): ReadonlyArray<{ axis: string; value: number; weight: number }> =>
+    axes.map((axis) => ({ axis, value: 100, weight: 25 }));
+  const values = fixture.axes.length === fixture.others.length;
+  const stop = mountComparisonRadarChart(element, {
+    data1: data(fixture.axes),
+    data2: data(fixture.others),
+    domain1: "example.com",
+    domain2: "example.org",
+    height: 420,
+    showLabels: true,
+    showValues: values,
+    showWeights: fixture.weights,
+    showGrid: false,
+    levels: 5,
+    animate: false,
+  });
+  const svg = element.querySelector("svg");
+  const center = translateY(svg?.querySelector(":scope > g"));
+  const labelBottoms = [...element.querySelectorAll('g[pointer-events="none"]')].map(
+    (group) =>
+      translateY(group) + Math.max(...[...group.querySelectorAll("text")].flatMap(lineBottoms)),
+  );
+  // A polygon dot has a radius of 5 and a stroke of 2.
+  const dotBottoms = [...element.querySelectorAll('circle[r="5"]')].map(
+    (dot) => Number(dot.getAttribute("cy")) + 6,
+  );
+  const legend = element.querySelector('circle[r="6"]')?.parentElement;
+  const legendTop = translateY(legend) - 6 - center;
+  const legendBottom = translateY(legend) + 6;
+  const height = Number(svg?.getAttribute("height"));
+  stop();
+  expect(labelBottoms).toHaveLength(fixture.axes.length);
+  expect(legendTop).toBeGreaterThan(Math.max(...labelBottoms, ...dotBottoms));
+  expect(legendBottom).toBeLessThanOrEqual(height);
+});
 
 test("the sparkline draws the area, the line and the end dot", () => {
   const element = container("spark", 200);

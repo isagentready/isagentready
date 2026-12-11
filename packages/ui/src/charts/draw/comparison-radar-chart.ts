@@ -77,6 +77,9 @@ const nameLineHeight = 15;
 /** The radius of a legend dot. The legend line is as high as the dot. */
 const legendDot = 6;
 
+/** The radius of a polygon dot. Its 2 px stroke adds 1 px outside the radius. */
+const dotRadius = 5;
+
 /** The space between the lowest axis label and the legend. */
 const legendGap = 10;
 
@@ -107,8 +110,10 @@ const legendY = (layout: LabelFrame): number => {
   if (!config.showLabels) {
     return radius + labelOffset + 16;
   }
-  const lowest = Math.max(...config.data1.map((datum, index) => labelBottom(layout, datum, index)));
-  return lowest + legendGap + legendDot;
+  const labels = config.data1.map((datum, index) => labelBottom(layout, datum, index));
+  // A polygon of the second website can have more axes than the labels, so the legend also stays
+  // below the outer ring, where a dot with a value of 100 can be.
+  return Math.max(radius + dotRadius + 1, ...labels) + legendGap + legendDot;
 };
 
 const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index: number): void => {
@@ -256,7 +261,7 @@ const drawDots = (
       animate,
     );
     point.dot
-      .attr("r", 5)
+      .attr("r", dotRadius)
       .attr("fill", layout.series[index])
       .attr("stroke", layout.theme.bg)
       .attr("stroke-width", 2)
