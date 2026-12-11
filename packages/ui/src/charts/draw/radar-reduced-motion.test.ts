@@ -43,23 +43,35 @@ const dotCenters = (element: HTMLElement): ReadonlyArray<readonly [number, numbe
     (dot) => [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))] as const,
   );
 
-/** The corners of the value polygons. Each polygon path has only move and line commands. */
-const polygonVertices = (element: HTMLElement): ReadonlyArray<readonly [number, number]> =>
-  [...element.querySelectorAll("g > path")].flatMap((path) =>
-    [...(path.getAttribute("d") ?? "").matchAll(/[ML](-?[\d.e-]+),(-?[\d.e-]+)/g)].map(
-      (match) => [Number(match[1]), Number(match[2])] as const,
-    ),
-  );
+/**
+ * The corners of each value polygon, one list for each series, in the order of the series.
+ * The fill and the outline of a series have the same path, so each path counts one time.
+ * Each path has only move and line commands, one for each axis.
+ */
+const polygonVertices = (
+  element: HTMLElement,
+): ReadonlyArray<ReadonlyArray<readonly [number, number]>> =>
+  [...new Set([...element.querySelectorAll("g > path")].map((path) => path.getAttribute("d")))]
+    .filter((d): d is string => d !== null && d !== "")
+    .map((d) =>
+      [...d.matchAll(/[ML](-?[\d.e-]+),(-?[\d.e-]+)/g)].map(
+        (match) => [Number(match[1]), Number(match[2])] as const,
+      ),
+    );
 
-/** Each dot has its center on a corner of a polygon. */
-const expectDotsOnVertices = (element: HTMLElement, count: number): void => {
+/** Dot `axis` of series `series` has its center on corner `axis` of the polygon of that series. */
+const expectDotsOnVertices = (element: HTMLElement, series: number): void => {
   const centers = dotCenters(element);
-  const vertices = polygonVertices(element);
-  expect(centers).toHaveLength(count);
-  for (const [cx, cy] of centers) {
-    const distance = Math.min(...vertices.map(([x, y]) => Math.hypot(cx - x, cy - y)));
-    expect(distance).toBeLessThan(0.01);
-  }
+  const polygons = polygonVertices(element);
+  expect(polygons).toHaveLength(series);
+  expect(centers).toHaveLength(series * values.length);
+  centers.forEach(([cx, cy], index) => {
+    const [x, y] = polygons[Math.floor(index / values.length)]?.[index % values.length] ?? [
+      Number.NaN,
+      Number.NaN,
+    ];
+    expect(Math.hypot(cx - x, cy - y)).toBeLessThan(0.01);
+  });
 };
 
 test("with reduced motion, the radar chart draws each vertex dot at its value", () => {
@@ -79,7 +91,7 @@ test("with reduced motion, the radar chart draws each vertex dot at its value", 
     fillOpacity: 0.2,
     animate: true,
   });
-  expectDotsOnVertices(element, values.length);
+  expectDotsOnVertices(element, 1);
   stop();
 });
 
@@ -98,6 +110,6 @@ test("with reduced motion, the comparison radar draws each vertex dot at its val
     levels: 5,
     animate: true,
   });
-  expectDotsOnVertices(element, values.length * 2);
+  expectDotsOnVertices(element, 2);
   stop();
 });

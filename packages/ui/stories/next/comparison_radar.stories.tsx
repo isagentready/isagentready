@@ -36,7 +36,7 @@ export const TwoSites = {
         data1={categoryAxes(92, 85, 78, 64, 95)}
         data2={categoryAxes(58, 41, 66, 22, 80)}
         domain1="isagentready.com"
-        domain2="example.com"
+        domain2="isagentready.nl"
       />
     </div>
   ),
