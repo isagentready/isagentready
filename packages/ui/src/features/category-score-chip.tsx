@@ -60,14 +60,6 @@ export const categoryDotColor = (category: string): string =>
 const toneOf = (category: ChipCategory): CategoryTone =>
   isHeadlineCategory(category) ? headlineCategoryStyles[category].tone : category;
 
-const hoverColors: Readonly<Record<CategoryTone, string>> = {
-  discovery: "group-hover/chip:text-[var(--color-cat-discovery)]",
-  search: "group-hover/chip:text-[var(--color-cat-search)]",
-  semantics: "group-hover/chip:text-[var(--color-cat-semantics)]",
-  protocols: "group-hover/chip:text-[var(--color-cat-protocols)]",
-  security: "group-hover/chip:text-[var(--color-cat-security)]",
-};
-
 const textColors: Readonly<Record<CategoryTone, string>> = {
   discovery: "text-[var(--color-cat-discovery)]",
   search: "text-[var(--color-cat-search)]",
@@ -118,7 +110,7 @@ const Progress = ({
   readonly small: boolean;
 }): ReactElement =>
   small ? (
-    <div className="flex-1 h-1 rounded-full bg-base-content/[0.06] overflow-hidden self-center transition-colors duration-200 group-hover/chip:bg-base-content/[0.10]">
+    <div className="flex-1 h-1 rounded-full bg-[var(--progress-track)] overflow-hidden self-center">
       <div
         className={cx(
           "h-full rounded-full transition-all duration-300",
@@ -128,7 +120,7 @@ const Progress = ({
       />
     </div>
   ) : (
-    <div className="h-1.5 rounded-full bg-base-content/[0.06] overflow-hidden">
+    <div className="h-1.5 rounded-full bg-[var(--progress-track)] overflow-hidden">
       <div
         className={cx("h-full rounded-full", categoryDotColor(category))}
         style={{ width: `${score}%` }}
@@ -292,14 +284,7 @@ export const CategoryScoreChip = ({
         </span>
       </div>
       <div className="flex items-end gap-1.5">
-        <span
-          className={cx(
-            "text-sm font-bold tabular-nums leading-none transition-colors duration-200",
-            hoverColors[toneOf(category)],
-          )}
-        >
-          {score}
-        </span>
+        <span className="text-sm font-bold tabular-nums leading-none">{score}</span>
         <Progress category={category} score={score} small />
       </div>
     </div>

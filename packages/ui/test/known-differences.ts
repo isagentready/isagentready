@@ -10,6 +10,25 @@ import { stepStatusText } from "../src/atoms/scan-progress.tsx";
 import { formatBlogTag } from "../src/features/blog-card.tsx";
 import { countText } from "../src/hooks/count-up.ts";
 
+/**
+ * The contrast fix of the category score chip (#42): the score keeps the text color on hover, and
+ * both progress tracks use the theme track token without a darker hover tint.
+ */
+const withChipContrast = (html: string): string =>
+  html
+    .replaceAll(
+      /text-sm font-bold tabular-nums leading-none transition-colors duration-200 group-hover\/chip:text-\[var\(--color-cat-[a-z]+\)\]/g,
+      "text-sm font-bold tabular-nums leading-none",
+    )
+    .replaceAll(
+      "flex-1 h-1 rounded-full bg-base-content/[0.06] overflow-hidden self-center transition-colors duration-200 group-hover/chip:bg-base-content/[0.10]",
+      "flex-1 h-1 rounded-full bg-[var(--progress-track)] overflow-hidden self-center",
+    )
+    .replaceAll(
+      "h-1.5 rounded-full bg-base-content/[0.06] overflow-hidden",
+      "h-1.5 rounded-full bg-[var(--progress-track)] overflow-hidden",
+    );
+
 /** The step status of a Phoenix scan progress step, from the classes of its icon. */
 const phoenixStepStatus = (step: string): string => {
   if (step.includes("bg-success/15")) {
@@ -429,9 +448,9 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "category_score_chip",
     group: "all",
     reason:
-      "React CategoryScoreChip hides the hover-only popout from assistive technology and raises skipped checkpoint text contrast to /65.",
+      "React CategoryScoreChip hides the hover-only popout from assistive technology, raises skipped checkpoint text contrast to /65, and keeps the score and bar contrast on hover (#42).",
     phoenix: (html) =>
-      html
+      withChipContrast(html)
         .replaceAll("data-popout-content", 'data-popout-content="" aria-hidden="true"')
         .replaceAll('data-popout-content=""=""', 'data-popout-content=""')
         .replaceAll(
@@ -447,9 +466,9 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "ranking_row",
     group: "all",
     reason:
-      "React RankingRow adds podium rank tones for ranks 1 to 3, card hover ring feedback, focus-visible outlines on links, wider compact category spacing, mt-auto bar alignment, /65 contrast and aria-hidden on hover popouts.",
+      "React RankingRow adds podium rank tones for ranks 1 to 3, card hover ring feedback, focus-visible outlines on links, wider compact category spacing, mt-auto bar alignment, /65 contrast and aria-hidden on hover popouts. The category chips keep the score and bar contrast on hover (#42).",
     phoenix: (html) =>
-      html
+      withChipContrast(html)
         .replace(
           'class="block"',
           'class="group block rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"',
