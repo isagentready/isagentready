@@ -196,7 +196,8 @@ const landmarks = extract((state) => ({
 /**
  * No page answers with a status of 400 or more, except:
  * - `422`, the answer to a refused form, with at least one field error;
- * - `429` on a scan, compare or tool page: the rate limits of the scan API and of the tools;
+ * - `429` on a scan, compare, tool or site audit page, or on the API that the developers page
+ *   links to: the rate limits of the scan API, the tools, the audit checkout and the API;
  * - `404` of the scan path without a domain. The nav scan form goes there for an input without
  *   a host (`scanPath` of `apps/web/src/shell/page-nav.ts`).
  */
@@ -206,7 +207,7 @@ export const noUnexpectedHttpStatus = always(() => {
     return true;
   }
   if (response.status === 429) {
-    return /^\/(en|nl)\/(scan|compare|tools)(\/|$)/.test(response.path);
+    return /^(\/(en|nl)\/(scan|compare|tools|audits)|\/api)(\/|$)/.test(response.path);
   }
   if (response.status === 404) {
     return /^\/(en|nl)\/scan\/?$/.test(response.path);
@@ -246,7 +247,15 @@ const themeInteraction = (action: Action | null): boolean => {
   if ("PressKey" in action) {
     return true;
   }
-  return "Click" in action && /theme|thema/i.test(action.Click.fingerprint.accessibleName ?? "");
+  if (!("Click" in action)) {
+    return false;
+  }
+  // The type names the field `accessibleName`, but the recorded action of Bombadil 0.8 has
+  // `accessible_name`.
+  const fingerprint = action.Click.fingerprint;
+  const name: unknown =
+    fingerprint.accessibleName ?? Reflect.get(fingerprint, "accessible_name") ?? "";
+  return typeof name === "string" && /theme|thema/i.test(name);
 };
 
 export const themeChoiceIsStable = always(

@@ -14,7 +14,7 @@ The lane needs Docker, as `pnpm test:stack` does. The npm package `@antithesishq
 `test/stack/ui-properties/bombadil.test.ts` runs these steps:
 
 1. It starts the stack in local workerd and Docker, from a production build of the website. The rankings come from the seed of `test/stack/support/rankingsSeed.ts`.
-2. It scans the fixture sites of `SCANNED_DOMAINS` (`spec/routes.ts`), so the report and compare pages have data. It starts the fake Stripe and monitoring providers of the stack lane, so the site audit and monitoring flows get answers.
+2. It scans the fixture sites of `SCANNED_DOMAINS` (`spec/routes.ts`), so the report and compare pages have data. It starts the fake monitoring provider of the stack lane, so the monitoring flows get answers. It starts no fake Stripe: the checkout URL of the fake is the real hosted checkout, so a checkout would leave the site. The checkout form then shows its failure notice.
 3. It runs `bombadil browser test` with `--exit-on-violation` one time for each viewport: a phone (375 by 812) and a desktop (1280 by 800). The traces go to `.bombadil/phone.bin` and `.bombadil/desktop.bin`.
 4. When a property fails, it runs `bombadil browser shrink` for the first violated property against the same stack. The shrunk trace goes to `.bombadil/<viewport>-shrunk.bin`. It has a shorter list of steps with the same violation.
 
@@ -29,7 +29,7 @@ The properties:
 | Property                                                                     | Rule                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `noUncaughtExceptions`, `noUnhandledPromiseRejections`, `noConsoleErrors`    | The defaults of Bombadil. A React hydration error is an uncaught exception.                                                   |
-| `noUnexpectedHttpStatus` | No page answers with a status of 400 or more. Allowed: a `422` with a field error, a `429` on a scan, compare or tool page, and the `404` of `/<locale>/scan`. |
+| `noUnexpectedHttpStatus` | No page answers with a status of 400 or more. Allowed: a `422` with a field error, a `429` on a scan, compare, tool or site audit page or on `/api`, and the `404` of `/<locale>/scan`. |
 | `noHorizontalOverflow`                                                       | No page is wider than the viewport. The `culprit` value names the element that sticks out.                                    |
 | `themeFollowsChoice` | Each page of a locale has a theme choice. The theme is the chosen theme, or the color scheme of the browser for the system choice. |
 | `themeChoiceIsStable` | Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in its name, or a key press. A navigation, a reload or another click keeps it. |

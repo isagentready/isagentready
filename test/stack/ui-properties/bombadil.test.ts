@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import Stack from "../../../alchemy.run.ts";
 import { startFakeMonitoring } from "../support/fakeMonitoring.ts";
-import { startFakeStripe } from "../support/fakeStripe.ts";
 import { startGate } from "../support/gate.ts";
 import { postScan, waitForResult } from "../support/scanClient.ts";
 import { SCANNED_DOMAINS } from "./spec/routes.ts";
@@ -26,8 +25,9 @@ import { SCANNED_DOMAINS } from "./spec/routes.ts";
  *
  * Before the run, the lane scans the fixture sites of `SCANNED_DOMAINS`, so the
  * report and compare pages have data. The rankings come from the seed of
- * `../support/rankingsSeed.ts`. The fake Stripe and monitoring providers of the stack lane
- * answer the site audit and monitoring flows.
+ * `../support/rankingsSeed.ts`. The fake monitoring provider of the stack lane answers the
+ * monitoring flows. The lane starts no fake Stripe: its checkout URL is the real hosted
+ * checkout, so a checkout would leave the site. The checkout form shows its failure notice.
  */
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -59,7 +59,6 @@ const context = beforeAll(
   Effect.gen(function* () {
     // The scan runner container asks the open gate before it serves.
     yield* startGate.pipe(Scope.provide(gateScope));
-    yield* startFakeStripe.pipe(Scope.provide(gateScope));
     yield* startFakeMonitoring.pipe(Scope.provide(gateScope));
     const { apiUrl, websiteUrl } = yield* deploy(Stack);
     yield* Test.getWhenReady(`${apiUrl}/health`);
