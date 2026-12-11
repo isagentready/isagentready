@@ -10,6 +10,8 @@
  * - A running scan with a live workflow can wait for a container. It fails
  *   only after `liveRunningLimitMs`, the longest time that a workflow can
  *   keep a scan running.
+ * - A scan whose workflow status lookup fails stays as it is. The sweep
+ *   checks the next scans, and the next run checks this scan again.
  *
  * Each failure is a conditional write: a scan that moved on after the read
  * stays as it is. The sweep then stops the container and the workflow.
@@ -18,6 +20,7 @@ import type { ScanRow } from "@isagentready/db/Rows";
 import { STALE_SCAN_TIMEOUT_MS, Scanning } from "@isagentready/db/Scanning";
 import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -100,7 +103,25 @@ const sweepAction = (
 const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) =>
   Effect.gen(function* () {
     const workflows = yield* ScanWorkflows;
-    const action = sweepAction(scan, yield* workflows.isLive(scan.id), now, settings);
+    // A failed status lookup skips this scan only. The next run checks it again.
+    const live = yield* workflows.isLive(scan.id).pipe(
+      Effect.asSome,
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterruptsOnly(cause),
+        // The log holds a fixed reason, not the dependency error: that text can hold a URL query.
+        () =>
+          Effect.as(
+            Effect.logWarning("Scan cleanup skipped a scan: workflow status failed").pipe(
+              Effect.annotateLogs({ scanId: scan.id, reason: "workflow_status" }),
+            ),
+            Option.none<boolean>(),
+          ),
+      ),
+    );
+    if (Option.isNone(live)) {
+      return { failed: 0, repaired: 0 };
+    }
+    const action = sweepAction(scan, live.value, now, settings);
     switch (action._tag) {
       case "Fail":
         return { failed: (yield* failStale(scan.id, action.timeoutMs)) ? 1 : 0, repaired: 0 };

@@ -40,9 +40,9 @@ A log line holds no token, e-mail address, or query string. See [docs/operations
 - `tools/`: command-line tools (`scan`, `benchmarks`, `deploy`, `env`).
 - `alchemy.run.ts`: the stack definition. It imports the entry modules of the apps.
 - `test/stack/`: full-stack integration tests.
-- `tooling/`: oxlint plugin, fallow architecture rules, font scripts, local D1 helper, and dev scripts.
+- `tooling/`: oxlint plugin, fallow architecture rules, font scripts, local D1 helper, dev scripts, and the tests of the dependency patches (`tooling/patches`).
 
-Alchemy imports are allowed only in `alchemy.run.ts`, in top-level modules of `apps/*/src`, and in `test/stack`. Code in a subfolder of `apps/*/src`, in `packages/`, and in `lib/` does not import Alchemy. Fallow boundary zones in `.fallowrc.json` and `tooling/fallow/architecture.jsonc` enforce these rules.
+Alchemy imports are allowed only in `alchemy.run.ts`, in top-level modules of `apps/*/src`, in `test/stack`, and in `tooling/patches`. `tooling/patches` tests the patches in `patches/`. Code in a subfolder of `apps/*/src`, in `packages/`, and in `lib/` does not import Alchemy. Fallow boundary zones in `.fallowrc.json` and `tooling/fallow/architecture.jsonc` enforce these rules.
 
 Each package has its own `vite.config.ts`. The root `vite.config.ts` holds lint and format rules for all packages.
 

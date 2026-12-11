@@ -24,7 +24,7 @@
         "other-tools",
         "test-lanes",
       ],
-      "message": "Import Alchemy only in alchemy.run.ts, in the top-level modules of apps/*/src and in test/stack. A lane in test/replay or test/selfscan deploys the stack through test/stack/support/deployedApi.ts.",
+      "message": "Import Alchemy only in alchemy.run.ts, in the top-level modules of apps/*/src, in test/stack and in tooling/patches. A lane in test/replay or test/selfscan deploys the stack through test/stack/support/deployedApi.ts.",
       "severity": "error",
     },
     {

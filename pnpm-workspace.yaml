@@ -61,4 +61,5 @@ overrides:
   "undici@>=7.0.0 <7.30.1": ^7.30.1
 
 patchedDependencies:
+  "@alchemy.run/cloudflare@2.0.0-beta.87": patches/@alchemy.run__cloudflare@2.0.0-beta.87.patch
   alchemy@2.0.0-beta.87: patches/alchemy@2.0.0-beta.87.patch

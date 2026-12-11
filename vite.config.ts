@@ -271,6 +271,7 @@ export default defineConfig({
       "tooling/fonts/vite.config.ts",
       "tooling/config/vite.config.ts",
       "tooling/content-check/vite.config.ts",
+      "tooling/patches/vite.config.ts",
     ],
   },
 });
