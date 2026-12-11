@@ -18,6 +18,7 @@ import { Route as LocaleContactRouteImport } from './routes/$locale/contact'
 import { Route as LocaleDevelopersRouteImport } from './routes/$locale/developers'
 import { Route as LocaleFeedDotxmlRouteImport } from './routes/$locale/feed[.]xml'
 import { Route as LocalePrivacyRouteImport } from './routes/$locale/privacy'
+import { Route as LocaleScannerIdentityRouteImport } from './routes/$locale/scanner-identity'
 import { Route as BadgeDomainRouteImport } from './routes/badge/$domain'
 import { Route as FaviconDomainRouteImport } from './routes/favicon/$domain'
 import { Route as HealthDetailedRouteImport } from './routes/health/detailed'
@@ -108,6 +109,11 @@ const LocaleFeedDotxmlRoute = LocaleFeedDotxmlRouteImport.update({
 const LocalePrivacyRoute = LocalePrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleScannerIdentityRoute = LocaleScannerIdentityRouteImport.update({
+  id: '/scanner-identity',
+  path: '/scanner-identity',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
 const BadgeDomainRoute = BadgeDomainRouteImport.update({
@@ -369,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/$locale/developers': typeof LocaleDevelopersRoute
   '/$locale/feed.xml': typeof LocaleFeedDotxmlRoute
   '/$locale/privacy': typeof LocalePrivacyRoute
+  '/$locale/scanner-identity': typeof LocaleScannerIdentityRoute
   '/badge/$domain': typeof BadgeDomainRoute
   '/favicon/$domain': typeof FaviconDomainRoute
   '/health/detailed': typeof HealthDetailedRoute
@@ -425,6 +432,7 @@ export interface FileRoutesByTo {
   '/$locale/developers': typeof LocaleDevelopersRoute
   '/$locale/feed.xml': typeof LocaleFeedDotxmlRoute
   '/$locale/privacy': typeof LocalePrivacyRoute
+  '/$locale/scanner-identity': typeof LocaleScannerIdentityRoute
   '/badge/$domain': typeof BadgeDomainRoute
   '/favicon/$domain': typeof FaviconDomainRoute
   '/health/detailed': typeof HealthDetailedRoute
@@ -483,6 +491,7 @@ export interface FileRoutesById {
   '/$locale/developers': typeof LocaleDevelopersRoute
   '/$locale/feed.xml': typeof LocaleFeedDotxmlRoute
   '/$locale/privacy': typeof LocalePrivacyRoute
+  '/$locale/scanner-identity': typeof LocaleScannerIdentityRoute
   '/badge/$domain': typeof BadgeDomainRoute
   '/favicon/$domain': typeof FaviconDomainRoute
   '/health/detailed': typeof HealthDetailedRoute
@@ -542,6 +551,7 @@ export interface FileRouteTypes {
     | '/$locale/developers'
     | '/$locale/feed.xml'
     | '/$locale/privacy'
+    | '/$locale/scanner-identity'
     | '/badge/$domain'
     | '/favicon/$domain'
     | '/health/detailed'
@@ -598,6 +608,7 @@ export interface FileRouteTypes {
     | '/$locale/developers'
     | '/$locale/feed.xml'
     | '/$locale/privacy'
+    | '/$locale/scanner-identity'
     | '/badge/$domain'
     | '/favicon/$domain'
     | '/health/detailed'
@@ -655,6 +666,7 @@ export interface FileRouteTypes {
     | '/$locale/developers'
     | '/$locale/feed.xml'
     | '/$locale/privacy'
+    | '/$locale/scanner-identity'
     | '/badge/$domain'
     | '/favicon/$domain'
     | '/health/detailed'
@@ -779,6 +791,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/$locale/privacy'
       preLoaderRoute: typeof LocalePrivacyRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/scanner-identity': {
+      id: '/$locale/scanner-identity'
+      path: '/scanner-identity'
+      fullPath: '/$locale/scanner-identity'
+      preLoaderRoute: typeof LocaleScannerIdentityRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
     '/badge/$domain': {
@@ -1112,6 +1131,7 @@ interface LocaleRouteRouteChildren {
   LocaleDevelopersRoute: typeof LocaleDevelopersRoute
   LocaleFeedDotxmlRoute: typeof LocaleFeedDotxmlRoute
   LocalePrivacyRoute: typeof LocalePrivacyRoute
+  LocaleScannerIdentityRoute: typeof LocaleScannerIdentityRoute
   LocaleIndexRoute: typeof LocaleIndexRoute
   LocaleAuditsAccessRoute: typeof LocaleAuditsAccessRoute
   LocaleAuditsCheckoutRoute: typeof LocaleAuditsCheckoutRoute
@@ -1161,6 +1181,7 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleDevelopersRoute: LocaleDevelopersRoute,
   LocaleFeedDotxmlRoute: LocaleFeedDotxmlRoute,
   LocalePrivacyRoute: LocalePrivacyRoute,
+  LocaleScannerIdentityRoute: LocaleScannerIdentityRoute,
   LocaleIndexRoute: LocaleIndexRoute,
   LocaleAuditsAccessRoute: LocaleAuditsAccessRoute,
   LocaleAuditsCheckoutRoute: LocaleAuditsCheckoutRoute,

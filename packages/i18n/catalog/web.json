@@ -3272,6 +3272,34 @@
           "Lees de broncode"
         ]
       }
+    },
+    {
+      "id": "web_scanner_identity_for_site_owners_5b499e11",
+      "context": null,
+      "msgid": "Scanner identity for site owners",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanner identity for site owners"
+        ],
+        "nl": [
+          "Scanneridentiteit voor site-eigenaren"
+        ]
+      }
+    },
+    {
+      "id": "web_what_to_allowlist_1f48d0d7",
+      "context": null,
+      "msgid": "What to allowlist",
+      "plural": null,
+      "translations": {
+        "en": [
+          "What to allowlist"
+        ],
+        "nl": [
+          "Wat je moet toestaan"
+        ]
+      }
     }
   ]
 }

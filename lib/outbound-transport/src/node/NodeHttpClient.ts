@@ -7,6 +7,7 @@
  * HTTPS uses the URL host for SNI and for the certificate check. One `recv`
  * is one read of the socket, as `Mint.HTTP.recv(conn, 0, timeout)`.
  */
+import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -35,6 +36,13 @@ import {
 } from "../HttpClient.ts";
 import { type DecodeResult, makeHttp1Decoder } from "./Http1Decoder.ts";
 import { encodeRequest } from "./Http1Request.ts";
+import {
+  alpnProtocols,
+  cipherSuites,
+  signatureAlgorithms,
+  supportedGroups,
+  tlsVersions,
+} from "../TlsProfile.ts";
 
 /** Node error codes with another Erlang name. Erlang reports a reset as `closed`. */
 const posixNames: Readonly<Record<string, string>> = {
@@ -93,24 +101,53 @@ export const trustedCertificates = (
 const systemCertificates = (): ReadonlyArray<string> =>
   trustedCertificates(getCACertificates("system"), getCACertificates("bundled"));
 
-const buildSecureContext = (ca: ReadonlyArray<string>): SecureContext =>
-  createSecureContext({
-    ca: [...ca],
-    minVersion: "TLSv1.2",
-    maxVersion: "TLSv1.3",
+/** OpenSSL refused a pinned TLS setting: the runtime does not know it. */
+const unsupportedProfile = (): HttpClientError =>
+  clientError("connect", new TlsReason({ detail: "ERR_TLS_PROFILE_UNSUPPORTED" }));
+
+/**
+ * The context pins the TLS client parameters of `TlsProfile.ts`, so a
+ * runtime update does not change the JA4 fingerprint of the scanner. When
+ * OpenSSL refuses a pinned setting, for example an unknown signature
+ * algorithm, the connect fails with a TLS error. OpenSSL drops an unknown
+ * cipher from a list with other known ciphers: the JA4 test detects that.
+ */
+const buildSecureContext = (
+  ca: ReadonlyArray<string>,
+): Effect.Effect<SecureContext, HttpClientError> =>
+  Effect.try({
+    try: () =>
+      createSecureContext({
+        ca: [...ca],
+        minVersion: tlsVersions.min,
+        maxVersion: tlsVersions.max,
+        ciphers: Arr.join(cipherSuites, ":"),
+        ecdhCurve: supportedGroups,
+        sigalgs: Arr.join(signatureAlgorithms, ":"),
+      }),
+    catch: unsupportedProfile,
   });
 
-let defaultSecureContext: SecureContext | undefined;
+type SecureContextGetter = () => Effect.Effect<SecureContext, HttpClientError>;
+
+/** Builds the context on first use and keeps it. A failed build is not kept. */
+const cachedContext = (ca: () => ReadonlyArray<string>): SecureContextGetter => {
+  let cached: SecureContext | undefined;
+  return () =>
+    cached === undefined
+      ? Effect.map(
+          Effect.suspend(() => buildSecureContext(ca())),
+          (context) => (cached = context),
+        )
+      : Effect.succeed(cached);
+};
 
 /**
  * Reuses one OpenSSL `SecureContext` for the system and bundled certificate
  * stores so HTTPS connections do not parse every trusted root certificate on
  * each handshake.
  */
-const getDefaultSecureContext = (): SecureContext => {
-  defaultSecureContext ??= buildSecureContext(systemCertificates());
-  return defaultSecureContext;
-};
+const getDefaultSecureContext: SecureContextGetter = cachedContext(systemCertificates);
 
 /** Options of the Node client. */
 interface NodeHttpClientOptions {
@@ -118,16 +155,12 @@ interface NodeHttpClientOptions {
   readonly certificateAuthorities?: ReadonlyArray<string>;
 }
 
-const makeSecureContextGetter = (options: NodeHttpClientOptions): (() => SecureContext) => {
+const makeSecureContextGetter = (options: NodeHttpClientOptions): SecureContextGetter => {
   if (options.certificateAuthorities === undefined) {
     return getDefaultSecureContext;
   }
   const authorities = [...options.certificateAuthorities];
-  let cached: SecureContext | undefined;
-  return () => {
-    cached ??= buildSecureContext(authorities);
-    return cached;
-  };
+  return cachedContext(() => authorities);
 };
 
 const tlsOptions = (spec: RequestSpec, secureContext: SecureContext): ConnectionOptions => ({
@@ -138,6 +171,7 @@ const tlsOptions = (spec: RequestSpec, secureContext: SecureContext): Connection
   ...(isIP(spec.hostname) === 0 ? { servername: spec.hostname } : {}),
   checkServerIdentity: (_host, certificate) => checkServerIdentity(spec.hostname, certificate),
   secureContext,
+  ALPNProtocols: [...alpnProtocols],
 });
 
 /**
@@ -176,13 +210,13 @@ const timeoutError = (stage: ClientStage): HttpClientError =>
 /** Opens the socket. TCP connect and the TLS handshake share the connect timeout, as `:ssl.connect/4`. */
 const connectSocket = (
   spec: RequestSpec,
-  getSecureContext: () => SecureContext,
+  secureContext: SecureContext | null,
 ): Effect.Effect<OpenSocket, HttpClientError> =>
   Effect.callback<OpenSocket, HttpClientError>((resume) => {
     const socket =
-      spec.scheme === "https"
-        ? tlsConnect(tlsOptions(spec, getSecureContext()))
-        : netConnect({ host: spec.address, port: spec.port, lookup: refuseLookup });
+      secureContext === null
+        ? netConnect({ host: spec.address, port: spec.port, lookup: refuseLookup })
+        : tlsConnect(tlsOptions(spec, secureContext));
     const state = watch(socket);
     const readyEvent = spec.scheme === "https" ? "secureConnect" : "connect";
     const cleanup = (): void => {
@@ -365,16 +399,24 @@ const sendRequest = (
     return makeConnection(opened, spec.method);
   });
 
+/** The TLS context of an HTTPS request, or `null` for plain HTTP. */
+const secureContextFor = (
+  spec: RequestSpec,
+  getSecureContext: SecureContextGetter,
+): Effect.Effect<SecureContext | null, HttpClientError> =>
+  spec.scheme === "https" ? getSecureContext() : Effect.succeed(null);
+
 /**
  * Connects and sends the request. Each step can be interrupted. A failure or
  * an interruption after the connect closes the socket.
  */
 const open = (
   spec: RequestSpec,
-  getSecureContext: () => SecureContext,
+  getSecureContext: SecureContextGetter,
 ): Effect.Effect<Connection, HttpClientError> =>
   Effect.uninterruptibleMask((restore) =>
-    restore(connectSocket(spec, getSecureContext)).pipe(
+    secureContextFor(spec, getSecureContext).pipe(
+      Effect.flatMap((secureContext) => restore(connectSocket(spec, secureContext))),
       Effect.flatMap((opened) =>
         restore(sendRequest(spec, opened)).pipe(
           Effect.onError(() => Effect.sync(() => opened.socket.destroy())),

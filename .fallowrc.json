@@ -15,6 +15,7 @@
     "apps/web/scripts/*.ts",
     "tooling/rendering/embed-fonts.ts",
     "tooling/transport/image-trust.ts",
+    "tooling/transport/image-ja4.ts",
     "tooling/content-check/src/main.ts",
     "tools/github/src/*-main.ts",
     "apps/api/contract/main.ts"

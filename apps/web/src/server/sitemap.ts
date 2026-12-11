@@ -116,6 +116,7 @@ export const staticSitemap = (input: SitemapInput): string => {
     ["/about", "monthly", "0.5", null],
     ["/contact", "monthly", "0.4", null],
     ["/privacy", "yearly", "0.3", null],
+    ["/scanner-identity", "monthly", "0.4", null],
   ];
   const industries = input.industrySlugs.map((slug): Entry => [
     `/rankings/${slug}`,
