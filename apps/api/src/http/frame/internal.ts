@@ -1,4 +1,5 @@
 /** The API Worker requires the web Worker secret for internal tools and page data. */
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
 
@@ -18,14 +19,21 @@ const sameText = (left: string, right: string): boolean => {
   return difference === 0;
 };
 
-/** The secret check uses the decoded path that the router matches. */
+/**
+ * The secret check uses the decoded path that the router matches.
+ * An unroutable path (`Option.none()`) never matches a route in `FindMyWay`,
+ * so it passes through to the frame and receives 404.
+ */
 export const internalAllowed = (
-  path: string,
+  path: Option.Option<string>,
   header: string | undefined,
   secret: Redacted.Redacted<string> | null,
 ): boolean => {
+  if (Option.isNone(path)) {
+    return true;
+  }
   // The router ignores case and accepts a semicolon after a segment name.
-  const lower = Str.toLowerCase(path);
+  const lower = Str.toLowerCase(path.value);
   if (!Str.startsWith("/internal")(lower) && !Str.startsWith("/pages")(lower)) {
     return true;
   }

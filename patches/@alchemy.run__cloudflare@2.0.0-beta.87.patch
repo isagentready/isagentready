@@ -1,5 +1,5 @@
 diff --git a/lib/Workflows/NativeEngine.d.ts b/lib/Workflows/NativeEngine.d.ts
-index 8ba63f38feb46e872771b8cdd7e203a68400acee..cdeb0d8d50e358e9cfafee471d01856a62324358 100644
+index 8ba63f38feb46e872771b8cdd7e203a68400acee..e5e22bb1388df74de1d1c2d85c22ebc83d503a8c 100644
 --- a/lib/Workflows/NativeEngine.d.ts
 +++ b/lib/Workflows/NativeEngine.d.ts
 @@ -3,7 +3,8 @@ import * as Layer from "effect/Layer";
@@ -12,10 +12,19 @@ index 8ba63f38feb46e872771b8cdd7e203a68400acee..cdeb0d8d50e358e9cfafee471d01856a
  /**
   * The Cloudflare `step.do` config (timeout, native retries) that
   * `NativeEngine` runs every attempt of one Activity with. Set it with
-@@ -39,6 +40,13 @@ export declare const ActivityStepConfig: Context.Reference<WorkflowStepConfig |
-  * );
+@@ -40,6 +41,22 @@ export declare const ActivityStepConfig: Context.Reference<WorkflowStepConfig |
   * ```
   */
+ export declare const withStepConfig: (config: WorkflowStepConfig) => <Success extends Schema.Constraint, Error extends Schema.Constraint, R>(self: Activity.Activity<Success, Error, R>) => Activity.Activity<Success, Error, R>;
++/**
++ * Send an event to an instance, and retry any failure for about a minute.
++ *
++ * isagentready patch: exported, so a test can call it.
++ */
++export declare const instanceEvent: (handle: WorkflowHandle, id: string, event: {
++    type: string;
++    payload?: unknown;
++}) => Effect.Effect<void>;
 +/**
 + * An instance's status, or undefined if there's no such instance.
 + *
@@ -23,56 +32,79 @@ index 8ba63f38feb46e872771b8cdd7e203a68400acee..cdeb0d8d50e358e9cfafee471d01856a
 + * not a missing instance, so a caller does not read it as "not started".
 + */
 +export declare const instanceStatus: (handle: WorkflowHandle, id: string) => Effect.Effect<WorkflowInstanceStatus | undefined>;
- export declare const withStepConfig: (config: WorkflowStepConfig) => <Success extends Schema.Constraint, Error extends Schema.Constraint, R>(self: Activity.Activity<Success, Error, R>) => Activity.Activity<Success, Error, R>;
  /**
   * Run Effect workflows on Cloudflare Workflows. One Cloudflare Workflow class,
+  * `NativeEngine`, runs every workflow the Worker implements; each execution is
 diff --git a/lib/Workflows/NativeEngine.js b/lib/Workflows/NativeEngine.js
-index c4e28036a464cf24cc5c708b3b43661457207e39..f25cf3694c872cc8e4e9713fc0cfed7ae46904e6 100644
+index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77766450aa 100644
 --- a/lib/Workflows/NativeEngine.js
 +++ b/lib/Workflows/NativeEngine.js
-@@ -88,7 +88,9 @@ const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => String(defe
-  * takes each signal and interrupt at most once, so sending one again is safe.
-  * A finished instance takes no more events, and needs none.
+@@ -79,7 +79,22 @@ const SIGNAL_TIMEOUT = "365 days";
+  * propagating after a deploy, which Cloudflare reports as "Worker not found",
+  * for about a minute.
   */
--const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((instance) => instance.sendEvent(event)), Effect.catchDefect((defect) => Effect.fail(defect)), Effect.catch((error) => Effect.flatMap(statusOf(handle, id), (status) => status?.status === "complete" ||
-+const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((instance) => instance.sendEvent(event)), Effect.catchDefect((defect) => Effect.fail(defect)), Effect.catch((error) => 
-+// isagentready patch: a failed status lookup fails here too, so the retry runs again.
-+Effect.flatMap(Effect.catchDefect(statusOf(handle, id), Effect.fail), (status) => status?.status === "complete" ||
-     status?.status === "errored" ||
-     status?.status === "terminated"
-     ? Effect.void
-@@ -97,7 +99,28 @@ const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((ins
-     times: 35,
- }), Effect.orDie);
- /** An instance's status, or undefined if there's no such instance. */
--const statusOf = (handle, id) => inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(Effect.exit, Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : undefined)));
+-const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => String(defect).includes("Worker not found") ? Effect.fail(defect) : Effect.die(defect)), Effect.retry({
 +/**
-+ * isagentready patch: whether a Workflows binding call failed because the
-+ * instance does not exist. Cloudflare reports it as `instance.not_found`.
-+ * `Effect.tryPromise` wraps the rejection, so the check follows `cause`.
++ * isagentready patch: whether the message of a defect, or of an error in its
++ * `cause` chain, holds `text`. `Effect.tryPromise` puts the rejection of a
++ * Workflows binding call in `cause`.
 + */
-+const isInstanceNotFound = (defect) => {
++const defectMentions = (defect, text) => {
 +    let current = defect;
 +    for (let depth = 0; depth < 8 && typeof current === "object" && current !== null; depth++) {
-+        if (current instanceof Error && current.message.includes("instance.not_found"))
++        if (current instanceof Error && current.message.includes(text))
 +            return true;
 +        current = Reflect.get(current, "cause");
 +    }
 +    return false;
 +};
++// isagentready patch: the check reads the `cause` chain, so the retry runs.
++const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => defectMentions(defect, "Worker not found") ? Effect.fail(defect) : Effect.die(defect)), Effect.retry({
+     schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
+     times: 35,
+ }), Effect.orDie);
+@@ -88,7 +103,11 @@ const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => String(defe
+  * takes each signal and interrupt at most once, so sending one again is safe.
+  * A finished instance takes no more events, and needs none.
+  */
+-const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((instance) => instance.sendEvent(event)), Effect.catchDefect((defect) => Effect.fail(defect)), Effect.catch((error) => Effect.flatMap(statusOf(handle, id), (status) => status?.status === "complete" ||
++export const instanceEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((instance) => instance.sendEvent(event)), Effect.catchDefect((defect) => Effect.fail(defect)), Effect.catch((error) => 
++// isagentready patch: a failed status lookup fails here too, so the retry runs again.
++// The lookup makes one call. This retry is the only retry, so one event stops after
++// about a minute.
++Effect.flatMap(Effect.catchDefect(statusOnce(handle, id), Effect.fail), (status) => status?.status === "complete" ||
+     status?.status === "errored" ||
+     status?.status === "terminated"
+     ? Effect.void
+@@ -96,8 +115,25 @@ const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((ins
+     schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
+     times: 35,
+ }), Effect.orDie);
++const sendEvent = instanceEvent;
+ /** An instance's status, or undefined if there's no such instance. */
+-const statusOf = (handle, id) => inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(Effect.exit, Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : undefined)));
++/**
++ * isagentready patch: whether a Workflows binding call failed because the
++ * instance does not exist. Cloudflare reports it as `instance.not_found`.
++ */
++const isInstanceNotFound = (defect) => defectMentions(defect, "instance.not_found");
 +/**
 + * An instance's status, or undefined if there's no such instance.
 + *
 + * isagentready patch: any other failure is a defect. A Workflows outage is
 + * not a missing instance, so a caller does not read it as "not started".
 + */
-+export const instanceStatus = (handle, id) => inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(Effect.catchDefect((defect) => isInstanceNotFound(defect) ? Effect.succeed(undefined) : Effect.die(defect)));
++export const instanceStatus = (handle, id) => orNotFound(inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))));
++/** isagentready patch: `instanceStatus` with one call and no retry. */
++const statusOnce = (handle, id) => orNotFound(handle.get(id).pipe(Effect.flatMap((instance) => instance.status())));
++/** isagentready patch: a status, or undefined when the instance does not exist. */
++const orNotFound = (lookup) => lookup.pipe(Effect.catchDefect((defect) => isInstanceNotFound(defect) ? Effect.succeed(undefined) : Effect.die(defect)));
 +const statusOf = instanceStatus;
  /** An instance's result, or undefined while it runs. */
  const resultOf = (handle, workflow, id) => Effect.gen(function* () {
      const status = yield* statusOf(handle, id);
 diff --git a/lib/Workflows/index.d.ts b/lib/Workflows/index.d.ts
-index 2f79df09f14d2efd276c0b8dca2fd71d12ee3d63..75cdb2c7c187791109795f5e11452671041e002c 100644
+index 2f79df09f14d2efd276c0b8dca2fd71d12ee3d63..345f59dd44684944c562837b014a2b9ae055d52e 100644
 --- a/lib/Workflows/index.d.ts
 +++ b/lib/Workflows/index.d.ts
 @@ -1,5 +1,5 @@
@@ -80,11 +112,11 @@ index 2f79df09f14d2efd276c0b8dca2fd71d12ee3d63..75cdb2c7c187791109795f5e11452671
  export { makeWorkflowBridge } from "./WorkflowBridge.ts";
  export { layerDurableObjectEngine, type DurableObjectEngineOptions, } from "./DurableObjectEngine.ts";
 -export { ActivityStepConfig, NativeEngine, withStepConfig } from "./NativeEngine.ts";
-+export { ActivityStepConfig, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.ts";
++export { ActivityStepConfig, instanceEvent, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.ts";
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/lib/Workflows/index.js b/lib/Workflows/index.js
-index 4bcd2c562d9bea54dc81ca6e1be06e204d0e792f..371519367e01bd7be37a878bb3fcf69a02db0ad4 100644
+index 4bcd2c562d9bea54dc81ca6e1be06e204d0e792f..79cb8232d377b67a0f318d81d4828e90d9998115 100644
 --- a/lib/Workflows/index.js
 +++ b/lib/Workflows/index.js
 @@ -1,5 +1,5 @@
@@ -92,11 +124,11 @@ index 4bcd2c562d9bea54dc81ca6e1be06e204d0e792f..371519367e01bd7be37a878bb3fcf69a
  export { makeWorkflowBridge } from "./WorkflowBridge.js";
  export { layerDurableObjectEngine, } from "./DurableObjectEngine.js";
 -export { ActivityStepConfig, NativeEngine, withStepConfig } from "./NativeEngine.js";
-+export { ActivityStepConfig, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.js";
++export { ActivityStepConfig, instanceEvent, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.js";
  //# sourceMappingURL=index.js.map
 \ No newline at end of file
 diff --git a/src/Workflows/NativeEngine.ts b/src/Workflows/NativeEngine.ts
-index e7a8c6984567e5108e227e7c348f085516290609..806fde41355da3feb9cacf84b412e5c0c810dd32 100644
+index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5c9f33b70 100644
 --- a/src/Workflows/NativeEngine.ts
 +++ b/src/Workflows/NativeEngine.ts
 @@ -18,7 +18,12 @@ import * as Schedule from "effect/Schedule";
@@ -113,35 +145,76 @@ index e7a8c6984567e5108e227e7c348f085516290609..806fde41355da3feb9cacf84b412e5c0
  import { WorkflowStep } from "./WorkflowRuntime.ts";
  
  /** What each Cloudflare Workflow instance runs: one execution of one Effect workflow. */
-@@ -162,7 +167,8 @@ const sendEvent = (
+@@ -131,6 +136,20 @@ const SUSPENDED = "alchemy-suspended";
+ /** How long a run waits for a signal; Cloudflare's limit for `waitForEvent`. */
+ const SIGNAL_TIMEOUT = "365 days";
+ 
++/**
++ * isagentready patch: whether the message of a defect, or of an error in its
++ * `cause` chain, holds `text`. `Effect.tryPromise` puts the rejection of a
++ * Workflows binding call in `cause`.
++ */
++const defectMentions = (defect: unknown, text: string): boolean => {
++  let current: unknown = defect;
++  for (let depth = 0; depth < 8 && typeof current === "object" && current !== null; depth++) {
++    if (current instanceof Error && current.message.includes(text)) return true;
++    current = Reflect.get(current, "cause");
++  }
++  return false;
++};
++
+ /**
+  * Retry a Workflows binding call while the Workflow class is still
+  * propagating after a deploy, which Cloudflare reports as "Worker not found",
+@@ -138,8 +157,9 @@ const SIGNAL_TIMEOUT = "365 days";
+  */
+ const inTransit = <A>(call: Effect.Effect<A>): Effect.Effect<A> =>
+   call.pipe(
++    // isagentready patch: the check reads the `cause` chain, so the retry runs.
+     Effect.catchDefect((defect) =>
+-      String(defect).includes("Worker not found") ? Effect.fail(defect) : Effect.die(defect),
++      defectMentions(defect, "Worker not found") ? Effect.fail(defect) : Effect.die(defect),
+     ),
+     Effect.retry({
+       schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
+@@ -153,7 +173,7 @@ const inTransit = <A>(call: Effect.Effect<A>): Effect.Effect<A> =>
+  * takes each signal and interrupt at most once, so sending one again is safe.
+  * A finished instance takes no more events, and needs none.
+  */
+-const sendEvent = (
++export const instanceEvent = (
+   handle: WorkflowHandle,
+   id: string,
+   event: { type: string; payload?: unknown },
+@@ -162,7 +182,10 @@ const sendEvent = (
      Effect.flatMap((instance) => instance.sendEvent(event)),
      Effect.catchDefect((defect) => Effect.fail(defect)),
      Effect.catch((error) =>
 -      Effect.flatMap(statusOf(handle, id), (status) =>
 +      // isagentready patch: a failed status lookup fails here too, so the retry runs again.
-+      Effect.flatMap(Effect.catchDefect(statusOf(handle, id), Effect.fail), (status) =>
++      // The lookup makes one call. This retry is the only retry, so one event stops after
++      // about a minute.
++      Effect.flatMap(Effect.catchDefect(statusOnce(handle, id), Effect.fail), (status) =>
          status?.status === "complete" ||
          status?.status === "errored" ||
          status?.status === "terminated"
-@@ -177,13 +183,36 @@ const sendEvent = (
+@@ -177,13 +200,41 @@ const sendEvent = (
      Effect.orDie,
    ) as Effect.Effect<void>;
  
 -/** An instance's status, or undefined if there's no such instance. */
 -const statusOf = (handle: WorkflowHandle, id: string) =>
+-  inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(
+-    Effect.exit,
+-    Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : undefined)),
++const sendEvent = instanceEvent;
++
 +/**
 + * isagentready patch: whether a Workflows binding call failed because the
 + * instance does not exist. Cloudflare reports it as `instance.not_found`.
-+ * `Effect.tryPromise` wraps the rejection, so the check follows `cause`.
 + */
-+const isInstanceNotFound = (defect: unknown): boolean => {
-+  let current: unknown = defect;
-+  for (let depth = 0; depth < 8 && typeof current === "object" && current !== null; depth++) {
-+    if (current instanceof Error && current.message.includes("instance.not_found")) return true;
-+    current = Reflect.get(current, "cause");
-+  }
-+  return false;
-+};
++const isInstanceNotFound = (defect: unknown): boolean =>
++  defectMentions(defect, "instance.not_found");
 +
 +/**
 + * An instance's status, or undefined if there's no such instance.
@@ -150,9 +223,17 @@ index e7a8c6984567e5108e227e7c348f085516290609..806fde41355da3feb9cacf84b412e5c0
 + * not a missing instance, so a caller does not read it as "not started".
 + */
 +export const instanceStatus = (handle: WorkflowHandle, id: string) =>
-   inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(
--    Effect.exit,
--    Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : undefined)),
++  orNotFound(inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))));
++
++/** isagentready patch: `instanceStatus` with one call and no retry. */
++const statusOnce = (handle: WorkflowHandle, id: string) =>
++  orNotFound(handle.get(id).pipe(Effect.flatMap((instance) => instance.status())));
++
++/** isagentready patch: a status, or undefined when the instance does not exist. */
++const orNotFound = (
++  lookup: Effect.Effect<WorkflowInstanceStatus>,
++): Effect.Effect<WorkflowInstanceStatus | undefined> =>
++  lookup.pipe(
 +    Effect.map((status): WorkflowInstanceStatus | undefined => status),
 +    Effect.catchDefect((defect) =>
 +      isInstanceNotFound(defect) ? Effect.succeed(undefined) : Effect.die(defect),
@@ -165,7 +246,7 @@ index e7a8c6984567e5108e227e7c348f085516290609..806fde41355da3feb9cacf84b412e5c0
  const resultOf = (
    handle: WorkflowHandle,
 diff --git a/src/Workflows/index.ts b/src/Workflows/index.ts
-index 070aa771a8a36438741bc07cca6d11ba29f9aa64..dba7277f73140f173bb8249d400ac7402391ae0a 100644
+index 070aa771a8a36438741bc07cca6d11ba29f9aa64..2d938b67a32d4c0bdae68ce56193818422c79c4a 100644
 --- a/src/Workflows/index.ts
 +++ b/src/Workflows/index.ts
 @@ -4,4 +4,4 @@ export {
@@ -173,4 +254,4 @@ index 070aa771a8a36438741bc07cca6d11ba29f9aa64..dba7277f73140f173bb8249d400ac740
    type DurableObjectEngineOptions,
  } from "./DurableObjectEngine.ts";
 -export { ActivityStepConfig, NativeEngine, withStepConfig } from "./NativeEngine.ts";
-+export { ActivityStepConfig, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.ts";
++export { ActivityStepConfig, instanceEvent, instanceStatus, NativeEngine, withStepConfig } from "./NativeEngine.ts";

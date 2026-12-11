@@ -9,6 +9,12 @@ pnpm scan https://example.com --out /tmp/scan.json   # The summary, and the full
 pnpm scan https://example.com --methodology 2026-10-30
 ```
 
+`--min-grade <grade>` makes the command exit with code 1 when the score is below the minimum score of that grade. The grades are the grade bands of the current methodology. A scan without a score also exits with code 1. The weekly "Self-scan" workflow (`.github/workflows/self-scan.yml`) uses this flag for `https://isagentready.com`.
+
+```bash
+pnpm scan https://example.com --min-grade A
+```
+
 ## What it runs
 
 The command runs `scan` of `packages/scanner` with the fetcher of the scanner, on the pinned transport of `lib/outbound-transport`, through the adapter of the scan runner (`apps/scan-runner/src/scan/transportAdapter.ts`). This is the code of the scan runner container.

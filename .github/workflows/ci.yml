@@ -71,3 +71,60 @@ jobs:
 
       - name: Fallow
         run: pnpm fallow
+
+  # The full stack in local workerd and Docker. The job is not a part of the
+  # gate: its run time and its stability on a hosted runner are not known yet.
+  # Make it required after 10 green runs in a row.
+  stack:
+    name: Stack tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The page tests open the website in Chromium.
+      - name: Install the Chromium headless shell
+        run: pnpm exec playwright install --with-deps chromium-headless-shell
+
+      # The runner has no Cloudflare credentials. The lane runs the stack in
+      # local workerd and Docker only.
+      - name: Stack tests
+        env:
+          STACK_MAX_WORKERS: "2"
+        run: pnpm test:stack
+
+  # The required check of this workflow. It passes only when each required
+  # job of this workflow passes. A skipped or cancelled job fails the gate.
+  # A gate cannot read the jobs of other workflows. Branch protection must
+  # also require "Dependency review", "Commit messages", "CodeQL" and its
+  # "Analyze" jobs.
+  gate:
+    name: CI gate
+    if: always()
+    needs: [check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of the required jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "A required job did not pass: ${result}"
+              exit 1
+            fi
+          done
