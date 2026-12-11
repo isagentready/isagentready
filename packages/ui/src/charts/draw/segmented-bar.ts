@@ -3,7 +3,13 @@ import { easeElasticOut, select, type Selection } from "d3";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
-import { getColor, getThemeColors, sequenceColor, type ThemeColors } from "./theme.ts";
+import {
+  getColor,
+  getThemeColors,
+  labelColorOn,
+  sequenceColor,
+  type ThemeColors,
+} from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
 
 type SegmentedBarConfig = {
@@ -75,7 +81,7 @@ const drawValues = (
     .attr("y", config.height / 2)
     .attr("text-anchor", "middle")
     .attr("dominant-baseline", "central")
-    .attr("fill", "rgba(255,255,255,0.95)")
+    .attr("fill", (segment) => labelColorOn(segment.color))
     .attr("font-size", `${Math.min(config.height * 0.4, 13)}px`)
     .attr("font-weight", "700")
     .attr("font-family", "var(--font-body, sans-serif)")

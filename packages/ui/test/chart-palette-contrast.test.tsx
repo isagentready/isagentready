@@ -15,6 +15,7 @@ import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { hostChart } from "../src/charts/draw/chart-host.ts";
 import { mountComparisonRadarChart } from "../src/charts/draw/comparison-radar-chart.ts";
 import { mountScoreGauge } from "../src/charts/draw/score-gauge.ts";
+import { renderSegmentedBar } from "../src/charts/draw/segmented-bar.ts";
 import {
   chartColorNames,
   colorSequence,
@@ -304,6 +305,41 @@ describe("chart palette contrast", () => {
       const outlines = paints(inactive, "stroke");
       expect(outlines).toHaveLength(2);
       expect(lowContrast(outlines, baseSurfaces(theme))).toEqual([]);
+    });
+
+    it(`gives each segment value at least 4.5:1 on its segment in the ${theme} theme`, () => {
+      const chart = chartIn(theme);
+      chart.id = `segments-${theme}`;
+      // A wide chart, so that each segment is wide enough for its value.
+      Object.defineProperty(chart, "clientWidth", { value: 1600 });
+      const names = [...chartColorNames, ...colorSequence];
+      renderSegmentedBar(
+        chart,
+        {
+          segments: names.map((name) => ({ label: name, value: 1, color: name })),
+          height: 32,
+          showLabels: false,
+          showValues: true,
+          showPercent: false,
+          animate: false,
+          barRadius: 8,
+          gap: 0,
+        },
+        false,
+      );
+      const segments = [...chart.querySelectorAll(".segment")];
+      const values = [...chart.querySelectorAll(".seg-value")];
+      expect(values).toHaveLength(names.length);
+      const low = values.flatMap((value, index) => {
+        const fill = parseColorToLinearRgb(segments[index]?.getAttribute("fill") ?? "");
+        const raw = value.getAttribute("fill") ?? "";
+        const paint = raw.startsWith("rgba(")
+          ? compositeRgba(raw, fill)
+          : parseColorToLinearRgb(raw);
+        const ratio = contrastRatio(paint, fill);
+        return ratio >= 4.5 ? [] : [`${names[index] ?? ""}: ${ratio.toFixed(2)}:1`];
+      });
+      expect(low).toEqual([]);
     });
 
     it(`gives each score band token at least 3:1 on the ${theme} surfaces`, () => {
