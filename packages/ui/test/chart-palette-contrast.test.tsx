@@ -240,6 +240,47 @@ describe("chart palette contrast", () => {
       expect(lowContrast(series, baseSurfaces(theme))).toEqual([]);
     });
 
+    it(`gives the comparison radar values at least 4.5:1 on the ${theme} surfaces`, () => {
+      const chart = sizedChartIn(theme, `radar-values-${theme}`);
+      const data = [
+        { axis: "A", value: 80 },
+        { axis: "B", value: 60 },
+        { axis: "C", value: 40 },
+      ];
+      const stop = mountComparisonRadarChart(chart, {
+        data1: data,
+        data2: data.map((datum) => ({ ...datum, value: datum.value - 20 })),
+        domain1: "a.example",
+        domain2: "b.example",
+        height: 320,
+        showLabels: true,
+        showValues: true,
+        showWeights: false,
+        showGrid: false,
+        levels: 5,
+        animate: false,
+      });
+      // Each piece of value text, with the fill that the text inherits from its parent.
+      const values = [...chart.querySelectorAll("tspan")]
+        .filter((tspan) => /\d/.test(tspan.textContent))
+        .map((tspan): readonly [string, string] => [
+          `value ${tspan.textContent}`,
+          tspan.getAttribute("fill") ?? tspan.parentElement?.getAttribute("fill") ?? "none",
+        ]);
+      stop();
+      expect(values).toHaveLength(data.length * 2);
+      const low = values.flatMap(([name, color]) =>
+        baseSurfaces(theme).flatMap(([label, surface]) => {
+          const paint = color.startsWith("rgba(")
+            ? compositeRgba(color, surface)
+            : parseColorToLinearRgb(color);
+          const ratio = contrastRatio(paint, surface);
+          return ratio >= 4.5 ? [] : [`${name} on ${label}: ${ratio.toFixed(2)}:1`];
+        }),
+      );
+      expect(low).toEqual([]);
+    });
+
     it(`grows each radar halo with its outline in the ${theme} theme`, () => {
       const chart = sizedChartIn(theme, `radar-grow-${theme}`);
       const data = [

@@ -128,7 +128,9 @@ it("keeps the radar of an older comparison, matches its axes and explains a pair
     container.querySelector<HTMLButtonElement>('[role="tab"][data-value="radar"]')?.click(),
   );
   await vi.dynamicImportSettled();
-  expect(container.querySelector("#compare-radar svg")?.textContent).toContain("100% / 0%");
+  expect(container.querySelector("#compare-radar svg")?.textContent).toContain(
+    "\u25CF\u2009100%\u25CF\u20090%",
+  );
   render({
     ...view,
     b: olderSide("right.example", [

@@ -205,8 +205,12 @@ test("the comparison radar draws both values of each axis and a legend", () => {
     animate: false,
   });
   expect(texts(element)).toEqual(
-    expect.arrayContaining(["example.com", "example.org", "85% / 65%", "30% weight"]),
+    expect.arrayContaining(["example.com", "example.org", "● 85%● 65%", "30% weight"]),
   );
+  // A dot in the series color comes before each value. The dots are hidden from screen readers.
+  const dots = [...element.querySelectorAll('tspan[aria-hidden="true"]')];
+  expect(dots).toHaveLength(categories.length * 2);
+  expect(new Set(dots.map((dot) => dot.getAttribute("fill"))).size).toBe(2);
   stop();
 });
 

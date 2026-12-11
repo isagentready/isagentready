@@ -90,12 +90,17 @@ const drawLabel = (layout: Layout, datum: Datum, other: Datum | undefined, index
       .attr("font-size", type.value)
       .attr("font-weight", "700")
       .attr("font-family", "var(--font-display, sans-serif)");
-    value.append("tspan").attr("fill", series[0]).text(formatPercent(datum.value));
-    value.append("tspan").attr("fill", theme.textMuted).text(" / ");
-    value
-      .append("tspan")
-      .attr("fill", series[1])
-      .text(formatPercent(other?.value ?? 0));
+    // The value text has the text color for 4.5:1 (WCAG 1.4.3). A dot in the series color before
+    // each value links the value to its website. The dot is a graphic and needs 3:1.
+    [datum.value, other?.value ?? 0].forEach((score, index) => {
+      value
+        .append("tspan")
+        .attr("fill", series[index === 0 ? 0 : 1])
+        .attr("dx", index === 0 ? 0 : 8)
+        .attr("aria-hidden", "true")
+        .text("● ");
+      value.append("tspan").attr("fill", theme.text).text(formatPercent(score));
+    });
   }
   if (hasWeight) {
     appendWeightLine(
