@@ -10,9 +10,11 @@
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { rateLimitedBadge } from "../../badge/badgeSvg.ts";
 import type { HitResult } from "../../scans/quota.ts";
+import { isUnroutedApiPath } from "../unrouted.ts";
 import { problemBody } from "./problem.ts";
 import { routePath } from "./routePath.ts";
 
@@ -58,7 +60,11 @@ const underPrefix = (prefix: string, path: string): boolean =>
  * slashes, percent escapes and `;` suffixes cannot bypass a bucket.
  */
 export const rateRule = (path: string): RateRule | undefined => {
-  const canonical = routePath(path);
+  const matched = routePath(path);
+  if (Option.isNone(matched)) {
+    return isUnroutedApiPath(path) ? { bucket: "api", advertise: true } : undefined;
+  }
+  const canonical = matched.value;
   if (Str.startsWith("/health")(canonical)) {
     return undefined;
   }
@@ -168,21 +174,23 @@ export const limitedResponse = (
   const canonical = routePath(path);
   const accept = acceptHeaders(headers);
   const responseHeaders = limitedHeaders(limit, retryAfter);
-  if (underPrefix("/badge", canonical)) {
+  const under = (prefix: string): boolean =>
+    Option.exists(canonical, (matched) => underPrefix(prefix, matched));
+  if (under("/badge")) {
     return HttpServerResponse.text(rateLimitedBadge(), {
       status: 429,
       contentType: "image/svg+xml; charset=utf-8",
       headers: { ...responseHeaders, "cache-control": "no-store" },
     });
   }
-  if (underPrefix("/a2a", canonical) || Str.includes("application/a2a+json")(accept)) {
+  if (under("/a2a") || Str.includes("application/a2a+json")(accept)) {
     return HttpServerResponse.jsonUnsafe(a2aLimited(retryAfter), {
       status: 429,
       contentType: "application/a2a+json; charset=utf-8",
       headers: responseHeaders,
     });
   }
-  if (underPrefix("/api", canonical) || Str.includes("application/json")(accept)) {
+  if (under("/api") || isUnroutedApiPath(path) || Str.includes("application/json")(accept)) {
     return HttpServerResponse.jsonUnsafe(
       problemBody(path, 429, "rate_limited", {
         detail: "Rate limit exceeded. Retry after the number of seconds in Retry-After.",
