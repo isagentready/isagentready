@@ -2,6 +2,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
@@ -136,6 +137,39 @@ describe("cleanupScans", () => {
         expect(result).toEqual({ failed: 1, repaired: 0 });
         expect(yield* statusOf(unknown)).toEqual(Option.some(["pending", null]));
         expect(yield* statusOf(stale)).toEqual(Option.some(["failed", STALE_MESSAGE]));
+      }),
+    ),
+  );
+
+  it.effect("logs a fixed reason, not the error text, when a workflow status fails", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("unknown.example.com");
+        yield* TestClock.adjust("6 minutes");
+        const lines: Array<string> = [];
+        const capture = Logger.layer([
+          Logger.map(Logger.formatJson, (line) => {
+            lines.push(line);
+          }),
+        ]);
+        yield* cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideService(ScanWorkflows, {
+            isLive: () =>
+              Effect.orDie(
+                Effect.tryPromise(() =>
+                  Promise.reject(
+                    new Error("status of https://unknown.example.com/?probe=1 failed"),
+                  ),
+                ),
+              ),
+            start: () => Effect.void,
+          }),
+          Effect.provide(capture),
+        );
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain(scanId);
+        expect(lines[0]).toContain("workflow_status");
+        expect(lines[0]).not.toContain("probe=");
       }),
     ),
   );

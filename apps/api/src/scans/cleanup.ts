@@ -108,10 +108,11 @@ const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) 
       Effect.asSome,
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterruptsOnly(cause),
-        (cause) =>
+        // The log holds a fixed reason, not the dependency error: that text can hold a URL query.
+        () =>
           Effect.as(
             Effect.logWarning("Scan cleanup skipped a scan: workflow status failed").pipe(
-              Effect.annotateLogs({ scanId: scan.id, cause }),
+              Effect.annotateLogs({ scanId: scan.id, reason: "workflow_status" }),
             ),
             Option.none<boolean>(),
           ),
