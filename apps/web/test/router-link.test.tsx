@@ -54,14 +54,20 @@ describe("renderRouterLink", () => {
     "/og/scan/example.com",
     "/favicon/example.com",
     "/en/reports/token-123",
+    "/en/scan/example.com?export=prompt",
+    "/en/scan/example.com?export=markdown",
+    "/nl/scan/example.com/scan-123?export=markdown#top",
   ])("lets the browser navigate to server-only path %s", (href, { onTestFinished }) => {
     expect(clickHref(href, onTestFinished)).toBe(false);
   });
 
-  it.for(["/en/scan/example.com", "/nl/methodology", "/en/compare/example.com"])(
-    "intercepts client page route %s",
-    (href, { onTestFinished }) => {
-      expect(clickHref(href, onTestFinished)).toBe(true);
-    },
-  );
+  it.for([
+    "/en/scan/example.com",
+    "/nl/methodology",
+    "/en/compare/example.com",
+    "/en/scan/example.com?tab=exports",
+    "/en/scan/example.com#export=prompt",
+  ])("intercepts client page route %s", (href, { onTestFinished }) => {
+    expect(clickHref(href, onTestFinished)).toBe(true);
+  });
 });
