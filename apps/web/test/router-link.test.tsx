@@ -56,7 +56,7 @@ describe("renderRouterLink", () => {
     "/en/reports/token-123",
     "/en/scan/example.com?export=prompt",
     "/en/scan/example.com?export=markdown",
-    "/nl/scan/example.com/scan-123?export=markdown#top",
+    "/nl/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000?export=markdown#top",
   ])("lets the browser navigate to server-only path %s", (href, { onTestFinished }) => {
     expect(clickHref(href, onTestFinished)).toBe(false);
   });
@@ -66,6 +66,7 @@ describe("renderRouterLink", () => {
     "/nl/methodology",
     "/en/compare/example.com",
     "/en/scan/example.com?tab=exports",
+    "/nl/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000",
     "/en/scan/example.com#export=prompt",
   ])("intercepts client page route %s", (href, { onTestFinished }) => {
     expect(clickHref(href, onTestFinished)).toBe(true);
