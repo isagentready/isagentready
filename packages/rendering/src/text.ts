@@ -150,11 +150,12 @@ const withEllipsis = (
  * stops at the bound.
  */
 export const plainText = (value: string | null | undefined, maxCodePoints: number): string => {
-  if (value === null || value === undefined || value === "") {
+  const limit = Math.floor(maxCodePoints);
+  if (value === null || value === undefined || value === "" || !(limit >= 1)) {
     return "";
   }
   if (
-    value.length <= maxCodePoints &&
+    value.length <= limit &&
     value[0] !== " " &&
     value[value.length - 1] !== " " &&
     !hasDoubleSpace(value) &&
@@ -174,8 +175,8 @@ export const plainText = (value: string | null | undefined, maxCodePoints: numbe
       continue;
     }
     const next = pendingSpace ? [" ", character] : [character];
-    if (parts.length + next.length > maxCodePoints) {
-      return Arr.join(withEllipsis(parts, maxCodePoints), "");
+    if (parts.length + next.length > limit) {
+      return Arr.join(withEllipsis(parts, limit), "");
     }
     parts.push(...next);
     pendingSpace = false;
