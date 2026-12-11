@@ -215,10 +215,17 @@ const resolveLookupTarget = (
       return Option.none();
     }
     const scanning = yield* Scanning;
-    if (yield* scanning.websiteDomainExists(domain)) {
+    if (
+      (yield* scanning.websiteDomainExists(domain)) ||
+      (yield* scanning.websiteDomainExists(`${domain}.`))
+    ) {
       return Option.some({ storageKey: domain, asciiHost: asciiHost.value });
     }
-    if (asciiHost.value !== domain && (yield* scanning.websiteDomainExists(asciiHost.value))) {
+    if (
+      asciiHost.value !== domain &&
+      ((yield* scanning.websiteDomainExists(asciiHost.value)) ||
+        (yield* scanning.websiteDomainExists(`${asciiHost.value}.`)))
+    ) {
       return Option.some({ storageKey: asciiHost.value, asciiHost: asciiHost.value });
     }
     return Option.none();

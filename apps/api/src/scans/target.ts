@@ -71,25 +71,28 @@ const privateLiteral = (host: string): boolean => {
   return address !== undefined && !globallyRoutable(address);
 };
 
+const TRAILING_DOT = /[.。\uFF0E\uFF61]$/u;
+
+const stripTrailingDot = (host: string): string => Str.replace(TRAILING_DOT, "")(host);
+
 /**
  * `validate_format(:domain, ~r/\A[^\s\/]+\.[^\s\/]+\z/)` and `validate_domain_labels/1`.
- * Rejects `%` so `scanTarget` does not store literal percent-escapes in a hostname.
+ * Rejects `%` so `scanTarget` does not store literal percent-escapes in a hostname,
+ * and rejects any remaining trailing dot after `websiteOf` strips one trailing dot.
  */
 const validDomain = (domain: string): boolean => {
-  if (!/^[^\s/%]+\.[^\s/%]+$/.test(domain)) {
+  if (TRAILING_DOT.test(domain) || !/^[^\s/%]+\.[^\s/%]+$/.test(domain)) {
     return false;
   }
   const labels = Str.split(domain, ".");
-  // A trailing dot gives an empty last label, which Elixir drops.
-  const named = Arr.lastNonEmpty(labels) === "" ? Arr.dropRight(labels, 1) : labels;
-  return Arr.isReadonlyArrayNonEmpty(named) && Arr.every(named, (label) => label !== "");
+  return Arr.every(labels, (label) => label !== "");
 };
 
 /** The website origin and domain of a checked scheme and host. */
 const websiteOf = (scheme: string, host: string): ScanTarget => {
-  const domain = canonicalSiteDomain(host);
-  // A host such as `www.127.0.0.1` becomes an IP literal without its `www.` labels.
-  if (numericHost(domain) && privateLiteral(domain)) {
+  const domain = stripTrailingDot(canonicalSiteDomain(host));
+  // A host such as `www.127.0.0.1` or `127.0.0.1.` becomes an IP literal without its `www.` labels or trailing dot.
+  if (domain === "localhost" || (numericHost(domain) && privateLiteral(domain))) {
     return refuse("Cannot scan local or private addresses");
   }
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
