@@ -188,6 +188,25 @@ const selectionValue = (selections: ReadonlyArray<Selection>, flag: string): str
     ),
   );
 
+/** The selections of all arguments: the flags first, then each operand after `--` as the config. */
+const readSelections = (
+  args: ReadonlyArray<string>,
+): Effect.Effect<ReadonlyArray<Selection>, DeployError> =>
+  Effect.gen(function* () {
+    const flags = flagsOf(args);
+    const selections: Array<Selection> = [];
+    for (let index = 0; index < flags.length; index += 1) {
+      const reading = yield* readArgument(flags, index);
+      selections.push(reading.selection);
+      index += reading.extra;
+    }
+    for (const operand of operandsOf(args)) {
+      const reading = yield* select("--config", operand, 0);
+      selections.push(reading.selection);
+    }
+    return selections;
+  });
+
 /**
  * The target of `alchemy deploy`. The tool reads only the argument forms that it reads exactly as
  * the Alchemy CLI does, and refuses each other form before the deploy starts. Another reading
@@ -210,17 +229,7 @@ export const deployTarget = (
   args: ReadonlyArray<string>,
 ): Effect.Effect<DeployTarget, DeployError> =>
   Effect.gen(function* () {
-    const flags = flagsOf(args);
-    const selections: Array<Selection> = [];
-    for (let index = 0; index < flags.length; index += 1) {
-      const reading = yield* readArgument(flags, index);
-      selections.push(reading.selection);
-      index += reading.extra;
-    }
-    for (const operand of operandsOf(args)) {
-      const reading = yield* select("--config", operand, 0);
-      selections.push(reading.selection);
-    }
+    const selections = yield* readSelections(args);
     const helpCount = Arr.filter(selections, (selection) => selection.flag === "--help").length;
     if (helpCount > 1) {
       return yield* unsupported('"--help" more than once.');
