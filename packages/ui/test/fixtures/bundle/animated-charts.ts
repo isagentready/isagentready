@@ -1,8 +1,10 @@
 /**
- * Draws each chart renderer that starts a D3 transition, with the animation on, and moves the
- * pointer over each chart element. The test builds this module for production. Each renderer
- * loads in its own lazy chunk, as in the app. The module writes the error messages as JSON to
- * `document.body.dataset.chartErrors`.
+ * Draws one chart renderer that starts a D3 transition, with the animation on, and moves the
+ * pointer over each chart element. `document.body.dataset.chart` names the renderer. The test
+ * builds this module for production once for each renderer. Each build has its own copy of D3,
+ * so a renderer cannot use the `selection.transition()` that another renderer registered. The
+ * renderer loads in a lazy chunk, as in the app. The module writes the error messages as JSON
+ * to `document.body.dataset.chartErrors`.
  */
 
 const errors: Array<string> = [];
@@ -13,6 +15,15 @@ const message = (error: unknown): string =>
 window.addEventListener("error", (event) => {
   errors.push(message(event.error ?? event.message));
 });
+
+/** Waits until the check is true. Gives false after the timeout. */
+const until = async (check: () => boolean, milliseconds = 5000): Promise<boolean> => {
+  const end = Date.now() + milliseconds;
+  while (!check() && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return check();
+};
 
 const container = (id: string): HTMLElement => {
   const element = document.createElement("div");
@@ -125,7 +136,7 @@ const charts: ReadonlyArray<readonly [string, (element: HTMLElement) => Promise<
           ],
           height: 200,
           showArea: true,
-          showDots: true,
+          showDots: false,
           showGrid: true,
           showCrosshair: true,
           curve: "monotone",
@@ -135,6 +146,14 @@ const charts: ReadonlyArray<readonly [string, (element: HTMLElement) => Promise<
         },
         true,
       );
+      // The area starts its transition after the line draws. Its clip rectangle grows from a
+      // height of 0 only when this transition runs. The dots are off, because happy-dom cannot
+      // interpolate an SVG transform.
+      const clip = (): Element | null => element.querySelector("clipPath[id$='-clip-score'] rect");
+      const revealed = await until(() => Number(clip()?.getAttribute("height") ?? "0") > 0);
+      if (!revealed) {
+        errors.push("line chart: the area did not reveal after the line draw");
+      }
     },
   ],
   [
@@ -182,7 +201,12 @@ const charts: ReadonlyArray<readonly [string, (element: HTMLElement) => Promise<
   ],
 ];
 
-for (const [name, draw] of charts) {
+const selected = document.body.dataset["chart"];
+const chart = charts.find(([name]) => name === selected);
+if (chart === undefined) {
+  errors.push(`unknown chart: ${String(selected)}`);
+} else {
+  const [name, draw] = chart;
   const element = container(name.replaceAll(" ", "-"));
   await draw(element)
     .then(() => hover(element))
