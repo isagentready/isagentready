@@ -21,6 +21,7 @@ import {
   colorSequence,
   getColor,
   getScoreBandColor,
+  labelColorOn,
 } from "../src/charts/draw/theme.ts";
 import { showSimpleTooltip, showTooltip, tooltipSurfaces } from "../src/charts/draw/tooltip.ts";
 import {
@@ -342,6 +343,37 @@ describe("chart palette contrast", () => {
       expect(low).toEqual([]);
     });
 
+    it(`keeps each segment opaque on hover in the ${theme} theme, so its value keeps 4.5:1`, async () => {
+      const chart = chartIn(theme);
+      chart.id = `segments-hover-${theme}`;
+      Object.defineProperty(chart, "clientWidth", { value: 400 });
+      renderSegmentedBar(
+        chart,
+        {
+          segments: colorSequence.map((name) => ({ label: name, value: 1, color: name })),
+          height: 32,
+          showLabels: false,
+          showValues: true,
+          showPercent: true,
+          animate: false,
+          barRadius: 8,
+          gap: 0,
+        },
+        false,
+      );
+      const segments = [...chart.querySelectorAll(".segment")];
+      expect(segments).toHaveLength(colorSequence.length);
+      for (const segment of segments) {
+        segment.dispatchEvent(new MouseEvent("mouseenter"));
+      }
+      // The hover transition takes 150 ms.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // A segment with less opacity mixes with the track, and its value loses contrast.
+      expect(segments.map((segment) => segment.getAttribute("opacity") ?? "1")).toEqual(
+        segments.map(() => "1"),
+      );
+    });
+
     it(`gives each score band token at least 3:1 on the ${theme} surfaces`, () => {
       const bands = ["--color-success", "--color-warning", "--color-error"].map(
         (name): readonly [string, string] => [name, token(theme, name)],
@@ -446,6 +478,12 @@ describe("chart palette contrast", () => {
   it("uses the theme of the nearest data-theme element", () => {
     document.documentElement.setAttribute("data-theme", "dark");
     expect(getColor("teal", chartIn("light"))).not.toBe(getColor("teal", chartIn("dark")));
+  });
+
+  it("picks a readable value label for an rgb() fill", () => {
+    expect(labelColorOn("rgb(255, 255, 255)")).toBe(labelColorOn("#FFFFFF"));
+    expect(labelColorOn("rgb(45 212 168)")).toBe(labelColorOn("#2DD4A8"));
+    expect(labelColorOn("rgb(26, 29, 35)")).toBe("#FFFFFF");
   });
 
   it("passes a value that is not a color name through unchanged", () => {

@@ -142,39 +142,46 @@ export const getTrackColor = (name: string | null, element: Element): string =>
     ? getThemeColors(element).gridLine
     : getColor(name, element);
 
-/** The relative luminance (WCAG 2) of a `#rgb` or `#rrggbb` color, or null for another value. */
-const hexLuminance = (color: string): number | null => {
-  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (match?.[1] === undefined) {
-    return null;
-  }
-  const digits = match[1].length === 3 ? match[1].replaceAll(/./g, "$&$&") : match[1];
-  const value = Number.parseInt(digits, 16);
+/** The relative luminance (WCAG 2) of the sRGB channels, each in 0 to 255. */
+const channelLuminance = (red: number, green: number, blue: number): number => {
   const linear = (channel: number): number => {
-    const srgb = channel / 255;
+    const srgb = Math.min(Math.max(channel, 0), 255) / 255;
     return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
   };
-  return (
-    0.2126 * linear((value >> 16) & 255) +
-    0.7152 * linear((value >> 8) & 255) +
-    0.0722 * linear(value & 255)
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+};
+
+/**
+ * The relative luminance of a `#rgb`, `#rrggbb` or opaque `rgb()` color, or null for another
+ * value. An `rgb()` color with an alpha value also gives null.
+ */
+const colorLuminance = (color: string): number | null => {
+  const value = color.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)?.[1];
+  if (hex !== undefined) {
+    const digits = Number.parseInt(hex.length === 3 ? hex.replaceAll(/./g, "$&$&") : hex, 16);
+    return channelLuminance((digits >> 16) & 255, (digits >> 8) & 255, digits & 255);
+  }
+  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)\s*\)$/i.exec(
+    value,
   );
+  return rgb === null ? null : channelLuminance(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]));
 };
 
 /** The label colors on a filled shape, in order of preference, with their luminance. */
 const labelColors: ReadonlyArray<readonly [color: string, luminance: number]> = [
   ["#FFFFFF", 1],
-  [cardFillInk, hexLuminance(cardFillInk) ?? 0],
+  [cardFillInk, colorLuminance(cardFillInk) ?? 0],
   ["#000000", 0],
 ];
 
 /**
  * The color of text on a fill: white, ink or black. The first color with 4.5:1 contrast on the
  * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque fill, so a hex
- * fill always gets a readable color. A fill that is not a hex color keeps white.
+ * fill always gets a readable color. A fill in another format keeps white.
  */
 export const labelColorOn = (fill: string): string => {
-  const fillLuminance = hexLuminance(fill);
+  const fillLuminance = colorLuminance(fill);
   if (fillLuminance === null) {
     return "#FFFFFF";
   }
