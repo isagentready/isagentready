@@ -388,12 +388,16 @@ describe("chart palette contrast", () => {
       expect(lines.length).toBeGreaterThan(0);
       // SVG gives a missing coordinate the value 0.
       const segments = lines.map((line) => {
-        const [x1 = 0, x2 = 0, y = 0] = ["x1", "x2", "y1"].map((name) =>
+        const [x1 = 0, x2 = 0, y = 0, y2 = 0] = ["x1", "x2", "y1", "y2"].map((name) =>
           Number(line.getAttribute(name) ?? "0"),
         );
-        return { left: Math.min(x1, x2), right: Math.max(x1, x2), y };
+        return { left: Math.min(x1, x2), right: Math.max(x1, x2), y, y2 };
       });
       expect(segments.flatMap(Object.values).every(Number.isFinite)).toBe(true);
+      // Each grid line is horizontal.
+      expect(segments.filter((segment) => segment.y2 !== segment.y)).toEqual([]);
+      // The scale runs from 0 to 12 with a tick at each 2, so the grid has 7 rows.
+      expect(new Set(segments.map((segment) => segment.y)).size).toBe(7);
       // The gap holds the half stroke width of a grid line and of the outline of a bar.
       const gap = 2;
       const crosses = (y: number, box: (typeof boxes)[number]): boolean =>
