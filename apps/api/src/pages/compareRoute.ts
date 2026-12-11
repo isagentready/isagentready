@@ -20,9 +20,10 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as Option from "effect/Option";
+import * as Str from "effect/String";
 import { loadDocument, pageBuilder } from "../reports/builder.ts";
 import { catalogTexts } from "../reports/texts.ts";
-import { boundScanInput, scanTarget } from "../scans/target.ts";
+import { boundScanInput, scanTarget, URL_TOO_LONG } from "../scans/target.ts";
 import { type PageLocale, pageJson, pageLocale, pageNotFound, requestUrl } from "./pageRequest.ts";
 
 type Locale = PageLocale;
@@ -30,15 +31,26 @@ type Locale = PageLocale;
 const text = (locale: Locale, msgid: string): string =>
   catalogTexts.lookup("default", locale, msgid) || msgid;
 
-type Checked = { readonly domain: string } | { readonly error: string };
+type Checked = { readonly domain: string } | { readonly error: string; readonly tooLong: boolean };
 
 /** `validate_compare_domain/1`: the domain of a valid input, or the translated error. */
 const check = (locale: Locale, input: string): Checked => {
   const target = scanTarget(input);
-  return target.ok ? { domain: target.domain } : { error: text(locale, target.message) };
+  return target.ok
+    ? { domain: target.domain }
+    : { error: text(locale, target.message), tooLong: target.message === URL_TOO_LONG };
 };
 
 const errorOf = (checked: Checked): string | null => ("error" in checked ? checked.error : null);
+
+/**
+ * The form value of a field. A browser strips CR and LF from `<input type="text">` before it
+ * sends the form. A value that is too long shows each line break as a space. The space has the
+ * same UTF-8 length, so the form sent again gets the same length error. Other values stay as
+ * they are, because a space can change their error.
+ */
+const shown = (input: string, checked: Checked): string =>
+  "error" in checked && checked.tooLong ? Str.replaceAll(/[\r\n]/g, " ")(input) : input;
 
 /** `validate_comparison_pair/2`. */
 const validatePair = (
@@ -59,7 +71,13 @@ const validatePair = (
         }
       : { a: left.domain, b: right.domain };
   }
-  return { state: "select", domainA: a, domainB: b, errorA: errorOf(left), errorB: errorOf(right) };
+  return {
+    state: "select",
+    domainA: shown(a, left),
+    domainB: shown(b, right),
+    errorA: errorOf(left),
+    errorB: errorOf(right),
+  };
 };
 
 /** The latest scan of a domain, in any state. */
