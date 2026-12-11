@@ -66,9 +66,13 @@ const vector = (bytes: Buffer, offset: number, size: 1 | 2): Vector | undefined 
   return { body: bytes.subarray(start, start + length), next: start + length };
 };
 
-/** The 16-bit values of a vector body. */
-const u16s = (body: Buffer): Array<number> =>
-  Arr.makeBy(Math.floor(body.length / 2), (index) => body.readUInt16BE(index * 2));
+/** The 16-bit values of a vector body. Gives `undefined` for an odd length. */
+const u16s = (body: Buffer): Array<number> | undefined => {
+  if (body.length % 2 !== 0) return undefined;
+  const values: Array<number> = [];
+  for (let offset = 0; offset < body.length; offset += 2) values.push(body.readUInt16BE(offset));
+  return values;
+};
 
 /** The items of a vector body, each with its own prefix and an optional 16-bit head. */
 const items = <A>(
@@ -164,7 +168,9 @@ export const parseClientHello = (record: Uint8Array): ClientHello | undefined =>
   if (legacyVersion === undefined || cipherVector === undefined || compression === undefined) {
     return undefined;
   }
-  const base = { legacyVersion, ciphers: u16s(cipherVector.body) };
+  const ciphers = u16s(cipherVector.body);
+  if (ciphers === undefined) return undefined;
+  const base = { legacyVersion, ciphers };
   if (compression.next === hello.length) return { ...base, extensions: [], ...emptyFields };
   const block = vector(hello, compression.next, 2);
   if (block === undefined || block.next !== hello.length) return undefined;

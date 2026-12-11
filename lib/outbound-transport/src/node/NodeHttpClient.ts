@@ -107,9 +107,10 @@ const unsupportedProfile = (): HttpClientError =>
 
 /**
  * The context pins the TLS client parameters of `TlsProfile.ts`, so a
- * runtime update does not change the JA4 fingerprint of the scanner. A
- * runtime that does not know a pinned cipher or signature algorithm fails
- * the connect with a TLS error.
+ * runtime update does not change the JA4 fingerprint of the scanner. When
+ * OpenSSL refuses a pinned setting, for example an unknown signature
+ * algorithm, the connect fails with a TLS error. OpenSSL drops an unknown
+ * cipher from a list with other known ciphers: the JA4 test detects that.
  */
 const buildSecureContext = (
   ca: ReadonlyArray<string>,

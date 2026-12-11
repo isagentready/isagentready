@@ -74,6 +74,19 @@ export const cipherSuites: ReadonlyArray<string> = [
 export const supportedGroups =
   "?*X25519MLKEM768 / ?*X25519:?secp256r1 / ?X448:?secp384r1:?secp521r1 / ?ffdhe2048:?ffdhe3072";
 
+/**
+ * The group IDs that `supportedGroups` offers on the runner image, in the
+ * order of the ClientHello: X25519MLKEM768, X25519, secp256r1, X448,
+ * secp384r1, secp521r1, ffdhe2048 and ffdhe3072. JA4 does not read them,
+ * so the tests and the image check compare them.
+ */
+export const offeredGroupIds: ReadonlyArray<number> = [
+  0x11ec, 0x001d, 0x0017, 0x001e, 0x0018, 0x0019, 0x0100, 0x0101,
+];
+
+/** The group IDs that have a key share in the ClientHello, in order (X25519MLKEM768, then X25519). */
+export const keyShareGroupIds: ReadonlyArray<number> = [0x11ec, 0x001d];
+
 /** The signature algorithms, in the order of the ClientHello. */
 export const signatureAlgorithms: ReadonlyArray<string> = [
   "mldsa65",
@@ -117,7 +130,8 @@ export const tlsVersions = { min: "TLSv1.2", max: "TLSv1.3" } as const;
 export const scannerJa4 = "t13d521100_b262b3658495_8e6e362c5eac";
 
 /**
- * The JA4 fingerprint of the ClientHello for a URL with an IP address.
+ * The JA4 fingerprint of the ClientHello for a URL with an IPv4 address in
+ * standard notation.
  * Node sends no SNI for an IP address (RFC 6066), so JA4 has `i` and one
  * extension less.
  */

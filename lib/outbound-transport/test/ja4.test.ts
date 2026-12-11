@@ -19,7 +19,12 @@ import type { Socket } from "node:net";
 import tls from "node:tls";
 import { HttpClient, type RequestSpec } from "../src/HttpClient.ts";
 import { makeNodeHttpClient } from "../src/node/NodeHttpClient.ts";
-import { scannerJa4, scannerJa4WithoutSni } from "../src/TlsProfile.ts";
+import {
+  keyShareGroupIds,
+  offeredGroupIds,
+  scannerJa4,
+  scannerJa4WithoutSni,
+} from "../src/TlsProfile.ts";
 import { loadFixture } from "./support/fixtures.ts";
 import { ja4, parseClientHello } from "./support/ja4.ts";
 import { selfSignedCertificate, tcpServer } from "./support/servers.ts";
@@ -70,15 +75,9 @@ interface Offer {
   readonly keyShareGroups: ReadonlyArray<number>;
 }
 
-/**
- * The groups that `supportedGroups` of `TlsProfile.ts` gives, measured on
- * the runner image: X25519MLKEM768, X25519, secp256r1, X448, secp384r1,
- * secp521r1, ffdhe2048 and ffdhe3072. The key shares are X25519MLKEM768
- * and X25519.
- */
 const pinnedOffer = {
-  supportedGroups: [0x11ec, 0x001d, 0x0017, 0x001e, 0x0018, 0x0019, 0x0100, 0x0101],
-  keyShareGroups: [0x11ec, 0x001d],
+  supportedGroups: offeredGroupIds,
+  keyShareGroups: keyShareGroupIds,
 };
 
 /** The JA4 value and the offered groups of the ClientHello that `client` sends. */
@@ -123,6 +122,16 @@ describe("JA4 of a ClientHello", () => {
 
   it("refuses bytes that are not a ClientHello", () => {
     expect(parseClientHello(Uint8Array.from([0x17, 0x03, 0x03, 0x00, 0x00]))).toBeUndefined();
+  });
+
+  it("reads an empty group list and refuses a list with an odd length", () => {
+    const record = (hex: string): Uint8Array => Uint8Array.from(Buffer.from(hex, "hex"));
+    const empty =
+      "16030300350100003103030000000000000000000000000000000000000000000000000000000000000000000002002f01000006000a00020000";
+    const odd =
+      "16030300360100003203030000000000000000000000000000000000000000000000000000000000000000000002002f01000007000a0003000117";
+    expect(parseClientHello(record(empty))?.supportedGroups).toEqual([]);
+    expect(parseClientHello(record(odd))).toBeUndefined();
   });
 
   it("refuses a short record or a truncated ClientHello", () => {

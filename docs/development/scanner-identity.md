@@ -12,19 +12,19 @@ The public page `/en/scanner-identity` shows the values and a list of changes. T
 | Audit user agent | `auditUserAgent` in `packages/scanner/src/identity.ts` | `apps/web/test/scanner-identity.test.tsx` |
 | TLS client settings | `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
 | JA4 fingerprint, host name | `scannerJa4` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
-| JA4 fingerprint, IP address | `scannerJa4WithoutSni` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
+| JA4 fingerprint, IPv4 address | `scannerJa4WithoutSni` in `lib/outbound-transport/src/TlsProfile.ts` | `lib/outbound-transport/test/ja4.test.ts` |
 | Change list | `identityChanges` in `apps/web/src/pages/scanner-identity.ts` | `apps/web/test/scanner-identity.test.tsx` |
 
 ## Which requests have this identity
 
 | Request | Client | User agent | JA4 |
 | --- | --- | --- | --- |
-| Scan | `NodeHttpClient` in the scan runner | `scannerUserAgent` | `scannerJa4`, or `scannerJa4WithoutSni` for an IP address |
+| Scan | `NodeHttpClient` in the scan runner | `scannerUserAgent` | `scannerJa4`, or `scannerJa4WithoutSni` for an IPv4 address |
 | Direct request of a site audit | `NodeHttpClient` in the audit runner | `auditUserAgent` | The same |
 | Ownership check of monitoring (`PROOF_PATH`) | `NodeHttpClient` in the outbound runner | `mint/1.11.0`, the default of `Http1Request.ts` | The same |
 | Favicon fallback (`https://<host>/favicon.ico`) | `FetchHttpClient` in the API Worker | None of ours | The fingerprint of Cloudflare |
 
-Node sends no SNI for an IP address (RFC 6066). JA4 then has `i` in place of `d` and one extension less. A request over plain HTTP has no JA4.
+Node sends no SNI for an IP address (RFC 6066). `NodeHttpClient` checks the host of the URL with `isIP`. An IPv4 address in standard notation, such as `192.0.2.10`, then gives JA4 with `i` in place of `d` and one extension less. A shortened form, such as `127.0.1`, is not an IP for `isIP`, so the client sends it as SNI and the JA4 has `d`. A request over plain HTTP has no JA4.
 
 The page names the ownership check and the favicon fallback. When one of them changes, update the page in the same pull request.
 
@@ -40,14 +40,17 @@ The page names the ownership check and the favicon fallback. When one of them ch
 
 The values are the defaults of Node 22 with OpenSSL 3.5. The pin keeps the ClientHello the same when a Node or OpenSSL update changes a default. OpenSSL still decides the list of extensions. A test detects a change of that list.
 
-A runtime that does not know a pinned cipher suite or signature algorithm refuses the `SecureContext`. Then each HTTPS request fails at the connect with the TLS reason `ERR_TLS_PROFILE_UNSUPPORTED`. The scan reports a TLS error, and the runner does not crash. A group with `?` is optional: a runtime that does not know it skips it.
+A runtime that does not know a pinned setting reacts in one of two ways:
+
+- OpenSSL refuses an unknown signature algorithm, or a cipher list with no known cipher. Then `createSecureContext` fails, and each HTTPS request fails at the connect with the TLS reason `ERR_TLS_PROFILE_UNSUPPORTED`. The scan reports a TLS error, and the runner does not crash.
+- OpenSSL drops an unknown cipher from a list that has other known ciphers. It also drops an unknown group with `?`. Then the client sends a changed ClientHello. The JA4 test and the image check detect the change.
 
 ## The tests
 
 `lib/outbound-transport/test/ja4.test.ts` does these checks:
 
 1. It computes the JA4 value of three recorded ClientHello messages. tshark 4.4 (`tls.handshake.ja4`) gave the expected values. This check proves the JA4 code. The parser refuses a short or a malformed record.
-2. The client connects to a local TCP server. The server keeps the ClientHello. The test compares its JA4 value with `scannerJa4`, and with `scannerJa4WithoutSni` for an IP address.
+2. The client connects to a local TCP server. The server keeps the ClientHello. The test compares its JA4 value with `scannerJa4`, and with `scannerJa4WithoutSni` for an IPv4 address.
 3. JA4 does not read the offered groups. The test therefore also compares the `supported_groups` and `key_share` lists with the pinned groups.
 4. The test changes `tls.DEFAULT_CIPHERS` and `tls.DEFAULT_ECDH_CURVE`, as a runtime update can do. The JA4 value and the groups must not change.
 
@@ -61,7 +64,7 @@ CI runs the tests on the Node version of CI. Production runs the runner image in
 tooling/transport/check-image-ja4.sh [image]
 ```
 
-The default image is `RUNNER_IMAGE`. The check needs Docker and no network. It prints the Node version and the JA4 value for a host name. It exits with status 1 when the value is not `scannerJa4`, or when the client fails before it sends a ClientHello.
+The default image is `RUNNER_IMAGE`. The check needs Docker and no network. It prints the Node version, the JA4 value for a host name, the offered groups and the key shares. It exits with status 1 when one of them differs from `TlsProfile.ts`, or when the client fails before it sends a ClientHello.
 
 ## Change the identity
 

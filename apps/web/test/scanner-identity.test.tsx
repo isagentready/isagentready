@@ -63,6 +63,29 @@ describe("scanner identity page", () => {
     }
   });
 
+  const scope = {
+    en: {
+      ip: "IPv4 address in standard notation",
+      http: "A request over plain HTTP has only the user agent.",
+      other: "Other kinds of requests can reach your site. For example:",
+      file: "When you verify a monitored site with a file",
+    },
+    nl: {
+      ip: "IPv4-adres in standaardnotatie",
+      http: "Een verzoek over gewone HTTP heeft alleen de user agent.",
+      other: "Ook andere soorten verzoeken kunnen je site bereiken. Bijvoorbeeld:",
+      file: "Verifieer je een gemonitorde site met een bestand",
+    },
+  } as const;
+
+  it.each(locales)("limits each claim to the requests it covers in /%s", (locale) => {
+    const html = render(locale);
+    expect(text(section(html, "ja4"))).toContain(scope[locale].ip);
+    expect(text(section(html, "ip-addresses"))).toContain(scope[locale].http);
+    expect(text(section(html, "other-requests"))).toContain(scope[locale].other);
+    expect(text(section(html, "other-requests"))).toContain(scope[locale].file);
+  });
+
   it.each(locales)("names the ownership check and the favicon request in /%s", (locale) => {
     const other = text(section(render(locale), "other-requests"));
     expect(other).toContain("/.well-known/isagentready-verification.txt");

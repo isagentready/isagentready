@@ -23,7 +23,7 @@ export type IdentityChange = {
   readonly auditUserAgent: string;
   /** The JA4 value for a URL with a host name. */
   readonly ja4: string;
-  /** The JA4 value for a URL with an IP address: no SNI. */
+  /** The JA4 value for a URL with an IPv4 address in standard notation: no SNI. */
   readonly ja4WithoutSni: string;
 };
 
@@ -80,7 +80,7 @@ const copy = {
     ja4Label:
       "An HTTPS request to a host name, such as https://example.com, has this JA4 fingerprint:",
     ja4WithoutSniLabel:
-      "An HTTPS request to an IP address, such as https://192.0.2.10, sends no server name (SNI). It has this JA4 fingerprint:",
+      "An HTTPS request to an IPv4 address in standard notation, such as https://192.0.2.10, sends no server name (SNI). It has this JA4 fingerprint:",
     ja4HttpNote: "A request over plain HTTP has no TLS fingerprint.",
     ja4Body:
       "The TLS client settings are fixed in the source code. They are TLS 1.2 and TLS 1.3, fixed lists of cipher suites, groups and signature algorithms, and no ALPN extension. A runtime update does not change them. A test measures the fingerprint at each change of the code. The test fails when the value changes.",
@@ -89,11 +89,11 @@ const copy = {
     ipBody:
       "The scanner has no fixed outbound IP addresses. The requests come from a shared cloud network, and the addresses change without notice. We do not publish a list. An allowlist by IP address does not work.",
     ipAdvice:
-      "Match the user agent and the JA4 fingerprint together. A rule that matches both values is harder to imitate than a rule that matches one value.",
+      "For HTTPS, match the user agent and the JA4 fingerprint together. A rule that matches both values is harder to imitate than a rule that matches one value. A request over plain HTTP has only the user agent.",
     otherHeading: "Other requests",
-    otherBody: "Two other kinds of requests can reach your site:",
+    otherBody: "Other kinds of requests can reach your site. For example:",
     ownershipItem:
-      "The ownership check of monitoring requests %{path}. It has the JA4 fingerprint above and the user agent mint/1.11.0.",
+      "When you verify a monitored site with a file, the ownership check requests %{path}. It has the JA4 fingerprint above and the user agent mint/1.11.0.",
     faviconItem:
       "A report can show the icon of your site. When the icon services do not have it, IsAgentReady requests /favicon.ico from the Cloudflare network. That request has another TLS fingerprint and does not send the IsAgentReady user agent. It does not change a scan result.",
     changesHeading: "Changes",
@@ -122,7 +122,7 @@ const copy = {
     ja4Label:
       "Een HTTPS-verzoek naar een hostnaam, zoals https://example.com, heeft deze JA4-fingerprint:",
     ja4WithoutSniLabel:
-      "Een HTTPS-verzoek naar een IP-adres, zoals https://192.0.2.10, stuurt geen servernaam (SNI). Het heeft deze JA4-fingerprint:",
+      "Een HTTPS-verzoek naar een IPv4-adres in standaardnotatie, zoals https://192.0.2.10, stuurt geen servernaam (SNI). Het heeft deze JA4-fingerprint:",
     ja4HttpNote: "Een verzoek over gewone HTTP heeft geen TLS-fingerprint.",
     ja4Body:
       "De TLS-clientinstellingen staan vast in de broncode. Het zijn TLS 1.2 en TLS 1.3, vaste lijsten van cipher suites, groepen en handtekeningalgoritmen, en geen ALPN-extensie. Een update van de runtime verandert ze niet. Een test meet de fingerprint bij elke codewijziging. De test faalt als de waarde verandert.",
@@ -131,11 +131,11 @@ const copy = {
     ipBody:
       "De scanner heeft geen vaste uitgaande IP-adressen. De verzoeken komen uit een gedeeld cloudnetwerk, en de adressen veranderen zonder aankondiging. We publiceren geen lijst. Een allowlist op IP-adres werkt niet.",
     ipAdvice:
-      "Match de user agent en de JA4-fingerprint samen. Een regel die op beide waarden matcht, is moeilijker na te bootsen dan een regel die op één waarde matcht.",
+      "Match bij HTTPS de user agent en de JA4-fingerprint samen. Een regel die op beide waarden matcht, is moeilijker na te bootsen dan een regel die op één waarde matcht. Een verzoek over gewone HTTP heeft alleen de user agent.",
     otherHeading: "Andere verzoeken",
-    otherBody: "Twee andere soorten verzoeken kunnen je site bereiken:",
+    otherBody: "Ook andere soorten verzoeken kunnen je site bereiken. Bijvoorbeeld:",
     ownershipItem:
-      "De eigendomscontrole van monitoring vraagt %{path} op. Dat verzoek heeft de JA4-fingerprint hierboven en de user agent mint/1.11.0.",
+      "Verifieer je een gemonitorde site met een bestand, dan vraagt de eigendomscontrole %{path} op. Dat verzoek heeft de JA4-fingerprint hierboven en de user agent mint/1.11.0.",
     faviconItem:
       "Een rapport kan het icoon van je site tonen. Als de icoondiensten het niet hebben, vraagt IsAgentReady /favicon.ico op vanuit het Cloudflare-netwerk. Dat verzoek heeft een andere TLS-fingerprint en stuurt niet de IsAgentReady-user-agent. Het verandert geen scanresultaat.",
     changesHeading: "Wijzigingen",
