@@ -25,6 +25,17 @@ const traverse = (path: string): void => {
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
 };
 
+/** A Back of the browser to `path`: the entry before the current entry. */
+const back = (path: string): void => {
+  const index = Number(window.history.state?.__TSR_index ?? 0);
+  window.history.replaceState(
+    { __TSR_index: index - 1, __TSR_key: "previous", key: "previous" },
+    "",
+    `${origin}${path}`,
+  );
+  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+};
+
 const startHistory = (): HydrationHistory & { readonly notified: () => ReadonlyArray<string> } => {
   const hydration = hydrationHistory(window);
   const notified: Array<string> = [];
@@ -49,25 +60,25 @@ describe("hydrationHistory", () => {
     expect(hydration.history.location.pathname).toBe("/en/about");
   });
 
-  it("reports the new location and notifies the router at the end of the hydration", () => {
+  it("reports the new location and notifies the router at the end of the hydration", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();
     traverse("/en/privacy");
 
-    hydration.endHydration();
+    await hydration.endHydration();
 
     expect(hydration.history.location.pathname).toBe("/en/privacy");
     expect(hydration.notified().at(-1)).toBe("/en/privacy");
   });
 
-  it("does not notify the router when the location did not change", () => {
+  it("does not notify the router when the location did not change", async () => {
     loadDocument("/en/about?page=2");
     const hydration = startHistory();
     traverse("/en/privacy");
     traverse("/en/about?page=2");
     const before = hydration.notified().length;
 
-    hydration.endHydration();
+    await hydration.endHydration();
 
     expect(hydration.notified()).toHaveLength(before);
     expect(hydration.history.location.search).toBe("?page=2");
@@ -83,10 +94,10 @@ describe("hydrationHistory", () => {
     expect(hydration.history.location.hash).toBe("#team");
   });
 
-  it("reports the browser URL after the end of the hydration", () => {
+  it("reports the browser URL after the end of the hydration", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();
-    hydration.endHydration();
+    await hydration.endHydration();
 
     traverse("/en/privacy");
 
@@ -100,6 +111,46 @@ describe("hydrationHistory", () => {
     traverse("/en/privacy");
 
     expect(hydration.history.location.pathname).toBe("/en/privacy");
+  });
+
+  it("returns to the loaded entry when a blocker refuses the Back", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const loadedState: unknown = window.history.state;
+    // The browser goes back to the entry of the loaded document and sends `popstate`.
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => {
+      window.history.replaceState(loadedState, "", `${origin}/en/about`);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: loadedState }));
+    });
+    const seen: Array<string> = [];
+    hydration.history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ currentLocation, nextLocation, action }) => {
+        seen.push(`${currentLocation.pathname} ${nextLocation.pathname} ${action}`);
+        return currentLocation.pathname !== nextLocation.pathname;
+      },
+    });
+    back("/en/privacy");
+
+    await hydration.endHydration();
+
+    expect(seen).toContain("/en/about /en/privacy BACK");
+    expect(go.mock.calls).toEqual([[1]]);
+    expect(hydration.history.location.pathname).toBe("/en/about");
+  });
+
+  it("shows the new location when a blocker allows the Back", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+    hydration.history.block({ enableBeforeUnload: false, blockerFn: () => false });
+    back("/en/privacy");
+
+    await hydration.endHydration();
+
+    expect(go).not.toHaveBeenCalled();
+    expect(hydration.history.location.pathname).toBe("/en/privacy");
+    expect(hydration.notified().at(-1)).toBe("/en/privacy");
   });
 
   it("ends the hydration after the timeout when no page ends it", () => {

@@ -8,15 +8,22 @@
  *
  * This history reports the path and the query of the loaded document until the page has
  * hydrated. Then it reports the URL of the browser again. When a traversal changed the path or
- * the query in the meantime, it sends a `popstate` event, and the router renders the page of the
- * new URL.
+ * the query in the meantime, the navigation blockers get the traversal:
+ * - When a blocker refuses it, the history goes back to the entry of the loaded document.
+ * - Otherwise the history replaces the location, and the router renders the page of the new URL.
  *
  * React hydrates the route below the root route after the root: the `Outlet` of the root route
  * puts it in a Suspense boundary. The page layout and the error pages call `useHydrationEnd`.
  * Their effects run only after React hydrated that boundary. A timer ends the hydration of a page
  * without them.
  */
-import { createBrowserHistory, parseHref, type RouterHistory } from "@tanstack/history";
+import {
+  createBrowserHistory,
+  parseHref,
+  type BlockerFnArgs,
+  type NavigationBlocker,
+  type RouterHistory,
+} from "@tanstack/history";
 import { useEffect } from "react";
 
 type PathAndQuery = { readonly pathname: string; readonly search: string };
@@ -25,7 +32,19 @@ type PathAndQuery = { readonly pathname: string; readonly search: string };
 export type HydrationHistory = {
   readonly history: RouterHistory;
   /** Reports the URL of the browser from now on. Only the first call has an effect. */
-  readonly endHydration: () => void;
+  readonly endHydration: () => Promise<void>;
+};
+
+/** True when one of the blockers refuses the navigation. The blockers run in order. */
+const refused = async (
+  blockers: ReadonlyArray<NavigationBlocker>,
+  navigation: BlockerFnArgs,
+): Promise<boolean> => {
+  const [first, ...rest] = blockers;
+  if (first === undefined) {
+    return false;
+  }
+  return (await first.blockerFn(navigation)) || refused(rest, navigation);
 };
 
 /**
@@ -62,18 +81,36 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
       return parseHref(`${pathname}${search}${win.location.hash}`, win.history.state);
     },
   });
-  const endHydration = (): void => {
+  const loadedIndex = history.location.state.__TSR_index;
+  const endHydration = async (): Promise<void> => {
     if (loaded === undefined) {
       return;
     }
     const traversed =
       loaded.pathname !== win.location.pathname || loaded.search !== win.location.search;
     loaded = undefined;
-    if (traversed) {
-      win.dispatchEvent(new PopStateEvent("popstate", { state: win.history.state }));
+    if (!traversed) {
+      return;
     }
+    // After a traversal, the held location has the state of the current entry.
+    const currentLocation = history.location;
+    const nextLocation = parseHref(
+      `${win.location.pathname}${win.location.search}${win.location.hash}`,
+      win.history.state,
+    );
+    const delta = nextLocation.state.__TSR_index - loadedIndex;
+    const action = delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
+    // Without a known distance, the history cannot go back to the loaded entry: `go(0)` reloads.
+    if (
+      delta !== 0 &&
+      (await refused(history._getBlockers(), { currentLocation, nextLocation, action }))
+    ) {
+      history.go(-delta, { ignoreBlocker: true });
+      return;
+    }
+    history.replace(nextLocation.href, win.history.state, { ignoreBlocker: true });
   };
-  win.setTimeout(endHydration, hydrationTimeout);
+  win.setTimeout(() => void endHydration(), hydrationTimeout);
   active = { history, endHydration };
   return active;
 };
@@ -85,6 +122,6 @@ export const routerHistoryOption = (): { readonly history?: RouterHistory } =>
 /** Ends the hydration of the browser router after the first commit of the calling component. */
 export const useHydrationEnd = (): void => {
   useEffect(() => {
-    active?.endHydration();
+    void active?.endHydration();
   }, []);
 };
