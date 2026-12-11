@@ -9,12 +9,11 @@
  * The test loads the bundled worker of the installed package. A small module replaces
  * `cloudflare:workers`, and a fake engine stub answers the status read.
  */
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Record from "effect/Record";
 import * as Str from "effect/String";
@@ -59,24 +58,22 @@ export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = 
 export class WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }
 `;
 
-/** The bundled worker of `@alchemy.run/cloudflare-runtime`, next to `@alchemy.run/cloudflare` in the pnpm store. */
-const bundledWorkerPath = (): string => {
-  const cloudflareEntry = fileURLToPath(import.meta.resolve("@alchemy.run/cloudflare"));
-  const scopeEnd = Option.getOrElse(
-    Str.lastIndexOf("/cloudflare/")(cloudflareEntry),
-    () => cloudflareEntry.length,
-  );
-  return `${Str.slice(0, scopeEnd + 1)(cloudflareEntry)}cloudflare-runtime/dist/core/workers/bindings/workflows/binding.worker.mjs`;
-};
+/**
+ * The bundled worker of `@alchemy.run/cloudflare-runtime`. pnpm puts it next to
+ * `@alchemy.run/cloudflare`, whose entry is `cloudflare/lib/index.js`.
+ */
+const bundledWorkerUrl = (): string =>
+  new URL(
+    "../../cloudflare-runtime/dist/core/workers/bindings/workflows/binding.worker.mjs",
+    import.meta.resolve("@alchemy.run/cloudflare"),
+  ).href;
 
 /** Writes the worker modules to a scoped folder and loads the binding module in Node. */
 const loadBindingModule = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "workflow-binding-" });
-  const bundled: BundledWorker = yield* Effect.promise(
-    () => import(pathToFileURL(bundledWorkerPath()).href),
-  );
+  const bundled: BundledWorker = yield* Effect.promise(() => import(bundledWorkerUrl()));
   const stubPath = path.join(directory, "cloudflare-workers.mjs");
   yield* fs.writeFileString(stubPath, workersStub);
   for (const [name, source] of Record.toEntries(bundled.modules)) {
@@ -141,6 +138,16 @@ describe("local WorkflowBinding.get", () => {
         getWith(() => Promise.reject(new Error("Network connection lost.")), "ScanWorkflow-run"),
       );
       expect(error).toBe("Network connection lost.");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the original error when it only mentions instance.not_found", () =>
+    Effect.gen(function* () {
+      const message = `Unexpected token 'i', "instance.not_found" is not valid JSON`;
+      const error = yield* Effect.flip(
+        getWith(() => Promise.reject(new SyntaxError(message)), "ScanWorkflow-run"),
+      );
+      expect(error).toBe(message);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
