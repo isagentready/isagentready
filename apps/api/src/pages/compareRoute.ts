@@ -44,13 +44,21 @@ const check = (locale: Locale, input: string): Checked => {
 const errorOf = (checked: Checked): string | null => ("error" in checked ? checked.error : null);
 
 /**
- * The form value of a field. A browser strips CR and LF from `<input type="text">` before it
- * sends the form. A value that is too long shows each line break as a space. The space has the
- * same UTF-8 length, so the form sent again gets the same length error. Other values stay as
- * they are, because a space can change their error.
+ * The form value of a field.
+ *
+ * - An HTML parser replaces NUL with U+FFFD (3 UTF-8 bytes). That can push a valid 2048-byte URL
+ *   over the length limit when the visitor sends the form again. A valid value removes NUL bytes.
+ * - A browser strips CR and LF from `<input type="text">` before it sends the form. A value that
+ *   is too long shows each line break as a space. The space has the same UTF-8 length, so the
+ *   form sent again gets the same length error. Other refused values stay as they are, because a
+ *   space can change their error.
  */
-const shown = (input: string, checked: Checked): string =>
-  "error" in checked && checked.tooLong ? Str.replaceAll(/[\r\n]/g, " ")(input) : input;
+const shown = (input: string, checked: Checked): string => {
+  if ("domain" in checked) {
+    return Str.replaceAll("\0", "")(input);
+  }
+  return checked.tooLong ? Str.replaceAll(/[\r\n]/g, " ")(input) : input;
+};
 
 /** `validate_comparison_pair/2`. */
 const validatePair = (
@@ -64,8 +72,8 @@ const validatePair = (
     return left.domain === right.domain
       ? {
           state: "select",
-          domainA: a,
-          domainB: b,
+          domainA: shown(a, left),
+          domainB: shown(b, right),
           errorA: null,
           errorB: text(locale, "Enter two different domains"),
         }
