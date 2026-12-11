@@ -623,13 +623,22 @@ describe("compare requests", () => {
       ok: false,
       message: "Please enter a valid domain",
     });
-    // An embedded line break in a short invalid host stays refused after input sanitization.
-    const embeddedNewline = normalizeCompareDomain("https://exa\nmple.com");
-    expect(embeddedNewline.replaceAll(/[\r\n]/g, "")).toBe(embeddedNewline);
-    expect(scanTarget(embeddedNewline)).toEqual({
-      ok: false,
-      message: "Please enter a valid domain",
-    });
+    // Refused values with line breaks keep their exact refusal after `<input type="text">` strips CR and LF.
+    for (const [input, message] of [
+      ["https://a\nb@intranet", "Please enter a valid domain"],
+      ["https://a\r\nb@intranet", "Please enter a valid domain"],
+      ["x\n:pass@intranet", "Please enter a valid domain"],
+      ["https://\n@intranet", "Please enter a valid domain"],
+      ["https://exa\nmple.com", "Please enter a valid domain"],
+      ["a\n.com", "Please enter a valid domain"],
+      ["https://\nexample.com", "Please enter a valid domain"],
+      ["https://\r@intranet", "URL must not contain credentials"],
+    ] as const) {
+      const prefill = normalizeCompareDomain(input);
+      const serialized = prefill.replaceAll(/[\r\n]/g, "");
+      expect(serialized).toBe(prefill);
+      expect(scanTarget(serialized)).toEqual({ ok: false, message });
+    }
   });
 
   it("bounds the domains and encodes the API path", () => {
