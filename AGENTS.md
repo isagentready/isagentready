@@ -7,7 +7,7 @@ Short summary:
 - Run `pnpm install`, then `pnpm check`, `pnpm test`, and `pnpm fallow` before each commit.
 - `tsrs` is the type gate through `vp check`. `tsc` is not a gate.
 - Errors are `Schema.TaggedError` values in the Effect error channel. Do not use `throw` or `try`.
-- Alchemy imports are allowed only in `alchemy.run.ts`, top-level modules of `apps/*/src`, and `test/stack`.
+- Alchemy imports are allowed only in `alchemy.run.ts`, top-level modules of `apps/*/src`, `test/stack`, and the tests of the dependency patches in `tooling/patches`.
 - Read installed library source in `node_modules` for Alchemy and Effect APIs.
 - `pnpm test:stack` and `tooling/dev-without-credentials.sh` require Docker for the runner containers.
 - Declare every new configuration variable in `.env.schema`: `tools/env/test/contract.test.ts` fails otherwise.
