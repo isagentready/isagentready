@@ -13,6 +13,7 @@
     "check": "pnpm generate && vp check --deny-warnings",
     "test": "pnpm generate && vp test",
     "test:stack": "pnpm generate && vp test --config test/stack/vite.config.ts",
+    "test:ui-properties": "pnpm generate && vp test --config test/stack/ui-properties/vite.config.ts",
     "test:parity": "tooling/test-parity.sh",
     "content:check": "node tooling/content-check/src/main.ts",
     "fallow": "pnpm generate && fallow",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@alchemy.run/frontend-frameworks": "catalog:",
     "@alchemy.run/test": "catalog:",
+    "@antithesishq/bombadil": "0.8.1",
     "@cloudflare/workers-types": "5.20261201.1",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",

@@ -1,0 +1,62 @@
+/**
+ * The data of the UI property lane. The lane harness (`../bombadil.test.ts`) and the
+ * Bombadil specification both import this module, so it imports nothing.
+ */
+
+/** The fixture sites that the lane scans before Bombadil starts. */
+export const SCANNED_DOMAINS = ["site-41.fixture.test", "site-42.fixture.test"] as const;
+
+/**
+ * Pages that a click path from the home page reaches only after many steps. The
+ * `visit` action of the specification opens one of them directly.
+ */
+export const DEEP_LINKS: ReadonlyArray<string> = [
+  "/en",
+  "/nl",
+  `/en/scan/${SCANNED_DOMAINS[0]}`,
+  `/nl/scan/${SCANNED_DOMAINS[1]}`,
+  `/en/compare/${SCANNED_DOMAINS[0]}/${SCANNED_DOMAINS[1]}`,
+  `/en/compare/${SCANNED_DOMAINS[0]}`,
+  "/en/compare",
+  "/en/rankings",
+  "/en/methodology",
+  "/en/tools",
+  "/en/tools/robots-txt-tester",
+  "/en/tools/llms-txt-generator",
+  "/en/tools/structured-data-validator",
+  "/en/blog",
+  "/en/about",
+  "/en/developers",
+  "/en/monitoring",
+  "/en/audits",
+];
+
+/**
+ * The values that the `typeUrl` action types into a URL field: scanned and new fixture
+ * sites, an unknown fixture host, and values that the URL validation refuses. Each
+ * fixture host stays inside the scan runner container.
+ */
+export const URL_FIELD_VALUES: ReadonlyArray<string> = [
+  SCANNED_DOMAINS[0],
+  `https://${SCANNED_DOMAINS[1]}/`,
+  "site-43.fixture.test",
+  "missing.fixture.test",
+  "localhost",
+  "127.0.0.1",
+  "http://[::1]/",
+  "not a url",
+  "https://",
+  "ftp://site-41.fixture.test",
+  "exa mple.fixture.test",
+  "xn--.fixture.test",
+  "site。fixture。test",
+  "a".repeat(300),
+];
+
+/**
+ * True for a link to the report or the comparison of a seeded rankings row. The seed of
+ * `../../support/rankingsSeed.ts` writes the rankings rows of `.example` domains without a
+ * stored report, so their report pages answer 503. A real completed scan always has a report.
+ */
+export const isSeededRankingLink = (href: string | null): boolean =>
+  href !== null && /\/(scan|compare)\/[^?#]*\.example(?:[/?#]|$)/.test(href);

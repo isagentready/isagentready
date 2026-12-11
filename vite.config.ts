@@ -256,6 +256,12 @@ export default defineConfig({
         rules: effectApiRulesOff,
       },
       {
+        // Bombadil runs the UI property specification in its own runtime, and runs each
+        // extractor in the page. The specification imports only Bombadil, not Effect.
+        files: ["test/stack/ui-properties/spec/**"],
+        rules: effectApiRulesOff,
+      },
+      {
         // The Alchemy test harness types the errors of its HTTP helpers as `unknown`.
         files: testFiles,
         rules: { "effecttsgo/any-unknown-in-error-context": "off" },
