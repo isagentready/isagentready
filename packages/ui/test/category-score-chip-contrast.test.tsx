@@ -81,11 +81,50 @@ const chipStates = [
 const markup = (category: CategoryTone): string =>
   renderToStaticMarkup(<CategoryScoreChip label="Label" score={42} category={category} />);
 
+const sizes = new Set(["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "left", "center", "right"]);
+
+/**
+ * The text color class of the score on hover: a `group-hover/chip:text-*` class first, then a
+ * plain `text-*` color class. `null` means the score inherits the text color.
+ */
+const scoreHoverClass = (html: string): string | null => {
+  const classes = /<span class="([^"]*)">42<\/span>/.exec(html)?.[1]?.split(/\s+/) ?? [];
+  const colorOf = (prefix: string): string | undefined =>
+    classes
+      .filter((name) => name.startsWith(prefix))
+      .map((name) => name.slice(prefix.length))
+      .find((value) => !sizes.has(value));
+  return colorOf("group-hover/chip:text-") ?? colorOf("text-") ?? null;
+};
+
+/** Resolves a Tailwind text color value over the chip background. Unknown values give NaN. */
+const textColor = (theme: Theme, value: string | null, chip: Rgb): Rgb => {
+  const content = parseColorToLinearRgb(token(theme, "--color-base-content"));
+  if (value === null) {
+    return content;
+  }
+  const variable = /^(?:\[var\((--[\w-]+)\)\]|\((--[\w-]+)\))$/.exec(value);
+  const name = variable?.[1] ?? variable?.[2];
+  if (name !== undefined) {
+    return resolve(theme, token(theme, name), chip);
+  }
+  const tint = /^base-content(?:\/(?:(\d+)|\[([\d.]+)\]))?$/.exec(value);
+  if (tint !== null) {
+    const alpha = tint[1] !== undefined ? Number(tint[1]) / 100 : Number(tint[2] ?? 1);
+    return over(content, alpha, chip);
+  }
+  return [Number.NaN, Number.NaN, Number.NaN];
+};
+
 describe("category score chip contrast", () => {
-  it.each(tones)("keeps the %s score in the text color on hover", (tone) => {
-    const html = markup(tone);
-    expect(html).not.toContain("group-hover/chip:text-[var(--color-cat-");
-    expect(html).toMatch(/class="text-sm font-bold tabular-nums[^"]*"[^>]*>42</);
+  it("finds the score and reads its hover color class", () => {
+    const html = markup("semantics");
+    expect(html).toMatch(/<span class="[^"]*">42<\/span>/);
+    const hovered = html.replace(
+      "tabular-nums",
+      "tabular-nums group-hover/chip:text-(--color-cat-semantics)",
+    );
+    expect(scoreHoverClass(hovered)).toBe("(--color-cat-semantics)");
   });
 
   it("draws each progress track with the theme track token, also on hover", () => {
@@ -105,6 +144,15 @@ describe("category score chip contrast", () => {
     it("defines a progress track token", () => {
       expect(track).not.toBe("");
     });
+
+    it.each(surfaces.flatMap((surface) => tones.map((tone) => [surface, tone] as const)))(
+      "gives the hovered score 4.5:1 (%s, %s)",
+      (surface, tone) => {
+        const chip = over(content, 0.08, parseColorToLinearRgb(token(theme, surface)));
+        const score = textColor(theme, scoreHoverClass(markup(tone)), chip);
+        expect(contrastRatio(score, chip)).toBeGreaterThanOrEqual(4.5);
+      },
+    );
 
     const cases = surfaces.flatMap((surface) =>
       chipStates.flatMap(([state, alpha]) =>
