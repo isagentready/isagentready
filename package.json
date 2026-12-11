@@ -19,8 +19,6 @@
     "fallow": "pnpm generate && fallow",
     "generate": "node tooling/rendering/embed-fonts.ts && node packages/i18n/scripts/compile.ts",
     "stack:dev": "pnpm generate && varlock run -- alchemy dev",
-    "stack:deploy": "pnpm generate && varlock run -- node tools/deploy/src/main.ts",
-    "stack:destroy": "varlock run -- node tools/deploy/src/destroy.ts",
     "env:scan": "varlock scan",
     "parity:scan": "node tools/parity/src/main.ts",
     "api:contract": "pnpm generate && node apps/api/contract/main.ts",

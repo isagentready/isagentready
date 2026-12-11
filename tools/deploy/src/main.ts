@@ -1,5 +1,5 @@
 /**
- * The entry of `pnpm stack:deploy`. It runs inside `varlock run`, so the environment holds the
+ * The entry of `tools/deploy/bin/stack-deploy`. It runs inside `varlock run`, so the environment holds the
  * values of the stage (`.env.schema`). The arguments go to `alchemy deploy`, for example
  * `--stage preview`.
  *
@@ -63,7 +63,7 @@ import {
 import { deployTarget, type ResolvedTarget } from "./check.ts";
 import { inventoryScope, trackedPaths } from "./inventory.ts";
 import { loadParser } from "./parser.ts";
-import { run, runEntry } from "./run.ts";
+import { entryArguments, run, runEntry } from "./run.ts";
 import { guardCommand } from "./stages.ts";
 import { resolveTarget, verifyDeploy } from "./verify.ts";
 
@@ -196,7 +196,7 @@ const deployWithCoverage = (
   });
 
 const program = Effect.gen(function* () {
-  const deployArgs = process.argv.slice(2);
+  const deployArgs = yield* entryArguments(process.argv);
   yield* guardCommand(deployArgs, process.env);
   // The check after the deploy reads the stack of this target, so a target that the tool cannot
   // read with certainty stops the command before Alchemy starts.

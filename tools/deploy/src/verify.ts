@@ -152,7 +152,7 @@ export const resolveTarget = (
       Effect.mapError(
         () =>
           new DeployError({
-            message: "pnpm stack:deploy cannot read the Alchemy config file.",
+            message: "stack-deploy cannot read the Alchemy config file.",
           }),
       ),
     );

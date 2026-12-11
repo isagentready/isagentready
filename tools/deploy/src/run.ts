@@ -1,15 +1,17 @@
 /**
- * The process helpers of the entries of this tool (`main.ts` for `pnpm stack:deploy`,
- * `destroy.ts` for `pnpm stack:destroy`).
+ * The process helpers of the entries of this tool (`main.ts` for `stack-deploy`,
+ * `destroy.ts` for `stack-destroy`).
  */
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { OPERANDS_SEPARATOR } from "./arguments.ts";
 import { CoverageStepError, DEPLOYED_WITH_COVERAGE_FAILURE, DeployError } from "./plan.ts";
 
 /** The wait between SIGTERM and SIGKILL when a command passes its time limit. */
@@ -78,9 +80,23 @@ const report =
       ),
     );
 
+/** Prints a fixed text and makes the process end with exit code 1. */
+const fail = (text: string): Effect.Effect<void> =>
+  Console.error(text).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        process.exitCode = 1;
+      }),
+    ),
+  );
+
 /**
  * Runs an entry. A deploy error prints its message and sets exit code 1. A coverage step error
  * prints its message and sets `DEPLOYED_WITH_COVERAGE_FAILURE`.
+ *
+ * A platform error or a defect prints only fixed text. The message of a platform error holds the
+ * command line of a process that did not start, with each argument (public issue #186). A
+ * platform error names the module and the method that failed, which are names in the code.
  */
 export const runEntry = (
   program: Effect.Effect<
@@ -94,7 +110,35 @@ export const runEntry = (
       Effect.catchTags({
         "@isagentready/deploy-tool/DeployError": report(1),
         "@isagentready/deploy-tool/CoverageStepError": report(DEPLOYED_WITH_COVERAGE_FAILURE),
+        PlatformError: (error) =>
+          fail(
+            `${error.reason.module}.${error.reason.method} failed (${error.reason._tag}). The entry does not print the details, because they can hold an argument.`,
+          ),
       }),
+      Effect.catchDefect(() =>
+        fail(
+          "The entry stopped with an unexpected error. The entry does not print the details, because they can hold an argument.",
+        ),
+      ),
       Effect.provide(NodeServices.layer),
     ),
   );
+
+/**
+ * The arguments of a deploy entry (`main.ts`, `destroy.ts`). The scripts in `tools/deploy/bin`
+ * start an entry as `node <entry> -- <arguments>`. Node reads `--env-file` and
+ * `--env-file-if-exists` also after the path of the entry, and prints the value of the flag, but
+ * Node reads no flag after `--` (public issue #187). An entry therefore refuses a start without
+ * the `--`. The refusal holds no argument.
+ */
+export const entryArguments = (
+  argv: ReadonlyArray<string>,
+): Effect.Effect<Array<string>, DeployError> =>
+  argv[2] === OPERANDS_SEPARATOR
+    ? Effect.succeed(Arr.drop(argv, 3))
+    : Effect.fail(
+        new DeployError({
+          message:
+            "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. Node reads some flags after the path of the entry, so the entry reads its arguments only after --.",
+        }),
+      );

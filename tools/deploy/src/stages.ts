@@ -80,26 +80,28 @@ export const guardStage = (
   return Effect.void;
 };
 
+/**
+ * The prefix of the flags `--env-file` and `--env-file-if-exists`. Alchemy reads the first, and
+ * Node reads both in the process of Alchemy, also after the path of the script.
+ */
 const ENV_FILE_FLAG = "--env-file";
 
 /**
  * The guard of one Alchemy command: its arguments and the environment of `varlock run`. It
- * refuses `--env-file`: Alchemy reads `ALCHEMY_STAGE` from that file, and the guard does not, so
- * the file could name `prd` past the guard. Varlock gives the values of each stage instead. It
- * reads `--env-file` only before the first `--`: Alchemy reads a later one as a config path. It
- * also refuses a command without exactly one `--stage <name>` (`stageOf`).
+ * refuses each flag that starts with `--env-file`, also `--env-file-if-exists`: Alchemy and Node
+ * read `ALCHEMY_STAGE` and other values from that file, and the guard does not, so the file could
+ * name `prd` past the guard. Varlock gives the values of each stage instead. The guard reads these
+ * flags only before the first `--`: Alchemy reads a later one as a config path, and Node reads
+ * no flag after `--`. It also refuses a command without exactly one `--stage <name>` (`stageOf`).
  */
 export const guardCommand = (
   args: ReadonlyArray<string>,
   variables: NodeJS.ProcessEnv,
 ): Effect.Effect<void, DeployError> =>
-  Arr.some(
-    flagsOf(args),
-    (arg) => arg === ENV_FILE_FLAG || Str.startsWith(`${ENV_FILE_FLAG}=`)(arg),
-  )
+  Arr.some(flagsOf(args), Str.startsWith(ENV_FILE_FLAG))
     ? Effect.fail(
         new DeployError({
-          message: `${ENV_FILE_FLAG} is not allowed: the file can name a stage that the guard does not see. Use ISAGENTREADY_ENV and --stage.`,
+          message: `${ENV_FILE_FLAG} and ${ENV_FILE_FLAG}-if-exists are not allowed: the file can name a stage that the guard does not see. Use ISAGENTREADY_ENV and --stage.`,
         }),
       )
     : Effect.flatMap(stageOf(args), (stage) => guardStage(stage, variables["ISAGENTREADY_ENV"]));

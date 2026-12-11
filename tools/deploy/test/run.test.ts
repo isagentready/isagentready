@@ -10,7 +10,7 @@ import * as FileSystem from "effect/FileSystem";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
-import { run } from "../src/run.ts";
+import { entryArguments, run } from "../src/run.ts";
 
 describe("run", () => {
   it.live("fails a command that runs longer than its time limit, and stops it", () =>
@@ -58,5 +58,24 @@ describe("run", () => {
         expect(alive).not.toBe(0);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     30_000,
+  );
+});
+
+describe("entryArguments", () => {
+  it.effect("reads the arguments after the -- that the scripts in tools/deploy/bin add", () =>
+    Effect.gen(function* () {
+      const args = yield* entryArguments(["node", "main.ts", "--", "--stage", "x", "--", "a.ts"]);
+      expect(args).toEqual(["--stage", "x", "--", "a.ts"]);
+    }),
+  );
+
+  it.effect("refuses a start without the --, with a text that holds no argument", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        entryArguments(["node", "main.ts", "--stage", "EXAMPLE_ONLY"]),
+      );
+      expect(error.message).toContain("tools/deploy/bin/stack-deploy");
+      expect(error.message).not.toContain("EXAMPLE_ONLY");
+    }),
   );
 });

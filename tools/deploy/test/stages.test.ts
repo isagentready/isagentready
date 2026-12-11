@@ -64,6 +64,17 @@ describe("guardCommand", () => {
     );
   });
 
+  it("refuses --env-file-if-exists: Node reads it in the process of Alchemy (public issue #187)", () => {
+    for (const args of [
+      ["--stage", "pr-12", "--env-file-if-exists", "stage.env"],
+      ["--stage", "pr-12", "--env-file-if-exists=stage.env"],
+    ]) {
+      const message = refused(args, "preview");
+      expect(message).toContain("--env-file-if-exists are not allowed");
+      expect(message).not.toContain("stage.env");
+    }
+  });
+
   it("checks the stage of the arguments", () => {
     expect(refused(["--stage", "prd"], "preview")).toContain("ISAGENTREADY_ENV=production");
     expect(refused(["--stage", "pr-12"], "preview")).toBeNull();

@@ -1,61 +1,225 @@
 /**
- * pnpm prints the command of a package script with all its arguments before the script starts
- * (public issue #182). The deploy entries cannot remove that line, so a secret in an argument of
- * `pnpm stack:deploy` or `pnpm stack:destroy` would go to the terminal or the CI log. The
- * `loglevel` of `pnpm-workspace.yaml` stops the line. The test runs pnpm in a temporary
- * workspace with the configuration of the repository and a stand-in for each script.
+ * No character of an argument of `tools/deploy/bin/stack-deploy` or `stack-destroy` reaches the
+ * output (public issues #182, #186, #187, #190 and #191).
+ *
+ * - pnpm prints the arguments of a script in some messages, and reads `--env-file` itself. The
+ *   entries are therefore shell scripts that pnpm does not start. The first test runs each script
+ *   with the real `varlock` and stand-ins for `pnpm` and for the Node entry.
+ * - The Node entries print a refusal before Alchemy starts. The property test runs each entry
+ *   with generated arguments. Each line of the output must be a fixed text.
  */
 import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Str from "effect/String";
+import { ArgumentPart, argumentOf, isFixedRefusal } from "./support/refusals.ts";
+import { alchemyStandIn, OK, website } from "./support/standIns.ts";
 
-const WORKSPACE = fileURLToPath(new URL("../../../pnpm-workspace.yaml", import.meta.url));
+const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** A value that stands for a secret in an argument. */
 const SECRET = "EXAMPLE_ONLY_SECRET";
 
-/**
- * Stand-ins that accept each argument and end with the exit code. The failure is the path of a
- * refusal of the deploy check. The scripts hold no character that JSON escapes.
- */
-const STAND_INS = [
-  { outcome: "a success", script: "node -e 0 --", exitCode: 0 },
-  { outcome: "a failure", script: "node -e process.exitCode=1 --", exitCode: 1 },
+/** The arguments of the first test: each form of an earlier echo holds the secret. */
+const SECRET_ARGS = [
+  "--stage",
+  "x",
+  `-c${SECRET}`,
+  "--env-file",
+  SECRET,
+  `--profile${SECRET}`,
+  `-\n${SECRET}`,
+  `--token=${SECRET} more`,
+  "--",
+  `${SECRET}.ts`,
 ];
 
-describe.each(["stack:deploy", "stack:destroy"])("pnpm %s", (script) => {
-  it.effect.each(STAND_INS)("does not print its arguments after $outcome", (standIn) =>
+interface Output {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly exitCode: number;
+}
+
+const runCommand = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options: { readonly cwd?: string; readonly env?: Record<string, string> },
+) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(ChildProcess.make(command, [...args], options));
+    const [stdout, stderr, exitCode] = yield* Effect.all(
+      [
+        Stream.mkString(Stream.decodeText(handle.stdout)),
+        Stream.mkString(Stream.decodeText(handle.stderr)),
+        handle.exitCode,
+      ],
+      { concurrency: 3 },
+    );
+    return { stdout, stderr, exitCode } satisfies Output;
+  });
+
+/**
+ * A copy of the repository layout around one entry script: the script, the real `node_modules`
+ * (for `varlock`), a `.env.schema` with one item, a stand-in Node entry and a stand-in `pnpm`. The
+ * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry
+ * exits with 1, as a refusal does.
+ */
+const scriptLayout = (script: string, entry: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-entry-" });
+    const bin = path.join(root, "bin");
+    yield* fs.makeDirectory(path.join(root, "tools/deploy/bin"), { recursive: true });
+    yield* fs.makeDirectory(path.join(root, "tools/deploy/src"), { recursive: true });
+    yield* fs.makeDirectory(bin);
+    yield* fs.copyFile(
+      path.join(REPOSITORY, "tools/deploy/bin", script),
+      path.join(root, "tools/deploy/bin", script),
+    );
+    yield* fs.chmod(path.join(root, "tools/deploy/bin", script), 0o755);
+    yield* fs.symlink(path.join(REPOSITORY, "node_modules"), path.join(root, "node_modules"));
+    yield* fs.writeFileString(path.join(root, ".env.schema"), "# ---\nSTAND_IN=1\n");
+    // `process.argv` of a file starts with Node and the file, and of `node -e` with Node only.
+    const record = (file: string, from: number, exitCode: number): string =>
+      `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "${file}"), JSON.stringify(process.argv.slice(${from}))); process.exitCode = ${exitCode};`;
+    yield* fs.writeFileString(
+      path.join(root, "tools/deploy/src", entry),
+      record("entry.json", 2, 1),
+    );
+    yield* fs.writeFileString(
+      path.join(bin, "pnpm"),
+      `#!/bin/sh\nexec node -e '${record("pnpm.json", 1, 0)}' -- "$@"\n`,
+    );
+    yield* fs.chmod(path.join(bin, "pnpm"), 0o755);
+    const readJson = (file: string) =>
+      Effect.gen(function* () {
+        const target = path.join(root, file);
+        return (yield* fs.exists(target))
+          ? yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+              yield* fs.readFileString(target),
+            )
+          : null;
+      });
+    return { root, bin, readJson };
+  });
+
+describe.each([
+  { script: "stack-deploy", entry: "main.ts", generate: ["generate"] },
+  { script: "stack-destroy", entry: "destroy.ts", generate: null },
+])("tools/deploy/bin/$script", ({ script, entry, generate }) => {
+  it.effect("passes each argument to the entry and prints none of them", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const layout = yield* scriptLayout(script, entry);
+        const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+        const result = yield* runCommand(`${layout.root}/tools/deploy/bin/${script}`, SECRET_ARGS, {
+          env: {
+            PATH: `${layout.bin}:${searchPath}`,
+            RECORD_DIR: layout.root,
+            pnpm_config_reporter: "ndjson",
+          },
+        });
+        expect(result.exitCode).toBe(1);
+        expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
+        expect(yield* layout.readJson("entry.json")).toEqual(["--", ...SECRET_ARGS]);
+        expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+const ENTRIES = {
+  deploy: fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+  destroy: fileURLToPath(new URL("../src/destroy.ts", import.meta.url)),
+};
+
+/**
+ * The texts that an entry prints after the guards accept the command. The texts name only the
+ * stage `pr-12` that the test adds and the URL of the stand-in Website Worker. A generated
+ * config is a path that does not exist, so the deploy entry refuses it with a fixed text.
+ */
+const afterTheGuards = (siteUrl: string): ReadonlySet<string> =>
+  new Set([
+    "stack-deploy cannot read the Alchemy config file.",
+    "API bundle check: this deploy built no new API bundle (.alchemy/bundles/isagentready-pr-12-Api), so the check is skipped.",
+    `Health check: ${siteUrl}/health/detailed gave 200 {"status":"ok"}.`,
+  ]);
+
+const Case = Schema.Struct({
+  entry: Schema.Literals(["deploy", "destroy"]),
+  parts: Schema.Array(ArgumentPart),
+  stage: Schema.Literals(["before", "after", "none"]),
+});
+
+describe.each(["deploy", "destroy"] as const)("the %s entry", (entry) => {
+  it.effect("prints no argument when Alchemy does not start", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const dir = yield* fs.makeTempDirectoryScoped();
-        yield* fs.copyFile(WORKSPACE, path.join(dir, "pnpm-workspace.yaml"));
-        yield* fs.writeFileString(
-          path.join(dir, "package.json"),
-          `{"name":"echo-check","private":true,"scripts":{"${script}":"${standIn.script}"}}`,
+        const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
+        const result = yield* runCommand(
+          process.execPath,
+          [ENTRIES[entry], "--", "--stage", "pr-12", "--dry-run", "--include", SECRET],
+          { cwd, env: { PATH: "/nonexistent", ISAGENTREADY_ENV: "preview" } },
         );
-        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-        const handle = yield* spawner.spawn(
-          ChildProcess.make("pnpm", ["--dir", dir, script, "--stage", "x", `-c${SECRET}`]),
+        expect(result.exitCode).toBe(1);
+        expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
+        expect(Str.trim(result.stderr)).toBe(
+          "ChildProcess.spawn failed (NotFound). The entry does not print the details, because they can hold an argument.",
         );
-        const [stdout, stderr, exitCode] = yield* Effect.all(
-          [
-            Stream.mkString(Stream.decodeText(handle.stdout)),
-            Stream.mkString(Stream.decodeText(handle.stderr)),
-            handle.exitCode,
-          ],
-          { concurrency: 3 },
-        );
-        expect(exitCode).toBe(standIn.exitCode);
-        expect(`${stdout}${stderr}`).not.toContain(SECRET);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("the entries", () => {
+  it.effect.prop(
+    "print only fixed text for generated arguments",
+    { input: Case },
+    ({ input }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const site = yield* website([OK]);
+          const { bin } = yield* alchemyStandIn(site.url);
+          const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
+          const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+          // An argument of a process cannot hold a NUL character, so the test removes it.
+          const generated = Arr.map(input.parts, (part) =>
+            Str.replaceAll("\u0000", "")(argumentOf(part)),
+          );
+          const stage = ["--stage", "pr-12"];
+          const args = [
+            ...(input.stage === "before" ? stage : []),
+            ...generated,
+            ...(input.stage === "after" ? stage : []),
+          ];
+          const result = yield* runCommand(
+            process.execPath,
+            [ENTRIES[input.entry], "--", ...args],
+            {
+              cwd,
+              env: { PATH: `${bin}:${searchPath}`, ISAGENTREADY_ENV: "preview" },
+            },
+          );
+          const allowed = afterTheGuards(site.url);
+          const lines = Str.split("\n")(`${result.stdout}\n${result.stderr}`);
+          for (const line of Arr.filter(lines, Str.isNonEmpty)) {
+            expect(isFixedRefusal(line) || allowed.has(line), line).toBe(true);
+          }
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+    { timeout: 120_000, arbitrary: { runs: 40, size: 6 } },
   );
 });

@@ -6,7 +6,7 @@
 import * as Arr from "effect/Array";
 
 /** The argument after which the Alchemy CLI reads no flag. */
-const OPERANDS_SEPARATOR = "--";
+export const OPERANDS_SEPARATOR = "--";
 
 /** The arguments that the Alchemy CLI reads as flags: each argument before the first `--`. */
 export const flagsOf = (args: ReadonlyArray<string>): Array<string> =>
