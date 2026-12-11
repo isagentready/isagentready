@@ -596,6 +596,9 @@ importers:
       d3:
         specifier: 7.9.2
         version: 7.9.2
+      d3-transition:
+        specifier: 3.0.2
+        version: 3.0.2(d3-selection@3.0.1)
       motion:
         specifier: 14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

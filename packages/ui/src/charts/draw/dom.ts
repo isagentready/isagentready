@@ -1,5 +1,8 @@
 /** Small DOM helpers of the chart renderers. */
 import { select, type Transition } from "d3";
+// The `d3` package declares no side effects, so the production build drops the side effect
+// of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
+import "d3-transition";
 
 /** Starts a transition of the SVG path that received the event. Returns null for another target. */
 export const pathTransition = (

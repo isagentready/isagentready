@@ -1,5 +1,8 @@
 /** SegmentedGauge: an arc gauge with one filled part per category, a value, a grade and a legend. */
 import { arc, type Selection } from "d3";
+// The `d3` package declares no side effects, so the production build drops the side effect
+// of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
+import "d3-transition";
 import { resolveGaugeScore, type GaugeScoreConfig } from "../score-scale.ts";
 import { duration, prefersReducedMotion } from "./animations.ts";
 import { hostChart } from "./chart-host.ts";

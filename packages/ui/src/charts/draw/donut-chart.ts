@@ -1,5 +1,8 @@
 /** DonutChart: a ring of segments with a total in the center and a legend. */
 import { arc, easeElasticOut, interpolate, pie, select, type PieArcDatum } from "d3";
+// The `d3` package declares no side effects, so the production build drops the side effect
+// of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
+import "d3-transition";
 import { duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { appendAll, legendItem, pathTransition, styledElement } from "./dom.ts";

@@ -18,6 +18,9 @@ import {
   type ScalePoint,
   type Selection,
 } from "d3";
+// The `d3` package declares no side effects, so the production build drops the side effect
+// of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
+import "d3-transition";
 import { animatePathDraw, duration, easing } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { createTickFormatter } from "./formatters.ts";
