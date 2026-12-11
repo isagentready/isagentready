@@ -80,7 +80,7 @@ The "CI" workflow runs these jobs on each pull request and on each push to `main
 - "Stack tests": `pnpm test:stack` in local workerd and Docker. This job is not required yet.
 - "CI gate": passes only when each required job of the "CI" workflow passes.
 
-A gate job cannot read the jobs of other workflows. So branch protection of `main` requires "CI gate" and the checks of the other workflows: "Dependency review", "Commit messages", "CodeQL" and its "Analyze" jobs.
+A gate job cannot read the jobs of other workflows. Branch protection of `main` requires "Check, test and fallow" today. The plan is to require "CI gate" in its place. The checks of the other workflows stay required: "Dependency review", "Commit messages", "CodeQL" and its "Analyze" jobs.
 
 The "Self-scan" workflow scans `https://isagentready.com` once each week with `pnpm scan --min-grade`. It fails when the grade falls below the minimum grade.
 
