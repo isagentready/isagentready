@@ -13,9 +13,6 @@ import { downcase } from "./elixir.ts";
 const www = "www.";
 const trailingDot = /[.。\uFF0E\uFF61]$/u;
 
-/** Whether a host ends with an ASCII or IDNA trailing dot. */
-export const hasTrailingDot = (host: string): boolean => trailingDot.test(host);
-
 /** The host without each leading `www.` label (`String.replace_leading/3`). */
 export const siteDomain = (host: string): string => {
   let rest = host;
