@@ -135,6 +135,19 @@ describe("focus-ring token and consistency guard", () => {
     expect(css).not.toMatch(/--color-focus-ring\s*:\s*var\(--focus-ring\)/);
   });
 
+  it("shows one focus ring on a collapse when its summary has the keyboard focus", () => {
+    // daisyUI 5.8 draws a base-content outline on `.collapse:has(summary:focus-visible)`.
+    // The summary has its own focus ring, so an unlayered rule removes the second outline.
+    const topLevelRule = /^\.collapse:has\(\s*>\s*summary:focus-visible\)\s*\{([^}]*)\}/m.exec(css);
+    expect(topLevelRule?.[1] ?? "").toMatch(/outline:\s*none/);
+  });
+
+  it("rounds the focus ring of a collapse summary like the collapse", () => {
+    // Since daisyUI 5.6 a collapse does not clip its summary, so the summary needs the radius.
+    const titleRule = /^\.collapse\s*>\s*\.collapse-title\s*\{([^}]*)\}/m.exec(css);
+    expect(titleRule?.[1] ?? "").toMatch(/border-radius:\s*var\(--radius-box\)/);
+  });
+
   it("forbids ad-hoc focus outline colors and pulsing focus rings in UI and web sources", () => {
     const banned =
       /\b(?:focus-visible|focus):outline-(?!(?:focus-ring|none|solid|dashed|dotted|double|hidden|\d+|offset-\S+)\b)[a-z0-9/[\]-]+|\banimate-focus-ring\b/g;
