@@ -28,7 +28,7 @@ import { linkHeader } from "../../discovery/agentResources.ts";
 import { baseUrlOf, siteForHost } from "../../discovery/sites.ts";
 import { ParsedBody, parseBody } from "./body.ts";
 import { errorFormat } from "./negotiation.ts";
-import { unroutedAnswer } from "../unrouted.ts";
+import { isUnroutedApiPath, unroutedAnswer } from "../unrouted.ts";
 import { apiNotFound, endpointError } from "./problem.ts";
 import { redactPath } from "./privacy.ts";
 import {
@@ -60,6 +60,13 @@ const pathOf = (request: HttpServerRequest.HttpServerRequest): string =>
 
 const isApiPath = (path: string): boolean => Str.startsWith("/api/")(path) || path === "/api";
 
+const fallbackApiPath = (path: string): boolean => {
+  const withoutMatrix = Str.split(path, ";")[0] ?? path;
+  const collapsed = Str.replaceAll(withoutMatrix, /\/{2,}/gu, "/");
+  const trimmed = collapsed.length > 1 ? Str.replace(/\/+$/u, "")(collapsed) : collapsed;
+  return isApiPath(Str.toLowerCase(trimmed));
+};
+
 /** The answer of the Phoenix endpoint to an exception in a controller. */
 const internalError = (request: HttpServerRequest.HttpServerRequest) =>
   endpointError(500, "Internal Server Error", errorFormat(request.headers["accept"]) === "json");
@@ -80,7 +87,7 @@ const route = <E, R>(
       Effect.succeed(
         Option.getOrElse(unroutedAnswer(request.method, path), () =>
           Option.match(matched, {
-            onNone: () => isApiPath(Str.toLowerCase(path)),
+            onNone: () => fallbackApiPath(path),
             onSome: isApiPath,
           })
             ? apiNotFound(path)
@@ -122,10 +129,14 @@ const hasLinkHeader = (path: string): boolean =>
   path === "/auth.md";
 
 const linkHeaders = (
-  path: Option.Option<string>,
+  matched: Option.Option<string>,
+  path: string,
   request: HttpServerRequest.HttpServerRequest,
 ): Headers =>
-  Option.exists(path, hasLinkHeader)
+  Option.match(matched, {
+    onNone: () => isUnroutedApiPath(path),
+    onSome: hasLinkHeader,
+  })
     ? { link: linkHeader(baseUrlOf(siteForHost(request.headers["host"]))) }
     : {};
 
@@ -145,7 +156,7 @@ const respond = <E, R>(
     if (rule === undefined) {
       return {
         response: yield* route(app, request, path, matched),
-        headers: linkHeaders(matched, request),
+        headers: linkHeaders(matched, path, request),
       };
     }
     const quotas = yield* RequestQuota;
@@ -166,7 +177,7 @@ const respond = <E, R>(
       headers: {
         ...(advertise ? quotaHeaders(limit, quota.remaining, quota.resetSeconds) : {}),
         // Phoenix runs `accepts` before `LinkHeaders`: a `406` has no `Link`.
-        ...(response.status === 406 ? {} : linkHeaders(matched, request)),
+        ...(response.status === 406 ? {} : linkHeaders(matched, path, request)),
       },
     };
   });

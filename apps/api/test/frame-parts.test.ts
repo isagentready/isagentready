@@ -123,6 +123,9 @@ describe("rateRule (RateLimiter.rate_check_path/2)", () => {
     ["/api/v1/scan/x%ZZ", undefined],
     ["/api/v1/scan/x%25%ZZ", undefined],
     ["/api/v1/scan/%FF", undefined],
+    ["/api/v2/checkpoints/%FF", { bucket: "api", advertise: true }],
+    ["/api/v2/methodology/%FF", { bucket: "api", advertise: true }],
+    ["/api/v2/methodology/%FF/scoring", { bucket: "api", advertise: true }],
   ])("%s", (path, expected) => {
     expect(rateRule(path)).toEqual(expected);
   });

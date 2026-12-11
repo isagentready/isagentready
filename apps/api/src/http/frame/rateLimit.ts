@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { rateLimitedBadge } from "../../badge/badgeSvg.ts";
 import type { HitResult } from "../../scans/quota.ts";
+import { isUnroutedApiPath } from "../unrouted.ts";
 import { problemBody } from "./problem.ts";
 import { routePath } from "./routePath.ts";
 
@@ -61,7 +62,7 @@ const underPrefix = (prefix: string, path: string): boolean =>
 export const rateRule = (path: string): RateRule | undefined => {
   const matched = routePath(path);
   if (Option.isNone(matched)) {
-    return undefined;
+    return isUnroutedApiPath(path) ? { bucket: "api", advertise: true } : undefined;
   }
   const canonical = matched.value;
   if (Str.startsWith("/health")(canonical)) {
@@ -189,7 +190,7 @@ export const limitedResponse = (
       headers: responseHeaders,
     });
   }
-  if (under("/api") || Str.includes("application/json")(accept)) {
+  if (under("/api") || isUnroutedApiPath(path) || Str.includes("application/json")(accept)) {
     return HttpServerResponse.jsonUnsafe(
       problemBody(path, 429, "rate_limited", {
         detail: "Rate limit exceeded. Retry after the number of seconds in Retry-After.",

@@ -571,15 +571,40 @@ describe("review findings", () => {
   it.effect("a path with a malformed percent escape is unroutable and skips rate limiting", () =>
     run(
       Effect.gen(function* () {
-        const response = yield* get("/api/v1/scan/x%ZZ");
-        expect(response.status).toBe(404);
-        expect(yield* json(response)).toMatchObject({
-          error: "not_found",
-          instance: "/api/v1/scan/x%ZZ",
-        });
-        expect(response.headers.get("ratelimit-limit")).toBeNull();
-        expect(response.headers.get("link")).toBeNull();
+        for (const path of ["/api/v1/scan/x%ZZ", "//api/v1/scan/x%ZZ"]) {
+          const response = yield* get(path);
+          expect(response.status).toBe(404);
+          expect(yield* json(response)).toMatchObject({
+            error: "not_found",
+            instance: path,
+          });
+          expect(response.headers.get("ratelimit-limit")).toBeNull();
+          expect(response.headers.get("link")).toBeNull();
+        }
       }),
     ),
+  );
+
+  it.effect(
+    "an unrouted API read path with invalid UTF-8 still uses the API quota and JSON 429",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 1 });
+          const first = yield* limited(get("/api/v2/checkpoints/%FF"));
+          expect(first.status).toBe(404);
+          expect(first.headers.get("ratelimit-limit")).toBe("1");
+          expect(first.headers.get("ratelimit-remaining")).toBe("0");
+          expect(first.headers.get("link")).toContain('rel="api-catalog"');
+          const second = yield* limited(get("/api/v2/checkpoints/%FF"));
+          expect(second.status).toBe(429);
+          expect(second.headers.get("content-type")).toBe("application/json; charset=utf-8");
+          expect(yield* json(second)).toMatchObject({
+            status: 429,
+            error: "Too many requests",
+            instance: "/api/v2/checkpoints/%FF",
+          });
+        }),
+      ),
   );
 });
