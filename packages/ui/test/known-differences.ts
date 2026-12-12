@@ -75,6 +75,17 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "*",
     group: "all",
     reason:
+      "The Phoenix chart stories give the Agent Protocols item the color name `api`. The chart color table has no `api` entry, so the browser painted the item black (#164). The stories now use `protocols`.",
+    phoenix: (html) =>
+      html.replaceAll(
+        "&quot;color&quot;:&quot;api&quot;",
+        "&quot;color&quot;:&quot;protocols&quot;",
+      ),
+  },
+  {
+    story: "*",
+    group: "all",
+    reason:
       "A coral, teal, cyan or gold card names its fill in `data-card-fill`. The charts in the card read it and draw in ink, because no palette color has 3:1 contrast on these fills. Phoenix has no such attribute.",
     phoenix: (html) =>
       html.replaceAll(

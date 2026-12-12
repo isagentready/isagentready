@@ -32,7 +32,7 @@ const segments = [
   { label: "AI Discovery", value: 85, max: 100, weight: 30, color: "discovery" },
   { label: "Structured Data", value: 72, max: 100, weight: 25, color: "search" },
   { label: "Semantics", value: 60, max: 100, weight: 15, color: "semantics" },
-  { label: "Protocols", value: 45, max: 100, weight: 15, color: "api" },
+  { label: "Protocols", value: 45, max: 100, weight: 15, color: "protocols" },
   { label: "Security", value: 90, max: 100, weight: 15, color: "security" },
 ];
 
@@ -40,7 +40,7 @@ const radarData = [
   { axis: "AI Discovery", value: 85, weight: 30, color: "discovery" },
   { axis: "Structured Data", value: 72, weight: 25, color: "search" },
   { axis: "Semantics", value: 60, weight: 15, color: "semantics" },
-  { axis: "Agent Protocols", value: 45, weight: 15, color: "api" },
+  { axis: "Agent Protocols", value: 45, weight: 15, color: "protocols" },
   { axis: "Security", value: 90, weight: 15, color: "security" },
 ];
 
