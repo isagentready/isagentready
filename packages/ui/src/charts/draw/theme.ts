@@ -248,22 +248,102 @@ const labelColors: ReadonlyArray<readonly [color: string, luminance: number]> = 
   ["#000000", 0],
 ];
 
+/** The relative luminance of an opaque hex or `rgb()` color, or null for another value. */
+const opaqueLuminance = (fill: string): number | null => {
+  const color = parseColor(fill);
+  return color === null || color[3] < 1 ? null : channelLuminance(color[0], color[1], color[2]);
+};
+
+/** The contrast ratio (WCAG 2) of two relative luminance values. */
+const luminanceContrast = (first: number, second: number): number =>
+  (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+
+/**
+ * The color of text that lies on each of the fills in turn, for example a segment at rest and on
+ * hover: white, ink or black. The first color with 4.5:1 contrast on each fill wins (WCAG 1.4.3).
+ * When no color has 4.5:1 on each fill, the color with the highest lowest contrast wins.
+ *
+ * A translucent fill, or a fill in another format, gives white. The color below a translucent
+ * fill is not known here. `paintLayers` gives the opaque color of a stack of fills.
+ */
+export const labelColorOnEach = (fills: ReadonlyArray<string>): string => {
+  const luminances = fills.flatMap((fill) => {
+    const luminance = opaqueLuminance(fill);
+    return luminance === null ? [] : [luminance];
+  });
+  if (luminances.length === 0 || luminances.length < fills.length) {
+    return "#FFFFFF";
+  }
+  const lowest = (label: number): number =>
+    Math.min(...luminances.map((luminance) => luminanceContrast(label, luminance)));
+  const readable = labelColors.find(([, luminance]) => lowest(luminance) >= 4.5);
+  const best = labelColors.reduce((first, second) =>
+    lowest(second[1]) > lowest(first[1]) ? second : first,
+  );
+  return (readable ?? best)[0];
+};
+
 /**
  * The color of text on a fill: white, ink or black. The first color with 4.5:1 contrast on the
  * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque color, so an
- * opaque fill that `parseColor` reads always gets a readable color.
- *
- * A translucent fill keeps white, like a fill in another format. The color below such a fill
- * comes from the track, the card and the glow filter, and this function does not know them.
+ * opaque fill that `parseColor` reads always gets a readable color. A translucent fill gives white.
  */
-export const labelColorOn = (fill: string): string => {
-  const color = parseColor(fill);
-  if (color === null || color[3] < 1) {
-    return "#FFFFFF";
+export const labelColorOn = (fill: string): string => labelColorOnEach([fill]);
+
+/** One layer of paint: a CSS color and the opacity of the layer. */
+export type PaintLayer = { readonly color: string; readonly opacity: number };
+
+let pixelContext: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * The pixel that the layers give when the browser paints them in order on a transparent canvas,
+ * as `rgb(r g b / a)`. The browser converts each color format and blends the layers in sRGB with
+ * 8-bit channels, as it does on the page. An invalid color paints black, as an invalid SVG fill.
+ * Null when the environment has no canvas.
+ */
+export const paintLayers = (layers: ReadonlyArray<PaintLayer>): string | null => {
+  if (pixelContext === undefined) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    pixelContext = canvas.getContext("2d", { willReadFrequently: true });
   }
-  const fillLuminance = channelLuminance(color[0], color[1], color[2]);
-  const contrast = (luminance: number): number =>
-    (Math.max(luminance, fillLuminance) + 0.05) / (Math.min(luminance, fillLuminance) + 0.05);
-  const readable = labelColors.find(([, luminance]) => contrast(luminance) >= 4.5);
-  return readable?.[0] ?? "#FFFFFF";
+  const context = pixelContext;
+  if (context === null) {
+    return null;
+  }
+  context.clearRect(0, 0, 1, 1);
+  for (const layer of layers) {
+    context.globalAlpha = layer.opacity;
+    context.fillStyle = "#000000";
+    context.fillStyle = layer.color;
+    context.fillRect(0, 0, 1, 1);
+  }
+  context.globalAlpha = 1;
+  const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+  return `rgb(${red} ${green} ${blue} / ${alpha / 255})`;
+};
+
+/**
+ * The color with each channel `step` lighter and `step` darker, as `rgb()` colors. A color that
+ * `parseColor` cannot read comes back unchanged.
+ */
+export const channelSpread = (color: string, step: number): ReadonlyArray<string> => {
+  const parsed = parseColor(color);
+  if (parsed === null) {
+    return [color];
+  }
+  const [red, green, blue, alpha] = parsed;
+  return [step, -step].map((delta) => {
+    const [r, g, b] = [red, green, blue].map((channel) =>
+      Math.min(Math.max(channel + delta, 0), 255),
+    );
+    return `rgb(${r} ${g} ${b} / ${alpha})`;
+  });
+};
+
+/** The alpha value of a color in 0 to 1, as the browser paints it, or null without a canvas. */
+export const paintedAlpha = (color: string): number | null => {
+  const pixel = paintLayers([{ color, opacity: 1 }]);
+  return pixel === null ? null : (parseColor(pixel)?.[3] ?? null);
 };

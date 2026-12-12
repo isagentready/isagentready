@@ -11,7 +11,12 @@ import {
   getColor,
   getThemeColors,
   labelColorOn,
+  channelSpread,
+  labelColorOnEach,
+  paintedAlpha,
+  paintLayers,
   sequenceColor,
+  type PaintLayer,
   type ThemeColors,
 } from "./theme.ts";
 import { hideTooltip, moveTooltip, pointerIn, showSimpleTooltip } from "./tooltip.ts";
@@ -36,12 +41,73 @@ type Segment = {
   readonly label: string;
   readonly value: number;
   readonly color: string;
+  readonly labelColor: Readonly<Record<SegmentState, string>>;
   readonly x: number;
   readonly width: number;
   readonly proportion: number;
 };
 
 type Group = Selection<SVGGElement, unknown, null, undefined>;
+
+/** The opacity of the glow below a segment, at rest and on hover. */
+const glowOpacity = 0.3;
+
+/**
+ * The difference per channel between the canvas pixel and the pixel on the page. Chromium blends
+ * the glow filter in linear RGB with 8-bit steps, and the page pixel differed by up to 2.
+ */
+const paintTolerance = 3;
+
+/**
+ * The paint below the segments: a white canvas, the background of each ancestor of the chart
+ * from the outermost in, and the track. A background image does not count.
+ */
+const backdropLayers = (element: Element, track: string): ReadonlyArray<PaintLayer> => {
+  const backgrounds: Array<PaintLayer> = [];
+  for (let node: Element | null = element; node !== null; node = node.parentElement) {
+    backgrounds.unshift({ color: getComputedStyle(node).backgroundColor, opacity: 1 });
+  }
+  return [{ color: "#FFFFFF", opacity: 1 }, ...backgrounds, { color: track, opacity: 1 }];
+};
+
+/** The two states of a segment. Its glow, and so the paint below its value, differs per state. */
+type SegmentState = "rest" | "hover";
+
+/**
+ * The opacity of the glow of each state, for a segment color with the alpha value. The rest glow
+ * blurs the segment itself. The hover glow floods the segment color into that blur, so the alpha
+ * value counts twice.
+ */
+const glowLayerOpacity: Readonly<Record<SegmentState, (alpha: number) => number>> = {
+  rest: () => glowOpacity,
+  hover: (alpha) => glowOpacity * alpha,
+};
+
+/**
+ * The color of the value label of a segment in each state. A translucent segment shows the
+ * backdrop and its own glow through it. The label must be readable also when the page pixel
+ * differs by `paintTolerance`. Without a canvas, the fill alone decides.
+ */
+const valueLabelColors = (
+  color: string,
+  backdrop: ReadonlyArray<PaintLayer>,
+): Readonly<Record<SegmentState, string>> => {
+  const alpha = paintedAlpha(color);
+  const labelIn = (state: SegmentState): string => {
+    const pixel =
+      alpha === null
+        ? null
+        : paintLayers([
+            ...backdrop,
+            { color, opacity: glowLayerOpacity[state](alpha) },
+            { color, opacity: 1 },
+          ]);
+    return pixel === null
+      ? labelColorOn(color)
+      : labelColorOnEach(channelSpread(pixel, paintTolerance));
+  };
+  return { rest: labelIn("rest"), hover: labelIn("hover") };
+};
 
 const percent = (segment: Segment): string => `${Math.round(segment.proportion * 100)}%`;
 
@@ -50,16 +116,19 @@ const layoutSegments = (
   config: SegmentedBarConfig,
   width: number,
   total: number,
+  backdrop: ReadonlyArray<PaintLayer>,
 ): ReadonlyArray<Segment> => {
   const available = width - config.gap * (config.segments.length - 1);
   let x = 0;
   return config.segments.map((segment, index) => {
     const proportion = segment.value / total;
+    const color = getColor(segment.color ?? sequenceColor(index), element);
     const result = {
       index,
       label: segment.label,
       value: segment.value,
-      color: getColor(segment.color ?? sequenceColor(index), element),
+      color,
+      labelColor: valueLabelColors(color, backdrop),
       x,
       width: proportion * available,
       proportion,
@@ -85,7 +154,7 @@ const drawValues = (
     .attr("y", config.height / 2)
     .attr("text-anchor", "middle")
     .attr("dominant-baseline", "central")
-    .attr("fill", (segment) => labelColorOn(segment.color))
+    .attr("fill", (segment) => segment.labelColor.rest)
     .attr("font-size", `${Math.min(config.height * 0.4, 13)}px`)
     .attr("font-weight", "700")
     .attr("font-family", "var(--font-body, sans-serif)")
@@ -148,7 +217,22 @@ const drawBars = (
   config: SegmentedBarConfig,
   animate: boolean,
 ): void => {
-  const subtle = (segment: Segment): string => definitionUrl(id(`subtle-glow-${segment.index}`));
+  const glow: Readonly<Record<SegmentState, (segment: Segment) => string>> = {
+    rest: (segment) => definitionUrl(id(`subtle-glow-${segment.index}`)),
+    hover: (segment) => definitionUrl(id(`glow-${segment.index}`)),
+  };
+  // The filter changes at once. A transition of a `url()` value runs through each number in it.
+  // The value label follows the state, because the glow changes the paint below a translucent
+  // segment.
+  const showState = (event: MouseEvent, segment: Segment, state: SegmentState): void => {
+    if (event.currentTarget instanceof SVGRectElement) {
+      select(event.currentTarget).style("filter", glow[state](segment));
+    }
+    bars
+      .selectAll<SVGTextElement, Segment>(".seg-value")
+      .filter((label) => label.index === segment.index)
+      .attr("fill", segment.labelColor[state]);
+  };
   const rects = bars
     .selectAll<SVGRectElement, Segment>(".segment")
     .data(segments)
@@ -159,7 +243,7 @@ const drawBars = (
     .attr("height", config.height)
     .attr("fill", (segment) => segment.color)
     .attr("cursor", "pointer")
-    .style("filter", subtle)
+    .style("filter", glow.rest)
     .attr("x", (segment) => segment.x);
   if (animate) {
     rects.attr("width", 0);
@@ -174,11 +258,8 @@ const drawBars = (
   }
   rects
     .on("mouseenter", (event: MouseEvent, segment) => {
-      // Only the glow marks the hover. The segment stays opaque, so its value keeps 4.5:1.
-      // The filter changes at once. A transition of a `url()` value runs through each number in it.
-      if (event.currentTarget instanceof SVGRectElement) {
-        select(event.currentTarget).style("filter", definitionUrl(id(`glow-${segment.index}`)));
-      }
+      // Only the glow marks the hover. The segment keeps its opacity.
+      showState(event, segment, "hover");
       const { x, y } = pointerIn(element, event);
       showSimpleTooltip(
         element,
@@ -190,9 +271,7 @@ const drawBars = (
     })
     .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
     .on("mouseleave", (event: MouseEvent, segment) => {
-      if (event.currentTarget instanceof SVGRectElement) {
-        select(event.currentTarget).style("filter", subtle(segment));
-      }
+      showState(event, segment, "rest");
       hideTooltip(element);
     });
 };
@@ -241,10 +320,16 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
     .attr("rx", config.barRadius)
     .attr("fill", theme.gridLine);
   const bars = g.append("g").attr("clip-path", definitionUrl(clipId));
-  const segments = layoutSegments(element, config, width, total);
+  const segments = layoutSegments(
+    element,
+    config,
+    width,
+    total,
+    backdropLayers(element, theme.gridLine),
+  );
   for (const segment of segments) {
-    createGlowFilter(defs, id(`glow-${segment.index}`), segment.color, 4, 0.3);
-    createDimGlowFilter(defs, id(`subtle-glow-${segment.index}`), 2, 0.3);
+    createGlowFilter(defs, id(`glow-${segment.index}`), segment.color, 4, glowOpacity);
+    createDimGlowFilter(defs, id(`subtle-glow-${segment.index}`), 2, glowOpacity);
   }
   const animate = animateNow && config.animate && !prefersReducedMotion();
   drawBars(element, id, bars, segments, config, animate);
