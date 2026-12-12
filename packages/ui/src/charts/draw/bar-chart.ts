@@ -97,6 +97,12 @@ type ChartIds = {
 
 let chartCount = 0;
 
+/**
+ * True for a document or a shadow root. The check reads the method, not the class: a chart in an
+ * iframe has the classes of the iframe window.
+ */
+const holdsIds = (node: Node): node is Node & NonElementParentNode => "getElementById" in node;
+
 const chartIds = (count: number): ChartIds => {
   const prefix = `bar-chart-${count}`;
   return {
@@ -114,8 +120,7 @@ const chartIds = (count: number): ChartIds => {
  */
 const nextChartIds = (element: HTMLElement): ChartIds => {
   const root = element.getRootNode();
-  const scope =
-    root instanceof Document || root instanceof ShadowRoot ? root : element.ownerDocument;
+  const scope = holdsIds(root) ? root : element.ownerDocument;
   const free = (ids: ChartIds): boolean =>
     Object.values(ids).every((id) => scope.getElementById(id) === null);
   chartCount += 1;
@@ -195,12 +200,10 @@ const barStroke = (layout: Layout, datum: BarDatum): string =>
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? layout.activeFilter : "none";
 
-/** Sets the fill and the filter of the bar that received the event. */
-const paint = (event: Event, fill: string, filter: string): void => {
-  if (event.currentTarget instanceof SVGPathElement) {
-    event.currentTarget.setAttribute("fill", fill);
-    event.currentTarget.style.setProperty("filter", filter);
-  }
+/** Sets the fill and the filter of the bar. */
+const paint = (node: SVGPathElement, fill: string, filter: string): void => {
+  node.setAttribute("fill", fill);
+  node.style.setProperty("filter", filter);
 };
 
 type Bars = Selection<SVGPathElement, BarDatum, SVGGElement, unknown>;
@@ -265,17 +268,24 @@ const drawBars = (layout: Layout, animate: boolean): void => {
   }
   // The hover sets the paint at once. A transition between a color and a `url()` value has no
   // frames in between, and a transition of a `url()` value runs through each number in the ID.
-  bars
-    .on("mouseenter", (event: MouseEvent, datum) => {
-      paint(event, layout.activeFill, layout.activeFilter);
-      const { x, y: top } = pointerIn(element, event);
-      showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
-    })
-    .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
-    .on("mouseleave", (event: MouseEvent, datum) => {
-      paint(event, barFill(layout, datum), barFilter(layout, datum));
-      hideTooltip(element);
-    });
+  // Each handler holds its own bar, so the handler needs no class check of the event target.
+  bars.each((datum, index, nodes) => {
+    const node = nodes[index];
+    if (node === undefined) {
+      return;
+    }
+    select(node)
+      .on("mouseenter", (event: MouseEvent) => {
+        paint(node, layout.activeFill, layout.activeFilter);
+        const { x, y: top } = pointerIn(element, event);
+        showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
+      })
+      .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
+      .on("mouseleave", () => {
+        paint(node, barFill(layout, datum), barFilter(layout, datum));
+        hideTooltip(element);
+      });
+  });
 };
 
 const drawValues = (layout: Layout, animate: boolean): void => {
@@ -336,7 +346,9 @@ const drawLabels = (layout: Layout, barColor: string): void => {
 };
 
 export const renderBarChart: ChartRender<BarChartConfig> = (element, config, animateNow) => {
-  // A redraw removes the hovered bar, so no `mouseleave` event hides its tooltip.
+  // A redraw removes the old SVG, also at zero width: the old bars must not take the pointer.
+  // The hovered bar goes with the SVG, so no `mouseleave` event hides its tooltip.
+  select(element).select("svg").remove();
   hideTooltip(element);
   const containerWidth = element.clientWidth;
   if (containerWidth <= 0) {
@@ -354,7 +366,6 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
   const innerWidth = containerWidth - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
   const barColor = getColor(config.color, element);
-  select(element).select("svg").remove();
   const svg = select(element)
     .append("svg")
     .attr("width", containerWidth)

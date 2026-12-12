@@ -2,6 +2,7 @@
 /** Guards the bar chart against a huge value, an ID with a special character and a redraw. */
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
+import { renderLineChart } from "../src/charts/draw/line-chart.ts";
 import { computeExtent } from "../src/charts/draw/scales.ts";
 import { bars, chartWith, visibleGrid } from "./bar-grid-geometry.ts";
 
@@ -61,8 +62,33 @@ describe("bar chart edges", () => {
     expect(min).toBe(0);
     expect(Number.isFinite(max)).toBe(true);
     expect(max).toBeGreaterThanOrEqual(1.79e308);
-    const [low] = computeExtent([-1.79e308, 1.79e308], 0.1, false);
-    expect(Number.isFinite(low)).toBe(true);
+    const [low, high] = computeExtent([-1.79e308, -1e308], 0.1, false);
+    expect(low).toBe(-Number.MAX_VALUE);
+    expect(Number.isFinite(high - low)).toBe(true);
+  });
+
+  it("draws no NaN tick for values that span more than the largest number", () => {
+    // No finite extent holds this span. The chart then keeps the ticks that it had before.
+    const { chart } = resizable(document.body, "line-extreme");
+    renderLineChart(
+      chart,
+      {
+        series: [{ key: "a", data: [-1e308, 1e308].map((y, x) => ({ x, y })) }],
+        height: 200,
+        showArea: false,
+        showDots: true,
+        showGrid: true,
+        showCrosshair: false,
+        curve: "linear",
+        animate: false,
+        xType: "number",
+        yFormat: "number",
+      },
+      false,
+    );
+    expect([...chart.querySelectorAll("text")].map((text) => text.textContent)).not.toContain(
+      "NaN",
+    );
   });
 
   it("draws bars and a grid for a value near the largest number", () => {
@@ -120,6 +146,8 @@ describe("bar chart edges", () => {
     resize(0);
     renderBarChart(chart, config([10, 4]), false);
     expect(tooltipOpacity(chart)).toBe("0");
+    // The old bars go too, so the pointer cannot show the old tooltip again.
+    expect(chart.querySelector("svg")).toBeNull();
   });
 
   it("skips a taken definition ID in the shadow root of the chart", () => {
