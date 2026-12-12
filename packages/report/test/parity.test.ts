@@ -14,17 +14,11 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { buildComparison, compareScans } from "../src/diff.ts";
 import { jsonSchemaDocument, type JsonSchemaValue } from "../src/json-schema.ts";
-const publicExportMarker = import.meta.glob<string>("../../../.public-export", {
-  query: "?raw",
+const phoenixOpenApi = import.meta.glob<unknown>("../../../apps/api/contract/openapi.json", {
   import: "default",
   eager: true,
 });
-const isPublicExport = publicExportMarker["../../../.public-export"] !== undefined;
-const phoenixOpenApi = import.meta.glob<unknown>("../../../priv/static/openapi.json", {
-  import: "default",
-  eager: true,
-});
-const openApiDocument: unknown = phoenixOpenApi["../../../priv/static/openapi.json"] ?? null;
+const openApiDocument: unknown = phoenixOpenApi["../../../apps/api/contract/openapi.json"] ?? null;
 import { contractComponents, scanResultOpenApi } from "../src/openapi.ts";
 import { renderMarkdown } from "../src/markdown.ts";
 import { present } from "../src/presenter.ts";
@@ -412,7 +406,7 @@ describe("published JSON Schema", () => {
     expect(sortSets(withSchemaKeyword)).toEqual(sortSets(elixir));
   });
 
-  it.skipIf(isPublicExport)("equals the generated components of priv/static/openapi.json", () => {
+  it("equals the generated components of the Phoenix contract", () => {
     expect(openApiDocument).not.toBeNull();
     const committed = fieldOf(fieldOf(openApiDocument, "components"), "schemas");
     for (const [name, schema] of Rec.toEntries(contractComponents())) {

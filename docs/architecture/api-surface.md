@@ -20,12 +20,12 @@ A new group is one file in `http/groups/`, one `.add` line in `Api.ts`, and one 
 
 ## The contract
 
-`priv/static/openapi.json` is the public contract. The Worker produces the same document from its `HttpApi` definition. `pnpm api:contract` compares them with a pinned `oasdiff` (1.41.0, SHA-256 checked):
+`apps/api/contract/openapi.json` is the public contract. It is the document that the Phoenix application published. The Worker produces the same document from its `HttpApi` definition. `pnpm api:contract` compares them with a pinned `oasdiff` (1.41.0, SHA-256 checked):
 
 1. `oasdiff breaking` from the contract to the produced document reports nothing, also no warning.
 2. `oasdiff diff` lists each difference in both directions. Each difference must be in `apps/api/contract/accepted-differences.json` with its reason, and each listed difference must still occur.
 
-The accepted differences today: the new cancel endpoint and its `cancel_token`, and the shared parameter and response objects of the contract, which the produced document writes inline (`oasdiff` resolves the references, so it compares the operations in full). A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
+The accepted differences today: the new cancel endpoint and its `cancel_token`, the `503` response of the scan start, the optional `crawler_identity` field of a daily outcome metric, and the shared parameter and response objects of the contract, which the produced document writes inline (`oasdiff` resolves the references, so it compares the operations in full). A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
 
 Rules of the definition:
 
@@ -202,7 +202,7 @@ The limits use the quota Durable Objects of the scan pipeline (`ScanQuotaCounter
 
 #### Decision: the status 503
 
-`GET .../status` answers `503` for a latest run with conclusion `error`, as Phoenix does. The status stays because `priv/static/openapi.json` declares `503: Latest scan failed` with the status body. A CI gate that treats `503` as a failure keeps working. The body separates a failed scan from a service outage: a failed scan holds `run_id` and `conclusion: error`, while an outage returns a problem document. The Worker adds no new field.
+`GET .../status` answers `503` for a latest run with conclusion `error`, as Phoenix does. The status stays because the contract (`apps/api/contract/openapi.json`) declares `503: Latest scan failed` with the status body. A CI gate that treats `503` as a failure keeps working. The body separates a failed scan from a service outage: a failed scan holds `run_id` and `conclusion: error`, while an outage returns a problem document. The Worker adds no new field.
 
 #### Differences in the 422 details
 

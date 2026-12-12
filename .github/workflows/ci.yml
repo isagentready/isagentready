@@ -72,6 +72,30 @@ jobs:
       - name: Fallow
         run: pnpm fallow
 
+  # The produced OpenAPI document against the published contract. The check
+  # downloads the pinned oasdiff release and verifies its SHA-256.
+  contract:
+    name: API contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: API contract
+        run: pnpm api:contract
+
   # The full stack in local workerd and Docker. The job is not a part of the
   # gate: its run time and its stability on a hosted runner are not known yet.
   # Make it required after 10 green runs in a row.
@@ -113,7 +137,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [check]
+    needs: [check, contract]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

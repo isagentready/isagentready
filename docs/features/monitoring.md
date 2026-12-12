@@ -135,7 +135,7 @@ API routes, under `/api/v1/monitoring`:
 | `POST /sites/:site_id/discoverability-observations` | Verified site |
 | `DELETE /sites/:site_id/discoverability-observations/:batch_id` | Verified site |
 
-`priv/static/openapi.json` is the API contract.
+`apps/api/contract/openapi.json` is the API contract.
 
 ## Outcome and discoverability imports
 
