@@ -86,37 +86,54 @@ const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) 
 /** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
 const gridGap = 3;
 
-type GridSegment = { readonly y: number; readonly x1: number; readonly x2: number };
+const gridMaskId = (layout: Layout): string => `${layout.element.id}-grid-mask`;
 
 /**
- * The parts of the grid line at `lineY` outside each bar that the line crosses, with a gap.
+ * Each grid line runs the full width. A mask hides the grid within `gridGap` of each bar: the
+ * mask holds a black copy of each bar path with a stroke of twice the gap. The bars write each
+ * path to the bar and to its copy, so the gap follows each frame of the entrance animation and
+ * each shape, also the flat outline of a bar with a negative value.
  * A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
  */
-const gridSegments = (layout: Layout, lineY: number): ReadonlyArray<GridSegment> => {
-  const { config, y, barWidth, innerWidth } = layout;
-  const crossed = config.data
-    .filter((datum) => lineY >= y(datum.value) - gridGap)
-    .map((datum) => left(layout, datum))
-    .toSorted((a, b) => a - b);
-  const starts = [0, ...crossed.map((x) => x + barWidth + gridGap)];
-  const ends = [...crossed.map((x) => x - gridGap), innerWidth];
-  return starts.flatMap((x1, index) => {
-    const x2 = ends[index] ?? innerWidth;
-    return x2 > x1 ? [{ y: lineY, x1, x2 }] : [];
-  });
-};
-
 const drawGrid = (layout: Layout): void => {
-  const { g, y, theme } = layout;
-  g.selectAll(".grid-line")
-    .data(y.ticks(4).flatMap((tick) => gridSegments(layout, y(tick))))
+  const { g, y, theme, innerWidth, innerHeight, config } = layout;
+  const mask = g
+    .append("mask")
+    .attr("id", gridMaskId(layout))
+    .attr("maskUnits", "userSpaceOnUse")
+    .attr("maskContentUnits", "userSpaceOnUse")
+    .attr("x", -gridGap)
+    .attr("y", -gridGap)
+    .attr("width", innerWidth + 2 * gridGap)
+    .attr("height", innerHeight + 2 * gridGap);
+  mask
+    .append("rect")
+    .attr("x", -gridGap)
+    .attr("y", -gridGap)
+    .attr("width", innerWidth + 2 * gridGap)
+    .attr("height", innerHeight + 2 * gridGap)
+    .attr("fill", "white");
+  mask
+    .selectAll(".grid-cut")
+    .data(config.data)
+    .enter()
+    .append("path")
+    .attr("class", "grid-cut")
+    .attr("fill", "black")
+    .attr("stroke", "black")
+    .attr("stroke-width", 2 * gridGap)
+    .attr("stroke-linejoin", "round");
+  g.append("g")
+    .attr("mask", `url(#${gridMaskId(layout)})`)
+    .selectAll(".grid-line")
+    .data(y.ticks(4))
     .enter()
     .append("line")
     .attr("class", "grid-line")
-    .attr("x1", (segment) => segment.x1)
-    .attr("x2", (segment) => segment.x2)
-    .attr("y1", (segment) => segment.y)
-    .attr("y2", (segment) => segment.y)
+    .attr("x1", 0)
+    .attr("x2", innerWidth)
+    .attr("y1", (tick) => y(tick))
+    .attr("y2", (tick) => y(tick))
     .attr("stroke", theme.gridLine)
     .attr("stroke-dasharray", "2,3");
 };
@@ -138,33 +155,45 @@ const barStroke = (layout: Layout, datum: BarDatum): string =>
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? layout.activeFilter : "none";
 
-const growBars = (
-  layout: Layout,
-  bars: Selection<SVGPathElement, BarDatum, SVGGElement, unknown>,
-  radius: number,
-): void => {
-  const { innerHeight, barWidth, y } = layout;
-  bars.attr("d", (datum) => roundedTopBar(left(layout, datum), innerHeight, barWidth, 0, radius));
+type Bars = Selection<SVGPathElement, BarDatum, SVGGElement, unknown>;
+
+/** The path of a bar with the height, from the baseline up. */
+const barPath = (layout: Layout, datum: BarDatum, height: number, radius: number): string =>
+  roundedTopBar(left(layout, datum), layout.innerHeight - height, layout.barWidth, height, radius);
+
+/** The final height of a bar. */
+const barHeight = (layout: Layout, datum: BarDatum): number =>
+  layout.innerHeight - layout.y(datum.value);
+
+/** Writes the path of each bar to the bar and to its copy in the grid mask, if the grid shows. */
+const pathWriter = (layout: Layout, bars: Bars): ((index: number, path: string) => void) => {
+  const nodes = bars.nodes();
+  const cuts = layout.g.selectAll<SVGPathElement, unknown>(".grid-cut").nodes();
+  return (index, path) => {
+    nodes[index]?.setAttribute("d", path);
+    cuts[index]?.setAttribute("d", path);
+  };
+};
+
+const growBars = (layout: Layout, bars: Bars, radius: number): void => {
+  const write = pathWriter(layout, bars);
   bars.each((datum, index, nodes) => {
+    write(index, barPath(layout, datum, 0, radius));
+    const height = interpolate(0, barHeight(layout, datum));
     const node = nodes[index];
-    const target = innerHeight - y(datum.value);
-    const x = left(layout, datum);
     if (node !== undefined) {
       select(node)
         .transition()
         .duration(duration.slow)
         .delay(index * duration.stagger)
         .ease(easeElasticOut.amplitude(1.01).period(0.7))
-        .attrTween("d", () => {
-          const height = interpolate(0, target);
-          return (t) => roundedTopBar(x, innerHeight - height(t), barWidth, height(t), radius);
-        });
+        .tween("d", () => (t) => write(index, barPath(layout, datum, height(t), radius)));
     }
   });
 };
 
 const drawBars = (layout: Layout, animate: boolean): void => {
-  const { element, config, g, innerHeight, barWidth, y } = layout;
+  const { element, config, g, barWidth } = layout;
   const radius = Math.min(config.barRadius, barWidth / 2);
   const bars = g
     .selectAll<SVGPathElement, BarDatum>(".bar")
@@ -180,14 +209,9 @@ const drawBars = (layout: Layout, animate: boolean): void => {
   if (animate) {
     growBars(layout, bars, radius);
   } else {
-    bars.attr("d", (datum) =>
-      roundedTopBar(
-        left(layout, datum),
-        y(datum.value),
-        barWidth,
-        innerHeight - y(datum.value),
-        radius,
-      ),
+    const write = pathWriter(layout, bars);
+    bars.each((datum, index) =>
+      write(index, barPath(layout, datum, barHeight(layout, datum), radius)),
     );
   }
   bars
