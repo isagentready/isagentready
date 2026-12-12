@@ -938,19 +938,23 @@ describe("the body of a server function call", () => {
     expect(failed.headers.get("content-security-policy")).toContain("connect-src 'none'");
   });
 
-  it("applies private audit headers on host redirects, 413 and 500 responses", async () => {
+  const auditSetup = (): PipelineDependencies => {
     const { dependencies } = setup();
-    const auditDependencies: PipelineDependencies = {
+    return {
       ...dependencies,
       route: (pathname) =>
         /^\/(en|nl)\/audits(?:\/|$)/.test(pathname)
           ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
           : dependencies.route(pathname),
     };
+  };
 
+  it("applies private audit headers on host redirects", async () => {
+    const auditDependencies = auditSetup();
     for (const redirectUrl of [
       "https://www.isagentready.com/en/audits/access?token=secret_token_123456",
       "https://www.isagentready.com/en//audits/access?token=secret_token_123456",
+      "https://www.isagentready.com//en/audits/access?token=secret_token_123456",
     ]) {
       const redirect = await handleRequest(get(redirectUrl), auditDependencies);
       expect(redirect.status, redirectUrl).toBe(301);
@@ -958,7 +962,10 @@ describe("the body of a server function call", () => {
       expect(redirect.headers.get("referrer-policy"), redirectUrl).toBe("no-referrer");
       expect(redirect.headers.get("x-robots-tag"), redirectUrl).toBe("noindex, nofollow");
     }
+  });
 
+  it("applies private audit headers on 413 responses", async () => {
+    const auditDependencies = auditSetup();
     const large = await handleRequest(
       new Request("https://isagentready.com/en/audits/checkout", {
         method: "POST",
@@ -971,7 +978,10 @@ describe("the body of a server function call", () => {
     expect(large.headers.get("cache-control")).toBe("private, no-store");
     expect(large.headers.get("referrer-policy")).toBe("no-referrer");
     expect(large.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
 
+  it("applies private audit headers on 500 error fallback responses", async () => {
+    const auditDependencies = auditSetup();
     for (const path of ["/en/audits/x", "/nl/audits/x"]) {
       const failed = await handleRequest(get(`https://isagentready.com${path}`), {
         ...auditDependencies,

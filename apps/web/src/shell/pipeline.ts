@@ -647,7 +647,7 @@ export const handleRequest = async (
   const original = new URL(request.url);
   const host = hostRedirect(original);
   if (host !== null) {
-    return withSensitiveHeaders(redirectResponse(host), normalizedPath(original.pathname));
+    return withSensitiveHeaders(redirectResponse(host), original.pathname.replace(/\/{2,}/g, "/"));
   }
   const url = new URL(original);
   url.pathname = normalizedPath(original.pathname);
