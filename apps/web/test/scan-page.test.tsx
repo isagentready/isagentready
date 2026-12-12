@@ -33,7 +33,7 @@ import {
 import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
 import { OG_CARD_VERSION } from "@isagentready/rendering/keys";
 import { noScanHead, scanHead } from "../src/pages/scan/head.ts";
-import { baseUrl, internalDetailHref } from "../src/pages/scan/paths.ts";
+import { baseUrl, internalDetailHref, localizedReferences } from "../src/pages/scan/paths.ts";
 import { parseScanPath, scanNav } from "../src/pages/scan/route-data.ts";
 import { ScanPageView, type ScanPost } from "../src/pages/scan/scan-page.tsx";
 import {
@@ -357,6 +357,27 @@ describe("internalDetailHref", () => {
       "/nl/methodology/checkpoints/ia.llms-txt",
     );
     expect(internalDetailHref("/en", "nl")).toBe("/nl");
+    expect(internalDetailHref("/en?tab=exports", "nl")).toBe("/nl?tab=exports");
+    expect(internalDetailHref("/en#top", "nl")).toBe("/nl#top");
+    // The browser resolves the dot segments, so the href gets the locale of the resolved path.
+    expect(internalDetailHref("/nl/../en/methodology/checkpoints/ia.llms-txt", "nl")).toBe(
+      "/nl/methodology/checkpoints/ia.llms-txt",
+    );
+  });
+
+  it("gives each site reference the locale of the page", () => {
+    expect(
+      localizedReferences(
+        [
+          { title: "Checkpoint", url: "https://isagentready.com/en/methodology" },
+          { title: "Source", url: "https://example.com/en/spec" },
+        ],
+        "nl",
+      ),
+    ).toEqual([
+      { title: "Checkpoint", url: "/nl/methodology" },
+      { title: "Source", url: "https://example.com/en/spec" },
+    ]);
   });
 
   it("keeps an external URL and a path without a locale", () => {
@@ -888,13 +909,16 @@ describe("contract 4.0", () => {
           ),
         )
       ).text();
-      return hrefs(html).flatMap((href) =>
-        href.startsWith("/") && !href.startsWith("//")
-          ? [href]
-          : href.startsWith(`${baseUrl(site)}/`)
-            ? [href.slice(baseUrl(site).length)]
-            : [],
-      );
+      // A link to either site counts: WebMCP Audit links to pages of isagentready.com too.
+      return hrefs(html).flatMap((href) => {
+        if (href.startsWith("/") && !href.startsWith("//")) {
+          return [href];
+        }
+        const origin = [baseUrl("isagentready"), baseUrl("webmcpaudit")].find((candidate) =>
+          href.startsWith(`${candidate}/`),
+        );
+        return origin === undefined ? [] : [href.slice(origin.length)];
+      });
     };
     for (const site of ["isagentready", "webmcpaudit"] as const) {
       for (const source of [result, gated]) {

@@ -20,7 +20,7 @@ import type { CategoryFigures } from "@isagentready/scan-page/model";
 import { categoryBarBg, type ScoreBand } from "@isagentready/ui/helpers";
 import { useEffect, type ReactElement, type ReactNode } from "react";
 import { skillPlatforms } from "../../shell/dev-tools.ts";
-import { internalDetailHref, type ScanPageSite } from "./paths.ts";
+import { internalDetailHref, localizedReferences, type ScanPageSite } from "./paths.ts";
 import { categorySummary, profileLabel } from "./copy.ts";
 import {
   categoryDesign,
@@ -126,10 +126,7 @@ const references = (cp: PageCheckpoint): ReadonlyArray<{ title: string; url: str
           : `${m.default_checkpoint_58f0eb01()} ${cp.checkpoint_id} (${cp.legacy_ids.join(", ")})`,
       url: internalDetailHref(cp.detail_url, locale),
     },
-    ...cp.references.map((reference) => ({
-      ...reference,
-      url: internalDetailHref(reference.url, locale),
-    })),
+    ...localizedReferences(cp.references, locale),
   ];
 };
 
