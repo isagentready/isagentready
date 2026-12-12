@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
 import { gradeShortfall, type MinimumGradeInput, minimumGradeChoices } from "./minimumGrade.ts";
@@ -60,7 +61,7 @@ const failureText = (failure: { readonly _tag: string }): string =>
  * calls the scanner without this check and prints the score of an empty
  * page; this command refuses such a URL.
  */
-const refuseUnsafeUrl = (url: string) =>
+const refuseUnsafeUrl = (url: string, transportLayer: Layer.Layer<PinnedTransport>) =>
   Effect.gen(function* () {
     const transport = yield* PinnedTransport;
     yield* transport.validateUrl(url).pipe(
@@ -75,7 +76,7 @@ const refuseUnsafeUrl = (url: string) =>
         }
       }),
     );
-  }).pipe(Effect.provide(nodeOutboundTransportLayer));
+  }).pipe(Effect.provide(transportLayer));
 
 /** `report/2` of the Mix task: the JSON, or the summary and the path of the JSON file. */
 const report = (
@@ -112,48 +113,68 @@ export const enforceMinimumGrade = (
     },
   );
 
-/** The scan command on the Node transport of the scan runner. */
-export const nodeScanCommand = Command.make(
+interface ScanCommandInput {
+  readonly url: string;
+  readonly json: boolean;
+  readonly out: Option.Option<string>;
+  readonly methodology: Option.Option<string>;
+  readonly minGrade: Option.Option<number>;
+}
+
+/** Builds the scan command on `transport`. */
+export const scanCommand = (
+  transport: Layer.Layer<PinnedTransport>,
+): Command.Command<
   "scan",
-  {
-    url: Argument.String("url").pipe(Argument.withDescription("The URL to scan.")),
-    json: Flag.Boolean("json").pipe(
-      Flag.withDescription("Print the full result as JSON."),
-      Flag.withDefault(false),
-    ),
-    out: Flag.String("out").pipe(
-      Flag.withDescription("Write the full result as JSON to a file and print the summary."),
-      Flag.optional,
-    ),
-    methodology: Flag.String("methodology").pipe(
-      Flag.withDescription("The methodology version. Default: the current version."),
-      Flag.optional,
-    ),
-    minGrade: Flag.ChoiceWithValue("min-grade", minimumGradeChoices).pipe(
-      Flag.withDescription(
-        "Exit with code 1 when the grade is below this grade of the current methodology.",
+  ScanCommandInput,
+  {},
+  ScanCommandError | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> =>
+  Command.make(
+    "scan",
+    {
+      url: Argument.String("url").pipe(Argument.withDescription("The URL to scan.")),
+      json: Flag.Boolean("json").pipe(
+        Flag.withDescription("Print the full result as JSON."),
+        Flag.withDefault(false),
       ),
-      Flag.optional,
-    ),
-  },
-  (options) =>
-    Effect.gen(function* () {
-      yield* refuseUnsafeUrl(options.url);
-      const result = yield* scan(options.url, {
-        ...Option.match(options.methodology, {
-          onNone: () => ({}),
-          onSome: (methodologyVersion) => ({ methodologyVersion }),
-        }),
-      }).pipe(
-        Effect.provide(scanFetcher(nodeOutboundTransportLayer)),
-        Effect.mapError(
-          (failure) =>
-            new ScanCommandError({
-              message: `Scan failed for ${options.url}: ${failureText(failure)}`,
-            }),
+      out: Flag.String("out").pipe(
+        Flag.withDescription("Write the full result as JSON to a file and print the summary."),
+        Flag.optional,
+      ),
+      methodology: Flag.String("methodology").pipe(
+        Flag.withDescription("The methodology version. Default: the current version."),
+        Flag.optional,
+      ),
+      minGrade: Flag.ChoiceWithValue("min-grade", minimumGradeChoices).pipe(
+        Flag.withDescription(
+          "Exit with code 1 when the grade is below this grade of the current methodology.",
         ),
-      );
-      yield* report(result, options);
-      yield* enforceMinimumGrade(result, options.minGrade);
-    }),
-);
+        Flag.optional,
+      ),
+    },
+    (options) =>
+      Effect.gen(function* () {
+        yield* refuseUnsafeUrl(options.url, transport);
+        const result = yield* scan(options.url, {
+          ...Option.match(options.methodology, {
+            onNone: () => ({}),
+            onSome: (methodologyVersion) => ({ methodologyVersion }),
+          }),
+        }).pipe(
+          Effect.provide(scanFetcher(transport)),
+          Effect.mapError(
+            (failure) =>
+              new ScanCommandError({
+                message: `Scan failed for ${options.url}: ${failureText(failure)}`,
+              }),
+          ),
+        );
+        yield* report(result, options);
+        yield* enforceMinimumGrade(result, options.minGrade);
+      }),
+  );
+
+/** The scan command on the Node transport of the scan runner. */
+export const nodeScanCommand = scanCommand(nodeOutboundTransportLayer);
