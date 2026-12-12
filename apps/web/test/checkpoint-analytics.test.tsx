@@ -55,6 +55,13 @@ const localeRoute = createRoute({
   notFoundComponent: (): ReactElement => <NotFoundPage locale="en" shell={analyticsOn} />,
 });
 
+const methodologyIndexRoute = createRoute({
+  getParentRoute: () => localeRoute,
+  path: "methodology/",
+  loader: () => Promise.reject("lookup failed"),
+  component: (): ReactElement => <h1>Methodology</h1>,
+});
+
 const methodologyVersionRoute = createRoute({
   getParentRoute: () => localeRoute,
   path: "methodology/$version",
@@ -90,7 +97,7 @@ const checkpointRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  localeRoute.addChildren([methodologyVersionRoute, checkpointRoute]),
+  localeRoute.addChildren([methodologyIndexRoute, methodologyVersionRoute, checkpointRoute]),
 ]);
 
 type CapturedEvent = {
@@ -286,6 +293,12 @@ describe("checkpoint and methodology page analytics events", () => {
 
   it("sends no pageview when the methodology version loader rejects", async () => {
     await mount("/en/methodology/2099-01-01");
+    expect(document.body.textContent).toContain("500");
+    expect(capturedEvents(spy)).toEqual([]);
+  });
+
+  it("sends no pageview when the methodology index loader rejects", async () => {
+    await mount("/en/methodology/");
     expect(document.body.textContent).toContain("500");
     expect(capturedEvents(spy)).toEqual([]);
   });
