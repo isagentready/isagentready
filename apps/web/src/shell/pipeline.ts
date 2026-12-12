@@ -202,27 +202,44 @@ const pageRequest = (request: Request): Request => {
   return new Request(request, { headers });
 };
 
+type MarkdownSitePage = "home" | "about" | "contact" | "privacy";
+
+type PageMarkdownTarget = {
+  readonly locale: Locale;
+  readonly page: MarkdownSitePage;
+};
+
 /**
- * `PublicReportNegotiation` for the site pages: the Markdown of `/:locale`, `/:locale/about`,
- * `/:locale/contact` and `/:locale/privacy`. The scan page unit adds the scan reports.
+ * `PublicReportNegotiation` for the site pages: `/:locale`, `/:locale/about`, `/:locale/contact`
+ * and `/:locale/privacy`.
  */
-const pageMarkdown = (pathname: string, site: Site, shell: ShellConfig): string | null => {
+const pageMarkdownTarget = (pathname: string): PageMarkdownTarget | null => {
   const [locale, page, ...rest] = pathname.split("/").filter((segment) => segment !== "");
   if ((locale !== "en" && locale !== "nl") || rest.length > 0) {
     return null;
   }
-  const typed: Locale = locale;
   switch (page) {
     case undefined:
-      return homeMarkdown(site, typed);
+      return { locale, page: "home" };
     case "about":
-      return aboutMarkdown(site, shell, typed);
     case "contact":
-      return contactMarkdown(site, shell, typed);
     case "privacy":
-      return privacyMarkdown(site, typed);
+      return { locale, page };
     default:
       return null;
+  }
+};
+
+const renderPageMarkdown = (target: PageMarkdownTarget, site: Site, shell: ShellConfig): string => {
+  switch (target.page) {
+    case "home":
+      return homeMarkdown(site, target.locale);
+    case "about":
+      return aboutMarkdown(site, shell, target.locale);
+    case "contact":
+      return contactMarkdown(site, shell, target.locale);
+    case "privacy":
+      return privacyMarkdown(site, target.locale);
   }
 };
 
@@ -414,12 +431,6 @@ const plainRoute = async (context: Context, route: RouteInfo): Promise<Response>
       )
     : notFound(context);
 
-/** The Markdown of a site page, for a read of a client that prefers Markdown. */
-const markdownOf = (context: Context): string | null =>
-  isReadOnly(context) && prefersMarkdown(context.request.headers.get("accept"))
-    ? pageMarkdown(context.url.pathname, context.site, context.shell)
-    : null;
-
 const scanExportFormats = new Set(["markdown", "prompt"]);
 
 const hasScanExport = (url: URL): boolean => {
@@ -427,21 +438,32 @@ const hasScanExport = (url: URL): boolean => {
   return format !== null && scanExportFormats.has(format);
 };
 
-const negotiatesScanMarkdown = (context: Context): boolean =>
-  isReadOnly(context) && !hasScanExport(context.url) && isScanReportPath(context.url.pathname);
+type MarkdownNegotiation =
+  | { readonly kind: "none" }
+  | { readonly kind: "site"; readonly target: PageMarkdownTarget }
+  | { readonly kind: "scan" };
+
+const markdownNegotiation = (context: Context): MarkdownNegotiation => {
+  if (!isReadOnly(context)) {
+    return { kind: "none" };
+  }
+  const target = pageMarkdownTarget(context.url.pathname);
+  if (target !== null) {
+    return { kind: "site", target };
+  }
+  return !hasScanExport(context.url) && isScanReportPath(context.url.pathname)
+    ? { kind: "scan" }
+    : { kind: "none" };
+};
 
 const withVaryAccept = (response: Response): Response =>
   withHeaders(response, [["vary", mergeVary(response.headers.get("vary"), "Accept")]]);
 
 /**
  * The Markdown of a completed scan report (`PublicReportNegotiation`), with its canonical path in
- * `Link` before the links of the site. `null` for another path, a `?export=` download request, or
- * a report that does not exist.
+ * `Link` before the links of the site. `null` when no completed report exists for the path.
  */
 const scanMarkdownOf = async (context: Context): Promise<Response | null> => {
-  if (!negotiatesScanMarkdown(context) || !prefersMarkdown(context.request.headers.get("accept"))) {
-    return null;
-  }
   // `/internal/*` of the API Worker requires the shared secret of the binding.
   const api = internalApi({
     API: { fetch: context.dependencies.api },
@@ -465,24 +487,40 @@ const scanMarkdownOf = async (context: Context): Promise<Response | null> => {
   return response;
 };
 
+const negotiatedMarkdown = (
+  context: Context,
+  negotiation: MarkdownNegotiation,
+): Promise<Response | null> | Response | null => {
+  if (negotiation.kind === "none" || !prefersMarkdown(context.request.headers.get("accept"))) {
+    return null;
+  }
+  return negotiation.kind === "site"
+    ? browserResponse(
+        context,
+        markdownResponse(
+          200,
+          renderPageMarkdown(negotiation.target, context.site, context.shell),
+          "Accept, Accept-Language",
+        ),
+      )
+    : scanMarkdownOf(context);
+};
+
 /** A page, a legacy path or a Markdown page of the browser pipeline. */
 const browserRoute = async (context: Context, route: RouteInfo): Promise<Response> => {
   if (!acceptable(context.request)) {
     return notAcceptable(context);
   }
-  const markdown = markdownOf(context);
+  const negotiation = markdownNegotiation(context);
+  const markdown = await negotiatedMarkdown(context, negotiation);
   if (markdown !== null) {
-    return browserResponse(context, markdownResponse(200, markdown, "Accept, Accept-Language"));
-  }
-  const report = await scanMarkdownOf(context);
-  if (report !== null) {
-    return report;
+    return markdown;
   }
   if (!route.methods.has(context.request.method) && !isReadOnly(context)) {
     return notFound(context);
   }
   const response = await page(context, route);
-  return negotiatesScanMarkdown(context) ? withVaryAccept(response) : response;
+  return negotiation.kind === "none" ? response : withVaryAccept(response);
 };
 
 const exportPath = /^\/(en|nl)\/audits\/[^/]+\/export\//;

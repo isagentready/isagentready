@@ -64,6 +64,14 @@ const setup = (
 const get = (url: string, headers: Record<string, string> = {}): Request =>
   new Request(url, { headers });
 
+const withScanRoute = (dependencies: PipelineDependencies): PipelineDependencies => ({
+  ...dependencies,
+  route: (pathname) =>
+    /^\/(en|nl)\/scan\//.test(pathname)
+      ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
+      : dependencies.route(pathname),
+});
+
 describe("handleRequest", () => {
   /**
    * Phoenix (`SiteResolver` on `main`) sends `www.isagentready.nl` to `isagentready.nl` first, then
@@ -197,6 +205,32 @@ describe("handleRequest", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("sends Vary: Accept on HTML responses for Markdown-negotiated site pages", async () => {
+    const { dependencies } = setup();
+    const siteDependencies: PipelineDependencies = {
+      ...dependencies,
+      route: (pathname) =>
+        /^\/(en|nl)(\/(about|contact|privacy))?\/?$/.test(pathname)
+          ? { kind: "locale", methods: new Set(["GET", "HEAD"]) }
+          : dependencies.route(pathname),
+    };
+    for (const path of ["/en/", "/nl/", "/en/about", "/nl/about", "/en/contact", "/en/privacy"]) {
+      const response = await handleRequest(
+        get(`https://isagentready.com${path}`, { accept: "text/html" }),
+        siteDependencies,
+      );
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("content-type"), path).toBe("text/html; charset=utf-8");
+      expect(response.headers.get("vary"), path).toBe("Accept");
+    }
+    const rankings = await handleRequest(
+      get("https://isagentready.com/en/rankings", { accept: "text/html" }),
+      siteDependencies,
+    );
+    expect(rankings.status).toBe(200);
+    expect(rankings.headers.get("vary")).toBeNull();
+  });
+
   it("sends Vary: Accept on negotiated scan Markdown responses", async () => {
     const { calls, dependencies } = setup();
     const response = await handleRequest(
@@ -227,13 +261,7 @@ describe("handleRequest", () => {
 
   it("sends Vary: Accept on HTML scan page responses", async () => {
     const { calls, dependencies } = setup();
-    const scanDependencies: PipelineDependencies = {
-      ...dependencies,
-      route: (pathname) =>
-        /^\/(en|nl)\/scan\//.test(pathname)
-          ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
-          : dependencies.route(pathname),
-    };
+    const scanDependencies = withScanRoute(dependencies);
     const html = await handleRequest(
       get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
       scanDependencies,
@@ -268,39 +296,21 @@ describe("handleRequest", () => {
     const withEncoding = setup({ headers: { vary: "Accept-Encoding" } });
     const merged = await handleRequest(
       get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
-      {
-        ...withEncoding.dependencies,
-        route: (pathname) =>
-          pathname.startsWith("/en/scan/")
-            ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
-            : withEncoding.dependencies.route(pathname),
-      },
+      withScanRoute(withEncoding.dependencies),
     );
     expect(merged.headers.get("vary")).toBe("Accept-Encoding, Accept");
 
     const withAccept = setup({ headers: { vary: "accept, Accept-Encoding" } });
     const deduped = await handleRequest(
       get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
-      {
-        ...withAccept.dependencies,
-        route: (pathname) =>
-          pathname.startsWith("/en/scan/")
-            ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
-            : withAccept.dependencies.route(pathname),
-      },
+      withScanRoute(withAccept.dependencies),
     );
     expect(deduped.headers.get("vary")).toBe("accept, Accept-Encoding");
   });
 
   it("omits Vary: Accept on scan export downloads and POST scan requests", async () => {
     const { dependencies } = setup();
-    const scanDependencies: PipelineDependencies = {
-      ...dependencies,
-      route: (pathname) =>
-        pathname.startsWith("/en/scan/")
-          ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
-          : dependencies.route(pathname),
-    };
+    const scanDependencies = withScanRoute(dependencies);
     const exportDownload = await handleRequest(
       get("https://isagentready.com/en/scan/example.com?export=markdown", {
         accept: "text/html",
