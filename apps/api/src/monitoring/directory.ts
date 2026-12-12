@@ -14,6 +14,7 @@ import { SecurityReporter, WebsiteDirectory } from "@isagentready/monitoring/Ser
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { scanTarget } from "../scans/target.ts";
+import { storedWebsiteTarget } from "../scans/websiteDomain.ts";
 
 /** The website of a URL, or `InvalidInput`. A database failure is a defect. */
 const findOrCreateWebsite = (url: string): Effect.Effect<WebsiteRow, InvalidInput, Scanning> =>
@@ -23,9 +24,8 @@ const findOrCreateWebsite = (url: string): Effect.Effect<WebsiteRow, InvalidInpu
       return yield* new InvalidInput({ field: "url", code: "invalid_url" });
     }
     const scanning = yield* Scanning;
-    return yield* scanning
-      .findOrCreateWebsite({ url: target.url, domain: target.domain })
-      .pipe(Effect.orDie);
+    const stored = yield* Effect.orDie(storedWebsiteTarget(target));
+    return yield* scanning.findOrCreateWebsite(stored).pipe(Effect.orDie);
   });
 
 export const websiteDirectoryLayer: Layer.Layer<WebsiteDirectory, never, Scanning> = Layer.effect(

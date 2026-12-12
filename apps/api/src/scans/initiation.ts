@@ -36,6 +36,7 @@ import {
   type ScanLimits,
 } from "./quota.ts";
 import { scanTarget } from "./target.ts";
+import { storedWebsiteTarget } from "./websiteDomain.ts";
 
 /** A URL that is not a valid scan target. Nothing was created or counted. */
 class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
@@ -175,7 +176,7 @@ const prepareAll = (
     const prepared: Array<Prepared> = [];
     const seen = new Set<string>();
     for (const target of targets) {
-      const website = yield* scanning.findOrCreateWebsite(target);
+      const website = yield* scanning.findOrCreateWebsite(yield* storedWebsiteTarget(target));
       if (seen.has(website.id)) {
         prepared.push({ kind: "duplicate", websiteId: website.id });
       } else {

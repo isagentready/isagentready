@@ -21,7 +21,7 @@
  */
 import { Scanning } from "@isagentready/db/Scanning";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
-import { toAsciiHost } from "../scans/asciiHost.ts";
+import { toAsciiHost, unicodeHost } from "../scans/asciiHost.ts";
 import type { QueryError } from "@isagentready/db/Errors";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -180,22 +180,16 @@ const resolveLookupTarget = (
     if (Option.isNone(asciiHost)) {
       return Option.none();
     }
-    const candidates =
-      asciiHost.value === domain
-        ? [domain, `${domain}.`]
-        : [domain, `${domain}.`, asciiHost.value, `${asciiHost.value}.`];
+    // A website row can hold the requested form, its Unicode form or its ASCII form.
+    const keys = Arr.dedupe([domain, unicodeHost(asciiHost.value), asciiHost.value]);
     const scanning = yield* Scanning;
-    const existing = yield* scanning.existingWebsiteDomains(candidates);
-    if (existing.includes(domain) || existing.includes(`${domain}.`)) {
-      return Option.some({ storageKey: domain, asciiHost: asciiHost.value });
-    }
-    if (
-      asciiHost.value !== domain &&
-      (existing.includes(asciiHost.value) || existing.includes(`${asciiHost.value}.`))
-    ) {
-      return Option.some({ storageKey: asciiHost.value, asciiHost: asciiHost.value });
-    }
-    return Option.none();
+    const existing = yield* scanning.existingWebsiteDomains(
+      Arr.flatMap(keys, (key) => [key, `${key}.`]),
+    );
+    return Option.map(
+      Arr.findFirst(keys, (key) => existing.includes(key) || existing.includes(`${key}.`)),
+      (storageKey) => ({ storageKey, asciiHost: asciiHost.value }),
+    );
   });
 
 type FaviconResult =

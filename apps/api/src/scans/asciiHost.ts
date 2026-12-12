@@ -1,14 +1,24 @@
 /**
- * Converts a lowercase Unicode or ASCII domain to its ASCII (punycode) host,
- * or `None` when the host is invalid for DNS and favicon lookups.
+ * The canonical form of a host. The WHATWG URL parser maps the host once to
+ * its ASCII form (UTS 46, lower case, canonical IPv4 and IPv6). Each check
+ * and the website domain use that ASCII form only.
  */
+import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
+import { parseAddress } from "@isagentready/outbound-transport/ip-address";
+import { canonicalSiteDomain, siteDomain } from "@isagentready/scanner/site-domain";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 const ASCII_DOMAIN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/u;
+const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/u;
 const FORBIDDEN_HOST_CHAR = /[\p{Cc}\s/?#@:\\[\]%_]/u;
+const NON_ASCII_LABEL_SEPARATOR = /[。\uFF0E\uFF61]/u;
 const LABEL_SEPARATOR = /[.。\uFF0E\uFF61]/u;
+const MAX_HOST_LENGTH = 253;
+// A Unicode form of a 253-byte ASCII host can take more UTF-16 code units.
+const MAX_INPUT_LENGTH = 2048;
+const TRAILING_LABEL_SEPARATOR = /[.。\uFF0E\uFF61]$/u;
 
 const PUNYCODE_BASE = 36;
 const PUNYCODE_TMIN = 1;
@@ -127,51 +137,12 @@ const decodePunycode = (encoded: string): Option.Option<string> => {
   return Option.some(String.fromCodePoint(...output));
 };
 
-const canonicalizeLabel = (domainLabel: string, asciiLabel: string): Option.Option<string> => {
-  if (domainLabel === asciiLabel) {
-    return Option.some(domainLabel);
-  }
-  if (Str.startsWith(asciiLabel, "xn--")) {
-    return decodePunycode(Str.slice(asciiLabel, 4));
-  }
-  return Option.some(asciiLabel);
-};
-
 /**
- * Normalizes non-canonical IDNA labels (such as full-width Latin characters,
- * soft hyphens, or NFD sequences) to their canonical UTS 46 form, while keeping
- * canonical Unicode IDNs and explicit ASCII punycode labels intact.
+ * The ASCII hostname that the WHATWG URL parser gives for a host without
+ * brackets, or `None` when the parser refuses the host.
  */
-export const canonicalizeIdnaDomain = (
-  domain: string,
-  asciiHost: string,
-): Option.Option<string> => {
-  const domainLabels = Str.split(domain, ".");
-  const asciiLabels = Str.split(asciiHost, ".");
-  if (domainLabels.length !== asciiLabels.length) {
-    return Option.some(asciiHost);
-  }
-  return Option.all(
-    Arr.map(domainLabels, (label, index) => canonicalizeLabel(label, asciiLabels[index] ?? "")),
-  ).pipe(Option.map((labels) => Arr.join(labels, ".")));
-};
-
-/** The ASCII (punycode) host of a lowercase Unicode or ASCII domain, or `None`. */
-export const toAsciiHost = (domain: string): Option.Option<string> => {
-  if (domain.length > 253 || FORBIDDEN_HOST_CHAR.test(domain)) {
-    return Option.none();
-  }
-  const labels = Str.split(domain, LABEL_SEPARATOR);
-  if (
-    labels.length < 2 ||
-    !Arr.every(
-      labels,
-      (label) => label !== "" && !Str.startsWith(label, "-") && !Str.endsWith(label, "-"),
-    )
-  ) {
-    return Option.none();
-  }
-  return Option.liftThrowable((host: string) => new URL(`https://${host}`))(domain).pipe(
+const whatwgHostname = (host: string): Option.Option<string> =>
+  Option.liftThrowable((value: string) => new URL(`https://${value}`))(host).pipe(
     Option.filter(
       (parsed) =>
         parsed.pathname === "/" &&
@@ -179,10 +150,143 @@ export const toAsciiHost = (domain: string): Option.Option<string> => {
         parsed.hash === "" &&
         parsed.port === "" &&
         parsed.username === "" &&
-        parsed.password === "" &&
-        parsed.hostname.length <= 253 &&
-        ASCII_DOMAIN.test(parsed.hostname),
+        parsed.password === "",
     ),
     Option.map((parsed) => parsed.hostname),
+  );
+
+/**
+ * A `xn--` label is valid when its payload decodes to a non-ASCII label that
+ * encodes back to the same `xn--` label.
+ */
+const validPunycodeLabel = (label: string): boolean =>
+  !Str.startsWith(label, "xn--") ||
+  decodePunycode(Str.slice(label, 4)).pipe(
+    Option.filter((unicode) => /\P{ASCII}/u.test(unicode)),
+    Option.flatMap((unicode) => whatwgHostname(`${unicode}.invalid`)),
+    Option.exists((ascii) => ascii === `${label}.invalid`),
+  );
+
+const validDnsHost = (ascii: string): boolean =>
+  ascii.length <= MAX_HOST_LENGTH &&
+  ASCII_DOMAIN.test(ascii) &&
+  Arr.every(Str.split(ascii, "."), validPunycodeLabel);
+
+/** The Unicode form of a valid ASCII host: each `xn--` label decoded. */
+export const unicodeHost = (ascii: string): string =>
+  Arr.join(
+    Arr.map(Str.split(ascii, "."), (label) =>
+      Str.startsWith(label, "xn--")
+        ? Option.getOrElse(decodePunycode(Str.slice(label, 4)), () => label)
+        : label,
+    ),
+    ".",
+  );
+
+/** A Unicode label such as `-bücher` gives an ASCII label without a leading hyphen. */
+const hyphenSafeLabel = (label: string): boolean =>
+  !Str.startsWith(label, "-") && !Str.endsWith(label, "-");
+
+const isPrivateAddress = (text: string): boolean => {
+  const address = parseAddress(text);
+  return address !== undefined && !globallyRoutable(address);
+};
+
+const isLocalName = (ascii: string): boolean =>
+  ascii === "localhost" || Str.endsWith(ascii, ".localhost");
+
+/**
+ * The class of a host:
+ *
+ * - `Public`: a public DNS name or IPv4 address. `ascii` is the canonical
+ *   ASCII host. `domain` is the website domain: `ascii` with each `xn--`
+ *   label decoded to Unicode.
+ * - `Private`: a local name or an IP address outside the public ranges.
+ * - `Invalid`: any other host.
+ */
+type CanonicalHost =
+  | { readonly _tag: "Public"; readonly ascii: string; readonly domain: string }
+  | { readonly _tag: "Private" }
+  | { readonly _tag: "Invalid" };
+
+const INVALID: CanonicalHost = { _tag: "Invalid" };
+const PRIVATE: CanonicalHost = { _tag: "Private" };
+
+/** An IPv6 literal is private or invalid: the scanner does not scan IPv6 literals. */
+const bracketedHost = (host: string): CanonicalHost => {
+  if (!/^\[[^[\]]*\]$/u.test(host)) {
+    return INVALID;
+  }
+  return Option.match(whatwgHostname(host), {
+    onNone: () => INVALID,
+    onSome: (hostname) => (isPrivateAddress(Str.slice(hostname, 1, -1)) ? PRIVATE : INVALID),
+  });
+};
+
+const classifyAscii = (ascii: string): CanonicalHost => {
+  if (isLocalName(ascii)) {
+    return PRIVATE;
+  }
+  if (IPV4_LITERAL.test(ascii)) {
+    return isPrivateAddress(ascii) ? PRIVATE : { _tag: "Public", ascii, domain: ascii };
+  }
+  if (!validDnsHost(ascii)) {
+    return INVALID;
+  }
+  const domain = unicodeHost(ascii);
+  return Arr.every(Str.split(domain, "."), hyphenSafeLabel)
+    ? { _tag: "Public", ascii, domain }
+    : INVALID;
+};
+
+/**
+ * Classifies a host from a URL authority. The function lowers the case
+ * (`String.downcase/1`), removes the leading `www.` labels and one trailing
+ * dot, and maps the host to ASCII with the WHATWG URL parser. The private
+ * check and the website domain use only that ASCII form.
+ */
+export const canonicalHost = (host: string): CanonicalHost => {
+  if (Str.startsWith(host, "[")) {
+    return bracketedHost(host);
+  }
+  const site = canonicalSiteDomain(host);
+  if (
+    site === "" ||
+    site.length > MAX_INPUT_LENGTH ||
+    // `canonicalSiteDomain` removes one trailing dot, so a dot here is a second one.
+    TRAILING_LABEL_SEPARATOR.test(site) ||
+    FORBIDDEN_HOST_CHAR.test(site) ||
+    NON_ASCII_LABEL_SEPARATOR.test(site)
+  ) {
+    return INVALID;
+  }
+  return Option.match(whatwgHostname(site), {
+    onNone: () => INVALID,
+    // A mapped form such as a full-width `ｗｗｗ.` label becomes `www.` only after the mapping.
+    onSome: (hostname) => classifyAscii(siteDomain(hostname)),
+  });
+};
+
+/**
+ * The ASCII (punycode) host of a lowercase Unicode or ASCII domain, or `None`
+ * when the host is invalid for DNS and favicon lookups. The favicon route uses
+ * this lookup for stored website rows, so it keeps `www.` labels and accepts
+ * each IDNA label separator.
+ */
+export const toAsciiHost = (domain: string): Option.Option<string> => {
+  if (domain.length > MAX_INPUT_LENGTH || FORBIDDEN_HOST_CHAR.test(domain)) {
+    return Option.none();
+  }
+  const labels = Str.split(domain, LABEL_SEPARATOR);
+  if (labels.length < 2 || !Arr.every(labels, (label) => label !== "" && hyphenSafeLabel(label))) {
+    return Option.none();
+  }
+  return whatwgHostname(domain).pipe(
+    Option.filter(
+      (hostname) =>
+        hostname.length <= MAX_HOST_LENGTH &&
+        ASCII_DOMAIN.test(hostname) &&
+        Arr.every(Str.split(hostname, "."), validPunycodeLabel),
+    ),
   );
 };

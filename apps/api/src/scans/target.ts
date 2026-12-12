@@ -3,24 +3,27 @@
  * and of the URL rules of `Website.changeset/2`.
  *
  * A website is an origin: the scheme and the host, without the leading
- * `www.` labels, the port, the path, the query or the user info. The DNS part of `validate_scan_url/1` runs in
- * the scan runner, which refuses a private address before the scan.
+ * `www.` labels, the port, the path, the query or the user info. `canonicalHost`
+ * gives the one canonical host that the private check and the website domain
+ * use. The DNS part of `validate_scan_url/1` runs in the scan runner, which
+ * refuses a private address before the scan.
  */
-import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
-import { parseAddress } from "@isagentready/outbound-transport/ip-address";
-import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { normalizeDomain } from "@isagentready/report/routes";
-import { canonicalizeIdnaDomain, toAsciiHost } from "./asciiHost.ts";
+import { canonicalHost } from "./asciiHost.ts";
 
 type ScanTarget =
   | { readonly ok: true; readonly url: string; readonly domain: string }
   | { readonly ok: false; readonly message: string };
 
 const MAX_URL_BYTES = 2048;
+
+const IDNA_LABEL_SEPARATOR = /[。\uFF0E\uFF61]/gu;
+
+const TRAILING_LABEL_SEPARATOR = /[.。\uFF0E\uFF61]$/u;
 
 /** The refusal of an input longer than `MAX_URL_BYTES`. */
 export const URL_TOO_LONG = "URL is too long (max 2048 characters)";
@@ -65,9 +68,31 @@ const explicitNonHttpScheme = (url: string): boolean =>
 
 const ensureScheme = (url: string): string => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
+const authorityOf = (urlWithScheme: string): string =>
+  Str.split(Str.replace(urlWithScheme, /^https?:\/\//i, ""), /[/?#]/)[0] ?? "";
+
+/**
+ * The host text of the authority, with its IPv6 brackets and each bracket
+ * character. `parseUri` removes the brackets, so it gives `::1` for `[::1]`,
+ * `2606` for `[2606:4700::1` and `example.com` for `example.com]`.
+ */
+const authorityHost = (authority: string): string => {
+  const userinfo = Option.getOrElse(
+    Option.map(Str.match(/^[^\n]*@/)(authority), (match) => match[0]),
+    () => "",
+  );
+  const rest = Str.slice(authority, userinfo.length);
+  if (!Str.startsWith(rest, "[")) {
+    return Str.split(rest, ":")[0] ?? "";
+  }
+  return Option.match(Str.indexOf("]")(rest), {
+    onNone: () => rest,
+    onSome: (closeBracket) => Str.slice(rest, 0, closeBracket + 1),
+  });
+};
+
 const validAuthorityPort = (urlWithScheme: string): boolean => {
-  const withoutScheme = Str.replace(urlWithScheme, /^https?:\/\//i, "");
-  const authority = Str.split(withoutScheme, /[/?#]/)[0];
+  const authority = authorityOf(urlWithScheme);
   const hostPort = Str.startsWith(authority, "@") ? Str.slice(authority, 1) : authority;
   if (Str.startsWith(hostPort, "[")) {
     return Option.match(Str.indexOf("]")(hostPort), {
@@ -84,51 +109,12 @@ const validAuthorityPort = (urlWithScheme: string): boolean => {
   });
 };
 
-const numericHost = (host: string): boolean => /^[\d.:]+$/.test(host);
-
-const nonAsciiLabelSeparator = /[。\uFF0E\uFF61]/u;
-
-/** `validate_url/1` gives `:private_ip` for an IP literal outside the public ranges. */
-const privateLiteral = (host: string): boolean => {
-  const bare = Str.startsWith(host, "[") ? Str.slice(host, 1, -1) : host;
-  const address = parseAddress(bare);
-  return address !== undefined && !globallyRoutable(address);
-};
-
-const isLocalOrPrivate = (domain: string): boolean =>
-  domain === "localhost" || (numericHost(domain) && privateLiteral(domain));
-
-const canonicalizeDomain = (rawDomain: string): Option.Option<string> =>
-  nonAsciiLabelSeparator.test(rawDomain)
-    ? Option.none()
-    : toAsciiHost(rawDomain).pipe(
-        Option.flatMap((asciiHost) => canonicalizeIdnaDomain(rawDomain, asciiHost)),
-        Option.map(canonicalSiteDomain),
-      );
-
-/** The website origin and domain of a checked scheme and host. */
-const websiteOf = (scheme: string, host: string): ScanTarget => {
-  const rawDomain = canonicalSiteDomain(host);
-  // A host such as `www.127.0.0.1` or `127.0.0.1.` becomes an IP literal without its `www.` labels or trailing dot.
-  if (isLocalOrPrivate(rawDomain)) {
-    return refuse("Cannot scan local or private addresses");
-  }
-  const canonical = canonicalizeDomain(rawDomain);
-  if (Option.isNone(canonical)) {
-    return refuse("Please enter a valid domain");
-  }
-  const domain = canonical.value;
-  if (isLocalOrPrivate(domain)) {
-    return refuse("Cannot scan local or private addresses");
-  }
+/** The website origin and domain of a public host. */
+const websiteOf = (scheme: string, domain: string): ScanTarget => {
   const origin = `${Str.toLowerCase(scheme)}://${domain}/`;
-  if (
-    (domain !== rawDomain && Option.isNone(toAsciiHost(domain))) ||
-    encoder.encode(origin).length > MAX_URL_BYTES
-  ) {
-    return refuse("Please enter a valid domain");
-  }
-  return { ok: true, url: origin, domain };
+  return encoder.encode(origin).length > MAX_URL_BYTES
+    ? refuse("Please enter a valid domain")
+    : { ok: true, url: origin, domain };
 };
 
 /** Checks a submitted URL and returns the website origin and domain. */
@@ -149,7 +135,8 @@ export const scanTarget = (input: string): ScanTarget => {
   if (host === undefined || host === "") {
     return refuse("Please enter a valid domain");
   }
-  if (host === "localhost" || (numericHost(host) && privateLiteral(host))) {
+  const canonical = canonicalHost(authorityHost(authorityOf(withScheme)));
+  if (canonical._tag === "Private") {
     return refuse("Cannot scan local or private addresses");
   }
   // `validate_url/1` of the fetcher: `:url_has_credentials` and `:invalid_port`.
@@ -162,7 +149,9 @@ export const scanTarget = (input: string): ScanTarget => {
   ) {
     return refuse("Please enter a valid domain");
   }
-  return websiteOf(uri.scheme ?? "https", host);
+  return canonical._tag === "Public"
+    ? websiteOf(uri.scheme ?? "https", canonical.domain)
+    : refuse("Please enter a valid domain");
 };
 
 export type CompareTarget =
@@ -191,11 +180,17 @@ export const compareTarget = (input: string): CompareTarget => {
 /**
  * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
  * of `packages/report` (an optional scheme, the host in lower case, without
- * leading `www.` labels), canonicalized with the same IDNA rule as `scanTarget`.
+ * leading `www.` labels), canonicalized with the same rule as `scanTarget`. Each
+ * IDNA label separator counts as a dot.
  */
 export const publicDomain = (input: string): string | undefined =>
   Result.getOrUndefined(
-    Result.map(normalizeDomain(input), (domain) =>
-      Option.getOrElse(canonicalizeDomain(domain), () => domain),
-    ),
+    Result.map(normalizeDomain(input), (domain) => {
+      // `normalizeDomain` removed one trailing dot. A second one stays, as on a route of Phoenix.
+      if (TRAILING_LABEL_SEPARATOR.test(domain)) {
+        return domain;
+      }
+      const canonical = canonicalHost(Str.replaceAll(IDNA_LABEL_SEPARATOR, ".")(domain));
+      return canonical._tag === "Public" ? canonical.domain : domain;
+    }),
   );

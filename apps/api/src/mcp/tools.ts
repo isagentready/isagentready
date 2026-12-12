@@ -49,6 +49,7 @@ import { type InitiationSettings, initiateScans, type ScanWorkflows } from "../s
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { monitoringTool } from "./monitoringTools.ts";
 import { toolError, toolJson } from "./results.ts";
 import type { Fields } from "./protocol.ts";
@@ -230,7 +231,7 @@ const scanWebsite = (url: string, options: ReportRequestOptions, context: ToolCo
 /** `call_get_scan_results/3`. */
 const getScanResults = (domain: string, options: ReportRequestOptions) =>
   Effect.gen(function* () {
-    const normalized = publicDomain(domain);
+    const normalized = yield* publicWebsiteDomain(domain);
     const scanning = yield* Scanning;
     const latest =
       normalized === undefined ? Option.none() : yield* scanning.latestScanByDomain(normalized);
