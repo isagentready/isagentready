@@ -4,21 +4,27 @@
 # This script replaces `pnpm stack:deploy`. pnpm prints the arguments of a script in some error
 # messages and in the ndjson reporter, and pnpm reads `--env-file` itself before a script starts
 # (public issues #186 and #187). pnpm does not see the arguments of this script.
-# Varlock prints its command line when the command does not start, and Node reads `--env-file`
-# also after the path of a script. So the arguments are not on a command line: the script puts
-# them in STACK_ARGUMENTS, each with a NUL byte at the end, encoded with Base64
-# (tools/deploy/src/run.ts, entryArguments). The script prints no argument, and the guards in
-# tools/deploy/src print only fixed text.
+#
+# No argument goes on a command line or in the environment: Varlock prints its command line when
+# the command does not start, Node can print the environment of a child process, and Node reads
+# `--env-file` also after the path of a script. The script writes the arguments with the shell
+# builtin printf to a file that only the user can read, each argument with a NUL byte at the end.
+# STACK_ARGUMENTS_FILE names the file. The entry reads and removes the file
+# (tools/deploy/src/run.ts, entryArguments), and this script removes it when it ends.
+# The script prints no argument, and the guards in tools/deploy/src print only fixed text.
 set -eu
 cd "$(dirname -- "$0")/../../.."
 # pnpm put node_modules/.bin on the PATH for a script. The deploy steps start alchemy and fallow.
 PATH="$PWD/node_modules/.bin:$PATH"
 export PATH
-pnpm generate
+umask 077
+STACK_ARGUMENTS_FILE=$(mktemp "${TMPDIR:-/tmp}/stack-arguments.XXXXXX")
+export STACK_ARGUMENTS_FILE
+trap 'rm -f "$STACK_ARGUMENTS_FILE"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 if [ "$#" -gt 0 ]; then
-  STACK_ARGUMENTS=$(printf '%s\0' "$@" | base64 | tr -d '\n')
-else
-  STACK_ARGUMENTS=""
+  printf '%s\0' "$@" > "$STACK_ARGUMENTS_FILE"
 fi
-export STACK_ARGUMENTS
-exec varlock run -- node tools/deploy/src/main.ts
+pnpm generate
+varlock run -- node tools/deploy/src/main.ts || exit "$?"

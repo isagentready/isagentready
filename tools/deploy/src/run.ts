@@ -8,9 +8,8 @@ import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Base64 from "effect/encoding/Base64";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
@@ -127,37 +126,39 @@ export const runEntry = (
     ),
   );
 
-/** The variable in which the scripts of `tools/deploy/bin` pass the arguments to an entry. */
-const ARGUMENTS_VARIABLE = "STACK_ARGUMENTS";
+/** The variable that names the file with the arguments of an entry (`tools/deploy/bin`). */
+const ARGUMENTS_FILE_VARIABLE = "STACK_ARGUMENTS_FILE";
 
 const NO_ARGUMENTS = new DeployError({
   message:
-    "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. The scripts pass the arguments in the environment.",
+    "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. The scripts pass the arguments in a file.",
 });
 
 /**
  * The arguments of a deploy entry (`main.ts`, `destroy.ts`). The scripts in `tools/deploy/bin`
- * pass them in `STACK_ARGUMENTS`: each argument ends with a NUL byte, and Base64 encodes the
- * result. So no argument is on the command line of `varlock` or Node (public issues #186 and
- * #187). Varlock prints the command line when a command does not start, and Node reads
- * `--env-file` and `--env-file-if-exists` also after the path of the entry. The entry removes the
- * variable from its environment, so Alchemy and Fallow do not get it. A refusal holds no argument.
+ * write them to a file that only the user can read: each argument ends with a NUL byte. The
+ * variable `STACK_ARGUMENTS_FILE` names the file. So no argument is on a command line or in the
+ * environment of `varlock` or Node (public issues #186 and #187). Varlock prints the command line
+ * when a command does not start, Node can print the environment of a child process
+ * (`NODE_DEBUG=child_process`), and Node reads `--env-file` and `--env-file-if-exists` also after
+ * the path of the entry. The entry removes the variable and the file before it does anything else.
+ * A refusal holds no argument.
  */
 export const entryArguments = (
   variables: NodeJS.ProcessEnv,
-): Effect.Effect<ReadonlyArray<string>, DeployError> => {
-  const encoded = variables[ARGUMENTS_VARIABLE];
-  delete variables[ARGUMENTS_VARIABLE];
-  if (encoded === undefined) {
-    return Effect.fail(NO_ARGUMENTS);
-  }
-  const decoded = Base64.decodeString(encoded);
-  if (Result.isFailure(decoded)) {
-    return Effect.fail(NO_ARGUMENTS);
-  }
-  const parts = Str.split("\u0000")(decoded.success);
-  // Each argument ends with NUL, so the last part is empty. Without an argument, the text is empty.
-  return Arr.last(parts).pipe(Option.getOrElse(() => "")) === ""
-    ? Effect.succeed(Arr.dropRight(parts, 1))
-    : Effect.fail(NO_ARGUMENTS);
-};
+): Effect.Effect<ReadonlyArray<string>, DeployError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const path = variables[ARGUMENTS_FILE_VARIABLE];
+    delete variables[ARGUMENTS_FILE_VARIABLE];
+    if (path === undefined || path === "") {
+      return yield* NO_ARGUMENTS;
+    }
+    const fs = yield* FileSystem.FileSystem;
+    const bytes = yield* fs.readFile(path).pipe(Effect.mapError(() => NO_ARGUMENTS));
+    yield* fs.remove(path).pipe(Effect.mapError(() => NO_ARGUMENTS));
+    const parts = Str.split("\u0000")(new TextDecoder().decode(bytes));
+    // Each argument ends with NUL, so the last part is empty. Without an argument, the file is empty.
+    return Arr.last(parts).pipe(Option.getOrElse(() => "")) === ""
+      ? Arr.dropRight(parts, 1)
+      : yield* NO_ARGUMENTS;
+  });

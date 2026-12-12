@@ -11,7 +11,7 @@ import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 import { entryArguments, run } from "../src/run.ts";
-import { argumentsVariable } from "./support/entryArguments.ts";
+import { argumentsFile } from "./support/entryArguments.ts";
 
 describe("run", () => {
   it.live("fails a command that runs longer than its time limit, and stops it", () =>
@@ -63,23 +63,38 @@ describe("run", () => {
 });
 
 describe("entryArguments", () => {
-  it.effect("reads the arguments from STACK_ARGUMENTS and removes the variable", () =>
-    Effect.gen(function* () {
-      for (const args of [["--stage", "x", "--", "a b.ts", "", "-\n\u001b"], []]) {
-        const variables: NodeJS.ProcessEnv = { ...argumentsVariable(args) };
-        expect(yield* entryArguments(variables)).toEqual(args);
-        expect(variables["STACK_ARGUMENTS"]).toBeUndefined();
-      }
-    }),
+  it.effect("reads the arguments from the file, and removes the variable and the file", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        for (const args of [["--stage", "x", "--", "a b.ts", "", "-\n\u001b"], []]) {
+          const variables: NodeJS.ProcessEnv = { ...(yield* argumentsFile(args)) };
+          const file = variables["STACK_ARGUMENTS_FILE"] ?? "";
+          expect(yield* entryArguments(variables)).toEqual(args);
+          expect(variables["STACK_ARGUMENTS_FILE"]).toBeUndefined();
+          expect(yield* fs.exists(file)).toBe(false);
+        }
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("refuses a start without STACK_ARGUMENTS, with a text that holds no argument", () =>
-    Effect.gen(function* () {
-      for (const variables of [{}, { STACK_ARGUMENTS: "%%%" }, { STACK_ARGUMENTS: "YQ==" }]) {
-        const error = yield* Effect.flip(entryArguments(variables));
-        expect(error.message).toContain("tools/deploy/bin/stack-deploy");
-        expect(error.message).not.toContain("%%%");
-      }
-    }),
+  it.effect("refuses a start without the file, with a text that holds no argument", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const unfinished = yield* fs.makeTempFileScoped();
+        yield* fs.writeFileString(unfinished, "EXAMPLE_ONLY");
+        for (const variables of [
+          {},
+          { STACK_ARGUMENTS_FILE: "" },
+          { STACK_ARGUMENTS_FILE: "/nonexistent/EXAMPLE_ONLY" },
+          { STACK_ARGUMENTS_FILE: unfinished },
+        ]) {
+          const error = yield* Effect.flip(entryArguments(variables));
+          expect(error.message).toContain("tools/deploy/bin/stack-deploy");
+          expect(error.message).not.toContain("EXAMPLE_ONLY");
+        }
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Base64 from "effect/encoding/Base64";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,7 +24,7 @@ import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import { ArgumentPart, argumentOf, isFixedRefusal } from "./support/refusals.ts";
 import { entryArguments } from "../src/run.ts";
-import { argumentsVariable } from "./support/entryArguments.ts";
+import { argumentsFile } from "./support/entryArguments.ts";
 import { alchemyStandIn, OK, website } from "./support/standIns.ts";
 
 const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
@@ -77,7 +78,8 @@ const runCommand = (
  * A copy of the repository layout around one entry script: the script, the real `node_modules`
  * (for `varlock`), a `.env.schema` with one item, a stand-in Node entry and a stand-in `pnpm`. The
  * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry also
- * writes `STACK_ARGUMENTS` to `arguments.txt`, and exits with 1, as a refusal does.
+ * copies the file of `STACK_ARGUMENTS_FILE` to `arguments.bin`, writes its path to `path.txt`, and
+ * exits with 1, as a refusal does.
  */
 const scriptLayout = (script: string, entry: string) =>
   Effect.gen(function* () {
@@ -100,7 +102,7 @@ const scriptLayout = (script: string, entry: string) =>
       `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "${file}"), JSON.stringify(process.argv.slice(${from}))); process.exitCode = ${exitCode};`;
     yield* fs.writeFileString(
       path.join(root, "tools/deploy/src", entry),
-      `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "arguments.txt"), process.env.STACK_ARGUMENTS ?? "unset"); ${record("entry.json", 2, 1)}`,
+      `const fs = require("node:fs"); const dir = process.env.RECORD_DIR; fs.copyFileSync(process.env.STACK_ARGUMENTS_FILE, dir + "/arguments.bin"); fs.writeFileSync(dir + "/path.txt", process.env.STACK_ARGUMENTS_FILE); ${record("entry.json", 2, 1)}`,
     );
     yield* fs.writeFileString(
       path.join(bin, "pnpm"),
@@ -116,38 +118,48 @@ const scriptLayout = (script: string, entry: string) =>
             )
           : null;
       });
-    const passedArguments = fs
-      .readFileString(path.join(root, "arguments.txt"))
-      .pipe(Effect.flatMap((text) => entryArguments({ STACK_ARGUMENTS: text })));
-    return { root, bin, readJson, passedArguments };
+    const passedArguments = entryArguments({
+      STACK_ARGUMENTS_FILE: path.join(root, "arguments.bin"),
+    });
+    /** Whether the file of the arguments still exists after the script ended. */
+    const fileRemains = Effect.flatMap(fs.readFileString(path.join(root, "path.txt")), fs.exists);
+    return { root, bin, readJson, passedArguments, fileRemains };
   });
 
 describe.each([
   { script: "stack-deploy", entry: "main.ts", generate: ["generate"] },
   { script: "stack-destroy", entry: "destroy.ts", generate: null },
 ])("tools/deploy/bin/$script", ({ script, entry, generate }) => {
-  it.effect.each([SECRET_ARGS, []])(
-    "passes the arguments %j to the entry and prints none of them",
-    (args) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const layout = yield* scriptLayout(script, entry);
-          const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
-          const result = yield* runCommand(`${layout.root}/tools/deploy/bin/${script}`, args, {
-            env: {
-              PATH: `${layout.bin}:${searchPath}`,
-              RECORD_DIR: layout.root,
-              pnpm_config_reporter: "ndjson",
-            },
-          });
-          expect(result.exitCode).toBe(1);
-          expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
-          // No argument is on the command line of the entry: the entry reads them from the variable.
-          expect(yield* layout.readJson("entry.json")).toEqual([]);
-          expect(yield* layout.passedArguments).toEqual(args);
-          expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
-        }),
-      ).pipe(Effect.provide(NodeServices.layer)),
+  it.effect.each([
+    { name: "with each earlier echo form", args: SECRET_ARGS },
+    { name: "without arguments", args: [] },
+    // Base64 of this argument passed the per-string limit of Linux (128 KiB) in round 2 of #195.
+    { name: "with an argument of 100 000 bytes", args: ["--stage", "x", Str.repeat(100_000)("a")] },
+  ])("passes the arguments $name to the entry and prints none of them", ({ args }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const layout = yield* scriptLayout(script, entry);
+        const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+        const result = yield* runCommand(`${layout.root}/tools/deploy/bin/${script}`, args, {
+          env: {
+            PATH: `${layout.bin}:${searchPath}`,
+            RECORD_DIR: layout.root,
+            pnpm_config_reporter: "ndjson",
+            // Node prints the command line and the environment of each child process.
+            NODE_DEBUG: "child_process",
+          },
+        });
+        expect(result.exitCode).toBe(1);
+        const output = `${result.stdout}${result.stderr}`;
+        expect(output).not.toContain(SECRET);
+        expect(output).not.toContain(Base64.encode(SECRET));
+        // No argument is on the command line of the entry: the entry reads them from the file.
+        expect(yield* layout.readJson("entry.json")).toEqual([]);
+        expect(yield* layout.passedArguments).toEqual(args);
+        expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
+        expect(yield* layout.fileRemains).toBe(false);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -183,7 +195,7 @@ describe.each(["deploy", "destroy"] as const)("the %s entry", (entry) => {
         const result = yield* runCommand(process.execPath, [ENTRIES[entry]], {
           cwd,
           env: {
-            ...argumentsVariable(["--stage", "pr-12", "--dry-run", "--profile", SECRET]),
+            ...(yield* argumentsFile(["--stage", "pr-12", "--dry-run", "--profile", SECRET])),
             PATH: "/nonexistent",
             ISAGENTREADY_ENV: "preview",
           },
@@ -223,7 +235,7 @@ describe("the entries", () => {
           const result = yield* runCommand(process.execPath, [ENTRIES[input.entry]], {
             cwd,
             env: {
-              ...argumentsVariable(args),
+              ...(yield* argumentsFile(args)),
               PATH: `${bin}:${searchPath}`,
               ISAGENTREADY_ENV: "preview",
             },

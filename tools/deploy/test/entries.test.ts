@@ -14,7 +14,7 @@ import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { argumentsVariable } from "./support/entryArguments.ts";
+import { argumentsFile } from "./support/entryArguments.ts";
 import { alchemyStandIn, OK, website, type Answer } from "./support/standIns.ts";
 
 const ENTRIES = {
@@ -76,7 +76,10 @@ const runEntry = (
         ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES[entry]], {
           env: {
             ...variables,
-            ...argumentsVariable([...extraArgs, ...(stage === null ? [] : ["--stage", stage])]),
+            ...(yield* argumentsFile([
+              ...extraArgs,
+              ...(stage === null ? [] : ["--stage", stage]),
+            ])),
             PATH: `${bin}:${searchPath}`,
             ISAGENTREADY_ENV: environment,
           },
@@ -375,7 +378,7 @@ const runCoverageDeploy = (
         ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy], {
           cwd: repository,
           env: {
-            ...argumentsVariable(deployArgs),
+            ...(yield* argumentsFile(deployArgs)),
             PATH: `${bin}:${searchPath}`,
             ISAGENTREADY_ENV: environment,
             FALLOW_API_KEY: "fallow_live_k1_entries-test-value",
