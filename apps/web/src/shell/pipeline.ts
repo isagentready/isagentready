@@ -297,7 +297,39 @@ const readOnlyMethods = new Set(["GET", "HEAD"]);
 
 const isReadOnly = (context: Context): boolean => readOnlyMethods.has(context.request.method);
 
-/** A response of the browser pipeline: the security headers, `Link` and `cache-control`. */
+const scanExportFormats = new Set(["markdown", "prompt"]);
+
+const hasScanExport = (url: URL): boolean => {
+  const format = url.searchParams.get("export");
+  return format !== null && scanExportFormats.has(format);
+};
+
+type MarkdownNegotiation =
+  | { readonly kind: "none" }
+  | { readonly kind: "site"; readonly target: PageMarkdownTarget }
+  | { readonly kind: "scan" };
+
+const markdownNegotiation = (context: Context): MarkdownNegotiation => {
+  if (!isReadOnly(context)) {
+    return { kind: "none" };
+  }
+  const target = pageMarkdownTarget(context.url.pathname);
+  if (target !== null) {
+    return { kind: "site", target };
+  }
+  return !hasScanExport(context.url) && isScanReportPath(context.url.pathname)
+    ? { kind: "scan" }
+    : { kind: "none" };
+};
+
+/** Whether the pipeline negotiates the response on `Accept` (representation, 404 or 406). */
+const isAcceptNegotiated = (context: Context, response: Response): boolean =>
+  response.status === 404 ||
+  response.status === 406 ||
+  (isReadOnly(context) && context.url.pathname === "/") ||
+  markdownNegotiation(context).kind !== "none";
+
+/** A response of the browser pipeline: the security headers, `Link`, `cache-control` and `Vary`. */
 const browserResponse = (context: Context, response: Response): Response =>
   withHeaders(response, [
     ...context.browser,
@@ -308,6 +340,9 @@ const browserResponse = (context: Context, response: Response): Response =>
         response.headers.get("cache-control") ??
         defaultCacheControl,
     ],
+    ...(isAcceptNegotiated(context, response)
+      ? [["vary", mergeVary(response.headers.get("vary"), "Accept")] as const]
+      : []),
   ]);
 
 /**
@@ -431,34 +466,6 @@ const plainRoute = async (context: Context, route: RouteInfo): Promise<Response>
       )
     : notFound(context);
 
-const scanExportFormats = new Set(["markdown", "prompt"]);
-
-const hasScanExport = (url: URL): boolean => {
-  const format = url.searchParams.get("export");
-  return format !== null && scanExportFormats.has(format);
-};
-
-type MarkdownNegotiation =
-  | { readonly kind: "none" }
-  | { readonly kind: "site"; readonly target: PageMarkdownTarget }
-  | { readonly kind: "scan" };
-
-const markdownNegotiation = (context: Context): MarkdownNegotiation => {
-  if (!isReadOnly(context)) {
-    return { kind: "none" };
-  }
-  const target = pageMarkdownTarget(context.url.pathname);
-  if (target !== null) {
-    return { kind: "site", target };
-  }
-  return !hasScanExport(context.url) && isScanReportPath(context.url.pathname)
-    ? { kind: "scan" }
-    : { kind: "none" };
-};
-
-const withVaryAccept = (response: Response): Response =>
-  withHeaders(response, [["vary", mergeVary(response.headers.get("vary"), "Accept")]]);
-
 /**
  * The Markdown of a completed scan report (`PublicReportNegotiation`), with its canonical path in
  * `Link` before the links of the site. `null` when no completed report exists for the path.
@@ -519,8 +526,7 @@ const browserRoute = async (context: Context, route: RouteInfo): Promise<Respons
   if (!route.methods.has(context.request.method) && !isReadOnly(context)) {
     return notFound(context);
   }
-  const response = await page(context, route);
-  return negotiation.kind === "none" ? response : withVaryAccept(response);
+  return page(context, route);
 };
 
 const exportPath = /^\/(en|nl)\/audits\/[^/]+\/export\//;
@@ -674,12 +680,7 @@ export const handleRequest = async (
     ...(tokenRoute ? [["content-security-policy", leadCsp(nonce)] as const] : []),
     ...links,
   ];
-  const errorHeaders = [
-    ...browser,
-    ...(isMonitoringPath(url.pathname) ? monitoringHeaders : []),
-    ...(leadRoute ? leadHeaders : []),
-  ];
-  return dispatch({
+  const context: Context = {
     request: url.href === original.href ? request : new Request(url, request),
     url,
     site,
@@ -688,13 +689,18 @@ export const handleRequest = async (
     links,
     browser,
     dependencies,
-  }).catch((): Response =>
-    withHeaders(
-      new Response("Internal Server Error", {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      }),
-      errorHeaders,
+  };
+  return dispatch(context).catch((): Response =>
+    withSensitiveHeaders(
+      browserResponse(
+        context,
+        new Response("Internal Server Error", {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      ),
+      url.pathname,
+      nonce,
     ),
   );
 };
