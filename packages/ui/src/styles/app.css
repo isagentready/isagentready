@@ -359,14 +359,25 @@
       --border: 1px;
     }
 
-    /* A badge or a button in a field wrapper keeps the border width of the theme. */
-    :is(.input, .select, .textarea) * {
+    /* A badge or a button in a field wrapper keeps the border width of the theme. A form
+       control in the wrapper keeps its edge. */
+    :is(.input, .select, .textarea) :not(.checkbox, .radio, .input, .select, .textarea) {
       --border: 0px;
     }
 
     :is(.input, .select, .textarea),
     .checkbox:not(:checked, :indeterminate, [aria-checked="true"], [aria-checked="mixed"]),
     .radio:not(:checked, [aria-checked="true"]) {
+      --input-color: var(--field-border);
+    }
+  }
+
+  /* The neutral color is a dark surface in the dark theme, so it gives no edge contrast.
+     An unchecked neutral control keeps the edge color of the theme. The rule is in the
+     variant layer of daisyUI. The validator selectors are more specific and still win. */
+  @layer daisyui.l1.l2 {
+    .checkbox-neutral:not(:checked, :indeterminate, [aria-checked="true"], [aria-checked="mixed"]),
+    .radio-neutral:not(:checked, [aria-checked="true"]) {
       --input-color: var(--field-border);
     }
   }

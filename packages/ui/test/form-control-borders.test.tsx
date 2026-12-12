@@ -5,7 +5,8 @@
  * fields of `Input`. It reads the classes of the check list and the schedule choice from the
  * source of the monitoring site page, so a class change on that page also changes the test.
  */
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -32,6 +33,8 @@ const controls = (prefix: string): string =>
   [
     `<input id="${prefix}checkbox" type="checkbox" class="${sitePageClass("checkbox")}" />`,
     `<input id="${prefix}radio" type="radio" name="${prefix}schedule" class="${sitePageClass("radio")}" />`,
+    `<input id="${prefix}checkbox-neutral" type="checkbox" class="checkbox checkbox-neutral" />`,
+    `<input id="${prefix}radio-neutral" type="radio" class="radio radio-neutral" />`,
     renderToStaticMarkup(<Input type="checkbox" id={`${prefix}checkbox-plain`} name="plain" />),
     renderToStaticMarkup(<Input type="text" id={`${prefix}field`} name="field" />),
     renderToStaticMarkup(
@@ -53,9 +56,12 @@ const states = `
 <input id="mixed" type="checkbox" aria-checked="mixed" class="checkbox checkbox-primary" />
 <input id="invalid-checkbox" type="checkbox" aria-invalid="true" class="checkbox validator" />
 <input id="invalid-radio" type="radio" aria-invalid="true" class="radio validator" />
+<input id="invalid-neutral" type="checkbox" aria-invalid="true" class="checkbox checkbox-neutral validator" />
 <input id="focused" type="email" class="input min-h-11 w-full min-w-0" />
 <label id="wrapper" class="input"><input type="text" /><span id="nested-badge" class="badge">Tag</span></label>
-<span id="badge" class="badge">Tag</span>`;
+<span id="badge" class="badge">Tag</span>
+<div class="input"><input type="tel" /><select id="nested-select" class="select" aria-label="Country"><option>NL</option></select></div>
+<select id="select-alone" class="select" aria-label="Country"><option>NL</option></select>`;
 
 const markup = `
 <main class="bg-base-100 p-4">${controls("")}</main>
@@ -65,6 +71,8 @@ const markup = `
 const selectors = [
   "checkbox",
   "radio",
+  "checkbox-neutral",
+  "radio-neutral",
   "checkbox-plain",
   "field",
   "select",
@@ -122,7 +130,13 @@ describe("the edge of an empty form control", () => {
   let browser: Browser | null = null;
 
   beforeAll(async () => {
-    css = await buildCss(siteStylesheetEntry);
+    // The site uses no neutral variant, so Tailwind writes it only for an extra source.
+    const entry = path.join(mkdtempSync(path.join(tmpdir(), "form-control-borders-")), "entry.css");
+    writeFileSync(
+      entry,
+      `@import "${siteStylesheetEntry}";\n@source inline("checkbox-neutral radio-neutral");\n`,
+    );
+    css = await buildCss(entry);
   }, 120_000);
 
   afterAll(async () => {
@@ -177,10 +191,13 @@ describe("the edge of an empty form control", () => {
       expect(await style("#mixed", "borderTopColor")).toBe(primary);
       expect(await style("#invalid-checkbox", "borderTopColor")).toBe(error);
       expect(await style("#invalid-radio", "borderTopColor")).toBe(error);
+      expect(await style("#invalid-neutral", "borderTopColor")).toBe(error);
       expect(await style("#focused", "borderTopColor")).toBe(await style("#text", "color"));
       expect(await style("#nested-badge", "borderTopWidth")).toBe(
         await style("#badge", "borderTopWidth"),
       );
+      expect(await style("#nested-select", "borderTopWidth")).toBe("1px");
+      expect(await style("#select-alone", "borderTopWidth")).toBe("1px");
       await page.context().close();
     });
   }
