@@ -97,17 +97,12 @@ const horizontalOverflow = extract((state) => {
   };
 });
 
-/**
- * The theme attributes of `<html>`, the color scheme of the browser, and whether a view transition
- * runs. The theme toggle sets the attributes in the update callback of a view transition. The
- * browser runs that callback after it captured the old view, so the change can come one state
- * after the click.
- */
+/** The theme attributes of `<html>` and the color scheme of the browser. */
 const theme = extract((state) => ({
   choice: state.document.documentElement.getAttribute("data-theme-choice"),
   resolved: state.document.documentElement.getAttribute("data-theme"),
+  pending: state.document.documentElement.getAttribute("data-theme-pending"),
   prefersDark: state.window.matchMedia("(prefers-color-scheme: dark)").matches,
-  transition: state.document.activeViewTransition !== null,
 }));
 
 /** The language of the document, its locale path segment and its title. */
@@ -258,65 +253,45 @@ export const themeFollowsChoice = always(() => {
   return (choice === "light" || choice === "dark") && resolved === choice;
 });
 
-/** The accessible name of a click, or `null` for another action. */
-const clickName = (action: Action | null): string | null => {
-  if (action === null || typeof action !== "object" || !("Click" in action)) {
-    return null;
+/**
+ * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
+ * its name, or a key press on the focused control. A navigation, a reload or another click keeps
+ * the choice. When the update of a theme control is still pending in the state after the control,
+ * the choice can change to that pending choice one action later.
+ */
+const themeInteraction = (action: Action | null): boolean => {
+  if (action === null || typeof action !== "object") {
+    return false;
+  }
+  if ("PressKey" in action) {
+    return true;
+  }
+  if (!("Click" in action)) {
+    return false;
   }
   // The type names the field `accessibleName`, but the recorded action of Bombadil 0.8 has
   // `accessible_name`.
   const fingerprint = action.Click.fingerprint;
   const name: unknown =
     fingerprint.accessibleName ?? Reflect.get(fingerprint, "accessible_name") ?? "";
-  return typeof name === "string" ? name : null;
+  return typeof name === "string" && /theme|thema/i.test(name);
 };
 
-/**
- * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
- * its name, or a key press on the focused control. A navigation, a reload or another click keeps
- * the choice.
- */
-const themeInteraction = (action: Action | null): boolean =>
-  (action !== null && typeof action === "object" && "PressKey" in action) ||
-  /theme|thema/i.test(clickName(action) ?? "");
-
-/**
- * The choice that a click on a theme radio asks for: "System theme", "Light theme" and "Dark
- * theme", or "Systeemthema", "Licht thema" and "Donker thema". `null` for another action.
- */
-const requestedTheme = (action: Action | null): string | null => {
-  const name = clickName(action) ?? "";
-  if (!/theme|thema/i.test(name)) {
-    return null;
-  }
-  return /system|systeem/i.test(name)
-    ? "system"
-    : /light|licht/i.test(name)
-      ? "light"
-      : /dark|donker/i.test(name)
-        ? "dark"
-        : null;
-};
-
-/**
- * The theme toggle sets the choice in the update callback of a view transition. The browser runs
- * that callback after it captured the old view, so the choice can show one state after the click.
- * The property then allows the next state to show the requested choice, and only that choice.
- */
 export const themeChoiceIsStable = always(
   now(() => {
     const before = theme.current.choice;
-    const requested = requestedTheme(lastAction.current);
-    // A click on a theme radio led to this state, and its choice does not show yet.
-    const pending =
-      theme.current.transition && requested !== null && requested !== before ? requested : null;
+    // A theme control sets the choice in the update of its view transition. The browser runs
+    // that update in a later frame, so the state after the click can still show the old choice,
+    // with the new choice in `data-theme-pending`. Then only that choice may show in the state
+    // after the next action.
+    const pending = themeInteraction(lastAction.current) ? theme.current.pending : null;
     return next(() => {
       const after = theme.current.choice;
       return (
         before === null ||
         after === null ||
         after === before ||
-        after === pending ||
+        (pending !== null && after === pending) ||
         themeInteraction(lastAction.current)
       );
     });

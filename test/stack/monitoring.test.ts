@@ -1,3 +1,4 @@
+import { connect } from "node:net";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Test from "@alchemy.run/test/Vitest";
 import { expect } from "@effect/vitest";
@@ -15,6 +16,7 @@ import * as Scope from "effect/Scope";
 import * as Str from "effect/String";
 import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import { pageFacts } from "../../apps/web/scripts/page-facts.ts";
+import { discardDeadlineMs } from "../../apps/web/src/server/monitoring-outcomes.ts";
 import Stack from "../../alchemy.run.ts";
 import { type FakeMonitoring, startFakeMonitoring } from "./support/fakeMonitoring.ts";
 import { startGate } from "./support/gate.ts";
@@ -158,6 +160,44 @@ const browser = (websiteUrl: string, ip?: string) => {
 };
 
 type Browser = ReturnType<typeof browser>;
+
+/**
+ * Sends the head of an upload and 1 KiB of its declared 100 KiB, then sends nothing more. Gives
+ * the status line of the answer, or `null` when no answer comes within `waitMs`.
+ */
+const stalledUpload = (websiteUrl: string, path: string, waitMs: number) =>
+  Effect.callback<string | null>((resume) => {
+    const url = new URL(websiteUrl);
+    const head = Arr.join(
+      [
+        `POST ${path} HTTP/1.1`,
+        `Host: ${url.host}`,
+        `Origin: ${url.origin}`,
+        "Sec-Fetch-Site: same-origin",
+        "Content-Type: multipart/form-data; boundary=x",
+        "Content-Length: 102400",
+        "",
+        "",
+      ],
+      "\r\n",
+    );
+    let received = "";
+    const socket = connect({ host: url.hostname, port: Number(url.port) }, () => {
+      socket.write(`${head}${Str.repeat(1024)("x")}`);
+    });
+    socket.on("data", (chunk: Buffer) => {
+      received += chunk.toString("latin1");
+      const [line, ...rest] = Str.split(received, "\r\n");
+      if (rest.length > 0) {
+        socket.destroy();
+        resume(Effect.succeed(line));
+      }
+    });
+    socket.on("error", () => resume(Effect.succeed(null)));
+    return Effect.sync(() => socket.destroy());
+  }).pipe(
+    Effect.timeoutOrElse({ duration: `${waitMs} millis`, orElse: () => Effect.succeed(null) }),
+  );
 
 /** The last captured e-mail to an address, waiting at most 60 seconds. */
 const mailTo = (fake: FakeMonitoring, address: string, after: number) =>
@@ -627,6 +667,17 @@ test(
     expect(Arr.join(stranger.cookies, ";")).toContain("alert.access_not_verified");
   }),
   { timeout: 120_000 },
+);
+
+test(
+  "answers a stalled upload without a session at the discard deadline",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const path = `/en/monitoring/${uuidV4Unsafe()}/outcome-imports/search-console`;
+    const answer = yield* stalledUpload(websiteUrl, path, discardDeadlineMs + 5_000);
+    expect(answer).toBe("HTTP/1.1 303 See Other");
+  }),
+  { timeout: 60_000 },
 );
 
 test(

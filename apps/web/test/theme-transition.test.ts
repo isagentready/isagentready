@@ -59,6 +59,83 @@ describe("the theme script", () => {
     await page.close();
   });
 
+  it("marks the choice of the toggle until the transition applies it", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({
+      reducedMotion: "no-preference",
+    });
+    // The browser runs the update of a transition in a later frame. This stub holds the update
+    // until the test runs it.
+    await page.setContent(
+      `<!doctype html><html><head><script>
+        document.startViewTransition = (update) => {
+          window.heldUpdate = update;
+          return { ready: new Promise(() => {}), finished: new Promise(() => {}), updateCallbackDone: new Promise(() => {}) };
+        };
+      </script><script>${themeScript()}</script></head><body><button id="toggle">Theme</button></body></html>`,
+    );
+    await page.focus("#toggle");
+    const facts = await page.evaluate(() => {
+      const html = document.documentElement;
+      const read = () => ({
+        choice: html.getAttribute("data-theme-choice"),
+        pending: html.getAttribute("data-theme-pending"),
+      });
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      const held = read();
+      const update: unknown = Reflect.get(window, "heldUpdate");
+      if (typeof update === "function") {
+        update();
+      }
+      return { held, applied: read() };
+    });
+    expect(facts).toEqual({
+      held: { choice: "system", pending: "dark" },
+      applied: { choice: "dark", pending: null },
+    });
+    await page.close();
+  });
+
+  it("keeps the mark of a later choice when an earlier update runs", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({
+      reducedMotion: "no-preference",
+    });
+    await page.setContent(
+      `<!doctype html><html><head><script>
+        window.heldUpdates = [];
+        document.startViewTransition = (update) => {
+          window.heldUpdates.push(update);
+          return { ready: new Promise(() => {}), finished: new Promise(() => {}), updateCallbackDone: new Promise(() => {}) };
+        };
+      </script><script>${themeScript()}</script></head><body><button id="toggle">Theme</button></body></html>`,
+    );
+    await page.focus("#toggle");
+    const facts = await page.evaluate(() => {
+      const html = document.documentElement;
+      const read = () => ({
+        choice: html.getAttribute("data-theme-choice"),
+        pending: html.getAttribute("data-theme-pending"),
+      });
+      const runNext = () => {
+        const updates: unknown = Reflect.get(window, "heldUpdates");
+        const update: unknown = Array.isArray(updates) ? updates.shift() : undefined;
+        if (typeof update === "function") {
+          update();
+        }
+      };
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "light" } }));
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      runNext();
+      const between = read();
+      runNext();
+      return { between, applied: read() };
+    });
+    expect(facts).toEqual({
+      between: { choice: "light", pending: "dark" },
+      applied: { choice: "dark", pending: null },
+    });
+    await page.close();
+  });
+
   it("applies the stored choice when the back/forward cache restores the page", async () => {
     const page = await (browser ?? (await chromium.launch())).newPage();
     // The page needs a real origin for `localStorage`.
