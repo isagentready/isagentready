@@ -55,22 +55,34 @@ const hydrationTab = Effect.gen(function* () {
       errors.push(message.text());
     }
   });
-  /** Holds each request that the predicate selects until the returned effect opens the gate. */
+  /**
+   * Holds each request that the predicate selects until the returned effect opens the gate. The
+   * release checks that the gate held a request: else the page hydrated without a wait, and the
+   * test proves nothing.
+   */
   const hold = (held: (request: Request) => boolean) =>
     Effect.gen(function* () {
       const gate = yield* Deferred.make<void>();
       const run = Effect.runPromiseWith(yield* Effect.context<never>());
+      let matched = 0;
       yield* Effect.promise(() =>
-        tab.route("**/*", (route) =>
-          run(
+        tab.route("**/*", (route) => {
+          const isHeld = held(route.request());
+          matched += isHeld ? 1 : 0;
+          return run(
             Effect.andThen(
-              held(route.request()) ? Deferred.await(gate) : Effect.void,
+              isHeld ? Deferred.await(gate) : Effect.void,
               Effect.promise(() => route.fallback()),
             ),
-          ),
-        ),
+          );
+        }),
       );
-      return { release: Deferred.succeed(gate, undefined) };
+      return {
+        release: Effect.andThen(
+          Effect.sync(() => expect(matched).toBeGreaterThan(0)),
+          Deferred.succeed(gate, undefined),
+        ),
+      };
     });
   return { tab, errors, hold };
 });
@@ -223,20 +235,129 @@ test(
   { timeout: 180_000 },
 );
 
+/**
+ * Opens `path` with its About route chunk held, so the page waits for the hydration. Then it
+ * runs `act` in that wait and releases the chunk. `act` can wait for the router in the page.
+ */
+const actDuringHydration = (path: string, act: (tab: Page) => Effect.Effect<void>) =>
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab, errors, hold } = yield* hydrationTab;
+    const { release } = yield* hold(routeChunk("about"));
+    yield* Effect.promise(() => tab.goto(`${websiteUrl}${path}`, { waitUntil: "commit" }));
+    yield* Effect.promise(() => tab.waitForFunction(() => Reflect.has(window, "__TSR_ROUTER__")));
+    yield* act(tab);
+    yield* release;
+    return { tab, errors };
+  });
+
+/** Runs a step in a later task of the page: after the microtasks of the step before it. */
+const laterTask = (tab: Page) => Effect.promise(() => tab.waitForTimeout(50));
+
 test(
   "a router navigation during the hydration shows only the page of the new URL",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    const { tab, errors, hold } = yield* hydrationTab;
-    const expected = yield* headingOf(tab, `${websiteUrl}/en/contact`);
-    const { release } = yield* hold(routeChunk("about"));
-    yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/about`, { waitUntil: "commit" }));
-    yield* Effect.promise(() => tab.waitForFunction(() => Reflect.has(window, "__TSR_ROUTER__")));
-    yield* navigate(tab, "/en/contact");
-    yield* release;
+    const { tab: plain } = yield* hydrationTab;
+    const expected = yield* headingOf(plain, `${websiteUrl}/en/contact`);
+    const { tab, errors } = yield* actDuringHydration("/en/about", (page) =>
+      navigate(page, "/en/contact"),
+    );
     // Before the fix, the page showed the About heading and the Contact heading.
     yield* shows(tab, expected);
     expect(tab.url()).toBe(`${websiteUrl}/en/contact`);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "a router navigation during the hydration of a URL with an encoded space reaches its page",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab: plain } = yield* hydrationTab;
+    const expected = yield* headingOf(plain, `${websiteUrl}/en/contact`);
+    // The server can write the query as `?q=hello+world`. The same query must not count as a
+    // traversal of the visitor.
+    const { tab, errors } = yield* actDuringHydration("/en/about?q=hello%20world", (page) =>
+      navigate(page, "/en/contact"),
+    );
+    yield* shows(tab, expected);
+    expect(tab.url()).toBe(`${websiteUrl}/en/contact`);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "the last router navigation during the hydration wins, also a navigation to the loaded page",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab: plain } = yield* hydrationTab;
+    const expected = yield* headingOf(plain, `${websiteUrl}/en/about`);
+    const { tab, errors } = yield* actDuringHydration("/en/about", (page) =>
+      Effect.gen(function* () {
+        yield* navigate(page, "/en/contact");
+        yield* laterTask(page);
+        yield* navigate(page, "/en/about");
+      }),
+    );
+    yield* shows(tab, expected);
+    yield* Effect.promise(() => tab.waitForTimeout(500));
+    expect(tab.url()).toBe(`${websiteUrl}/en/about`);
+    expect(yield* headings(tab)).toEqual([expected]);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "two router navigations during the hydration make two history entries",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab: plain } = yield* hydrationTab;
+    const contact = yield* headingOf(plain, `${websiteUrl}/en/contact`);
+    const privacy = yield* headingOf(plain, `${websiteUrl}/en/privacy`);
+    const { tab, errors } = yield* actDuringHydration("/en/about", (page) =>
+      Effect.gen(function* () {
+        yield* navigate(page, "/en/contact");
+        yield* laterTask(page);
+        yield* navigate(page, "/en/privacy");
+      }),
+    );
+    yield* shows(tab, privacy);
+    expect(tab.url()).toBe(`${websiteUrl}/en/privacy`);
+    yield* Effect.promise(() => tab.evaluate(() => history.back()));
+    yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}/en/contact`));
+    yield* shows(tab, contact);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "a Back to another fragment during the hydration wins over a router navigation",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab, errors, hold } = yield* hydrationTab;
+    const about = yield* headingOf(tab, `${websiteUrl}/en/about`);
+    yield* navigate(tab, "/en/about#team");
+    yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}/en/about#team`));
+    yield* navigate(tab, "/en/about#faq");
+    yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}/en/about#faq`));
+    const { release } = yield* hold(routeChunk("about"));
+    yield* Effect.promise(() => tab.reload({ waitUntil: "commit" }));
+    yield* Effect.promise(() => tab.waitForFunction(() => Reflect.has(window, "__TSR_ROUTER__")));
+    yield* navigate(tab, "/en/contact");
+    yield* laterTask(tab);
+    yield* Effect.promise(() => tab.evaluate(() => history.back()));
+    yield* Effect.promise(() =>
+      tab.waitForURL(`${websiteUrl}/en/about#team`, { waitUntil: "commit" }),
+    );
+    yield* release;
+    yield* shows(tab, about);
+    yield* Effect.promise(() => tab.waitForTimeout(500));
+    expect(tab.url()).toBe(`${websiteUrl}/en/about#team`);
     expect(errors).toEqual([]);
   }).pipe(Effect.scoped),
   { timeout: 180_000 },

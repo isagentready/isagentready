@@ -131,57 +131,104 @@ describe("hydrationHistory", () => {
     expect(getLocale()).toBe("nl");
   });
 
-  it("holds a push of the router until the end of the hydration", async () => {
+  it("holds a commit of the router until the end of the hydration", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();
+    const done: Array<string> = [];
 
-    hydration.history.push("/en/contact");
+    const commit = hydration.afterHydration(async () => {
+      done.push("contact");
+    });
+    await Promise.resolve();
 
-    expect(window.location.pathname).toBe("/en/about");
+    expect(done).toEqual([]);
+
+    await hydration.endHydration();
+    await commit;
+
+    expect(done).toEqual(["contact"]);
+  });
+
+  it("does each held commit after the commit before it has finished", async () => {
+    // A commit of the router ends after the load of its location. Two pushes in one task would
+    // write one history entry.
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const steps: Array<string> = [];
+    const commit = (name: string) => async (): Promise<void> => {
+      steps.push(`${name} start`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      steps.push(`${name} end`);
+    };
+    const first = hydration.afterHydration(commit("contact"));
+    const second = hydration.afterHydration(commit("privacy"));
+
+    await hydration.endHydration();
+    await Promise.all([first, second]);
+
+    expect(steps).toEqual(["contact start", "contact end", "privacy start", "privacy end"]);
+  });
+
+  it("does a commit at once after the end of the hydration", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    await hydration.endHydration();
+    const done: Array<string> = [];
+
+    void hydration.afterHydration(async () => {
+      done.push("contact");
+    });
+
+    expect(done).toEqual(["contact"]);
+  });
+
+  it("keeps the held commits when the server wrote the query in another form", async () => {
+    window.history.replaceState(null, "", `${origin}/en/about?q=hello%20world`);
+    document.documentElement.setAttribute("data-rendered-url", "/en/about?q=hello+world");
+    const hydration = startHistory();
+    const done: Array<string> = [];
+    const commit = hydration.afterHydration(async () => {
+      done.push("contact");
+    });
+
+    await hydration.endHydration();
+    await commit;
+
+    expect(done).toEqual(["contact"]);
     expect(hydration.notified()).toEqual([]);
-
-    await hydration.endHydration();
-
-    expect(window.location.pathname).toBe("/en/contact");
-    expect(hydration.history.location.pathname).toBe("/en/contact");
-    expect(hydration.notified()).toEqual(["/en/contact"]);
   });
 
-  it("keeps a subscriber until the end of the hydration, so the router does not load a push", async () => {
-    // The router loads a pushed location itself when the history has no subscriber.
-    loadDocument("/en/about");
-    const { history, endHydration } = hydrationHistory(window);
-
-    expect(history.subscribers.size).toBe(1);
-
-    await endHydration();
-
-    expect(history.subscribers.size).toBe(0);
-  });
-
-  it("does the held pushes and replaces in order", async () => {
+  it("drops the held commits after a traversal of the visitor", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();
-    const length = window.history.length;
-
-    hydration.history.push("/en/contact");
-    hydration.history.replace("/en/privacy");
-    await hydration.endHydration();
-
-    expect(window.location.pathname).toBe("/en/privacy");
-    expect(window.history.length).toBe(length + 1);
-  });
-
-  it("drops the held push after a traversal of the visitor", async () => {
-    loadDocument("/en/about");
-    const hydration = startHistory();
-    hydration.history.push("/en/contact");
-    traverse("/en/privacy");
+    const done: Array<string> = [];
+    const commit = hydration.afterHydration(async () => {
+      done.push("contact");
+    });
+    back("/en/privacy");
 
     await hydration.endHydration();
+    await commit;
 
-    expect(window.location.pathname).toBe("/en/privacy");
+    expect(done).toEqual([]);
     expect(hydration.history.location.pathname).toBe("/en/privacy");
+  });
+
+  it("drops the held commits after a Back to another fragment of the page", async () => {
+    loadDocument("/en/about#team");
+    const hydration = startHistory();
+    const done: Array<string> = [];
+    const commit = hydration.afterHydration(async () => {
+      done.push("contact");
+    });
+    back("/en/about#faq");
+
+    await hydration.endHydration();
+    await commit;
+
+    expect(done).toEqual([]);
+    expect(hydration.history.location.hash).toBe("#faq");
+    expect(hydration.notified().at(-1)).toBe("/en/about");
   });
 
   it("returns to the loaded entry when a blocker refuses the Back", async () => {
