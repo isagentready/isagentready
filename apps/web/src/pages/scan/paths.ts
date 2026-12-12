@@ -60,7 +60,8 @@ const withLocale = (path: string, locale: string): string => path.replace(pageLo
  */
 export const internalDetailHref = (url: string, locale: string): string => {
   const relative = url.startsWith("/") && !url.startsWith("//");
-  if (!relative && !URL.canParse(url)) {
+  // A relative path that does not parse against the base keeps its text, as `safeHref` expects.
+  if (!(relative ? URL.canParse(url, baseUrls.isagentready) : URL.canParse(url))) {
     return url;
   }
   const parsed = new URL(url, baseUrls.isagentready);

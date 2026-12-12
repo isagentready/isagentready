@@ -86,10 +86,29 @@ describe("renderRouterLink", () => {
     expect(
       clickHref("/en/methodology/checkpoints/ia.llms-txt", onTestFinished, "/nl/scan/example.com"),
     ).toBe(false);
+  });
+
+  it("intercepts a Dutch page route from a Dutch page", ({ onTestFinished }) => {
     expect(
       clickHref("/nl/methodology/checkpoints/ia.llms-txt", onTestFinished, "/nl/scan/example.com"),
     ).toBe(true);
   });
+
+  it.for(["/\\", "/\\[::1", "http://[::1", "/\\evil.example/en/about"])(
+    "lets the browser handle href %s that is not a path of the site",
+    (href, { onTestFinished }) => {
+      // Before the fix, `new URL` threw in the click handler, or the router took a path of
+      // another host.
+      expect(clickHref(href, onTestFinished)).toBe(false);
+    },
+  );
+
+  it.for(["/en/x/../reports/token-123", "/en/x/../feed.xml"])(
+    "lets the browser load server-only path %s after its dot segments",
+    (href, { onTestFinished }) => {
+      expect(clickHref(href, onTestFinished)).toBe(false);
+    },
+  );
 
   it.for(["/scan/example.com", "/about", "/", "/de/about", "/unsubscribe/token-123"])(
     "lets the Worker answer path %s without a locale",

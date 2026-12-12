@@ -244,6 +244,36 @@ describe("the scan page states", () => {
     expect(comparedRow).not.toContain("aria-pressed");
   });
 
+  it("links each site reference of an older report in the locale of a Dutch page", async () => {
+    const source = currentScan();
+    const withSiteReference: StoredScan = {
+      ...source,
+      categories: source.categories.map((category) => ({
+        ...category,
+        checkpoints: category.checkpoints.map((cp) => ({
+          ...cp,
+          references: [
+            { title: "Checkpoint page", url: "https://isagentready.com/en/methodology" },
+            { title: "Methodology", url: "/en/methodology?tab=scoring" },
+            { title: "Specification", url: "https://example.org/spec" },
+          ],
+        })),
+      })),
+    };
+    const html = await (
+      await paraglideMiddleware(new Request("https://isagentready.com/nl/scan/example.com"), () =>
+        Promise.resolve(
+          new Response(render(page(pageInput(withSiteReference, { locale: "nl" })), null, "nl")),
+        ),
+      )
+    ).text();
+    const links = hrefs(html);
+    expect(links).toContain("/nl/methodology");
+    expect(links).toContain("/nl/methodology?tab=scoring");
+    expect(links.filter((href) => href.includes("/en/methodology"))).toEqual([]);
+    expect(links).toContain("https://example.org/spec");
+  });
+
   it("renders a snapshot without the rescan form and without the badge", () => {
     const html = render(page(pageInput(currentScan(), { snapshot: true })));
     expect(html).not.toContain("data-rescan-form");
@@ -363,6 +393,15 @@ describe("internalDetailHref", () => {
     expect(internalDetailHref("/nl/../en/methodology/checkpoints/ia.llms-txt", "nl")).toBe(
       "/nl/methodology/checkpoints/ia.llms-txt",
     );
+  });
+
+  it("keeps the text of a relative URL that does not parse", () => {
+    // Before the fix, `new URL` threw for these paths, and the server answered 500.
+    for (const url of ["/\\", "/\\[::1"]) {
+      expect(internalDetailHref(url, "nl")).toBe(url);
+    }
+    // A backslash after the first slash starts a host, so this URL is not a page of the site.
+    expect(internalDetailHref("/\\evil.example/en/about", "nl")).toBe("/\\evil.example/en/about");
   });
 
   it("gives each site reference the locale of the page", () => {

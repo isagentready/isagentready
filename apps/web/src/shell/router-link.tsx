@@ -34,43 +34,41 @@ const serverOnlyPaths: ReadonlySet<string> = new Set([
 
 const localeServerOnly = /^\/(en|nl)\/(reports\/|feed\.xml$)/;
 
-const pathOf = (href: string): string => href.split(/[?#]/, 1)[0] ?? href;
+const routerOrigin = "https://router.invalid";
 
-/** The query of the href, without the fragment. */
-const queryOf = (href: string): URLSearchParams =>
-  new URLSearchParams(href.split("#", 1)[0]?.split("?").slice(1).join("?") ?? "");
+/**
+ * The URL of an internal href, as the browser resolves it on the current origin, or `null`. An
+ * href that does not parse, or that resolves to another origin (a backslash after the first
+ * slash starts a host), is not internal.
+ */
+const internalUrl = (href: string): URL | null => {
+  if (!href.startsWith("/") || href.startsWith("//") || !URL.canParse(href, routerOrigin)) {
+    return null;
+  }
+  const url = new URL(href, routerOrigin);
+  return url.origin === routerOrigin ? url : null;
+};
 
 /** The server answers `?export=` with a download, so the router does not handle it. */
 const serverOnlyParams: ReadonlyArray<string> = ["export"];
 
-const isServerOnly = (href: string): boolean => {
-  const path = pathOf(href);
-  const query = queryOf(href);
-  return (
-    serverOnlyParams.some((name) => query.has(name)) ||
-    serverOnlyPaths.has(path) ||
-    serverOnlyPrefixes.some((prefix) => path.startsWith(prefix)) ||
-    localeServerOnly.test(path)
-  );
-};
-
-const isInternal = (href: string): boolean =>
-  href.startsWith("/") && !href.startsWith("//") && !isServerOnly(href);
-
-const isPlainClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
-  event.button === 0 && ![event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean);
-
-/** The path of an internal href, with its dot segments resolved as the browser resolves them. */
-const resolvedPath = (href: string): string => new URL(href, "https://router.invalid").pathname;
+const isServerOnly = (url: URL): boolean =>
+  serverOnlyParams.some((name) => url.searchParams.has(name)) ||
+  serverOnlyPaths.has(url.pathname) ||
+  serverOnlyPrefixes.some((prefix) => url.pathname.startsWith(prefix)) ||
+  localeServerOnly.test(url.pathname);
 
 /**
  * Each page route of the router is below a locale. A path in another locale, or without a
  * locale, loads its document: the Worker redirects or serves it.
  */
-const keepsLocale = (href: string, currentPath: string): boolean => {
-  const target = localeFromPath(resolvedPath(href));
+const keepsLocale = (url: URL, currentPath: string): boolean => {
+  const target = localeFromPath(url.pathname);
   return target !== undefined && target === localeFromPath(currentPath);
 };
+
+const isPlainClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
+  event.button === 0 && ![event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean);
 
 /**
  * The router handles a plain click on an internal link that opens in the same tab and stays in
@@ -80,15 +78,18 @@ const routerHandles = (
   event: MouseEvent<HTMLAnchorElement>,
   props: LinkProps,
   currentPath: string,
-): boolean =>
-  [
-    !event.defaultPrevented,
-    isPlainClick(event),
-    isInternal(props.href),
-    keepsLocale(props.href, currentPath),
-    [undefined, "_self"].includes(props.target),
-    props.download === undefined,
-  ].every(Boolean);
+): boolean => {
+  if (
+    event.defaultPrevented ||
+    !isPlainClick(event) ||
+    ![undefined, "_self"].includes(props.target) ||
+    props.download !== undefined
+  ) {
+    return false;
+  }
+  const url = internalUrl(props.href);
+  return url !== null && !isServerOnly(url) && keepsLocale(url, currentPath);
+};
 
 const RouterAnchor = (props: LinkProps): ReactElement => {
   const navigate = useNavigate();
