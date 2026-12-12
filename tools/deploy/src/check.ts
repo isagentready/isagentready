@@ -62,38 +62,62 @@ export interface ResolvedTarget extends DeployTarget {
   readonly stack: string;
 }
 
-/** The flags of `alchemy deploy` without a value that the tool accepts. */
-const BOOLEAN_FLAGS: ReadonlyArray<string> = [
-  "--dry-run",
-  "--force",
-  "--yes",
-  "-y",
-  "--adopt",
-  "--detailed",
-  "--detect-drift",
-  "--help",
-  "-h",
-];
+/** The commands that the tool checks before Alchemy starts. */
+type Command = "deploy" | "destroy";
 
-/** The flags of `alchemy deploy` with a value that the tool accepts, as `<flag> <value>`. */
-const VALUE_FLAGS: ReadonlyArray<string> = [
-  "--stage",
-  "--profile",
-  "--config",
-  "-c",
-  "--include",
-  "--exclude",
-];
+/**
+ * The flags that the tool accepts for one command, and the text of its refusal. Alchemy prints an
+ * unknown flag in its own error, so the tool refuses each flag that this table does not hold
+ * (`alchemy deploy --help`, `alchemy destroy --help`). A value flag takes its value as the next
+ * argument, or after `=` for a long name. `alchemy destroy` lists `--include` and `--exclude`, but
+ * refuses them (`validateSelectionOptions` in `alchemy/src/Cli/commands/flags.ts`), so the
+ * destroy table does not hold them.
+ */
+const COMMANDS: Readonly<
+  Record<
+    Command,
+    {
+      readonly script: string;
+      readonly reason: string;
+      readonly booleanFlags: ReadonlyArray<string>;
+      readonly valueFlags: ReadonlyArray<string>;
+    }
+  >
+> = {
+  deploy: {
+    script: "stack-deploy",
+    reason:
+      "The check after the deploy must read the config and the profile of Alchemy with certainty.",
+    booleanFlags: [
+      "--dry-run",
+      "--force",
+      "--yes",
+      "-y",
+      "--adopt",
+      "--detailed",
+      "--detect-drift",
+      "--help",
+      "-h",
+    ],
+    valueFlags: ["--stage", "--profile", "--config", "-c", "--include", "--exclude"],
+  },
+  destroy: {
+    script: "stack-destroy",
+    reason:
+      "The guard reads each argument as Alchemy does, so that Alchemy prints no argument in an error.",
+    booleanFlags: ["--dry-run", "--yes", "-y", "--no-input", "--help", "-h"],
+    valueFlags: ["--stage", "--profile", "--config", "-c"],
+  },
+};
 
-/** The value flags that the tool also accepts as `<flag>=<value>`: the long names only. */
-const LONG_VALUE_FLAGS = Arr.filter(VALUE_FLAGS, Str.startsWith("--"));
-
-const unsupported = (message: string): Effect.Effect<never, DeployError> =>
-  Effect.fail(
-    new DeployError({
-      message: `pnpm stack:deploy does not accept ${message} The check after the deploy must read the config and the profile of Alchemy with certainty. Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join(BOOLEAN_FLAGS, ", ")}, ${Arr.join(VALUE_FLAGS, ", ")}.`,
-    }),
-  );
+const unsupported =
+  (command: Command) =>
+  (message: string): Effect.Effect<never, DeployError> =>
+    Effect.fail(
+      new DeployError({
+        message: `${COMMANDS[command].script} does not accept ${message} ${COMMANDS[command].reason} Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join([...COMMANDS[command].booleanFlags, ...COMMANDS[command].valueFlags], ", ")}.`,
+      }),
+    );
 
 /** The value flags that Alchemy accepts more than once. Each other flag must be unique. */
 const REPEATABLE_FLAGS: ReadonlyArray<string> = ["--include", "--exclude"];
@@ -128,58 +152,54 @@ interface Reading {
   readonly extra: number;
 }
 
-const select = (flag: string, value: string, extra: number): Effect.Effect<Reading, DeployError> =>
+const select = (
+  command: Command,
+  flag: string,
+  value: string,
+  extra: number,
+): Effect.Effect<Reading, DeployError> =>
   value === "" || (extra === 1 && Str.startsWith("-")(value))
-    ? unsupported(`"${flag}" without a value: "${flag}" needs a value.`)
+    ? unsupported(command)(`"${flag}" without a value: "${flag}" needs a value.`)
     : Effect.succeed({
         selection: { flag: canonicalFlag(flag), value },
         extra,
       });
 
-/** The characters of a long flag name: `--`, then ASCII letters, digits and dashes. */
-const LONG_FLAG_NAME = /^--[a-z0-9-]*/i;
-
-/**
- * The name of an unknown flag without its value. A long flag name keeps only the characters that
- * `LONG_FLAG_NAME` allows. An argument can hold the value after a space or another character
- * (`"--profile VALUE"`), so the name then ends with `...`. The `=` form keeps the plain name. A
- * short flag can hold its value directly after the letter (`-cVALUE`), so the name keeps the
- * letter only.
- */
-const flagName = (arg: string): string => {
-  if (!Str.startsWith("--")(arg)) {
-    return arg.length > 2 ? `${Str.slice(0, 2)(arg)}...` : arg;
-  }
-  const name = LONG_FLAG_NAME.exec(arg)?.[0] ?? "--";
-  const rest = Str.slice(name.length)(arg);
-  return rest === "" || Str.startsWith("=")(rest) ? name : `${name}...`;
-};
-
 /**
  * Reads the argument at `index`, or refuses it when the tool cannot read it with certainty. A
- * refusal names the flag, never a value: a refused argument can hold a secret.
+ * refusal holds only fixed text: a known flag name or the position of the argument. It holds no
+ * character of an argument, because an argument can hold a secret, a control character, or a
+ * value that is joined to a flag name (public issues #190 and #191).
  */
 const readArgument = (
+  command: Command,
   args: ReadonlyArray<string>,
   index: number,
 ): Effect.Effect<Reading, DeployError> => {
   const arg = args[index] ?? "";
-  if (Arr.contains(BOOLEAN_FLAGS, arg)) {
+  if (Arr.contains(COMMANDS[command].booleanFlags, arg)) {
     return Effect.succeed({ selection: { flag: canonicalFlag(arg), value: null }, extra: 0 });
   }
-  if (Arr.contains(VALUE_FLAGS, arg)) {
-    return select(arg, args[index + 1] ?? "", 1);
+  if (Arr.contains(COMMANDS[command].valueFlags, arg)) {
+    return select(command, arg, args[index + 1] ?? "", 1);
   }
-  const long = Arr.findFirst(LONG_VALUE_FLAGS, (flag) => Str.startsWith(`${flag}=`)(arg));
+  const long = Arr.findFirst(
+    Arr.filter(COMMANDS[command].valueFlags, Str.startsWith("--")),
+    (flag) => Str.startsWith(`${flag}=`)(arg),
+  );
   if (Option.isSome(long)) {
-    return select(long.value, Str.slice(long.value.length + 1)(arg), 0);
+    return select(command, long.value, Str.slice(long.value.length + 1)(arg), 0);
   }
   if (Str.startsWith("-")(arg)) {
-    return unsupported(`the flag "${flagName(arg)}".`);
+    return unsupported(command)(
+      `argument ${index + 1}: argument ${index + 1} is a flag that the check does not know.`,
+    );
   }
   return index === 0
-    ? select("--config", arg, 0)
-    : unsupported(`argument ${index + 1}: argument ${index + 1} is a value without a flag.`);
+    ? select(command, "--config", arg, 0)
+    : unsupported(command)(
+        `argument ${index + 1}: argument ${index + 1} is a value without a flag.`,
+      );
 };
 
 /** The first non-repeatable flag that appears more than once, or none. */
@@ -218,29 +238,30 @@ const selectionValue = (selections: ReadonlyArray<Selection>, flag: string): str
 
 /** The selections of all arguments: the flags first, then each operand after `--` as the config. */
 const readSelections = (
+  command: Command,
   args: ReadonlyArray<string>,
 ): Effect.Effect<ReadonlyArray<Selection>, DeployError> =>
   Effect.gen(function* () {
     const flags = flagsOf(args);
     const selections: Array<Selection> = [];
     for (let index = 0; index < flags.length; index += 1) {
-      const reading = yield* readArgument(flags, index);
+      const reading = yield* readArgument(command, flags, index);
       selections.push(reading.selection);
       index += reading.extra;
     }
     for (const operand of operandsOf(args)) {
-      const reading = yield* select("--config", operand, 0);
+      const reading = yield* select(command, "--config", operand, 0);
       selections.push(reading.selection);
     }
     return selections;
   });
 
 /**
- * The target of `alchemy deploy`. The tool reads only the argument forms that it reads exactly as
+ * The target of `alchemy deploy` or `alchemy destroy`. The tool reads only the argument forms that it reads exactly as
  * the Alchemy CLI does, and refuses each other form before the deploy starts. Another reading
  * than that of Alchemy would check the stack of another stage, config or profile.
  *
- * - A flag of `BOOLEAN_FLAGS`, or a flag of `VALUE_FLAGS` with its value as the next argument.
+ * - A boolean flag of `COMMANDS`, or a value flag of `COMMANDS` with its value as the next argument.
  * - A long value flag as `<flag>=<value>`.
  * - The config as the first argument.
  * - The config after the first `--`. Alchemy reads each argument after `--` as an operand, also
@@ -255,22 +276,24 @@ const readSelections = (
  * - A single `--help` or `-h` prints help in Alchemy before local flags validate, so it bypasses
  *   other boolean duplicates and the stage pattern while still refusing duplicate help flags.
  */
-export const deployTarget = (
+export const commandTarget = (
+  command: Command,
   args: ReadonlyArray<string>,
 ): Effect.Effect<DeployTarget, DeployError> =>
   Effect.gen(function* () {
-    const selections = yield* readSelections(args);
+    const refuseArgument = unsupported(command);
+    const selections = yield* readSelections(command, args);
     const helpCount = Arr.filter(selections, (selection) => selection.flag === "--help").length;
     if (helpCount > 1) {
-      return yield* unsupported('"--help" more than once.');
+      return yield* refuseArgument('"--help" more than once.');
     }
     const isHelp = helpCount === 1;
     const duplicate = duplicateFlag(selections, isHelp);
     if (Option.isSome(duplicate)) {
-      return yield* unsupported(`"${duplicate.value}" more than once.`);
+      return yield* refuseArgument(`"${duplicate.value}" more than once.`);
     }
     if (!isHelp && filtersDriftDetection(selections)) {
-      return yield* unsupported(
+      return yield* refuseArgument(
         '"--detect-drift" with "--include" or "--exclude": Alchemy refuses this combination.',
       );
     }
@@ -278,17 +301,22 @@ export const deployTarget = (
     const profile = selectionValue(selections, "--profile");
     const config = selectionValue(selections, "--config");
     if (stage === null) {
-      return yield* unsupported(
-        "a deploy without --stage: pnpm stack:deploy needs --stage <name>.",
+      return yield* refuseArgument(
+        `a command without --stage: ${COMMANDS[command].script} needs --stage <name>.`,
       );
     }
     if (!isHelp && !STAGE_NAME_PATTERN.test(stage)) {
-      return yield* unsupported(
+      return yield* refuseArgument(
         'an invalid "--stage" value: a stage name must match ^[a-z0-9][-_a-z0-9]*$ (case-insensitive).',
       );
     }
     return { stage, profile, config };
   });
+
+/** The target of `alchemy deploy` (`commandTarget`). */
+export const deployTarget = (
+  args: ReadonlyArray<string>,
+): Effect.Effect<DeployTarget, DeployError> => commandTarget("deploy", args);
 
 /**
  * The arguments of `alchemy state read` for the stack outputs of a target. The config selects the
@@ -523,7 +551,7 @@ export const stackNameOf = (
   const refuseConfig = (reason: string): Effect.Effect<never, DeployError> =>
     Effect.fail(
       new DeployError({
-        message: `pnpm stack:deploy cannot read the stack name from the Alchemy config: ${reason} Export Alchemy.Stack("<name>", { ... }, ...) or Stack("<name>", { ... }, ...) as the default export with a literal stack name and plain options.`,
+        message: `stack-deploy cannot read the stack name from the Alchemy config: ${reason} Export Alchemy.Stack("<name>", { ... }, ...) or Stack("<name>", { ... }, ...) as the default export with a literal stack name and plain options.`,
       }),
     );
   const parsed = parse(configPath, source, { sourceType: "module" });

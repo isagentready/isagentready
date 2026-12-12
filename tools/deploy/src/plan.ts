@@ -1,5 +1,5 @@
 /**
- * The decisions of `pnpm stack:deploy` (`main.ts`). The functions read no file and start no
+ * The decisions of `stack-deploy` (`main.ts`). The functions read no file and start no
  * process, so the tests give them each case.
  */
 import * as Arr from "effect/Array";
@@ -35,7 +35,7 @@ export class DeployError extends Schema.TaggedError<DeployError>()(
 ) {}
 
 /**
- * The exit code of `pnpm stack:deploy` when the deploy and the check after it passed, but a Fallow
+ * The exit code of `stack-deploy` when the deploy and the check after it passed, but a Fallow
  * Cloud step (inventory upload or registration) failed. The value is
  * `EX_TEMPFAIL` of `sysexits.h`: a new deploy can send the Fallow Cloud steps again. Exit code 1
  * stays the code of a deploy or a check that failed.

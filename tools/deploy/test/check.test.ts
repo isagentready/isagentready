@@ -201,13 +201,17 @@ describe("deployTarget", () => {
 
   it("refuses a flag that it does not know: its value could be the config", () => {
     expect(refusal(["--log-format", "json", "alternate.ts", "--stage", "x"])).toContain(
-      '"--log-format"',
+      "argument 1 is a flag that the check does not know",
     );
   });
 
   it("refuses combined short flags", () => {
-    expect(refusal(["-yc=alternate.ts", "--stage", "x"])).toContain('"-y..."');
-    expect(refusal(["-c=alternate.ts", "--stage", "x"])).toContain('"-c..."');
+    expect(refusal(["-yc=alternate.ts", "--stage", "x"])).toContain(
+      "argument 1 is a flag that the check does not know",
+    );
+    expect(refusal(["-c=alternate.ts", "--stage", "x"])).toContain(
+      "argument 1 is a flag that the check does not know",
+    );
   });
 
   it("refuses a positional config after another argument", () => {
@@ -219,42 +223,27 @@ describe("deployTarget", () => {
     );
   });
 
-  it("never prints the value of a refused argument", () => {
-    const message = refusal(["--token=EXAMPLE_ONLY", "--stage", "x"]);
-    expect(message).toContain('"--token"');
-    expect(message).not.toContain("EXAMPLE_ONLY");
+  it("never prints a character of a refused flag (public issues #190 and #191)", () => {
+    for (const arg of [
+      "--token=EXAMPLE_ONLY",
+      "--profileEXAMPLE_ONLY",
+      "--profile EXAMPLE_ONLY",
+      "--token\tEXAMPLE_ONLY",
+      "--t\u00f6kenEXAMPLE_ONLY",
+      "-cEXAMPLE_ONLY",
+      "-xEXAMPLE_ONLY",
+      "-\nEXAMPLE_ONLY",
+      "-x",
+    ]) {
+      const message = refusal(["--stage", "x", arg]);
+      expect(message).toContain("argument 3 is a flag that the check does not know");
+      expect(message).not.toContain("EXAMPLE_ONLY");
+      expect(Arr.every(Str.split("")(message ?? ""), (character) => character >= " ")).toBe(true);
+    }
     expect(refusal(["--stage", "x", "EXAMPLE_ONLY"])).not.toContain("EXAMPLE_ONLY");
     expect(refusal(["--config", "EXAMPLE_ONLY", "-c", "b.ts", "--stage", "x"])).not.toContain(
       "EXAMPLE_ONLY",
     );
-  });
-
-  it("never prints a value that is attached to a short flag", () => {
-    for (const [arg, name] of [
-      ["-cEXAMPLE_ONLY", '"-c..."'],
-      ["-xEXAMPLE_ONLY", '"-x..."'],
-      ["-cEXAMPLE_ONLY=more", '"-c..."'],
-    ] as const) {
-      const message = refusal(["--stage", "x", arg]);
-      expect(message).toContain(name);
-      expect(message).not.toContain("EXAMPLE_ONLY");
-    }
-    expect(refusal(["--stage", "x", "-x"])).toContain('"-x"');
-  });
-
-  it("never prints a value that shares one argument with a long flag", () => {
-    for (const [arg, name] of [
-      ["--profile EXAMPLE_ONLY", '"--profile..."'],
-      ["--token\tEXAMPLE_ONLY", '"--token..."'],
-      ["--token:EXAMPLE_ONLY", '"--token..."'],
-      ["--tökenEXAMPLE_ONLY", '"--t..."'],
-      ["--\u00e9EXAMPLE_ONLY", '"--..."'],
-      ["--token=EXAMPLE_ONLY more", '"--token"'],
-    ] as const) {
-      const message = refusal(["--stage", "x", arg]);
-      expect(message).toContain(name);
-      expect(message).not.toContain("EXAMPLE_ONLY");
-    }
   });
 
   it("refuses more than one config, and a flag without a value", () => {

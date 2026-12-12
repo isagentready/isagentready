@@ -1,5 +1,5 @@
 /**
- * The scope of the static inventory that `pnpm stack:deploy` uploads to Fallow Cloud
+ * The scope of the static inventory that `stack-deploy` uploads to Fallow Cloud
  * (docs/operations/fallow-cloud.md).
  *
  * The runner containers and the API Worker send runtime coverage. An inventory of the whole

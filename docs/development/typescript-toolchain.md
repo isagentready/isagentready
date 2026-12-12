@@ -197,8 +197,8 @@ Two runs of the lane in two worktrees can run at the same time on one machine. E
 ### 4. Deploy and destroy on Cloudflare
 
 ```sh
-pnpm stack:deploy --stage phase0-proof --yes
-pnpm stack:destroy --stage phase0-proof --yes
+tools/deploy/bin/stack-deploy --stage phase0-proof --yes
+tools/deploy/bin/stack-destroy --stage phase0-proof --yes
 ```
 
 The run used the wrangler OAuth token of this machine through `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, set only in the process environment. The token has the scopes `workers_scripts`, `d1`, `containers` and `cloudchamber`. A token with these scopes is enough.

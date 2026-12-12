@@ -1,5 +1,5 @@
 /**
- * The entries of `pnpm stack:deploy` and `pnpm stack:destroy` refuse a stage that does not match
+ * The entries of `stack-deploy` and `stack-destroy` refuse a stage that does not match
  * `ISAGENTREADY_ENV` before Alchemy starts. A stand-in `alchemy` on the PATH records each call,
  * so the test proves that no refused command reaches Alchemy. After a deploy, the entry reads the
  * stack outputs and checks `/health/detailed` of a stand-in Website Worker.
@@ -14,6 +14,7 @@ import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import { argumentsFile } from "./support/entryArguments.ts";
 import { alchemyStandIn, OK, website, type Answer } from "./support/standIns.ts";
 
 const ENTRIES = {
@@ -72,16 +73,17 @@ const runEntry = (
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
-        ChildProcess.make(
-          process.execPath,
-          [
-            ...nodeArgs,
-            ENTRIES[entry],
-            ...extraArgs,
-            ...(stage === null ? [] : ["--stage", stage]),
-          ],
-          { env: { ...variables, PATH: `${bin}:${searchPath}`, ISAGENTREADY_ENV: environment } },
-        ),
+        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES[entry]], {
+          env: {
+            ...variables,
+            ...(yield* argumentsFile([
+              ...extraArgs,
+              ...(stage === null ? [] : ["--stage", stage]),
+            ])),
+            PATH: `${bin}:${searchPath}`,
+            ISAGENTREADY_ENV: environment,
+          },
+        }),
       );
       const [stderr, exitCode] = yield* Effect.all(
         [Stream.mkString(Stream.decodeText(handle.stderr)), handle.exitCode],
@@ -94,7 +96,7 @@ const runEntry = (
     }),
   );
 
-describe.each(["deploy", "destroy"] as const)("pnpm stack:%s", (entry) => {
+describe.each(["deploy", "destroy"] as const)("stack-%s", (entry) => {
   it.effect("refuses prd without ISAGENTREADY_ENV=production", () =>
     Effect.gen(function* () {
       const result = yield* runEntry(entry, "prd", "preview");
@@ -182,7 +184,7 @@ const DEMO_STACK_CONFIG =
   'import * as Layer from "effect/Layer";\n' +
   'export default Alchemy.Stack("demo", { providers: Layer.empty, state: Alchemy.localState() }, Effect.succeed({}));\n';
 
-describe("pnpm stack:deploy with an alternate Alchemy config", () => {
+describe("stack-deploy with an alternate Alchemy config", () => {
   it.effect("reads the stack outputs of the stack declared by the alternate config", () =>
     Effect.gen(function* () {
       const config = yield* writeAlternateConfig("alternate.mjs", DEMO_STACK_CONFIG);
@@ -270,7 +272,7 @@ describe("pnpm stack:deploy with an alternate Alchemy config", () => {
   );
 });
 
-describe("pnpm stack:deploy with the -- separator", () => {
+describe("stack-deploy with the -- separator", () => {
   it.effect("passes the config after -- to Alchemy and reads the stack outputs of it", () =>
     Effect.gen(function* () {
       const config = yield* writeAlternateConfig("alternate.ts", DEMO_STACK_CONFIG);
@@ -306,7 +308,7 @@ describe("pnpm stack:deploy with the -- separator", () => {
   );
 });
 
-describe("pnpm stack:deploy with arguments that it cannot read with certainty", () => {
+describe("stack-deploy with arguments that it cannot read with certainty", () => {
   it.effect.each([
     ["--log-format", "json", "alternate.ts"],
     ["-yc=alternate.ts"],
@@ -315,7 +317,7 @@ describe("pnpm stack:deploy with arguments that it cannot read with certainty", 
     Effect.gen(function* () {
       const result = yield* runEntry("deploy", "pr-12", "preview", args);
       expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain("pnpm stack:deploy does not accept");
+      expect(result.stderr).toContain("stack-deploy does not accept");
       expect(result.alchemyArgs).toBeNull();
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -373,9 +375,10 @@ const runCoverageDeploy = (
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
-        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy, ...deployArgs], {
+        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy], {
           cwd: repository,
           env: {
+            ...(yield* argumentsFile(deployArgs)),
             PATH: `${bin}:${searchPath}`,
             ISAGENTREADY_ENV: environment,
             FALLOW_API_KEY: "fallow_live_k1_entries-test-value",
@@ -415,7 +418,7 @@ const COVERAGE_SUMMARY = "The requested deploy and the check passed for ";
 /** The number of times that `text` holds `part`. */
 const occurrences = (text: string, part: string): number => Str.split(part)(text).length - 1;
 
-describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
+describe("stack-deploy with the Fallow Cloud keys", () => {
   it.live(
     "checks the API Worker also when Fallow Cloud refuses the registration, and exits 75",
     () =>
@@ -521,7 +524,7 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
         ]) {
           const result = yield* runCoverageDeploy({}, REGISTERED, [], args, "preview");
           expect(result.exitCode).toBe(1);
-          expect(result.stderr).toContain("pnpm stack:deploy does not accept");
+          expect(result.stderr).toContain("stack-deploy does not accept");
           expect(result.fallowArgs).toEqual([]);
           expect(result.alchemyArgs).toBeNull();
           expect(result.fallowCloudPaths).toEqual([]);
@@ -532,7 +535,7 @@ describe("pnpm stack:deploy with the Fallow Cloud keys", () => {
   );
 });
 
-describe("pnpm stack:deploy without the Fallow Cloud keys", () => {
+describe("stack-deploy without the Fallow Cloud keys", () => {
   it.effect("deploys and checks the API Worker when oxc-parser does not load", () =>
     Effect.gen(function* () {
       const result = yield* runEntry("deploy", "pr-12", "preview", [], {}, MISSING_PARSER);
@@ -542,7 +545,7 @@ describe("pnpm stack:deploy without the Fallow Cloud keys", () => {
   );
 });
 
-describe("the hourly production deploy: pnpm stack:deploy --stage prd --yes", () => {
+describe("the hourly production deploy: stack-deploy --stage prd --yes", () => {
   const HOURLY = ["--stage", "prd", "--yes"];
 
   it.effect("deploys and checks prd without the Fallow Cloud keys, and exits 0", () =>

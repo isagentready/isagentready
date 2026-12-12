@@ -22,9 +22,10 @@ catalog:
   vite-plus: 1.8.0
   parse5: 8.1.1
 
-# pnpm prints the command of a script with all its arguments at the level info.
-# An argument of pnpm stack:deploy or pnpm stack:destroy can hold a secret (issue #182).
-# The level warn stops that line. Errors and warnings still show.
+# pnpm prints the command of a script with all its arguments at the level info (issue #182).
+# The level warn stops that line. Errors and warnings still show. pnpm still prints the
+# arguments in some error messages (issue #186), so the deploy and destroy entries are not
+# pnpm scripts: see tools/deploy/bin.
 loglevel: warn
 
 # These versions are younger than the minimum release age of pnpm.

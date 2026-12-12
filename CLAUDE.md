@@ -8,7 +8,7 @@ Node 24.11.1 or later, pnpm 11, and Docker for the runner containers.
 
 ```bash
 pnpm install                 # Installs workspace dependencies, patches oxlint and tsrs, and writes the font data
-pnpm generate                # Writes font data and compiles the message catalog. pnpm check, test, fallow, test:stack, stack:dev and stack:deploy run it first
+pnpm generate                # Writes font data and compiles the message catalog. pnpm check, test, fallow, test:stack, stack:dev and tools/deploy/bin/stack-deploy run it first
 pnpm check                   # vp check --deny-warnings: format, lint and tsrs type check
 pnpm test                    # vp test: unit tests of each package
 pnpm test:stack              # Full stack tests in local workerd and Docker
@@ -18,13 +18,15 @@ pnpm content:check           # No 1Password reference, numbered workers.dev host
 pnpm test:parity             # The parity lane of the outbound transport. Needs OUTBOUND_TRANSPORT_RECORDINGS.
 pnpm stack:dev               # varlock run -- alchemy dev with local state
 tooling/dev-without-credentials.sh --stage <name>   # alchemy dev without Cloudflare credentials
-ISAGENTREADY_ENV=preview pnpm stack:deploy --stage <name>   # Deploys a preview stage
-ISAGENTREADY_ENV=preview pnpm stack:destroy --stage <name>  # Destroys a preview stage
+ISAGENTREADY_ENV=preview tools/deploy/bin/stack-deploy --stage <name>   # Deploys a preview stage
+ISAGENTREADY_ENV=preview tools/deploy/bin/stack-destroy --stage <name>  # Destroys a preview stage
 pnpm api:contract            # Checks the OpenAPI contract against apps/web/public/openapi.json
 pnpm env:scan                # varlock scan: verifies no secret value is in a tracked file
 ```
 
 Configuration and secrets follow `.env.schema` (Varlock). Copy `.env.stage.example` to configure a Cloudflare preview or production stage. Add every new configuration variable to `.env.schema` in the same change: `tools/env/test/contract.test.ts` fails otherwise.
+
+The deploy and destroy scripts are not pnpm scripts: pnpm prints the arguments of a script in some messages. Call `tools/deploy/bin/stack-deploy` and `tools/deploy/bin/stack-destroy` directly. Do not pass a secret as an argument to any pnpm command.
 
 Use the pinned `cf` (`pnpm exec cf`) for Cloudflare commands, never a global wrangler. Set `CF_SEND_TELEMETRY=false` in scripts. Local D1 runs through `tooling/d1/local.ts`.
 

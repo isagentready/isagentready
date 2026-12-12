@@ -407,7 +407,7 @@ export CLOUDFLARE_API_TOKEN=…   # scopes: workers_scripts, d1, containers, clo
 export CLOUDFLARE_ACCOUNT_ID=…
 export REPORT_DOWNLOAD_SECRETS="$(openssl rand -hex 32)"
 export RENDERING_TEST_HOOKS=1 ALCHEMY_TEST_STAGE=rendering-proof
-pnpm stack:deploy --stage rendering-proof --yes
+tools/deploy/bin/stack-deploy --stage rendering-proof --yes
 API=<apiUrl from the deploy output>
 curl -s -X POST "$API/api/v1/scan" -H 'content-type: application/json' -d '{"url":"https://example.com"}'
 # wait until GET $API/api/v1/scan/example.com is completed, then read its id as SCAN_ID
@@ -416,7 +416,7 @@ curl -s -X POST "$API/internal/test/report-requests" -H 'content-type: applicati
 curl -s "$API/internal/test/report-requests/<requestId>"          # status, prints, token
 curl -s -o report.pdf -H "x-report-download-token: <token>" "$API/internal/reports/download" && pdfinfo report.pdf
 curl -s -D - -o og.png "$API/og/scan/example.com"
-ISAGENTREADY_ENV=preview pnpm stack:destroy --stage rendering-proof --yes
+ISAGENTREADY_ENV=preview tools/deploy/bin/stack-destroy --stage rendering-proof --yes
 CF_SEND_TELEMETRY=false ISAGENTREADY_ENV=preview pnpm exec varlock run -- \
   node_modules/.bin/cf containers images delete <the image of the stage>
 ```

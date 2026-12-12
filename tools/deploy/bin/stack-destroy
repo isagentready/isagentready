@@ -1,0 +1,30 @@
+#!/bin/sh
+# Destroys a stage: tools/deploy/bin/stack-destroy --stage <name> [flags].
+#
+# This script replaces `pnpm stack:destroy`. pnpm prints the arguments of a script in some error
+# messages and in the ndjson reporter, and pnpm reads `--env-file` itself before a script starts
+# (public issues #186 and #187). pnpm does not see the arguments of this script.
+#
+# No argument goes on a command line or in the environment: Varlock prints its command line when
+# the command does not start, Node can print the environment of a child process, and Node reads
+# `--env-file` also after the path of a script. The script writes the arguments with the shell
+# builtin printf to a file that only the user can read, each argument with a NUL byte at the end.
+# STACK_ARGUMENTS_FILE names the file. Then the script replaces its own process with run-entry
+# (exec), so the process list holds no argument while the entry runs. The entry reads and removes
+# the file (tools/deploy/src/run.ts, entryArguments), and run-entry removes it when it ends.
+# The script prints no argument, and the guards in tools/deploy/src print only fixed text.
+set -eu
+cd "$(dirname -- "$0")/../../.."
+# pnpm put node_modules/.bin on the PATH for a script. The deploy steps start alchemy and fallow.
+PATH="$PWD/node_modules/.bin:$PATH"
+export PATH
+umask 077
+STACK_ARGUMENTS_FILE=$(mktemp "${TMPDIR:-/tmp}/stack-arguments.XXXXXX")
+export STACK_ARGUMENTS_FILE
+trap 'rm -f "$STACK_ARGUMENTS_FILE"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [ "$#" -gt 0 ]; then
+  printf '%s\0' "$@" > "$STACK_ARGUMENTS_FILE"
+fi
+exec /bin/sh tools/deploy/bin/run-entry destroy.ts
