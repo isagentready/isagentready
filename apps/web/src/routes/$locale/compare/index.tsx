@@ -1,4 +1,4 @@
-import { boundScanInput } from "@isagentready/api/scan-target";
+import { normalizeCompareInput } from "@isagentready/api/scan-target";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { CompareLoadView } from "../../../pages/compare-page.tsx";
@@ -15,7 +15,7 @@ type CompareSearch = {
 };
 
 const searchString = (value: unknown): string | undefined =>
-  ["string", "number"].includes(typeof value) ? boundScanInput(String(value)) : undefined;
+  ["string", "number"].includes(typeof value) ? normalizeCompareInput(String(value)) : undefined;
 
 const Page = (): ReactElement | null => (
   <CompareLoadView context={Route.useRouteContext()} loaded={Route.useLoaderData()} />

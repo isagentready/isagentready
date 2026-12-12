@@ -3,7 +3,7 @@
  * loaders. Port of the SEO of `CompareLive`. The components live in
  * `compare-page.tsx`, so the router can load them in the chunk of the route.
  */
-import { boundScanInput, scanTarget, URL_TOO_LONG } from "@isagentready/api/scan-target";
+import { compareTarget, URL_TOO_LONG } from "@isagentready/api/scan-target";
 import { downcase } from "@isagentready/scanner/elixir";
 import { compareScoreSummary } from "./compare-summary.ts";
 import { m } from "@isagentready/i18n";
@@ -144,36 +144,19 @@ const fallbackOf = (value: string): string =>
     .replace(/^www\./u, "")
     .replace(/\/.*$/su, "");
 
-const preservesRefusal = (candidate: string, message: string): boolean => {
-  const result = scanTarget(candidate);
-  return !result.ok && result.message === message;
-};
-
 /**
- * The prefill of `/compare/:a`: the domain that the compare scans (`scanTarget`), without
- * each leading `www.` label. An input that `scanTarget` refuses stays refused with the same
- * error after `<input type="text">` strips CR and LF, so that the compare reports it on submit.
+ * The prefill of `/compare/:a`: the domain that the compare scans (`compareTarget`), without
+ * each leading `www.` label. An input that `compareTarget` refuses stays refused with the same
+ * error after HTML parsing and `<input type="text">` submit.
  */
 export const normalizeCompareDomain = (input: string): string => {
-  const target = scanTarget(input);
+  const target = compareTarget(input);
   if (target.ok) {
     return target.domain;
   }
   if (target.message === URL_TOO_LONG) {
-    // A browser strips CR and LF from `<input type="text">` before it sends the form.
-    // Replace each line break with a space (same UTF-8 byte length) so the form sent again
-    // gets the same length error.
-    return boundScanInput(input.replaceAll(/[\r\n]/g, " "));
+    return target.value;
   }
-  const stripped = boundScanInput(input.replaceAll(/[\r\n]/g, ""));
-  const spaced = boundScanInput(input.replaceAll(/[\r\n]/g, " "));
-  const candidates = [
-    fallbackOf(stripped),
-    stripped,
-    fallbackOf(spaced),
-    spaced,
-    fallbackOf(spaced).replaceAll("@", " "),
-    spaced.replaceAll("@", " "),
-  ];
-  return candidates.find((candidate) => preservesRefusal(candidate, target.message)) ?? stripped;
+  const fallback = compareTarget(fallbackOf(target.value));
+  return !fallback.ok && fallback.message === target.message ? fallback.value : target.value;
 };
