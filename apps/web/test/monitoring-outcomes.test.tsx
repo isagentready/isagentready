@@ -155,6 +155,9 @@ const endlessUpload = (
     },
     cancel: () => {
       cancelled = true;
+      // In workerd, a stalled client body does not settle a cancel. The abort of a pipe from it
+      // then never settles either.
+      return behavior === "stall" ? new Promise<void>(() => undefined) : undefined;
     },
   });
   const init: RequestInit & { readonly duplex: "half" } = {

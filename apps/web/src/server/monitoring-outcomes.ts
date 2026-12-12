@@ -104,6 +104,9 @@ export const discardDeadlineMs = 10_000;
  * still sends the body then loses the answer. A body that declares more than
  * the bound stays unread: its client gets the close. At the bound or at the
  * deadline, the read stops and cancels the rest of the body.
+ *
+ * The answer does not wait for the abort to settle: in workerd, the abort of
+ * a pipe from a stalled client body settles only when the client sends again.
  */
 const discardUpload = async (request: Request, limit: number): Promise<void> => {
   const declared = Number(request.headers.get("content-length") ?? "0");
@@ -111,11 +114,18 @@ const discardUpload = async (request: Request, limit: number): Promise<void> => 
     return;
   }
   const stop = new AbortController();
-  const deadline = setTimeout(() => stop.abort(), discardDeadlineMs);
-  await capped(request.body, limit)
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      stop.abort();
+      resolve();
+    }, discardDeadlineMs);
+  });
+  const drained = capped(request.body, limit)
     .pipeTo(new WritableStream(), { signal: stop.signal })
     .catch((): undefined => undefined);
-  clearTimeout(deadline);
+  await Promise.race([drained, deadline]);
+  clearTimeout(timer);
 };
 
 /** Answers before the upload is used, after the client sent all of it. */
