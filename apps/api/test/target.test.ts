@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
+import { globallyRoutable } from "@isagentready/outbound-transport/address-policy";
+import { parseAddress } from "@isagentready/outbound-transport/ip-address";
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { boundScanInput, publicDomain, scanTarget } from "../src/scans/target.ts";
 
@@ -46,7 +50,7 @@ describe("publicDomain", () => {
       expect(publicDomain(input)).toBe("bücher.example");
     }
 
-    expect(publicDomain("xn--bcher-kva.example")).toBe("xn--bcher-kva.example");
+    expect(publicDomain("xn--bcher-kva.example")).toBe("bücher.example");
   });
 });
 
@@ -352,11 +356,17 @@ describe("scanTarget", () => {
       url: "https://straße.de/",
       domain: "straße.de",
     });
-    expect(scanTarget("https://xn--bcher-kva.example")).toEqual({
-      ok: true,
-      url: "https://xn--bcher-kva.example/",
-      domain: "xn--bcher-kva.example",
-    });
+    for (const input of [
+      "https://xn--bcher-kva.example",
+      "https://XN--BCHER-KVA.example.",
+      "https://ｘｎ--bcher-kva.example",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: true,
+        url: "https://bücher.example/",
+        domain: "bücher.example",
+      });
+    }
 
     expect(scanTarget("https://１.１.１.１")).toEqual({
       ok: true,
@@ -371,6 +381,8 @@ describe("scanTarget", () => {
       "https://0x7f.0.0.1",
       "https://ｗｗｗ.localhost",
       "https://ｗｗｗ.loc\u00adalhost",
+      "https://www.loc\u00adalhost",
+      "https://loc\u00adalhost",
     ]) {
       expect(scanTarget(local)).toEqual({
         ok: false,
@@ -383,7 +395,6 @@ describe("scanTarget", () => {
       "https://ｗｗｗ.127.0.0.1",
       "https://\u00ad.example.com",
       "https://example.com.\u00ad",
-      "https://www.loc\u00adalhost",
     ]) {
       expect(scanTarget(invalid)).toEqual({
         ok: false,
@@ -391,6 +402,199 @@ describe("scanTarget", () => {
       });
     }
   });
+
+  it("refuses `xn--` labels whose payload is not valid punycode", () => {
+    for (const input of [
+      "https://xn--zz.example",
+      "https://xn--a.example",
+      "https://xn--abc-.example",
+      "https://sub.xn--zz.example",
+      "https://example.xn--a",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+    expect(scanTarget("https://xn--ls8h.example")).toMatchObject({
+      ok: true,
+      domain: "💩.example",
+    });
+  });
+
+  it("refuses an unclosed IPv6 bracket as an invalid domain", () => {
+    for (const input of [
+      "https://[2606:4700::1",
+      "https://[::1",
+      "[2606:4700::1/x",
+      "https://[2606",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+  });
+
+  it("refuses private addresses in each IP literal form", () => {
+    for (const input of [
+      "https://0x7f.0.0.1",
+      "https://0177.0.0.1",
+      "https://2130706433",
+      "https://0x7f000001",
+      "https://127.1",
+      "https://0x0a.1",
+      "https://[::ffff:127.0.0.1]",
+      "https://[::FFFF:7F00:1]",
+      "https://[0:0:0:0:0:0:0:1]",
+      "https://[fe80::1]",
+      "https://foo.localhost",
+      "https://WWW.Foo.LOCALHOST.",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Cannot scan local or private addresses",
+      });
+    }
+    expect(scanTarget("https://0x8.8.8.8")).toEqual({
+      ok: true,
+      url: "https://8.8.8.8/",
+      domain: "8.8.8.8",
+    });
+  });
+});
+
+const labelTokens = [
+  "a",
+  "b",
+  "z",
+  "0",
+  "1",
+  "8",
+  "127",
+  "10",
+  "0x7f",
+  "0x0a",
+  "0177",
+  "192",
+  "168",
+  "169",
+  "254",
+  "2130706433",
+  "xn--bcher-kva",
+  "xn--zz",
+  "xn--a",
+  "xn--ls8h",
+  "xn--",
+  "bcher",
+  "-",
+  "localhost",
+  "ｌｏｃａｌｈｏｓｔ",
+  "example",
+  "com",
+  "ｅ",
+  "Ｅ",
+  "１",
+  "E",
+  "ü",
+  "u\u0308",
+  "Σ",
+  "ß",
+  "ﬁ",
+  "\u00ad",
+  "\u200b",
+  "_",
+  "%",
+  "ffff",
+  "fe80",
+  "::1",
+  ":",
+];
+
+const hostInput = Schema.Struct({
+  scheme: Schema.Literals(["", "https://", "http://", "HTTPS://"]),
+  prefix: Schema.Literals(["", "", "www.", "ｗｗｗ.", "WWW.www.", "[", "user@", "@"]),
+  labels: Schema.NonEmptyArray(
+    Schema.Struct({
+      parts: Schema.NonEmptyArray(Schema.Literals(labelTokens)),
+      separator: Schema.Literals([".", ".", ".", ".", "。", "．", ".."]),
+    }),
+  ),
+  last: Schema.NonEmptyArray(Schema.Literals(labelTokens)),
+  suffix: Schema.Literals(["", "", ".", "。", "]", ":443", ":0", "/x", ":8080/p?q#f", "%2e"]),
+});
+
+const hostString = (input: typeof hostInput.Type): string =>
+  `${input.scheme}${input.prefix}${Arr.join(
+    Arr.map(input.labels, (label) => `${Arr.join(label.parts, "")}${label.separator}`),
+    "",
+  )}${Arr.join(input.last, "")}${input.suffix}`;
+
+const fullWidth = (value: string): string =>
+  Arr.join(
+    Arr.map(Str.split(value, ""), (char) =>
+      /[a-z0-9]/.test(char)
+        ? String.fromCodePoint(Option.getOrElse(Str.codePointAt(0)(char), () => 0) + 0xfee0)
+        : char,
+    ),
+    "",
+  );
+
+const isLocalOrPrivate = (hostname: string): boolean => {
+  const bare = Str.startsWith(hostname, "[") ? Str.slice(hostname, 1, -1) : hostname;
+  const address = parseAddress(bare);
+  return (
+    bare === "localhost" ||
+    Str.endsWith(bare, ".localhost") ||
+    (address !== undefined && !globallyRoutable(address))
+  );
+};
+
+describe("scanTarget properties", () => {
+  it.prop(
+    "accepts no host that is local or private after WHATWG canonicalization",
+    [hostInput],
+    ([generated]) => {
+      const input = hostString(generated);
+      const target = scanTarget(input);
+      if (!target.ok) {
+        return;
+      }
+      const hostname = new URL(target.url).hostname;
+      expect(isLocalOrPrivate(hostname)).toBe(false);
+      const inputUrl = URL.canParse(input) ? new URL(input) : undefined;
+      if (inputUrl !== undefined && /^https?:$/.test(inputUrl.protocol)) {
+        expect(isLocalOrPrivate(inputUrl.hostname)).toBe(false);
+      }
+    },
+    { arbitrary: { runs: 5000 } },
+  );
+
+  it.prop(
+    "gives one website domain to each form of one canonical host",
+    [hostInput],
+    ([generated]) => {
+      const target = scanTarget(hostString(generated));
+      if (!target.ok) {
+        return;
+      }
+      const ascii = new URL(target.url).hostname;
+      for (const variant of [
+        target.url,
+        target.domain,
+        ascii,
+        Str.toUpperCase(ascii),
+        `www.${ascii}`,
+        `${ascii}.`,
+        `http://WWW.${ascii}.:8080/x?y#z`,
+        fullWidth(ascii),
+      ]) {
+        expect(scanTarget(variant)).toMatchObject({ ok: true, domain: target.domain });
+        expect(publicDomain(variant)).toBe(target.domain);
+      }
+    },
+    { arbitrary: { runs: 5000 } },
+  );
 });
 
 describe("boundScanInput", () => {
