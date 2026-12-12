@@ -300,21 +300,39 @@ export const prefersMarkdown = (accept: string | null): boolean => {
   );
 };
 
-/** `MarkdownAccept.send_markdown/3`. `vary` holds the earlier `vary` value of the response. */
-export const markdownResponse = (status: number, body: string, vary: string | null): Response => {
-  const values = [...(vary ?? "").split(","), "Accept"]
+/** Merges additional field names into an earlier `Vary` header value without duplicates. */
+export const mergeVary = (
+  earlierVary: string | null,
+  ...additions: ReadonlyArray<string>
+): string => {
+  const values = [...(earlierVary ?? "").split(","), ...additions]
     .map((value) => value.trim())
     .filter((value) => value !== "");
-  const unique = values.filter(
-    (value, position) =>
-      values.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === position,
-  );
-  return new Response(body, {
+  if (values.includes("*")) {
+    return "*";
+  }
+  return values
+    .filter(
+      (value, position) =>
+        values.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === position,
+    )
+    .join(", ");
+};
+
+/**
+ * `MarkdownAccept.send_markdown/3`. Always appends `Accept` to `Vary`, after `earlierVary` when
+ * provided.
+ */
+export const markdownResponse = (
+  status: number,
+  body: string,
+  earlierVary: string | null,
+): Response =>
+  new Response(body, {
     status,
     headers: {
       "content-type": "text/markdown; charset=utf-8",
-      vary: unique.join(", "),
+      vary: mergeVary(earlierVary, "Accept"),
       "x-markdown-tokens": String(new TextEncoder().encode(body).length),
     },
   });
-};

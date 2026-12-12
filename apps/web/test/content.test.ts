@@ -9,7 +9,7 @@ import { blogComponents } from "../src/blog/mdx-components.tsx";
 import { describe, expect, it } from "vite-plus/test";
 import { getPost, isPostFrontMatter, listPosts, relatedPosts } from "../src/blog/posts.ts";
 import { atomFeed } from "../src/server/feed.ts";
-import { prefersMarkdown } from "../src/server/site-markdown.ts";
+import { markdownResponse, mergeVary, prefersMarkdown } from "../src/server/site-markdown.ts";
 import { scanSitemap, sitemapIndex, staticSitemap } from "../src/server/sitemap.ts";
 import { sites } from "../src/shell/site.ts";
 import { usesItalic } from "../italic-usage.ts";
@@ -311,6 +311,22 @@ describe("prefersMarkdown", () => {
     ["text/markdown;q=abc", false],
   ])("%s gives %s", (accept, expected) => {
     expect(prefersMarkdown(accept)).toBe(expected);
+  });
+});
+
+describe("mergeVary and markdownResponse", () => {
+  it("merges additional Vary headers without case-insensitive duplicates", () => {
+    expect(mergeVary(null, "Accept")).toBe("Accept");
+    expect(mergeVary("Accept-Encoding", "Accept")).toBe("Accept-Encoding, Accept");
+    expect(mergeVary("accept, Accept-Language", "Accept")).toBe("accept, Accept-Language");
+    expect(mergeVary("*", "Accept")).toBe("*");
+  });
+
+  it("always sends Vary: Accept from markdownResponse, preserving earlierVary", () => {
+    expect(markdownResponse(200, "# Hi", null).headers.get("vary")).toBe("Accept");
+    expect(markdownResponse(200, "# Hi", "Accept-Language").headers.get("vary")).toBe(
+      "Accept-Language, Accept",
+    );
   });
 });
 
