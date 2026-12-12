@@ -622,8 +622,9 @@ const importsOf = (
 ): Effect.Effect<ModuleImports, DeployError> => {
   const parsed = parse(name, source, { sourceType: "module" });
   if (!Arr.isArrayEmpty(parsed.errors)) {
-    // A diagnostic of the parser can quote text from the module, so the refusal holds none.
-    return refuse(`cannot parse ${name}.`);
+    // A diagnostic of the parser quotes text from the module, and the config can set the
+    // module names (`build.output.chunkFileNames`), so the refusal holds neither.
+    return refuse("cannot parse a module of the bundle.");
   }
   const record = parsed.module;
   const requests = [
@@ -700,7 +701,7 @@ export const checkApiBundle = (
     const staticInit = Arr.findFirst(initChunks, (chunk) => start.has(chunk));
     if (Option.isSome(staticInit)) {
       return yield* refuse(
-        `The start of the API Worker loads ${staticInit.value} with a static import. Load apps/api/src/ApiRuntime.ts only with import().`,
+        "The start of the API Worker loads the init chunk with a static import. Load apps/api/src/ApiRuntime.ts only with import().",
       );
     }
     const loaded = Arr.flatMap(Array.from(start.values()), (imports) => imports.dynamic);

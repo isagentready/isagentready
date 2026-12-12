@@ -122,7 +122,8 @@ const uploadInventory = (
           .readFileString(path)
           .pipe(
             Effect.mapError(
-              () => new DeployError({ message: `The inventory scope cannot read ${path}.` }),
+              () =>
+                new DeployError({ message: "The inventory scope cannot read one of its modules." }),
             ),
           ),
       parse,

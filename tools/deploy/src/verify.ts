@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientError from "effect/http/HttpClientError";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
@@ -53,6 +54,9 @@ const DEFAULT_OPTIONS: VerifyOptions = {
   alchemy: "alchemy",
 };
 const BODY_PREVIEW = 200;
+
+/** The route of the health check in the messages. The messages do not print the URL. */
+const ROUTE = "/health/detailed of the Website Worker";
 
 /**
  * Checks the API bundle in `directory`. Alchemy builds the bundle only when the Worker changed:
@@ -104,8 +108,10 @@ export const checkShippedBundle = (
  */
 const requestHealth = (url: string, timeout: Duration.Input): Effect.Effect<void, DeployError> =>
   Effect.gen(function* () {
-    const noAnswer = (error: { readonly message: string }): DeployError =>
-      new DeployError({ message: `${url} gave no answer: ${error.message}` });
+    // The URL holds the stack name of the config and the stage, and the message of an HTTP client
+    // error holds the URL. The messages name the route and the reason only (issue #198).
+    const noAnswer = (error: HttpClientError.HttpClientError): DeployError =>
+      new DeployError({ message: `${ROUTE} gave no answer (${error.reason._tag}).` });
     const client = yield* HttpClient.HttpClient;
     const answer = yield* Effect.gen(function* () {
       const response = yield* client.get(url);
@@ -118,14 +124,14 @@ const requestHealth = (url: string, timeout: Duration.Input): Effect.Effect<void
         orElse: () =>
           Effect.fail(
             new DeployError({
-              message: `${url} gave no full answer within ${Duration.format(Duration.fromInputUnsafe(timeout))}.`,
+              message: `${ROUTE} gave no full answer within ${Duration.format(Duration.fromInputUnsafe(timeout))}.`,
             }),
           ),
       }),
     );
     if (!healthIsOk(answer.status, answer.body)) {
       return yield* new DeployError({
-        message: `${url} gave ${answer.status}: ${Str.slice(0, BODY_PREVIEW)(Str.trim(answer.body))}`,
+        message: `${ROUTE} gave ${answer.status}: ${Str.slice(0, BODY_PREVIEW)(Str.trim(answer.body))}`,
       });
     }
   }).pipe(
@@ -194,7 +200,7 @@ const checkHealth = (
           }),
       ),
     );
-    yield* Console.log(`Health check: ${url} gave 200 {"status":"ok"}.`);
+    yield* Console.log(`Health check: ${ROUTE} gave 200 {"status":"ok"}.`);
   });
 
 /** The checks after a deploy that started at `startedAt`. Each failure is a deploy error. */

@@ -229,9 +229,7 @@ describe("inventoryScope", () => {
   it("fails on a relative import without a tracked file", () => {
     expect(
       scopeFailure({ ...BASE, "apps/scan-runner/src/helper.ts": 'import "./missing.ts";' }),
-    ).toBe(
-      "apps/scan-runner/src/helper.ts imports a module for which the inventory scope finds no tracked file.",
-    );
+    ).toBe("A module of the inventory scope imports a module without a tracked file.");
   });
 
   it("fails on a workspace import that the exports do not name", () => {
@@ -240,8 +238,12 @@ describe("inventoryScope", () => {
         ...BASE,
         "apps/scan-runner/src/helper.ts": 'import "@isagentready/tools/x";',
       }),
-    ).toBe(
-      "apps/scan-runner/src/helper.ts imports a module for which the inventory scope finds no tracked file.",
+    ).toBe("A module of the inventory scope imports a module without a tracked file.");
+  });
+
+  it("fails with fixed text on a covered module that does not parse", () => {
+    expect(scopeFailure({ ...BASE, "apps/scan-runner/src/helper.ts": "export const = ;" })).toBe(
+      "A module of the inventory scope does not parse, so the inventory scope is unknown.",
     );
   });
 
@@ -251,9 +253,7 @@ describe("inventoryScope", () => {
         ...BASE,
         "apps/scan-runner/src/helper.ts": "export const load = (name) => import(name);",
       }),
-    ).toBe(
-      "apps/scan-runner/src/helper.ts has a dynamic import that the inventory scope cannot follow.",
-    );
+    ).toBe("A module of the inventory scope has a dynamic import that the scope cannot follow.");
   });
 
   it("fails when the stack imports no covered module", () => {

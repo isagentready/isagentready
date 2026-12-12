@@ -67,6 +67,9 @@ const verifyAgainst = (
     );
     const fs = yield* FileSystem.FileSystem;
     const calls = Str.trim(yield* fs.readFileString(standIn.calls));
+    // The URL of the Website Worker holds the stack name and the stage, so no message prints it.
+    expect(error ?? "").not.toContain(site.url);
+    expect(error ?? "").not.toContain("verify-test");
     return { error, calls, paths: site.paths };
   });
 
@@ -101,7 +104,7 @@ describe("verifyDeploy", () => {
       const result = yield* verifyAgainst([
         { status: 302, body: "", location: `${elsewhere.url}/health/detailed` },
       ]);
-      expect(result.error).toContain("/health/detailed gave 302");
+      expect(result.error).toContain("/health/detailed of the Website Worker gave 302");
       expect(elsewhere.paths).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
