@@ -165,7 +165,7 @@ const openPage = async (): Promise<Page> => {
   browser = current;
   const rows = Math.ceil(cases.length / columns);
   const page = await current.newPage({
-    viewport: { width: columns * cellWidth, height: rows * cellHeight },
+    viewport: { width: columns * cellWidth, height: (rows + 1) * cellHeight },
   });
   const html = `<!doctype html><html data-theme="light"><head><meta charset="utf-8">
       <link rel="stylesheet" href="/assets/${stylesheet}">
@@ -179,6 +179,8 @@ const openPage = async (): Promise<Page> => {
       : route.fulfill({ path: path.join(root, file) }));
   });
   await page.goto(`${origin}/`);
+  // The first row stays empty. The pointer rests there, so no segment starts in the hover state.
+  await page.mouse.move(columns * cellWidth - 1, 1);
   await page.evaluate(
     ({ all, size }) => {
       for (const [index, { surface: card, fill }] of all.entries()) {
@@ -187,7 +189,7 @@ const openPage = async (): Promise<Page> => {
         host.className = card.classes;
         host.style.cssText = `position: absolute; overflow: hidden; left: ${
           (index % size.columns) * size.width
-        }px; top: ${Math.floor(index / size.columns) * size.height}px; width: ${
+        }px; top: ${(Math.floor(index / size.columns) + 1) * size.height}px; width: ${
           size.width
         }px; height: ${size.height - 8}px; ${card.style}`;
         document.body.appendChild(host);
