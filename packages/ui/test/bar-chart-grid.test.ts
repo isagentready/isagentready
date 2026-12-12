@@ -3,7 +3,7 @@
  * Guards the gap between the grid of a bar chart and each bar, also for a bar with a negative
  * value. A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
  */
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { bars, chartWith, touches, unexplainedHoles, visibleGrid } from "./bar-grid-geometry.ts";
 
@@ -54,15 +54,49 @@ describe("bar chart grid", () => {
     expect(unexplainedHoles(chart)).toEqual([]);
   });
 
-  it("gives the grid mask an ID that no other element in the document has", () => {
-    // The page can hold an element with the ID that the chart would take next.
-    for (let index = 0; index < 100; index += 1) {
+  // The page can hold an element with an ID that the chart would take next. Each test takes one
+  // kind of ID, so a check of only one kind fails the other tests.
+  // The chart counts its IDs for the module, so each test loads a new module that counts from 0.
+  const freshRender = async (): Promise<typeof renderBarChart> => {
+    vi.resetModules();
+    const module = await import("../src/charts/draw/bar-chart.ts");
+    return module.renderBarChart;
+  };
+  const takeIds = (suffix: string): void => {
+    for (let index = 0; index < 200; index += 1) {
       const taken = document.createElement("div");
-      taken.id = `bar-chart-grid-mask-${index}`;
+      taken.id = `bar-chart-${index}-${suffix}`;
       document.body.appendChild(taken);
     }
-    const chart = chartWith([10, 0], false, renderBarChart);
+  };
+
+  /** The element that a `url(#id)` value names, or null. */
+  const named = (value: string | null | undefined): Element | null =>
+    document.getElementById(/^url\(#([\w-]+)\)$/.exec(value ?? "")?.[1] ?? "");
+
+  it("gives the grid mask an ID that no other element in the document has", async () => {
+    const render = await freshRender();
+    takeIds("grid-mask");
+    const chart = chartWith([10, 0], false, render);
     expect(touches(chart)).toEqual([]);
     expect(unexplainedHoles(chart)).toEqual([]);
+  });
+
+  it("gives the bar gradient an ID that no other element in the document has", async () => {
+    const render = await freshRender();
+    takeIds("bar-grad");
+    const chart = chartWith([10, 0], false, render);
+    const fill = chart.querySelector(".bar")?.getAttribute("fill");
+    expect(named(fill)?.tagName.toLowerCase()).toBe("lineargradient");
+  });
+
+  it("gives the glow an ID that no other element in the document has", async () => {
+    const render = await freshRender();
+    takeIds("glow");
+    document.documentElement.setAttribute("data-theme", "dark");
+    const chart = chartWith([10, 0], false, render);
+    document.documentElement.removeAttribute("data-theme");
+    const filter = chart.querySelector<SVGPathElement>(".bar")?.style.filter;
+    expect(named(filter)?.tagName.toLowerCase()).toBe("filter");
   });
 });

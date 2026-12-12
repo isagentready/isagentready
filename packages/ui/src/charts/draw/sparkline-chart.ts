@@ -12,6 +12,7 @@ import {
 } from "d3";
 import { animateElement, animatePathDraw, duration } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createAreaGradient } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
 import { getColor, getThemeColors } from "./theme.ts";
@@ -61,7 +62,7 @@ const fadeIn = <E extends SVGElement, Datum>(
   }
 };
 
-const drawArea = (chart: Sparkline, elementId: string, height: number): void => {
+const drawArea = (chart: Sparkline, fillId: string, height: number): void => {
   const areaPath = chart.svg
     .append("path")
     .datum(chart.points)
@@ -73,7 +74,7 @@ const drawArea = (chart: Sparkline, elementId: string, height: number): void => 
         .y1((point) => chart.yScale(point.y))
         .curve(chart.curveFactory),
     )
-    .attr("fill", `url(#${elementId}-spark-fill)`);
+    .attr("fill", definitionUrl(fillId));
   fadeIn(areaPath, chart.animate, { duration: duration.slow, delay: duration.slow * 0.5 });
 };
 
@@ -130,7 +131,8 @@ export const renderSparkline: ChartRender<SparklineConfig> = (element, config, a
     .attr("height", height)
     .attr("viewBox", `0 0 ${width} ${height}`)
     .style("overflow", "visible");
-  createAreaGradient(svg.append("defs"), `${element.id}-spark-fill`, color, 0.25, 0);
+  const fillId = definitionIds(element, "sparkline", ["fill"])("fill");
+  createAreaGradient(svg.append("defs"), fillId, color, 0.25, 0);
   const chart: Sparkline = {
     svg,
     points: data.map((y, x) => ({ x, y })),
@@ -141,7 +143,7 @@ export const renderSparkline: ChartRender<SparklineConfig> = (element, config, a
     animate: animateNow && config.animate,
   };
   if (showArea) {
-    drawArea(chart, element.id, height);
+    drawArea(chart, fillId, height);
   }
   drawLine(chart, strokeWidth);
   if (showEndDot) {

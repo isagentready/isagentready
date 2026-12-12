@@ -5,6 +5,7 @@ import { easeElasticOut, select, type Selection } from "d3";
 import "d3-transition";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
 import {
   getColor,
@@ -141,13 +142,13 @@ const drawLegend = (
 
 const drawBars = (
   element: HTMLElement,
+  id: (name: string) => string,
   bars: Group,
   segments: ReadonlyArray<Segment>,
   config: SegmentedBarConfig,
   animate: boolean,
 ): void => {
-  const subtle = (segment: Segment): string =>
-    `url(#${element.id}-seg-glow-subtle-${segment.index})`;
+  const subtle = (segment: Segment): string => definitionUrl(id(`subtle-glow-${segment.index}`));
   const rects = bars
     .selectAll<SVGRectElement, Segment>(".segment")
     .data(segments)
@@ -174,11 +175,9 @@ const drawBars = (
   rects
     .on("mouseenter", (event: MouseEvent, segment) => {
       // Only the glow marks the hover. The segment stays opaque, so its value keeps 4.5:1.
+      // The filter changes at once. A transition of a `url()` value runs through each number in it.
       if (event.currentTarget instanceof SVGRectElement) {
-        select(event.currentTarget)
-          .transition()
-          .duration(150)
-          .style("filter", `url(#${element.id}-seg-glow-${segment.index})`);
+        select(event.currentTarget).style("filter", definitionUrl(id(`glow-${segment.index}`)));
       }
       const { x, y } = pointerIn(element, event);
       showSimpleTooltip(
@@ -192,7 +191,7 @@ const drawBars = (
     .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
     .on("mouseleave", (event: MouseEvent, segment) => {
       if (event.currentTarget instanceof SVGRectElement) {
-        select(event.currentTarget).transition().duration(200).style("filter", subtle(segment));
+        select(event.currentTarget).style("filter", subtle(segment));
       }
       hideTooltip(element);
     });
@@ -218,7 +217,11 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
     .attr("viewBox", `0 0 ${width} ${fullHeight}`)
     .style("overflow", "visible");
   const defs = svg.append("defs");
-  const clipId = `${element.id}-clip`;
+  const id = definitionIds(element, "segmented-bar", [
+    "clip",
+    ...config.segments.flatMap((_segment, index) => [`glow-${index}`, `subtle-glow-${index}`]),
+  ]);
+  const clipId = id("clip");
   defs
     .append("clipPath")
     .attr("id", clipId)
@@ -237,14 +240,14 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
     .attr("height", config.height)
     .attr("rx", config.barRadius)
     .attr("fill", theme.gridLine);
-  const bars = g.append("g").attr("clip-path", `url(#${clipId})`);
+  const bars = g.append("g").attr("clip-path", definitionUrl(clipId));
   const segments = layoutSegments(element, config, width, total);
   for (const segment of segments) {
-    createGlowFilter(defs, `${element.id}-seg-glow-${segment.index}`, segment.color, 4, 0.3);
-    createDimGlowFilter(defs, `${element.id}-seg-glow-subtle-${segment.index}`, 2, 0.3);
+    createGlowFilter(defs, id(`glow-${segment.index}`), segment.color, 4, 0.3);
+    createDimGlowFilter(defs, id(`subtle-glow-${segment.index}`), 2, 0.3);
   }
   const animate = animateNow && config.animate && !prefersReducedMotion();
-  drawBars(element, bars, segments, config, animate);
+  drawBars(element, id, bars, segments, config, animate);
   if (config.showValues) {
     drawValues(bars, segments, config, animate);
   }

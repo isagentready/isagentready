@@ -23,6 +23,7 @@ import {
 import "d3-transition";
 import { animatePathDraw, duration, easing } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createAreaGradient, createGlowFilter, type Defs } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
@@ -50,7 +51,11 @@ type LineChartConfig = {
   readonly yFormat: string;
 };
 
-type Series = LineChartConfig["series"][number] & { readonly color: string };
+/** A series with its color and its index. A definition ID or a class uses the index, not the key. */
+type Series = LineChartConfig["series"][number] & {
+  readonly color: string;
+  readonly index: number;
+};
 type Group = Selection<SVGGElement, unknown, null, undefined>;
 
 const margin = { top: 12, right: 12, bottom: 32, left: 44 };
@@ -83,6 +88,8 @@ type Layout = {
   readonly theme: ThemeColors;
   readonly format: (value: number) => string;
   readonly curve: CurveFactory;
+  /** The ID of a definition of this draw. */
+  readonly id: (name: string) => string;
 };
 
 const label = (g: Group, theme: ThemeColors): Selection<SVGTextElement, unknown, null, undefined> =>
@@ -131,25 +138,36 @@ const lineGenerator = (layout: Layout) =>
     .y((point) => layout.y(point.y))
     .curve(layout.curve);
 
+type ClipRect = Selection<SVGRectElement, unknown, null, undefined>;
+
+/**
+ * The clip path that reveals the area of an animated series. The draw adds it at once and not
+ * after the line draws: the chart checks its IDs at the draw, so another element could take a
+ * free ID before a later append.
+ */
+const areaClip = (layout: Layout, series: Series, areaNode: SVGPathElement): ClipRect => {
+  const clipId = layout.id(`clip-${series.index}`);
+  const clipRect = layout.defs
+    .append("clipPath")
+    .attr("id", clipId)
+    .append("rect")
+    .attr("x", 0)
+    .attr("width", layout.innerWidth)
+    .attr("y", 0)
+    .attr("height", 0);
+  select(areaNode).attr("clip-path", definitionUrl(clipId));
+  return clipRect;
+};
+
 /** After the line draws, the area reveals from the top and the dots pop in. */
 const revealRest = (
   layout: Layout,
-  series: Series,
-  areaNode: SVGPathElement | null,
+  area: { readonly node: SVGPathElement; readonly clip: ClipRect } | null,
   dots: ReadonlyArray<SVGCircleElement>,
 ): void => {
-  if (areaNode !== null) {
-    const clipId = `${layout.element.id}-clip-${series.key}`;
-    const clipRect = layout.defs
-      .append("clipPath")
-      .attr("id", clipId)
-      .append("rect")
-      .attr("x", 0)
-      .attr("width", layout.innerWidth)
-      .attr("y", 0)
-      .attr("height", 0);
-    select(areaNode).attr("opacity", 0.8).attr("clip-path", `url(#${clipId})`);
-    clipRect
+  if (area !== null) {
+    select(area.node).attr("opacity", 0.8);
+    area.clip
       .transition()
       .duration(duration.draw)
       .ease(easeCubicOut)
@@ -178,11 +196,11 @@ const drawDots = (
   animate: boolean,
 ): ReadonlyArray<SVGCircleElement> => {
   const dots = layout.g
-    .selectAll(`.dot-${series.key}`)
+    .selectAll(`.dot-${series.index}`)
     .data(series.data)
     .enter()
     .append("circle")
-    .attr("class", `dot-${series.key}`)
+    .attr("class", `dot-${series.index}`)
     .attr("cx", (point) => xOf(layout.x, point.x))
     .attr("cy", (point) => layout.y(point.y))
     .attr("r", 3.5)
@@ -208,7 +226,7 @@ const drawLine = (
     const node = path.node();
     return node === null ? Promise.resolve() : animatePathDraw(node, options);
   }
-  const maskId = `${layout.element.id}-mask-${series.key}`;
+  const maskId = layout.id(`mask-${series.index}`);
   const mask = layout.defs
     .append("mask")
     .attr("id", maskId)
@@ -220,13 +238,13 @@ const drawLine = (
     .attr("stroke-width", 2.5 + 4)
     .attr("stroke-linecap", "round")
     .attr("stroke-linejoin", "round");
-  path.attr("mask", `url(#${maskId})`);
+  path.attr("mask", definitionUrl(maskId));
   const node = mask.node();
   return node === null ? Promise.resolve() : animatePathDraw(node, options);
 };
 
 const drawSeries = (layout: Layout, series: Series, index: number, animate: boolean): void => {
-  const { g, element, config, innerHeight } = layout;
+  const { g, config, innerHeight } = layout;
   const areaPath = config.showArea
     ? g
         .append("path")
@@ -239,7 +257,7 @@ const drawSeries = (layout: Layout, series: Series, index: number, animate: bool
             .y1((point) => layout.y(point.y))
             .curve(layout.curve),
         )
-        .attr("fill", `url(#${element.id}-area-${series.key})`)
+        .attr("fill", definitionUrl(layout.id(`area-${series.index}`)))
     : null;
   const path = g
     .append("path")
@@ -250,16 +268,17 @@ const drawSeries = (layout: Layout, series: Series, index: number, animate: bool
     .attr("stroke-width", 2.5)
     .attr("stroke-linecap", "round")
     .attr("stroke-linejoin", "round")
-    .style("filter", `url(#${element.id}-glow-${series.key})`);
+    .style("filter", definitionUrl(layout.id(`glow-${series.index}`)));
   if (series.dashed === true) {
     path.attr("stroke-dasharray", "6,4");
   }
   const dots = config.showDots ? drawDots(layout, series, animate) : [];
   if (animate) {
     areaPath?.attr("opacity", 0);
-    void drawLine(layout, series, path, index * 200).then(() =>
-      revealRest(layout, series, areaPath?.node() ?? null, dots),
-    );
+    const areaNode = areaPath?.node() ?? null;
+    const area =
+      areaNode === null ? null : { node: areaNode, clip: areaClip(layout, series, areaNode) };
+    void drawLine(layout, series, path, index * 200).then(() => revealRest(layout, area, dots));
   }
 };
 
@@ -358,6 +377,7 @@ export const renderLineChart: ChartRender<LineChartConfig> = (element, config, a
   const series: ReadonlyArray<Series> = config.series.map((item, index) => ({
     ...item,
     color: getColor(item.color ?? sequenceColor(index), element),
+    index,
   }));
   select(element).select("svg").remove();
   const svg = select(element)
@@ -366,9 +386,16 @@ export const renderLineChart: ChartRender<LineChartConfig> = (element, config, a
     .attr("height", config.height)
     .attr("viewBox", `0 0 ${width} ${config.height}`);
   const defs = svg.append("defs");
+  const id = definitionIds(
+    element,
+    "line-chart",
+    series.flatMap((item) =>
+      ["area", "glow", "clip", "mask"].map((name) => `${name}-${item.index}`),
+    ),
+  );
   for (const item of series) {
-    createAreaGradient(defs, `${element.id}-area-${item.key}`, item.color);
-    createGlowFilter(defs, `${element.id}-glow-${item.key}`, item.color, 3, 0.25);
+    createAreaGradient(defs, id(`area-${item.index}`), item.color);
+    createGlowFilter(defs, id(`glow-${item.index}`), item.color, 3, 0.25);
   }
   const layout: Layout = {
     element,
@@ -389,6 +416,7 @@ export const renderLineChart: ChartRender<LineChartConfig> = (element, config, a
     theme: getThemeColors(element),
     format: createTickFormatter(config.yFormat),
     curve: curves[config.curve] ?? curveMonotoneX,
+    id,
   };
   drawAxes(
     layout,

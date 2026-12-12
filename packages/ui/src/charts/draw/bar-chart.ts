@@ -13,9 +13,9 @@ import {
 // The `d3` package declares no side effects, so the production build drops the side effect
 // of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
 import "d3-transition";
-import { animateElement, duration } from "./animations.ts";
+import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
-import { pathTransition } from "./dom.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createBarGradient, createGlowFilter } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
@@ -54,10 +54,12 @@ type Layout = {
   readonly theme: ThemeColors;
   readonly format: (value: number) => string;
   readonly rotateLabels: boolean;
+  /** The fill of the active bar: the gradient. */
+  readonly activeFill: string;
   /** The filter of the active bar: the glow, or `none` when the theme has no glow. */
   readonly activeFilter: string;
-  /** The ID of the grid mask. */
-  readonly gridMaskId: string;
+  /** The IDs of the definitions of this chart. */
+  readonly ids: ChartIds;
 };
 
 /** An SVG path of a rectangle with only the top corners rounded. */
@@ -88,17 +90,16 @@ const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) 
 /** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
 const gridGap = 3;
 
-let gridMaskCount = 0;
+type ChartIds = {
+  readonly gridMask: string;
+  readonly gradient: string;
+  readonly glow: string;
+};
 
-/**
- * A new ID for a grid mask. The element ID can hold a character that an unquoted `url()` does not
- * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID,
- * and the ID skips each ID that an element in the document already has.
- */
-const nextGridMaskId = (document: Document): string => {
-  gridMaskCount += 1;
-  const id = `bar-chart-grid-mask-${gridMaskCount}`;
-  return document.getElementById(id) === null ? id : nextGridMaskId(document);
+/** New IDs for the definitions of one draw: the grid mask, the bar gradient and the glow. */
+const nextChartIds = (element: HTMLElement): ChartIds => {
+  const id = definitionIds(element, "bar-chart", ["grid-mask", "bar-grad", "glow"]);
+  return { gridMask: id("grid-mask"), gradient: id("bar-grad"), glow: id("glow") };
 };
 
 /** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
@@ -115,7 +116,7 @@ const drawGrid = (layout: Layout): void => {
   const { g, y, theme, innerWidth, innerHeight, config } = layout;
   const mask = g
     .append("mask")
-    .attr("id", layout.gridMaskId)
+    .attr("id", layout.ids.gridMask)
     .attr("maskUnits", "userSpaceOnUse")
     .attr("maskContentUnits", "userSpaceOnUse")
     .attr("x", -gridGap)
@@ -140,7 +141,7 @@ const drawGrid = (layout: Layout): void => {
     .attr("stroke-width", 2 * gridGap)
     .attr("stroke-linejoin", "round");
   g.append("g")
-    .attr("mask", `url(#${layout.gridMaskId})`)
+    .attr("mask", definitionUrl(layout.ids.gridMask))
     .selectAll(".grid-line")
     .data(y.ticks(4))
     .enter()
@@ -165,11 +166,17 @@ const drawGrid = (layout: Layout): void => {
  * darker. So the light theme has no glow, and the gradient ends on a darker value.
  */
 const barFill = (layout: Layout, datum: BarDatum): string =>
-  datum.active === true ? `url(#${layout.element.id}-bar-grad)` : layout.theme.gridLine;
+  datum.active === true ? layout.activeFill : layout.theme.gridLine;
 const barStroke = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? "none" : getColor("sage", layout.element);
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? layout.activeFilter : "none";
+
+/** Sets the fill and the filter of the bar. */
+const paint = (node: SVGPathElement, fill: string, filter: string): void => {
+  node.setAttribute("fill", fill);
+  node.style.setProperty("filter", filter);
+};
 
 type Bars = Selection<SVGPathElement, BarDatum, SVGGElement, unknown>;
 
@@ -231,21 +238,26 @@ const drawBars = (layout: Layout, animate: boolean): void => {
       write(index, barPath(layout, datum, barHeight(layout, datum), radius)),
     );
   }
-  bars
-    .on("mouseenter", (event: MouseEvent, datum) => {
-      pathTransition(event, 150)
-        ?.attr("fill", `url(#${element.id}-bar-grad)`)
-        .style("filter", layout.activeFilter);
-      const { x, y: top } = pointerIn(element, event);
-      showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
-    })
-    .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
-    .on("mouseleave", (event: MouseEvent, datum) => {
-      pathTransition(event, 200)
-        ?.attr("fill", barFill(layout, datum))
-        .style("filter", barFilter(layout, datum));
-      hideTooltip(element);
-    });
+  // The hover sets the paint at once. A transition between a color and a `url()` value has no
+  // frames in between, and a transition of a `url()` value runs through each number in the ID.
+  // Each handler holds its own bar, so the handler needs no class check of the event target.
+  bars.each((datum, index, nodes) => {
+    const node = nodes[index];
+    if (node === undefined) {
+      return;
+    }
+    select(node)
+      .on("mouseenter", (event: MouseEvent) => {
+        paint(node, layout.activeFill, layout.activeFilter);
+        const { x, y: top } = pointerIn(element, event);
+        showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
+      })
+      .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
+      .on("mouseleave", () => {
+        paint(node, barFill(layout, datum), barFilter(layout, datum));
+        hideTooltip(element);
+      });
+  });
 };
 
 const drawValues = (layout: Layout, animate: boolean): void => {
@@ -306,6 +318,10 @@ const drawLabels = (layout: Layout, barColor: string): void => {
 };
 
 export const renderBarChart: ChartRender<BarChartConfig> = (element, config, animateNow) => {
+  // A redraw removes the old SVG, also at zero width: the old bars must not take the pointer.
+  // The hovered bar goes with the SVG, so no `mouseleave` event hides its tooltip.
+  select(element).select("svg").remove();
+  hideTooltip(element);
   const containerWidth = element.clientWidth;
   if (containerWidth <= 0) {
     return;
@@ -322,7 +338,6 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
   const innerWidth = containerWidth - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
   const barColor = getColor(config.color, element);
-  select(element).select("svg").remove();
   const svg = select(element)
     .append("svg")
     .attr("width", containerWidth)
@@ -338,9 +353,10 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     parsed === null
       ? barColor
       : (dark ? lab(parsed).brighter(0.5) : parsed.darker(0.5)).formatHex();
-  createBarGradient(defs, `${element.id}-bar-grad`, barColor, gradientEnd);
+  const ids = nextChartIds(element);
+  createBarGradient(defs, ids.gradient, barColor, gradientEnd);
   if (dark) {
-    createGlowFilter(defs, `${element.id}-glow`, barColor, 6, 0.3);
+    createGlowFilter(defs, ids.glow, barColor, 6, 0.3);
   }
   const x = scaleBand<string>()
     .domain(data.map((datum) => datum.label))
@@ -358,10 +374,11 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     theme: getThemeColors(element),
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
-    activeFilter: dark ? `url(#${element.id}-glow)` : "none",
-    gridMaskId: nextGridMaskId(element.ownerDocument),
+    activeFill: definitionUrl(ids.gradient),
+    activeFilter: dark ? definitionUrl(ids.glow) : "none",
+    ids,
   };
-  const animate = animateNow && config.animate;
+  const animate = animateNow && config.animate && !prefersReducedMotion();
   if (config.showGrid) {
     drawGrid(layout);
   }

@@ -10,7 +10,13 @@ export const linearScale = (
   return nice ? scale.nice() : scale;
 };
 
-/** The extent of the values with padding. `forceZero` starts the extent at zero. */
+/**
+ * The extent of the values with padding. `forceZero` starts the extent at zero. The padding stops
+ * at the largest finite number, so a huge value does not make an end of the extent infinite.
+ * A linear scale needs a finite width. When the values span more than the largest finite number,
+ * no finite extent holds them, and the extent keeps its infinite ends. A scale with infinite ends
+ * gives no ticks, and a scale with a finite but too wide extent gives a tick labelled `NaN`.
+ */
 export const computeExtent = (
   values: ReadonlyArray<number>,
   pad = 0.1,
@@ -18,5 +24,12 @@ export const computeExtent = (
 ): readonly [number, number] => {
   const [min = 0, max = 0] = extent(values);
   const range = max - min || 1;
-  return [forceZero ? 0 : min - range * pad, max + range * pad];
+  const padding = range * pad;
+  const low = forceZero ? 0 : min - padding;
+  const high = max + padding;
+  const clamped: readonly [number, number] = [
+    Math.max(low, -Number.MAX_VALUE),
+    Math.min(high, Number.MAX_VALUE),
+  ];
+  return Number.isFinite(clamped[1] - clamped[0]) ? clamped : [low, high];
 };
