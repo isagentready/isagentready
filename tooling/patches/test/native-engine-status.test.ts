@@ -62,6 +62,43 @@ describe("NativeEngine instance status", () => {
     }),
   );
 
+  it.effect("gives no status when the local binding reports instance.not_found", () =>
+    Effect.gen(function* () {
+      const status = yield* Cloudflare.Workflows.instanceStatus(
+        handleWith(() => Promise.reject(new Error("instance.not_found"))),
+        "ScanWorkflow-missing",
+      );
+      expect(status).toBeUndefined();
+    }),
+  );
+
+  it.effect("dies when the status call fails with an error that only mentions the code", () =>
+    Effect.gen(function* () {
+      const message = `Unexpected token 'i', "instance.not_found" is not valid JSON`;
+      const instance = instanceWith(() => Promise.reject(new SyntaxError(message)));
+      const exit = yield* Effect.exit(
+        Cloudflare.Workflows.instanceStatus(
+          handleWith(() => Promise.resolve(instance)),
+          instance.id,
+        ),
+      );
+      expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+    }),
+  );
+
+  it.effect("dies when an error in the cause chain only mentions the code", () =>
+    Effect.gen(function* () {
+      const cause = new SyntaxError(`Unexpected token in "(instance.not_found) Instance"`);
+      const exit = yield* Effect.exit(
+        Cloudflare.Workflows.instanceStatus(
+          handleWith(() => Promise.reject(new Error("status read failed", { cause }))),
+          "ScanWorkflow-run",
+        ),
+      );
+      expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+    }),
+  );
+
   it.effect("dies when the status call fails for another reason", () =>
     Effect.gen(function* () {
       const instance = instanceWith(() => Promise.reject(new Error("internal error")));

@@ -36,7 +36,7 @@ index 8ba63f38feb46e872771b8cdd7e203a68400acee..e5e22bb1388df74de1d1c2d85c22ebc8
   * Run Effect workflows on Cloudflare Workflows. One Cloudflare Workflow class,
   * `NativeEngine`, runs every workflow the Worker implements; each execution is
 diff --git a/lib/Workflows/NativeEngine.js b/lib/Workflows/NativeEngine.js
-index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77766450aa 100644
+index c4e28036a464cf24cc5c708b3b43661457207e39..942c38e7f8296c4dba0e9a6fb729feb654b7d250 100644
 --- a/lib/Workflows/NativeEngine.js
 +++ b/lib/Workflows/NativeEngine.js
 @@ -79,7 +79,22 @@ const SIGNAL_TIMEOUT = "365 days";
@@ -45,21 +45,21 @@ index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77
   */
 -const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => String(defect).includes("Worker not found") ? Effect.fail(defect) : Effect.die(defect)), Effect.retry({
 +/**
-+ * isagentready patch: whether the message of a defect, or of an error in its
-+ * `cause` chain, holds `text`. `Effect.tryPromise` puts the rejection of a
++ * isagentready patch: whether `matches` holds for the message of a defect, or
++ * of an error in its `cause` chain. `Effect.tryPromise` puts the rejection of a
 + * Workflows binding call in `cause`.
 + */
-+const defectMentions = (defect, text) => {
++const defectMessageMatches = (defect, matches) => {
 +    let current = defect;
 +    for (let depth = 0; depth < 8 && typeof current === "object" && current !== null; depth++) {
-+        if (current instanceof Error && current.message.includes(text))
++        if (current instanceof Error && matches(current.message))
 +            return true;
 +        current = Reflect.get(current, "cause");
 +    }
 +    return false;
 +};
 +// isagentready patch: the check reads the `cause` chain, so the retry runs.
-+const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => defectMentions(defect, "Worker not found") ? Effect.fail(defect) : Effect.die(defect)), Effect.retry({
++const inTransit = (call) => call.pipe(Effect.catchDefect((defect) => defectMessageMatches(defect, (message) => message.includes("Worker not found")) ? Effect.fail(defect) : Effect.die(defect)), Effect.retry({
      schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
      times: 35,
  }), Effect.orDie);
@@ -76,7 +76,7 @@ index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77
      status?.status === "errored" ||
      status?.status === "terminated"
      ? Effect.void
-@@ -96,8 +115,25 @@ const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((ins
+@@ -96,8 +115,28 @@ const sendEvent = (handle, id, event) => handle.get(id).pipe(Effect.flatMap((ins
      schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
      times: 35,
  }), Effect.orDie);
@@ -85,9 +85,12 @@ index c4e28036a464cf24cc5c708b3b43661457207e39..e71cb486b86249e0387e1481d49bea77
 -const statusOf = (handle, id) => inTransit(handle.get(id).pipe(Effect.flatMap((instance) => instance.status()))).pipe(Effect.exit, Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : undefined)));
 +/**
 + * isagentready patch: whether a Workflows binding call failed because the
-+ * instance does not exist. Cloudflare reports it as `instance.not_found`.
++ * instance does not exist. Cloudflare gives the code `instance.not_found` as
++ * the whole message, or as the prefix `(instance.not_found) `. A message that
++ * only holds the code, for example a JSON parse error of a log record, does
++ * not match.
 + */
-+const isInstanceNotFound = (defect) => defectMentions(defect, "instance.not_found");
++const isInstanceNotFound = (defect) => defectMessageMatches(defect, (message) => message === "instance.not_found" || message.startsWith("(instance.not_found) "));
 +/**
 + * An instance's status, or undefined if there's no such instance.
 + *
@@ -128,7 +131,7 @@ index 4bcd2c562d9bea54dc81ca6e1be06e204d0e792f..79cb8232d377b67a0f318d81d4828e90
  //# sourceMappingURL=index.js.map
 \ No newline at end of file
 diff --git a/src/Workflows/NativeEngine.ts b/src/Workflows/NativeEngine.ts
-index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5c9f33b70 100644
+index e7a8c6984567e5108e227e7c348f085516290609..54074799affb3d7fd0d3d7af52a9c1a6b46a44a9 100644
 --- a/src/Workflows/NativeEngine.ts
 +++ b/src/Workflows/NativeEngine.ts
 @@ -18,7 +18,12 @@ import * as Schedule from "effect/Schedule";
@@ -145,19 +148,22 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
  import { WorkflowStep } from "./WorkflowRuntime.ts";
  
  /** What each Cloudflare Workflow instance runs: one execution of one Effect workflow. */
-@@ -131,6 +136,20 @@ const SUSPENDED = "alchemy-suspended";
+@@ -131,6 +136,23 @@ const SUSPENDED = "alchemy-suspended";
  /** How long a run waits for a signal; Cloudflare's limit for `waitForEvent`. */
  const SIGNAL_TIMEOUT = "365 days";
  
 +/**
-+ * isagentready patch: whether the message of a defect, or of an error in its
-+ * `cause` chain, holds `text`. `Effect.tryPromise` puts the rejection of a
++ * isagentready patch: whether `matches` holds for the message of a defect, or
++ * of an error in its `cause` chain. `Effect.tryPromise` puts the rejection of a
 + * Workflows binding call in `cause`.
 + */
-+const defectMentions = (defect: unknown, text: string): boolean => {
++const defectMessageMatches = (
++  defect: unknown,
++  matches: (message: string) => boolean,
++): boolean => {
 +  let current: unknown = defect;
 +  for (let depth = 0; depth < 8 && typeof current === "object" && current !== null; depth++) {
-+    if (current instanceof Error && current.message.includes(text)) return true;
++    if (current instanceof Error && matches(current.message)) return true;
 +    current = Reflect.get(current, "cause");
 +  }
 +  return false;
@@ -166,18 +172,20 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
  /**
   * Retry a Workflows binding call while the Workflow class is still
   * propagating after a deploy, which Cloudflare reports as "Worker not found",
-@@ -138,8 +157,9 @@ const SIGNAL_TIMEOUT = "365 days";
+@@ -138,8 +160,11 @@ const SIGNAL_TIMEOUT = "365 days";
   */
  const inTransit = <A>(call: Effect.Effect<A>): Effect.Effect<A> =>
    call.pipe(
 +    // isagentready patch: the check reads the `cause` chain, so the retry runs.
      Effect.catchDefect((defect) =>
 -      String(defect).includes("Worker not found") ? Effect.fail(defect) : Effect.die(defect),
-+      defectMentions(defect, "Worker not found") ? Effect.fail(defect) : Effect.die(defect),
++      defectMessageMatches(defect, (message) => message.includes("Worker not found"))
++        ? Effect.fail(defect)
++        : Effect.die(defect),
      ),
      Effect.retry({
        schedule: Schedule.min([Schedule.exponential("100 millis"), Schedule.spaced("2 seconds")]),
-@@ -153,7 +173,7 @@ const inTransit = <A>(call: Effect.Effect<A>): Effect.Effect<A> =>
+@@ -153,7 +178,7 @@ const inTransit = <A>(call: Effect.Effect<A>): Effect.Effect<A> =>
   * takes each signal and interrupt at most once, so sending one again is safe.
   * A finished instance takes no more events, and needs none.
   */
@@ -186,7 +194,7 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
    handle: WorkflowHandle,
    id: string,
    event: { type: string; payload?: unknown },
-@@ -162,7 +182,10 @@ const sendEvent = (
+@@ -162,7 +187,10 @@ const sendEvent = (
      Effect.flatMap((instance) => instance.sendEvent(event)),
      Effect.catchDefect((defect) => Effect.fail(defect)),
      Effect.catch((error) =>
@@ -198,7 +206,7 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
          status?.status === "complete" ||
          status?.status === "errored" ||
          status?.status === "terminated"
-@@ -177,13 +200,41 @@ const sendEvent = (
+@@ -177,13 +205,48 @@ const sendEvent = (
      Effect.orDie,
    ) as Effect.Effect<void>;
  
@@ -211,11 +219,18 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
 +
 +/**
 + * isagentready patch: whether a Workflows binding call failed because the
-+ * instance does not exist. Cloudflare reports it as `instance.not_found`.
++ * instance does not exist. Cloudflare gives the code `instance.not_found` as
++ * the whole message, or as the prefix `(instance.not_found) `. A message that
++ * only holds the code, for example a JSON parse error of a log record, does
++ * not match.
 + */
 +const isInstanceNotFound = (defect: unknown): boolean =>
-+  defectMentions(defect, "instance.not_found");
-+
++  defectMessageMatches(
++    defect,
++    (message) =>
++      message === "instance.not_found" || message.startsWith("(instance.not_found) "),
+   );
+ 
 +/**
 + * An instance's status, or undefined if there's no such instance.
 + *
@@ -238,8 +253,8 @@ index e7a8c6984567e5108e227e7c348f085516290609..ff9925aaa794ffef5b2fff9d0fe973a5
 +    Effect.catchDefect((defect) =>
 +      isInstanceNotFound(defect) ? Effect.succeed(undefined) : Effect.die(defect),
 +    ),
-   );
- 
++  );
++
 +const statusOf = instanceStatus;
 +
  /** An instance's result, or undefined while it runs. */
