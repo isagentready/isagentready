@@ -54,6 +54,11 @@ describe("publicDomain", () => {
     expect(publicDomain("xn--bcher-kva.example")).toBe("bücher.example");
   });
 
+  it("removes only one trailing dot", () => {
+    expect(publicDomain("example.com..")).toBe("example.com.");
+    expect(publicDomain("https://bücher.example.。")).not.toBe("bücher.example");
+  });
+
   it("treats each IDNA label separator as a dot", () => {
     expect(publicDomain("example。com")).toBe("example.com");
     expect(publicDomain("bücher．example")).toBe("bücher.example");

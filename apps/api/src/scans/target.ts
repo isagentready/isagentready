@@ -23,6 +23,8 @@ const MAX_URL_BYTES = 2048;
 
 const IDNA_LABEL_SEPARATOR = /[。\uFF0E\uFF61]/gu;
 
+const TRAILING_LABEL_SEPARATOR = /[.。\uFF0E\uFF61]$/u;
+
 /** The refusal of an input longer than `MAX_URL_BYTES`. */
 export const URL_TOO_LONG = "URL is too long (max 2048 characters)";
 
@@ -161,6 +163,10 @@ export const scanTarget = (input: string): ScanTarget => {
 export const publicDomain = (input: string): string | undefined =>
   Result.getOrUndefined(
     Result.map(normalizeDomain(input), (domain) => {
+      // `normalizeDomain` removed one trailing dot. A second one stays, as on a route of Phoenix.
+      if (TRAILING_LABEL_SEPARATOR.test(domain)) {
+        return domain;
+      }
       const canonical = canonicalHost(Str.replaceAll(IDNA_LABEL_SEPARATOR, ".")(domain));
       return canonical._tag === "Public" ? canonical.domain : domain;
     }),

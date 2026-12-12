@@ -35,7 +35,7 @@ import { isContractV4Scan } from "@isagentready/report/generation";
 import { buildV4 } from "@isagentready/report/v4";
 import { methodologyLabel, pendingBody, POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
 import type { ScanAccepted } from "../../scans/reportShapes.ts";
-import { publicDomain } from "../../scans/target.ts";
+import { publicWebsiteDomain } from "../../scans/websiteDomain.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { readParams } from "../frame/body.ts";
 import { queryParams } from "../frame/params.ts";
@@ -223,7 +223,7 @@ const createScan = (
 const latestScanOf = (domain: string) =>
   Effect.gen(function* () {
     const scanning = yield* Scanning;
-    const normalized = publicDomain(domain);
+    const normalized = yield* publicWebsiteDomain(domain);
     return normalized === undefined
       ? Option.none()
       : yield* scanning.latestScanByDomain(normalized);

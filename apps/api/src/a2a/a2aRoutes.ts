@@ -46,6 +46,7 @@ import { POLL_INTERVAL_SECONDS } from "../scans/report.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -431,7 +432,7 @@ const scanWebsite = (
 const getScanResults = (message: Fields, domain: string, options: ReportOptions) =>
   Effect.gen(function* () {
     const scanning = yield* Scanning;
-    const normalized = publicDomain(domain);
+    const normalized = yield* publicWebsiteDomain(domain);
     const latest =
       normalized === undefined ? Option.none() : yield* scanning.latestScanByDomain(normalized);
     if (Option.isNone(latest)) {

@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
-import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { isFullUuid } from "./load.ts";
 import { ReportMailer } from "./services.ts";
 
@@ -90,7 +90,7 @@ export const requestReport = (
     if (errors.length > 0) {
       return { status: "invalid", errors } as const;
     }
-    const domain = publicDomain(input.domain);
+    const domain = yield* publicWebsiteDomain(input.domain);
     if (domain === undefined || !isFullUuid(input.scanId)) {
       return { status: "not_found" } as const;
     }

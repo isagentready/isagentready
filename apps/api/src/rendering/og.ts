@@ -26,7 +26,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
-import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { RenderBucket, type RenderStorageFailed } from "./services.ts";
 import { v3CategoryHeadline } from "./siteHeadline.ts";
 import { loadReport } from "./storedReport.ts";
@@ -134,6 +134,8 @@ const render = (
  * The OG image of `domain` (and of `scanId` when the URL names one). The
  * card of WebMCP Audit shows the Agent interfaces score, as its report page.
  */
+const MAX_ROUTE_DOMAIN_LENGTH = 2048;
+
 export const ogImage = (input: {
   readonly domain: string;
   readonly scanId: string | undefined;
@@ -146,7 +148,11 @@ export const ogImage = (input: {
   Scanning | ScanDocumentStore | RenderBucket | RequestQuota | OgLocks | OgFonts
 > =>
   Effect.gen(function* () {
-    const domain = input.domain.length > 253 ? undefined : publicDomain(input.domain);
+    // The bound is on UTF-16 code units: a Unicode domain of a 253-byte ASCII host can be longer.
+    const domain =
+      input.domain.length > MAX_ROUTE_DOMAIN_LENGTH
+        ? undefined
+        : yield* publicWebsiteDomain(input.domain);
     if (domain === undefined) {
       return fallback("invalid_domain");
     }

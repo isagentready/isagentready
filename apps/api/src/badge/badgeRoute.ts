@@ -16,7 +16,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { notModified } from "../http/frame/conditional.ts";
-import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { neutralBadge, rankedBadge } from "./badgeSvg.ts";
 
 const EXTENSION = ".svg";
@@ -44,7 +44,7 @@ const badge = (file: string) =>
     if (!Str.endsWith(EXTENSION)(file)) {
       return notFound;
     }
-    const domain = publicDomain(Str.slice(0, file.length - EXTENSION.length)(file));
+    const domain = yield* publicWebsiteDomain(Str.slice(0, file.length - EXTENSION.length)(file));
     if (domain === undefined) {
       return notFound;
     }

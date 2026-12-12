@@ -22,7 +22,7 @@ import * as Result from "effect/Result";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
 import { checkpointCatalog, pageBuilder, reportBuilder } from "../reports/builder.ts";
 import { catalogTexts } from "../reports/texts.ts";
-import { publicDomain } from "../scans/target.ts";
+import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 
 /** The number of history entries on the page, as `list_public_scan_history(domain, limit: 10)`. */
 const HISTORY_LIMIT = 10;
@@ -96,7 +96,7 @@ export const loadScanPage = (
   query: ScanPageQuery,
 ): Effect.Effect<ScanPageModel, QueryError | ScanDocumentError, Reads | Benchmarks> =>
   Effect.gen(function* () {
-    const domain = publicDomain(query.domain);
+    const domain = yield* publicWebsiteDomain(query.domain);
     if (domain === undefined || (query.scanId !== null && !isFullUuid(query.scanId))) {
       return { kind: "missing", domain: query.scanId === null ? (domain ?? null) : null };
     }
@@ -165,7 +165,7 @@ const storedScanOfQuery = (
   Reads
 > =>
   Effect.gen(function* () {
-    const domain = publicDomain(query.domain);
+    const domain = yield* publicWebsiteDomain(query.domain);
     if (domain === undefined || (query.scanId !== null && !isFullUuid(query.scanId))) {
       return Option.none();
     }

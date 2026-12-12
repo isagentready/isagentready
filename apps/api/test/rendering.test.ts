@@ -463,6 +463,27 @@ describe("OG image", () => {
     ),
   );
 
+  it.effect("renders the card of a long Unicode domain and of an older xn-- website row", () =>
+    withRendering(() =>
+      Effect.gen(function* () {
+        const unicode = `${Arr.join(
+          Arr.makeBy(3, () => Str.repeat(48)("𠀀")),
+          ".",
+        )}.com`;
+        const ascii = new URL(`https://${unicode}`).hostname;
+        yield* completedScan(ascii);
+        expect((yield* ogImage(request(unicode)))._tag).toBe("Image");
+        expect((yield* ogImage(request(ascii)))._tag).toBe("Image");
+
+        yield* completedScan("bücher.example");
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE websites SET domain = 'xn--bcher-kva.example' WHERE domain = 'bücher.example'`;
+        expect((yield* ogImage(request("bücher.example")))._tag).toBe("Image");
+        expect((yield* ogImage(request("xn--bcher-kva.example")))._tag).toBe("Image");
+      }),
+    ),
+  );
+
   it.effect("falls back for an unknown domain, a scan of another domain and a bad scan id", () =>
     withRendering(() =>
       Effect.gen(function* () {
