@@ -101,6 +101,7 @@ const horizontalOverflow = extract((state) => {
 const theme = extract((state) => ({
   choice: state.document.documentElement.getAttribute("data-theme-choice"),
   resolved: state.document.documentElement.getAttribute("data-theme"),
+  pending: state.document.documentElement.getAttribute("data-theme-pending"),
   prefersDark: state.window.matchMedia("(prefers-color-scheme: dark)").matches,
 }));
 
@@ -255,8 +256,8 @@ export const themeFollowsChoice = always(() => {
 /**
  * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
  * its name, or a key press on the focused control. A navigation, a reload or another click keeps
- * the choice. When the view transition of a theme control is still open in the state after the
- * control, the choice can change one action later.
+ * the choice. When the update of a theme control is still pending in the state after the control,
+ * the choice can change to that pending choice one action later.
  */
 const themeInteraction = (action: Action | null): boolean => {
   if (action === null || typeof action !== "object") {
@@ -276,23 +277,21 @@ const themeInteraction = (action: Action | null): boolean => {
   return typeof name === "string" && /theme|thema/i.test(name);
 };
 
-/** `true` while a view transition runs. The theme toggle starts one. */
-const viewTransitionActive = extract((state) => state.document.activeViewTransition !== null);
-
 export const themeChoiceIsStable = always(
   now(() => {
     const before = theme.current.choice;
     // A theme control sets the choice in the update of its view transition. The browser runs
-    // that update in a later frame, so the state after the click can still show the old choice.
-    // Then the new choice shows in the state after the next action.
-    const pendingThemeChange = themeInteraction(lastAction.current) && viewTransitionActive.current;
+    // that update in a later frame, so the state after the click can still show the old choice,
+    // with the new choice in `data-theme-pending`. Then only that choice may show in the state
+    // after the next action.
+    const pending = themeInteraction(lastAction.current) ? theme.current.pending : null;
     return next(() => {
       const after = theme.current.choice;
       return (
         before === null ||
         after === null ||
         after === before ||
-        pendingThemeChange ||
+        (pending !== null && after === pending) ||
         themeInteraction(lastAction.current)
       );
     });
