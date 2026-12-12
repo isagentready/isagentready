@@ -203,36 +203,45 @@ type Probe = {
   readonly y: number;
 };
 
+/** The DOM event of each state, or null for the state after the first draw. */
+const stateEvents = { rest: null, hover: "mouseenter", leave: "mouseleave" } as const;
+
 /** Puts each chart in the state, then reads its label paint and hides the label. */
-const probe = (page: Page, state: "rest" | "hover" | "leave"): Promise<ReadonlyArray<Probe>> =>
-  page.evaluate(
+const probe = async (
+  page: Page,
+  state: keyof typeof stateEvents,
+): Promise<ReadonlyArray<Probe>> => {
+  const raw = await page.evaluate(
     ({ count, event }) =>
       Array.from({ length: count }, (_, index) => {
         const chart: unknown = Reflect.get(window, `chart${index}`);
-        if (!(chart instanceof HTMLElement)) {
-          return { fill: "", halo: null, filter: "", x: 0, y: 0 };
+        const host = chart instanceof HTMLElement ? chart : document.createElement("div");
+        const segment = host.querySelector<SVGRectElement>(".segment");
+        const label = host.querySelector<SVGTextElement>(".seg-value");
+        if (segment === null || label === null) {
+          return null;
         }
-        const segment = chart.querySelector<SVGRectElement>(".segment");
-        const label = chart.querySelector<SVGTextElement>(".seg-value");
         if (event !== null) {
-          segment?.dispatchEvent(new MouseEvent(event, { clientX: -500, clientY: -500 }));
+          segment.dispatchEvent(new MouseEvent(event, { clientX: -500, clientY: -500 }));
         }
-        label?.style.setProperty("visibility", "hidden");
-        const box = segment?.getBoundingClientRect();
-        const stroke = label?.getAttribute("stroke") ?? "none";
+        label.style.setProperty("visibility", "hidden");
+        const box = segment.getBoundingClientRect();
         return {
-          fill: label?.getAttribute("fill") ?? "",
-          halo: stroke === "none" ? null : stroke,
-          filter: segment?.style.filter ?? "",
-          x: Math.floor((box?.x ?? 0) + (box?.width ?? 0) / 2),
-          y: Math.floor((box?.y ?? 0) + (box?.height ?? 0) / 2),
+          fill: label.getAttribute("fill") ?? "",
+          stroke: label.getAttribute("stroke") ?? "none",
+          filter: segment.style.filter,
+          x: Math.floor(box.x + box.width / 2),
+          y: Math.floor(box.y + box.height / 2),
         };
       }),
-    {
-      count: cases.length,
-      event: state === "rest" ? null : state === "hover" ? "mouseenter" : "mouseleave",
-    },
+    { count: cases.length, event: stateEvents[state] },
   );
+  return raw.map((item) =>
+    item === null
+      ? { fill: "", halo: null, filter: "", x: 0, y: 0 }
+      : { ...item, halo: item.stroke === "none" ? null : item.stroke },
+  );
+};
 
 const bytes = (hex: string): ReadonlyArray<number> =>
   [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
@@ -252,10 +261,7 @@ const contrast = (first: ReadonlyArray<number>, second: ReadonlyArray<number>): 
 };
 
 /** The probes of a state with the painted pixel below each label. */
-const sample = async (
-  page: Page,
-  state: "rest" | "hover",
-): Promise<ReadonlyArray<Probe & { readonly pixel: ReadonlyArray<number> }>> => {
+const sample = async (page: Page, state: "rest" | "hover"): Promise<ReadonlyArray<Sample>> => {
   const probes = await probe(page, state);
   const shot = PNG.sync.read(await page.screenshot());
   await page.evaluate(() => {
@@ -269,6 +275,27 @@ const sample = async (
   });
 };
 
+type Sample = Probe & { readonly pixel: ReadonlyArray<number> };
+
+/** A problem when the label has neither 4.5:1 on its pixel nor an outline with 4.5:1. */
+const contrastProblem = (name: string, item: Sample | undefined): ReadonlyArray<string> => {
+  if (item === undefined || item.fill === "") {
+    return [`${name}: no label`];
+  }
+  const ratio = contrast(bytes(item.fill), item.pixel);
+  const outline = item.halo === null ? 0 : contrast(bytes(item.fill), bytes(item.halo));
+  return ratio >= 4.5 || outline >= 4.5
+    ? []
+    : [`${name}: ${ratio.toFixed(3)}:1 on ${item.pixel.join(",")}`];
+};
+
+/** The filter and the label paint of each state, for the check of the hover cycle. */
+const cycle = (item: Probe | undefined): Pick<Probe, "fill" | "halo" | "filter"> => ({
+  fill: item?.fill ?? "",
+  halo: item?.halo ?? null,
+  filter: item?.filter ?? "",
+});
+
 describe("the value label of a segmented bar", () => {
   it("is readable on the painted pixel below it, at rest and on hover", async () => {
     const page = await openPage();
@@ -276,34 +303,22 @@ describe("the value label of a segmented bar", () => {
     const hover = await sample(page, "hover");
     const leave = await probe(page, "leave");
     await page.close();
-    const problems: Array<string> = [];
-    for (const [index, { surface: card, fill }] of cases.entries()) {
-      const name = `${fill} on ${card.name}`;
-      for (const [state, item] of [
-        ["rest", rest[index]],
-        ["hover", hover[index]],
-      ] as const) {
-        if (item === undefined || item.fill === "") {
-          problems.push(`${name} (${state}): no label`);
-          continue;
-        }
-        const ratio = contrast(bytes(item.fill), item.pixel);
-        const outline = item.halo === null ? 0 : contrast(bytes(item.fill), bytes(item.halo));
-        if (ratio < 4.5 && outline < 4.5) {
-          problems.push(`${name} (${state}): ${ratio.toFixed(3)}:1 on ${item.pixel.join(",")}`);
-        }
-      }
-      // The hover state shows the strong glow. Leaving the segment brings back the rest state.
-      expect(rest[index]?.filter, name).toContain("subtle-glow-");
-      expect(hover[index]?.filter, name).toMatch(/url\(["']?#[^)]*-glow-0/);
-      expect(hover[index]?.filter, name).not.toContain("subtle-glow-");
-      expect(leave[index], name).toMatchObject({
-        fill: rest[index]?.fill,
-        halo: rest[index]?.halo,
-        filter: rest[index]?.filter,
-      });
-    }
+    const names = cases.map(({ surface: card, fill }) => `${fill} on ${card.name}`);
+    const problems = names.flatMap((name, index) => [
+      ...contrastProblem(`${name} (rest)`, rest[index]),
+      ...contrastProblem(`${name} (hover)`, hover[index]),
+    ]);
     expect(problems).toEqual([]);
+    // The hover state shows the strong glow. Leaving the segment brings back the rest state.
+    const filters = names.map((name, index) => ({
+      name,
+      rest: rest[index]?.filter.includes("subtle-glow-0"),
+      hover: /-glow-0/.test(hover[index]?.filter ?? "") && !hover[index]?.filter.includes("subtle"),
+      leave: cycle(leave[index]),
+    }));
+    expect(filters).toEqual(
+      names.map((name, index) => ({ name, rest: true, hover: true, leave: cycle(rest[index]) })),
+    );
     // An opaque named color is never close to mid grey, so its label needs no outline.
     const named = cases.flatMap((item, index) =>
       ["teal", "violet", "security"].includes(item.fill) ? [rest[index], hover[index]] : [],
