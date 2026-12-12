@@ -36,4 +36,14 @@ describe("bar chart grid animation", () => {
     const still = chartWith([7.5, 3.6, 9.2, 5.5], false, renderBarChart);
     expect(final).toEqual(bars(still));
   });
+
+  it("lets a bar grow to its full height when the pointer enters it during the animation", () => {
+    const values = [7.5, 3.6, 9.2, 5.5];
+    const chart = chartWith(values, true, renderBarChart);
+    vi.advanceTimersByTime(64);
+    chart.querySelector(".bar")?.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(1400);
+    expect(bars(chart)).toEqual(bars(chartWith(values, false, renderBarChart)));
+    expect(touches(chart)).toEqual([]);
+  });
 });

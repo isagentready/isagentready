@@ -56,6 +56,8 @@ type Layout = {
   readonly rotateLabels: boolean;
   /** The filter of the active bar: the glow, or `none` when the theme has no glow. */
   readonly activeFilter: string;
+  /** The ID of the grid mask. */
+  readonly gridMaskId: string;
 };
 
 /** An SVG path of a rectangle with only the top corners rounded. */
@@ -86,7 +88,19 @@ const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) 
 /** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
 const gridGap = 3;
 
-const gridMaskId = (layout: Layout): string => `${layout.element.id}-grid-mask`;
+let gridMaskCount = 0;
+
+/**
+ * A new ID for a grid mask. The element ID can hold a character that an unquoted `url()` does not
+ * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID.
+ */
+const nextGridMaskId = (): string => {
+  gridMaskCount += 1;
+  return `bar-chart-grid-mask-${gridMaskCount}`;
+};
+
+/** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
+const barValue = (datum: BarDatum): number => Math.max(datum.value, 0);
 
 /**
  * Each grid line runs the full width. A mask hides the grid within `gridGap` of each bar: the
@@ -99,7 +113,7 @@ const drawGrid = (layout: Layout): void => {
   const { g, y, theme, innerWidth, innerHeight, config } = layout;
   const mask = g
     .append("mask")
-    .attr("id", gridMaskId(layout))
+    .attr("id", layout.gridMaskId)
     .attr("maskUnits", "userSpaceOnUse")
     .attr("maskContentUnits", "userSpaceOnUse")
     .attr("x", -gridGap)
@@ -124,7 +138,7 @@ const drawGrid = (layout: Layout): void => {
     .attr("stroke-width", 2 * gridGap)
     .attr("stroke-linejoin", "round");
   g.append("g")
-    .attr("mask", `url(#${gridMaskId(layout)})`)
+    .attr("mask", `url(#${layout.gridMaskId})`)
     .selectAll(".grid-line")
     .data(y.ticks(4))
     .enter()
@@ -163,7 +177,7 @@ const barPath = (layout: Layout, datum: BarDatum, height: number, radius: number
 
 /** The final height of a bar. */
 const barHeight = (layout: Layout, datum: BarDatum): number =>
-  layout.innerHeight - layout.y(datum.value);
+  layout.innerHeight - layout.y(barValue(datum));
 
 /** Writes the path of each bar to the bar and to its copy in the grid mask, if the grid shows. */
 const pathWriter = (layout: Layout, bars: Bars): ((index: number, path: string) => void) => {
@@ -182,8 +196,9 @@ const growBars = (layout: Layout, bars: Bars, radius: number): void => {
     const height = interpolate(0, barHeight(layout, datum));
     const node = nodes[index];
     if (node !== undefined) {
+      // A named transition: the hover transition of the fill does not stop the growth.
       select(node)
-        .transition()
+        .transition("grow")
         .duration(duration.slow)
         .delay(index * duration.stagger)
         .ease(easeElasticOut.amplitude(1.01).period(0.7))
@@ -240,7 +255,7 @@ const drawValues = (layout: Layout, animate: boolean): void => {
     .append("text")
     .attr("class", "value-label")
     .attr("x", (datum) => left(layout, datum) + barWidth / 2)
-    .attr("y", (datum) => y(datum.value) - 10)
+    .attr("y", (datum) => y(barValue(datum)) - 10)
     .attr("text-anchor", "middle")
     .attr("fill", theme.text)
     .attr("font-size", "11px")
@@ -334,14 +349,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     config,
     g: svg.append("g").attr("transform", `translate(${margin.left}, ${margin.top})`),
     x,
-    y: linearScale(
-      computeExtent(
-        data.map((datum) => datum.value),
-        0.15,
-        true,
-      ),
-      [innerHeight, 0],
-    ),
+    y: linearScale(computeExtent(data.map(barValue), 0.15, true), [innerHeight, 0]),
     innerWidth,
     innerHeight,
     barWidth: x.bandwidth(),
@@ -349,6 +357,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
     activeFilter: dark ? `url(#${element.id}-glow)` : "none",
+    gridMaskId: nextGridMaskId(),
   };
   const animate = animateNow && config.animate;
   if (config.showGrid) {

@@ -24,9 +24,10 @@ export const chartWith = (
   values: ReadonlyArray<number>,
   animate: boolean,
   render: Render,
+  id = `bar-grid-${document.body.childElementCount}`,
 ): HTMLElement => {
   const chart = document.createElement("div");
-  chart.id = `bar-grid-${document.body.childElementCount}`;
+  chart.id = id;
   Object.defineProperty(chart, "clientWidth", { value: 400 });
   document.body.appendChild(chart);
   render(
@@ -63,12 +64,40 @@ const pathBox = (path: string): Box => {
 const number = (element: Element, name: string): number =>
   Number(element.getAttribute(name) ?? "0");
 
-/** The mask that an element or one of its ancestors uses, or null. */
+/**
+ * The mask that an element or one of its ancestors uses, or null. A browser rejects an unquoted
+ * `url()` with a character such as `(`, so the test accepts only a plain ID. Like a browser, the
+ * test takes the first element in the document with the ID.
+ */
 const maskOf = (element: Element): Element | null => {
   const reference = element.closest("[mask]")?.getAttribute("mask") ?? "";
-  const id = /^url\(#(.+)\)$/.exec(reference)?.[1];
+  const id = /^url\(#([\w-]+)\)$/.exec(reference)?.[1];
   return id === undefined ? null : (element.ownerDocument.getElementById(id) ?? null);
 };
+
+/** True when the box holds the horizontal line from `left` to `right` at `y`, with its stroke. */
+const holds = (box: Box, y: number, left: number, right: number): boolean =>
+  box.left <= left && box.right >= right && box.top <= y - 0.5 && box.bottom >= y + 0.5;
+
+/** The box of the `x`, `y`, `width` and `height` attributes of an element. */
+const attributeBox = (element: Element): Box => ({
+  left: number(element, "x"),
+  right: number(element, "x") + number(element, "width"),
+  top: number(element, "y"),
+  bottom: number(element, "y") + number(element, "height"),
+});
+
+/**
+ * True when a luminance mask shows the line where no black path covers it: the mask region holds
+ * the line, and a white rectangle lies under the line.
+ */
+const maskShows = (mask: Element, y: number, left: number, right: number): boolean =>
+  mask.getAttribute("maskUnits") === "userSpaceOnUse" &&
+  mask.getAttribute("maskContentUnits") === "userSpaceOnUse" &&
+  holds(attributeBox(mask), y, left, right) &&
+  [...mask.querySelectorAll("rect")].some(
+    (rect) => rect.getAttribute("fill") === "white" && holds(attributeBox(rect), y, left, right),
+  );
 
 /**
  * The areas that a mask hides: each black path, with half its stroke width around it.
@@ -93,12 +122,16 @@ export const visibleGrid = (chart: HTMLElement): ReadonlyArray<Part> =>
   [...chart.querySelectorAll(".grid-line")].flatMap((line) => {
     const y = number(line, "y1");
     expect(number(line, "y2")).toBe(y);
-    const covering = hiddenAreas(maskOf(line))
+    let start = Math.min(number(line, "x1"), number(line, "x2"));
+    const end = Math.max(number(line, "x1"), number(line, "x2"));
+    const mask = maskOf(line);
+    if (mask !== null && !maskShows(mask, y, start, end)) {
+      return [];
+    }
+    const covering = hiddenAreas(mask)
       .filter((area) => area.top <= y - 0.5 && area.bottom >= y + 0.5)
       .toSorted((a, b) => a.left - b.left);
     const parts: Array<Part> = [];
-    let start = Math.min(number(line, "x1"), number(line, "x2"));
-    const end = Math.max(number(line, "x1"), number(line, "x2"));
     for (const area of covering) {
       if (area.left > start) {
         parts.push({ y, left: start, right: Math.min(area.left, end) });
@@ -135,7 +168,9 @@ export const unexplainedHoles = (chart: HTMLElement): ReadonlyArray<string> => {
   const boxes = bars(chart);
   const grid = visibleGrid(chart);
   const slack = 4;
-  return [...new Set(grid.map((part) => part.y))].flatMap((y) => {
+  // Each grid line counts, also a line that the mask hides in full.
+  const rows = [...chart.querySelectorAll(".grid-line")].map((line) => number(line, "y1"));
+  return [...new Set(rows)].flatMap((y) => {
     const row = grid.filter((part) => part.y === y).toSorted((a, b) => a.left - b.left);
     const edges = [0, ...row.flatMap((part) => [part.left, part.right]), innerWidth];
     return edges.flatMap((start, index) => {

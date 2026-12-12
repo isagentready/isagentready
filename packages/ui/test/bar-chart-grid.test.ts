@@ -27,4 +27,30 @@ describe("bar chart grid", () => {
     expect(touches(chart)).toEqual([]);
     expect(unexplainedHoles(chart)).toEqual([]);
   });
+
+  it("gives the grid of a chart with an ID that a CSS URL cannot hold its own mask", () => {
+    // Parentheses are valid in an HTML ID, but an unquoted `url()` cannot hold them.
+    const chart = chartWith([10, 0], false, renderBarChart, "chart(2026)");
+    expect(touches(chart)).toEqual([]);
+    expect(unexplainedHoles(chart)).toEqual([]);
+  });
+
+  it("gives the grid of each chart without an ID its own mask", () => {
+    const first = chartWith([0, 10], false, renderBarChart, "");
+    const second = chartWith([10, 0], false, renderBarChart, "");
+    expect(touches(first)).toEqual([]);
+    expect(touches(second)).toEqual([]);
+    expect(unexplainedHoles(second)).toEqual([]);
+  });
+
+  it("draws each bar of a chart with only negative values as an outline on the baseline", () => {
+    const chart = chartWith([-10, -2], false, renderBarChart);
+    const baseline = 196;
+    expect(bars(chart).map((box) => [box.top, box.bottom])).toEqual([
+      [baseline, baseline],
+      [baseline, baseline],
+    ]);
+    expect(touches(chart)).toEqual([]);
+    expect(unexplainedHoles(chart)).toEqual([]);
+  });
 });
