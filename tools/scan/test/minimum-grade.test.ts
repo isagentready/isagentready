@@ -2,6 +2,16 @@
  * `pnpm scan --min-grade`: the weekly self-scan fails when the grade of the
  * site falls below the minimum grade.
  */
+import { fileURLToPath } from "node:url";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  OutboundTransport,
+  outboundTransportLayer,
+  type TransportOptions,
+} from "@isagentready/outbound-transport";
+import { ipv4 } from "@isagentready/outbound-transport/ip-address";
+import { makeReplay } from "@isagentready/outbound-transport/replay";
+import { loadRecording } from "@isagentready/outbound-transport/replay/recording";
 import {
   currentGradeBands,
   currentMethodologyVersion,
@@ -9,9 +19,39 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { enforceMinimumGrade } from "../src/command.ts";
+import { Command } from "effect/cli";
+import { enforceMinimumGrade, scanCommand } from "../src/command.ts";
 import { gradeShortfall, minimumGradeChoices } from "../src/minimumGrade.ts";
+
+const fixtureRecording = fileURLToPath(
+  new URL("../../../lib/outbound-transport/test/recordings/fixture-site", import.meta.url),
+);
+
+const loopback = ipv4(127, 0, 0, 1);
+
+const withLoopback = (options?: TransportOptions): TransportOptions => ({
+  ...options,
+  trustedAddresses: [...(options?.trustedAddresses ?? []), loopback],
+});
+
+const replayTransportLayer = (
+  base: Layer.Layer<OutboundTransport>,
+): Layer.Layer<OutboundTransport> =>
+  Layer.effect(
+    OutboundTransport,
+    Effect.gen(function* () {
+      const transport = yield* OutboundTransport;
+      return OutboundTransport.of({
+        request: (url, method, options) => transport.request(url, method, withLoopback(options)),
+        validateUrl: (url, options) => transport.validateUrl(url, withLoopback(options)),
+        resolvePublicDestination: (url, options) =>
+          transport.resolvePublicDestination(url, withLoopback(options)),
+        tcpReachable: (url, options) => transport.tcpReachable(url, withLoopback(options)),
+      });
+    }),
+  ).pipe(Layer.provide(base));
 
 const current = currentMethodologyVersion;
 
@@ -98,5 +138,47 @@ describe("pnpm scan --min-grade", () => {
         Option.some(minimum),
       );
     }),
+  );
+
+  it.effect(
+    "fails the command end to end on the fixture replay when --min-grade A is not met",
+    () =>
+      Effect.gen(function* () {
+        const recording = yield* loadRecording(fixtureRecording);
+        const replay = makeReplay(recording, { stall: "interrupt" });
+        const transport = replayTransportLayer(
+          outboundTransportLayer.pipe(Layer.provide(replay.layer)),
+        );
+        const failure = yield* Command.runWith(scanCommand(transport), { version: "1.0.0" })([
+          recording.file.url,
+          "--min-grade",
+          "A",
+        ]).pipe(Effect.flip);
+        expect(failure).toMatchObject({
+          _tag: "@isagentready/scan-tool/ScanCommandError",
+          message: expect.stringMatching(
+            /^Grade [B-F] \(\d+\) is below the minimum grade A \(\d+\)\.$/,
+          ),
+        });
+      }).pipe(Effect.provide(NodeServices.layer)),
+    60_000,
+  );
+
+  it.effect(
+    "passes the command end to end on the fixture replay when --min-grade F is met",
+    () =>
+      Effect.gen(function* () {
+        const recording = yield* loadRecording(fixtureRecording);
+        const replay = makeReplay(recording, { stall: "interrupt" });
+        const transport = replayTransportLayer(
+          outboundTransportLayer.pipe(Layer.provide(replay.layer)),
+        );
+        yield* Command.runWith(scanCommand(transport), { version: "1.0.0" })([
+          recording.file.url,
+          "--min-grade",
+          "F",
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    60_000,
   );
 });
