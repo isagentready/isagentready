@@ -13,6 +13,7 @@ import {
 import "d3-transition";
 import { prefersReducedMotion } from "./animations.ts";
 import { hostChart } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { stopFrame } from "./frames.ts";
 import { formatPercent } from "./formatters.ts";
 import { createAreaGradient, createGlowFilter } from "./gradients.ts";
@@ -113,6 +114,8 @@ const typography = (compact: boolean, narrow: boolean): Typography => {
 
 type Layout = {
   readonly element: HTMLElement;
+  /** The ID of a definition of this draw. */
+  readonly id: (name: string) => string;
   readonly config: RadarChartConfig;
   readonly g: Group;
   readonly radius: number;
@@ -239,11 +242,11 @@ const drawValues = (
   const area = layout.g
     .append("path")
     .attr("d", path(config.data.map((datum) => datum.value)))
-    .attr("fill", `url(#${element.id}-radar-fill)`)
+    .attr("fill", definitionUrl(layout.id("fill")))
     .attr("stroke", mainColor)
     .attr("stroke-width", 2.5)
     .attr("stroke-linejoin", "round")
-    .style("filter", `url(#${element.id}-radar-glow)`);
+    .style("filter", definitionUrl(layout.id("glow")));
   const dots = config.data.map((datum, index) => {
     const point = polygonDot(layout.g, angleOf(layout, index), layout.r(datum.value), animate);
     point.dot
@@ -277,16 +280,12 @@ const renderRadarChart = (
     .attr("viewBox", `0 0 ${size} ${size}`)
     .style("overflow", config.showLabels ? "visible" : "hidden");
   const defs = svg.append("defs");
-  createAreaGradient(
-    defs,
-    `${element.id}-radar-fill`,
-    mainColor,
-    config.fillOpacity + 0.1,
-    config.fillOpacity,
-  );
-  createGlowFilter(defs, `${element.id}-radar-glow`, mainColor, 6, 0.3);
+  const id = definitionIds(element, "radar-chart", ["fill", "glow"]);
+  createAreaGradient(defs, id("fill"), mainColor, config.fillOpacity + 0.1, config.fillOpacity);
+  createGlowFilter(defs, id("glow"), mainColor, 6, 0.3);
   const layout: Layout = {
     element,
+    id,
     config,
     g: svg.append("g").attr("transform", `translate(${size / 2}, ${size / 2})`),
     radius,

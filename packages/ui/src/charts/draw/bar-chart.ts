@@ -15,6 +15,7 @@ import {
 import "d3-transition";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createBarGradient, createGlowFilter } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
@@ -95,39 +96,10 @@ type ChartIds = {
   readonly glow: string;
 };
 
-let chartCount = 0;
-
-/**
- * True for a document or a shadow root. The check reads the method, not the class: a chart in an
- * iframe has the classes of the iframe window.
- */
-const holdsIds = (node: Node): node is Node & NonElementParentNode => "getElementById" in node;
-
-const chartIds = (count: number): ChartIds => {
-  const prefix = `bar-chart-${count}`;
-  return {
-    gridMask: `${prefix}-grid-mask`,
-    gradient: `${prefix}-bar-grad`,
-    glow: `${prefix}-glow`,
-  };
-};
-
-/**
- * New IDs for the definitions of one chart: the grid mask, the bar gradient and the glow. The
- * element ID can hold a character that an unquoted `url()` does not accept, and two charts without
- * an ID would share one definition. So each draw takes its own plain IDs. The IDs skip each ID that
- * an element in the root of the chart already has: the document, or the shadow root of the chart.
- */
+/** New IDs for the definitions of one draw: the grid mask, the bar gradient and the glow. */
 const nextChartIds = (element: HTMLElement): ChartIds => {
-  const root = element.getRootNode();
-  const scope = holdsIds(root) ? root : element.ownerDocument;
-  const free = (ids: ChartIds): boolean =>
-    Object.values(ids).every((id) => scope.getElementById(id) === null);
-  chartCount += 1;
-  while (!free(chartIds(chartCount))) {
-    chartCount += 1;
-  }
-  return chartIds(chartCount);
+  const id = definitionIds(element, "bar-chart", ["grid-mask", "bar-grad", "glow"]);
+  return { gridMask: id("grid-mask"), gradient: id("bar-grad"), glow: id("glow") };
 };
 
 /** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
@@ -169,7 +141,7 @@ const drawGrid = (layout: Layout): void => {
     .attr("stroke-width", 2 * gridGap)
     .attr("stroke-linejoin", "round");
   g.append("g")
-    .attr("mask", `url(#${layout.ids.gridMask})`)
+    .attr("mask", definitionUrl(layout.ids.gridMask))
     .selectAll(".grid-line")
     .data(y.ticks(4))
     .enter()
@@ -402,8 +374,8 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     theme: getThemeColors(element),
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
-    activeFill: `url(#${ids.gradient})`,
-    activeFilter: dark ? `url(#${ids.glow})` : "none",
+    activeFill: definitionUrl(ids.gradient),
+    activeFilter: dark ? definitionUrl(ids.glow) : "none",
     ids,
   };
   const animate = animateNow && config.animate && !prefersReducedMotion();

@@ -5,6 +5,7 @@ import { arc, easeElasticOut, interpolate, pie, select, type PieArcDatum } from 
 import "d3-transition";
 import { duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { appendAll, legendItem, pathTransition, styledElement } from "./dom.ts";
 import { formatCompact, formatPercent } from "./formatters.ts";
 import { createDimGlowFilter, createGlowFilter } from "./gradients.ts";
@@ -63,11 +64,15 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
   const radius = Math.min(width, chartHeight) / 2 - 8;
   const theme = getThemeColors(element);
   const total = config.segments.reduce((sum, segment) => sum + segment.value, 0);
+  const id = definitionIds(element, "donut-chart", [
+    "glow",
+    ...config.segments.map((_segment, index) => `segment-glow-${index}`),
+  ]);
   const segments: ReadonlyArray<Segment> = config.segments.map((segment, index) => ({
     label: segment.label,
     value: segment.value,
     color: getColor(segment.color ?? sequenceColor(index), element),
-    glowId: `${element.id}-seg-glow-${segment.label.replaceAll(/\W/g, "")}`,
+    glowId: id(`segment-glow-${index}`),
   }));
   select(element).select("svg").remove();
   select(element).select(".donut-legend").remove();
@@ -77,7 +82,7 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
     .attr("height", chartHeight)
     .attr("viewBox", `0 0 ${width} ${chartHeight}`);
   const defs = svg.append("defs");
-  createGlowFilter(defs, `${element.id}-donut-glow`, "#fff", 3, 0.1);
+  createGlowFilter(defs, id("glow"), "#fff", 3, 0.1);
   for (const segment of segments) {
     createDimGlowFilter(defs, segment.glowId, 3, 0.35);
   }
@@ -102,7 +107,7 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
     .attr("class", "segment")
     .attr("fill", (datum) => datum.data.color)
     .attr("cursor", "pointer")
-    .style("filter", (datum) => `url(#${datum.data.glowId})`)
+    .style("filter", (datum) => definitionUrl(datum.data.glowId))
     .style("transition", "filter 150ms ease");
   if (animateNow && config.animate && !prefersReducedMotion()) {
     paths.attr("d", (datum) => ring({ ...datum, endAngle: datum.startAngle }));
@@ -123,9 +128,11 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
   }
   paths
     .on("mouseenter", (event: MouseEvent, datum) => {
+      // The filter changes at once. A transition of a `url()` value runs through each number in it.
       pathTransition(event, 150)
         ?.attr("d", hoverRing(datum) ?? "")
-        .style("filter", `url(#${element.id}-donut-glow)`);
+        .selection()
+        .style("filter", definitionUrl(id("glow")));
       const rect = element.getBoundingClientRect();
       const percent = total > 0 ? (datum.data.value / total) * 100 : 0;
       showSimpleTooltip(
@@ -140,7 +147,8 @@ export const renderDonutChart: ChartRender<DonutChartConfig> = (element, config,
     .on("mouseleave", (event: MouseEvent, datum) => {
       pathTransition(event, 200)
         ?.attr("d", ring(datum) ?? "")
-        .style("filter", `url(#${datum.data.glowId})`);
+        .selection()
+        .style("filter", definitionUrl(datum.data.glowId));
       hideTooltip(element);
     });
   if (config.showTotal) {

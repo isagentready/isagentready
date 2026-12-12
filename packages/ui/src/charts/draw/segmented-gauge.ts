@@ -6,6 +6,7 @@ import "d3-transition";
 import { resolveGaugeScore, type GaugeScoreConfig } from "../score-scale.ts";
 import { duration, prefersReducedMotion } from "./animations.ts";
 import { hostChart } from "./chart-host.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { formatPercent } from "./formatters.ts";
 import { setFrame, stopFrame } from "./frames.ts";
 import { drawGaugeTexts, endAngle, gaugeSvg, startAngle, valueText, wobbleEase } from "./gauge.ts";
@@ -239,6 +240,8 @@ type Ring = { readonly innerRadius: number; readonly outerRadius: number };
 
 type GaugeLayout = {
   readonly svg: Selection<SVGSVGElement, unknown, null, undefined>;
+  /** The ID of a definition of this draw. */
+  readonly id: (name: string) => string;
   readonly defs: Selection<SVGDefsElement, unknown, null, undefined>;
   readonly g: Group;
   readonly center: string;
@@ -253,11 +256,11 @@ const drawTrack = (element: HTMLElement, layout: GaugeLayout, trackColor: string
   g.append("path").attr("d", track).attr("fill", getTrackColor(trackColor, element));
   defs
     .append("clipPath")
-    .attr("id", `${element.id}-gauge-clip`)
+    .attr("id", layout.id("clip"))
     .append("path")
     .attr("d", track)
     .attr("transform", center);
-  createDimGlowFilter(defs, `${element.id}-sgauge-glow`, Math.max(strokeWidth * 0.6, 2), 0.45);
+  createDimGlowFilter(defs, layout.id("glow"), Math.max(strokeWidth * 0.6, 2), 0.45);
 };
 
 /** Draws one path for each segment with a fill. An animated gauge starts the paths empty. */
@@ -270,9 +273,9 @@ const drawFills = (
 ): ReadonlyArray<readonly [Segment, Path]> => {
   const fills = layout.svg
     .append("g")
-    .style("filter", `url(#${element.id}-sgauge-glow)`)
+    .style("filter", definitionUrl(layout.id("glow")))
     .append("g")
-    .attr("clip-path", `url(#${element.id}-gauge-clip)`)
+    .attr("clip-path", definitionUrl(layout.id("clip")))
     .append("g")
     .attr("transform", layout.center);
   return segments
@@ -385,6 +388,7 @@ const renderSegmentedGauge = (
   const defs = svg.append("defs");
   const layout: GaugeLayout = {
     svg,
+    id: definitionIds(element, "segmented-gauge", ["clip", "glow"]),
     defs,
     g: svg.append("g").attr("transform", center),
     center,

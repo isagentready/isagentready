@@ -4,6 +4,7 @@ import { duration, prefersReducedMotion } from "./animations.ts";
 import { hostChart } from "./chart-host.ts";
 import { drawGaugeTexts, endAngle, gaugeSvg, startAngle, valueText, wobbleEase } from "./gauge.ts";
 import { createDimGlowFilter } from "./gradients.ts";
+import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { setFrame, stopFrame } from "./frames.ts";
 import {
   getColor,
@@ -90,12 +91,8 @@ const renderScoreGauge = (
     startAngle + (endAngle - startAngle) * Math.min(Math.max(config.value / config.max, 0), 1);
 
   const svg = gaugeSvg(element, size.size, size.size);
-  createDimGlowFilter(
-    svg.append("defs"),
-    `${element.id}-gauge-glow`,
-    Math.max(strokeWidth * 0.6, 2),
-    0.45,
-  );
+  const glowId = definitionIds(element, "score-gauge", ["glow"])("glow");
+  createDimGlowFilter(svg.append("defs"), glowId, Math.max(strokeWidth * 0.6, 2), 0.45);
   const g = svg.append("g").attr("transform", `translate(${size.size / 2}, ${size.size / 2})`);
   const arcPath = (angle: number): string =>
     arc().cornerRadius(strokeWidth / 2)({
@@ -106,10 +103,7 @@ const renderScoreGauge = (
     }) ?? "";
 
   g.append("path").attr("d", arcPath(endAngle)).attr("fill", trackColor);
-  const valueArc = g
-    .append("path")
-    .attr("fill", scoreColor)
-    .style("filter", `url(#${element.id}-gauge-glow)`);
+  const valueArc = g.append("path").attr("fill", scoreColor).style("filter", definitionUrl(glowId));
   const endDot =
     strokeWidth >= 8
       ? g
