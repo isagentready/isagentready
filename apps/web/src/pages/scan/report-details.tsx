@@ -4,7 +4,7 @@
  * score. Every value comes from the view model. Text from the scanned site is
  * a React text child, so React escapes it.
  */
-import { m } from "@isagentready/i18n";
+import { getLocale, m } from "@isagentready/i18n";
 import { CodeBlock, type CodeBlockProps } from "@isagentready/ui/atoms/code-block";
 import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
 import { Button } from "@isagentready/ui/core/button";
@@ -20,7 +20,7 @@ import type { CategoryFigures } from "@isagentready/scan-page/model";
 import { categoryBarBg, type ScoreBand } from "@isagentready/ui/helpers";
 import { useEffect, type ReactElement, type ReactNode } from "react";
 import { skillPlatforms } from "../../shell/dev-tools.ts";
-import { internalDetailHref, type ScanPageSite } from "./paths.ts";
+import { internalDetailHref, localizedReferences, type ScanPageSite } from "./paths.ts";
 import { categorySummary, profileLabel } from "./copy.ts";
 import {
   categoryDesign,
@@ -112,17 +112,23 @@ const Verification = ({
   );
 };
 
-/** The checkpoint page with the stable id and the legacy ids, then the sources. */
-const references = (cp: PageCheckpoint): ReadonlyArray<{ title: string; url: string }> => [
-  {
-    title:
-      cp.legacy_ids.length === 0
-        ? `${m.default_checkpoint_58f0eb01()} ${cp.checkpoint_id}`
-        : `${m.default_checkpoint_58f0eb01()} ${cp.checkpoint_id} (${cp.legacy_ids.join(", ")})`,
-    url: internalDetailHref(cp.detail_url),
-  },
-  ...cp.references,
-];
+/**
+ * The checkpoint page with the stable id and the legacy ids, then the sources. A link to a page
+ * of the site opens that page in the locale of the scan page.
+ */
+const references = (cp: PageCheckpoint): ReadonlyArray<{ title: string; url: string }> => {
+  const locale = getLocale();
+  return [
+    {
+      title:
+        cp.legacy_ids.length === 0
+          ? `${m.default_checkpoint_58f0eb01()} ${cp.checkpoint_id}`
+          : `${m.default_checkpoint_58f0eb01()} ${cp.checkpoint_id} (${cp.legacy_ids.join(", ")})`,
+      url: internalDetailHref(cp.detail_url, locale),
+    },
+    ...localizedReferences(cp.references, locale),
+  ];
+};
 
 const rowStatus = (status: PageCheckpoint["status"]): "pass" | "partial" | "fail" | "skip" =>
   status === "not_measured" ? "skip" : status;

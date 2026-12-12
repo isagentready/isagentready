@@ -33,6 +33,7 @@ import {
 import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
 import { OG_CARD_VERSION } from "@isagentready/rendering/keys";
 import { noScanHead, scanHead } from "../src/pages/scan/head.ts";
+import { baseUrl, internalDetailHref, localizedReferences } from "../src/pages/scan/paths.ts";
 import { parseScanPath, scanNav } from "../src/pages/scan/route-data.ts";
 import { ScanPageView, type ScanPost } from "../src/pages/scan/scan-page.tsx";
 import {
@@ -243,6 +244,36 @@ describe("the scan page states", () => {
     expect(comparedRow).not.toContain("aria-pressed");
   });
 
+  it("links each site reference of an older report in the locale of a Dutch page", async () => {
+    const source = currentScan();
+    const withSiteReference: StoredScan = {
+      ...source,
+      categories: source.categories.map((category) => ({
+        ...category,
+        checkpoints: category.checkpoints.map((cp) => ({
+          ...cp,
+          references: [
+            { title: "Checkpoint page", url: "https://isagentready.com/en/methodology" },
+            { title: "Methodology", url: "/en/methodology?tab=scoring" },
+            { title: "Specification", url: "https://example.org/spec" },
+          ],
+        })),
+      })),
+    };
+    const html = await (
+      await paraglideMiddleware(new Request("https://isagentready.com/nl/scan/example.com"), () =>
+        Promise.resolve(
+          new Response(render(page(pageInput(withSiteReference, { locale: "nl" })), null, "nl")),
+        ),
+      )
+    ).text();
+    const links = hrefs(html);
+    expect(links).toContain("/nl/methodology");
+    expect(links).toContain("/nl/methodology?tab=scoring");
+    expect(links.filter((href) => href.includes("/en/methodology"))).toEqual([]);
+    expect(links).toContain("https://example.org/spec");
+  });
+
   it("renders a snapshot without the rescan form and without the badge", () => {
     const html = render(page(pageInput(currentScan(), { snapshot: true })));
     expect(html).not.toContain("data-rescan-form");
@@ -343,6 +374,59 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   expect(html).toContain("Laat de homepage botverzoeken met HTTP 200 beantwoorden.");
   expect(html).not.toMatch(/<code>[a-z_]+<\/code>/u);
 };
+
+describe("internalDetailHref", () => {
+  it("gives a site URL of the report the locale of the page", () => {
+    expect(
+      internalDetailHref("https://isagentready.com/en/methodology/checkpoints/ia.llms-txt", "nl"),
+    ).toBe("/nl/methodology/checkpoints/ia.llms-txt");
+    expect(internalDetailHref("https://webmcpaudit.com/nl/methodology?x=1#y", "en")).toBe(
+      "/en/methodology?x=1#y",
+    );
+    expect(internalDetailHref("/en/methodology/checkpoints/ia.llms-txt", "nl")).toBe(
+      "/nl/methodology/checkpoints/ia.llms-txt",
+    );
+    expect(internalDetailHref("/en", "nl")).toBe("/nl");
+    expect(internalDetailHref("/en?tab=exports", "nl")).toBe("/nl?tab=exports");
+    expect(internalDetailHref("/en#top", "nl")).toBe("/nl#top");
+    // The browser resolves the dot segments, so the href gets the locale of the resolved path.
+    expect(internalDetailHref("/nl/../en/methodology/checkpoints/ia.llms-txt", "nl")).toBe(
+      "/nl/methodology/checkpoints/ia.llms-txt",
+    );
+  });
+
+  it("keeps the text of a relative URL that does not parse", () => {
+    // Before the fix, `new URL` threw for these paths, and the server answered 500.
+    for (const url of ["/\\", "/\\[::1"]) {
+      expect(internalDetailHref(url, "nl")).toBe(url);
+    }
+    // A backslash after the first slash starts a host, so this URL is not a page of the site.
+    expect(internalDetailHref("/\\evil.example/en/about", "nl")).toBe("/\\evil.example/en/about");
+  });
+
+  it("gives each site reference the locale of the page", () => {
+    expect(
+      localizedReferences(
+        [
+          { title: "Checkpoint", url: "https://isagentready.com/en/methodology" },
+          { title: "Source", url: "https://example.com/en/spec" },
+        ],
+        "nl",
+      ),
+    ).toEqual([
+      { title: "Checkpoint", url: "/nl/methodology" },
+      { title: "Source", url: "https://example.com/en/spec" },
+    ]);
+  });
+
+  it("keeps an external URL and a path without a locale", () => {
+    expect(internalDetailHref("https://example.com/en/docs", "nl")).toBe(
+      "https://example.com/en/docs",
+    );
+    expect(internalDetailHref("/english/page", "nl")).toBe("/english/page");
+    expect(internalDetailHref("//isagentready.com/en/x", "nl")).toBe("//isagentready.com/en/x");
+  });
+});
 
 describe("contract 4.0", () => {
   const stored = (failed: ReadonlyArray<string>, incomplete = false): StoredScan => {
@@ -837,6 +921,51 @@ describe("contract 4.0", () => {
     ).text();
     expect(auditHtml).toContain('data-access-gate="access_challenge"');
     expect(auditHtml).toContain("Laat geverifieerde agents je openbare pagina");
+  });
+
+  it("links each page of the site in the locale of a Dutch scan page", async () => {
+    // Before the fix, the report gave each checkpoint link with `/en/`, and the Dutch page kept it.
+    const result = stored(["1.1", "2.1"]);
+    const gated: StoredScan = {
+      ...result,
+      categories: result.categories.map((category) => ({
+        ...category,
+        checkpoints: category.checkpoints.map((cp) =>
+          cp.checkpoint_id === "1.8"
+            ? { ...cp, reason_code: "bot_access_challenge", observed: { http_status: 403 } }
+            : cp,
+        ),
+      })),
+    };
+    const sitePaths = async (
+      source: StoredScan,
+      site: "isagentready" | "webmcpaudit",
+    ): Promise<ReadonlyArray<string>> => {
+      const html = await (
+        await paraglideMiddleware(new Request(`${baseUrl(site)}/nl/scan/example.com`), () =>
+          Promise.resolve(
+            new Response(render(page(pageInput(source, { locale: "nl", site })), null, "nl", site)),
+          ),
+        )
+      ).text();
+      // A link to either site counts: WebMCP Audit links to pages of isagentready.com too.
+      return hrefs(html).flatMap((href) => {
+        if (href.startsWith("/") && !href.startsWith("//")) {
+          return [href];
+        }
+        const origin = [baseUrl("isagentready"), baseUrl("webmcpaudit")].find((candidate) =>
+          href.startsWith(`${candidate}/`),
+        );
+        return origin === undefined ? [] : [href.slice(origin.length)];
+      });
+    };
+    for (const site of ["isagentready", "webmcpaudit"] as const) {
+      for (const source of [result, gated]) {
+        const paths = await sitePaths(source, site);
+        expect(paths.filter((path) => /^\/en(?:\/|$)/u.test(path))).toEqual([]);
+        expect(paths.some((path) => path.startsWith("/nl/methodology/checkpoints/"))).toBe(true);
+      }
+    }
   });
 
   it("keeps hostile site text inert and rejects unsafe URLs on contract 4.0", () => {

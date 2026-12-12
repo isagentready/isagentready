@@ -48,21 +48,35 @@ export const badgeUrl = (site: ScanPageSite, domain: string): string =>
 
 const siteOrigins: ReadonlySet<string> = new Set(Object.values(baseUrls));
 
-/** Rewrites an internal checkpoint URL to a relative path on the current origin. */
-export const internalDetailHref = (url: string): string => {
-  if (!URL.canParse(url)) {
+const pageLocale = /^\/(?:en|nl)(?=\/|$)/;
+
+/** Gives a site path the locale of the page. A path without a locale prefix stays as it is. */
+const withLocale = (path: string, locale: string): string => path.replace(pageLocale, `/${locale}`);
+
+/**
+ * Rewrites a site URL of the report to a relative path on the current origin, in the locale of
+ * the page. The report gives each checkpoint page in English, also in a Dutch report. A relative
+ * path is a path on the current origin.
+ */
+export const internalDetailHref = (url: string, locale: string): string => {
+  const relative = url.startsWith("/") && !url.startsWith("//");
+  // A relative path that does not parse against the base keeps its text, as `safeHref` expects.
+  if (!(relative ? URL.canParse(url, baseUrls.isagentready) : URL.canParse(url))) {
     return url;
   }
-  const parsed = new URL(url);
-  if (
-    !siteOrigins.has(parsed.origin) ||
-    !parsed.pathname.startsWith("/") ||
-    parsed.pathname.startsWith("//")
-  ) {
+  const parsed = new URL(url, baseUrls.isagentready);
+  if (!siteOrigins.has(parsed.origin) || parsed.pathname.startsWith("//")) {
     return url;
   }
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  return `${withLocale(parsed.pathname, locale)}${parsed.search}${parsed.hash}`;
 };
+
+/** The references of a checkpoint. A link to a page of the site opens it in the page locale. */
+export const localizedReferences = <A extends { readonly url: string }>(
+  references: ReadonlyArray<A>,
+  locale: string,
+): ReadonlyArray<A> =>
+  references.map((reference) => ({ ...reference, url: internalDetailHref(reference.url, locale) }));
 
 /** `share_title/2`. */
 export const shareTitle = (domain: string, result: ResultView): string =>

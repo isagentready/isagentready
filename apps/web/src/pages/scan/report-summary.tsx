@@ -542,7 +542,7 @@ const Remedy = ({
         )}
         {gate !== null && (
           <TextLink
-            href={internalDetailHref(gate.detail_url)}
+            href={internalDetailHref(gate.detail_url, locale)}
             trailingIcon="ph-arrow-right-bold"
             className="min-h-11"
           >

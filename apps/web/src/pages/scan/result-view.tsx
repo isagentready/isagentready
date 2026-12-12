@@ -3,7 +3,7 @@
  * components that it renders. Every value comes from the view model of `@isagentready/scan-page`.
  * Text from the scanned site is a React text child, so React escapes it.
  */
-import { m } from "@isagentready/i18n";
+import { getLocale, m } from "@isagentready/i18n";
 import type {
   ActionView,
   CategoryView,
@@ -68,7 +68,7 @@ import {
   shareTitle,
   snapshotPath,
 } from "./paths.ts";
-import type { ScanPageSite } from "./paths.ts";
+import { localizedReferences, type ScanPageSite } from "./paths.ts";
 
 /** Joins the class names that are set. */
 const cx = (...names: ReadonlyArray<string | false | null | undefined>): string =>
@@ -568,7 +568,7 @@ const ActionRows = ({ actions }: { readonly actions: ReadonlyArray<ActionView> }
             priority={priorityOf(action.status)}
             why={action.why}
             codeExample={action.code_example}
-            references={action.references}
+            references={localizedReferences(action.references, getLocale())}
           />
         )}
       </CheckpointRow>
@@ -658,7 +658,7 @@ const CheckpointRows = ({
               priority={priorityOf(checkpoint.status)}
               why={checkpoint.why}
               codeExample={checkpoint.code_example}
-              references={checkpoint.references}
+              references={localizedReferences(checkpoint.references, locale)}
             >
               {caveat !== null && (
                 <p className="flex items-center gap-1.5 text-xs italic text-base-content/70">
@@ -669,7 +669,10 @@ const CheckpointRows = ({
             </RecommendationCard>
           ) : (
             (checkpoint.why !== null || checkpoint.references.length > 0) && (
-              <CheckpointInsight why={checkpoint.why} references={checkpoint.references} />
+              <CheckpointInsight
+                why={checkpoint.why}
+                references={localizedReferences(checkpoint.references, locale)}
+              />
             )
           )}
           {checkpoint.reason_code !== null && (
