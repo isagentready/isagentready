@@ -258,42 +258,65 @@ export const themeFollowsChoice = always(() => {
   return (choice === "light" || choice === "dark") && resolved === choice;
 });
 
-/**
- * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
- * its name, or a key press on the focused control. A navigation, a reload or another click keeps
- * the choice. The theme toggle can apply the choice one state after its click: then the state of
- * the click shows the view transition of the toggle, and the next state shows the new choice.
- */
-const themeInteraction = (action: Action | null): boolean => {
-  if (action === null || typeof action !== "object") {
-    return false;
-  }
-  if ("PressKey" in action) {
-    return true;
-  }
-  if (!("Click" in action)) {
-    return false;
+/** The accessible name of a click, or `null` for another action. */
+const clickName = (action: Action | null): string | null => {
+  if (action === null || typeof action !== "object" || !("Click" in action)) {
+    return null;
   }
   // The type names the field `accessibleName`, but the recorded action of Bombadil 0.8 has
   // `accessible_name`.
   const fingerprint = action.Click.fingerprint;
   const name: unknown =
     fingerprint.accessibleName ?? Reflect.get(fingerprint, "accessible_name") ?? "";
-  return typeof name === "string" && /theme|thema/i.test(name);
+  return typeof name === "string" ? name : null;
 };
 
+/**
+ * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
+ * its name, or a key press on the focused control. A navigation, a reload or another click keeps
+ * the choice.
+ */
+const themeInteraction = (action: Action | null): boolean =>
+  (action !== null && typeof action === "object" && "PressKey" in action) ||
+  /theme|thema/i.test(clickName(action) ?? "");
+
+/**
+ * The choice that a click on a theme radio asks for: "System theme", "Light theme" and "Dark
+ * theme", or "Systeemthema", "Licht thema" and "Donker thema". `null` for another action.
+ */
+const requestedTheme = (action: Action | null): string | null => {
+  const name = clickName(action) ?? "";
+  if (!/theme|thema/i.test(name)) {
+    return null;
+  }
+  return /system|systeem/i.test(name)
+    ? "system"
+    : /light|licht/i.test(name)
+      ? "light"
+      : /dark|donker/i.test(name)
+        ? "dark"
+        : null;
+};
+
+/**
+ * The theme toggle sets the choice in the update callback of a view transition. The browser runs
+ * that callback after it captured the old view, so the choice can show one state after the click.
+ * The property then allows the next state to show the requested choice, and only that choice.
+ */
 export const themeChoiceIsStable = always(
   now(() => {
     const before = theme.current.choice;
-    // A theme click led to this state, and its view transition did not apply the choice yet.
-    const pending = theme.current.transition && themeInteraction(lastAction.current);
+    const requested = requestedTheme(lastAction.current);
+    // A click on a theme radio led to this state, and its choice does not show yet.
+    const pending =
+      theme.current.transition && requested !== null && requested !== before ? requested : null;
     return next(() => {
       const after = theme.current.choice;
       return (
         before === null ||
         after === null ||
         after === before ||
-        pending ||
+        after === pending ||
         themeInteraction(lastAction.current)
       );
     });
