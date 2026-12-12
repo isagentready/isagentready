@@ -22,6 +22,36 @@ const target = (chart: HTMLElement, value: string | null): Element | null => {
 const activeBar = (chart: HTMLElement): SVGPathElement | null =>
   chart.querySelector<SVGPathElement>(".bar");
 
+const config = (values: ReadonlyArray<number>): Parameters<typeof renderBarChart>[1] => ({
+  data: values.map((value, index) => ({ label: `L${index}`, value, active: index === 0 })),
+  color: "violet",
+  height: 260,
+  showLabels: true,
+  showValues: true,
+  showGrid: true,
+  animate: false,
+  valueFormat: "number",
+  barRadius: 4,
+});
+
+/** A chart in the parent with a width that the test can change. */
+const resizable = (
+  parent: Node,
+  id: string,
+): { chart: HTMLElement; resize: (width: number) => void } => {
+  const chart = document.createElement("div");
+  chart.id = id;
+  let width = 400;
+  Object.defineProperty(chart, "clientWidth", { get: (): number => width });
+  parent.appendChild(chart);
+  return {
+    chart,
+    resize: (next): void => {
+      width = next;
+    },
+  };
+};
+
 const tooltipOpacity = (chart: HTMLElement): string | undefined =>
   chart.querySelector<HTMLElement>(".chart-tooltip")?.style.opacity;
 
@@ -63,6 +93,62 @@ describe("bar chart edges", () => {
     expect(target(second, secondFill)).not.toBeNull();
     expect(firstFill).not.toBe(secondFill);
   });
+
+  it("paints a hovered bar with the active gradient and glow at once, and back at once", () => {
+    // A transition of a paint value runs through each number in the value. The gradient ID holds
+    // a number, so each frame between the ends would name a gradient that does not exist.
+    document.documentElement.setAttribute("data-theme", "dark");
+    const chart = chartWith([10, 4], false, renderBarChart, "chart");
+    const [active, other] = chart.querySelectorAll<SVGPathElement>(".bar");
+    const restFill = other?.getAttribute("fill");
+    other?.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(other?.getAttribute("fill")).toBe(active?.getAttribute("fill"));
+    expect(other?.style.filter).toBe(active?.style.filter);
+    expect(target(chart, other?.getAttribute("fill") ?? null)?.tagName.toLowerCase()).toBe(
+      "lineargradient",
+    );
+    other?.dispatchEvent(new MouseEvent("mouseleave"));
+    expect(other?.getAttribute("fill")).toBe(restFill);
+    expect(other?.style.filter).toBe("none");
+  });
+
+  it("hides the tooltip when a resize to zero width removes the chart", () => {
+    const { chart, resize } = resizable(document.body, "chart-zero");
+    renderBarChart(chart, config([10, 4]), false);
+    activeBar(chart)?.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(tooltipOpacity(chart)).toBe("1");
+    resize(0);
+    renderBarChart(chart, config([10, 4]), false);
+    expect(tooltipOpacity(chart)).toBe("0");
+  });
+
+  it("skips a taken definition ID in the shadow root of the chart", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = host.attachShadow({ mode: "open" });
+    for (let index = 0; index < 200; index += 1) {
+      const taken = document.createElement("div");
+      taken.id = `bar-chart-${index}-bar-grad`;
+      root.appendChild(taken);
+    }
+    const { chart } = resizable(root, "summary");
+    renderBarChart(chart, config([10, 4]), false);
+    const id = /^url\(#([\w-]+)\)$/.exec(activeBar(chart)?.getAttribute("fill") ?? "")?.[1] ?? "";
+    expect(root.getElementById(id)?.tagName.toLowerCase()).toBe("lineargradient");
+  });
+
+  it("finds a free definition ID after a long run of taken IDs", () => {
+    for (let index = 0; index < 12_000; index += 1) {
+      const taken = document.createElement("div");
+      taken.id = `bar-chart-${index}-bar-grad`;
+      document.body.appendChild(taken);
+    }
+    const { chart } = resizable(document.body, "summary");
+    renderBarChart(chart, config([10, 4]), false);
+    expect(
+      target(chart, activeBar(chart)?.getAttribute("fill") ?? null)?.tagName.toLowerCase(),
+    ).toBe("lineargradient");
+  }, 60_000);
 
   it("hides the tooltip when the chart draws again during a hover", () => {
     const chart = chartWith([10, 4], false, renderBarChart);

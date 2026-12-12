@@ -15,7 +15,6 @@ import {
 import "d3-transition";
 import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
-import { pathTransition } from "./dom.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createBarGradient, createGlowFilter } from "./gradients.ts";
 import { computeExtent, linearScale } from "./scales.ts";
@@ -98,23 +97,32 @@ type ChartIds = {
 
 let chartCount = 0;
 
-/**
- * New IDs for the definitions of one chart: the grid mask, the bar gradient and the glow. The
- * element ID can hold a character that an unquoted `url()` does not accept, and two charts without
- * an ID would share one definition. So each draw takes its own plain IDs, and the IDs skip each ID
- * that an element in the document already has.
- */
-const nextChartIds = (document: Document): ChartIds => {
-  chartCount += 1;
-  const prefix = `bar-chart-${chartCount}`;
-  const ids = {
+const chartIds = (count: number): ChartIds => {
+  const prefix = `bar-chart-${count}`;
+  return {
     gridMask: `${prefix}-grid-mask`,
     gradient: `${prefix}-bar-grad`,
     glow: `${prefix}-glow`,
   };
-  return Object.values(ids).every((id) => document.getElementById(id) === null)
-    ? ids
-    : nextChartIds(document);
+};
+
+/**
+ * New IDs for the definitions of one chart: the grid mask, the bar gradient and the glow. The
+ * element ID can hold a character that an unquoted `url()` does not accept, and two charts without
+ * an ID would share one definition. So each draw takes its own plain IDs. The IDs skip each ID that
+ * an element in the root of the chart already has: the document, or the shadow root of the chart.
+ */
+const nextChartIds = (element: HTMLElement): ChartIds => {
+  const root = element.getRootNode();
+  const scope =
+    root instanceof Document || root instanceof ShadowRoot ? root : element.ownerDocument;
+  const free = (ids: ChartIds): boolean =>
+    Object.values(ids).every((id) => scope.getElementById(id) === null);
+  chartCount += 1;
+  while (!free(chartIds(chartCount))) {
+    chartCount += 1;
+  }
+  return chartIds(chartCount);
 };
 
 /** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
@@ -187,6 +195,14 @@ const barStroke = (layout: Layout, datum: BarDatum): string =>
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? layout.activeFilter : "none";
 
+/** Sets the fill and the filter of the bar that received the event. */
+const paint = (event: Event, fill: string, filter: string): void => {
+  if (event.currentTarget instanceof SVGPathElement) {
+    event.currentTarget.setAttribute("fill", fill);
+    event.currentTarget.style.setProperty("filter", filter);
+  }
+};
+
 type Bars = Selection<SVGPathElement, BarDatum, SVGGElement, unknown>;
 
 /** The path of a bar with the height, from the baseline up. */
@@ -247,19 +263,17 @@ const drawBars = (layout: Layout, animate: boolean): void => {
       write(index, barPath(layout, datum, barHeight(layout, datum), radius)),
     );
   }
+  // The hover sets the paint at once. A transition between a color and a `url()` value has no
+  // frames in between, and a transition of a `url()` value runs through each number in the ID.
   bars
     .on("mouseenter", (event: MouseEvent, datum) => {
-      pathTransition(event, 150)
-        ?.attr("fill", layout.activeFill)
-        .style("filter", layout.activeFilter);
+      paint(event, layout.activeFill, layout.activeFilter);
       const { x, y: top } = pointerIn(element, event);
       showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
     })
     .on("mousemove", (event: MouseEvent) => moveTooltip(element, event))
     .on("mouseleave", (event: MouseEvent, datum) => {
-      pathTransition(event, 200)
-        ?.attr("fill", barFill(layout, datum))
-        .style("filter", barFilter(layout, datum));
+      paint(event, barFill(layout, datum), barFilter(layout, datum));
       hideTooltip(element);
     });
 };
@@ -322,6 +336,8 @@ const drawLabels = (layout: Layout, barColor: string): void => {
 };
 
 export const renderBarChart: ChartRender<BarChartConfig> = (element, config, animateNow) => {
+  // A redraw removes the hovered bar, so no `mouseleave` event hides its tooltip.
+  hideTooltip(element);
   const containerWidth = element.clientWidth;
   if (containerWidth <= 0) {
     return;
@@ -339,8 +355,6 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
   const innerHeight = height - margin.top - margin.bottom;
   const barColor = getColor(config.color, element);
   select(element).select("svg").remove();
-  // The hovered bar goes with the old SVG, so no `mouseleave` event hides its tooltip.
-  hideTooltip(element);
   const svg = select(element)
     .append("svg")
     .attr("width", containerWidth)
@@ -356,7 +370,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     parsed === null
       ? barColor
       : (dark ? lab(parsed).brighter(0.5) : parsed.darker(0.5)).formatHex();
-  const ids = nextChartIds(element.ownerDocument);
+  const ids = nextChartIds(element);
   createBarGradient(defs, ids.gradient, barColor, gradientEnd);
   if (dark) {
     createGlowFilter(defs, ids.glow, barColor, 6, 0.3);
