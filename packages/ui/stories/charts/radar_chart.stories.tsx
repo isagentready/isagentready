@@ -18,7 +18,7 @@ const categoryAxes = (
   { axis: "AI Discovery", color: "discovery", value: discovery, weight: 30 },
   { axis: "Structured Data", color: "search", value: search, weight: 25 },
   { axis: "Semantics", color: "semantics", value: semantics, weight: 15 },
-  { axis: "Agent Protocols", color: "api", value: api, weight: 15 },
+  { axis: "Agent Protocols", color: "protocols", value: api, weight: 15 },
   { axis: "Security", color: "security", value: security, weight: 15 },
 ];
 

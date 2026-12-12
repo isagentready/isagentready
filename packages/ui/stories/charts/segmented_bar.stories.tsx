@@ -24,7 +24,7 @@ export const CategoryWeights = group(0, (): ReactElement => (
         { color: "discovery", label: "AI Discovery", value: 30 },
         { color: "search", label: "Structured Data", value: 25 },
         { color: "semantics", label: "Semantics", value: 15 },
-        { color: "api", label: "Agent Protocols", value: 15 },
+        { color: "protocols", label: "Agent Protocols", value: 15 },
         { color: "security", label: "Security", value: 15 },
       ]}
       showPercent
@@ -77,7 +77,7 @@ export const ScoreBreakdown = group(2, (): ReactElement => (
         { color: "discovery", label: "AI Discovery", value: 85 },
         { color: "search", label: "Structured Data", value: 72 },
         { color: "semantics", label: "Semantics", value: 60 },
-        { color: "api", label: "Protocols", value: 45 },
+        { color: "protocols", label: "Protocols", value: 45 },
         { color: "security", label: "Security", value: 90 },
       ]}
       showPercent
@@ -148,7 +148,7 @@ export const Options = group(5, (): ReactElement => (
         { color: "discovery", label: "Discovery", value: 30 },
         { color: "search", label: "Structured", value: 25 },
         { color: "semantics", label: "Semantics", value: 15 },
-        { color: "api", label: "Protocols", value: 15 },
+        { color: "protocols", label: "Protocols", value: 15 },
         { color: "security", label: "Security", value: 15 },
       ]}
       showLabels={false}

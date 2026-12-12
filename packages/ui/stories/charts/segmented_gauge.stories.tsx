@@ -19,7 +19,7 @@ const categorySegments = (
   { color: "discovery", label: "AI Discovery", max: 100, value: discovery, weight: 30 },
   { color: "search", label: "Structured Data", max: 100, value: search, weight: 25 },
   { color: "semantics", label: "Semantics", max: 100, value: semantics, weight: 15 },
-  { color: "api", label: "Protocols", max: 100, value: api, weight: 15 },
+  { color: "protocols", label: "Protocols", max: 100, value: api, weight: 15 },
   { color: "security", label: "Security", max: 100, value: security, weight: 15 },
 ];
 
