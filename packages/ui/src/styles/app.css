@@ -72,6 +72,8 @@
   --color-cat-training: oklch(82% 0.17 85);
   /* Progress track: a tint of the text color keeps 3:1 for each category bar */
   --progress-track: oklch(from var(--color-base-content) l c h / 0.06);
+  /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
+  --field-border: oklch(58% 0.01 260);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -124,6 +126,8 @@
   --color-cat-training: #aa6a08;
   /* Progress track: a tint lowers the bar contrast under 3:1, a white track keeps 3:1 */
   --progress-track: oklch(100% 0 0);
+  /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
+  --field-border: oklch(55% 0.01 255);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -342,6 +346,27 @@
 ):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* The themes set `--border: 0px`, so cards, buttons and badges have no border. A form
+   control needs an edge: without it an unchecked checkbox, an unchecked radio and an empty
+   field are not visible (WCAG 1.4.11). The rule is in the base layer of daisyUI, so a color
+   variant, the focus state and the disabled state of daisyUI still change the edge. */
+@layer utilities {
+  @layer daisyui.l1.l2.l3 {
+    :is(.checkbox, .radio, .input, .select, .textarea) {
+      --border: 1px;
+    }
+
+    :is(.input, .select, .textarea) {
+      --input-color: var(--field-border);
+    }
+
+    .checkbox:not(:checked, :indeterminate, [aria-checked="true"]),
+    .radio:not(:checked, [aria-checked="true"]) {
+      border-color: var(--field-border);
+    }
+  }
 }
 
 /* daisyUI 5.8 draws a base-content outline on a collapse when a summary in it has the focus.
