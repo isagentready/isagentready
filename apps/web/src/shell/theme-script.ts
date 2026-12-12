@@ -72,8 +72,9 @@ const body = `
     // The browser runs the update in a later frame. Until then, \`data-theme-pending\` holds the
     // choice that the update applies.
     html.setAttribute("data-theme-pending", choice);
+    // A later choice can set the attribute before this update runs. The update then keeps it.
     const transition = document.startViewTransition(() => {
-      html.removeAttribute("data-theme-pending");
+      if (html.getAttribute("data-theme-pending") === choice) html.removeAttribute("data-theme-pending");
       applyTheme(choice);
     });
     transition.ready.then(() => {
