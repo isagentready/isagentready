@@ -15,25 +15,39 @@ const loadDocument = (path: string, rendered: "rendered" | "none" = "rendered"):
   }
 };
 
+/**
+ * Sets the URL and the state of the current entry as the browser does at a traversal. The router
+ * history wraps `replaceState` of the window, so this function calls the method of the prototype.
+ */
+const browserEntry = (state: unknown, path: string): void => {
+  History.prototype.replaceState.call(window.history, state, "", `${origin}${path}`);
+};
+
 /** A Back or Forward of the browser to `path`. */
 const traverse = (path: string): void => {
-  window.history.replaceState(window.history.state, "", `${origin}${path}`);
+  browserEntry(window.history.state, path);
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
 };
 
 /** A Back of the browser to `path`: the entry before the current entry. */
 const back = (path: string): void => {
   const index = Number(window.history.state?.__TSR_index ?? 0);
-  window.history.replaceState(
-    { __TSR_index: index - 1, __TSR_key: "previous", key: "previous" },
-    "",
-    `${origin}${path}`,
-  );
+  browserEntry({ __TSR_index: index - 1, __TSR_key: "previous", key: "previous" }, path);
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
 };
 
+/** A click on a link to a fragment of the page: a new entry without state, and `popstate`. */
+const followFragment = (path: string): void => {
+  History.prototype.pushState.call(window.history, null, "", `${origin}${path}`);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+};
+
+/** The histories of the test. Each one listens to the window until the test ends. */
+const started: Array<HydrationHistory> = [];
+
 const startHistory = (): HydrationHistory & { readonly notified: () => ReadonlyArray<string> } => {
   const hydration = hydrationHistory(window);
+  started.push(hydration);
   const notified: Array<string> = [];
   hydration.history.subscribe(() => {
     notified.push(hydration.history.location.pathname);
@@ -42,6 +56,9 @@ const startHistory = (): HydrationHistory & { readonly notified: () => ReadonlyA
 };
 
 afterEach(() => {
+  for (let hydration = started.pop(); hydration !== undefined; hydration = started.pop()) {
+    hydration.history.destroy();
+  }
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -54,6 +71,120 @@ describe("hydrationHistory", () => {
     traverse("/en/privacy");
 
     expect(hydration.history.location.pathname).toBe("/en/about");
+  });
+
+  it("does not notify the router of a Back during the hydration", () => {
+    // The router loads the route again at each notification. During the hydration, a loader of
+    // the client can give other data than the server, for example a promise for the home page
+    // sections. React then hydrates the server HTML with other elements: React error 418.
+    loadDocument("/en/");
+    const hydration = startHistory();
+
+    back("/en/audits");
+
+    expect(hydration.notified()).toEqual([]);
+    expect(hydration.history.location.pathname).toBe("/en/");
+  });
+
+  it("keeps the entry state of the rendered location after a Back during the hydration", async () => {
+    // The router loads the route again when the key of the history state differs from the key of
+    // the hydrated location. The loader of the client can then give other data than the server.
+    loadDocument("/en/");
+    const hydration = startHistory();
+    const key = hydration.history.location.state.__TSR_key;
+
+    back("/en/audits");
+
+    expect(hydration.history.location.state.__TSR_key).toBe(key);
+    await hydration.endHydration();
+    expect(hydration.history.location.pathname).toBe("/en/audits");
+    expect(hydration.history.location.state.__TSR_key).toBe("previous");
+  });
+
+  it("keeps the rendered href after a Back to a fragment of another page during the hydration", async () => {
+    // The router loads the route again when the href differs from the href of the hydrated
+    // location, also when only the fragment differs.
+    loadDocument("/en/");
+    const hydration = startHistory();
+
+    back("/en/audits#main-content");
+
+    expect(hydration.history.location.href).toBe("/en/");
+    expect(hydration.notified()).toEqual([]);
+    await hydration.endHydration();
+    expect(hydration.history.location.href).toBe("/en/audits#main-content");
+  });
+
+  it("tells the router about a fragment that the visitor followed during the hydration", async () => {
+    loadDocument("/en/");
+    const hydration = startHistory();
+
+    followFragment("/en/#main-content");
+
+    expect(hydration.history.location.hash).toBe("");
+    await hydration.endHydration();
+    expect(hydration.history.location.hash).toBe("#main-content");
+    expect(hydration.notified()).not.toEqual([]);
+  });
+
+  it("tells the router about a fragment that the page removed during the hydration", async () => {
+    loadDocument("/en/monitoring#token=abc");
+    const hydration = startHistory();
+
+    // The page code calls the `replaceState` of the window, as the monitoring links do.
+    window.history.replaceState(null, "", "/en/monitoring");
+
+    await hydration.endHydration();
+    expect(hydration.history.location.hash).toBe("");
+    expect(hydration.notified()).not.toEqual([]);
+  });
+
+  it("goes back to the loaded entry when a blocker refuses a Back during the hydration", async () => {
+    loadDocument("/en/");
+    const hydration = startHistory();
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+    hydration.history.block({ enableBeforeUnload: false, blockerFn: () => true });
+
+    back("/en/audits");
+    // The history of the router runs the blockers of a `popstate` event in a later microtask.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Before the fix, the history gave the same index for both entries, and the router called
+    // `go(0)`: a reload of the new entry.
+    expect(go.mock.calls[0]).toEqual([1]);
+  });
+
+  it("goes back by one entry when a blocker refuses a Back to a fragment entry during the hydration", async () => {
+    // A link to a fragment makes an entry without state. Before the fix, the history gave no index
+    // for that entry, and the router called `go(NaN)`: a reload of the refused entry.
+    loadDocument("/en/");
+    browserEntry({ __TSR_index: 1, __TSR_key: "loaded", key: "loaded" }, "/en/");
+    const hydration = startHistory();
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+    hydration.history.block({ enableBeforeUnload: false, blockerFn: () => true });
+
+    browserEntry(null, "/en/audits#main-content");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(go.mock.calls[0]).toEqual([1]);
+  });
+
+  it("tells the router about a change of its own history during the hydration", async () => {
+    // The router replaces the entry, for example to write the canonical form of a fragment. The
+    // history then shows the change already, but the router waits for its notification.
+    loadDocument("/en/#%6dain-content");
+    const hydration = startHistory();
+
+    hydration.history.replace("/en/#main-content", hydration.history.location.state);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(hydration.notified()).toEqual([]);
+
+    await hydration.endHydration();
+    expect(hydration.notified()).not.toEqual([]);
+    expect(hydration.history.location.hash).toBe("#main-content");
   });
 
   it("reports the new location and notifies the router at the end of the hydration", async () => {
@@ -80,14 +211,18 @@ describe("hydrationHistory", () => {
     expect(hydration.history.location.search).toBe("?page=2");
   });
 
-  it("keeps a change of the fragment", () => {
+  it("reports a change of the fragment at the end of the hydration", async () => {
+    // A new href during the hydration makes the router load the route again.
     loadDocument("/en/about");
     const hydration = startHistory();
 
     traverse("/en/about#team");
 
+    expect(hydration.history.location.hash).toBe("");
+    await hydration.endHydration();
     expect(hydration.history.location.pathname).toBe("/en/about");
     expect(hydration.history.location.hash).toBe("#team");
+    expect(hydration.notified().at(-1)).toBe("/en/about");
   });
 
   it("reports the browser URL after the end of the hydration", async () => {
@@ -302,7 +437,7 @@ describe("hydrationHistory", () => {
     const loadedState: unknown = window.history.state;
     // The browser goes back to the entry of the loaded document and sends `popstate`.
     const go = vi.spyOn(window.history, "go").mockImplementation(() => {
-      window.history.replaceState(loadedState, "", `${origin}/en/about`);
+      browserEntry(loadedState, "/en/about");
       window.dispatchEvent(new PopStateEvent("popstate", { state: loadedState }));
     });
     const seen: Array<string> = [];
