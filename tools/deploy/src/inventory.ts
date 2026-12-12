@@ -315,7 +315,11 @@ const dynamicImports = (
       Str.slice(expression.moduleRequest.start, expression.moduleRequest.end)(source),
     );
     return text === null
-      ? Effect.fail(fail(`${path} has a dynamic import that the inventory scope cannot follow.`))
+      ? Effect.fail(
+          fail(
+            "A module of the inventory scope has a dynamic import that the scope cannot follow.",
+          ),
+        )
       : Effect.succeed(text);
   });
 
@@ -334,7 +338,9 @@ const moduleSpecifiers = (
   }
   const parsed = parse(path, source, { sourceType: "module" });
   if (parsed.errors.length > 0) {
-    return Effect.fail(fail(`${path} does not parse, so the inventory scope is unknown.`));
+    return Effect.fail(
+      fail("A module of the inventory scope does not parse, so the inventory scope is unknown."),
+    );
   }
   return Effect.map(dynamicImports(path, source, parsed.module), (dynamic) => {
     const imported = Arr.dedupe([
@@ -377,7 +383,9 @@ const resolveSpecifier = (
   tracked: ReadonlySet<string>,
 ): Effect.Effect<string | null, DeployError> => {
   const unresolved = fail(
-    `${importer} imports "${specifier}", and the inventory scope finds no tracked file for it.`,
+    // The specifier and the path of the importer come from the imports of `alchemy.run.ts`, so the
+    // message names neither (issue #198).
+    "A module of the inventory scope imports a module without a tracked file.",
   );
   let target: string | null;
   if (Str.startsWith(".")(specifier)) {

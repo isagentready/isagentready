@@ -4,6 +4,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import type * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -101,7 +102,9 @@ export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, Depl
 
 /**
  * Accepts the output of `git status --porcelain` only when it is empty. The inventory, the
- * deployed code and the beacon name one commit, so the tree must be that commit.
+ * deployed code and the beacon name one commit, so the tree must be that commit. The refusal
+ * does not print the status: the status names each new file, also an alternate config of
+ * `--config` (issue #198).
  */
 export const requireCleanTree = (status: string): Effect.Effect<void, DeployError> =>
   Str.isEmpty(Str.trim(status))
@@ -109,8 +112,7 @@ export const requireCleanTree = (status: string): Effect.Effect<void, DeployErro
     : Effect.fail(
         new DeployError({
           message:
-            "A deploy with coverage needs a clean tree: commit or remove each change, then deploy again.\n" +
-            Str.trimEnd(status),
+            "A deploy with coverage needs a clean tree. Run git status to see each change, commit or remove it, then deploy again.",
         }),
       );
 
@@ -193,6 +195,28 @@ export const inventoryFailureMessage = (
       : `${Str.replace(/\.$/, "")(cause.message)} (${meaning}).`;
   return `The inventory upload of ${sha} did not complete: ${detail} The deploy continues. Upload the inventory again with a new deploy.`;
 };
+
+/**
+ * The fixed text of a platform error. The message of a platform error holds the command line of
+ * a process that did not start, with each argument (public issue #186). The module and the
+ * method are names in the code.
+ */
+export const platformFailureText = (error: PlatformError.PlatformError): string =>
+  `${error.reason.module}.${error.reason.method} failed (${error.reason._tag}). The entry does not print the details, because they can hold an argument.`;
+
+/** The deploy error of a failed inventory upload. A platform error gives only fixed text. */
+export const inventoryFailure = (
+  sha: string,
+  error: DeployError | PlatformError.PlatformError,
+): DeployError =>
+  new DeployError({
+    message: inventoryFailureMessage(
+      sha,
+      error._tag === "PlatformError"
+        ? { message: platformFailureText(error) }
+        : { message: error.message, exitCode: error.exitCode },
+    ),
+  });
 
 /** The command that waits until Fallow Cloud reports each setup step of this SHA as done. */
 export const waitCommand = (sha: string, projectId: string = FALLOW_PROJECT_ID): string =>

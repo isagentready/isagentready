@@ -1,12 +1,15 @@
 import * as Effect from "effect/Effect";
+import * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
 import { describe, expect, it } from "vite-plus/test";
 import {
   alchemyEnv,
   commitSha,
   deployPlan,
+  DeployError,
   deploysNothing,
   inventoryArgs,
+  inventoryFailure,
   inventoryFailureMessage,
   requireCleanTree,
   resolveFallowProjectId,
@@ -72,8 +75,11 @@ describe("requireCleanTree", () => {
   it("accepts an empty status and refuses a changed or new file", () => {
     expect(failure(requireCleanTree(""))).toBeNull();
     expect(failure(requireCleanTree("\n"))).toBeNull();
-    expect(failure(requireCleanTree(" M alchemy.run.ts\n"))).toContain("alchemy.run.ts");
-    expect(failure(requireCleanTree("?? notes.txt\n"))).toContain("clean tree");
+    const fixed =
+      "A deploy with coverage needs a clean tree. Run git status to see each change, commit or remove it, then deploy again.";
+    expect(failure(requireCleanTree(" M alchemy.run.ts\n"))).toBe(fixed);
+    // The status names each untracked file, also an alternate config from --config.
+    expect(failure(requireCleanTree("?? ConfigMark.ts\n"))).toBe(fixed);
   });
 });
 
@@ -142,6 +148,32 @@ describe("inventoryArgs", () => {
       "--exclude-paths=alchemy.run.ts",
       "--exclude-paths=packages/scanner/test/**",
     ]);
+  });
+});
+
+describe("inventoryFailure", () => {
+  it("prints only fixed text for a platform error: its message holds the command line", () => {
+    const error = inventoryFailure(
+      SHA,
+      PlatformError.systemError({
+        _tag: "NotFound",
+        module: "ChildProcess",
+        method: "spawn",
+        description: "spawn fallow --exclude-paths=ArgumentMark.ts ENOENT",
+      }),
+    );
+    expect(error.message).toBe(
+      `The inventory upload of ${SHA} did not complete: ChildProcess.spawn failed (NotFound). The entry does not print the details, because they can hold an argument. The deploy continues. Upload the inventory again with a new deploy.`,
+    );
+  });
+
+  it("keeps the message and the exit code of a deploy error", () => {
+    expect(
+      inventoryFailure(
+        SHA,
+        new DeployError({ message: "fallow coverage ended with exit code 12.", exitCode: 12 }),
+      ).message,
+    ).toContain("ended with exit code 12 (authentication rejected).");
   });
 });
 

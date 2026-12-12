@@ -15,7 +15,12 @@ import * as Str from "effect/String";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { CoverageStepError, DEPLOYED_WITH_COVERAGE_FAILURE, DeployError } from "./plan.ts";
+import {
+  CoverageStepError,
+  DEPLOYED_WITH_COVERAGE_FAILURE,
+  DeployError,
+  platformFailureText,
+} from "./plan.ts";
 
 /** The wait between SIGTERM and SIGKILL when a command passes its time limit. */
 const FORCE_KILL_AFTER = "5 seconds";
@@ -113,10 +118,7 @@ export const runEntry = (
       Effect.catchTags({
         "@isagentready/deploy-tool/DeployError": report(1),
         "@isagentready/deploy-tool/CoverageStepError": report(DEPLOYED_WITH_COVERAGE_FAILURE),
-        PlatformError: (error) =>
-          fail(
-            `${error.reason.module}.${error.reason.method} failed (${error.reason._tag}). The entry does not print the details, because they can hold an argument.`,
-          ),
+        PlatformError: (error) => fail(platformFailureText(error)),
       }),
       Effect.catchDefect(() =>
         fail(

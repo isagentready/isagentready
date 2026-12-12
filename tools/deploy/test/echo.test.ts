@@ -178,16 +178,15 @@ const ENTRIES = {
 };
 
 /**
- * The texts that an entry prints after the guards accept the command. The texts name only the
- * stage `pr-12` that the test adds and the URL of the stand-in Website Worker. A generated
+ * The texts that an entry prints after the guards accept the command. Each text is fixed: the
+ * URL of the Website Worker holds the stack name and the stage, so no text names it. A generated
  * config is a path that does not exist, so the deploy entry refuses it with a fixed text.
  */
-const afterTheGuards = (siteUrl: string): ReadonlySet<string> =>
-  new Set([
-    "stack-deploy cannot read the Alchemy config file.",
-    "API bundle check: this deploy built no new API bundle (.alchemy/bundles/isagentready-pr-12-Api), so the check is skipped.",
-    `Health check: ${siteUrl}/health/detailed gave 200 {"status":"ok"}.`,
-  ]);
+const AFTER_THE_GUARDS: ReadonlySet<string> = new Set([
+  "stack-deploy cannot read the Alchemy config file.",
+  "API bundle check: this deploy built no new API bundle, so the check is skipped.",
+  'Health check: /health/detailed of the Website Worker gave 200 {"status":"ok"}.',
+]);
 
 const Case = Schema.Struct({
   entry: Schema.Literals(["deploy", "destroy"]),
@@ -249,7 +248,7 @@ describe("the entries", () => {
               ISAGENTREADY_ENV: "preview",
             },
           });
-          const allowed = afterTheGuards(site.url);
+          const allowed = AFTER_THE_GUARDS;
           if (!(yield* fs.exists(calls))) {
             // A refusal before Alchemy: one fixed line on stderr and exit code 1.
             const [refusal, ...rest] = Str.split("\n")(result.stderr);
