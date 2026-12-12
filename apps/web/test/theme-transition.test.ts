@@ -112,4 +112,45 @@ describe("the theme script", () => {
     expect(facts).toEqual({ choice: "dark", stored: "dark" });
     await page.close();
   });
+
+  it("keeps the choice of the page at a restore when the storage is full", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    const choice = await page.evaluate(() => {
+      Storage.prototype.setItem = (): void => {
+        throw new DOMException("The storage is full.", "QuotaExceededError");
+      };
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(choice).toBe("dark");
+    await page.close();
+  });
+
+  it("shows the system choice when another page clears the storage", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    const choice = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      // `localStorage.clear()` on another page sends a storage event without a key.
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(choice).toBe("system");
+    await page.close();
+  });
 });

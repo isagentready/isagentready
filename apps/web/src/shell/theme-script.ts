@@ -11,7 +11,9 @@ const body = `
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
   // \`undefined\` means that the browser blocks the storage. \`null\` means that no choice is stored.
   const read = () => { try { return localStorage.getItem("phx:theme"); } catch { return undefined; } };
-  const write = (value) => { try { value === null ? localStorage.removeItem("phx:theme") : localStorage.setItem("phx:theme", value); } catch {} };
+  // \`true\` when the storage holds the choice of this page. A full or blocked storage fails the write.
+  let saved = true;
+  const write = (value) => { try { value === null ? localStorage.removeItem("phx:theme") : localStorage.setItem("phx:theme", value); saved = true; } catch { saved = false; } };
   const resolveTheme = (choice) => choice === "system" ? (mq.matches ? "dark" : "light") : choice;
   const themeIcons = { system: "ph-desktop", light: "ph-sun", dark: "ph-moon" };
   const syncIcons = (choice) => {
@@ -35,16 +37,22 @@ const body = `
     write(choice === "system" ? null : choice);
     render(choice);
   };
-  // Shows the stored choice. When the browser blocks the storage, the page keeps its own choice.
+  // Shows the stored choice. When the storage is blocked, or does not hold the choice of this page,
+  // the page keeps its own choice.
   const showStored = () => {
     const stored = read();
-    render(stored === undefined ? currentChoice() : stored || "system");
+    render(stored === undefined || !saved ? currentChoice() : stored || "system");
   };
   showStored();
   mq.addEventListener("change", () => render(currentChoice()));
   // A storage event can be old: the browser queues the events for a page in the back/forward
   // cache. So the script shows the current stored choice, not the value of the event.
-  window.addEventListener("storage", (e) => e.key === "phx:theme" && showStored());
+  // Another page wrote the choice, or cleared the storage (an event without a key).
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "phx:theme" && e.key !== null) return;
+    saved = true;
+    showStored();
+  });
   // A page from the back/forward cache keeps the attributes of the moment the visitor left it.
   // Another page can have changed the choice since then. The browser can send that storage event
   // after pageshow, or not at all, so the script shows the stored choice before the next paint.
