@@ -20,8 +20,9 @@ import * as Arr from "effect/Array";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { problem } from "./frame/problem.ts";
 import { inspectBinary } from "./frame/inspect.ts";
+import { problem } from "./frame/problem.ts";
+import { routePath } from "./frame/routePath.ts";
 import { checkpointNotFound, unknownVersion } from "./handlers/methodologyHandlers.ts";
 
 /** The bytes of a path segment: `%XX` is one byte, any other character its UTF-8 bytes. */
@@ -46,25 +47,75 @@ const segmentBytes = (segment: string): Uint8Array => {
 
 type Answer = (path: string, segment: string) => HttpServerResponse.HttpServerResponse;
 
-const RULES: ReadonlyArray<readonly [RegExp, Answer]> = [
-  [
-    /^\/api\/v2\/checkpoints\/([^/]+)$/u,
-    (path, segment) => checkpointNotFound(path, inspectBinary(segmentBytes(segment))),
-  ],
-  [/^\/api\/v2\/methodology\/([^/]+)(?:\/scoring)?$/u, (path) => unknownVersion(path)],
-  [/^\/favicon\/([^/]+)$/u, () => HttpServerResponse.empty({ status: 400 })],
+interface UnroutedRule {
+  readonly api: boolean;
+  readonly match: (lower: ReadonlyArray<string>, raw: ReadonlyArray<string>) => string | undefined;
+  readonly answer: Answer;
+}
+
+/** Strip matrix parameters, collapse repeated slashes, and remove a trailing slash. */
+const normalizePath = (path: string): string => {
+  const withoutMatrix = Str.split(path, ";")[0] ?? path;
+  const collapsed = Str.replaceAll(withoutMatrix, /\/{2,}/gu, "/");
+  return collapsed.length > 1 ? Str.replace(/\/+$/u, "")(collapsed) : collapsed;
+};
+
+const RULES: ReadonlyArray<UnroutedRule> = [
+  {
+    api: true,
+    match: (lower, raw) =>
+      lower.length === 5 &&
+      lower[0] === "" &&
+      lower[1] === "api" &&
+      lower[2] === "v2" &&
+      lower[3] === "checkpoints"
+        ? raw[4]
+        : undefined,
+    answer: (path, segment) => checkpointNotFound(path, inspectBinary(segmentBytes(segment))),
+  },
+  {
+    api: true,
+    match: (lower, raw) =>
+      (lower.length === 5 || (lower.length === 6 && lower[5] === "scoring")) &&
+      lower[0] === "" &&
+      lower[1] === "api" &&
+      lower[2] === "v2" &&
+      lower[3] === "methodology"
+        ? raw[4]
+        : undefined,
+    answer: (path) => unknownVersion(path),
+  },
+  {
+    api: false,
+    match: (lower, raw) =>
+      lower.length === 3 && lower[0] === "" && lower[1] === "favicon" ? raw[2] : undefined,
+    answer: () => HttpServerResponse.empty({ status: 400 }),
+  },
 ];
 
 const decodes = (segment: string): boolean =>
   Option.isSome(Option.liftThrowable(decodeURIComponent)(segment));
 
+const matchUnrouted = (
+  path: string,
+): Option.Option<{
+  readonly api: boolean;
+  readonly segment: string;
+  readonly answer: Answer;
+}> => {
+  const raw = Str.split(normalizePath(path), "/");
+  const lower = Arr.map(raw, Str.toLowerCase);
+  return Arr.findFirst(RULES, (rule) => {
+    const segment = rule.match(lower, raw);
+    return segment !== undefined && !decodes(segment)
+      ? Option.some({ api: rule.api, segment, answer: rule.answer })
+      : Option.none();
+  });
+};
+
 /** True when `path` is an undecodable API read path that `unroutedAnswer` handles as a controller. */
 export const isUnroutedApiPath = (path: string): boolean =>
-  Str.startsWith("/api/")(path) &&
-  Arr.some(RULES, ([pattern]) => {
-    const segment = pattern.exec(path)?.[1];
-    return segment !== undefined && !decodes(segment);
-  });
+  Option.exists(matchUnrouted(path), (matched) => matched.api);
 
 /**
  * `method_not_allowed/2` of `McpController`: the server has no GET stream
@@ -82,21 +133,11 @@ export const unroutedAnswer = (
   method: string,
   path: string,
 ): Option.Option<HttpServerResponse.HttpServerResponse> => {
-  if (path === "/mcp" && method !== "POST") {
+  if (Option.exists(routePath(path), (canonical) => canonical === "/mcp") && method !== "POST") {
     return Option.some(mcpMethodNotAllowed(path));
   }
   if (method !== "GET" && method !== "HEAD") {
     return Option.none();
   }
-  return Arr.findFirst(RULES, ([pattern]) => pattern.test(path)).pipe(
-    Option.flatMap(([pattern, answer]) =>
-      Option.map(
-        Option.filter(
-          Option.fromNullishOr(pattern.exec(path)?.[1]),
-          (segment) => !decodes(segment),
-        ),
-        (segment) => answer(path, segment),
-      ),
-    ),
-  );
+  return Option.map(matchUnrouted(path), ({ answer, segment }) => answer(path, segment));
 };
