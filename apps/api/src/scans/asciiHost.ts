@@ -16,6 +16,9 @@ const FORBIDDEN_HOST_CHAR = /[\p{Cc}\s/?#@:\\[\]%_]/u;
 const NON_ASCII_LABEL_SEPARATOR = /[。\uFF0E\uFF61]/u;
 const LABEL_SEPARATOR = /[.。\uFF0E\uFF61]/u;
 const MAX_HOST_LENGTH = 253;
+// A Unicode form of a 253-byte ASCII host can take more UTF-16 code units.
+const MAX_INPUT_LENGTH = 2048;
+const TRAILING_LABEL_SEPARATOR = /[.。\uFF0E\uFF61]$/u;
 
 const PUNYCODE_BASE = 36;
 const PUNYCODE_TMIN = 1;
@@ -170,7 +173,7 @@ const validDnsHost = (ascii: string): boolean =>
   Arr.every(Str.split(ascii, "."), validPunycodeLabel);
 
 /** The Unicode form of a valid ASCII host: each `xn--` label decoded. */
-const unicodeHost = (ascii: string): string =>
+export const unicodeHost = (ascii: string): string =>
   Arr.join(
     Arr.map(Str.split(ascii, "."), (label) =>
       Str.startsWith(label, "xn--")
@@ -249,7 +252,9 @@ export const canonicalHost = (host: string): CanonicalHost => {
   const site = canonicalSiteDomain(host);
   if (
     site === "" ||
-    site.length > MAX_HOST_LENGTH ||
+    site.length > MAX_INPUT_LENGTH ||
+    // `canonicalSiteDomain` removes one trailing dot, so a dot here is a second one.
+    TRAILING_LABEL_SEPARATOR.test(site) ||
     FORBIDDEN_HOST_CHAR.test(site) ||
     NON_ASCII_LABEL_SEPARATOR.test(site)
   ) {
@@ -269,7 +274,7 @@ export const canonicalHost = (host: string): CanonicalHost => {
  * each IDNA label separator.
  */
 export const toAsciiHost = (domain: string): Option.Option<string> => {
-  if (domain.length > MAX_HOST_LENGTH || FORBIDDEN_HOST_CHAR.test(domain)) {
+  if (domain.length > MAX_INPUT_LENGTH || FORBIDDEN_HOST_CHAR.test(domain)) {
     return Option.none();
   }
   const labels = Str.split(domain, LABEL_SEPARATOR);
@@ -277,6 +282,11 @@ export const toAsciiHost = (domain: string): Option.Option<string> => {
     return Option.none();
   }
   return whatwgHostname(domain).pipe(
-    Option.filter((hostname) => hostname.length <= MAX_HOST_LENGTH && ASCII_DOMAIN.test(hostname)),
+    Option.filter(
+      (hostname) =>
+        hostname.length <= MAX_HOST_LENGTH &&
+        ASCII_DOMAIN.test(hostname) &&
+        Arr.every(Str.split(hostname, "."), validPunycodeLabel),
+    ),
   );
 };

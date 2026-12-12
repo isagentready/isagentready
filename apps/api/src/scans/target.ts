@@ -21,6 +21,8 @@ type ScanTarget =
 
 const MAX_URL_BYTES = 2048;
 
+const IDNA_LABEL_SEPARATOR = /[。\uFF0E\uFF61]/gu;
+
 /** The refusal of an input longer than `MAX_URL_BYTES`. */
 export const URL_TOO_LONG = "URL is too long (max 2048 characters)";
 
@@ -68,17 +70,18 @@ const authorityOf = (urlWithScheme: string): string =>
   Str.split(Str.replace(urlWithScheme, /^https?:\/\//i, ""), /[/?#]/)[0] ?? "";
 
 /**
- * The host text of the authority with its IPv6 brackets. `parseUri` removes
- * the brackets, so it gives `::1` for `[::1]` and `2606` for `[2606:4700::1`.
+ * The host text of the authority, with its IPv6 brackets and each bracket
+ * character. `parseUri` removes the brackets, so it gives `::1` for `[::1]`,
+ * `2606` for `[2606:4700::1` and `example.com` for `example.com]`.
  */
-const bracketedHostText = (authority: string, host: string): string => {
+const authorityHost = (authority: string): string => {
   const userinfo = Option.getOrElse(
     Option.map(Str.match(/^[^\n]*@/)(authority), (match) => match[0]),
     () => "",
   );
   const rest = Str.slice(authority, userinfo.length);
   if (!Str.startsWith(rest, "[")) {
-    return host;
+    return Str.split(rest, ":")[0] ?? "";
   }
   return Option.match(Str.indexOf("]")(rest), {
     onNone: () => rest,
@@ -130,7 +133,7 @@ export const scanTarget = (input: string): ScanTarget => {
   if (host === undefined || host === "") {
     return refuse("Please enter a valid domain");
   }
-  const canonical = canonicalHost(bracketedHostText(authorityOf(withScheme), host));
+  const canonical = canonicalHost(authorityHost(authorityOf(withScheme)));
   if (canonical._tag === "Private") {
     return refuse("Cannot scan local or private addresses");
   }
@@ -152,12 +155,13 @@ export const scanTarget = (input: string): ScanTarget => {
 /**
  * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
  * of `packages/report` (an optional scheme, the host in lower case, without
- * leading `www.` labels), canonicalized with the same IDNA rule as `scanTarget`.
+ * leading `www.` labels), canonicalized with the same rule as `scanTarget`. Each
+ * IDNA label separator counts as a dot.
  */
 export const publicDomain = (input: string): string | undefined =>
   Result.getOrUndefined(
     Result.map(normalizeDomain(input), (domain) => {
-      const canonical = canonicalHost(domain);
+      const canonical = canonicalHost(Str.replaceAll(IDNA_LABEL_SEPARATOR, ".")(domain));
       return canonical._tag === "Public" ? canonical.domain : domain;
     }),
   );

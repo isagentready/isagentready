@@ -160,6 +160,9 @@ describe("the favicon route", () => {
           expect(response.status).toBe(200);
           expect(response.headers.get("content-type")).toBe("image/png");
           expect(fetched).toEqual([idnGoogle]);
+          // The ASCII form of a Unicode website row finds the same row and cache entry.
+          expect((yield* get("xn--bcher-kva.example")).status).toBe(200);
+          expect(fetched).toEqual([idnGoogle]);
 
           yield* website("οδοσ.example");
           const sigma = yield* get(encodeURIComponent("ΟΔΟΣ.example"));
@@ -180,10 +183,10 @@ describe("the favicon route", () => {
           expect((yield* get("xn--caf-dma.example")).status).toBe(200);
           expect(fetched).toEqual([idnGoogle, sigmaGoogle, middleDotGoogle, cafeGoogle]);
 
-          // IDNA dot equivalents (such as U+3002) resolve against the raw row or ASCII fallback.
+          // IDNA dot equivalents (such as U+3002) resolve against the raw, Unicode or ASCII row.
           yield* website("shop.example.com");
           expect((yield* get(encodeURIComponent("shop.example。com"))).status).toBe(200);
-          expect((yield* get(encodeURIComponent("bücher。example"))).status).toBe(204);
+          expect((yield* get(encodeURIComponent("bücher。example"))).status).toBe(200);
           expect(fetched).toEqual([
             idnGoogle,
             sigmaGoogle,

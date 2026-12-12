@@ -5,6 +5,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import { toAsciiHost } from "../src/scans/asciiHost.ts";
 import { boundScanInput, publicDomain, scanTarget } from "../src/scans/target.ts";
 
 describe("publicDomain", () => {
@@ -51,6 +52,11 @@ describe("publicDomain", () => {
     }
 
     expect(publicDomain("xn--bcher-kva.example")).toBe("bücher.example");
+  });
+
+  it("treats each IDNA label separator as a dot", () => {
+    expect(publicDomain("example。com")).toBe("example.com");
+    expect(publicDomain("bücher．example")).toBe("bücher.example");
   });
 });
 
@@ -422,6 +428,37 @@ describe("scanTarget", () => {
     });
   });
 
+  it("keeps a long internationalized domain usable for a new scan and the favicon", () => {
+    const unicode = `${Arr.join(
+      Arr.makeBy(3, () => Str.repeat(48)("𠀀")),
+      ".",
+    )}.com`;
+    const ascii = new URL(`https://${unicode}`).hostname;
+    expect(ascii.length).toBeLessThanOrEqual(253);
+    expect(unicode.length).toBeGreaterThan(253);
+    for (const input of [ascii, unicode]) {
+      const target = scanTarget(input);
+      expect(target).toMatchObject({ ok: true, domain: unicode });
+      expect(scanTarget(target.ok ? target.url : "")).toMatchObject({ ok: true, domain: unicode });
+    }
+    expect(toAsciiHost(unicode)).toEqual(Option.some(ascii));
+  });
+
+  it("refuses repeated trailing dots and an unmatched closing bracket", () => {
+    for (const input of [
+      "8.8.8.8..",
+      "https://8.8.8.8.。",
+      "https://example.com]",
+      "https://exam]ple.com",
+      "https://example.com]:443",
+    ]) {
+      expect(scanTarget(input)).toEqual({
+        ok: false,
+        message: "Please enter a valid domain",
+      });
+    }
+  });
+
   it("refuses an unclosed IPv6 bracket as an invalid domain", () => {
     for (const input of [
       "https://[2606:4700::1",
@@ -592,6 +629,7 @@ describe("scanTarget properties", () => {
         expect(scanTarget(variant)).toMatchObject({ ok: true, domain: target.domain });
         expect(publicDomain(variant)).toBe(target.domain);
       }
+      expect(publicDomain(Str.replaceAll(".", "。")(ascii))).toBe(target.domain);
     },
     { arbitrary: { runs: 5000 } },
   );
