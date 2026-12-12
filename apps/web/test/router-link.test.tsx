@@ -16,6 +16,8 @@ const router = createRouter({
 });
 
 const clickHref = (href: string, onTestFinished: (fn: () => void) => void): boolean => {
+  // An earlier click navigates the shared router. Each click starts on the English scan page.
+  router.history.replace("/en/scan/example.com");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -62,11 +64,27 @@ describe("renderRouterLink", () => {
   });
 
   it.for([
-    "/en/scan/example.com",
     "/nl/methodology",
+    "/nl",
+    "/nl/scan/example.com?tab=exports#top",
+    "/nl/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000",
+  ])(
+    "lets the browser load the document of the other locale for %s",
+    (href, { onTestFinished }) => {
+      // Before the fix, the router showed the page of the other locale in the same document. The
+      // URL then named one locale, and the document language and the title named the other.
+      expect(clickHref(href, onTestFinished)).toBe(false);
+    },
+  );
+
+  it.for([
+    "/en/scan/example.com",
+    "/en/methodology",
+    "/en",
+    "/scan/example.com",
     "/en/compare/example.com",
     "/en/scan/example.com?tab=exports",
-    "/nl/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000",
+    "/en/scan/example.com/snapshots/123e4567-e89b-42d3-a456-426614174000",
     "/en/scan/example.com#export=prompt",
   ])("intercepts client page route %s", (href, { onTestFinished }) => {
     expect(clickHref(href, onTestFinished)).toBe(true);

@@ -1,10 +1,12 @@
 /**
  * The link renderer of the design system. An internal link navigates with the router, so the
  * page does not load again. Each other link, and each click with a modifier key, keeps the
- * default behaviour of the browser.
+ * default behaviour of the browser. A link to the other locale also loads the document, as the
+ * language switch does: the document language and the messages follow the locale of the document.
  */
+import { localeFromPath } from "@isagentready/i18n";
 import type { LinkProps, RenderLink } from "@isagentready/ui/link";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import type { MouseEvent, ReactElement } from "react";
 
 const serverOnlyPrefixes: ReadonlyArray<string> = [
@@ -58,24 +60,39 @@ const isInternal = (href: string): boolean =>
 const isPlainClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
   event.button === 0 && ![event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean);
 
-/** The router handles a plain click on an internal link that opens in the same tab. */
-const routerHandles = (event: MouseEvent<HTMLAnchorElement>, props: LinkProps): boolean =>
+/** A path without a locale prefix keeps the locale of the page. */
+const keepsLocale = (href: string, currentPath: string): boolean => {
+  const target = localeFromPath(pathOf(href));
+  return target === undefined || target === localeFromPath(currentPath);
+};
+
+/**
+ * The router handles a plain click on an internal link that opens in the same tab and keeps the
+ * locale of the page.
+ */
+const routerHandles = (
+  event: MouseEvent<HTMLAnchorElement>,
+  props: LinkProps,
+  currentPath: string,
+): boolean =>
   [
     !event.defaultPrevented,
     isPlainClick(event),
     isInternal(props.href),
+    keepsLocale(props.href, currentPath),
     [undefined, "_self"].includes(props.target),
     props.download === undefined,
   ].every(Boolean);
 
 const RouterAnchor = (props: LinkProps): ReactElement => {
   const navigate = useNavigate();
+  const router = useRouter();
   return (
     <a
       {...props}
       onClick={(event) => {
         props.onClick?.(event);
-        if (routerHandles(event, props)) {
+        if (routerHandles(event, props, router.history.location.pathname)) {
           event.preventDefault();
           void navigate({ href: props.href });
         }
