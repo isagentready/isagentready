@@ -53,11 +53,13 @@ const BASE_BACKOFF_MS = 3_000;
 const MAX_BACKOFF_MS = 5 * 60 * 1_000;
 const MAX_RETRY_AFTER_MS = 30 * 60 * 1_000;
 const BUDGET_RESUME_SKEW_MS = 60_000;
+const INACTIVE_ENTITLEMENT_RECHECK_MS = 5 * 60 * 1_000;
 const MAX_BUDGET_PAUSE_MS = 35 * 24 * 60 * 60 * 1_000;
 const MAX_FILE_PATH_LENGTH = 1_024;
 const MAX_FUNCTION_NAME_LENGTH = 512;
 const ELLIPSIS = "...";
 const RETRY_AFTER_SECONDS = /^\d+(?:\.\d+)?$/;
+const NEGATIVE_NUMBER = /^-\d/;
 const DEFAULT_DENY_PATHS: ReadonlyArray<RegExp> = [/node_modules/, /\.test\./];
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -391,6 +393,9 @@ const parseRetryAfterMs = (header: string | undefined, nowMs: number): number | 
       ? Math.min(Math.round(seconds * 1_000), MAX_RETRY_AFTER_MS)
       : null;
   }
+  if (NEGATIVE_NUMBER.test(trimmed)) {
+    return null;
+  }
   const parsedDate = Date.parse(trimmed);
   if (!Number.isFinite(parsedDate)) {
     return null;
@@ -398,7 +403,7 @@ const parseRetryAfterMs = (header: string | undefined, nowMs: number): number | 
   return Math.min(Math.max(0, parsedDate - nowMs), MAX_RETRY_AFTER_MS);
 };
 
-const parsePositiveIntHeader = (
+const parseIntHeader = (
   response: HttpClientResponse.HttpClientResponse,
   name: string,
 ): number | null => {
@@ -407,11 +412,26 @@ const parsePositiveIntHeader = (
     return null;
   }
   const parsed = Number.parseInt(header, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  return Number.isFinite(parsed) ? parsed : null;
 };
 
-const backoffMs = (attempt: number): number =>
-  Math.min(BASE_BACKOFF_MS * 2 ** attempt, MAX_BACKOFF_MS);
+const parsePositiveIntHeader = (
+  response: HttpClientResponse.HttpClientResponse,
+  name: string,
+): number | null => {
+  const parsed = parseIntHeader(response, name);
+  return parsed !== null && parsed > 0 ? parsed : null;
+};
+
+const hasZeroRuntimeAllowance = (response: HttpClientResponse.HttpClientResponse): boolean =>
+  parseIntHeader(response, "x-ingest-budget-limit") === 0 &&
+  parseIntHeader(response, "x-ingest-budget-payload-limit") === 0;
+
+const backoffMs = (attempt: number): number => {
+  const base = Math.min(BASE_BACKOFF_MS * 2 ** attempt, MAX_BACKOFF_MS);
+  const jitter = Effect.runSync(Random.next) * base * 0.5;
+  return Math.min(Math.round(base + jitter), MAX_BACKOFF_MS);
+};
 
 const gzipBody = (plain: string): Effect.Effect<Uint8Array<ArrayBuffer> | null> => {
   if (typeof CompressionStream === "undefined" || plain.length < GZIP_MIN_BODY_LENGTH) {
@@ -486,6 +506,7 @@ export const makeApiCoverage = (
   let retryAfterUntil = 0;
   let retryCount = 0;
   let inFlight: Promise<void> | null = null;
+  let queuedFlush: Promise<void> | null = null;
   let activeFiber: Fiber.Fiber<void> | null = null;
   let acknowledgedHits = new Map<string, number>();
   const acknowledgedZeros = new Set<string>();
@@ -513,6 +534,14 @@ export const makeApiCoverage = (
       return yield* client.execute(request);
     }).pipe(Effect.orElseSucceed(() => null));
 
+  const commitDelta = (delta: DeltaSnapshot): void => {
+    acknowledgedHits = delta.snapshot;
+    for (const key of delta.pendingZeros) {
+      acknowledgedZeros.add(key);
+    }
+    retryCount = 0;
+  };
+
   const applyBackoff = (nowMs: number): void => {
     retryAfterUntil = nowMs + backoffMs(retryCount);
     retryCount += 1;
@@ -527,10 +556,11 @@ export const makeApiCoverage = (
       stopped = true;
       return;
     }
-    retryAfterUntil = Math.max(
-      retryAfterUntil,
-      Math.min(resetAt * 1_000 + BUDGET_RESUME_SKEW_MS, nowMs + MAX_BUDGET_PAUSE_MS),
-    );
+    const resetResumeAt = resetAt * 1_000 + BUDGET_RESUME_SKEW_MS;
+    const maxPause = hasZeroRuntimeAllowance(response)
+      ? INACTIVE_ENTITLEMENT_RECHECK_MS
+      : MAX_BUDGET_PAUSE_MS;
+    retryAfterUntil = Math.max(retryAfterUntil, Math.min(resetResumeAt, nowMs + maxPause));
   };
 
   const applyRateLimit = (response: HttpClientResponse.HttpClientResponse, nowMs: number): void => {
@@ -545,6 +575,7 @@ export const makeApiCoverage = (
 
   const applyErrorStatus = (
     response: HttpClientResponse.HttpClientResponse,
+    delta: DeltaSnapshot,
     nowMs: number,
   ): void => {
     if (response.status === 401 || response.status === 403) {
@@ -557,6 +588,11 @@ export const makeApiCoverage = (
     }
     if (response.status === 429) {
       applyRateLimit(response, nowMs);
+      return;
+    }
+    if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+      // Drop permanently rejected payloads (such as 413 oversized) so later deltas can send.
+      commitDelta(delta);
       return;
     }
     applyBackoff(nowMs);
@@ -576,15 +612,11 @@ export const makeApiCoverage = (
       serverMinFlushIntervalMs = Math.max(serverMinFlushIntervalMs, advertisedInterval);
     }
     if (response.status >= 200 && response.status < 300) {
-      acknowledgedHits = delta.snapshot;
-      for (const key of delta.pendingZeros) {
-        acknowledgedZeros.add(key);
-      }
-      retryCount = 0;
+      commitDelta(delta);
       retryAfterUntil = 0;
       return;
     }
-    applyErrorStatus(response, nowMs);
+    applyErrorStatus(response, delta, nowMs);
   };
 
   const sendDelta = (delta: DeltaSnapshot, startedAtMs: number): Effect.Effect<void> =>
@@ -623,7 +655,7 @@ export const makeApiCoverage = (
       }
     }).pipe(Effect.provide(sendLayer), Effect.ignore);
 
-  const startFlush = (schedule: ScheduleBackground, nowMs: number): void => {
+  const startFlush = (nowMs: number): Promise<void> | null => {
     const rawCoverage: unknown = Reflect.get(globalThis, "__coverage__");
     if (!isIstanbulMap(rawCoverage)) {
       if (!mismatchReported) {
@@ -632,7 +664,7 @@ export const makeApiCoverage = (
           Effect.logError("Fallow Cloud coverage is off in api-worker: no-v8-and-no-istanbul"),
         );
       }
-      return;
+      return null;
     }
     const delta = diffIstanbul(
       acknowledgedHits,
@@ -640,7 +672,7 @@ export const makeApiCoverage = (
       extractIstanbulEntries(rawCoverage),
     );
     if (delta.functions.length === 0) {
-      return;
+      return null;
     }
     lastFlushAt = nowMs;
     const fiber = Effect.runFork(sendDelta(delta, nowMs));
@@ -654,7 +686,28 @@ export const makeApiCoverage = (
       }
     });
     inFlight = run;
-    schedule(run);
+    return run;
+  };
+
+  const queueFollowUpFlush = (current: Promise<void>): Promise<void> => {
+    if (queuedFlush !== null) {
+      return queuedFlush;
+    }
+    const chained = current.then(() => {
+      if (queuedFlush === chained) {
+        queuedFlush = null;
+      }
+      if (stopped) {
+        return;
+      }
+      const nextNowMs = currentNowMs();
+      if (nextNowMs < retryAfterUntil) {
+        return;
+      }
+      return startFlush(nextNowMs) ?? undefined;
+    });
+    queuedFlush = chained;
+    return chained;
   };
 
   return {
@@ -672,7 +725,10 @@ export const makeApiCoverage = (
       if (lastFlushAt !== null && nowMs - lastFlushAt < effectiveMinFlushIntervalMs()) {
         return;
       }
-      startFlush(schedule, nowMs);
+      const run = startFlush(nowMs);
+      if (run !== null) {
+        schedule(run);
+      }
     },
     flush: (schedule) => {
       if (stopped) {
@@ -683,16 +739,20 @@ export const makeApiCoverage = (
         return;
       }
       if (inFlight !== null) {
-        schedule(inFlight);
+        schedule(queueFollowUpFlush(inFlight));
         return;
       }
-      startFlush(schedule, nowMs);
+      const run = startFlush(nowMs);
+      if (run !== null) {
+        schedule(run);
+      }
     },
     stop: () => {
       stopped = true;
       const fiber = activeFiber;
       activeFiber = null;
       inFlight = null;
+      queuedFlush = null;
       if (fiber !== null) {
         Effect.runFork(Fiber.interrupt(fiber));
       }

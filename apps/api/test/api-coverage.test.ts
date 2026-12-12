@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { istanbulPlugin } from "@isagentready/coverage-instrument";
 import * as Arr from "effect/Array";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { gunzipSync } from "node:zlib";
@@ -581,8 +582,8 @@ describe("makeApiCoverage", () => {
           });
           expect(beforeBackoff).toEqual([]);
 
-          // Attempt 3 at +3s succeeds with all 3 merged hits.
-          vi.advanceTimersByTime(1);
+          // Attempt 3 at +3s (plus up to 50% jitter, so +4.5s) succeeds with all 3 merged hits.
+          vi.advanceTimersByTime(1_501);
           const pending3: Array<Promise<unknown>> = [];
           coverage.recordRequest((promise) => {
             pending3.push(promise);
@@ -600,5 +601,153 @@ describe("makeApiCoverage", () => {
           vi.useRealTimers();
         }),
       ),
+  );
+
+  it.live("drops an oversized HTTP 413 delta so later hits are not stalled forever", () =>
+    Effect.ensuring(
+      Effect.gen(function* () {
+        vi.useFakeTimers();
+        vi.setSystemTime(Date.parse("2026-12-12T08:00:00.000Z"));
+        const sent: Array<Sent> = [];
+        let attempt = 0;
+        vi.stubGlobal("fetch", (input: string | URL, init: RequestInit): Promise<Response> => {
+          attempt += 1;
+          const bytes = bodyBytes(init.body);
+          const gzip = new Headers(init.headers).get("content-encoding") === "gzip";
+          sent.push({ url: String(input), body: (gzip ? gunzipSync(bytes) : bytes).toString() });
+          return Promise.resolve(new Response(null, { status: attempt === 1 ? 413 : 202 }));
+        });
+
+        const hitHttp = yield* loadModuleAt("apps/api/src/http/oversizedRoute.ts");
+        const coverage = makeApiCoverage(onSettings, { minFlushIntervalMs: 30_000 });
+
+        hitHttp();
+        const pending1: Array<Promise<unknown>> = [];
+        coverage.recordRequest((promise) => {
+          pending1.push(promise);
+        });
+        yield* awaitAll(pending1);
+        expect(sent.length).toBe(1);
+
+        // Next interval carries only the new hit; the rejected 413 delta was dropped.
+        vi.advanceTimersByTime(30_000);
+        hitHttp();
+        const pending2: Array<Promise<unknown>> = [];
+        coverage.recordRequest((promise) => {
+          pending2.push(promise);
+        });
+        expect(pending2.length).toBe(1);
+        yield* awaitAll(pending2);
+        expect(sent.length).toBe(2);
+        expect(yield* observed([sent[1]!])).toEqual([
+          "apps/api/src/http/oversizedRoute.ts:counted:called:1",
+        ]);
+        coverage.stop();
+      }),
+      Effect.sync(() => {
+        vi.useRealTimers();
+      }),
+    ),
+  );
+
+  it.live("chains a follow-up flush when flush is called while a send is in flight", () =>
+    Effect.gen(function* () {
+      const sent: Array<Sent> = [];
+      const services = yield* Effect.context<never>();
+      const firstResponse = yield* Deferred.make<Response>();
+      let attempt = 0;
+      vi.stubGlobal("fetch", (input: string | URL, init: RequestInit): Promise<Response> => {
+        attempt += 1;
+        const bytes = bodyBytes(init.body);
+        const gzip = new Headers(init.headers).get("content-encoding") === "gzip";
+        sent.push({ url: String(input), body: (gzip ? gunzipSync(bytes) : bytes).toString() });
+        if (attempt === 1) {
+          return Effect.runPromiseWith(services)(Deferred.await(firstResponse));
+        }
+        return Promise.resolve(new Response(null, { status: 202 }));
+      });
+
+      const hitHttp = yield* loadModuleAt("apps/api/src/http/inFlightRoute.ts");
+      const coverage = makeApiCoverage(onSettings, { minFlushIntervalMs: 60_000 });
+
+      hitHttp();
+      const firstPending: Array<Promise<unknown>> = [];
+      coverage.recordRequest((promise) => {
+        firstPending.push(promise);
+      });
+      expect(firstPending.length).toBe(1);
+
+      // While send #1 is in flight, a second hit occurs and a cron calls flush().
+      hitHttp();
+      const flushPending: Array<Promise<unknown>> = [];
+      coverage.flush((promise) => {
+        flushPending.push(promise);
+      });
+      expect(flushPending.length).toBe(1);
+
+      yield* Deferred.succeed(firstResponse, new Response(null, { status: 202 }));
+      yield* awaitAll([...firstPending, ...flushPending]);
+
+      expect(sent.length).toBe(2);
+      expect(yield* observed([sent[1]!])).toEqual([
+        "apps/api/src/http/inFlightRoute.ts:counted:called:1",
+      ]);
+      coverage.stop();
+    }),
+  );
+
+  it.live("treats negative Retry-After as invalid and falls back to backoff", () =>
+    Effect.ensuring(
+      Effect.gen(function* () {
+        vi.useFakeTimers();
+        vi.setSystemTime(Date.parse("2026-12-12T08:00:00.000Z"));
+        const sent: Array<Sent> = [];
+        let attempt = 0;
+        vi.stubGlobal("fetch", (input: string | URL, init: RequestInit): Promise<Response> => {
+          attempt += 1;
+          const bytes = bodyBytes(init.body);
+          const gzip = new Headers(init.headers).get("content-encoding") === "gzip";
+          sent.push({ url: String(input), body: (gzip ? gunzipSync(bytes) : bytes).toString() });
+          return Promise.resolve(
+            attempt === 1
+              ? new Response(null, { status: 429, headers: { "Retry-After": "-5" } })
+              : new Response(null, { status: 202 }),
+          );
+        });
+
+        const hitHttp = yield* loadModuleAt("apps/api/src/http/negativeRetryRoute.ts");
+        const coverage = makeApiCoverage(onSettings, { minFlushIntervalMs: 0 });
+
+        hitHttp();
+        const pending1: Array<Promise<unknown>> = [];
+        coverage.recordRequest((promise) => {
+          pending1.push(promise);
+        });
+        yield* awaitAll(pending1);
+        expect(sent.length).toBe(1);
+
+        // Must not retry immediately; minimum backoff is 3s.
+        vi.advanceTimersByTime(2_999);
+        const beforeBackoff: Array<Promise<unknown>> = [];
+        coverage.flush((promise) => {
+          beforeBackoff.push(promise);
+        });
+        expect(beforeBackoff).toEqual([]);
+
+        // After 3s + max 50% jitter (4.5s), retry succeeds with the preserved delta.
+        vi.advanceTimersByTime(1_501);
+        const pending2: Array<Promise<unknown>> = [];
+        coverage.flush((promise) => {
+          pending2.push(promise);
+        });
+        expect(pending2.length).toBe(1);
+        yield* awaitAll(pending2);
+        expect(sent.length).toBe(2);
+        coverage.stop();
+      }),
+      Effect.sync(() => {
+        vi.useRealTimers();
+      }),
+    ),
   );
 });
