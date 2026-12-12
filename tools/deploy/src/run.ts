@@ -8,10 +8,13 @@ import * as Arr from "effect/Array";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { OPERANDS_SEPARATOR } from "./arguments.ts";
 import { CoverageStepError, DEPLOYED_WITH_COVERAGE_FAILURE, DeployError } from "./plan.ts";
 
 /** The wait between SIGTERM and SIGKILL when a command passes its time limit. */
@@ -124,21 +127,37 @@ export const runEntry = (
     ),
   );
 
+/** The variable in which the scripts of `tools/deploy/bin` pass the arguments to an entry. */
+const ARGUMENTS_VARIABLE = "STACK_ARGUMENTS";
+
+const NO_ARGUMENTS = new DeployError({
+  message:
+    "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. The scripts pass the arguments in the environment.",
+});
+
 /**
  * The arguments of a deploy entry (`main.ts`, `destroy.ts`). The scripts in `tools/deploy/bin`
- * start an entry as `node <entry> -- <arguments>`. Node reads `--env-file` and
- * `--env-file-if-exists` also after the path of the entry, and prints the value of the flag, but
- * Node reads no flag after `--` (public issue #187). An entry therefore refuses a start without
- * the `--`. The refusal holds no argument.
+ * pass them in `STACK_ARGUMENTS`: each argument ends with a NUL byte, and Base64 encodes the
+ * result. So no argument is on the command line of `varlock` or Node (public issues #186 and
+ * #187). Varlock prints the command line when a command does not start, and Node reads
+ * `--env-file` and `--env-file-if-exists` also after the path of the entry. The entry removes the
+ * variable from its environment, so Alchemy and Fallow do not get it. A refusal holds no argument.
  */
 export const entryArguments = (
-  argv: ReadonlyArray<string>,
-): Effect.Effect<Array<string>, DeployError> =>
-  argv[2] === OPERANDS_SEPARATOR
-    ? Effect.succeed(Arr.drop(argv, 3))
-    : Effect.fail(
-        new DeployError({
-          message:
-            "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. Node reads some flags after the path of the entry, so the entry reads its arguments only after --.",
-        }),
-      );
+  variables: NodeJS.ProcessEnv,
+): Effect.Effect<ReadonlyArray<string>, DeployError> => {
+  const encoded = variables[ARGUMENTS_VARIABLE];
+  delete variables[ARGUMENTS_VARIABLE];
+  if (encoded === undefined) {
+    return Effect.fail(NO_ARGUMENTS);
+  }
+  const decoded = Base64.decodeString(encoded);
+  if (Result.isFailure(decoded)) {
+    return Effect.fail(NO_ARGUMENTS);
+  }
+  const parts = Str.split("\u0000")(decoded.success);
+  // Each argument ends with NUL, so the last part is empty. Without an argument, the text is empty.
+  return Arr.last(parts).pipe(Option.getOrElse(() => "")) === ""
+    ? Effect.succeed(Arr.dropRight(parts, 1))
+    : Effect.fail(NO_ARGUMENTS);
+};

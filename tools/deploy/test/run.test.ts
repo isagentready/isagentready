@@ -11,6 +11,7 @@ import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Str from "effect/String";
 import { entryArguments, run } from "../src/run.ts";
+import { argumentsVariable } from "./support/entryArguments.ts";
 
 describe("run", () => {
   it.live("fails a command that runs longer than its time limit, and stops it", () =>
@@ -62,20 +63,23 @@ describe("run", () => {
 });
 
 describe("entryArguments", () => {
-  it.effect("reads the arguments after the -- that the scripts in tools/deploy/bin add", () =>
+  it.effect("reads the arguments from STACK_ARGUMENTS and removes the variable", () =>
     Effect.gen(function* () {
-      const args = yield* entryArguments(["node", "main.ts", "--", "--stage", "x", "--", "a.ts"]);
-      expect(args).toEqual(["--stage", "x", "--", "a.ts"]);
+      for (const args of [["--stage", "x", "--", "a b.ts", "", "-\n\u001b"], []]) {
+        const variables: NodeJS.ProcessEnv = { ...argumentsVariable(args) };
+        expect(yield* entryArguments(variables)).toEqual(args);
+        expect(variables["STACK_ARGUMENTS"]).toBeUndefined();
+      }
     }),
   );
 
-  it.effect("refuses a start without the --, with a text that holds no argument", () =>
+  it.effect("refuses a start without STACK_ARGUMENTS, with a text that holds no argument", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        entryArguments(["node", "main.ts", "--stage", "EXAMPLE_ONLY"]),
-      );
-      expect(error.message).toContain("tools/deploy/bin/stack-deploy");
-      expect(error.message).not.toContain("EXAMPLE_ONLY");
+      for (const variables of [{}, { STACK_ARGUMENTS: "%%%" }, { STACK_ARGUMENTS: "YQ==" }]) {
+        const error = yield* Effect.flip(entryArguments(variables));
+        expect(error.message).toContain("tools/deploy/bin/stack-deploy");
+        expect(error.message).not.toContain("%%%");
+      }
     }),
   );
 });

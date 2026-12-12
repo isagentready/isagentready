@@ -196,7 +196,7 @@ const deployWithCoverage = (
   });
 
 const program = Effect.gen(function* () {
-  const deployArgs = yield* entryArguments(process.argv);
+  const deployArgs = yield* entryArguments(process.env);
   yield* guardCommand(deployArgs, process.env);
   // The check after the deploy reads the stack of this target, so a target that the tool cannot
   // read with certainty stops the command before Alchemy starts.

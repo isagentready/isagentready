@@ -22,6 +22,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import { ArgumentPart, argumentOf, isFixedRefusal } from "./support/refusals.ts";
+import { entryArguments } from "../src/run.ts";
+import { argumentsVariable } from "./support/entryArguments.ts";
 import { alchemyStandIn, OK, website } from "./support/standIns.ts";
 
 const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
@@ -39,6 +41,9 @@ const SECRET_ARGS = [
   `--profile${SECRET}`,
   `-\n${SECRET}`,
   `--token=${SECRET} more`,
+  "--env-file-if-exists",
+  SECRET,
+  "",
   "--",
   `${SECRET}.ts`,
 ];
@@ -71,8 +76,8 @@ const runCommand = (
 /**
  * A copy of the repository layout around one entry script: the script, the real `node_modules`
  * (for `varlock`), a `.env.schema` with one item, a stand-in Node entry and a stand-in `pnpm`. The
- * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry
- * exits with 1, as a refusal does.
+ * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry also
+ * writes `STACK_ARGUMENTS` to `arguments.txt`, and exits with 1, as a refusal does.
  */
 const scriptLayout = (script: string, entry: string) =>
   Effect.gen(function* () {
@@ -95,7 +100,7 @@ const scriptLayout = (script: string, entry: string) =>
       `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "${file}"), JSON.stringify(process.argv.slice(${from}))); process.exitCode = ${exitCode};`;
     yield* fs.writeFileString(
       path.join(root, "tools/deploy/src", entry),
-      record("entry.json", 2, 1),
+      `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "arguments.txt"), process.env.STACK_ARGUMENTS ?? "unset"); ${record("entry.json", 2, 1)}`,
     );
     yield* fs.writeFileString(
       path.join(bin, "pnpm"),
@@ -111,31 +116,38 @@ const scriptLayout = (script: string, entry: string) =>
             )
           : null;
       });
-    return { root, bin, readJson };
+    const passedArguments = fs
+      .readFileString(path.join(root, "arguments.txt"))
+      .pipe(Effect.flatMap((text) => entryArguments({ STACK_ARGUMENTS: text })));
+    return { root, bin, readJson, passedArguments };
   });
 
 describe.each([
   { script: "stack-deploy", entry: "main.ts", generate: ["generate"] },
   { script: "stack-destroy", entry: "destroy.ts", generate: null },
 ])("tools/deploy/bin/$script", ({ script, entry, generate }) => {
-  it.effect("passes each argument to the entry and prints none of them", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const layout = yield* scriptLayout(script, entry);
-        const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
-        const result = yield* runCommand(`${layout.root}/tools/deploy/bin/${script}`, SECRET_ARGS, {
-          env: {
-            PATH: `${layout.bin}:${searchPath}`,
-            RECORD_DIR: layout.root,
-            pnpm_config_reporter: "ndjson",
-          },
-        });
-        expect(result.exitCode).toBe(1);
-        expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
-        expect(yield* layout.readJson("entry.json")).toEqual(["--", ...SECRET_ARGS]);
-        expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+  it.effect.each([SECRET_ARGS, []])(
+    "passes the arguments %j to the entry and prints none of them",
+    (args) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const layout = yield* scriptLayout(script, entry);
+          const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+          const result = yield* runCommand(`${layout.root}/tools/deploy/bin/${script}`, args, {
+            env: {
+              PATH: `${layout.bin}:${searchPath}`,
+              RECORD_DIR: layout.root,
+              pnpm_config_reporter: "ndjson",
+            },
+          });
+          expect(result.exitCode).toBe(1);
+          expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
+          // No argument is on the command line of the entry: the entry reads them from the variable.
+          expect(yield* layout.readJson("entry.json")).toEqual([]);
+          expect(yield* layout.passedArguments).toEqual(args);
+          expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -168,11 +180,14 @@ describe.each(["deploy", "destroy"] as const)("the %s entry", (entry) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
-        const result = yield* runCommand(
-          process.execPath,
-          [ENTRIES[entry], "--", "--stage", "pr-12", "--dry-run", "--include", SECRET],
-          { cwd, env: { PATH: "/nonexistent", ISAGENTREADY_ENV: "preview" } },
-        );
+        const result = yield* runCommand(process.execPath, [ENTRIES[entry]], {
+          cwd,
+          env: {
+            ...argumentsVariable(["--stage", "pr-12", "--dry-run", "--profile", SECRET]),
+            PATH: "/nonexistent",
+            ISAGENTREADY_ENV: "preview",
+          },
+        });
         expect(result.exitCode).toBe(1);
         expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET);
         expect(Str.trim(result.stderr)).toBe(
@@ -192,7 +207,7 @@ describe("the entries", () => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const site = yield* website([OK]);
-          const { bin } = yield* alchemyStandIn(site.url);
+          const { bin, calls } = yield* alchemyStandIn(site.url);
           const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-echo-" });
           const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
           // An argument of a process cannot hold a NUL character, so the test removes it.
@@ -205,18 +220,31 @@ describe("the entries", () => {
             ...generated,
             ...(input.stage === "after" ? stage : []),
           ];
-          const result = yield* runCommand(
-            process.execPath,
-            [ENTRIES[input.entry], "--", ...args],
-            {
-              cwd,
-              env: { PATH: `${bin}:${searchPath}`, ISAGENTREADY_ENV: "preview" },
+          const result = yield* runCommand(process.execPath, [ENTRIES[input.entry]], {
+            cwd,
+            env: {
+              ...argumentsVariable(args),
+              PATH: `${bin}:${searchPath}`,
+              ISAGENTREADY_ENV: "preview",
             },
-          );
+          });
           const allowed = afterTheGuards(site.url);
-          const lines = Str.split("\n")(`${result.stdout}\n${result.stderr}`);
+          if (!(yield* fs.exists(calls))) {
+            // A refusal before Alchemy: one fixed line on stderr and exit code 1.
+            const [refusal, ...rest] = Str.split("\n")(result.stderr);
+            expect(result.exitCode).toBe(1);
+            expect(result.stdout).toBe("");
+            expect(rest).toEqual([""]);
+            expect(isFixedRefusal(refusal, args.length) || allowed.has(refusal), refusal).toBe(
+              true,
+            );
+            return;
+          }
+          // Alchemy started: each line is a fixed text of the entry after the guards.
+          expect(result.exitCode).toBe(0);
+          const lines = Str.split("\n")(`${result.stdout}${result.stderr}`);
           for (const line of Arr.filter(lines, Str.isNonEmpty)) {
-            expect(isFixedRefusal(line) || allowed.has(line), line).toBe(true);
+            expect(allowed.has(line), line).toBe(true);
           }
         }),
       ).pipe(Effect.provide(NodeServices.layer)),

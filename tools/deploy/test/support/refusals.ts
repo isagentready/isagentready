@@ -27,12 +27,10 @@ const KNOWN_FLAGS = [
   "--exclude",
   "--env-file",
   "--env-file-if-exists",
+  "--no-input",
 ] as const;
 
-/** The value flags as a refusal names them when a value is missing. */
-const VALUE_FLAGS = ["--stage", "--profile", "--config", "-c", "--include", "--exclude"];
-
-/** The script name, the reason and the boolean flags of each command, as the refusal names them. */
+/** The flags and the reason of each command, as its refusal names them (`COMMANDS` in `check.ts`). */
 const COMMANDS = [
   {
     script: "stack-deploy",
@@ -49,7 +47,8 @@ const COMMANDS = [
       "--help",
       "-h",
     ],
-    canonicalFlags: [
+    valueFlags: ["--stage", "--profile", "--config", "-c", "--include", "--exclude"],
+    uniqueFlags: [
       "--dry-run",
       "--force",
       "--yes",
@@ -57,41 +56,53 @@ const COMMANDS = [
       "--detailed",
       "--detect-drift",
       "--help",
+      "--stage",
+      "--profile",
+      "--config",
     ],
+    drift: true,
   },
   {
     script: "stack-destroy",
     reason:
       "The guard reads each argument as Alchemy does, so that Alchemy prints no argument in an error.",
-    booleanFlags: ["--dry-run", "--yes", "-y", "--help", "-h"],
-    canonicalFlags: ["--dry-run", "--yes", "--help"],
+    booleanFlags: ["--dry-run", "--yes", "-y", "--no-input", "--help", "-h"],
+    valueFlags: ["--stage", "--profile", "--config", "-c"],
+    uniqueFlags: ["--dry-run", "--yes", "--no-input", "--help", "--stage", "--profile", "--config"],
+    drift: false,
   },
 ];
 
 /** The refusals of the argument check of one command (`commandTarget` in `check.ts`). */
 const commandRefusals = (command: (typeof COMMANDS)[number]): ReadonlyArray<string> => {
   const refusal = (reason: string): string =>
-    `${command.script} does not accept ${reason} ${command.reason} Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join([...command.booleanFlags, ...VALUE_FLAGS], ", ")}.`;
+    `${command.script} does not accept ${reason} ${command.reason} Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join([...command.booleanFlags, ...command.valueFlags], ", ")}.`;
   return [
-    refusal("argument N: argument N is a flag that the check does not know."),
-    refusal("argument N: argument N is a value without a flag."),
+    refusal(`${POSITION}: ${POSITION} is a flag that the check does not know.`),
+    refusal(`${POSITION}: ${POSITION} is a value without a flag.`),
     refusal('"--help" more than once.'),
-    refusal('"--detect-drift" with "--include" or "--exclude": Alchemy refuses this combination.'),
+    ...(command.drift
+      ? [
+          refusal(
+            '"--detect-drift" with "--include" or "--exclude": Alchemy refuses this combination.',
+          ),
+        ]
+      : []),
     refusal(`a command without --stage: ${command.script} needs --stage <name>.`),
     refusal(
       'an invalid "--stage" value: a stage name must match ^[a-z0-9][-_a-z0-9]*$ (case-insensitive).',
     ),
-    ...Arr.map(VALUE_FLAGS, (flag) =>
+    ...Arr.map(command.valueFlags, (flag) =>
       refusal(`"${flag}" without a value: "${flag}" needs a value.`),
     ),
-    ...Arr.map(
-      [...command.canonicalFlags, "--stage", "--profile", "--config", "--include", "--exclude"],
-      (flag) => refusal(`"${flag}" more than once.`),
-    ),
+    ...Arr.map(command.uniqueFlags, (flag) => refusal(`"${flag}" more than once.`)),
   ];
 };
 
-/** The texts of a refusal, with `argument N` for the position of an argument. */
+/** The text that stands for the position of an argument in `ALLOWED`. */
+const POSITION = "\u0000position\u0000";
+
+/** The texts of a refusal. `POSITION` stands for the position of an argument. */
 const ALLOWED: ReadonlySet<string> = new Set([
   "The command needs --stage <name>. Without it, Alchemy reads ALCHEMY_STAGE from the environment or from .env, or uses the user name, and the guard cannot read each of these with certainty.",
   'The command names "--stage" more than once. Name the stage one time.',
@@ -103,9 +114,27 @@ const ALLOWED: ReadonlySet<string> = new Set([
   ...Arr.flatMap(COMMANDS, commandRefusals),
 ]);
 
-/** Whether `text` is one of the fixed refusal texts. Each position of an argument counts as `N`. */
-export const isFixedRefusal = (text: string): boolean =>
-  ALLOWED.has(Str.replace(/argument \d+/g, "argument N")(text));
+/** `argument <n>: argument <n>` with the same position `n` two times. */
+const POSITIONS = /argument ([1-9][0-9]*): argument \1 /;
+
+/**
+ * Whether `text` is one of the fixed refusal texts. A refusal can name the position of one
+ * argument, two times. The position must be between 1 and `argumentCount`.
+ */
+export const isFixedRefusal = (text: string, argumentCount: number): boolean => {
+  if (Str.includes("\u0000")(text)) {
+    return false;
+  }
+  const match = POSITIONS.exec(text);
+  if (match === null) {
+    return ALLOWED.has(text);
+  }
+  const position = Number(match[1]);
+  return (
+    position <= argumentCount &&
+    ALLOWED.has(Str.replace(POSITIONS, `${POSITION}: ${POSITION} `)(text))
+  );
+};
 
 /** The parts of one generated argument. `kind` selects how the test joins them. */
 export const ArgumentPart = Schema.Struct({

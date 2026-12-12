@@ -11,7 +11,7 @@ import { guardCommand } from "./stages.ts";
 
 runEntry(
   Effect.gen(function* () {
-    const args = yield* entryArguments(process.argv);
+    const args = yield* entryArguments(process.env);
     yield* guardCommand(args, process.env);
     // Alchemy prints an unknown flag in its error, so the entry refuses it first.
     yield* commandTarget("destroy", args);

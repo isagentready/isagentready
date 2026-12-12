@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { commandTarget } from "../src/check.ts";
 import { guardCommand } from "../src/stages.ts";
 import { ArgumentPart, argumentOf, isFixedRefusal } from "./support/refusals.ts";
@@ -44,7 +45,9 @@ describe("the guards of stack-deploy and stack-destroy", () => {
           ),
         ).pipe(Effect.option);
         if (refusal._tag === "Some") {
-          expect(isFixedRefusal(refusal.value.message), refusal.value.message).toBe(true);
+          expect(isFixedRefusal(refusal.value.message, args.length), refusal.value.message).toBe(
+            true,
+          );
         }
       }),
     { arbitrary: { runs: 5000 } },
@@ -66,9 +69,63 @@ describe("the guards of stack-deploy and stack-destroy", () => {
             Effect.andThen(commandTarget(command, ["--stage", "x", arg])),
           ),
         );
-        expect(isFixedRefusal(error.message), error.message).toBe(true);
+        expect(isFixedRefusal(error.message, 3), error.message).toBe(true);
         expect(error.message).not.toContain("SAMPLE");
       }),
     ),
+  );
+
+  /**
+   * One command for each refusal of the argument check. The generated commands reach some
+   * refusals rarely, so this list reaches each one directly (review of PR #195).
+   */
+  const REFUSED: ReadonlyArray<readonly ["deploy" | "destroy", ReadonlyArray<string>]> = [
+    ["deploy", ["--stage", "x", "--bogus"]],
+    ["deploy", ["--stage", "x", "a.ts"]],
+    ["deploy", ["--stage", "x", "--help", "-h"]],
+    ["deploy", ["--stage", "x", "--detect-drift", "--include", "App"]],
+    ["deploy", ["--yes"]],
+    ["deploy", ["--stage", "x.y"]],
+    ["deploy", ["--stage", "x", "--include"]],
+    ["deploy", ["--stage", "x", "--profile", "a", "--profile=b"]],
+    ["destroy", ["--stage", "x", "--bogus"]],
+    ["destroy", ["--stage", "x", "a.ts"]],
+    ["destroy", ["--stage", "x", "--help", "-h"]],
+    ["destroy", ["--stage", "x", "--include", "App"]],
+    ["destroy", ["--yes"]],
+    ["destroy", ["--stage", "x.y"]],
+    ["destroy", ["--stage", "x", "--profile"]],
+    ["destroy", ["--stage", "x", "--no-input", "--no-input"]],
+  ];
+
+  it.effect.each(REFUSED)("%s refuses %j with a fixed text", ([command, args]) =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(commandTarget(command, args));
+      expect(isFixedRefusal(error.message, args.length), error.message).toBe(true);
+    }),
+  );
+
+  it("accepts a position only when it is the position of an argument", () => {
+    const text =
+      "stack-destroy does not accept argument 3: argument 3 is a flag that the check does not know. The guard reads each argument as Alchemy does, so that Alchemy prints no argument in an error. Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags --dry-run, --yes, -y, --no-input, --help, -h, --stage, --profile, --config, -c.";
+    expect(isFixedRefusal(text, 3)).toBe(true);
+    expect(isFixedRefusal(text, 2)).toBe(false);
+    expect(
+      isFixedRefusal(Str.replace("argument 3: argument 3", "argument 0: argument 0")(text), 3),
+    ).toBe(false);
+    expect(
+      isFixedRefusal(Str.replace("argument 3: argument 3", "argument 3: argument 4")(text), 4),
+    ).toBe(false);
+    expect(
+      isFixedRefusal(Str.replace("argument 3: argument 3", "argument N: argument N")(text), 3),
+    ).toBe(false);
+  });
+
+  it.effect("lets the documented destroy forms reach Alchemy", () =>
+    Effect.gen(function* () {
+      yield* commandTarget("destroy", ["--stage", "x", "--no-input", "--yes"]);
+      yield* commandTarget("destroy", ["--stage", "x", "--", "alchemy.run.ts"]);
+      yield* commandTarget("destroy", ["alchemy.run.ts", "--stage", "x"]);
+    }),
   );
 });

@@ -14,6 +14,7 @@ import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import { argumentsVariable } from "./support/entryArguments.ts";
 import { alchemyStandIn, OK, website, type Answer } from "./support/standIns.ts";
 
 const ENTRIES = {
@@ -72,17 +73,14 @@ const runEntry = (
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
-        ChildProcess.make(
-          process.execPath,
-          [
-            ...nodeArgs,
-            ENTRIES[entry],
-            "--",
-            ...extraArgs,
-            ...(stage === null ? [] : ["--stage", stage]),
-          ],
-          { env: { ...variables, PATH: `${bin}:${searchPath}`, ISAGENTREADY_ENV: environment } },
-        ),
+        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES[entry]], {
+          env: {
+            ...variables,
+            ...argumentsVariable([...extraArgs, ...(stage === null ? [] : ["--stage", stage])]),
+            PATH: `${bin}:${searchPath}`,
+            ISAGENTREADY_ENV: environment,
+          },
+        }),
       );
       const [stderr, exitCode] = yield* Effect.all(
         [Stream.mkString(Stream.decodeText(handle.stderr)), handle.exitCode],
@@ -374,9 +372,10 @@ const runCoverageDeploy = (
       const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
-        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy, "--", ...deployArgs], {
+        ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy], {
           cwd: repository,
           env: {
+            ...argumentsVariable(deployArgs),
             PATH: `${bin}:${searchPath}`,
             ISAGENTREADY_ENV: environment,
             FALLOW_API_KEY: "fallow_live_k1_entries-test-value",

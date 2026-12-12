@@ -65,20 +65,13 @@ export interface ResolvedTarget extends DeployTarget {
 /** The commands that the tool checks before Alchemy starts. */
 type Command = "deploy" | "destroy";
 
-/** The flags of `alchemy <command>` with a value that the tool accepts, as `<flag> <value>`. */
-const VALUE_FLAGS: ReadonlyArray<string> = [
-  "--stage",
-  "--profile",
-  "--config",
-  "-c",
-  "--include",
-  "--exclude",
-];
-
 /**
  * The flags that the tool accepts for one command, and the text of its refusal. Alchemy prints an
  * unknown flag in its own error, so the tool refuses each flag that this table does not hold
- * (`alchemy deploy --help`, `alchemy destroy --help`).
+ * (`alchemy deploy --help`, `alchemy destroy --help`). A value flag takes its value as the next
+ * argument, or after `=` for a long name. `alchemy destroy` lists `--include` and `--exclude`, but
+ * refuses them (`validateSelectionOptions` in `alchemy/src/Cli/commands/flags.ts`), so the
+ * destroy table does not hold them.
  */
 const COMMANDS: Readonly<
   Record<
@@ -87,6 +80,7 @@ const COMMANDS: Readonly<
       readonly script: string;
       readonly reason: string;
       readonly booleanFlags: ReadonlyArray<string>;
+      readonly valueFlags: ReadonlyArray<string>;
     }
   >
 > = {
@@ -105,24 +99,23 @@ const COMMANDS: Readonly<
       "--help",
       "-h",
     ],
+    valueFlags: ["--stage", "--profile", "--config", "-c", "--include", "--exclude"],
   },
   destroy: {
     script: "stack-destroy",
     reason:
       "The guard reads each argument as Alchemy does, so that Alchemy prints no argument in an error.",
-    booleanFlags: ["--dry-run", "--yes", "-y", "--help", "-h"],
+    booleanFlags: ["--dry-run", "--yes", "-y", "--no-input", "--help", "-h"],
+    valueFlags: ["--stage", "--profile", "--config", "-c"],
   },
 };
-
-/** The value flags that the tool also accepts as `<flag>=<value>`: the long names only. */
-const LONG_VALUE_FLAGS = Arr.filter(VALUE_FLAGS, Str.startsWith("--"));
 
 const unsupported =
   (command: Command) =>
   (message: string): Effect.Effect<never, DeployError> =>
     Effect.fail(
       new DeployError({
-        message: `${COMMANDS[command].script} does not accept ${message} ${COMMANDS[command].reason} Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join(COMMANDS[command].booleanFlags, ", ")}, ${Arr.join(VALUE_FLAGS, ", ")}.`,
+        message: `${COMMANDS[command].script} does not accept ${message} ${COMMANDS[command].reason} Use --config <file>, --config=<file>, -c <file>, the config as the first argument or the config after --, and the flags ${Arr.join([...COMMANDS[command].booleanFlags, ...COMMANDS[command].valueFlags], ", ")}.`,
       }),
     );
 
@@ -187,10 +180,13 @@ const readArgument = (
   if (Arr.contains(COMMANDS[command].booleanFlags, arg)) {
     return Effect.succeed({ selection: { flag: canonicalFlag(arg), value: null }, extra: 0 });
   }
-  if (Arr.contains(VALUE_FLAGS, arg)) {
+  if (Arr.contains(COMMANDS[command].valueFlags, arg)) {
     return select(command, arg, args[index + 1] ?? "", 1);
   }
-  const long = Arr.findFirst(LONG_VALUE_FLAGS, (flag) => Str.startsWith(`${flag}=`)(arg));
+  const long = Arr.findFirst(
+    Arr.filter(COMMANDS[command].valueFlags, Str.startsWith("--")),
+    (flag) => Str.startsWith(`${flag}=`)(arg),
+  );
   if (Option.isSome(long)) {
     return select(command, long.value, Str.slice(long.value.length + 1)(arg), 0);
   }
@@ -265,7 +261,7 @@ const readSelections = (
  * the Alchemy CLI does, and refuses each other form before the deploy starts. Another reading
  * than that of Alchemy would check the stack of another stage, config or profile.
  *
- * - A boolean flag of `COMMANDS`, or a flag of `VALUE_FLAGS` with its value as the next argument.
+ * - A boolean flag of `COMMANDS`, or a value flag of `COMMANDS` with its value as the next argument.
  * - A long value flag as `<flag>=<value>`.
  * - The config as the first argument.
  * - The config after the first `--`. Alchemy reads each argument after `--` as an operand, also
@@ -298,7 +294,7 @@ export const commandTarget = (
     }
     if (!isHelp && filtersDriftDetection(selections)) {
       return yield* refuseArgument(
-        '"--detect-drift" with "--include" or "--exclude": Alchemy refuseArguments this combination.',
+        '"--detect-drift" with "--include" or "--exclude": Alchemy refuses this combination.',
       );
     }
     const stage = selectionValue(selections, "--stage");
