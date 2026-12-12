@@ -48,8 +48,19 @@ export const badgeUrl = (site: ScanPageSite, domain: string): string =>
 
 const siteOrigins: ReadonlySet<string> = new Set(Object.values(baseUrls));
 
-/** Rewrites an internal checkpoint URL to a relative path on the current origin. */
-export const internalDetailHref = (url: string): string => {
+const pageLocale = /^\/(?:en|nl)(?=\/|$)/;
+
+/** Gives a site path the locale of the page. A path without a locale prefix stays as it is. */
+const withLocale = (path: string, locale: string): string => path.replace(pageLocale, `/${locale}`);
+
+/**
+ * Rewrites a site URL of the report to a relative path on the current origin, in the locale of
+ * the page. The report gives each checkpoint page in English, also in a Dutch report.
+ */
+export const internalDetailHref = (url: string, locale: string): string => {
+  if (url.startsWith("/") && !url.startsWith("//")) {
+    return withLocale(url, locale);
+  }
   if (!URL.canParse(url)) {
     return url;
   }
@@ -61,7 +72,7 @@ export const internalDetailHref = (url: string): string => {
   ) {
     return url;
   }
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  return `${withLocale(parsed.pathname, locale)}${parsed.search}${parsed.hash}`;
 };
 
 /** `share_title/2`. */
