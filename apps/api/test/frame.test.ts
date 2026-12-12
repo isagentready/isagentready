@@ -590,20 +590,34 @@ describe("review findings", () => {
     () =>
       run(
         Effect.gen(function* () {
-          const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 1 });
-          const first = yield* limited(get("/api/v2/checkpoints/%FF"));
-          expect(first.status).toBe(404);
-          expect(first.headers.get("ratelimit-limit")).toBe("1");
-          expect(first.headers.get("ratelimit-remaining")).toBe("0");
-          expect(first.headers.get("link")).toContain('rel="api-catalog"');
-          const second = yield* limited(get("/api/v2/checkpoints/%FF"));
-          expect(second.status).toBe(429);
-          expect(second.headers.get("content-type")).toBe("application/json; charset=utf-8");
-          expect(yield* json(second)).toMatchObject({
-            status: 429,
-            error: "Too many requests",
-            instance: "/api/v2/checkpoints/%FF",
-          });
+          const paths = [
+            "/api/v2/checkpoints/%FF",
+            "//api/v2/checkpoints/%FF",
+            "/api/v2/checkpoints/%FF/",
+            "/API/v2/checkpoints/%FF",
+          ];
+          for (const [index, path] of paths.entries()) {
+            const limited = Effect.provideService(RequestLimits, { ...requestLimits, api: 1 });
+            const headers = { "cf-connecting-ip": `198.51.100.${index + 1}` };
+            const first = yield* limited(get(path, headers));
+            expect(first.status).toBe(404);
+            expect(first.headers.get("ratelimit-limit")).toBe("1");
+            expect(first.headers.get("ratelimit-remaining")).toBe("0");
+            expect(first.headers.get("link")).toContain('rel="api-catalog"');
+            expect(yield* json(first)).toMatchObject({
+              error: "checkpoint_not_found",
+              detail: "No checkpoint has the id <<255>>",
+              instance: path,
+            });
+            const second = yield* limited(get(path, headers));
+            expect(second.status).toBe(429);
+            expect(second.headers.get("content-type")).toBe("application/json; charset=utf-8");
+            expect(yield* json(second)).toMatchObject({
+              status: 429,
+              error: "Too many requests",
+              instance: path,
+            });
+          }
         }),
       ),
   );
