@@ -72,7 +72,9 @@ const number = (element: Element, name: string): number =>
 const maskOf = (element: Element): Element | null => {
   const reference = element.closest("[mask]")?.getAttribute("mask") ?? "";
   const id = /^url\(#([\w-]+)\)$/.exec(reference)?.[1];
-  return id === undefined ? null : (element.ownerDocument.getElementById(id) ?? null);
+  const target = id === undefined ? null : element.ownerDocument.getElementById(id);
+  // A browser ignores a reference to an element that is not a mask.
+  return target?.tagName.toLowerCase() === "mask" ? target : null;
 };
 
 /** True when the box holds the horizontal line from `left` to `right` at `y`, with its stroke. */
@@ -89,15 +91,24 @@ const attributeBox = (element: Element): Box => ({
 
 /**
  * True when a luminance mask shows the line where no black path covers it: the mask region holds
- * the line, and a white rectangle lies under the line.
+ * the line, and a white rectangle under each black path holds the line.
  */
-const maskShows = (mask: Element, y: number, left: number, right: number): boolean =>
-  mask.getAttribute("maskUnits") === "userSpaceOnUse" &&
-  mask.getAttribute("maskContentUnits") === "userSpaceOnUse" &&
-  holds(attributeBox(mask), y, left, right) &&
-  [...mask.querySelectorAll("rect")].some(
-    (rect) => rect.getAttribute("fill") === "white" && holds(attributeBox(rect), y, left, right),
+const maskShows = (mask: Element, y: number, left: number, right: number): boolean => {
+  const children = [...mask.children];
+  const firstPath = children.findIndex((child) => child.tagName.toLowerCase() === "path");
+  const underPaths = firstPath === -1 ? children : children.slice(0, firstPath);
+  return (
+    mask.getAttribute("maskUnits") === "userSpaceOnUse" &&
+    mask.getAttribute("maskContentUnits") === "userSpaceOnUse" &&
+    holds(attributeBox(mask), y, left, right) &&
+    underPaths.some(
+      (child) =>
+        child.tagName.toLowerCase() === "rect" &&
+        child.getAttribute("fill") === "white" &&
+        holds(attributeBox(child), y, left, right),
+    )
   );
+};
 
 /**
  * The areas that a mask hides: each black path, with half its stroke width around it.
@@ -108,7 +119,7 @@ const hiddenAreas = (mask: Element | null): ReadonlyArray<Box> =>
     .filter((path) => path.getAttribute("fill") === "black")
     .map((path) => {
       const box = pathBox(path.getAttribute("d") ?? "");
-      const half = number(path, "stroke-width") / 2;
+      const half = path.getAttribute("stroke") === "black" ? number(path, "stroke-width") / 2 : 0;
       return {
         left: box.left - half,
         right: box.right + half,

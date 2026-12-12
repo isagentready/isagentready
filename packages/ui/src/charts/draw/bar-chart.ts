@@ -92,11 +92,13 @@ let gridMaskCount = 0;
 
 /**
  * A new ID for a grid mask. The element ID can hold a character that an unquoted `url()` does not
- * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID.
+ * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID,
+ * and the ID skips each ID that an element in the document already has.
  */
-const nextGridMaskId = (): string => {
+const nextGridMaskId = (document: Document): string => {
   gridMaskCount += 1;
-  return `bar-chart-grid-mask-${gridMaskCount}`;
+  const id = `bar-chart-grid-mask-${gridMaskCount}`;
+  return document.getElementById(id) === null ? id : nextGridMaskId(document);
 };
 
 /** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
@@ -357,7 +359,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
     activeFilter: dark ? `url(#${element.id}-glow)` : "none",
-    gridMaskId: nextGridMaskId(),
+    gridMaskId: nextGridMaskId(element.ownerDocument),
   };
   const animate = animateNow && config.animate;
   if (config.showGrid) {

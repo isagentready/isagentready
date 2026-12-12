@@ -53,4 +53,16 @@ describe("bar chart grid", () => {
     expect(touches(chart)).toEqual([]);
     expect(unexplainedHoles(chart)).toEqual([]);
   });
+
+  it("gives the grid mask an ID that no other element in the document has", () => {
+    // The page can hold an element with the ID that the chart would take next.
+    for (let index = 0; index < 100; index += 1) {
+      const taken = document.createElement("div");
+      taken.id = `bar-chart-grid-mask-${index}`;
+      document.body.appendChild(taken);
+    }
+    const chart = chartWith([10, 0], false, renderBarChart);
+    expect(touches(chart)).toEqual([]);
+    expect(unexplainedHoles(chart)).toEqual([]);
+  });
 });
