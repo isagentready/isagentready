@@ -1,26 +1,39 @@
 /**
  * The browser history of the router during the hydration.
  *
- * The router hydrates the route of the location that its history reports. A Back or Forward
- * before the end of the hydration changes the URL of the browser, but the server HTML stays the
- * HTML of the loaded URL. React then hydrates that HTML with the elements of another page and
- * fails (React error 418). See https://github.com/isagentready/isagentready/issues/184.
+ * React hydrates the server HTML of one URL: the rendered URL. The root document writes its path
+ * and query in the `data-rendered-url` attribute of `<html>`. Until the page has hydrated, the
+ * history reports that location, and three things follow it:
+ * - The router hydrates the route of the rendered URL, also after a Back or a Forward that
+ *   changed the URL of the browser. See https://github.com/isagentready/isagentready/issues/184.
+ * - The locale of `@isagentready/i18n` comes from the path of the history, not from the URL of
+ *   the browser (issue 193).
+ * - The router starts no navigation before the end of the hydration (issue 194). The router
+ *   module holds each call of `router.navigate` with `afterHydration`.
  *
- * This history reports the path and the query of the loaded document until the page has
- * hydrated. Then it reports the URL of the browser again. When a traversal changed the path or
- * the query in the meantime, the navigation blockers get the traversal:
- * - When a blocker refuses it, the history goes back to the entry of the loaded document.
- * - Otherwise the history replaces the location, and the router renders the page of the new URL.
+ * At the end of the hydration, the history reports the URL of the browser again:
+ * - After a traversal of the visitor, the history drops the held navigations: the visitor acted
+ *   last. A traversal is a `popstate` event, or a URL that is not the URL that the browser loaded.
+ *   When the traversal changed the path or the query, the navigation blockers get it. When a
+ *   blocker refuses it, the history goes back to the entry of the loaded document. Otherwise the
+ *   history reads the URL again, and the router renders the page of the new URL. The entry keeps
+ *   its key, so the router finds its scroll position (issue 197).
+ * - Without a traversal, the router starts each held navigation in order, one task after the
+ *   other: each push then makes its own history entry. The history does not wait for the load of
+ *   a navigation, because a redirect or a refused blocker can keep it open. A traversal during
+ *   this release drops the navigations that did not start.
  *
  * React hydrates the route below the root route after the root: the `Outlet` of the root route
- * puts it in a Suspense boundary. The page layout and the error pages call `useHydrationEnd`.
- * Their effects run only after React hydrated that boundary. A timer ends the hydration of a page
- * without them.
+ * puts it in a Suspense boundary. Each page of the router renders the page layout or an error
+ * page, and these call `useHydrationEnd`. Their effects run only after React hydrated that
+ * boundary. Only `useHydrationEnd` ends the hydration (issue 192).
  */
+import { readClientPathFrom } from "@isagentready/i18n";
 import {
   createBrowserHistory,
   parseHref,
   type BlockerFnArgs,
+  type HistoryLocation,
   type NavigationBlocker,
   type RouterHistory,
 } from "@tanstack/history";
@@ -28,12 +41,49 @@ import { useEffect } from "react";
 
 type PathAndQuery = { readonly pathname: string; readonly search: string };
 
-/** The router history, and the function that ends the hydration. */
+/** A navigation of the router that waits for the end of the hydration. */
+type HeldNavigation = {
+  /** Starts the navigation. */
+  readonly start: () => void;
+  /** Settles the navigation without a change of the location. */
+  readonly drop: () => void;
+};
+
+/** The state of the history: the rendered location until the end of the hydration. */
+type Phase =
+  | {
+      readonly kind: "hydrating";
+      readonly rendered: PathAndQuery;
+      /** The navigations of the router, in the order of the calls. */
+      readonly held: Array<HeldNavigation>;
+    }
+  /** The router starts the held navigations, and a new navigation waits behind them. */
+  | { readonly kind: "releasing"; readonly held: Array<HeldNavigation> }
+  | { readonly kind: "hydrated" };
+
+/** The router history, and the functions that hold navigations and end the hydration. */
 export type HydrationHistory = {
   readonly history: RouterHistory;
+  /**
+   * Starts the navigation now, or after the end of the hydration. A traversal of the visitor
+   * drops a held navigation: its promise then resolves without a change of the location.
+   */
+  readonly afterHydration: (navigate: () => Promise<void>) => Promise<void>;
   /** Reports the URL of the browser from now on. Only the first call has an effect. */
   readonly endHydration: () => Promise<void>;
 };
+
+/** The path and the query of a location, as the `data-rendered-url` attribute holds them. */
+export const renderedUrl = (location: PathAndQuery): string =>
+  `${location.pathname}${location.search}`;
+
+/**
+ * True when two locations have the same path and the same query. The server can write a query
+ * value in another form than the browser, for example `+` for `%20`.
+ */
+const samePathAndQuery = (left: PathAndQuery, right: PathAndQuery): boolean =>
+  left.pathname === right.pathname &&
+  new URLSearchParams(left.search).toString() === new URLSearchParams(right.search).toString();
 
 /** True when one of the blockers refuses the navigation. The blockers run in order. */
 const refused = async (
@@ -48,76 +98,148 @@ const refused = async (
 };
 
 /**
- * The path and the query of the URL that the browser loaded the document from, after redirects.
- * `undefined` when the browser gives no navigation entry: the history then reports the URL of
- * the browser at all times.
+ * The rendered location of the document. `undefined` when the document has no rendered URL of
+ * this origin, for example a static error page: the history then reports the URL of the browser.
  */
-const loadedPathAndQuery = (win: Window): PathAndQuery | undefined => {
+const renderedLocation = (win: Window): PathAndQuery | undefined => {
+  const value = win.document.documentElement.getAttribute("data-rendered-url");
+  if (value === null || !value.startsWith("/") || value.startsWith("//")) {
+    return undefined;
+  }
+  const url = new URL(value, win.location.origin);
+  return { pathname: url.pathname, search: url.search };
+};
+
+/**
+ * The path and the query of the URL that the browser loaded the document from, in the form of
+ * the browser. The server can render another form of the same URL, for example `/en/about` for
+ * `/en//about`. Without a navigation entry, the rendered URL takes its place.
+ */
+const loadedLocation = (win: Window, rendered: PathAndQuery): PathAndQuery => {
   const timeline: Partial<Pick<Performance, "getEntriesByType">> = win.performance;
   const entry = timeline.getEntriesByType?.("navigation")[0];
   if (entry === undefined) {
-    return undefined;
+    return rendered;
   }
   const url = new URL(entry.name);
   return { pathname: url.pathname, search: url.search };
 };
 
-/**
- * The longest hydration. A page that does not call `useHydrationEnd` must not keep the loaded
- * location: after this time, the history reports the URL of the browser.
- */
-const hydrationTimeout = 30_000;
+/** The action of a traversal over `delta` history entries, as the blockers get it. */
+const traversalAction = (delta: number): BlockerFnArgs["action"] =>
+  delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
+
+/** Waits for the next task of the browser: the history then has written the entry of a push. */
+const nextTask = (win: Window): Promise<void> =>
+  new Promise((resolve) => {
+    win.setTimeout(resolve, 0);
+  });
 
 /** The history of the browser router. `useHydrationEnd` ends its hydration. */
 let active: HydrationHistory | undefined;
 
-/** A browser history that keeps the loaded location until the end of the hydration. */
+/** A browser history that keeps the rendered location until the end of the hydration. */
 export const hydrationHistory = (win: Window): HydrationHistory => {
-  let loaded = loadedPathAndQuery(win);
+  const rendered = renderedLocation(win);
+  let phase: Phase =
+    rendered === undefined ? { kind: "hydrated" } : { kind: "hydrating", rendered, held: [] };
+  /** True after a Back or a Forward of the visitor during the hydration. */
+  let traversed = false;
   const history = createBrowserHistory({
     window: win,
     parseLocation: () => {
-      const { pathname, search } = loaded ?? win.location;
+      const { pathname, search } = phase.kind === "hydrating" ? phase.rendered : win.location;
       return parseHref(`${pathname}${search}${win.location.hash}`, win.history.state);
     },
   });
+  const loaded = rendered === undefined ? undefined : loadedLocation(win, rendered);
+  win.addEventListener("popstate", () => {
+    traversed ||= phase.kind !== "hydrated";
+  });
   const loadedIndex = history.location.state.__TSR_index;
-  const endHydration = async (): Promise<void> => {
-    if (loaded === undefined) {
-      return;
+  readClientPathFrom(() => history.location.pathname);
+
+  const afterHydration = (navigate: () => Promise<void>): Promise<void> => {
+    if (phase.kind === "hydrated") {
+      return navigate();
     }
-    const traversed =
-      loaded.pathname !== win.location.pathname || loaded.search !== win.location.search;
-    loaded = undefined;
-    if (!traversed) {
-      return;
-    }
-    // After a traversal, the held location has the state of the current entry.
-    const currentLocation = history.location;
+    const { held } = phase;
+    return new Promise((resolve, reject) => {
+      held.push({ start: () => void navigate().then(resolve, reject), drop: resolve });
+    });
+  };
+
+  /** Shows the entry of the traversal, or goes back when a blocker refuses it. */
+  const followTraversal = async (currentLocation: HistoryLocation): Promise<void> => {
     const nextLocation = parseHref(
       `${win.location.pathname}${win.location.search}${win.location.hash}`,
       win.history.state,
     );
     const delta = nextLocation.state.__TSR_index - loadedIndex;
-    const action = delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
-    // Without a known distance, the history cannot go back to the loaded entry: `go(0)` reloads.
+    const samePage = samePathAndQuery(loaded ?? currentLocation, win.location);
+    // The visitor came back to the loaded entry: the router shows it already.
+    if (delta === 0 && samePage) {
+      return;
+    }
+    // A change of the fragment only stays on the page: the blockers do not get it. Without a
+    // known distance, the history cannot go back to the loaded entry: `go(0)` reloads.
     if (
+      !samePage &&
       delta !== 0 &&
-      (await refused(history._getBlockers(), { currentLocation, nextLocation, action }))
+      (await refused(history._getBlockers(), {
+        currentLocation,
+        nextLocation,
+        action: traversalAction(delta),
+      }))
     ) {
       history.go(-delta, { ignoreBlocker: true });
       return;
     }
-    history.replace(nextLocation.href, win.history.state, { ignoreBlocker: true });
+    // The history reads the URL only at its own changes. It wraps `replaceState`: this call makes
+    // it read the URL and tell the router, and the entry keeps its state with its key.
+    win.history.replaceState(win.history.state, "");
   };
-  win.setTimeout(() => void endHydration(), hydrationTimeout);
-  active = { history, endHydration };
+
+  const endHydration = async (): Promise<void> => {
+    if (phase.kind !== "hydrating") {
+      return;
+    }
+    const { held } = phase;
+    // After a traversal, the history location has the state of the current entry.
+    const currentLocation = history.location;
+    if (traversed || (loaded !== undefined && !samePathAndQuery(loaded, win.location))) {
+      phase = { kind: "hydrated" };
+      for (const navigation of held) {
+        navigation.drop();
+      }
+      await followTraversal(currentLocation);
+      return;
+    }
+    phase = { kind: "releasing", held };
+    for (let next = held.shift(); next !== undefined; next = held.shift()) {
+      if (traversed) {
+        next.drop();
+        continue;
+      }
+      next.start();
+      await nextTask(win);
+    }
+    phase = { kind: "hydrated" };
+  };
+  active = { history, afterHydration, endHydration };
   return active;
 };
 
 /** The history option of the router: a hydration history in the browser, none on the server. */
 export const routerHistoryOption = (): { readonly history?: RouterHistory } =>
   typeof window === "undefined" ? {} : { history: hydrationHistory(window).history };
+
+/**
+ * Starts the navigation now, or after the end of the hydration of the browser router. The router
+ * module wraps `router.navigate` with it.
+ */
+export const afterHydration = (navigate: () => Promise<void>): Promise<void> =>
+  active === undefined ? navigate() : active.afterHydration(navigate);
 
 /** Ends the hydration of the browser router after the first commit of the calling component. */
 export const useHydrationEnd = (): void => {

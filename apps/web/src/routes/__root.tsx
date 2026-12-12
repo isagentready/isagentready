@@ -7,11 +7,12 @@ import {
   createRootRouteWithContext,
   useRouter,
 } from "@tanstack/react-router";
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { AnalyticsConsent } from "../shell/analytics.tsx";
 import type { RouterContext } from "../shell/context.ts";
 import { NotFoundPage, ServerErrorPage } from "../shell/error-pages.tsx";
 import { notFoundHead, serverErrorHead, type Head } from "../shell/head.ts";
+import { renderedUrl } from "../shell/hydration-history.ts";
 import { themeScript } from "../shell/theme-script.ts";
 import stylesheet from "../styles.css?url";
 
@@ -26,9 +27,13 @@ const RootDocument = ({ children }: { readonly children: ReactNode }): ReactElem
   const router = useRouter();
   const { shell } = router.options.context;
   const nonce = router.options.ssr?.nonce;
+  // The server writes the URL of the request. During the hydration, the history reports that URL
+  // too, so the attribute keeps the value of the server HTML.
+  const [rendered] = useState(() => renderedUrl(router.history.location));
   return (
     <html
       lang={getLocale()}
+      data-rendered-url={rendered}
       className="scroll-pt-28 has-[.sub-nav-open]:scroll-pt-42"
       // The theme script sets data-theme and data-theme-choice before hydration.
       suppressHydrationWarning
