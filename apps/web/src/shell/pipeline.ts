@@ -9,13 +9,14 @@ import {
   contactMarkdown,
   homeMarkdown,
   markdownResponse,
+  mergeVary,
   notFoundMarkdown,
   prefersMarkdown,
   privacyMarkdown,
 } from "../server/site-markdown.ts";
 import { boundedBody } from "./bounded-body.ts";
 import { internalApi } from "../server/internal-api.ts";
-import { scanReportMarkdown } from "../server/scan-markdown.ts";
+import { isScanReportPath, scanReportMarkdown } from "../server/scan-markdown.ts";
 import { linkHeader } from "./agent-resources.ts";
 import { shellConfig } from "./config.ts";
 import type { ShellConfig } from "./context.ts";
@@ -426,17 +427,19 @@ const hasScanExport = (url: URL): boolean => {
   return format !== null && scanExportFormats.has(format);
 };
 
+const negotiatesScanMarkdown = (context: Context): boolean =>
+  isReadOnly(context) && !hasScanExport(context.url) && isScanReportPath(context.url.pathname);
+
+const withVaryAccept = (response: Response): Response =>
+  withHeaders(response, [["vary", mergeVary(response.headers.get("vary"), "Accept")]]);
+
 /**
  * The Markdown of a completed scan report (`PublicReportNegotiation`), with its canonical path in
  * `Link` before the links of the site. `null` for another path, a `?export=` download request, or
  * a report that does not exist.
  */
 const scanMarkdownOf = async (context: Context): Promise<Response | null> => {
-  if (
-    !isReadOnly(context) ||
-    hasScanExport(context.url) ||
-    !prefersMarkdown(context.request.headers.get("accept"))
-  ) {
+  if (!negotiatesScanMarkdown(context) || !prefersMarkdown(context.request.headers.get("accept"))) {
     return null;
   }
   // `/internal/*` of the API Worker requires the shared secret of the binding.
@@ -475,9 +478,11 @@ const browserRoute = async (context: Context, route: RouteInfo): Promise<Respons
   if (report !== null) {
     return report;
   }
-  return route.methods.has(context.request.method) || isReadOnly(context)
-    ? page(context, route)
-    : notFound(context);
+  if (!route.methods.has(context.request.method) && !isReadOnly(context)) {
+    return notFound(context);
+  }
+  const response = await page(context, route);
+  return negotiatesScanMarkdown(context) ? withVaryAccept(response) : response;
 };
 
 const exportPath = /^\/(en|nl)\/audits\/[^/]+\/export\//;
