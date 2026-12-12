@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Str from "effect/String";
 import type * as PlatformError from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
@@ -134,6 +135,39 @@ const NO_ARGUMENTS = new DeployError({
     "Start this entry with tools/deploy/bin/stack-deploy or tools/deploy/bin/stack-destroy. The scripts pass the arguments in a file.",
 });
 
+/** The start of the name that the scripts give the file (`mktemp` in `tools/deploy/bin`). */
+const ARGUMENTS_FILE_PREFIX = "stack-arguments.";
+
+/**
+ * Whether `path` is a file of the scripts: a regular file (not a link) with the name of the
+ * scripts, directly in the temporary folder (`TMPDIR`, or `/tmp`), owned by this user, and only
+ * readable by this user. The entry reads and removes the file, so it accepts no other file: a
+ * variable from another environment must not make the entry read or remove another file.
+ */
+const isArgumentsFile = (
+  path: string,
+  variables: NodeJS.ProcessEnv,
+): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const paths = yield* Path.Path;
+    const folder = paths.resolve(variables["TMPDIR"] || "/tmp");
+    const resolved = paths.resolve(path);
+    if (
+      paths.dirname(resolved) !== folder ||
+      !Str.startsWith(ARGUMENTS_FILE_PREFIX)(paths.basename(resolved))
+    ) {
+      return false;
+    }
+    const info = yield* fs.lstat(resolved);
+    const owner = typeof process.getuid === "function" ? process.getuid() : null;
+    return (
+      info.type === "File" &&
+      (info.mode & 0o077) === 0 &&
+      (owner === null || Option.getOrNull(info.uid) === owner)
+    );
+  }).pipe(Effect.orElseSucceed(() => false));
+
 /**
  * The arguments of a deploy entry (`main.ts`, `destroy.ts`). The scripts in `tools/deploy/bin`
  * write them to a file that only the user can read: each argument ends with a NUL byte. The
@@ -142,15 +176,15 @@ const NO_ARGUMENTS = new DeployError({
  * when a command does not start, Node can print the environment of a child process
  * (`NODE_DEBUG=child_process`), and Node reads `--env-file` and `--env-file-if-exists` also after
  * the path of the entry. The entry removes the variable and the file before it does anything else.
- * A refusal holds no argument.
+ * It accepts only a file of the scripts (`isArgumentsFile`). A refusal holds no argument.
  */
 export const entryArguments = (
   variables: NodeJS.ProcessEnv,
-): Effect.Effect<ReadonlyArray<string>, DeployError, FileSystem.FileSystem> =>
+): Effect.Effect<ReadonlyArray<string>, DeployError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const path = variables[ARGUMENTS_FILE_VARIABLE];
     delete variables[ARGUMENTS_FILE_VARIABLE];
-    if (path === undefined || path === "") {
+    if (path === undefined || path === "" || !(yield* isArgumentsFile(path, variables))) {
       return yield* NO_ARGUMENTS;
     }
     const fs = yield* FileSystem.FileSystem;

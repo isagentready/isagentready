@@ -82,17 +82,42 @@ describe("entryArguments", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const unfinished = yield* fs.makeTempFileScoped();
-        yield* fs.writeFileString(unfinished, "EXAMPLE_ONLY");
+        const unfinished = yield* argumentsFile([]);
+        yield* fs.writeFileString(unfinished.STACK_ARGUMENTS_FILE, "EXAMPLE_ONLY");
         for (const variables of [
           {},
           { STACK_ARGUMENTS_FILE: "" },
           { STACK_ARGUMENTS_FILE: "/nonexistent/EXAMPLE_ONLY" },
-          { STACK_ARGUMENTS_FILE: unfinished },
+          unfinished,
         ]) {
-          const error = yield* Effect.flip(entryArguments(variables));
+          const error = yield* Effect.flip(entryArguments({ ...variables }));
           expect(error.message).toContain("tools/deploy/bin/stack-deploy");
           expect(error.message).not.toContain("EXAMPLE_ONLY");
+        }
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("neither reads nor removes a file that the scripts did not write", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const good = yield* argumentsFile(["--stage", "x"]);
+        const folder = good.TMPDIR;
+        const other = `${folder}/notes.txt`;
+        const shared = `${folder}/stack-arguments.shared`;
+        const link = `${folder}/stack-arguments.link`;
+        const outside = yield* argumentsFile(["--stage", "x"]);
+        yield* fs.writeFileString(other, "--stage\u0000x\u0000", { mode: 0o600 });
+        yield* fs.writeFileString(shared, "--stage\u0000x\u0000");
+        yield* fs.chmod(shared, 0o644);
+        yield* fs.symlink(good.STACK_ARGUMENTS_FILE, link);
+        for (const file of [other, shared, link, outside.STACK_ARGUMENTS_FILE]) {
+          const error = yield* Effect.flip(
+            entryArguments({ STACK_ARGUMENTS_FILE: file, TMPDIR: folder }),
+          );
+          expect(error.message).toContain("tools/deploy/bin/stack-deploy");
+          expect(yield* fs.exists(file)).toBe(true);
         }
       }),
     ).pipe(Effect.provide(NodeServices.layer)),

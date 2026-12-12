@@ -78,7 +78,7 @@ const runCommand = (
  * A copy of the repository layout around one entry script: the script, the real `node_modules`
  * (for `varlock`), a `.env.schema` with one item, a stand-in Node entry and a stand-in `pnpm`. The
  * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry also
- * copies the file of `STACK_ARGUMENTS_FILE` to `arguments.bin`, writes its path to `path.txt`, and
+ * copies the file of `STACK_ARGUMENTS_FILE` to `stack-arguments.copy`, writes its path to `path.txt`, and
  * exits with 1, as a refusal does.
  */
 const scriptLayout = (script: string, entry: string) =>
@@ -102,7 +102,7 @@ const scriptLayout = (script: string, entry: string) =>
       `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "${file}"), JSON.stringify(process.argv.slice(${from}))); process.exitCode = ${exitCode};`;
     yield* fs.writeFileString(
       path.join(root, "tools/deploy/src", entry),
-      `const fs = require("node:fs"); const dir = process.env.RECORD_DIR; fs.copyFileSync(process.env.STACK_ARGUMENTS_FILE, dir + "/arguments.bin"); fs.writeFileSync(dir + "/path.txt", process.env.STACK_ARGUMENTS_FILE); ${record("entry.json", 2, 1)}`,
+      `const fs = require("node:fs"); const dir = process.env.RECORD_DIR; fs.copyFileSync(process.env.STACK_ARGUMENTS_FILE, dir + "/stack-arguments.copy"); fs.writeFileSync(dir + "/path.txt", process.env.STACK_ARGUMENTS_FILE); ${record("entry.json", 2, 1)}`,
     );
     yield* fs.writeFileString(
       path.join(bin, "pnpm"),
@@ -119,7 +119,8 @@ const scriptLayout = (script: string, entry: string) =>
           : null;
       });
     const passedArguments = entryArguments({
-      STACK_ARGUMENTS_FILE: path.join(root, "arguments.bin"),
+      STACK_ARGUMENTS_FILE: path.join(root, "stack-arguments.copy"),
+      TMPDIR: root,
     });
     /** Whether the file of the arguments still exists after the script ended. */
     const fileRemains = Effect.flatMap(fs.readFileString(path.join(root, "path.txt")), fs.exists);
