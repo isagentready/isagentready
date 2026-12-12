@@ -78,8 +78,9 @@ const runCommand = (
  * A copy of the repository layout around one entry script: the script, the real `node_modules`
  * (for `varlock`), a `.env.schema` with one item, a stand-in Node entry and a stand-in `pnpm`. The
  * stand-ins write their arguments as JSON to `entry.json` and `pnpm.json`. The stand-in entry also
- * copies the file of `STACK_ARGUMENTS_FILE` to `stack-arguments.copy`, writes its path to `path.txt`, and
- * exits with 1, as a refusal does.
+ * copies the file of `STACK_ARGUMENTS_FILE` to `stack-arguments.copy`, writes its path to
+ * `path.txt`, writes the command line of the script process (the parent of Varlock) to
+ * `script-process.txt`, and exits with 1, as a refusal does.
  */
 const scriptLayout = (script: string, entry: string) =>
   Effect.gen(function* () {
@@ -90,11 +91,13 @@ const scriptLayout = (script: string, entry: string) =>
     yield* fs.makeDirectory(path.join(root, "tools/deploy/bin"), { recursive: true });
     yield* fs.makeDirectory(path.join(root, "tools/deploy/src"), { recursive: true });
     yield* fs.makeDirectory(bin);
-    yield* fs.copyFile(
-      path.join(REPOSITORY, "tools/deploy/bin", script),
-      path.join(root, "tools/deploy/bin", script),
-    );
-    yield* fs.chmod(path.join(root, "tools/deploy/bin", script), 0o755);
+    for (const name of [script, "run-entry"]) {
+      yield* fs.copyFile(
+        path.join(REPOSITORY, "tools/deploy/bin", name),
+        path.join(root, "tools/deploy/bin", name),
+      );
+      yield* fs.chmod(path.join(root, "tools/deploy/bin", name), 0o755);
+    }
     yield* fs.symlink(path.join(REPOSITORY, "node_modules"), path.join(root, "node_modules"));
     yield* fs.writeFileString(path.join(root, ".env.schema"), "# ---\nSTAND_IN=1\n");
     // `process.argv` of a file starts with Node and the file, and of `node -e` with Node only.
@@ -102,7 +105,7 @@ const scriptLayout = (script: string, entry: string) =>
       `require("node:fs").writeFileSync(require("node:path").join(process.env.RECORD_DIR, "${file}"), JSON.stringify(process.argv.slice(${from}))); process.exitCode = ${exitCode};`;
     yield* fs.writeFileString(
       path.join(root, "tools/deploy/src", entry),
-      `const fs = require("node:fs"); const dir = process.env.RECORD_DIR; fs.copyFileSync(process.env.STACK_ARGUMENTS_FILE, dir + "/stack-arguments.copy"); fs.writeFileSync(dir + "/path.txt", process.env.STACK_ARGUMENTS_FILE); ${record("entry.json", 2, 1)}`,
+      `const fs = require("node:fs"); const { execFileSync } = require("node:child_process"); const dir = process.env.RECORD_DIR; fs.copyFileSync(process.env.STACK_ARGUMENTS_FILE, dir + "/stack-arguments.copy"); fs.writeFileSync(dir + "/path.txt", process.env.STACK_ARGUMENTS_FILE); const ps = (field, pid) => execFileSync("ps", ["-o", field + "=", "-p", String(pid)]).toString().trim(); fs.writeFileSync(dir + "/script-process.txt", ps("args", ps("ppid", process.ppid))); ${record("entry.json", 2, 1)}`,
     );
     yield* fs.writeFileString(
       path.join(bin, "pnpm"),
@@ -124,7 +127,8 @@ const scriptLayout = (script: string, entry: string) =>
     });
     /** Whether the file of the arguments still exists after the script ended. */
     const fileRemains = Effect.flatMap(fs.readFileString(path.join(root, "path.txt")), fs.exists);
-    return { root, bin, readJson, passedArguments, fileRemains };
+    const scriptProcess = fs.readFileString(path.join(root, "script-process.txt"));
+    return { root, bin, readJson, passedArguments, fileRemains, scriptProcess };
   });
 
 describe.each([
@@ -159,6 +163,10 @@ describe.each([
         expect(yield* layout.passedArguments).toEqual(args);
         expect(yield* layout.readJson("pnpm.json")).toEqual(generate);
         expect(yield* layout.fileRemains).toBe(false);
+        // Round 3 of #195: the script process held the arguments on its command line.
+        const scriptProcess = yield* layout.scriptProcess;
+        expect(scriptProcess).toContain("run-entry");
+        expect(scriptProcess).not.toContain(SECRET);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   );

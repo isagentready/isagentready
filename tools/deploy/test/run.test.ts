@@ -6,6 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as FileSystem from "effect/FileSystem";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -67,7 +68,7 @@ describe("entryArguments", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        for (const args of [["--stage", "x", "--", "a b.ts", "", "-\n\u001b"], []]) {
+        for (const args of [["\uFEFFx", "--stage", "x", "--", "a b.ts", "", "-\n\u001b"], []]) {
           const variables: NodeJS.ProcessEnv = { ...(yield* argumentsFile(args)) };
           const file = variables["STACK_ARGUMENTS_FILE"] ?? "";
           expect(yield* entryArguments(variables)).toEqual(args);
@@ -94,6 +95,31 @@ describe("entryArguments", () => {
           expect(error.message).toContain("tools/deploy/bin/stack-deploy");
           expect(error.message).not.toContain("EXAMPLE_ONLY");
         }
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads the file that the check accepted, also through a linked folder", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const accepted = yield* argumentsFile(["--stage", "x"]);
+        const other = yield* argumentsFile(["--stage", "other"]);
+        const folder = accepted.TMPDIR;
+        // `<TMPDIR>/link/..` is TMPDIR when read as text, but the folder of `other` for the system.
+        yield* fs.makeDirectory(`${other.TMPDIR}/sub`);
+        yield* fs.symlink(`${other.TMPDIR}/sub`, `${folder}/link`);
+        const name = Str.split("/")(accepted.STACK_ARGUMENTS_FILE).at(-1) ?? "";
+        yield* fs.copyFile(other.STACK_ARGUMENTS_FILE, `${other.TMPDIR}/${name}`);
+        yield* fs.chmod(`${other.TMPDIR}/${name}`, 0o600);
+        const result = yield* Effect.result(
+          entryArguments({ STACK_ARGUMENTS_FILE: `${folder}/link/../${name}`, TMPDIR: folder }),
+        );
+        // The entry refuses, or reads the file in TMPDIR. It never reads or removes the other file.
+        if (Result.isSuccess(result)) {
+          expect(result.success).toEqual(["--stage", "x"]);
+        }
+        expect(yield* fs.exists(`${other.TMPDIR}/${name}`)).toBe(true);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   );

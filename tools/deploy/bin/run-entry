@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs one deploy entry inside Varlock: tools/deploy/bin/run-entry <main.ts | destroy.ts>.
+#
+# stack-deploy and stack-destroy write their arguments to the file of STACK_ARGUMENTS_FILE and
+# then replace their own process with this script (exec). So the process list holds no argument
+# while the deploy runs. The entry reads and removes the file. This script removes it too when it
+# ends, also after a failure, INT or TERM.
+set -eu
+trap 'rm -f "$STACK_ARGUMENTS_FILE"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+case "$1" in
+  main.ts | destroy.ts) ;;
+  *) echo "run-entry accepts main.ts or destroy.ts." >&2; exit 2 ;;
+esac
+# The deploy builds the font data and the message catalog first (pnpm generate).
+if [ "$1" = main.ts ]; then
+  pnpm generate
+fi
+varlock run -- node "tools/deploy/src/$1" || exit "$?"

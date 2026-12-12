@@ -139,34 +139,39 @@ const NO_ARGUMENTS = new DeployError({
 const ARGUMENTS_FILE_PREFIX = "stack-arguments.";
 
 /**
- * Whether `path` is a file of the scripts: a regular file (not a link) with the name of the
- * scripts, directly in the temporary folder (`TMPDIR`, or `/tmp`), owned by this user, and only
- * readable by this user. The entry reads and removes the file, so it accepts no other file: a
- * variable from another environment must not make the entry read or remove another file.
+ * The real path of the file of the scripts, or none for another file. The file is a regular file
+ * (the path is not a link) with the name of the scripts, directly in the temporary folder
+ * (`TMPDIR`, or `/tmp`), owned by this user, and only readable by this user. The check resolves
+ * each link in the path, and the entry reads and removes the real path that the check accepted.
+ * The entry reads and removes the file, so it accepts no other file: a variable from another
+ * environment must not make the entry read or remove another file.
  */
-const isArgumentsFile = (
+const argumentsFile = (
   path: string,
   variables: NodeJS.ProcessEnv,
-): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<Option.Option<string>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
-    const folder = paths.resolve(variables["TMPDIR"] || "/tmp");
-    const resolved = paths.resolve(path);
-    if (
-      paths.dirname(resolved) !== folder ||
-      !Str.startsWith(ARGUMENTS_FILE_PREFIX)(paths.basename(resolved))
-    ) {
-      return false;
-    }
-    const info = yield* fs.lstat(resolved);
-    const owner = typeof process.getuid === "function" ? process.getuid() : null;
-    return (
-      info.type === "File" &&
-      (info.mode & 0o077) === 0 &&
-      (owner === null || Option.getOrNull(info.uid) === owner)
-    );
-  }).pipe(Effect.orElseSucceed(() => false));
+    const folder = yield* fs.realPath(variables["TMPDIR"] || "/tmp");
+    const link = yield* fs.lstat(path);
+    const real = yield* fs.realPath(path);
+    const info = yield* fs.lstat(real);
+    const accepted =
+      link.type === "File" &&
+      paths.dirname(real) === folder &&
+      Str.startsWith(ARGUMENTS_FILE_PREFIX)(paths.basename(real)) &&
+      isPrivateFile(info);
+    return accepted ? Option.some(real) : Option.none();
+  }).pipe(Effect.orElseSucceed(() => Option.none()));
+
+/** Whether a file is a regular file of this user that no other user can read or write. */
+const isPrivateFile = (info: FileSystem.File.Info): boolean =>
+  info.type === "File" && (info.mode & 0o077) === 0 && isOwnFile(info);
+
+/** Whether this user owns the file. Without user ids (Windows), each file counts as own. */
+const isOwnFile = (info: FileSystem.File.Info): boolean =>
+  typeof process.getuid !== "function" || Option.getOrNull(info.uid) === process.getuid();
 
 /**
  * The arguments of a deploy entry (`main.ts`, `destroy.ts`). The scripts in `tools/deploy/bin`
@@ -176,21 +181,25 @@ const isArgumentsFile = (
  * when a command does not start, Node can print the environment of a child process
  * (`NODE_DEBUG=child_process`), and Node reads `--env-file` and `--env-file-if-exists` also after
  * the path of the entry. The entry removes the variable and the file before it does anything else.
- * It accepts only a file of the scripts (`isArgumentsFile`). A refusal holds no argument.
+ * It accepts only a file of the scripts (`argumentsFile`). A refusal holds no argument. A leading
+ * U+FEFF stays part of the first argument.
  */
 export const entryArguments = (
   variables: NodeJS.ProcessEnv,
 ): Effect.Effect<ReadonlyArray<string>, DeployError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const path = variables[ARGUMENTS_FILE_VARIABLE];
+    const given = variables[ARGUMENTS_FILE_VARIABLE];
     delete variables[ARGUMENTS_FILE_VARIABLE];
-    if (path === undefined || path === "" || !(yield* isArgumentsFile(path, variables))) {
+    const path =
+      given === undefined || given === "" ? Option.none() : yield* argumentsFile(given, variables);
+    if (Option.isNone(path)) {
       return yield* NO_ARGUMENTS;
     }
     const fs = yield* FileSystem.FileSystem;
-    const bytes = yield* fs.readFile(path).pipe(Effect.mapError(() => NO_ARGUMENTS));
-    yield* fs.remove(path).pipe(Effect.mapError(() => NO_ARGUMENTS));
-    const parts = Str.split("\u0000")(new TextDecoder().decode(bytes));
+    const bytes = yield* fs.readFile(path.value).pipe(Effect.mapError(() => NO_ARGUMENTS));
+    yield* fs.remove(path.value).pipe(Effect.mapError(() => NO_ARGUMENTS));
+    const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    const parts = Str.split("\u0000")(text);
     // Each argument ends with NUL, so the last part is empty. Without an argument, the file is empty.
     return Arr.last(parts).pipe(Option.getOrElse(() => "")) === ""
       ? Arr.dropRight(parts, 1)

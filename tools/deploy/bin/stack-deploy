@@ -9,8 +9,9 @@
 # the command does not start, Node can print the environment of a child process, and Node reads
 # `--env-file` also after the path of a script. The script writes the arguments with the shell
 # builtin printf to a file that only the user can read, each argument with a NUL byte at the end.
-# STACK_ARGUMENTS_FILE names the file. The entry reads and removes the file
-# (tools/deploy/src/run.ts, entryArguments), and this script removes it when it ends.
+# STACK_ARGUMENTS_FILE names the file. Then the script replaces its own process with run-entry
+# (exec), so the process list holds no argument while the entry runs. The entry reads and removes
+# the file (tools/deploy/src/run.ts, entryArguments), and run-entry removes it when it ends.
 # The script prints no argument, and the guards in tools/deploy/src print only fixed text.
 set -eu
 cd "$(dirname -- "$0")/../../.."
@@ -26,5 +27,4 @@ trap 'exit 143' TERM
 if [ "$#" -gt 0 ]; then
   printf '%s\0' "$@" > "$STACK_ARGUMENTS_FILE"
 fi
-pnpm generate
-varlock run -- node tools/deploy/src/main.ts || exit "$?"
+exec /bin/sh tools/deploy/bin/run-entry main.ts
