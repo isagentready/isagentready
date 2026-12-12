@@ -350,21 +350,24 @@
 
 /* The themes set `--border: 0px`, so cards, buttons and badges have no border. A form
    control needs an edge: without it an unchecked checkbox, an unchecked radio and an empty
-   field are not visible (WCAG 1.4.11). The rule is in the base layer of daisyUI, so a color
-   variant, the focus state and the disabled state of daisyUI still change the edge. */
+   field are not visible (WCAG 1.4.11). The rules are in the base layer of daisyUI and set
+   only the fallback of `--input-color`. A color variant, the validator, the focus state and
+   the disabled state of daisyUI still change the edge. */
 @layer utilities {
   @layer daisyui.l1.l2.l3 {
     :is(.checkbox, .radio, .input, .select, .textarea) {
       --border: 1px;
     }
 
-    :is(.input, .select, .textarea) {
-      --input-color: var(--field-border);
+    /* A badge or a button in a field wrapper keeps the border width of the theme. */
+    :is(.input, .select, .textarea) * {
+      --border: 0px;
     }
 
-    .checkbox:not(:checked, :indeterminate, [aria-checked="true"]),
+    :is(.input, .select, .textarea),
+    .checkbox:not(:checked, :indeterminate, [aria-checked="true"], [aria-checked="mixed"]),
     .radio:not(:checked, [aria-checked="true"]) {
-      border-color: var(--field-border);
+      --input-color: var(--field-border);
     }
   }
 }
