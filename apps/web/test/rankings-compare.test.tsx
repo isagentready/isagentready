@@ -13,7 +13,7 @@ import {
 import { RankingsRouteView } from "../src/pages/rankings-page.tsx";
 import type { RankingsView } from "@isagentready/rankings-page/model";
 import { describe, expect, it } from "vite-plus/test";
-import { scanTarget } from "@isagentready/api/scan-target";
+import { compareTarget, normalizeCompareInput, scanTarget } from "@isagentready/api/scan-target";
 import { normalizeCompareDomain } from "../src/pages/compare-route.ts";
 import { rankingsHead } from "../src/pages/rankings-head.ts";
 import { isPastEnd, rankingsLoader } from "../src/pages/rankings-route.ts";
@@ -623,21 +623,125 @@ describe("compare requests", () => {
       ok: false,
       message: "Please enter a valid domain",
     });
-    // Refused values with line breaks keep their exact refusal after `<input type="text">` strips CR and LF.
+    // Refused values with line breaks or NUL keep their exact refusal after HTML parsing and `<input type="text">` submit.
+    const browserSubmit = (value: string): string =>
+      value.replaceAll("\0", "\uFFFD").replaceAll(/[\r\n]/g, "");
     for (const [input, message] of [
-      ["https://a\nb@intranet", "Please enter a valid domain"],
-      ["https://a\r\nb@intranet", "Please enter a valid domain"],
-      ["x\n:pass@intranet", "Please enter a valid domain"],
-      ["https://\n@intranet", "Please enter a valid domain"],
+      ["https://a\nb@intranet", "URL must not contain credentials"],
+      ["https://a\r\nb@intranet", "URL must not contain credentials"],
+      ["x\n:pass@intranet", "URL must not contain credentials"],
+      ["https://\n@intranet", "URL must not contain credentials"],
       ["https://exa\nmple.com", "Please enter a valid domain"],
       ["a\n.com", "Please enter a valid domain"],
       ["https://\nexample.com", "Please enter a valid domain"],
       ["https://\r@intranet", "URL must not contain credentials"],
+      ["a@\n@", "Please enter a valid domain"],
+      ["https://a b@\n@", "Please enter a valid domain"],
+      [`not a domain\0${"x".repeat(2_034)}`, "Please enter a valid domain"],
+      [`not a domain\0${"x".repeat(2_035)}`, "Please enter a valid domain"],
     ] as const) {
       const prefill = normalizeCompareDomain(input);
-      const serialized = prefill.replaceAll(/[\r\n]/g, "");
+      const serialized = browserSubmit(prefill);
       expect(serialized).toBe(prefill);
       expect(scanTarget(serialized)).toEqual({ ok: false, message });
+    }
+  });
+
+  it("gives the same validation result across prefill, form and submit for random inputs with NUL, CR, LF and @", () => {
+    const browserSubmit = (value: string): string =>
+      value.replaceAll("\0", "\uFFFD").replaceAll(/[\r\n]/g, "");
+    const outcome = (input: string): string => {
+      const target = compareTarget(input);
+      return target.ok ? `ok:${target.domain}` : `err:${target.message}`;
+    };
+
+    // Deterministic mulberry32 PRNG so failures reproduce on every run.
+    let state = 0x51a7_2048;
+    const next = (): number => {
+      state = (state + 0x6d2b_79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    const pick = (items: ReadonlyArray<string>): string =>
+      items[Math.floor(next() * items.length)] ?? "";
+
+    const tokens = [
+      "\0",
+      "\r",
+      "\n",
+      "\r\n",
+      "@",
+      " ",
+      "https://",
+      "http://",
+      "ftp://",
+      "www.",
+      ":",
+      "/",
+      "?",
+      "#",
+      "[",
+      "]",
+      ".",
+      "a",
+      "b",
+      "1",
+      "example.com",
+      "intranet",
+      "localhost",
+      "127.0.0.1",
+      "é",
+      "😀",
+    ] as const;
+
+    const assertConsistent = (input: string): void => {
+      const direct = compareTarget(input);
+      const prefill = normalizeCompareDomain(input);
+      const formValue = compareRequest({ locale: "en", a: input, b: "other.example" }).a;
+
+      expect(browserSubmit(direct.value)).toBe(direct.value);
+      expect(browserSubmit(prefill)).toBe(prefill);
+      expect(browserSubmit(formValue)).toBe(formValue);
+      expect(normalizeCompareInput(formValue)).toBe(formValue);
+
+      const expected = direct.ok ? `ok:${direct.domain}` : `err:${direct.message}`;
+      expect(outcome(browserSubmit(prefill))).toBe(expected);
+      expect(outcome(browserSubmit(formValue))).toBe(expected);
+      expect(outcome(browserSubmit(direct.value))).toBe(expected);
+    };
+
+    for (let i = 0; i < 500; i += 1) {
+      const count = Math.floor(next() * 14);
+      let input = "";
+      for (let j = 0; j < count; j += 1) {
+        input += pick(tokens);
+      }
+      assertConsistent(input);
+    }
+
+    // Boundary-length inputs around the 2048-byte limit with NUL, CR, LF and @.
+    const prefixes = [
+      "https://example.org/",
+      "not a domain",
+      "https://a\nb@intranet/",
+      "a@\n@",
+      "http://user:pass@example.com/",
+      "",
+    ] as const;
+    const fillers = ["x", "\0", "\r", "\n", "@", " ", "é"] as const;
+    for (let i = 0; i < 100; i += 1) {
+      const targetLen = 2_045 + (i % 8);
+      let input = pick(prefixes);
+      while (input.length < targetLen) {
+        const remaining = targetLen - input.length;
+        if (remaining > 32 && next() < 0.7) {
+          input += "x".repeat(Math.min(remaining - 4, 256));
+        } else {
+          input += pick(fillers);
+        }
+      }
+      assertConsistent(input);
     }
   });
 

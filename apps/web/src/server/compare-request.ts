@@ -2,7 +2,7 @@
  * The request of the compare page and the origin rule of its POST: the pure
  * parts of `compare-page.ts`, without the bindings of the Worker.
  */
-import { boundScanInput } from "@isagentready/api/scan-target";
+import { normalizeCompareInput } from "@isagentready/api/scan-target";
 import { siteForHost } from "../shell/site.ts";
 import type { CompareView } from "@isagentready/rankings-page/compare-model";
 
@@ -18,7 +18,7 @@ export type CompareLoad =
 
 const field = (input: unknown, key: string): string => {
   const value = typeof input === "object" && input !== null ? Reflect.get(input, key) : undefined;
-  return typeof value === "string" ? boundScanInput(value) : "";
+  return typeof value === "string" ? normalizeCompareInput(value) : "";
 };
 
 export const compareRequest = (input: unknown): CompareRequest => ({
