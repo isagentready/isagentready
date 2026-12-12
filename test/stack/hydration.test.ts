@@ -143,6 +143,8 @@ const backDuringHydration = (options: {
   readonly longWait?: true;
   /** A script that runs before each document of the page. */
   readonly init?: () => void;
+  /** Does the Back after the router read the location of the history. */
+  readonly afterRouterStart?: true;
 }) =>
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
@@ -164,6 +166,11 @@ const backDuringHydration = (options: {
     }
     yield* Effect.promise(() => tab.reload({ waitUntil: "commit" }));
     yield* Effect.promise(() => tab.locator("h1").first().waitFor({ state: "attached" }));
+    if (options.afterRouterStart === true) {
+      yield* Effect.promise(() => tab.waitForFunction(() => Reflect.has(window, "__TSR_ROUTER__")));
+      // The held route chunk stops the hydration, so the Back comes before its end.
+      yield* Effect.promise(() => tab.waitForTimeout(500));
+    }
     yield* Effect.promise(() =>
       tab.evaluate(() => {
         Reflect.set(window, "sameDocument", true);
@@ -231,6 +238,25 @@ test(
     });
     expect(errors).toEqual([]);
     expect(lang).toBe("nl");
+  }),
+  { timeout: 180_000 },
+);
+
+test(
+  "a Back during the hydration of the home page shows the page of the new URL",
+  Effect.gen(function* () {
+    // Before the fix, the Back changed the key of the history state during the hydration. The
+    // router then loaded the home route again. The loader of the client gave a promise for the
+    // live sections, and React hydrated the server HTML with a Suspense boundary: React error 418.
+    // Issue 230.
+    const { errors } = yield* backDuringHydration({
+      from: "/en/audits",
+      to: "/en/",
+      // The build names the chunk of the home route after its folder, `$locale`.
+      held: routeChunk("_locale"),
+      afterRouterStart: true,
+    });
+    expect(errors).toEqual([]);
   }),
   { timeout: 180_000 },
 );

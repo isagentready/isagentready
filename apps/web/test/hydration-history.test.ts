@@ -56,6 +56,34 @@ describe("hydrationHistory", () => {
     expect(hydration.history.location.pathname).toBe("/en/about");
   });
 
+  it("does not notify the router of a Back during the hydration", () => {
+    // The router loads the route again at each notification. During the hydration, a loader of
+    // the client can give other data than the server, for example a promise for the home page
+    // sections. React then hydrates the server HTML with other elements: React error 418.
+    loadDocument("/en/");
+    const hydration = startHistory();
+
+    back("/en/audits");
+
+    expect(hydration.notified()).toEqual([]);
+    expect(hydration.history.location.pathname).toBe("/en/");
+  });
+
+  it("keeps the entry state of the rendered location after a Back during the hydration", async () => {
+    // The router loads the route again when the key of the history state differs from the key of
+    // the hydrated location. The loader of the client can then give other data than the server.
+    loadDocument("/en/");
+    const hydration = startHistory();
+    const key = hydration.history.location.state.__TSR_key;
+
+    back("/en/audits");
+
+    expect(hydration.history.location.state.__TSR_key).toBe(key);
+    await hydration.endHydration();
+    expect(hydration.history.location.pathname).toBe("/en/audits");
+    expect(hydration.history.location.state.__TSR_key).toBe("previous");
+  });
+
   it("reports the new location and notifies the router at the end of the hydration", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();

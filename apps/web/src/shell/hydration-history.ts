@@ -10,6 +10,11 @@
  *   the browser (issue 193).
  * - The router starts no navigation before the end of the hydration (issue 194). The router
  *   module holds each call of `router.navigate` with `afterHydration`.
+ * - The router does not load the route again before the end of the hydration (issue 230). The
+ *   history keeps the entry state of its first read, and the router gets no notification of a Back
+ *   or a Forward. Else a loader of the client can give other data than the server, for example a
+ *   promise for the sections of the home page, and React hydrates the server HTML with other
+ *   elements.
  *
  * At the end of the hydration, the history reports the URL of the browser again:
  * - After a traversal of the visitor, the history drops the held navigations: the visitor acted
@@ -35,6 +40,7 @@ import {
   type BlockerFnArgs,
   type HistoryLocation,
   type NavigationBlocker,
+  type ParsedHistoryState,
   type RouterHistory,
 } from "@tanstack/history";
 import { useEffect } from "react";
@@ -145,13 +151,34 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     rendered === undefined ? { kind: "hydrated" } : { kind: "hydrating", rendered, held: [] };
   /** True after a Back or a Forward of the visitor during the hydration. */
   let traversed = false;
+  /**
+   * The entry state of the first read. The router loads the route again when the key of the state
+   * differs from the key of the hydrated location, so the key stays the same until the end of the
+   * hydration. A Back before the first read gives the state of the new entry: the key is then
+   * stable too.
+   */
+  let renderedState: ParsedHistoryState | undefined;
   const history = createBrowserHistory({
     window: win,
     parseLocation: () => {
-      const { pathname, search } = phase.kind === "hydrating" ? phase.rendered : win.location;
+      if (phase.kind === "hydrating") {
+        renderedState ??= win.history.state;
+        const { pathname, search } = phase.rendered;
+        return parseHref(`${pathname}${search}${win.location.hash}`, renderedState);
+      }
+      const { pathname, search } = win.location;
       return parseHref(`${pathname}${search}${win.location.hash}`, win.history.state);
     },
   });
+  // The router loads the route again at each notification of the history. `followTraversal` tells
+  // the router about a traversal at the end of the hydration.
+  const { subscribe } = history;
+  history.subscribe = (subscriber) =>
+    subscribe((change) => {
+      if (phase.kind !== "hydrating") {
+        subscriber(change);
+      }
+    });
   const loaded = rendered === undefined ? undefined : loadedLocation(win, rendered);
   win.addEventListener("popstate", () => {
     traversed ||= phase.kind !== "hydrated";
@@ -205,7 +232,7 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
       return;
     }
     const { held } = phase;
-    // After a traversal, the history location has the state of the current entry.
+    // The location of the page that shows: the rendered location with the state of the first read.
     const currentLocation = history.location;
     if (traversed || (loaded !== undefined && !samePathAndQuery(loaded, win.location))) {
       phase = { kind: "hydrated" };
