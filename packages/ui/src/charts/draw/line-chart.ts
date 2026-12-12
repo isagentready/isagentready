@@ -138,25 +138,36 @@ const lineGenerator = (layout: Layout) =>
     .y((point) => layout.y(point.y))
     .curve(layout.curve);
 
+type ClipRect = Selection<SVGRectElement, unknown, null, undefined>;
+
+/**
+ * The clip path that reveals the area of an animated series. The draw adds it at once and not
+ * after the line draws: the chart checks its IDs at the draw, so another element could take a
+ * free ID before a later append.
+ */
+const areaClip = (layout: Layout, series: Series, areaNode: SVGPathElement): ClipRect => {
+  const clipId = layout.id(`clip-${series.index}`);
+  const clipRect = layout.defs
+    .append("clipPath")
+    .attr("id", clipId)
+    .append("rect")
+    .attr("x", 0)
+    .attr("width", layout.innerWidth)
+    .attr("y", 0)
+    .attr("height", 0);
+  select(areaNode).attr("clip-path", definitionUrl(clipId));
+  return clipRect;
+};
+
 /** After the line draws, the area reveals from the top and the dots pop in. */
 const revealRest = (
   layout: Layout,
-  series: Series,
-  areaNode: SVGPathElement | null,
+  area: { readonly node: SVGPathElement; readonly clip: ClipRect } | null,
   dots: ReadonlyArray<SVGCircleElement>,
 ): void => {
-  if (areaNode !== null) {
-    const clipId = layout.id(`clip-${series.index}`);
-    const clipRect = layout.defs
-      .append("clipPath")
-      .attr("id", clipId)
-      .append("rect")
-      .attr("x", 0)
-      .attr("width", layout.innerWidth)
-      .attr("y", 0)
-      .attr("height", 0);
-    select(areaNode).attr("opacity", 0.8).attr("clip-path", definitionUrl(clipId));
-    clipRect
+  if (area !== null) {
+    select(area.node).attr("opacity", 0.8);
+    area.clip
       .transition()
       .duration(duration.draw)
       .ease(easeCubicOut)
@@ -264,9 +275,10 @@ const drawSeries = (layout: Layout, series: Series, index: number, animate: bool
   const dots = config.showDots ? drawDots(layout, series, animate) : [];
   if (animate) {
     areaPath?.attr("opacity", 0);
-    void drawLine(layout, series, path, index * 200).then(() =>
-      revealRest(layout, series, areaPath?.node() ?? null, dots),
-    );
+    const areaNode = areaPath?.node() ?? null;
+    const area =
+      areaNode === null ? null : { node: areaNode, clip: areaClip(layout, series, areaNode) };
+    void drawLine(layout, series, path, index * 200).then(() => revealRest(layout, area, dots));
   }
 };
 

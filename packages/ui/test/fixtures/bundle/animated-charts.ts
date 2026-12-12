@@ -149,9 +149,15 @@ const charts: ReadonlyArray<readonly [string, (element: HTMLElement) => Promise<
       // The area starts its transition after the line draws. Its clip rectangle grows from a
       // height of 0 only when this transition runs. The dots are off, because happy-dom cannot
       // interpolate an SVG transform.
-      // The chart names the clip path of a series by the index of the series.
-      const clip = (): Element | null =>
-        element.querySelector("clipPath[id^='line-chart-'][id$='-clip-0'] rect");
+      // The clip path that the area names, and only when the name is a clip path of this chart.
+      const clip = (): Element | null => {
+        const reference = element.querySelector("path[clip-path]")?.getAttribute("clip-path");
+        const id = /^url\(#([\w-]+)\)$/.exec(reference ?? "")?.[1] ?? "";
+        const target = document.getElementById(id);
+        return target?.tagName.toLowerCase() === "clippath" && element.contains(target)
+          ? target.querySelector("rect")
+          : null;
+      };
       const revealed = await until(() => Number(clip()?.getAttribute("height") ?? "0") > 0);
       if (!revealed) {
         errors.push("line chart: the area did not reveal after the line draw");

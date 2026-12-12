@@ -4,7 +4,7 @@
  * a character such as `(`, and then paints the mark without its gradient, glow, mask or clip path.
  * Two charts without an ID must not share one definition.
  */
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { renderDonutChart } from "../src/charts/draw/donut-chart.ts";
 import { renderLineChart } from "../src/charts/draw/line-chart.ts";
@@ -192,35 +192,68 @@ const charts: ReadonlyArray<readonly [string, (element: HTMLElement) => void]> =
   ],
 ];
 
-const paintAttributes = ["fill", "stroke", "filter", "mask", "clip-path"];
+/** The kind of definition that each property names. */
+const kinds: Readonly<Record<string, string>> = {
+  fill: "lineargradient",
+  stroke: "lineargradient",
+  filter: "filter",
+  mask: "mask",
+  "clip-path": "clippath",
+};
+
+type Reference = { readonly property: string; readonly value: string };
 
 /** Each `url()` value in the chart: in a paint attribute or in the inline filter style. */
-const references = (chart: HTMLElement): ReadonlyArray<string> =>
+const references = (chart: HTMLElement): ReadonlyArray<Reference> =>
   [...chart.querySelectorAll("*")].flatMap((node) => {
-    const values = paintAttributes.map((name) => node.getAttribute(name) ?? "");
     const style = node instanceof SVGElement || node instanceof HTMLElement ? node.style : null;
-    return [...values, style?.getPropertyValue("filter") ?? ""].filter((value) =>
-      value.startsWith("url("),
-    );
+    const values: ReadonlyArray<Reference> = [
+      ...Object.keys(kinds).map((property) => ({
+        property,
+        value: node.getAttribute(property) ?? "",
+      })),
+      { property: "filter", value: style?.getPropertyValue("filter") ?? "" },
+    ];
+    return values.filter((reference) => reference.value.startsWith("url("));
   });
+
+/** The references at rest, and the references while the pointer is on each hover target. */
+const allReferences = (chart: HTMLElement): ReadonlyArray<Reference> => [
+  ...references(chart),
+  ...[...chart.querySelectorAll(".bar, .segment")].flatMap((target) => {
+    target.dispatchEvent(new MouseEvent("mouseenter"));
+    const during = references(chart);
+    target.dispatchEvent(new MouseEvent("mouseleave"));
+    return during;
+  }),
+];
 
 /**
- * The definitions that the `url()` values name, or a message for each value that names none. Like
- * a browser, the check accepts only a plain ID and takes the first element with the ID.
+ * A message for each reference that names no definition of the right kind in this chart, and for
+ * each definition of the chart that no reference names. Like a browser, the check accepts only a
+ * plain ID and takes the first element with the ID.
  */
-const resolve = (chart: HTMLElement): ReadonlyArray<string | Element> =>
-  references(chart).map((value) => {
+const problems = (chart: HTMLElement): ReadonlyArray<string> => {
+  const found = allReferences(chart);
+  const named = new Set<Element>();
+  const wrong = found.flatMap(({ property, value }) => {
     const id = /^url\(#([\w-]+)\)$/.exec(value)?.[1];
     const target = id === undefined ? null : document.getElementById(id);
-    const definition =
-      target !== null &&
-      chart.contains(target) &&
-      ["lineargradient", "filter", "mask", "clippath"].includes(target.tagName.toLowerCase());
-    return definition ? target : `${value} names no definition of this chart`;
+    if (
+      target === null ||
+      !chart.contains(target) ||
+      target.tagName.toLowerCase() !== kinds[property]
+    ) {
+      return [`${property}: ${value} names no ${kinds[property] ?? "definition"} of this chart`];
+    }
+    named.add(target);
+    return [];
   });
-
-/** Waits for the line chart, which adds the clip path of its area after the line draws. */
-const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 1600));
+  const unused = [...chart.querySelectorAll("linearGradient, filter, mask, clipPath")]
+    .filter((definition) => !named.has(definition))
+    .map((definition) => `no reference names ${definition.tagName} ${definition.id}`);
+  return found.length === 0 ? ["the chart has no reference"] : [...wrong, ...unused];
+};
 
 describe("chart definition IDs", () => {
   it("draws the dots of a line series with a key that a CSS selector cannot hold", () => {
@@ -247,26 +280,49 @@ describe("chart definition IDs", () => {
     expect(chart.querySelectorAll("circle")).toHaveLength(labels.length * 3);
   });
 
+  it("adds the area clip path of an animated line chart at the draw", () => {
+    // The chart checks its IDs at the draw. A clip path that the chart adds later can find its ID
+    // taken by an element that the page added in the meantime.
+    const chart = container("line-clip");
+    charts.find(([name]) => name === "line chart")?.[1](chart);
+    const clips = [...chart.querySelectorAll("path[clip-path]")].map((path) =>
+      document.getElementById(
+        /^url\(#([\w-]+)\)$/.exec(path.getAttribute("clip-path") ?? "")?.[1] ?? "",
+      ),
+    );
+    expect(clips.map((clip) => clip?.tagName.toLowerCase())).toEqual(labels.map(() => "clippath"));
+  });
+
+  it("skips each ID that an element in the document already has", async () => {
+    // The module counts its draws, so the test loads a new module that counts from 0.
+    vi.resetModules();
+    const { definitionIds } = await import("../src/charts/draw/definition-ids.ts");
+    for (let index = 0; index < 50; index += 1) {
+      const taken = document.createElement("div");
+      taken.id = `test-chart-${index}-glow`;
+      document.body.appendChild(taken);
+    }
+    const id = definitionIds(container("free"), "test-chart", ["fill", "glow"]);
+    expect(document.getElementById(id("fill"))).toBeNull();
+    expect(document.getElementById(id("glow"))).toBeNull();
+  });
+
   for (const [name, draw] of charts) {
-    it(`gives each definition of the ${name} a plain ID when the element ID holds a parenthesis`, async () => {
+    it(`gives each definition of the ${name} a plain ID when the element ID holds a parenthesis`, () => {
       document.documentElement.setAttribute("data-theme", "dark");
       const chart = container("chart(2026)");
       draw(chart);
-      await settle();
-      const resolved = resolve(chart);
-      expect(resolved.length).toBeGreaterThan(0);
-      expect(resolved.filter((item) => typeof item === "string")).toEqual([]);
+      expect(problems(chart)).toEqual([]);
     });
 
-    it(`gives the definitions of two ${name}s without an ID their own elements`, async () => {
+    it(`gives the definitions of two ${name}s without an ID their own elements`, () => {
       document.documentElement.setAttribute("data-theme", "dark");
       const first = container("");
       const second = container("");
       draw(first);
       draw(second);
-      await settle();
-      expect(resolve(first).filter((item) => typeof item === "string")).toEqual([]);
-      expect(resolve(second).filter((item) => typeof item === "string")).toEqual([]);
+      expect(problems(first)).toEqual([]);
+      expect(problems(second)).toEqual([]);
     });
   }
 });
