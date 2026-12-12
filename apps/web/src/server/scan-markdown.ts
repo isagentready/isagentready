@@ -8,13 +8,33 @@ import { createApiClient, type ScanExport } from "./api-client.ts";
 
 type ApiFetch = (request: Request) => Promise<Response>;
 
-/** The path of a scan report: `/<locale>/scan/<domain>[/snapshots/<id>]`. */
-const scanRoute = (
-  pathname: string,
-): { readonly locale: string; readonly splat: string } | null => {
-  const match = /^\/(en|nl)\/scan\/(.+)$/.exec(pathname);
-  return match === null ? null : { locale: match[1] ?? "en", splat: match[2] ?? "" };
+type ScanReportRoute = {
+  readonly locale: string;
+  readonly domain: string;
+  readonly scanId: string | null;
 };
+
+/** The path of a scan report: `/<locale>/scan/<domain>[/snapshots/<id>]`. */
+const scanReportRoute = (pathname: string): ScanReportRoute | null => {
+  const match = /^\/(en|nl)\/scan\/(.+)$/.exec(pathname);
+  if (match === null) {
+    return null;
+  }
+  const locale = match[1] ?? "en";
+  const splat = match[2] ?? "";
+  const path = parseScanPath(splat.split("/").map(decodeSegment).join("/"));
+  if (path.kind === "invalid") {
+    return null;
+  }
+  return {
+    locale,
+    domain: path.domain,
+    scanId: path.kind === "snapshot" ? path.scanId : null,
+  };
+};
+
+/** Reports whether `pathname` is a scan report URL that negotiates Markdown. */
+export const isScanReportPath = (pathname: string): boolean => scanReportRoute(pathname) !== null;
 
 export const scanReportMarkdown = async (
   pathname: string,
@@ -22,18 +42,14 @@ export const scanReportMarkdown = async (
   site: string,
   api: ApiFetch,
 ): Promise<ScanExport | null> => {
-  const route = scanRoute(pathname);
+  const route = scanReportRoute(pathname);
   if (route === null) {
-    return null;
-  }
-  const path = parseScanPath(route.splat.split("/").map(decodeSegment).join("/"));
-  if (path.kind === "invalid") {
     return null;
   }
   const result = await createApiClient({ fetch: api }).scanExport(
     {
-      domain: path.domain,
-      scanId: path.kind === "snapshot" ? path.scanId : null,
+      domain: route.domain,
+      scanId: route.scanId,
       compareTo: null,
       locale: route.locale,
       site,
