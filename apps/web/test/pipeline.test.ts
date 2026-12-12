@@ -64,6 +64,14 @@ const setup = (
 const get = (url: string, headers: Record<string, string> = {}): Request =>
   new Request(url, { headers });
 
+const withScanRoute = (dependencies: PipelineDependencies): PipelineDependencies => ({
+  ...dependencies,
+  route: (pathname) =>
+    /^\/(en|nl)\/scan\//.test(pathname)
+      ? { kind: "locale", methods: new Set(["GET", "HEAD", "POST"]) }
+      : dependencies.route(pathname),
+});
+
 describe("handleRequest", () => {
   /**
    * Phoenix (`SiteResolver` on `main`) sends `www.isagentready.nl` to `isagentready.nl` first, then
@@ -197,6 +205,32 @@ describe("handleRequest", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("sends Vary: Accept on HTML responses for Markdown-negotiated site pages", async () => {
+    const { dependencies } = setup();
+    const siteDependencies: PipelineDependencies = {
+      ...dependencies,
+      route: (pathname) =>
+        /^\/(en|nl)(\/(about|contact|privacy))?\/?$/.test(pathname)
+          ? { kind: "locale", methods: new Set(["GET", "HEAD"]) }
+          : dependencies.route(pathname),
+    };
+    for (const path of ["/en/", "/nl/", "/en/about", "/nl/about", "/en/contact", "/en/privacy"]) {
+      const response = await handleRequest(
+        get(`https://isagentready.com${path}`, { accept: "text/html" }),
+        siteDependencies,
+      );
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("content-type"), path).toBe("text/html; charset=utf-8");
+      expect(response.headers.get("vary"), path).toBe("Accept");
+    }
+    const rankings = await handleRequest(
+      get("https://isagentready.com/en/rankings", { accept: "text/html" }),
+      siteDependencies,
+    );
+    expect(rankings.status).toBe(200);
+    expect(rankings.headers.get("vary")).toBeNull();
+  });
+
   it("sends Vary: Accept on negotiated scan Markdown responses", async () => {
     const { calls, dependencies } = setup();
     const response = await handleRequest(
@@ -223,6 +257,75 @@ describe("handleRequest", () => {
     );
     expect(await response.text()).toBe("# Report for example.com");
     expect(calls).toHaveLength(0);
+  });
+
+  it("sends Vary: Accept on HTML scan page responses", async () => {
+    const { calls, dependencies } = setup();
+    const scanDependencies = withScanRoute(dependencies);
+    const html = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      scanDependencies,
+    );
+    expect(html.status).toBe(200);
+    expect(html.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html.headers.get("vary")).toBe("Accept");
+
+    const snapshot = await handleRequest(
+      get(
+        "https://isagentready.com/nl/scan/example.com/snapshots/00000000-0000-4000-8000-000000000001",
+        { accept: "text/html" },
+      ),
+      scanDependencies,
+    );
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.headers.get("vary")).toBe("Accept");
+
+    const head = await handleRequest(
+      new Request("https://isagentready.com/en/scan/example.com", {
+        method: "HEAD",
+        headers: { accept: "text/html" },
+      }),
+      scanDependencies,
+    );
+    expect(head.status).toBe(200);
+    expect(head.headers.get("vary")).toBe("Accept");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("merges Accept into an existing Vary header on HTML scan page responses", async () => {
+    const withEncoding = setup({ headers: { vary: "Accept-Encoding" } });
+    const merged = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      withScanRoute(withEncoding.dependencies),
+    );
+    expect(merged.headers.get("vary")).toBe("Accept-Encoding, Accept");
+
+    const withAccept = setup({ headers: { vary: "accept, Accept-Encoding" } });
+    const deduped = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      withScanRoute(withAccept.dependencies),
+    );
+    expect(deduped.headers.get("vary")).toBe("accept, Accept-Encoding");
+  });
+
+  it("omits Vary: Accept on scan export downloads and POST scan requests", async () => {
+    const { dependencies } = setup();
+    const scanDependencies = withScanRoute(dependencies);
+    const exportDownload = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com?export=markdown", {
+        accept: "text/html",
+      }),
+      scanDependencies,
+    );
+    expect(exportDownload.status).toBe(200);
+    expect(exportDownload.headers.get("vary")).toBeNull();
+
+    const post = await handleRequest(
+      new Request("https://isagentready.com/en/scan/example.com", { method: "POST" }),
+      scanDependencies,
+    );
+    expect(post.status).toBe(200);
+    expect(post.headers.get("vary")).toBeNull();
   });
 
   it("bypasses scan Markdown negotiation for ?export=prompt and ?export=markdown", async () => {
