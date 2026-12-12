@@ -20,7 +20,7 @@ A new group is one file in `http/groups/`, one `.add` line in `Api.ts`, and one 
 
 ## The contract
 
-`apps/api/contract/openapi.json` is the public contract. It is the document that the Phoenix application published. The Worker produces the same document from its `HttpApi` definition. `pnpm api:contract` compares them with a pinned `oasdiff` (1.41.0, SHA-256 checked):
+The Worker produces the public contract (`/openapi.json`) from its `HttpApi` definition. `apps/api/contract/openapi.json` is the baseline: the document that the Phoenix application published. The Worker document must not break the baseline. `pnpm api:contract` compares the two documents with a pinned `oasdiff` (1.41.0, SHA-256 checked):
 
 1. `oasdiff breaking` from the contract to the produced document reports nothing, also no warning.
 2. `oasdiff diff` lists each difference in both directions. Each difference must be in `apps/api/contract/accepted-differences.json` with its reason, and each listed difference must still occur.
