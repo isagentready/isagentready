@@ -575,6 +575,197 @@ describe("handleRequest", () => {
   });
 });
 
+describe("Vary: Accept on negotiated responses", () => {
+  const varyTokens = (response: Response): ReadonlyArray<string> =>
+    (response.headers.get("vary") ?? "")
+      .split(",")
+      .map((token) => token.trim().toLowerCase())
+      .filter((token) => token !== "");
+
+  it("sends Vary: Accept on HTML, Markdown and JSON 404 responses from every 404 path", async () => {
+    const { dependencies } = setup({ status: 404 });
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ["text/html", "text/html; charset=utf-8", "html"],
+      ["text/markdown", "text/markdown; charset=utf-8", "markdown"],
+      ["application/json", "application/problem+json; charset=utf-8", "json"],
+    ];
+    const requests: ReadonlyArray<readonly [string, string, string]> = [
+      ["unmatched path", "GET", "/en/nope"],
+      ["unknown root path", "GET", "/missing-page"],
+      ["locale route returning 404", "GET", "/en/rankings?page=999"],
+      ["disallowed method on page", "POST", "/en/about"],
+      ["disallowed method on root", "POST", "/"],
+      ["disallowed method on plain route", "POST", "/sitemap.xml"],
+      ["disallowed method on health", "POST", "/health"],
+      ["double-slash path", "GET", "//evil.com"],
+      ["empty server function id", "GET", "/_serverFn/"],
+    ];
+
+    for (const [label, method, path] of requests) {
+      for (const [accept, contentType, format] of cases) {
+        const response = await handleRequest(
+          new Request(`https://isagentready.com${path}`, { method, headers: { accept } }),
+          dependencies,
+        );
+        expect(response.status, `${label} (${format})`).toBe(404);
+        expect(response.headers.get("content-type"), `${label} (${format})`).toBe(contentType);
+        expect(response.headers.get("vary"), `${label} (${format})`).toBe("Accept");
+      }
+    }
+  });
+
+  it("merges Accept into an existing Vary header on HTML 404 responses", async () => {
+    const withEncoding = setup({ status: 404, headers: { vary: "Accept-Encoding" } });
+    const merged = await handleRequest(
+      get("https://isagentready.com/en/rankings?page=999", { accept: "text/html" }),
+      withEncoding.dependencies,
+    );
+    expect(merged.status).toBe(404);
+    expect(merged.headers.get("vary")).toBe("Accept-Encoding, Accept");
+
+    const withAccept = setup({ status: 404, headers: { vary: "accept, Accept-Encoding" } });
+    const deduped = await handleRequest(
+      get("https://isagentready.com/en/nope", { accept: "text/html" }),
+      withAccept.dependencies,
+    );
+    expect(deduped.status).toBe(404);
+    expect(deduped.headers.get("vary")).toBe("accept, Accept-Encoding");
+  });
+
+  it("sends Vary: Accept on 406 Not Acceptable responses", async () => {
+    const { dependencies } = setup();
+    const scanDependencies = withScanRoute(dependencies);
+    for (const path of ["/", "/en/about", "/en/rankings", "/en/scan/example.com", "/foo"]) {
+      const response = await handleRequest(
+        get(`https://isagentready.com${path}`, { accept: "image/png" }),
+        scanDependencies,
+      );
+      expect(response.status, path).toBe(406);
+      expect(response.headers.get("vary"), path).toBe("Accept");
+    }
+  });
+
+  it("sends Vary: Accept across every status and representation on root and site pages", async () => {
+    const { dependencies } = setup();
+
+    const rootMarkdown = await handleRequest(
+      get("https://isagentready.com/", { accept: "text/markdown" }),
+      dependencies,
+    );
+    expect(rootMarkdown.status).toBe(200);
+    expect(varyTokens(rootMarkdown)).toContain("accept");
+
+    const rootRedirect = await handleRequest(
+      get("https://isagentready.com/", { accept: "text/html" }),
+      dependencies,
+    );
+    expect(rootRedirect.status).toBe(302);
+    expect(varyTokens(rootRedirect)).toContain("accept");
+
+    const siteRedirect = await handleRequest(
+      get("https://isagentready.com/en/about", { accept: "text/html" }),
+      setup({ status: 302, headers: { location: "/en/contact" } }).dependencies,
+    );
+    expect(siteRedirect.status).toBe(302);
+    expect(siteRedirect.headers.get("vary")).toBe("Accept");
+
+    const siteError = await handleRequest(
+      get("https://isagentready.com/en/about", { accept: "text/html" }),
+      setup({ status: 503 }).dependencies,
+    );
+    expect(siteError.status).toBe(503);
+    expect(siteError.headers.get("vary")).toBe("Accept");
+
+    const siteCrash = await handleRequest(
+      get("https://isagentready.com/en/about", { accept: "text/html" }),
+      { ...dependencies, start: () => Promise.reject(new Error("router failed")) },
+    );
+    expect(siteCrash.status).toBe(500);
+    expect(siteCrash.headers.get("vary")).toBe("Accept");
+  });
+
+  it("sends Vary: Accept across every status and representation on scan report pages", async () => {
+    const base = setup().dependencies;
+    const noReportApi = async (): Promise<Response> => new Response("not found", { status: 404 });
+
+    const fallbackHtml = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/markdown" }),
+      withScanRoute({ ...base, api: noReportApi }),
+    );
+    expect(fallbackHtml.status).toBe(200);
+    expect(fallbackHtml.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(fallbackHtml.headers.get("vary")).toBe("Accept");
+
+    const scanRedirect = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      withScanRoute(
+        setup({ status: 302, headers: { location: "/en/scan/other.example" } }).dependencies,
+      ),
+    );
+    expect(scanRedirect.status).toBe(302);
+    expect(scanRedirect.headers.get("vary")).toBe("Accept");
+
+    for (const [accept, contentType] of [
+      ["text/html", "text/html; charset=utf-8"],
+      ["text/markdown", "text/markdown; charset=utf-8"],
+      ["application/json", "application/problem+json; charset=utf-8"],
+    ] as const) {
+      const scanNotFound = await handleRequest(
+        get("https://isagentready.com/en/scan/example.com", { accept }),
+        withScanRoute({ ...setup({ status: 404 }).dependencies, api: noReportApi }),
+      );
+      expect(scanNotFound.status, accept).toBe(404);
+      expect(scanNotFound.headers.get("content-type"), accept).toBe(contentType);
+      expect(scanNotFound.headers.get("vary"), accept).toBe("Accept");
+    }
+
+    const scanError = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      withScanRoute(setup({ status: 503 }).dependencies),
+    );
+    expect(scanError.status).toBe(503);
+    expect(scanError.headers.get("vary")).toBe("Accept");
+
+    const scanCrash = await handleRequest(
+      get("https://isagentready.com/en/scan/example.com", { accept: "text/html" }),
+      withScanRoute({ ...base, start: () => Promise.reject(new Error("router failed")) }),
+    );
+    expect(scanCrash.status).toBe(500);
+    expect(scanCrash.headers.get("vary")).toBe("Accept");
+  });
+
+  it("omits Vary: Accept on non-negotiated non-404 responses", async () => {
+    const { dependencies } = setup();
+    const error503 = await handleRequest(
+      get("https://isagentready.com/en/rankings?page=1", { accept: "text/html" }),
+      setup({ status: 503 }).dependencies,
+    );
+    expect(error503.status).toBe(503);
+    expect(error503.headers.get("vary")).toBeNull();
+
+    const rankingsCrash = await handleRequest(
+      get("https://isagentready.com/en/rankings", { accept: "text/html" }),
+      { ...dependencies, start: () => Promise.reject(new Error("router failed")) },
+    );
+    expect(rankingsCrash.status).toBe(500);
+    expect(rankingsCrash.headers.get("vary")).toBeNull();
+
+    const legacy = await handleRequest(
+      get("https://isagentready.com/rankings", { accept: "text/html" }),
+      dependencies,
+    );
+    expect(legacy.status).toBe(301);
+    expect(legacy.headers.get("vary")).toBeNull();
+
+    const plain = await handleRequest(
+      get("https://isagentready.com/sitemap.xml", { accept: "text/html" }),
+      dependencies,
+    );
+    expect(plain.status).toBe(200);
+    expect(plain.headers.get("vary")).toBeNull();
+  });
+});
+
 describe("the body of a server function call", () => {
   const call = (body: BodyInit, headers: Record<string, string> = {}): Request =>
     new Request("https://isagentready.com/_serverFn/abc", {
