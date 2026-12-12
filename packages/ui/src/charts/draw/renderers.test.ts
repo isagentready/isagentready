@@ -28,7 +28,7 @@ const categories = [
   { axis: "AI Discovery", value: 85, weight: 30, color: "discovery", band: "green" },
   { axis: "Structured Data", value: 72, weight: 25, color: "search", band: "green" },
   { axis: "Semantics", value: 60, weight: 15, color: "semantics", band: "orange" },
-  { axis: "Agent Protocols", value: 45, weight: 15, color: "api", band: "orange" },
+  { axis: "Agent Protocols", value: 45, weight: 15, color: "protocols", band: "orange" },
   { axis: "Security", value: 90, weight: 15, color: "security", band: "green" },
 ];
 
