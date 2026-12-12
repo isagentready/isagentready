@@ -20,6 +20,13 @@ const abortingTransition = `
   };
 `;
 
+/** Makes each write to `localStorage` fail, like a full storage. A read still works. */
+const fullStorage = `
+  Storage.prototype.setItem = () => {
+    throw new DOMException("The storage is full.", "QuotaExceededError");
+  };
+`;
+
 describe("the theme script", () => {
   let browser: Browser | null = null;
 
@@ -122,10 +129,8 @@ describe("the theme script", () => {
       }),
     );
     await page.goto("https://isagentready.com/en");
+    await page.evaluate(fullStorage);
     const choice = await page.evaluate(() => {
-      Storage.prototype.setItem = (): void => {
-        throw new DOMException("The storage is full.", "QuotaExceededError");
-      };
       window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
       return document.documentElement.getAttribute("data-theme-choice");
