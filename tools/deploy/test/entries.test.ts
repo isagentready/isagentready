@@ -340,6 +340,8 @@ const writeRunnerRepository = (root: string) =>
   });
 
 interface CoverageDeployResult extends EntryResult {
+  /** The commit SHA of the temporary repository. */
+  readonly sha: string;
   /** Each argument of each call of the stand-in `fallow`, one per line. */
   readonly fallowArgs: ReadonlyArray<string>;
   /** The paths of the requests to the stand-in Fallow Cloud. */
@@ -350,12 +352,14 @@ interface CoverageDeployResult extends EntryResult {
 
 /**
  * Runs the deploy entry with both Fallow Cloud keys in a new repository with one commit. The
- * stand-ins exit with `exitCodes`. The stand-in Fallow Cloud gives `registration` to
- * `POST /v1/deployments`. `nodeArgs` go to Node before the entry, `deployArgs` go to the entry,
- * and `environment` is the value of `ISAGENTREADY_ENV`.
+ * stand-ins exit with `exitCodes`. When `exitCodes.fallow` is `"missing"`, the stand-in folder
+ * holds only `alchemy` and a link to `git`, and is the whole `PATH`, so no real `fallow` on the
+ * machine is visible. The stand-in Fallow Cloud gives `registration` to `POST /v1/deployments`.
+ * `nodeArgs` go to Node before the entry, `deployArgs` go to the entry, and `environment` is the
+ * value of `ISAGENTREADY_ENV`.
  */
 const runCoverageDeploy = (
-  exitCodes: { readonly deploy?: number; readonly fallow?: number },
+  exitCodes: { readonly deploy?: number; readonly fallow?: number | "missing" },
   registration: Answer,
   nodeArgs: ReadonlyArray<string> = [],
   deployArgs: ReadonlyArray<string> = ["--stage", "pr-12"],
@@ -366,20 +370,38 @@ const runCoverageDeploy = (
       const fs = yield* FileSystem.FileSystem;
       const site = yield* website([OK]);
       const fallowCloud = yield* website([registration]);
-      const { bin, calls, fallowCalls } = yield* alchemyStandIn(site.url, exitCodes);
+      const standInExitCodes = {
+        ...(exitCodes.deploy === undefined ? {} : { deploy: exitCodes.deploy }),
+        ...(typeof exitCodes.fallow === "number" ? { fallow: exitCodes.fallow } : {}),
+      };
+      const { bin, calls, fallowCalls } = yield* alchemyStandIn(site.url, standInExitCodes);
       const repository = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-repository-" });
       yield* writeRunnerRepository(repository);
       yield* git(repository, ["init", "-q"]);
       yield* git(repository, ["add", "."]);
       yield* git(repository, ["commit", "-q", "-m", "start"]);
-      const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const sha = Str.trim(
+        yield* spawner.string(ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: repository })),
+      );
+      let entryPath: string;
+      if (exitCodes.fallow === "missing") {
+        const gitPath = Str.trim(
+          yield* spawner.string(ChildProcess.make("/bin/sh", ["-c", "command -v git"])),
+        );
+        yield* fs.remove(`${bin}/fallow`);
+        yield* fs.symlink(gitPath, `${bin}/git`);
+        entryPath = bin;
+      } else {
+        const searchPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
+        entryPath = `${bin}:${searchPath}`;
+      }
       const handle = yield* spawner.spawn(
         ChildProcess.make(process.execPath, [...nodeArgs, ENTRIES.deploy], {
           cwd: repository,
           env: {
             ...(yield* argumentsFile(deployArgs)),
-            PATH: `${bin}:${searchPath}`,
+            PATH: entryPath,
             ISAGENTREADY_ENV: environment,
             FALLOW_API_KEY: "fallow_live_k1_entries-test-value",
             FALLOW_INGEST_KEY: "fallow_pub_k1_entries-test-value",
@@ -392,6 +414,7 @@ const runCoverageDeploy = (
         { concurrency: 2 },
       );
       return {
+        sha,
         exitCode,
         stderr,
         alchemyArgs: (yield* fs.exists(calls)) ? Str.trim(yield* fs.readFileString(calls)) : null,
@@ -458,6 +481,27 @@ describe("stack-deploy with the Fallow Cloud keys", () => {
         expect(occurrences(result.stderr, NOT_REGISTERED)).toBe(0);
         expect(occurrences(result.stderr, COVERAGE_SUMMARY)).toBe(1);
         expect(occurrences(result.stderr, "The stage runs")).toBe(0);
+        expect(result.alchemyArgs).toBe(DEPLOYED);
+        expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
+        expect(result.websitePaths).toEqual(["/health/detailed"]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    30_000,
+  );
+
+  it.live(
+    "prints only the fixed text of inventoryFailure when fallow does not start, and deploys",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runCoverageDeploy({ fallow: "missing" }, REGISTERED);
+        expect(result.exitCode).toBe(DEPLOYED_WITH_COVERAGE_FAILURE);
+        expect(Str.split("\n")(Str.trim(result.stderr))).toEqual([
+          `The inventory upload of ${result.sha} did not complete: ChildProcess.spawn failed (NotFound). The entry does not print the details, because they can hold an argument. The deploy continues. Upload the inventory again with a new deploy.`,
+          `The requested deploy and the check passed for ${result.sha}. A Fallow Cloud step failed, so the script ends with exit code ${DEPLOYED_WITH_COVERAGE_FAILURE}.`,
+        ]);
+        expect(result.stderr).not.toContain("--project-id=");
+        expect(result.stderr).not.toContain("isagentready/isagentready");
+        expect(result.stderr).not.toContain("--exclude-paths=");
+        expect(result.fallowArgs).toEqual([]);
         expect(result.alchemyArgs).toBe(DEPLOYED);
         expect(result.fallowCloudPaths).toEqual(["/v1/deployments"]);
         expect(result.websitePaths).toEqual(["/health/detailed"]);
