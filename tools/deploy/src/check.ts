@@ -541,7 +541,8 @@ const optionsCanOverrideName = (argument: OxcParser.Argument | undefined): boole
 
 /**
  * Reads the stack name declared by the default export of an Alchemy config file, or refuses it
- * when the tool cannot read the name with certainty before Alchemy starts.
+ * when the tool cannot read the name with certainty before Alchemy starts. A refusal holds only
+ * fixed text: no character of the file, of the path or of a parser diagnostic (issue #198).
  */
 export const stackNameOf = (
   configPath: string,
@@ -556,7 +557,8 @@ export const stackNameOf = (
     );
   const parsed = parse(configPath, source, { sourceType: "module" });
   if (!Arr.isArrayEmpty(parsed.errors)) {
-    return refuseConfig(`cannot parse file (${parsed.errors[0]?.message ?? "unknown error"}).`);
+    // A diagnostic of the parser can quote text from the file, so the refusal holds none.
+    return refuseConfig("cannot parse the file.");
   }
   const statements = parsed.program.body;
   const defaultExport = defaultExportOf(statements);
@@ -620,7 +622,8 @@ const importsOf = (
 ): Effect.Effect<ModuleImports, DeployError> => {
   const parsed = parse(name, source, { sourceType: "module" });
   if (!Arr.isArrayEmpty(parsed.errors)) {
-    return refuse(`cannot parse ${name}: ${parsed.errors[0]?.message ?? "unknown error"}.`);
+    // A diagnostic of the parser can quote text from the module, so the refusal holds none.
+    return refuse(`cannot parse ${name}.`);
   }
   const record = parsed.module;
   const requests = [

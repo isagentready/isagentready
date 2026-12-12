@@ -147,6 +147,14 @@ describe("checkApiBundle", () => {
     expect(failure(checkApiBundle(files, parseSync))).toContain("cannot parse worker.js");
   });
 
+  it("refuses a module that does not parse with fixed text: no parser diagnostic", () => {
+    // The parser quotes the duplicate name: "Duplicated export 'BundleMark'".
+    const files = replace("worker.js", "const BundleMark=1;export{BundleMark,BundleMark};");
+    expect(failure(checkApiBundle(files, parseSync))).toBe(
+      "API bundle check: cannot parse worker.js.",
+    );
+  });
+
   it("refuses a bundle without the entry module", () => {
     const files = Arr.filter(SHIPPED, (file) => file.name !== "worker.js");
     expect(failure(checkApiBundle(files, parseSync))).toContain("has no worker.js");
@@ -499,7 +507,18 @@ describe("stackNameOf", () => {
     expect(refusal("reexport.ts", 'export { default } from "./other.ts";\n')).toContain(
       "no default export expression",
     );
-    expect(refusal("broken.ts", "export default Stack(")).toContain("cannot parse file");
+    expect(refusal("broken.ts", "export default Stack(")).toContain("cannot parse the file.");
+  });
+
+  it("refuses a config that does not parse with fixed text: no parser diagnostic", () => {
+    const fixed =
+      'stack-deploy cannot read the stack name from the Alchemy config: cannot parse the file. Export Alchemy.Stack("<name>", { ... }, ...) or Stack("<name>", { ... }, ...) as the default export with a literal stack name and plain options.';
+    // Issue #198: the first diagnostic of the parser quoted `Title` from the file.
+    expect(refusal("config.tsx", "export default <Title></Other>")).toBe(fixed);
+    // The parser quotes the key: "Duplicate import attribute key `ConfigMark`".
+    expect(
+      refusal("config.ts", 'import "./a.ts" with { ConfigMark: "1", ConfigMark: "2" };\n'),
+    ).toBe(fixed);
   });
 
   it("refuses options that can override the stack name", () => {

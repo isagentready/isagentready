@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -249,6 +250,27 @@ describe("checkShippedBundle", () => {
         "PermissionDenied",
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "prints a skip with fixed text: the folder name holds the stack name of the config",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "deploy-bundle-" });
+        const lines: Array<unknown> = [];
+        const capture: Console.Console = {
+          ...globalThis.console,
+          log: (...args) => lines.push(...args),
+        };
+        const error = yield* failure(
+          checkShippedBundle(`${directory}/ConfigMark-pr-12-Api`, STARTED_AT),
+        ).pipe(Effect.provideService(Console.Console, capture));
+        expect(error).toBeNull();
+        expect(lines).toEqual([
+          "API bundle check: this deploy built no new API bundle, so the check is skipped.",
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("skips a missing folder", () =>

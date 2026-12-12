@@ -67,7 +67,8 @@ export const checkShippedBundle = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const skip = Console.log(
-      `API bundle check: this deploy built no new API bundle (${directory}), so the check is skipped.`,
+      // The folder name holds the stack name from the config file, so the line does not print it.
+      "API bundle check: this deploy built no new API bundle, so the check is skipped.",
     );
     const names = yield* fs.readDirectory(directory).pipe(
       Effect.catchIf(

@@ -185,7 +185,7 @@ const ENTRIES = {
 const afterTheGuards = (siteUrl: string): ReadonlySet<string> =>
   new Set([
     "stack-deploy cannot read the Alchemy config file.",
-    "API bundle check: this deploy built no new API bundle (.alchemy/bundles/isagentready-pr-12-Api), so the check is skipped.",
+    "API bundle check: this deploy built no new API bundle, so the check is skipped.",
     `Health check: ${siteUrl}/health/detailed gave 200 {"status":"ok"}.`,
   ]);
 
