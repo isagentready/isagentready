@@ -1,4 +1,4 @@
-import { boundScanInput } from "@isagentready/api/scan-target";
+import { normalizeCompareInput } from "@isagentready/api/scan-target";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { CompareLoadView } from "../../../../pages/compare-page.tsx";
@@ -49,8 +49,8 @@ export const Route = createFileRoute("/$locale/compare/$domainA/$domainB")({
         return startScans(
           request,
           params.locale === "nl" ? "nl" : "en",
-          boundScanInput(params.domainA),
-          boundScanInput(params.domainB),
+          normalizeCompareInput(params.domainA),
+          normalizeCompareInput(params.domainB),
         );
       },
     },

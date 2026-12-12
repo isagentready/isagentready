@@ -223,9 +223,10 @@ describe("the compare view model", () => {
     ),
   );
 
-  it.effect("keeps the field error when the form is sent again without line breaks", () => {
-    // `<input type="text">` strips CR and LF before the browser sends the form.
-    const sendForm = (value: unknown): string => Str.replaceAll(/[\r\n]/g, "")(String(value));
+  it.effect("keeps the field error when the form is sent again after HTML parsing", () => {
+    // HTML parsing replaces NUL with U+FFFD (3 UTF-8 bytes); `<input type="text">` strips CR and LF.
+    const sendForm = (value: unknown): string =>
+      Str.replaceAll("\0", "\uFFFD")(Str.replaceAll(/[\r\n]/g, "")(String(value)));
     const field = (body: unknown, key: string): unknown =>
       typeof body === "object" && body !== null ? Reflect.get(body, key) : null;
     const query = (side: "a" | "b", value: string): string => {
@@ -243,7 +244,13 @@ describe("the compare view model", () => {
             `https://example.org/a\r\n${Str.repeat(2_100)("x")}`,
             "URL is too long (max 2048 characters)",
           ],
-          ["https://\n@intranet", "Please enter a valid domain"],
+          [`not a domain\0${Str.repeat(2_034)("x")}`, "Please enter a valid domain"],
+          [`not a domain\0${Str.repeat(2_035)("x")}`, "Please enter a valid domain"],
+          ["https://exa\nmple.com", "Please enter a valid domain"],
+          ["https://a\nb@intranet", "URL must not contain credentials"],
+          ["https://\n@intranet", "URL must not contain credentials"],
+          ["a@\n@", "Please enter a valid domain"],
+          ["https://a b@\n@", "Please enter a valid domain"],
         ] as const) {
           for (const [side, valueKey, errorKey] of [
             ["a", "domainA", "errorA"],
@@ -251,7 +258,9 @@ describe("the compare view model", () => {
           ] as const) {
             const first = yield* view(query(side, input));
             expect(field(first, errorKey)).toBe(error);
-            const sent = sendForm(field(first, valueKey));
+            const shownValue = String(field(first, valueKey));
+            const sent = sendForm(shownValue);
+            expect(sent).toBe(shownValue);
             expect(field(yield* view(query(side, sent)), errorKey)).toBe(error);
           }
         }

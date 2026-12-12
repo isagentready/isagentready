@@ -154,6 +154,29 @@ export const scanTarget = (input: string): ScanTarget => {
     : refuse("Please enter a valid domain");
 };
 
+export type CompareTarget =
+  | { readonly ok: true; readonly url: string; readonly domain: string; readonly value: string }
+  | { readonly ok: false; readonly message: string; readonly value: string };
+
+/**
+ * Normalizes a compare form input into a single-line, NUL-free, bounded value.
+ *
+ * HTML parsing replaces NUL with U+FFFD (3 UTF-8 bytes), and `<input type="text">`
+ * strips CR and LF before submit. Replacing NUL, CR and LF with spaces (1 UTF-8 byte
+ * each) before trimming and bounding keeps the value unchanged across HTML rendering
+ * and form submit, preserves byte length for overlong inputs, and keeps control
+ * characters from joining adjacent tokens.
+ */
+export const normalizeCompareInput = (input: string): string =>
+  boundScanInput(Str.replaceAll(/[\0\r\n]/g, " ")(input));
+
+/** Validates a compare input from its normalized single-line form value. */
+export const compareTarget = (input: string): CompareTarget => {
+  const value = normalizeCompareInput(input);
+  const target = scanTarget(value);
+  return target.ok ? { ...target, value } : { ...target, value };
+};
+
 /**
  * The domain of a public scan route: `PublicScanRoutes.normalize_domain/1`
  * of `packages/report` (an optional scheme, the host in lower case, without

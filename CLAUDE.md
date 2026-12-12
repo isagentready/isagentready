@@ -20,7 +20,7 @@ pnpm stack:dev               # varlock run -- alchemy dev with local state
 tooling/dev-without-credentials.sh --stage <name>   # alchemy dev without Cloudflare credentials
 ISAGENTREADY_ENV=preview tools/deploy/bin/stack-deploy --stage <name>   # Deploys a preview stage
 ISAGENTREADY_ENV=preview tools/deploy/bin/stack-destroy --stage <name>  # Destroys a preview stage
-pnpm api:contract            # Checks the OpenAPI contract against apps/web/public/openapi.json
+pnpm api:contract            # Checks the OpenAPI contract against apps/api/contract/openapi.json
 pnpm env:scan                # varlock scan: verifies no secret value is in a tracked file
 ```
 

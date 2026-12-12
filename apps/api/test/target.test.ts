@@ -6,7 +6,13 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { toAsciiHost } from "../src/scans/asciiHost.ts";
-import { boundScanInput, publicDomain, scanTarget } from "../src/scans/target.ts";
+import {
+  boundScanInput,
+  compareTarget,
+  normalizeCompareInput,
+  publicDomain,
+  scanTarget,
+} from "../src/scans/target.ts";
 
 describe("publicDomain", () => {
   it("normalizes a route domain as `PublicScanRoutes.normalize_domain/1`", () => {
@@ -670,5 +676,22 @@ describe("boundScanInput", () => {
       ok: false,
       message: "URL is too long (max 2048 characters)",
     });
+  });
+});
+
+describe("compareTarget", () => {
+  it("replaces NUL, CR and LF with spaces before trimming, bounding and validating", () => {
+    expect(normalizeCompareInput("https://exa\nmple.com")).toBe("https://exa mple.com");
+    expect(normalizeCompareInput("not a domain\0x")).toBe("not a domain x");
+    expect(normalizeCompareInput("  \0\r\nexample.com\r\n\0  ")).toBe("example.com");
+
+    const nulNearLimit = `not a domain\0${Str.repeat(2035)("x")}`;
+    const result = compareTarget(nulNearLimit);
+    expect(result).toEqual({
+      ok: false,
+      message: "Please enter a valid domain",
+      value: `not a domain ${Str.repeat(2035)("x")}`,
+    });
+    expect(compareTarget(result.value)).toEqual(result);
   });
 });
