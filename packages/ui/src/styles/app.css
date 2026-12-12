@@ -72,6 +72,8 @@
   --color-cat-training: oklch(82% 0.17 85);
   /* Progress track: a tint of the text color keeps 3:1 for each category bar */
   --progress-track: oklch(from var(--color-base-content) l c h / 0.06);
+  /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
+  --field-border: oklch(58% 0.01 260);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -124,6 +126,8 @@
   --color-cat-training: #aa6a08;
   /* Progress track: a tint lowers the bar contrast under 3:1, a white track keeps 3:1 */
   --progress-track: oklch(100% 0 0);
+  /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
+  --field-border: oklch(55% 0.01 255);
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -342,6 +346,41 @@
 ):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* The themes set `--border: 0px`, so cards, buttons and badges have no border. A form
+   control needs an edge: without it an unchecked checkbox, an unchecked radio and an empty
+   field are not visible (WCAG 1.4.11). The rules are in the base layer of daisyUI and set
+   only the fallback of `--input-color`. A color variant, the validator, the focus state and
+   the disabled state of daisyUI still change the edge. */
+@layer utilities {
+  @layer daisyui.l1.l2.l3 {
+    :is(.checkbox, .radio, .input, .select, .textarea) {
+      --border: 1px;
+    }
+
+    /* A badge or a button in a field wrapper keeps the border width of the theme. A form
+       control in the wrapper keeps its edge. */
+    :is(.input, .select, .textarea) :not(.checkbox, .radio, .input, .select, .textarea) {
+      --border: 0px;
+    }
+
+    :is(.input, .select, .textarea),
+    .checkbox:not(:checked, :indeterminate, [aria-checked="true"], [aria-checked="mixed"]),
+    .radio:not(:checked, [aria-checked="true"]) {
+      --input-color: var(--field-border);
+    }
+  }
+
+  /* The neutral color is a dark surface in the dark theme, so it gives no edge contrast.
+     An unchecked neutral control keeps the edge color of the theme. The rule is in the
+     variant layer of daisyUI. The validator selectors are more specific and still win. */
+  @layer daisyui.l1.l2 {
+    .checkbox-neutral:not(:checked, :indeterminate, [aria-checked="true"], [aria-checked="mixed"]),
+    .radio-neutral:not(:checked, [aria-checked="true"]) {
+      --input-color: var(--field-border);
+    }
+  }
 }
 
 /* daisyUI 5.8 draws a base-content outline on a collapse when a summary in it has the focus.

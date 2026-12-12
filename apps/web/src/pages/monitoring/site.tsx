@@ -1605,7 +1605,7 @@ const AlertScheduleSetup = ({
                       name="schedule"
                       value={schedule}
                       defaultChecked={schedule === "daily"}
-                      className="radio radio-primary mt-0.5 shrink-0 border-base-content/35"
+                      className="radio radio-primary mt-0.5 shrink-0"
                     />
                     <span className="min-w-0">
                       <span className="block font-semibold">{text(schedule, locale)}</span>
