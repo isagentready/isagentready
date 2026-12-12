@@ -140,6 +140,13 @@ const entryKey = (state: unknown): string | undefined => {
   return typeof key === "string" ? key : undefined;
 };
 
+/** The index of a history entry state. The history of the router gives an entry without one `0`. */
+const entryIndex = (state: unknown): number => {
+  const index: unknown =
+    typeof state === "object" && state !== null ? Reflect.get(state, "__TSR_index") : undefined;
+  return typeof index === "number" ? index : 0;
+};
+
 /** The action of a traversal over `delta` history entries, as the blockers get it. */
 const traversalAction = (delta: number): BlockerFnArgs["action"] =>
   delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
@@ -175,10 +182,12 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
         renderedEntry ??= { hash: win.location.hash, key: entryKey(state) };
         const { pathname, search } = phase.rendered;
         const { hash, key } = renderedEntry;
+        // An entry of a fragment link has no state. The history of the router gives such an
+        // entry the index 0.
         return parseHref(`${pathname}${search}${hash}`, {
-          ...win.history.state,
-          key,
-          __TSR_key: key,
+          ...(typeof state === "object" ? state : {}),
+          __TSR_index: entryIndex(state),
+          ...(key === undefined ? {} : { key, __TSR_key: key }),
         });
       }
       const { pathname, search, hash } = win.location;
@@ -187,12 +196,19 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   });
   // The router loads the route again at each notification of the history. At the end of the
   // hydration, `followTraversal` or `showEntry` tells the router about each change.
+  /**
+   * True when the history held back the notification of a push or a replace during the hydration.
+   * `followTraversal` handles a Back or a Forward: it tells the router only about a new location.
+   */
+  let missed = false;
   const { subscribe } = history;
   history.subscribe = (subscriber) =>
     subscribe((change) => {
-      if (phase.kind !== "hydrating") {
-        subscriber(change);
+      if (phase.kind === "hydrating") {
+        missed ||= change.action.type === "PUSH" || change.action.type === "REPLACE";
+        return;
       }
+      subscriber(change);
     });
   const loaded = rendered === undefined ? undefined : loadedLocation(win, rendered);
   win.addEventListener("popstate", () => {
@@ -212,12 +228,17 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   };
 
   /**
-   * Tells the router about a change of the fragment or of the entry during the hydration, for
-   * example a link to a fragment, or a page script that removed the fragment.
+   * Tells the router about a change during the hydration, for example a link to a fragment, a page
+   * script that removed the fragment, or a replace of the router itself. The router waits for the
+   * notification of its own replace.
    */
   const showEntry = (): void => {
     const shown = history.location;
-    if (shown.hash !== win.location.hash || shown.state.__TSR_key !== entryKey(win.history.state)) {
+    if (
+      missed ||
+      shown.hash !== win.location.hash ||
+      shown.state.__TSR_key !== entryKey(win.history.state)
+    ) {
       // The history reads the URL only at its own changes. It wraps `replaceState`: this call
       // makes it read the URL and tell the router, and the entry keeps its state with its key.
       win.history.replaceState(win.history.state, "");

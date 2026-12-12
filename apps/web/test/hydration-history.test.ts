@@ -155,6 +155,38 @@ describe("hydrationHistory", () => {
     expect(go.mock.calls[0]).toEqual([1]);
   });
 
+  it("goes back by one entry when a blocker refuses a Back to a fragment entry during the hydration", async () => {
+    // A link to a fragment makes an entry without state. Before the fix, the history gave no index
+    // for that entry, and the router called `go(NaN)`: a reload of the refused entry.
+    loadDocument("/en/");
+    browserEntry({ __TSR_index: 1, __TSR_key: "loaded", key: "loaded" }, "/en/");
+    const hydration = startHistory();
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => undefined);
+    hydration.history.block({ enableBeforeUnload: false, blockerFn: () => true });
+
+    browserEntry(null, "/en/audits#main-content");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(go.mock.calls[0]).toEqual([1]);
+  });
+
+  it("tells the router about a change of its own history during the hydration", async () => {
+    // The router replaces the entry, for example to write the canonical form of a fragment. The
+    // history then shows the change already, but the router waits for its notification.
+    loadDocument("/en/#%6dain-content");
+    const hydration = startHistory();
+
+    hydration.history.replace("/en/#main-content", hydration.history.location.state);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(hydration.notified()).toEqual([]);
+
+    await hydration.endHydration();
+    expect(hydration.notified()).not.toEqual([]);
+    expect(hydration.history.location.hash).toBe("#main-content");
+  });
+
   it("reports the new location and notifies the router at the end of the hydration", async () => {
     loadDocument("/en/about");
     const hydration = startHistory();
