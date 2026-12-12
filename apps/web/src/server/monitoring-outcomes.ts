@@ -9,7 +9,8 @@
  * here first (`shell/pipeline.ts`). The handler:
  *
  * 1. refuses a post from another site (`403`), and a post without a session
- *    or without access (the locked answer) before it reads the upload;
+ *    or without access (the locked answer) before it parses the upload. It
+ *    reads the upload to the bound and drops it, so the client gets the answer;
  * 2. refuses a declared body above the bound of the import without a read,
  *    and stops the read at the bound;
  * 3. checks the files as Phoenix did (one `.csv` file per field, the size
@@ -92,6 +93,32 @@ const capped = (body: ReadableStream<Uint8Array>, limit: number): ReadableStream
       },
     }),
   );
+};
+
+/**
+ * Reads the rest of an upload to the bound and drops it. workerd closes the
+ * connection when the answer leaves before the body is read. A client that
+ * still sends the body then loses the answer. A body that declares more than
+ * the bound stays unread: its client gets the close.
+ */
+const discardUpload = async (request: Request, limit: number): Promise<void> => {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (request.body === null || request.bodyUsed || !(declared <= limit)) {
+    return;
+  }
+  await capped(request.body, limit)
+    .pipeTo(new WritableStream())
+    .catch((): undefined => undefined);
+};
+
+/** Answers before the upload is used, after the client sent all of it. */
+const earlyAnswer = async (
+  request: Request,
+  target: OutcomeImportTarget,
+  response: Response,
+): Promise<Response> => {
+  await discardUpload(request, outcomeBodyLimit(target.kind));
+  return response;
 };
 
 type FormRead =
@@ -257,18 +284,22 @@ export const outcomeImportPost = async (
   target: OutcomeImportTarget,
 ): Promise<Response> => {
   if (!isSameSitePost(request)) {
-    return new Response("Forbidden", {
-      status: 403,
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
+    return earlyAnswer(
+      request,
+      target,
+      new Response("Forbidden", {
+        status: 403,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      }),
+    );
   }
-  // No byte of the upload is read before the API Worker accepts the session.
+  // No byte of the upload is parsed or sent on before the API Worker accepts the session.
   if (sessionToken(request) === "") {
-    return locked(target);
+    return earlyAnswer(request, target, locked(target));
   }
   const refused = answered(target, await callImport(api, request, target, null));
   if (refused !== null) {
-    return refused;
+    return earlyAnswer(request, target, refused);
   }
   const read = await readMultipart(request, outcomeBodyLimit(target.kind));
   if (read.kind !== "form") {
