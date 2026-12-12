@@ -95,20 +95,27 @@ const capped = (body: ReadableStream<Uint8Array>, limit: number): ReadableStream
   );
 };
 
+/** The longest time that an early answer waits for the rest of its upload. */
+export const discardDeadlineMs = 10_000;
+
 /**
  * Reads the rest of an upload to the bound and drops it. workerd closes the
  * connection when the answer leaves before the body is read. A client that
  * still sends the body then loses the answer. A body that declares more than
- * the bound stays unread: its client gets the close.
+ * the bound stays unread: its client gets the close. At the bound or at the
+ * deadline, the read stops and cancels the rest of the body.
  */
 const discardUpload = async (request: Request, limit: number): Promise<void> => {
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (request.body === null || request.bodyUsed || !(declared <= limit)) {
     return;
   }
+  const stop = new AbortController();
+  const deadline = setTimeout(() => stop.abort(), discardDeadlineMs);
   await capped(request.body, limit)
-    .pipeTo(new WritableStream())
+    .pipeTo(new WritableStream(), { signal: stop.signal })
     .catch((): undefined => undefined);
+  clearTimeout(deadline);
 };
 
 /** Answers before the upload is used, after the client sent all of it. */
@@ -303,9 +310,13 @@ export const outcomeImportPost = async (
   }
   const read = await readMultipart(request, outcomeBodyLimit(target.kind));
   if (read.kind !== "form") {
-    return toPanel(
+    return earlyAnswer(
+      request,
       target,
-      read.kind === "too_large" ? "outcome_error_file_too_large" : "outcome_error_failed",
+      toPanel(
+        target,
+        read.kind === "too_large" ? "outcome_error_file_too_large" : "outcome_error_failed",
+      ),
     );
   }
   const checked = filesOf(read.form, target.kind);

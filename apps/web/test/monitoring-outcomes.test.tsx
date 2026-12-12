@@ -4,12 +4,13 @@
  */
 import type { MonitoringView, OutcomeImport } from "@isagentready/monitoring-page/model";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
 import { outcomeDate } from "../src/pages/monitoring/outcome-imports.tsx";
 import type { ApiFetcher } from "../src/server/internal-api.ts";
 import { NOTICE_COOKIE, safeRedirect, SESSION_COOKIE } from "../src/server/monitoring.ts";
 import {
+  discardDeadlineMs,
   outcomeBodyLimit,
   outcomeImportPost,
   outcomeImportTarget,
@@ -124,6 +125,54 @@ const streamedUpload = (
   return {
     request: new Request(`${origin}/en/monitoring/${siteId}/outcome-imports/search-console`, init),
     drained: () => ended,
+  };
+};
+
+/**
+ * A Search Console post without `content-length` whose body never ends. It sends chunks of
+ * 64 KiB, or it stalls after the first chunk. It records the bytes read and a cancel.
+ */
+const endlessUpload = (
+  behavior: "flood" | "stall",
+  headers: Record<string, string> = {},
+): {
+  readonly request: Request;
+  readonly read: () => number;
+  readonly cancelled: () => boolean;
+} => {
+  const chunk = new Uint8Array(64 * 1024);
+  let read = 0;
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull: (controller) => {
+      if (behavior === "stall" && read > 0) {
+        return new Promise<void>(() => undefined);
+      }
+      read += chunk.length;
+      controller.enqueue(chunk);
+      // A pause per chunk, as a network gives, lets timers run.
+      return new Promise<void>((resume) => setTimeout(resume, 0));
+    },
+    cancel: () => {
+      cancelled = true;
+    },
+  });
+  const init: RequestInit & { readonly duplex: "half" } = {
+    method: "POST",
+    headers: {
+      "content-type": "multipart/form-data; boundary=x",
+      origin,
+      "sec-fetch-site": "same-origin",
+      cookie: `${SESSION_COOKIE}=${sessionValue}`,
+      ...headers,
+    },
+    body,
+    duplex: "half",
+  };
+  return {
+    request: new Request(`${origin}/en/monitoring/${siteId}/outcome-imports/search-console`, init),
+    read: () => read,
+    cancelled: () => cancelled,
   };
 };
 
@@ -338,6 +387,51 @@ describe("an outcome import post", () => {
     });
     await outcomeImportPost(fakeApi(imported()).api, upload.request, target("search-console"));
     expect(upload.request.bodyUsed).toBe(false);
+  });
+
+  it("stops the read of an early answer upload at the bound and cancels the rest", async () => {
+    const upload = endlessUpload("flood", { cookie: "" });
+    const answer = await outcomeImportPost(
+      fakeApi(imported()).api,
+      upload.request,
+      target("search-console"),
+    );
+    expect(noticeOf(answer)).toBe("alert.access_not_verified");
+    expect(upload.read()).toBeLessThanOrEqual(outcomeBodyLimit("search_console") + 128 * 1024);
+    expect(upload.cancelled()).toBe(true);
+  });
+
+  it("answers a stalled early answer upload after the discard deadline", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const upload = endlessUpload("stall", { cookie: "" });
+    let answer: Response | null = null;
+    const pending = outcomeImportPost(
+      fakeApi(imported()).api,
+      upload.request,
+      target("search-console"),
+    ).then((response) => {
+      answer = response;
+    });
+    await vi.advanceTimersByTimeAsync(discardDeadlineMs - 1);
+    expect(answer).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(answer === null ? "" : noticeOf(answer)).toBe("alert.access_not_verified");
+    expect(upload.cancelled()).toBe(true);
+  });
+
+  it("reads to the end and drops an upload with another content type", async () => {
+    const upload = streamedUpload({ "content-type": "text/plain" });
+    const answer = await outcomeImportPost(
+      fakeApi(imported()).api,
+      upload.request,
+      target("search-console"),
+    );
+    expect(noticeOf(answer)).toBe("alert.outcome_error_failed");
+    expect(upload.drained()).toBe(true);
   });
 
   it("answers an empty export with the message of an invalid file", async () => {
