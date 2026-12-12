@@ -230,7 +230,7 @@ describe("inventoryScope", () => {
     expect(
       scopeFailure({ ...BASE, "apps/scan-runner/src/helper.ts": 'import "./missing.ts";' }),
     ).toBe(
-      'apps/scan-runner/src/helper.ts imports "./missing.ts", and the inventory scope finds no tracked file for it.',
+      "apps/scan-runner/src/helper.ts imports a module for which the inventory scope finds no tracked file.",
     );
   });
 
@@ -240,7 +240,9 @@ describe("inventoryScope", () => {
         ...BASE,
         "apps/scan-runner/src/helper.ts": 'import "@isagentready/tools/x";',
       }),
-    ).toContain('imports "@isagentready/tools/x"');
+    ).toBe(
+      "apps/scan-runner/src/helper.ts imports a module for which the inventory scope finds no tracked file.",
+    );
   });
 
   it("fails on a dynamic import of an expression", () => {

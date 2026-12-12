@@ -377,7 +377,9 @@ const resolveSpecifier = (
   tracked: ReadonlySet<string>,
 ): Effect.Effect<string | null, DeployError> => {
   const unresolved = fail(
-    `${importer} imports "${specifier}", and the inventory scope finds no tracked file for it.`,
+    // The specifier is text from the module, for example from `alchemy.run.ts`, so the message
+    // names only the tracked importer (issue #198).
+    `${importer} imports a module for which the inventory scope finds no tracked file.`,
   );
   let target: string | null;
   if (Str.startsWith(".")(specifier)) {

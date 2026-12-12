@@ -54,7 +54,7 @@ import {
   deployPlan,
   deploysNothing,
   inventoryArgs,
-  inventoryFailureMessage,
+  inventoryFailure,
   requireCleanTree,
   resolveFallowProjectId,
   waitCommand,
@@ -136,18 +136,7 @@ const uploadInventory = (
       { FALLOW_API_URL: plan.endpoint },
       INVENTORY_TIME_LIMIT,
     );
-  }).pipe(
-    Effect.mapError(
-      (error) =>
-        new DeployError({
-          message: inventoryFailureMessage(sha, {
-            message: error.message,
-            exitCode:
-              error._tag === "@isagentready/deploy-tool/DeployError" ? error.exitCode : undefined,
-          }),
-        }),
-    ),
-  );
+  }).pipe(Effect.mapError((error) => inventoryFailure(sha, error)));
 
 /**
  * Deploys with coverage. The Fallow Cloud steps (inventory upload, registration) never stop the
