@@ -563,15 +563,18 @@ const auditRoute = async (context: Context): Promise<Response> => {
   return result;
 };
 
-/** Applies sensitive headers for monitoring or lead token routes. */
-const withSensitiveHeaders = (response: Response, pathname: string, nonce: string): Response => {
+/** Applies sensitive headers for audit, monitoring or lead token routes. */
+const withSensitiveHeaders = (response: Response, pathname: string, nonce?: string): Response => {
+  if (isAuditPath(pathname)) {
+    return withHeaders(response, auditHeaders);
+  }
   if (isMonitoringPath(pathname)) {
     return withHeaders(response, monitoringHeaders);
   }
   if (isLeadPath(pathname)) {
     return withHeaders(response, [
       ...leadHeaders,
-      ...(response.headers.has("content-security-policy")
+      ...(nonce !== undefined && response.headers.has("content-security-policy")
         ? [["content-security-policy", leadCsp(nonce)] as const]
         : []),
     ]);
@@ -596,7 +599,8 @@ const routed = async (context: Context): Promise<Response> => {
  * Plug splits the path at each slash and drops the empty segments, so `/en//about` is
  * `/en/about`. A path that starts with `//` is a 404, as `SetLocale` answers.
  */
-const normalizedPath = (pathname: string): string => pathname.replace(/\/{2,}/g, "/");
+const normalizedPath = (pathname: string): string =>
+  pathname.startsWith("//") ? pathname : pathname.replace(/\/{2,}/g, "/");
 
 const dispatch = async (context: Context): Promise<Response> => {
   const { pathname } = context.url;
@@ -643,17 +647,10 @@ export const handleRequest = async (
   const original = new URL(request.url);
   const host = hostRedirect(original);
   if (host !== null) {
-    const response = redirectResponse(host);
-    return isMonitoringPath(original.pathname)
-      ? withHeaders(response, monitoringHeaders)
-      : isLeadPath(original.pathname)
-        ? withHeaders(response, leadHeaders)
-        : response;
+    return withSensitiveHeaders(redirectResponse(host), original.pathname.replace(/\/{2,}/g, "/"));
   }
   const url = new URL(original);
-  if (!original.pathname.startsWith("//")) {
-    url.pathname = normalizedPath(original.pathname);
-  }
+  url.pathname = normalizedPath(original.pathname);
   const site = siteForHost(url.hostname);
   const needsBenchmarkFlag =
     site.key === "isagentready" &&
