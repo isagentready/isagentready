@@ -12,14 +12,20 @@ const storiesRoot = path.join(import.meta.dirname, "../stories");
 /** A color literal in a story: a `color` prop or a `color` field, each with its string. */
 const colorLiteral = /\bcolor(=|:\s*|=\{\s*)"([^"]*)"/g;
 
-/** A CSS color value that `getColor` passes to the browser unchanged. */
-const cssColor = /^(#[0-9a-f]{3,8}|(rgba?|hsla?|oklch|oklab|lab|lch|color)\(.*\)|var\(--.*\))$/i;
+/**
+ * A CSS color function or a hex color, which `getColor` passes to the browser unchanged. A story
+ * uses no CSS color keyword: a typo of a chart color name is a keyword too, so only the closed
+ * list of chart color names catches it.
+ */
+const cssColor =
+  /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|oklch|oklab|lab|lch|color)\(.*\)|var\(--.*\))$/i;
 
 /** The unknown color names in the source. `auto` is valid only as the prop of a score gauge. */
 const unknownColors = (source: string): ReadonlyArray<string> =>
   [...source.matchAll(colorLiteral)].flatMap(([, form = "", name = ""]) => {
+    const prop = form.startsWith("=");
     const known =
-      chartColorNames.includes(name) || cssColor.test(name) || (form === "=" && name === "auto");
+      chartColorNames.includes(name) || cssColor.test(name) || (prop && name === "auto");
     return known ? [] : [name];
   });
 
@@ -29,7 +35,10 @@ it("reads each form of a color literal", () => {
   expect(unknownColors(`{ color: "api" }`)).toEqual(["api"]);
   expect(unknownColors(`{ color: "auto" }`)).toEqual(["auto"]);
   expect(unknownColors(`<ScoreGauge color="auto" />`)).toEqual([]);
+  expect(unknownColors(`<ScoreGauge color={"auto"} />`)).toEqual([]);
   expect(unknownColors(`{ color: "#fff" }`)).toEqual([]);
+  expect(unknownColors(`{ color: "#12345" }`)).toEqual(["#12345"]);
+  expect(unknownColors(`{ color: "rebeccapurple" }`)).toEqual(["rebeccapurple"]);
   expect(unknownColors(`{ color: "rgb(0 0 0 / 5%)" }`)).toEqual([]);
   expect(unknownColors(`{ color: "protocols" }`)).toEqual([]);
 });
