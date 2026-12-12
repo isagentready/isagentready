@@ -1,6 +1,6 @@
 /**
  * Port of `OpenApiContract.scan_result_schema/0`: the `ScanResult` schema of
- * `priv/static/openapi.json` (`GET /api/v1/scan/{domain}`). It is the OpenAPI
+ * `apps/api/contract/openapi.json` (`GET /api/v1/scan/{domain}`). It is the OpenAPI
  * 3.0 form of the v3 report plus the fields that only API v1 adds.
  */
 import * as Arr from "effect/Array";

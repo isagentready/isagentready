@@ -364,5 +364,25 @@
       "to": "JSON API for scanning websites for AI agent readiness. Returns scores, letter grades, and actionable recommendations. New scans use methodology 2027-01: 4 weighted headline categories behind an access gate (report contract 4.0 at `/api/v2/scans/{domain}/report`). The v1 report keeps the 5 evidence categories of contract 3.2.\n\n## Versioning and deprecation policy\n\nThe API is versioned in the URL path (`/api/v1`, `/api/v2`). Within a version, changes are additive: new fields and endpoints may appear, existing fields keep their type and meaning. Breaking changes ship as a new path version. When an endpoint or version is scheduled for removal it first returns `Deprecation: true` and `Sunset: <HTTP-date>` headers (RFC 9745 and RFC 8594) for at least 90 days, and the change is announced in the developer hub at https://isagentready.com/en/developers. Completed reports keep the methodology version they were scored with.\n\n## Rate limits\n\nEvery response carries `RateLimit-Policy`, `RateLimit`, `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers. Limited requests receive HTTP 429 with `Retry-After` and a problem-details body.\n\n## Errors\n\nErrors are RFC 9457 problem details (`application/json` with `type`, `title`, `status`, `detail`, `instance`). Unknown paths under `/api` return a 404 problem, never HTML."
     },
     "reason": "The description names methodology 2027-01 of new scans and its 4 weighted headline categories, and says that the v1 report keeps the 5 evidence categories of contract 3.2. Only the text changes."
+  },
+  {
+    "difference": "paths > /api/v1/scan > operations > POST > responses > added",
+    "value": ["503"],
+    "reason": "The scan start answers 503 with Retry-After when the quota or workflow service fails before a scan exists. Before, it answered 500. The maintainer approved this status in issue 24 (PR 66)."
+  },
+  {
+    "difference": "components > schemas > OutcomeDailyMetric > added",
+    "value": ["crawler_identity"],
+    "reason": "The outcomes import counts the requests of each crawler identity separately. The optional field crawler_identity holds that identity. A client that does not know the field can ignore it."
+  },
+  {
+    "difference": "components > schemas > OutcomeTimeline > daily_metrics > items > added",
+    "value": ["crawler_identity"],
+    "reason": "The same crawler_identity field of OutcomeDailyMetric, in the daily metrics of the timeline."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > daily_metrics > items > added",
+    "value": ["crawler_identity"],
+    "reason": "The same crawler_identity field of OutcomeDailyMetric, in the daily metrics of the outcomes response."
   }
 ]

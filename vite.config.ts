@@ -44,8 +44,11 @@ const elixirPaths = [
   "/fly.toml",
 ];
 
-/** Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file. */
-const copiedPaths = ["apps/web/public/**"];
+/**
+ * Copies of `priv/static` (apps/web/scripts/sync-static.ts). The source stays the Phoenix file.
+ * The contract of the Phoenix application stays byte for byte as Phoenix served it.
+ */
+const copiedPaths = ["apps/web/public/**", "apps/api/contract/openapi.json"];
 
 /** Prose follows docs/writing-style.md. The formatter does not rewrap it. */
 const prosePaths = ["**/*.md"];

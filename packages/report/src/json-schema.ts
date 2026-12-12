@@ -1,7 +1,7 @@
 /**
  * Builds the published JSON Schema (draft 2020-12) of the report contract
  * from the `Schema` definitions in `schema.ts`, and converts it to the
- * OpenAPI 3.0 form of `priv/static/openapi.json`.
+ * OpenAPI 3.0 form of the contract `apps/api/contract/openapi.json`.
  *
  * Elixir writes the JSON Schema by hand (`PublicReport.output_schema_v3/0`
  * and `PublicReport.ContractSchema`). Here one definition gives the type, the

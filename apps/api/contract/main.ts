@@ -1,6 +1,7 @@
 /**
  * `pnpm api:contract`: compares the OpenAPI document of `IsAgentReadyApi`
- * with the published contract `priv/static/openapi.json`.
+ * with the published contract `apps/api/contract/openapi.json`, the
+ * contract of the Phoenix application.
  *
  * 1. `oasdiff breaking` from the contract to the produced document must
  *    report nothing, also no warning.
@@ -90,7 +91,7 @@ const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = path.resolve(import.meta.dirname, "../../..");
-  const contract = path.join(root, "priv/static/openapi.json");
+  const contract = path.join(import.meta.dirname, "openapi.json");
   const produced = path.join(root, "node_modules/.cache/oasdiff/openapi.json");
   const oasdiff = yield* oasdiffBinary(root);
   const text = yield* encodeJson(contractDocument());
