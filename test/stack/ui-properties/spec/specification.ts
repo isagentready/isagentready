@@ -97,11 +97,17 @@ const horizontalOverflow = extract((state) => {
   };
 });
 
-/** The theme attributes of `<html>` and the color scheme of the browser. */
+/**
+ * The theme attributes of `<html>`, the color scheme of the browser, and whether a view transition
+ * runs. The theme toggle sets the attributes in the update callback of a view transition. The
+ * browser runs that callback after it captured the old view, so the change can come one state
+ * after the click.
+ */
 const theme = extract((state) => ({
   choice: state.document.documentElement.getAttribute("data-theme-choice"),
   resolved: state.document.documentElement.getAttribute("data-theme"),
   prefersDark: state.window.matchMedia("(prefers-color-scheme: dark)").matches,
+  transition: state.document.activeViewTransition !== null,
 }));
 
 /** The language of the document, its locale path segment and its title. */
@@ -255,7 +261,8 @@ export const themeFollowsChoice = always(() => {
 /**
  * Only a theme control changes the theme choice: a click on a control with "theme" or "thema" in
  * its name, or a key press on the focused control. A navigation, a reload or another click keeps
- * the choice.
+ * the choice. The theme toggle can apply the choice one state after its click: then the state of
+ * the click shows the view transition of the toggle, and the next state shows the new choice.
  */
 const themeInteraction = (action: Action | null): boolean => {
   if (action === null || typeof action !== "object") {
@@ -278,12 +285,15 @@ const themeInteraction = (action: Action | null): boolean => {
 export const themeChoiceIsStable = always(
   now(() => {
     const before = theme.current.choice;
+    // A theme click led to this state, and its view transition did not apply the choice yet.
+    const pending = theme.current.transition && themeInteraction(lastAction.current);
     return next(() => {
       const after = theme.current.choice;
       return (
         before === null ||
         after === null ||
         after === before ||
+        pending ||
         themeInteraction(lastAction.current)
       );
     });
