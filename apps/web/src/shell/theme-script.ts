@@ -9,7 +9,8 @@ import { htmlSafeJson } from "./json.ts";
 const body = `
   const html = document.documentElement;
   const mq = window.matchMedia("(prefers-color-scheme: dark)");
-  const read = () => { try { return localStorage.getItem("phx:theme"); } catch { return null; } };
+  // \`undefined\` means that the browser blocks the storage. \`null\` means that no choice is stored.
+  const read = () => { try { return localStorage.getItem("phx:theme"); } catch { return undefined; } };
   const write = (value) => { try { value === null ? localStorage.removeItem("phx:theme") : localStorage.setItem("phx:theme", value); } catch {} };
   const resolveTheme = (choice) => choice === "system" ? (mq.matches ? "dark" : "light") : choice;
   const themeIcons = { system: "ph-desktop", light: "ph-sun", dark: "ph-moon" };
@@ -23,19 +24,31 @@ const body = `
       btn.setAttribute("aria-label", LABELS[choice] || "Toggle theme");
     });
   };
-  const applyTheme = (choice) => {
+  const currentChoice = () => html.getAttribute("data-theme-choice") || "system";
+  const render = (choice) => {
     html.setAttribute("data-theme-choice", choice);
-    write(choice === "system" ? null : choice);
     html.setAttribute("data-theme", resolveTheme(choice));
     syncIcons(choice);
   };
-  applyTheme(read() || "system");
-  mq.addEventListener("change", () => { if (!read()) applyTheme("system"); });
-  window.addEventListener("storage", (e) => e.key === "phx:theme" && applyTheme(e.newValue || "system"));
+  // Only a choice of the visitor writes to the storage.
+  const applyTheme = (choice) => {
+    write(choice === "system" ? null : choice);
+    render(choice);
+  };
+  // Shows the stored choice. When the browser blocks the storage, the page keeps its own choice.
+  const showStored = () => {
+    const stored = read();
+    render(stored === undefined ? currentChoice() : stored || "system");
+  };
+  showStored();
+  mq.addEventListener("change", () => render(currentChoice()));
+  // A storage event can be old: the browser queues the events for a page in the back/forward
+  // cache. So the script shows the current stored choice, not the value of the event.
+  window.addEventListener("storage", (e) => e.key === "phx:theme" && showStored());
   // A page from the back/forward cache keeps the attributes of the moment the visitor left it.
   // Another page can have changed the choice since then. The browser can send that storage event
-  // after pageshow, or not at all, so the script applies the stored choice before the next paint.
-  window.addEventListener("pageshow", (e) => { if (e.persisted) applyTheme(read() || "system"); });
+  // after pageshow, or not at all, so the script shows the stored choice before the next paint.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) showStored(); });
   const animateTheme = (choice, origin) => {
     if (!document.startViewTransition || !origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       applyTheme(choice);

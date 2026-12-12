@@ -74,4 +74,42 @@ describe("the theme script", () => {
     expect(facts).toEqual({ choice: "dark", theme: "dark" });
     await page.close();
   });
+
+  it("keeps the choice of the page at a restore when the browser blocks the storage", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    // A page without an origin has no `localStorage`, like a browser that blocks site data.
+    await page.setContent(
+      `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+    );
+    const facts = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(facts).toBe("dark");
+    await page.close();
+  });
+
+  it("shows the stored choice and writes nothing when an old storage event arrives", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage();
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    // Another page chose light and then dark. The browser sends the queued events later.
+    const facts = await page.evaluate(() => {
+      localStorage.setItem("phx:theme", "dark");
+      const queued = { key: "phx:theme", oldValue: null, newValue: "light" };
+      window.dispatchEvent(new StorageEvent("storage", queued));
+      return {
+        choice: document.documentElement.getAttribute("data-theme-choice"),
+        stored: localStorage.getItem("phx:theme"),
+      };
+    });
+    expect(facts).toEqual({ choice: "dark", stored: "dark" });
+    await page.close();
+  });
 });
