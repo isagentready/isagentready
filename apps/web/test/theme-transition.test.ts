@@ -2,6 +2,10 @@
  * The theme toggle animates the change with a view transition. The browser aborts a transition
  * when the page navigates or hides during it, and then rejects its `ready` promise. The theme
  * script handles that rejection, so the page reports no unhandled promise rejection.
+ *
+ * A Back can restore a page from the back/forward cache. The restored page keeps the theme
+ * attributes that it had when the visitor left it. The theme script applies the stored choice
+ * again at `pageshow`, before the browser paints the restored page.
  */
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -13,6 +17,13 @@ const abortingTransition = `
     update();
     const aborted = new DOMException("Transition was aborted because of timeout in DOM update.", "TimeoutError");
     return { ready: Promise.reject(aborted), finished: Promise.resolve(), updateCallbackDone: Promise.resolve() };
+  };
+`;
+
+/** Makes each write to `localStorage` fail, like a full storage. A read still works. */
+const fullStorage = `
+  Storage.prototype.setItem = () => {
+    throw new DOMException("The storage is full.", "QuotaExceededError");
   };
 `;
 
@@ -45,6 +56,106 @@ describe("the theme script", () => {
       "dark",
     );
     expect(errors).toEqual([]);
+    await page.close();
+  });
+
+  it("applies the stored choice when the back/forward cache restores the page", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage();
+    // The page needs a real origin for `localStorage`.
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    // Another page of the site changed the choice while this page was in the cache.
+    const facts = await page.evaluate(() => {
+      localStorage.setItem("phx:theme", "dark");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return {
+        choice: document.documentElement.getAttribute("data-theme-choice"),
+        theme: document.documentElement.getAttribute("data-theme"),
+      };
+    });
+    expect(facts).toEqual({ choice: "dark", theme: "dark" });
+    await page.close();
+  });
+
+  it("keeps the choice of the page at a restore when the browser blocks the storage", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    // A page without an origin has no `localStorage`, like a browser that blocks site data.
+    await page.setContent(
+      `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+    );
+    const facts = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(facts).toBe("dark");
+    await page.close();
+  });
+
+  it("shows the stored choice and writes nothing when an old storage event arrives", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage();
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    // Another page chose light and then dark. The browser sends the queued events later.
+    const facts = await page.evaluate(() => {
+      localStorage.setItem("phx:theme", "dark");
+      const queued = { key: "phx:theme", oldValue: null, newValue: "light" };
+      window.dispatchEvent(new StorageEvent("storage", queued));
+      return {
+        choice: document.documentElement.getAttribute("data-theme-choice"),
+        stored: localStorage.getItem("phx:theme"),
+      };
+    });
+    expect(facts).toEqual({ choice: "dark", stored: "dark" });
+    await page.close();
+  });
+
+  it("keeps the choice of the page at a restore when the storage is full", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    await page.evaluate(fullStorage);
+    const choice = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(choice).toBe("dark");
+    await page.close();
+  });
+
+  it("shows the system choice when another page clears the storage", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage({ reducedMotion: "reduce" });
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    const choice = await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      // `localStorage.clear()` on another page sends a storage event without a key.
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+      return document.documentElement.getAttribute("data-theme-choice");
+    });
+    expect(choice).toBe("system");
     await page.close();
   });
 });
