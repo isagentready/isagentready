@@ -1,12 +1,14 @@
 /**
- * Checks in Chromium that the value label of a segmented bar has 4.5:1 contrast on the pixel
- * below it (WCAG 1.4.3), at rest and on hover. A translucent segment shows the card, the track
- * and its glow through it, so only the painted pixel tells the real color below the label.
+ * Checks in Chromium that the value label of a segmented bar is readable on the pixel below it
+ * (WCAG 1.4.3), at rest and on hover. A translucent segment shows the card, the track and its
+ * glow through it, so only the painted pixel tells the real color below the label. A label has
+ * 4.5:1 on that pixel, or an outline with 4.5:1 to the label.
  */
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { chromium, type Browser, type Page } from "playwright";
+import { PNG } from "pngjs";
 import { build } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { siteStylesheetEntry } from "./build-css.ts";
@@ -47,18 +49,105 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-/** Opens a page with a card of each theme, `bg-base-100` and `bg-base-200`. */
+/** A card below a chart: its `data-theme`, its classes, its inline style and a shadow root. */
+type Surface = {
+  readonly name: string;
+  readonly theme: string;
+  readonly classes: string;
+  readonly style: string;
+  readonly shadow: boolean;
+};
+
+const surface = (name: string, values: Partial<Omit<Surface, "name">>): Surface => ({
+  name,
+  theme: "light",
+  classes: "",
+  style: "",
+  shadow: false,
+  ...values,
+});
+
+const themeSurfaces: ReadonlyArray<Surface> = [
+  surface("light base-100", { classes: "bg-base-100" }),
+  surface("light base-200", { classes: "bg-base-200" }),
+  surface("dark base-100", { theme: "dark", classes: "bg-base-100" }),
+  surface("dark base-200", { theme: "dark", classes: "bg-base-200" }),
+];
+
+const plainSurfaces: ReadonlyArray<Surface> = [
+  surface("white", { style: "background-color: white" }),
+  surface("black shadow host", { style: "background-color: black", shadow: true }),
+  surface("white with white text", {
+    style: "background-color: white; color: white; --segment: white",
+  }),
+];
+
+/** Fills that a caller can pass: translucent, opaque in another format, CSS context, named. */
+const fills = [
+  "rgb(0 0 0 / 43%)",
+  "rgb(0 0 0 / 5%)",
+  "rgb(255 255 255 / 50%)",
+  "rgb(255 255 255 / 15%)",
+  "rgba(45, 212, 168, 0.4)",
+  "rgb(25 25 25 / 48%)",
+  "rgb(8 70 20 / 61%)",
+  "oklch(0.9 0.05 90)",
+  "oklch(0.3 0.05 270 / 60%)",
+  "var(--segment)",
+  "currentColor",
+  "teal",
+  "violet",
+  "security",
+];
+
+/** Translucent fills from a fixed seed, so each run draws the same colors. */
+const seededFills = (count: number): ReadonlyArray<string> => {
+  let seed = 7;
+  const next = (limit: number): number => {
+    seed = (seed * 16_807) % 2_147_483_647;
+    return Math.floor((seed / 2_147_483_647) * limit);
+  };
+  return Array.from(
+    { length: count },
+    () => `rgb(${next(256)} ${next(256)} ${next(256)} / ${next(101)}%)`,
+  );
+};
+
+/**
+ * The color of a background image below a translucent segment is not known, so such a segment
+ * keeps a white label. The gradient card checks only the fills that do not depend on the image.
+ */
+const gradient = surface("black gradient", {
+  style: "background-image: linear-gradient(black, black)",
+});
+const gradientFills = ["rgb(0 0 0 / 5%)", "rgb(0 0 0 / 43%)", "oklch(0.9 0.05 90)", "teal"];
+
+type Case = { readonly surface: Surface; readonly fill: string };
+
+const cases: ReadonlyArray<Case> = [
+  ...[...themeSurfaces, ...plainSurfaces].flatMap((card) =>
+    fills.map((fill) => ({ surface: card, fill })),
+  ),
+  ...gradientFills.map((fill) => ({ surface: gradient, fill })),
+  ...[themeSurfaces[0], themeSurfaces[2], plainSurfaces[0]].flatMap((card) =>
+    card === undefined ? [] : seededFills(100).map((fill) => ({ surface: card, fill })),
+  ),
+];
+
+const columns = 10;
+const cellWidth = 100;
+const cellHeight = 48;
+
+/** Opens a page with one card and one chart for each case, each card at a fixed place. */
 const openPage = async (): Promise<Page> => {
   const current = browser ?? (await chromium.launch());
   browser = current;
-  const page = await current.newPage({ viewport: { width: 600, height: 600 } });
-  const card = (theme: string, surface: string): string =>
-    `<div data-theme="${theme}" class="${surface}" style="padding: 16px">
-       <div class="chart" style="width: 400px"></div></div>`;
+  const rows = Math.ceil(cases.length / columns);
+  const page = await current.newPage({
+    viewport: { width: columns * cellWidth, height: rows * cellHeight },
+  });
   const html = `<!doctype html><html data-theme="light"><head><meta charset="utf-8">
       <link rel="stylesheet" href="/assets/${stylesheet}"></head><body style="margin: 0">
-      ${card("light", "bg-base-100")}${card("light", "bg-base-200")}
-      ${card("dark", "bg-base-100")}${card("dark", "bg-base-200")}
       <script src="/segments.js"></script></body></html>`;
   await page.route(`${origin}/**`, async (route) => {
     const file = new URL(route.request().url()).pathname;
@@ -67,10 +156,88 @@ const openPage = async (): Promise<Page> => {
       : route.fulfill({ path: path.join(root, file) }));
   });
   await page.goto(`${origin}/`);
+  await page.evaluate(
+    ({ all, size }) => {
+      for (const [index, { surface: card, fill }] of all.entries()) {
+        const host = document.createElement("div");
+        host.setAttribute("data-theme", card.theme);
+        host.className = card.classes;
+        host.style.cssText = `position: absolute; overflow: hidden; left: ${
+          (index % size.columns) * size.width
+        }px; top: ${Math.floor(index / size.columns) * size.height}px; width: ${
+          size.width
+        }px; height: ${size.height - 8}px; ${card.style}`;
+        document.body.appendChild(host);
+        const chart = document.createElement("div");
+        chart.className = "chart";
+        chart.style.width = "90px";
+        (card.shadow ? host.attachShadow({ mode: "open" }) : host).appendChild(chart);
+        Reflect.get(window, "segments").renderSegmentedBar(
+          chart,
+          {
+            segments: [{ label: "segment", value: 1, color: fill }],
+            height: 32,
+            showLabels: false,
+            showValues: true,
+            showPercent: false,
+            animate: false,
+            barRadius: 0,
+            gap: 0,
+          },
+          false,
+        );
+        Reflect.set(window, `chart${index}`, chart);
+      }
+    },
+    { all: cases, size: { columns, width: cellWidth, height: cellHeight } },
+  );
   return page;
 };
 
-/** The contrast of a label color on a pixel color, both as `[r, g, b]` bytes. */
+/** The label paint of a chart and the place of its label, with the label hidden. */
+type Probe = {
+  readonly fill: string;
+  readonly halo: string | null;
+  readonly filter: string;
+  readonly x: number;
+  readonly y: number;
+};
+
+/** Puts each chart in the state, then reads its label paint and hides the label. */
+const probe = (page: Page, state: "rest" | "hover" | "leave"): Promise<ReadonlyArray<Probe>> =>
+  page.evaluate(
+    ({ count, event }) =>
+      Array.from({ length: count }, (_, index) => {
+        const chart: unknown = Reflect.get(window, `chart${index}`);
+        if (!(chart instanceof HTMLElement)) {
+          return { fill: "", halo: null, filter: "", x: 0, y: 0 };
+        }
+        const segment = chart.querySelector<SVGRectElement>(".segment");
+        const label = chart.querySelector<SVGTextElement>(".seg-value");
+        if (event !== null) {
+          segment?.dispatchEvent(new MouseEvent(event, { clientX: -500, clientY: -500 }));
+        }
+        label?.style.setProperty("visibility", "hidden");
+        const box = segment?.getBoundingClientRect();
+        const stroke = label?.getAttribute("stroke") ?? "none";
+        return {
+          fill: label?.getAttribute("fill") ?? "",
+          halo: stroke === "none" ? null : stroke,
+          filter: segment?.style.filter ?? "",
+          x: Math.floor((box?.x ?? 0) + (box?.width ?? 0) / 2),
+          y: Math.floor((box?.y ?? 0) + (box?.height ?? 0) / 2),
+        };
+      }),
+    {
+      count: cases.length,
+      event: state === "rest" ? null : state === "hover" ? "mouseenter" : "mouseleave",
+    },
+  );
+
+const bytes = (hex: string): ReadonlyArray<number> =>
+  [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+
+/** The contrast of two colors, each as `[r, g, b]` bytes. */
 const contrast = (first: ReadonlyArray<number>, second: ReadonlyArray<number>): number => {
   const luminance = (rgb: ReadonlyArray<number>): number => {
     const [r = 0, g = 0, b = 0] = rgb.map((value) => {
@@ -84,126 +251,63 @@ const contrast = (first: ReadonlyArray<number>, second: ReadonlyArray<number>): 
   return (lighter + 0.05) / (darker + 0.05);
 };
 
-type Sample = { readonly label: ReadonlyArray<number>; readonly pixel: ReadonlyArray<number> };
-
-/** The painted pixel below the label of the one segment, with the label hidden. */
-const pixelBelowLabel = async (page: Page, chart: number): Promise<ReadonlyArray<number>> => {
-  const box = await page.evaluate((index) => {
-    const element = document.querySelectorAll(".chart")[index];
-    const label = element?.querySelector<SVGTextElement>(".seg-value");
-    if (label === null || label === undefined) {
-      return null;
-    }
-    label.style.visibility = "hidden";
-    const rect = label.getBoundingClientRect();
-    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
-  }, chart);
-  expect(box).not.toBeNull();
-  const png = await page.screenshot({
-    clip: { x: box?.x ?? 0, y: box?.y ?? 0, width: 1, height: 1 },
-  });
-  const pixel = await page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const context = canvas.getContext("2d");
-    context?.drawImage(image, 0, 0);
-    return Array.from(context?.getImageData(0, 0, 1, 1).data.slice(0, 3) ?? []);
-  }, png.toString("base64"));
-  await page.evaluate((index) => {
-    const label = document
-      .querySelectorAll(".chart")
-      [index]?.querySelector<SVGTextElement>(".seg-value");
-    label?.style.removeProperty("visibility");
-  }, chart);
-  return pixel;
-};
-
-/** The fill of the value label of the chart as `[r, g, b]` bytes. */
-const labelColor = (page: Page, chart: number): Promise<ReadonlyArray<number>> =>
-  page.evaluate((index) => {
-    const text = document.querySelectorAll(".chart")[index]?.querySelector(".seg-value");
-    const canvas = document.createElement("canvas").getContext("2d");
-    if (text === null || text === undefined || canvas === null) {
-      return [];
-    }
-    canvas.fillStyle = text.getAttribute("fill") ?? "";
-    canvas.fillRect(0, 0, 1, 1);
-    return Array.from(canvas.getImageData(0, 0, 1, 1).data.slice(0, 3));
-  }, chart);
-
-/** Draws one segment of the color in the chart and samples it at rest and on hover. */
+/** The probes of a state with the painted pixel below each label. */
 const sample = async (
   page: Page,
-  chart: number,
-  color: string,
-): Promise<readonly [rest: Sample, hover: Sample]> => {
-  await page.evaluate(
-    ([index, fill]) => {
-      const element = document.querySelectorAll<HTMLElement>(".chart")[index];
-      Reflect.get(window, "segments").renderSegmentedBar(
-        element,
-        {
-          segments: [{ label: "segment", value: 1, color: fill }],
-          height: 32,
-          showLabels: false,
-          showValues: true,
-          showPercent: false,
-          animate: false,
-          barRadius: 8,
-          gap: 0,
-        },
-        false,
-      );
-    },
-    [chart, color] as const,
-  );
-  const rest = { label: await labelColor(page, chart), pixel: await pixelBelowLabel(page, chart) };
-  const segment = page.locator(".chart").nth(chart).locator(".segment");
-  await segment.dispatchEvent("mouseenter", { clientX: 0, clientY: 0 });
-  const hover = { label: await labelColor(page, chart), pixel: await pixelBelowLabel(page, chart) };
-  await segment.dispatchEvent("mouseleave", { clientX: 0, clientY: 0 });
-  expect(await labelColor(page, chart), `${color} label after hover`).toEqual(rest.label);
-  return [rest, hover];
+  state: "rest" | "hover",
+): Promise<ReadonlyArray<Probe & { readonly pixel: ReadonlyArray<number> }>> => {
+  const probes = await probe(page, state);
+  const shot = PNG.sync.read(await page.screenshot());
+  await page.evaluate(() => {
+    for (const label of document.querySelectorAll<SVGTextElement>(".seg-value")) {
+      label.style.removeProperty("visibility");
+    }
+  });
+  return probes.map((item) => {
+    const offset = (item.y * shot.width + item.x) * 4;
+    return { ...item, pixel: Array.from(shot.data.subarray(offset, offset + 3)) };
+  });
 };
 
-const charts = ["light base-100", "light base-200", "dark base-100", "dark base-200"];
-
-/** Fills that a caller can pass: translucent, opaque in another format, and a named color. */
-const fills = [
-  "rgb(0 0 0 / 43%)",
-  "rgb(0 0 0 / 5%)",
-  "rgb(255 255 255 / 50%)",
-  "rgb(255 255 255 / 15%)",
-  "rgba(45, 212, 168, 0.4)",
-  "oklch(0.9 0.05 90)",
-  "oklch(0.3 0.05 270 / 60%)",
-  "teal",
-  "violet",
-];
-
 describe("the value label of a segmented bar", () => {
-  it("has 4.5:1 contrast on the painted pixel below it, at rest and on hover", async () => {
+  it("is readable on the painted pixel below it, at rest and on hover", async () => {
     const page = await openPage();
-    const low: Array<string> = [];
-    for (const [chart, name] of charts.entries()) {
-      for (const fill of fills) {
-        const [rest, hover] = await sample(page, chart, fill);
-        for (const [state, { label, pixel }] of [
-          ["rest", rest],
-          ["hover", hover],
-        ] as const) {
-          const ratio = contrast(label, pixel);
-          if (ratio < 4.5) {
-            low.push(`${fill} on ${name} (${state}): ${ratio.toFixed(2)}:1`);
-          }
+    const rest = await sample(page, "rest");
+    const hover = await sample(page, "hover");
+    const leave = await probe(page, "leave");
+    await page.close();
+    const problems: Array<string> = [];
+    for (const [index, { surface: card, fill }] of cases.entries()) {
+      const name = `${fill} on ${card.name}`;
+      for (const [state, item] of [
+        ["rest", rest[index]],
+        ["hover", hover[index]],
+      ] as const) {
+        if (item === undefined || item.fill === "") {
+          problems.push(`${name} (${state}): no label`);
+          continue;
+        }
+        const ratio = contrast(bytes(item.fill), item.pixel);
+        const outline = item.halo === null ? 0 : contrast(bytes(item.fill), bytes(item.halo));
+        if (ratio < 4.5 && outline < 4.5) {
+          problems.push(`${name} (${state}): ${ratio.toFixed(3)}:1 on ${item.pixel.join(",")}`);
         }
       }
+      // The hover state shows the strong glow. Leaving the segment brings back the rest state.
+      expect(rest[index]?.filter, name).toContain("subtle-glow-");
+      expect(hover[index]?.filter, name).toMatch(/url\(["']?#[^)]*-glow-0/);
+      expect(hover[index]?.filter, name).not.toContain("subtle-glow-");
+      expect(leave[index], name).toMatchObject({
+        fill: rest[index]?.fill,
+        halo: rest[index]?.halo,
+        filter: rest[index]?.filter,
+      });
     }
-    await page.close();
-    expect(low).toEqual([]);
+    expect(problems).toEqual([]);
+    // An opaque named color is never close to mid grey, so its label needs no outline.
+    const named = cases.flatMap((item, index) =>
+      ["teal", "violet", "security"].includes(item.fill) ? [rest[index], hover[index]] : [],
+    );
+    expect(named.filter((item) => item?.halo !== null)).toEqual([]);
   }, 120_000);
 });

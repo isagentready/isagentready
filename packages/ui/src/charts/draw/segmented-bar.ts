@@ -1,5 +1,5 @@
 /** SegmentedBar: a horizontal stacked bar with values, a tooltip and a legend. */
-import { easeElasticOut, select, type Selection } from "d3";
+import { easeElasticOut, select, type BaseType, type Selection } from "d3";
 // The `d3` package declares no side effects, so the production build drops the side effect
 // of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
 import "d3-transition";
@@ -12,10 +12,11 @@ import {
   getThemeColors,
   labelColorOn,
   channelSpread,
-  labelColorOnEach,
+  labelPaintOnEach,
   paintedAlpha,
   paintLayers,
   sequenceColor,
+  type LabelPaint,
   type PaintLayer,
   type ThemeColors,
 } from "./theme.ts";
@@ -41,7 +42,7 @@ type Segment = {
   readonly label: string;
   readonly value: number;
   readonly color: string;
-  readonly labelColor: Readonly<Record<SegmentState, string>>;
+  readonly labelPaint: Readonly<Record<SegmentState, LabelPaint>>;
   readonly x: number;
   readonly width: number;
   readonly proportion: number;
@@ -53,21 +54,55 @@ type Group = Selection<SVGGElement, unknown, null, undefined>;
 const glowOpacity = 0.3;
 
 /**
- * The difference per channel between the canvas pixel and the pixel on the page. Chromium blends
- * the glow filter in linear RGB with 8-bit steps, and the page pixel differed by up to 2.
+ * The difference per channel between the canvas pixel and the pixel on the page below a
+ * translucent segment. The glow filters blend in sRGB, as the canvas does, but the blur and the
+ * 8-bit steps of the filter still round. In Chromium, 800 random translucent segments differed by
+ * 3 or less. 800 random opaque segments differed by 0, so an opaque segment has no tolerance.
  */
-const paintTolerance = 3;
+const translucentTolerance = 4;
+
+/** The parent of a node, or the host of its shadow root. */
+const parentOf = (node: Element): Element | null => {
+  if (node.parentElement !== null) {
+    return node.parentElement;
+  }
+  const root = node.getRootNode();
+  return root instanceof ShadowRoot ? root.host : null;
+};
 
 /**
  * The paint below the segments: a white canvas, the background of each ancestor of the chart
- * from the outermost in, and the track. A background image does not count.
+ * from the outermost in, and the track. Null when an ancestor has a background image, because
+ * the color of an image at the segment is not known.
  */
-const backdropLayers = (element: Element, track: string): ReadonlyArray<PaintLayer> => {
+const backdropLayers = (element: Element, track: string): ReadonlyArray<PaintLayer> | null => {
   const backgrounds: Array<PaintLayer> = [];
-  for (let node: Element | null = element; node !== null; node = node.parentElement) {
-    backgrounds.unshift({ color: getComputedStyle(node).backgroundColor, opacity: 1 });
+  for (let node: Element | null = element; node !== null; node = parentOf(node)) {
+    const style = getComputedStyle(node);
+    if (style.backgroundImage !== "" && style.backgroundImage !== "none") {
+      return null;
+    }
+    backgrounds.unshift({ color: style.backgroundColor, opacity: 1 });
   }
   return [{ color: "#FFFFFF", opacity: 1 }, ...backgrounds, { color: track, opacity: 1 }];
+};
+
+/**
+ * The color that the browser paints for a segment fill in the chart. A `var()` value or
+ * `currentColor` depends on the chart element, so a probe rect in the chart resolves it. An
+ * invalid fill paints black, like the segment. The value itself when the browser gives no color.
+ */
+const resolvedFill = (element: Element, color: string): string => {
+  const namespace = "http://www.w3.org/2000/svg";
+  const probe = document.createElementNS(namespace, "svg");
+  const rect = document.createElementNS(namespace, "rect");
+  rect.setAttribute("fill", color);
+  probe.appendChild(rect);
+  element.appendChild(probe);
+  const style = getComputedStyle(rect);
+  const fill = style.fill.toLowerCase() === "currentcolor" ? style.color : style.fill;
+  probe.remove();
+  return fill === "" || fill === "none" || fill.startsWith("url(") ? color : fill;
 };
 
 /** The two states of a segment. Its glow, and so the paint below its value, differs per state. */
@@ -84,29 +119,46 @@ const glowLayerOpacity: Readonly<Record<SegmentState, (alpha: number) => number>
 };
 
 /**
- * The color of the value label of a segment in each state. A translucent segment shows the
+ * The paint of the value label of a segment in each state. A translucent segment shows the
  * backdrop and its own glow through it. The label must be readable also when the page pixel
- * differs by `paintTolerance`. Without a canvas, the fill alone decides.
+ * differs by `translucentTolerance`. Close to mid grey no label color is sure to have 4.5:1, so the
+ * label gets an outline. Without a canvas, or below a translucent segment without a known backdrop,
+ * the fill alone decides.
  */
 const valueLabelColors = (
   color: string,
-  backdrop: ReadonlyArray<PaintLayer>,
-): Readonly<Record<SegmentState, string>> => {
+  backdrop: ReadonlyArray<PaintLayer> | null,
+): Readonly<Record<SegmentState, LabelPaint>> => {
   const alpha = paintedAlpha(color);
-  const labelIn = (state: SegmentState): string => {
+  // An opaque segment hides the backdrop, so an unknown backdrop matters only below a translucent one.
+  const below = alpha === 1 ? [] : backdrop;
+  const labelIn = (state: SegmentState): LabelPaint => {
     const pixel =
-      alpha === null
+      alpha === null || below === null
         ? null
         : paintLayers([
-            ...backdrop,
+            ...below,
             { color, opacity: glowLayerOpacity[state](alpha) },
             { color, opacity: 1 },
           ]);
     return pixel === null
-      ? labelColorOn(color)
-      : labelColorOnEach(channelSpread(pixel, paintTolerance));
+      ? { color: labelColorOn(color), halo: null }
+      : labelPaintOnEach(channelSpread(pixel, alpha === 1 ? 0 : translucentTolerance));
   };
   return { rest: labelIn("rest"), hover: labelIn("hover") };
+};
+
+/** Sets the fill and the outline of value labels. The outline lies below the fill. */
+const paintLabel = <Parent extends BaseType>(
+  labels: Selection<SVGTextElement, Segment, Parent, unknown>,
+  paint: (segment: Segment) => LabelPaint,
+): void => {
+  labels
+    .attr("fill", (segment) => paint(segment).color)
+    .attr("stroke", (segment) => paint(segment).halo ?? "none")
+    .attr("stroke-width", (segment) => (paint(segment).halo === null ? null : 3))
+    .attr("stroke-linejoin", "round")
+    .attr("paint-order", "stroke");
 };
 
 const percent = (segment: Segment): string => `${Math.round(segment.proportion * 100)}%`;
@@ -116,7 +168,7 @@ const layoutSegments = (
   config: SegmentedBarConfig,
   width: number,
   total: number,
-  backdrop: ReadonlyArray<PaintLayer>,
+  backdrop: ReadonlyArray<PaintLayer> | null,
 ): ReadonlyArray<Segment> => {
   const available = width - config.gap * (config.segments.length - 1);
   let x = 0;
@@ -128,7 +180,7 @@ const layoutSegments = (
       label: segment.label,
       value: segment.value,
       color,
-      labelColor: valueLabelColors(color, backdrop),
+      labelPaint: valueLabelColors(resolvedFill(element, color), backdrop),
       x,
       width: proportion * available,
       proportion,
@@ -154,7 +206,7 @@ const drawValues = (
     .attr("y", config.height / 2)
     .attr("text-anchor", "middle")
     .attr("dominant-baseline", "central")
-    .attr("fill", (segment) => segment.labelColor.rest)
+    .call((selection) => paintLabel(selection, (segment) => segment.labelPaint.rest))
     .attr("font-size", `${Math.min(config.height * 0.4, 13)}px`)
     .attr("font-weight", "700")
     .attr("font-family", "var(--font-body, sans-serif)")
@@ -231,7 +283,7 @@ const drawBars = (
     bars
       .selectAll<SVGTextElement, Segment>(".seg-value")
       .filter((label) => label.index === segment.index)
-      .attr("fill", segment.labelColor[state]);
+      .call((selection) => paintLabel(selection, () => segment.labelPaint[state]));
   };
   const rects = bars
     .selectAll<SVGRectElement, Segment>(".segment")
@@ -331,6 +383,8 @@ export const renderSegmentedBar: ChartRender<SegmentedBarConfig> = (
     createGlowFilter(defs, id(`glow-${segment.index}`), segment.color, 4, glowOpacity);
     createDimGlowFilter(defs, id(`subtle-glow-${segment.index}`), 2, glowOpacity);
   }
+  // The canvas blends in sRGB. The same color space in the filters keeps the label prediction exact.
+  defs.selectAll("filter").attr("color-interpolation-filters", "sRGB");
   const animate = animateNow && config.animate && !prefersReducedMotion();
   drawBars(element, id, bars, segments, config, animate);
   if (config.showValues) {

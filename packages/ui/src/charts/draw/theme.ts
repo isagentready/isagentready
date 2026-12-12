@@ -258,29 +258,36 @@ const opaqueLuminance = (fill: string): number | null => {
 const luminanceContrast = (first: number, second: number): number =>
   (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 
+/** The color of a text label, and the color of an outline around it, or null for no outline. */
+export type LabelPaint = { readonly color: string; readonly halo: string | null };
+
 /**
- * The color of text that lies on each of the fills in turn, for example a segment at rest and on
- * hover: white, ink or black. The first color with 4.5:1 contrast on each fill wins (WCAG 1.4.3).
- * When no color has 4.5:1 on each fill, the color with the highest lowest contrast wins.
+ * The paint of text that lies on each of the fills in turn, for example the possible pixels below
+ * a segment: white, ink or black. The first color with 4.5:1 contrast on each fill wins (WCAG
+ * 1.4.3). When no color has 4.5:1 on each fill, the color with the highest lowest contrast wins,
+ * with an outline in the opposite extreme. The text then has 4.5:1 or more on its own outline.
  *
- * A translucent fill, or a fill in another format, gives white. The color below a translucent
- * fill is not known here. `paintLayers` gives the opaque color of a stack of fills.
+ * A translucent fill, or a fill in another format, gives white without an outline. The color below
+ * a translucent fill is not known here. `paintLayers` gives the opaque color of a stack of fills.
  */
-export const labelColorOnEach = (fills: ReadonlyArray<string>): string => {
+export const labelPaintOnEach = (fills: ReadonlyArray<string>): LabelPaint => {
   const luminances = fills.flatMap((fill) => {
     const luminance = opaqueLuminance(fill);
     return luminance === null ? [] : [luminance];
   });
   if (luminances.length === 0 || luminances.length < fills.length) {
-    return "#FFFFFF";
+    return { color: "#FFFFFF", halo: null };
   }
   const lowest = (label: number): number =>
     Math.min(...luminances.map((luminance) => luminanceContrast(label, luminance)));
   const readable = labelColors.find(([, luminance]) => lowest(luminance) >= 4.5);
-  const best = labelColors.reduce((first, second) =>
+  if (readable !== undefined) {
+    return { color: readable[0], halo: null };
+  }
+  const [best] = labelColors.reduce((first, second) =>
     lowest(second[1]) > lowest(first[1]) ? second : first,
   );
-  return (readable ?? best)[0];
+  return { color: best, halo: best === "#FFFFFF" ? "#000000" : "#FFFFFF" };
 };
 
 /**
@@ -288,7 +295,7 @@ export const labelColorOnEach = (fills: ReadonlyArray<string>): string => {
  * fill wins (WCAG 1.4.3). White or black always has at least 4.58:1 on an opaque color, so an
  * opaque fill that `parseColor` reads always gets a readable color. A translucent fill gives white.
  */
-export const labelColorOn = (fill: string): string => labelColorOnEach([fill]);
+export const labelColorOn = (fill: string): string => labelPaintOnEach([fill]).color;
 
 /** One layer of paint: a CSS color and the opacity of the layer. */
 export type PaintLayer = { readonly color: string; readonly opacity: number };
