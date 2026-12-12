@@ -60,15 +60,21 @@ const isInternal = (href: string): boolean =>
 const isPlainClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
   event.button === 0 && ![event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean);
 
-/** A path without a locale prefix keeps the locale of the page. */
+/** The path of an internal href, with its dot segments resolved as the browser resolves them. */
+const resolvedPath = (href: string): string => new URL(href, "https://router.invalid").pathname;
+
+/**
+ * Each page route of the router is below a locale. A path in another locale, or without a
+ * locale, loads its document: the Worker redirects or serves it.
+ */
 const keepsLocale = (href: string, currentPath: string): boolean => {
-  const target = localeFromPath(pathOf(href));
-  return target === undefined || target === localeFromPath(currentPath);
+  const target = localeFromPath(resolvedPath(href));
+  return target !== undefined && target === localeFromPath(currentPath);
 };
 
 /**
- * The router handles a plain click on an internal link that opens in the same tab and keeps the
- * locale of the page.
+ * The router handles a plain click on an internal link that opens in the same tab and stays in
+ * the locale of the page.
  */
 const routerHandles = (
   event: MouseEvent<HTMLAnchorElement>,
