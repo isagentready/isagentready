@@ -49,13 +49,17 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-/** A card below a chart: its `data-theme`, its classes, its inline style and a shadow root. */
+/**
+ * A card below a chart: its `data-theme`, its classes and its inline style. An `open` card holds
+ * the chart in its shadow root. A `slot` card has a shadow root with a black wrapper around a slot,
+ * and the chart goes into that slot.
+ */
 type Surface = {
   readonly name: string;
   readonly theme: string;
   readonly classes: string;
   readonly style: string;
-  readonly shadow: boolean;
+  readonly shadow: "none" | "open" | "slot";
 };
 
 const surface = (name: string, values: Partial<Omit<Surface, "name">>): Surface => ({
@@ -63,7 +67,7 @@ const surface = (name: string, values: Partial<Omit<Surface, "name">>): Surface 
   theme: "light",
   classes: "",
   style: "",
-  shadow: false,
+  shadow: "none",
   ...values,
 });
 
@@ -76,8 +80,17 @@ const themeSurfaces: ReadonlyArray<Surface> = [
 
 const plainSurfaces: ReadonlyArray<Surface> = [
   surface("white", { style: "background-color: white" }),
-  surface("black shadow host", { style: "background-color: black", shadow: true }),
+  surface("black shadow host", { style: "background-color: black", shadow: "open" }),
+  surface("white host with a black slot wrapper", {
+    style: "background-color: white",
+    shadow: "slot",
+  }),
   surface("white with white text", {
+    style: "background-color: white; color: white; --segment: white",
+  }),
+  // A style rule on the segment rect makes `currentColor` and `var(--segment)` black there.
+  surface("white with white text and black segments", {
+    classes: "black-segments",
     style: "background-color: white; color: white; --segment: white",
   }),
 ];
@@ -93,6 +106,7 @@ const fills = [
   "rgb(8 70 20 / 61%)",
   "oklch(0.9 0.05 90)",
   "oklch(0.3 0.05 270 / 60%)",
+  "none",
   "var(--segment)",
   "currentColor",
   "teal",
@@ -114,13 +128,20 @@ const seededFills = (count: number): ReadonlyArray<string> => {
 };
 
 /**
- * The color of a background image below a translucent segment is not known, so such a segment
- * keeps a white label. The gradient card checks only the fills that do not depend on the image.
+ * The color of a background image below a translucent segment is not known, so the label of such
+ * a segment is white with a black outline.
  */
-const gradient = surface("black gradient", {
-  style: "background-image: linear-gradient(black, black)",
-});
-const gradientFills = ["rgb(0 0 0 / 5%)", "rgb(0 0 0 / 43%)", "oklch(0.9 0.05 90)", "teal"];
+const gradients = [
+  surface("black gradient", { style: "background-image: linear-gradient(black, black)" }),
+  surface("white gradient", { style: "background-image: linear-gradient(white, white)" }),
+];
+const gradientFills = [
+  "rgb(0 0 0 / 5%)",
+  "rgb(0 0 0 / 43%)",
+  "rgb(255 255 255 / 50%)",
+  "oklch(0.9 0.05 90)",
+  "teal",
+];
 
 type Case = { readonly surface: Surface; readonly fill: string };
 
@@ -128,7 +149,7 @@ const cases: ReadonlyArray<Case> = [
   ...[...themeSurfaces, ...plainSurfaces].flatMap((card) =>
     fills.map((fill) => ({ surface: card, fill })),
   ),
-  ...gradientFills.map((fill) => ({ surface: gradient, fill })),
+  ...gradients.flatMap((card) => gradientFills.map((fill) => ({ surface: card, fill }))),
   ...[themeSurfaces[0], themeSurfaces[2], plainSurfaces[0]].flatMap((card) =>
     card === undefined ? [] : seededFills(100).map((fill) => ({ surface: card, fill })),
   ),
@@ -147,7 +168,9 @@ const openPage = async (): Promise<Page> => {
     viewport: { width: columns * cellWidth, height: rows * cellHeight },
   });
   const html = `<!doctype html><html data-theme="light"><head><meta charset="utf-8">
-      <link rel="stylesheet" href="/assets/${stylesheet}"></head><body style="margin: 0">
+      <link rel="stylesheet" href="/assets/${stylesheet}">
+      <style>.black-segments .segment { color: black; --segment: black; }</style>
+      </head><body style="margin: 0">
       <script src="/segments.js"></script></body></html>`;
   await page.route(`${origin}/**`, async (route) => {
     const file = new URL(route.request().url()).pathname;
@@ -171,7 +194,11 @@ const openPage = async (): Promise<Page> => {
         const chart = document.createElement("div");
         chart.className = "chart";
         chart.style.width = "90px";
-        (card.shadow ? host.attachShadow({ mode: "open" }) : host).appendChild(chart);
+        if (card.shadow === "slot") {
+          host.attachShadow({ mode: "open" }).innerHTML =
+            '<div style="background: black; height: 100%"><slot></slot></div>';
+        }
+        (card.shadow === "open" ? host.attachShadow({ mode: "open" }) : host).appendChild(chart);
         Reflect.get(window, "segments").renderSegmentedBar(
           chart,
           {
@@ -198,6 +225,8 @@ const openPage = async (): Promise<Page> => {
 type Probe = {
   readonly fill: string;
   readonly halo: string | null;
+  /** True when the outline paints below the text with a width of 2 px or more. */
+  readonly outlined: boolean;
   readonly filter: string;
   readonly x: number;
   readonly y: number;
@@ -229,6 +258,8 @@ const probe = async (
         return {
           fill: label.getAttribute("fill") ?? "",
           stroke: label.getAttribute("stroke") ?? "none",
+          strokeWidth: Number.parseFloat(getComputedStyle(label).strokeWidth),
+          paintOrder: getComputedStyle(label).paintOrder,
           filter: segment.style.filter,
           x: Math.floor(box.x + box.width / 2),
           y: Math.floor(box.y + box.height / 2),
@@ -238,8 +269,12 @@ const probe = async (
   );
   return raw.map((item) =>
     item === null
-      ? { fill: "", halo: null, filter: "", x: 0, y: 0 }
-      : { ...item, halo: item.stroke === "none" ? null : item.stroke },
+      ? { fill: "", halo: null, outlined: false, filter: "", x: 0, y: 0 }
+      : {
+          ...item,
+          halo: item.stroke === "none" ? null : item.stroke,
+          outlined: item.strokeWidth >= 2 && item.paintOrder.startsWith("stroke"),
+        },
   );
 };
 
@@ -283,7 +318,8 @@ const contrastProblem = (name: string, item: Sample | undefined): ReadonlyArray<
     return [`${name}: no label`];
   }
   const ratio = contrast(bytes(item.fill), item.pixel);
-  const outline = item.halo === null ? 0 : contrast(bytes(item.fill), bytes(item.halo));
+  const outline =
+    item.halo === null || !item.outlined ? 0 : contrast(bytes(item.fill), bytes(item.halo));
   return ratio >= 4.5 || outline >= 4.5
     ? []
     : [`${name}: ${ratio.toFixed(3)}:1 on ${item.pixel.join(",")}`];
