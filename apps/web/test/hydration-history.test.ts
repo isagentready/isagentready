@@ -149,24 +149,89 @@ describe("hydrationHistory", () => {
     expect(done).toEqual(["contact"]);
   });
 
-  it("does each held commit after the commit before it has finished", async () => {
-    // A commit of the router ends after the load of its location. Two pushes in one task would
-    // write one history entry.
+  it("starts each held navigation one task after the other, without a wait for its load", async () => {
+    // A redirect, or a blocker that refuses the push, keeps a navigation open. The navigations
+    // behind it must still start.
     loadDocument("/en/about");
     const hydration = startHistory();
-    const steps: Array<string> = [];
-    const commit = (name: string) => async (): Promise<void> => {
-      steps.push(`${name} start`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      steps.push(`${name} end`);
-    };
-    const first = hydration.afterHydration(commit("contact"));
-    const second = hydration.afterHydration(commit("privacy"));
+    const started: Array<string> = [];
+    void hydration.afterHydration(() => {
+      started.push("blog");
+      return new Promise<void>(() => undefined);
+    });
+    const privacy = hydration.afterHydration(async () => {
+      started.push("privacy");
+    });
 
     await hydration.endHydration();
-    await Promise.all([first, second]);
+    await privacy;
 
-    expect(steps).toEqual(["contact start", "contact end", "privacy start", "privacy end"]);
+    expect(started).toEqual(["blog", "privacy"]);
+  });
+
+  it("starts a navigation of a held navigation, for example a redirect, after it", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const started: Array<string> = [];
+    const blog = hydration.afterHydration(async () => {
+      started.push("blog?page=1");
+      await hydration.afterHydration(async () => {
+        started.push("blog");
+      });
+    });
+
+    await hydration.endHydration();
+    await blog;
+
+    expect(started).toEqual(["blog?page=1", "blog"]);
+  });
+
+  it("drops the held navigations that did not start after a Back during the release", async () => {
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const started: Array<string> = [];
+    void hydration.afterHydration(async () => {
+      started.push("contact");
+      back("/en/about");
+    });
+    const privacy = hydration.afterHydration(async () => {
+      started.push("privacy");
+    });
+
+    await hydration.endHydration();
+    await privacy;
+
+    expect(started).toEqual(["contact"]);
+  });
+
+  it("keeps the held navigations when the server rendered another form of the loaded path", async () => {
+    // The Worker renders `/en/about` for `/en//about` without a redirect.
+    window.history.replaceState(null, "", `${origin}/en//about`);
+    document.documentElement.setAttribute("data-rendered-url", "/en/about");
+    vi.spyOn(window.performance, "getEntriesByType").mockImplementation((type) =>
+      type === "navigation"
+        ? [
+            {
+              name: `${origin}/en//about`,
+              entryType: "navigation",
+              startTime: 0,
+              duration: 0,
+              toJSON: () => ({}),
+            },
+          ]
+        : [],
+    );
+    const hydration = startHistory();
+    const started: Array<string> = [];
+    const contact = hydration.afterHydration(async () => {
+      started.push("contact");
+    });
+
+    await hydration.endHydration();
+    await contact;
+
+    expect(hydration.history.location.pathname).toBe("/en/about");
+    expect(started).toEqual(["contact"]);
   });
 
   it("does a commit at once after the end of the hydration", async () => {
@@ -268,6 +333,8 @@ describe("hydrationHistory", () => {
 
     expect(go).not.toHaveBeenCalled();
     expect(hydration.history.location.pathname).toBe("/en/privacy");
+    // The entry keeps its key: the router finds the scroll position of the entry with it.
+    expect(hydration.history.location.state.__TSR_key).toBe("previous");
     expect(hydration.notified().at(-1)).toBe("/en/privacy");
   });
 

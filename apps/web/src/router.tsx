@@ -5,7 +5,7 @@ import { createElement, type ReactElement } from "react";
 import { routeTree } from "./routeTree.gen.ts";
 import { defaultShellConfig, type ShellConfig } from "./shell/context.ts";
 import { ServerErrorPage } from "./shell/error-pages.tsx";
-import { holdCommits, routerHistoryOption } from "./shell/hydration-history.ts";
+import { afterHydration, routerHistoryOption } from "./shell/hydration-history.ts";
 import { routerUrlOptions } from "./shell/router-url-options.ts";
 
 /** The context that the Worker passes to the request handler. `server.ts` sets it. */
@@ -36,8 +36,9 @@ const makeRouter = (shell: ShellConfig, nonce: string | undefined) => {
       router.update({ ...router.options, context: { shell: dehydrated.shell } });
     },
   });
-  // A navigation during the hydration commits its location after the hydration.
-  holdCommits(router);
+  // A navigation during the hydration starts after the hydration, from the location of that time.
+  const { navigate } = router;
+  router.navigate = (options) => afterHydration(() => navigate(options));
   return router;
 };
 

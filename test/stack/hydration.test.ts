@@ -116,9 +116,9 @@ const shows = (tab: Page, heading: string) =>
   });
 
 /** Starts a client navigation of the router in the page. The test does not wait for it. */
-const navigate = (tab: Page, href: string) =>
+const navigate = (tab: Page, target: string | { readonly search: Record<string, string> }) =>
   Effect.promise(() =>
-    tab.evaluate((target) => {
+    tab.evaluate((options) => {
       // TanStack Router puts the browser router on `window`.
       const router: unknown = Reflect.get(window, "__TSR_ROUTER__");
       const go: unknown =
@@ -126,9 +126,9 @@ const navigate = (tab: Page, href: string) =>
       if (typeof go !== "function") {
         return false;
       }
-      void Reflect.apply(go, router, [{ href: target }]);
+      void Reflect.apply(go, router, [typeof options === "string" ? { href: options } : options]);
       return true;
-    }, href),
+    }, target),
   ).pipe(Effect.map((started) => expect(started).toBe(true)));
 
 /**
@@ -306,6 +306,9 @@ test(
     yield* Effect.promise(() => tab.waitForTimeout(500));
     expect(tab.url()).toBe(`${websiteUrl}/en/about`);
     expect(yield* headings(tab)).toEqual([expected]);
+    // The first navigation made its own entry: the test fails when both navigations are lost.
+    yield* Effect.promise(() => tab.evaluate(() => history.back()));
+    yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}/en/contact`));
     expect(errors).toEqual([]);
   }).pipe(Effect.scoped),
   { timeout: 180_000 },
@@ -358,6 +361,60 @@ test(
     yield* shows(tab, about);
     yield* Effect.promise(() => tab.waitForTimeout(500));
     expect(tab.url()).toBe(`${websiteUrl}/en/about#team`);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "a navigation during the hydration that redirects does not stop the navigations after it",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab: plain } = yield* hydrationTab;
+    const blog = yield* headingOf(plain, `${websiteUrl}/en/blog`);
+    const privacy = yield* headingOf(plain, `${websiteUrl}/en/privacy`);
+    // The blog loader redirects the first page to `/en/blog`.
+    const { tab, errors } = yield* actDuringHydration("/en/about", (page) =>
+      navigate(page, "/en/blog?page=1"),
+    );
+    yield* shows(tab, blog);
+    expect(tab.url()).toBe(`${websiteUrl}/en/blog`);
+    yield* navigate(tab, "/en/privacy");
+    yield* shows(tab, privacy);
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "a held navigation starts from the location after the navigations before it",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab, errors } = yield* actDuringHydration("/en/about", (page) =>
+      Effect.gen(function* () {
+        yield* navigate(page, "/en/contact");
+        yield* laterTask(page);
+        yield* navigate(page, { search: { ref: "test" } });
+      }),
+    );
+    yield* Effect.promise(() => tab.waitForURL(`${websiteUrl}/en/contact?ref=test`));
+    expect(errors).toEqual([]);
+  }).pipe(Effect.scoped),
+  { timeout: 180_000 },
+);
+
+test(
+  "a router navigation during the hydration of a path with a double slash reaches its page",
+  Effect.gen(function* () {
+    const { websiteUrl } = yield* context;
+    const { tab: plain } = yield* hydrationTab;
+    const expected = yield* headingOf(plain, `${websiteUrl}/en/contact`);
+    // The Worker renders `/en/about` for `/en//about` without a redirect: no traversal.
+    const { tab, errors } = yield* actDuringHydration("/en//about", (page) =>
+      navigate(page, "/en/contact"),
+    );
+    yield* shows(tab, expected);
+    expect(tab.url()).toBe(`${websiteUrl}/en/contact`);
     expect(errors).toEqual([]);
   }).pipe(Effect.scoped),
   { timeout: 180_000 },
