@@ -10,7 +10,10 @@ export const linearScale = (
   return nice ? scale.nice() : scale;
 };
 
-/** The extent of the values with padding. `forceZero` starts the extent at zero. */
+/**
+ * The extent of the values with padding. `forceZero` starts the extent at zero. The padding stops
+ * at the largest finite number, so a huge value does not make an end of the extent infinite.
+ */
 export const computeExtent = (
   values: ReadonlyArray<number>,
   pad = 0.1,
@@ -18,5 +21,9 @@ export const computeExtent = (
 ): readonly [number, number] => {
   const [min = 0, max = 0] = extent(values);
   const range = max - min || 1;
-  return [forceZero ? 0 : min - range * pad, max + range * pad];
+  const padding = range * pad;
+  return [
+    forceZero ? 0 : Math.max(min - padding, -Number.MAX_VALUE),
+    Math.min(max + padding, Number.MAX_VALUE),
+  ];
 };

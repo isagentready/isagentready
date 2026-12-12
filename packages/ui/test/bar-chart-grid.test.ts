@@ -56,13 +56,19 @@ describe("bar chart grid", () => {
 
   it("gives the grid mask an ID that no other element in the document has", () => {
     // The page can hold an element with the ID that the chart would take next.
+    // The other definitions of the chart take an ID with the same number.
     for (let index = 0; index < 100; index += 1) {
-      const taken = document.createElement("div");
-      taken.id = `bar-chart-grid-mask-${index}`;
-      document.body.appendChild(taken);
+      for (const suffix of ["grid-mask", "bar-grad"]) {
+        const taken = document.createElement("div");
+        taken.id = `bar-chart-${index}-${suffix}`;
+        document.body.appendChild(taken);
+      }
     }
     const chart = chartWith([10, 0], false, renderBarChart);
     expect(touches(chart)).toEqual([]);
     expect(unexplainedHoles(chart)).toEqual([]);
+    const fill = chart.querySelector(".bar")?.getAttribute("fill") ?? "";
+    const gradient = document.getElementById(/^url\(#([\w-]+)\)$/.exec(fill)?.[1] ?? "");
+    expect(gradient?.tagName.toLowerCase()).toBe("lineargradient");
   });
 });

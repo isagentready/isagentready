@@ -13,7 +13,7 @@ import {
 // The `d3` package declares no side effects, so the production build drops the side effect
 // of `d3-transition` that adds `selection.transition()`. This import keeps it in each chunk.
 import "d3-transition";
-import { animateElement, duration } from "./animations.ts";
+import { animateElement, duration, prefersReducedMotion } from "./animations.ts";
 import type { ChartRender } from "./chart-host.ts";
 import { pathTransition } from "./dom.ts";
 import { createTickFormatter } from "./formatters.ts";
@@ -54,10 +54,12 @@ type Layout = {
   readonly theme: ThemeColors;
   readonly format: (value: number) => string;
   readonly rotateLabels: boolean;
+  /** The fill of the active bar: the gradient. */
+  readonly activeFill: string;
   /** The filter of the active bar: the glow, or `none` when the theme has no glow. */
   readonly activeFilter: string;
-  /** The ID of the grid mask. */
-  readonly gridMaskId: string;
+  /** The IDs of the definitions of this chart. */
+  readonly ids: ChartIds;
 };
 
 /** An SVG path of a rectangle with only the top corners rounded. */
@@ -88,17 +90,31 @@ const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) 
 /** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
 const gridGap = 3;
 
-let gridMaskCount = 0;
+type ChartIds = {
+  readonly gridMask: string;
+  readonly gradient: string;
+  readonly glow: string;
+};
+
+let chartCount = 0;
 
 /**
- * A new ID for a grid mask. The element ID can hold a character that an unquoted `url()` does not
- * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID,
- * and the ID skips each ID that an element in the document already has.
+ * New IDs for the definitions of one chart: the grid mask, the bar gradient and the glow. The
+ * element ID can hold a character that an unquoted `url()` does not accept, and two charts without
+ * an ID would share one definition. So each draw takes its own plain IDs, and the IDs skip each ID
+ * that an element in the document already has.
  */
-const nextGridMaskId = (document: Document): string => {
-  gridMaskCount += 1;
-  const id = `bar-chart-grid-mask-${gridMaskCount}`;
-  return document.getElementById(id) === null ? id : nextGridMaskId(document);
+const nextChartIds = (document: Document): ChartIds => {
+  chartCount += 1;
+  const prefix = `bar-chart-${chartCount}`;
+  const ids = {
+    gridMask: `${prefix}-grid-mask`,
+    gradient: `${prefix}-bar-grad`,
+    glow: `${prefix}-glow`,
+  };
+  return Object.values(ids).every((id) => document.getElementById(id) === null)
+    ? ids
+    : nextChartIds(document);
 };
 
 /** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
@@ -115,7 +131,7 @@ const drawGrid = (layout: Layout): void => {
   const { g, y, theme, innerWidth, innerHeight, config } = layout;
   const mask = g
     .append("mask")
-    .attr("id", layout.gridMaskId)
+    .attr("id", layout.ids.gridMask)
     .attr("maskUnits", "userSpaceOnUse")
     .attr("maskContentUnits", "userSpaceOnUse")
     .attr("x", -gridGap)
@@ -140,7 +156,7 @@ const drawGrid = (layout: Layout): void => {
     .attr("stroke-width", 2 * gridGap)
     .attr("stroke-linejoin", "round");
   g.append("g")
-    .attr("mask", `url(#${layout.gridMaskId})`)
+    .attr("mask", `url(#${layout.ids.gridMask})`)
     .selectAll(".grid-line")
     .data(y.ticks(4))
     .enter()
@@ -165,7 +181,7 @@ const drawGrid = (layout: Layout): void => {
  * darker. So the light theme has no glow, and the gradient ends on a darker value.
  */
 const barFill = (layout: Layout, datum: BarDatum): string =>
-  datum.active === true ? `url(#${layout.element.id}-bar-grad)` : layout.theme.gridLine;
+  datum.active === true ? layout.activeFill : layout.theme.gridLine;
 const barStroke = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? "none" : getColor("sage", layout.element);
 const barFilter = (layout: Layout, datum: BarDatum): string =>
@@ -234,7 +250,7 @@ const drawBars = (layout: Layout, animate: boolean): void => {
   bars
     .on("mouseenter", (event: MouseEvent, datum) => {
       pathTransition(event, 150)
-        ?.attr("fill", `url(#${element.id}-bar-grad)`)
+        ?.attr("fill", layout.activeFill)
         .style("filter", layout.activeFilter);
       const { x, y: top } = pointerIn(element, event);
       showSimpleTooltip(element, x, top, datum.label, layout.format(datum.value));
@@ -323,6 +339,8 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
   const innerHeight = height - margin.top - margin.bottom;
   const barColor = getColor(config.color, element);
   select(element).select("svg").remove();
+  // The hovered bar goes with the old SVG, so no `mouseleave` event hides its tooltip.
+  hideTooltip(element);
   const svg = select(element)
     .append("svg")
     .attr("width", containerWidth)
@@ -338,9 +356,10 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     parsed === null
       ? barColor
       : (dark ? lab(parsed).brighter(0.5) : parsed.darker(0.5)).formatHex();
-  createBarGradient(defs, `${element.id}-bar-grad`, barColor, gradientEnd);
+  const ids = nextChartIds(element.ownerDocument);
+  createBarGradient(defs, ids.gradient, barColor, gradientEnd);
   if (dark) {
-    createGlowFilter(defs, `${element.id}-glow`, barColor, 6, 0.3);
+    createGlowFilter(defs, ids.glow, barColor, 6, 0.3);
   }
   const x = scaleBand<string>()
     .domain(data.map((datum) => datum.label))
@@ -358,10 +377,11 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     theme: getThemeColors(element),
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
-    activeFilter: dark ? `url(#${element.id}-glow)` : "none",
-    gridMaskId: nextGridMaskId(element.ownerDocument),
+    activeFill: `url(#${ids.gradient})`,
+    activeFilter: dark ? `url(#${ids.glow})` : "none",
+    ids,
   };
-  const animate = animateNow && config.animate;
+  const animate = animateNow && config.animate && !prefersReducedMotion();
   if (config.showGrid) {
     drawGrid(layout);
   }
