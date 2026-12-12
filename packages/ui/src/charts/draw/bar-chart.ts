@@ -56,6 +56,8 @@ type Layout = {
   readonly rotateLabels: boolean;
   /** The filter of the active bar: the glow, or `none` when the theme has no glow. */
   readonly activeFilter: string;
+  /** The ID of the grid mask. */
+  readonly gridMaskId: string;
 };
 
 /** An SVG path of a rectangle with only the top corners rounded. */
@@ -86,37 +88,68 @@ const left = (layout: Layout, datum: BarDatum): number => layout.x(datum.label) 
 /** The space between a grid line and the edge of a bar. It holds both half stroke widths. */
 const gridGap = 3;
 
-type GridSegment = { readonly y: number; readonly x1: number; readonly x2: number };
+let gridMaskCount = 0;
 
 /**
- * The parts of the grid line at `lineY` outside each bar that the line crosses, with a gap.
- * A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
+ * A new ID for a grid mask. The element ID can hold a character that an unquoted `url()` does not
+ * accept, and two charts without an ID would share one mask. So each mask takes its own plain ID,
+ * and the ID skips each ID that an element in the document already has.
  */
-const gridSegments = (layout: Layout, lineY: number): ReadonlyArray<GridSegment> => {
-  const { config, y, barWidth, innerWidth } = layout;
-  const crossed = config.data
-    .filter((datum) => lineY >= y(datum.value) - gridGap)
-    .map((datum) => left(layout, datum))
-    .toSorted((a, b) => a - b);
-  const starts = [0, ...crossed.map((x) => x + barWidth + gridGap)];
-  const ends = [...crossed.map((x) => x - gridGap), innerWidth];
-  return starts.flatMap((x1, index) => {
-    const x2 = ends[index] ?? innerWidth;
-    return x2 > x1 ? [{ y: lineY, x1, x2 }] : [];
-  });
+const nextGridMaskId = (document: Document): string => {
+  gridMaskCount += 1;
+  const id = `bar-chart-grid-mask-${gridMaskCount}`;
+  return document.getElementById(id) === null ? id : nextGridMaskId(document);
 };
 
+/** The value that a bar shows. The scale starts at zero, so a negative value has no height. */
+const barValue = (datum: BarDatum): number => Math.max(datum.value, 0);
+
+/**
+ * Each grid line runs the full width. A mask hides the grid within `gridGap` of each bar: the
+ * mask holds a black copy of each bar path with a stroke of twice the gap. The bars write each
+ * path to the bar and to its copy, so the gap follows each frame of the entrance animation and
+ * each shape, also the flat outline of a bar with a negative value.
+ * A grid dash next to a bar edge lowers the edge contrast below 3:1 (WCAG 1.4.11).
+ */
 const drawGrid = (layout: Layout): void => {
-  const { g, y, theme } = layout;
-  g.selectAll(".grid-line")
-    .data(y.ticks(4).flatMap((tick) => gridSegments(layout, y(tick))))
+  const { g, y, theme, innerWidth, innerHeight, config } = layout;
+  const mask = g
+    .append("mask")
+    .attr("id", layout.gridMaskId)
+    .attr("maskUnits", "userSpaceOnUse")
+    .attr("maskContentUnits", "userSpaceOnUse")
+    .attr("x", -gridGap)
+    .attr("y", -gridGap)
+    .attr("width", innerWidth + 2 * gridGap)
+    .attr("height", innerHeight + 2 * gridGap);
+  mask
+    .append("rect")
+    .attr("x", -gridGap)
+    .attr("y", -gridGap)
+    .attr("width", innerWidth + 2 * gridGap)
+    .attr("height", innerHeight + 2 * gridGap)
+    .attr("fill", "white");
+  mask
+    .selectAll(".grid-cut")
+    .data(config.data)
+    .enter()
+    .append("path")
+    .attr("class", "grid-cut")
+    .attr("fill", "black")
+    .attr("stroke", "black")
+    .attr("stroke-width", 2 * gridGap)
+    .attr("stroke-linejoin", "round");
+  g.append("g")
+    .attr("mask", `url(#${layout.gridMaskId})`)
+    .selectAll(".grid-line")
+    .data(y.ticks(4))
     .enter()
     .append("line")
     .attr("class", "grid-line")
-    .attr("x1", (segment) => segment.x1)
-    .attr("x2", (segment) => segment.x2)
-    .attr("y1", (segment) => segment.y)
-    .attr("y2", (segment) => segment.y)
+    .attr("x1", 0)
+    .attr("x2", innerWidth)
+    .attr("y1", (tick) => y(tick))
+    .attr("y2", (tick) => y(tick))
     .attr("stroke", theme.gridLine)
     .attr("stroke-dasharray", "2,3");
 };
@@ -138,33 +171,46 @@ const barStroke = (layout: Layout, datum: BarDatum): string =>
 const barFilter = (layout: Layout, datum: BarDatum): string =>
   datum.active === true ? layout.activeFilter : "none";
 
-const growBars = (
-  layout: Layout,
-  bars: Selection<SVGPathElement, BarDatum, SVGGElement, unknown>,
-  radius: number,
-): void => {
-  const { innerHeight, barWidth, y } = layout;
-  bars.attr("d", (datum) => roundedTopBar(left(layout, datum), innerHeight, barWidth, 0, radius));
+type Bars = Selection<SVGPathElement, BarDatum, SVGGElement, unknown>;
+
+/** The path of a bar with the height, from the baseline up. */
+const barPath = (layout: Layout, datum: BarDatum, height: number, radius: number): string =>
+  roundedTopBar(left(layout, datum), layout.innerHeight - height, layout.barWidth, height, radius);
+
+/** The final height of a bar. */
+const barHeight = (layout: Layout, datum: BarDatum): number =>
+  layout.innerHeight - layout.y(barValue(datum));
+
+/** Writes the path of each bar to the bar and to its copy in the grid mask, if the grid shows. */
+const pathWriter = (layout: Layout, bars: Bars): ((index: number, path: string) => void) => {
+  const nodes = bars.nodes();
+  const cuts = layout.g.selectAll<SVGPathElement, unknown>(".grid-cut").nodes();
+  return (index, path) => {
+    nodes[index]?.setAttribute("d", path);
+    cuts[index]?.setAttribute("d", path);
+  };
+};
+
+const growBars = (layout: Layout, bars: Bars, radius: number): void => {
+  const write = pathWriter(layout, bars);
   bars.each((datum, index, nodes) => {
+    write(index, barPath(layout, datum, 0, radius));
+    const height = interpolate(0, barHeight(layout, datum));
     const node = nodes[index];
-    const target = innerHeight - y(datum.value);
-    const x = left(layout, datum);
     if (node !== undefined) {
+      // A named transition: the hover transition of the fill does not stop the growth.
       select(node)
-        .transition()
+        .transition("grow")
         .duration(duration.slow)
         .delay(index * duration.stagger)
         .ease(easeElasticOut.amplitude(1.01).period(0.7))
-        .attrTween("d", () => {
-          const height = interpolate(0, target);
-          return (t) => roundedTopBar(x, innerHeight - height(t), barWidth, height(t), radius);
-        });
+        .tween("d", () => (t) => write(index, barPath(layout, datum, height(t), radius)));
     }
   });
 };
 
 const drawBars = (layout: Layout, animate: boolean): void => {
-  const { element, config, g, innerHeight, barWidth, y } = layout;
+  const { element, config, g, barWidth } = layout;
   const radius = Math.min(config.barRadius, barWidth / 2);
   const bars = g
     .selectAll<SVGPathElement, BarDatum>(".bar")
@@ -180,14 +226,9 @@ const drawBars = (layout: Layout, animate: boolean): void => {
   if (animate) {
     growBars(layout, bars, radius);
   } else {
-    bars.attr("d", (datum) =>
-      roundedTopBar(
-        left(layout, datum),
-        y(datum.value),
-        barWidth,
-        innerHeight - y(datum.value),
-        radius,
-      ),
+    const write = pathWriter(layout, bars);
+    bars.each((datum, index) =>
+      write(index, barPath(layout, datum, barHeight(layout, datum), radius)),
     );
   }
   bars
@@ -216,7 +257,7 @@ const drawValues = (layout: Layout, animate: boolean): void => {
     .append("text")
     .attr("class", "value-label")
     .attr("x", (datum) => left(layout, datum) + barWidth / 2)
-    .attr("y", (datum) => y(datum.value) - 10)
+    .attr("y", (datum) => y(barValue(datum)) - 10)
     .attr("text-anchor", "middle")
     .attr("fill", theme.text)
     .attr("font-size", "11px")
@@ -310,14 +351,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     config,
     g: svg.append("g").attr("transform", `translate(${margin.left}, ${margin.top})`),
     x,
-    y: linearScale(
-      computeExtent(
-        data.map((datum) => datum.value),
-        0.15,
-        true,
-      ),
-      [innerHeight, 0],
-    ),
+    y: linearScale(computeExtent(data.map(barValue), 0.15, true), [innerHeight, 0]),
     innerWidth,
     innerHeight,
     barWidth: x.bandwidth(),
@@ -325,6 +359,7 @@ export const renderBarChart: ChartRender<BarChartConfig> = (element, config, ani
     format: createTickFormatter(config.valueFormat),
     rotateLabels,
     activeFilter: dark ? `url(#${element.id}-glow)` : "none",
+    gridMaskId: nextGridMaskId(element.ownerDocument),
   };
   const animate = animateNow && config.animate;
   if (config.showGrid) {
