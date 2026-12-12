@@ -2,6 +2,10 @@
  * The theme toggle animates the change with a view transition. The browser aborts a transition
  * when the page navigates or hides during it, and then rejects its `ready` promise. The theme
  * script handles that rejection, so the page reports no unhandled promise rejection.
+ *
+ * A Back can restore a page from the back/forward cache. The restored page keeps the theme
+ * attributes that it had when the visitor left it. The theme script applies the stored choice
+ * again at `pageshow`, before the browser paints the restored page.
  */
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -45,6 +49,29 @@ describe("the theme script", () => {
       "dark",
     );
     expect(errors).toEqual([]);
+    await page.close();
+  });
+
+  it("applies the stored choice when the back/forward cache restores the page", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage();
+    // The page needs a real origin for `localStorage`.
+    await page.route("https://isagentready.com/en", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html><head><script>${themeScript()}</script></head><body></body></html>`,
+      }),
+    );
+    await page.goto("https://isagentready.com/en");
+    // Another page of the site changed the choice while this page was in the cache.
+    const facts = await page.evaluate(() => {
+      localStorage.setItem("phx:theme", "dark");
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return {
+        choice: document.documentElement.getAttribute("data-theme-choice"),
+        theme: document.documentElement.getAttribute("data-theme"),
+      };
+    });
+    expect(facts).toEqual({ choice: "dark", theme: "dark" });
     await page.close();
   });
 });

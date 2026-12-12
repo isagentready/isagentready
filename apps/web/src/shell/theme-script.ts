@@ -32,6 +32,10 @@ const body = `
   applyTheme(read() || "system");
   mq.addEventListener("change", () => { if (!read()) applyTheme("system"); });
   window.addEventListener("storage", (e) => e.key === "phx:theme" && applyTheme(e.newValue || "system"));
+  // A page from the back/forward cache keeps the attributes of the moment the visitor left it.
+  // Another page can have changed the choice since then. The browser can send that storage event
+  // after pageshow, or not at all, so the script applies the stored choice before the next paint.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) applyTheme(read() || "system"); });
   const animateTheme = (choice, origin) => {
     if (!document.startViewTransition || !origin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       applyTheme(choice);
