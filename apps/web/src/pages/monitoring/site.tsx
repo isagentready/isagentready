@@ -1232,7 +1232,12 @@ const FirstBaselineScan = ({
         action="start_baseline_scan"
         className="mt-5"
       >
-        <Button type="submit" variant="primary" size="lg">
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="h-auto max-w-full py-3 whitespace-normal wrap-anywhere"
+        >
           {`${m.default_scan_8400fc32({}, { locale })} ${displayValue(view.site.domain)}`}
         </Button>
       </ActionForm>

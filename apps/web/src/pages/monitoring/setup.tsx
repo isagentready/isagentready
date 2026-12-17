@@ -391,7 +391,7 @@ const ProofHandoff = ({
         role="alert"
         className="mt-2 hidden text-xs font-medium text-error-strong"
       />
-      <div className="mt-3 space-y-1 text-xs leading-relaxed text-base-content/70">
+      <div className="mt-3 space-y-1 text-xs leading-relaxed text-base-content/70 wrap-anywhere">
         {handoff.summary.map((line) => (
           <p key={line}>{line}</p>
         ))}
