@@ -232,7 +232,10 @@ const EmailConfirmation = ({
       <h2 className="text-editorial-heading mt-5 text-3xl">{copy.inboxHeading}</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-base-content/70">
         {copy.inboxPrefix}{" "}
-        <strong className="font-semibold text-base-content">{form.maskedEmail}</strong>.
+        <strong className="font-semibold text-base-content wrap-anywhere">
+          {form.maskedEmail}
+        </strong>
+        .
       </p>
       <p className="mt-3 text-sm leading-relaxed text-base-content/70">{copy.inboxSupport}</p>
       {message !== null && (
