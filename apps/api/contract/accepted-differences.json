@@ -1,5 +1,30 @@
 [
   {
+    "difference": "paths > /api/v1/monitoring/sites > operations > POST > responses > 201 > management_token > writeOnly",
+    "value": { "from": true, "to": false },
+    "reason": "The site claim response returns management_token, so the produced document does not mark it writeOnly (#205). The Phoenix baseline keeps the flag."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels > operations > POST > responses > 201 > webhook_secret > writeOnly",
+    "value": { "from": true, "to": false },
+    "reason": "The channel create response returns webhook_secret, so the produced document does not mark it writeOnly (#205). The Phoenix baseline keeps the flag."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/channels/{channel_id}/rotate-secret > operations > POST > responses > 200 > webhook_secret > writeOnly",
+    "value": { "from": true, "to": false },
+    "reason": "The secret rotation response returns webhook_secret, so the produced document does not mark it writeOnly (#205). The Phoenix baseline keeps the flag."
+  },
+  {
+    "difference": "components > schemas > MonitoringChannelResponse > webhook_secret > writeOnly",
+    "value": { "from": true, "to": false },
+    "reason": "MonitoringChannelResponse returns webhook_secret, so the produced document does not mark it writeOnly (#205). The Phoenix baseline keeps the flag."
+  },
+  {
+    "difference": "components > schemas > MonitoringClaimResponse > management_token > writeOnly",
+    "value": { "from": true, "to": false },
+    "reason": "MonitoringClaimResponse returns management_token, so the produced document does not mark it writeOnly (#205). The Phoenix baseline keeps the flag."
+  },
+  {
     "difference": "paths > added",
     "value": ["/api/v1/scans/{id}/cancel", "/api/v2/scans/{domain}/report"],
     "reason": "New endpoints. The Phoenix application had no cancel endpoint: only the LiveView that started a scan could cancel it. The report endpoint of contract 4.0 serves the scans of methodology 2027-01; the v1 endpoint keeps its shape."
