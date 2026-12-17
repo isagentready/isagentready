@@ -43,7 +43,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /** The project of this repository in Fallow Cloud. */
 export const FALLOW_PROJECT_ID = "isagentready/isagentready";
 
-/** The beacon needs an explicit endpoint: without one it sends nothing. */
+/** Default Fallow Cloud ingest endpoint when `FALLOW_API_URL` is unset. `createCpuProfiler` requires an explicit endpoint. */
 const DEFAULT_ENDPOINT = "https://api.fallow.cloud";
 const PUBLISHABLE_INGEST_KEY_PREFIX = "fallow_pub_k1_";
 const SERVER_INGEST_KEY_PREFIX = "fallow_srv_k1_";
