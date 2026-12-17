@@ -34,7 +34,7 @@ export type IdentityChange = {
 export const identityChanges: ReadonlyArray<IdentityChange> = [
   {
     status: "planned",
-    date: "2026-12-23",
+    date: "2026-12-24",
     summary: {
       en: "The monitoring ownership check for /.well-known/isagentready-verification.txt will send the IsAgentReady audit user agent instead of mint/1.11.0. The scan and audit user agents and the JA4 fingerprints do not change.",
       nl: "De eigendomscontrole voor monitoring op /.well-known/isagentready-verification.txt gaat de IsAgentReady-audit-user-agent sturen in plaats van mint/1.11.0. De user agents van scans en audits en de JA4-fingerprints veranderen niet.",
