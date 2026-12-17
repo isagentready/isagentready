@@ -6,7 +6,8 @@
  *   SHA (`FALLOW_COMMIT_SHA`). Local development, test lanes and preview stages have no key.
  * - The beacon of `@fallow-cli/beacon/cloudflare` reads the counters in each isolate and pushes
  *   the deltas to the one `FallowCoverageRelay` Durable Object. The relay sends them to Fallow
- *   Cloud at a fixed total rate, so the ingest rate does not grow with the number of isolates.
+ *   Cloud at most once per 30 seconds (or slower when ingest sets a longer pace), so the ingest
+ *   rate does not grow with the number of isolates.
  */
 import {
   type CloudflareBeacon,
@@ -23,7 +24,7 @@ import * as Str from "effect/String";
 /** The project of this repository in Fallow Cloud. */
 export const FALLOW_PROJECT_ID = "isagentready/isagentready";
 
-/** The beacon needs an explicit endpoint: without one it sends nothing. */
+/** Default Fallow Cloud ingest endpoint when `FALLOW_API_URL` is unset. */
 const DEFAULT_ENDPOINT = "https://api.fallow.cloud";
 const PUBLISHABLE_INGEST_KEY_PREFIX = "fallow_pub_k1_";
 const SERVER_INGEST_KEY_PREFIX = "fallow_srv_k1_";
@@ -155,7 +156,7 @@ export const apiCoverageBeacon = (
         coverageOrigin: "production",
         runtimeSurface: "api-worker",
         relay,
-        // One push in each interval for each isolate, as the relay sends once in 30 seconds.
+        // One push in each interval for each isolate, matching the 30-second minimum relay interval.
         minFlushIntervalMs: 30_000,
         neverCalledPaths: FETCH_ONLY_PATHS,
         // Workers Logs keep this line. It names the reason, never the key.
