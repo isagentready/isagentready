@@ -280,11 +280,13 @@ export const latestResultsStatement = (limit: number): PageStatement => ({
 });
 
 /**
- * The websites per week of their first scan, for the growth line of the home page. It reads one
- * row per website (5 336 at the production count), because the table has no index on the time.
+ * The websites with a completed scan per week in which the service first saw them, for the growth
+ * line of the home page. It reads one row and one entry of `scans_completed_by_website` per
+ * website (5 336 websites at the production count), because the table has no index on the time.
  */
 export const websitesPerWeekStatement: PageStatement = {
-  sql: `SELECT inserted_at / 604800000 AS week, count(*) AS websites FROM websites
+  sql: `SELECT inserted_at / 604800000 AS week, count(*) AS websites FROM websites AS w
+  WHERE EXISTS (SELECT 1 FROM scans AS s WHERE s.website_id = w.id AND s.status = 'completed')
   GROUP BY week ORDER BY week`,
   params: [],
 };

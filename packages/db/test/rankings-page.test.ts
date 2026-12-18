@@ -303,7 +303,7 @@ describe("Rankings.homeActivity", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("counts the new websites per week", () =>
+  it.effect("counts the new websites with a completed scan per week", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
       for (const [domain, at] of [
@@ -312,8 +312,10 @@ describe("Rankings.homeActivity", () => {
         ["c.example", 12 * WEEK],
       ] as const) {
         yield* TestClock.setTime(at);
-        yield* website(domain);
+        yield* completedScan((yield* website(domain)).id, { score: 60, at });
       }
+      // A website whose scan did not complete is not a scanned website.
+      yield* website("no-scan.example");
       expect((yield* rankings.homeActivity(4)).weeks).toEqual([
         { week: 10, websites: 2 },
         { week: 12, websites: 1 },

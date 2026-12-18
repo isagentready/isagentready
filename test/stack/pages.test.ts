@@ -116,6 +116,9 @@ const allSites = [
   })),
 ];
 
+/** The ranked websites and the two websites with a completed scan that has no rank. */
+const SCANNED_SITES = allSites.length + 2;
+
 const siteOf = (domain: string) =>
   Option.getOrUndefined(Arr.findFirst(allSites, (site) => visibleDomain(site.domain) === domain));
 
@@ -141,7 +144,7 @@ test(
     expect(headers["cache-control"]).toBe("private, max-age=300");
     expect(rowDomains(html)).toEqual(shown(Arr.take(byScore, 25)));
     expect(textOf(html)).toContain("64 websites ranked.");
-    expect(html).toContain("Showing 1–25 of 64 websites");
+    expect(html).toContain("Showing 1 to 25 of 64 websites");
     expect(html).toContain('<link rel="canonical" href="https://isagentready.com/en/rankings"');
     expect(html).toContain('"@type":"ItemList"');
     expect(html).toContain('"numberOfItems":64');
@@ -208,7 +211,7 @@ test(
         Array.from(Str.matchAll(/data-home-stat=""[^>]*>([^<]*)</gu)(stats)),
         (match) => match[1],
       );
-      expect(Arr.take(values, 2)).toEqual(["64", String(average)]);
+      expect(Arr.take(values, 2)).toEqual([String(SCANNED_SITES), String(average)]);
       expect(textOf(stats)).toContain(`${average}/100`);
       expect(homeDomains(html)).toEqual(Arr.take(byScore, 6));
       expect(between(html, 'id="home-top-rankings"', "</section>")).toContain(
@@ -252,16 +255,16 @@ test(
     // A card in view keeps the value of the server: it does not drop to 0 and count up again.
     for (const delay of [50, 400, 1200]) {
       yield* Effect.promise(() => tab.waitForTimeout(delay));
-      expect(Arr.take(yield* counts(), 1)).toEqual(["64"]);
+      expect(Arr.take(yield* counts(), 1)).toEqual([String(SCANNED_SITES)]);
     }
     yield* Effect.promise(() =>
       tab.goto(`${websiteUrl}/en/rankings`, { waitUntil: "networkidle" }),
     );
     yield* Effect.promise(() => tab.locator('nav a[href="/en/"]').first().click());
     yield* Effect.promise(() =>
-      tab.locator("#home-top-rankings ol li").first().waitFor({ timeout: 20_000 }),
+      tab.locator("#home-top-rankings ol > li").first().waitFor({ timeout: 20_000 }),
     );
-    expect(yield* Effect.promise(() => tab.locator("#home-top-rankings ol li").count())).toBe(6);
+    expect(yield* Effect.promise(() => tab.locator("#home-top-rankings ol > li").count())).toBe(6);
     expect(problems).toEqual([]);
   }).pipe(Effect.scoped),
 );
