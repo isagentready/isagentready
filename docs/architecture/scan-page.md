@@ -86,9 +86,8 @@ The reads come from `apps/api/src/scanPage/load.ts` (inferred from the code, not
 
 | Page | D1 queries | R2 reads |
 | --- | --- | --- |
-| Completed scan | 4: the scan row, the history (at most 10 rows), the website row, the latest published benchmark | 1: the scan document, with its stored public snapshot |
-| Completed scan with `compare_to` | 5: as above, plus the compared scan row | 2 |
-| Completed scan, the place in the rankings (`position`) | 1: `Rankings.rankOf`. Absent when the scan is not the ranked scan of the website | 0 |
+| Completed scan | 5: the scan row, the history (at most 10 rows), the website row, the place in the rankings (`position`, absent when the scan is not the ranked one), the latest published benchmark | 1: the scan document, with its stored public snapshot |
+| Completed scan with `compare_to` | 6: as above, plus the compared scan row | 2 |
 | Pending scan | 4: the scan row, the history, the website row, the queue position | 0 |
 | Running, failed or canceled scan | 3: the scan row, the history, the website row | 0 |
 | Domain without a scan | 1: the scan row | 0 |
