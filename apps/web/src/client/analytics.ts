@@ -277,15 +277,16 @@ export const installAnalytics = (
   config: AnalyticsClientConfig | null,
   win: AnalyticsWindow,
   doc: AnalyticsDocument,
+  onConsentChange?: (permitted: boolean) => void,
 ): AnalyticsController => {
   const token = config?.token;
   const host = config?.host;
-  if (
-    typeof token !== "string" ||
-    token === "" ||
-    typeof host !== "string" ||
-    !ALLOWED_HOSTS.has(host)
-  ) {
+  const hasPostHog =
+    typeof token === "string" &&
+    token !== "" &&
+    typeof host === "string" &&
+    ALLOWED_HOSTS.has(host);
+  if (!hasPostHog && onConsentChange === undefined) {
     return disabled;
   }
   const local = attempt(() => win.localStorage);
@@ -360,7 +361,7 @@ export const installAnalytics = (
     return write(tab, SESSION_KEY, value) ? value : null;
   };
   const capture = (event: string, properties: Readonly<Record<string, string>>): boolean => {
-    if (!permitted()) {
+    if (!hasPostHog || !permitted()) {
       return false;
     }
     const visit = session();
@@ -450,6 +451,7 @@ export const installAnalytics = (
       opener.focus?.();
     }
     opener = null;
+    onConsentChange?.(permitted());
     pageview();
   };
   doc.querySelector("[data-analytics-allow]")?.addEventListener?.("click", () => choose("allow"));
@@ -482,8 +484,14 @@ export const installAnalytics = (
   }
   const consent = asConsent(read(local, CONSENT_KEY));
   show(!blocked() && (consent === null || consent.expires <= now()));
+  onConsentChange?.(permitted());
   win.addEventListener("storage", (event) => {
-    if (event.key !== CONSENT_KEY || permitted()) {
+    if (event.key !== CONSENT_KEY) {
+      return;
+    }
+    const allowed = permitted();
+    onConsentChange?.(allowed);
+    if (allowed) {
       return;
     }
     remove(tab, [SESSION_KEY, PENDING_KEY]);

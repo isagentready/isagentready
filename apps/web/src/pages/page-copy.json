@@ -422,7 +422,7 @@
         },
         {
           "title": "Analytics and error tracking",
-          "body": "With your consent, PostHog measures public page visits, accepted browser scan requests and their viewed outcomes, clicks on copy buttons, and tool choices in the install card. Events contain a random session identifier, language, device category, public page type or blog slug, a recognized referral service, and the fixed name of a copied snippet or a chosen tool. The copied text is never sent. Scanned domains, input values, email addresses, query strings and private access links are excluded. Private audit, monitoring and workspace pages are excluded. We do not enable session recordings, automatic click tracking, advertising or identified person profiles. PostHog necessarily receives your network address to deliver requests; geographic enrichment is disabled. Your choice is saved for 180 days. A random session identifier and temporary scan correlation are saved in this tab only after permission. You can withdraw permission through Analytics settings; Do Not Track and Global Privacy Control are honored. Application errors are recorded with Sentry; error reports can contain an IP address and request details and are deleted automatically after a limited period."
+          "body": "With your consent, PostHog measures public page visits, accepted browser scan requests and their viewed outcomes, clicks on copy buttons, and tool choices in the install card. Events contain a random session identifier, language, device category, public page type or blog slug, a recognized referral service, and the fixed name of a copied snippet or a chosen tool. The copied text is never sent. Scanned domains, input values, email addresses, query strings and private access links are excluded. Private audit, monitoring and workspace pages are excluded. We do not enable session recordings, automatic click tracking, advertising or identified person profiles. PostHog necessarily receives your network address to deliver requests; geographic enrichment is disabled. With the same consent, Fallow Cloud collects anonymous browser code coverage, loaded script chunk paths, client script errors and Chromium browser performance timings so we can remove unused client code and fix browser bugs. Fallow Cloud sets no cookies, stores nothing in your browser and receives no page URLs, query strings, form inputs or scanned domains; it receives your network address only to deliver requests. Your choice is saved for 180 days. A random session identifier and temporary scan correlation are saved in this tab only after permission. You can withdraw permission through Analytics settings; Do Not Track and Global Privacy Control are honored. Application errors are recorded with Sentry; error reports can contain an IP address and request details and are deleted automatically after a limited period."
         },
         {
           "title": "Technically necessary data",
@@ -430,7 +430,7 @@
         },
         {
           "title": "Processors and hosting",
-          "body": "The application and database run on Fly.io in the Amsterdam region. PDF reports are stored in Tigris object storage (through Fly.io). Emails are sent through Resend. Analytics run on PostHog (EU hosting) and error tracking on Sentry. Data processing agreements apply to these providers and data is processed within the EU unless the provider documents otherwise."
+          "body": "The application and database run on Fly.io in the Amsterdam region. PDF reports are stored in Tigris object storage (through Fly.io). Emails are sent through Resend. Analytics run on PostHog (EU hosting), consented browser diagnostics on Fallow Cloud, and error tracking on Sentry. Data processing agreements apply to these providers and data is processed within the EU unless the provider documents otherwise."
         },
         {
           "title": "Retention",
@@ -472,7 +472,7 @@
         },
         {
           "title": "Analytics en foutregistratie",
-          "body": "Met jouw toestemming meet PostHog bezoeken aan openbare pagina's, geaccepteerde scans in de browser en de bekeken resultaten daarvan, klikken op kopieerknoppen en de keuze van een tool in de installatiekaart. Gebeurtenissen bevatten een willekeurig sessienummer, taal, apparaatcategorie, openbaar paginatype of blogslug, een herkende verwijzingsdienst en de vaste naam van een gekopieerd fragment of een gekozen tool. De gekopieerde tekst wordt nooit verstuurd. Gescande domeinen, invoervelden, e-mailadressen, querystrings en privélinks worden uitgesloten. Privépagina's voor audits, monitoring en workspaces worden niet gemeten. We gebruiken geen sessieopnames, automatische klikregistratie, advertenties of geïdentificeerde persoonsprofielen. PostHog ontvangt je netwerkadres om verzoeken te verwerken; geografische verrijking is uitgeschakeld. Je keuze wordt 180 dagen bewaard. Een willekeurig sessienummer en tijdelijke scankoppeling worden alleen na toestemming in dit tabblad opgeslagen. Je kunt toestemming intrekken via Analyticsinstellingen; Do Not Track en Global Privacy Control worden gerespecteerd. Fouten in de applicatie worden geregistreerd met Sentry; foutmeldingen kunnen een IP-adres en request-gegevens bevatten en worden na een beperkte periode automatisch verwijderd."
+          "body": "Met jouw toestemming meet PostHog bezoeken aan openbare pagina's, geaccepteerde scans in de browser en de bekeken resultaten daarvan, klikken op kopieerknoppen en de keuze van een tool in de installatiekaart. Gebeurtenissen bevatten een willekeurig sessienummer, taal, apparaatcategorie, openbaar paginatype of blogslug, een herkende verwijzingsdienst en de vaste naam van een gekopieerd fragment of een gekozen tool. De gekopieerde tekst wordt nooit verstuurd. Gescande domeinen, invoervelden, e-mailadressen, querystrings en privélinks worden uitgesloten. Privépagina's voor audits, monitoring en workspaces worden niet gemeten. We gebruiken geen sessieopnames, automatische klikregistratie, advertenties of geïdentificeerde persoonsprofielen. PostHog ontvangt je netwerkadres om verzoeken te verwerken; geografische verrijking is uitgeschakeld. Met dezelfde toestemming verzamelt Fallow Cloud anonieme browser-codedekking, geladen scriptbundels, clientfouten en Chromium-prestatiemetingen om ongebruikte clientcode te verwijderen en browserfouten op te lossen. Fallow Cloud plaatst geen cookies, slaat niets op in je browser en ontvangt geen pagina-URL's, querystrings, invoervelden of gescande domeinen; het ontvangt je netwerkadres alleen om verzoeken te verwerken. Je keuze wordt 180 dagen bewaard. Een willekeurig sessienummer en tijdelijke scankoppeling worden alleen na toestemming in dit tabblad opgeslagen. Je kunt toestemming intrekken via Analyticsinstellingen; Do Not Track en Global Privacy Control worden gerespecteerd. Fouten in de applicatie worden geregistreerd met Sentry; foutmeldingen kunnen een IP-adres en request-gegevens bevatten en worden na een beperkte periode automatisch verwijderd."
         },
         {
           "title": "Technisch noodzakelijke gegevens",
@@ -480,7 +480,7 @@
         },
         {
           "title": "Verwerkers en hosting",
-          "body": "De applicatie en database draaien bij Fly.io in de regio Amsterdam. PDF-rapporten worden opgeslagen in Tigris-objectopslag (via Fly.io). E-mails worden verzonden via Resend. Analytics via PostHog (EU-hosting) en foutregistratie via Sentry. Met deze partijen zijn verwerkersovereenkomsten van toepassing en gegevens worden binnen de EU verwerkt, tenzij de verwerker zelf anders documenteert."
+          "body": "De applicatie en database draaien bij Fly.io in de regio Amsterdam. PDF-rapporten worden opgeslagen in Tigris-objectopslag (via Fly.io). E-mails worden verzonden via Resend. Analytics via PostHog (EU-hosting), clientdiagnostiek na toestemming via Fallow Cloud en foutregistratie via Sentry. Met deze partijen zijn verwerkersovereenkomsten van toepassing en gegevens worden binnen de EU verwerkt, tenzij de verwerker zelf anders documenteert."
         },
         {
           "title": "Bewaartermijnen",
@@ -501,5 +501,5 @@
       "contact_link": "Naar contact"
     }
   },
-  "privacyLastUpdated": "2026-12-08"
+  "privacyLastUpdated": "2026-12-18"
 }

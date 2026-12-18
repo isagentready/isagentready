@@ -193,6 +193,7 @@ export const PageLayout = (): ReactElement => {
       <main id="main-content" className="relative z-0 flex flex-1 flex-col">
         <AnalyticsPageElement
           config={context.shell.analytics}
+          browserCoverage={context.shell.browserCoverage}
           page={page}
           pageKey={pageKey}
           scanId={nav.analyticsScanId}
@@ -213,7 +214,9 @@ export const PageFooter = ({ context }: { readonly context: PageContext }): Reac
     locale={context.locale}
     siteConfig={shellSite(context.shell)}
     legalExtra={
-      context.shell.analytics === null ? null : <AnalyticsSettingsButton locale={context.locale} />
+      context.shell.analytics === null && context.shell.browserCoverage === null ? null : (
+        <AnalyticsSettingsButton locale={context.locale} />
+      )
     }
   />
 );

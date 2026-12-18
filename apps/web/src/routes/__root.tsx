@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { AnalyticsConsent } from "../shell/analytics.tsx";
-import type { RouterContext } from "../shell/context.ts";
+import type { RouterContext, ShellConfig } from "../shell/context.ts";
 import { NotFoundPage, ServerErrorPage } from "../shell/error-pages.tsx";
 import { notFoundHead, serverErrorHead, type Head } from "../shell/head.ts";
 import { renderedUrl } from "../shell/hydration-history.ts";
@@ -18,6 +18,9 @@ import stylesheet from "../styles.css?url";
 
 const skipLinkClass =
   "sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-content focus:rounded-xl focus:font-display focus:font-bold focus:text-sm focus:uppercase focus:tracking-wide focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-focus-ring";
+
+const hasConsentUi = (shell: ShellConfig): boolean =>
+  shell.analytics !== null || shell.browserCoverage !== null;
 
 /**
  * The document of every page. A port of `root.html.heex`. The scroll padding keeps anchor, focus
@@ -58,7 +61,7 @@ const RootDocument = ({ children }: { readonly children: ReactNode }): ReactElem
           {m.default_skip_to_content_83d34964()}
         </a>
         {children}
-        {shell.analytics === null ? null : <AnalyticsConsent locale={getLocale()} />}
+        {hasConsentUi(shell) ? <AnalyticsConsent locale={getLocale()} /> : null}
         <Scripts />
       </body>
     </html>

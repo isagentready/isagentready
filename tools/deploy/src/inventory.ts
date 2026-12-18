@@ -45,21 +45,39 @@ import { DeployError } from "./plan.ts";
 const STACK_MODULE = "alchemy.run.ts";
 const RUNNER_SOURCE = "apps/scan-runner/src/";
 const API_WORKER_ENTRY = "apps/api/src/worker.ts";
+const WEB_ROUTER_ENTRY = "apps/web/src/router.tsx";
+const WEB_ROUTES_PREFIX = "apps/web/src/routes/";
 /** Git-ignored generated files and deploy-time-only modules eliminated by `__ALCHEMY_RUNTIME__`. */
 const SKIPPED_MODULES = new Set([
   "packages/rendering/src/font-data.ts",
   "apps/api/src/config/workerCoverage.ts",
+  "apps/web/src/routeTree.gen.ts",
+  "apps/web/src/Website.ts",
+  "apps/web/src/server.ts",
 ]);
-const GENERATED_PREFIXES: ReadonlyArray<string> = ["packages/i18n/src/paraglide/"];
+const SKIPPED_PREFIXES: ReadonlyArray<string> = [
+  "packages/i18n/src/paraglide/",
+  "apps/web/src/server/",
+];
+const NON_CODE_ASSET = /\.(?:css|woff2?|ttf|otf|svg|png|jpe?g|webp|ico|mdx)$/;
 const WORKSPACE_MANIFEST = /^(?:apps|packages|lib|tools)\/[^/]+\/package\.json$/;
 const WORKSPACE_SCOPE = "@isagentready/";
 
 const isCoveredEntry = (path: string): boolean =>
   Str.startsWith(RUNNER_SOURCE)(path) || path === API_WORKER_ENTRY;
 
+const isBrowserRouteEntry = (path: string): boolean =>
+  path === WEB_ROUTER_ENTRY ||
+  (Str.startsWith(WEB_ROUTES_PREFIX)(path) && Str.endsWith(".tsx")(path));
+
 const isSkippedModule = (path: string): boolean =>
-  SKIPPED_MODULES.has(path) ||
-  Arr.some(GENERATED_PREFIXES, (prefix) => Str.startsWith(prefix)(path));
+  SKIPPED_MODULES.has(path) || Arr.some(SKIPPED_PREFIXES, (prefix) => Str.startsWith(prefix)(path));
+
+const stripQuery = (specifier: string): string =>
+  Option.match(Str.indexOf("?")(specifier), {
+    onNone: () => specifier,
+    onSome: (index) => Str.slice(0, index)(specifier),
+  });
 
 /** Reads one file of the repository at its root-relative path. */
 type ReadFile = (path: string) => Effect.Effect<string, DeployError>;
@@ -390,7 +408,11 @@ const resolveSpecifier = (
   );
   let target: string | null;
   if (Str.startsWith(".")(specifier)) {
-    target = joinPath(folderOf(importer), specifier);
+    const clean = stripQuery(specifier);
+    if (NON_CODE_ASSET.test(clean)) {
+      return Effect.succeed(null);
+    }
+    target = joinPath(folderOf(importer), clean);
   } else if (Str.startsWith(WORKSPACE_SCOPE)(specifier)) {
     target = resolveWorkspaceTarget(specifier, kind, workspaces);
   } else {
@@ -437,27 +459,38 @@ const moduleImports = (
     ),
   );
 
+/** Options that control which covered surfaces enter the static inventory. */
+type InventoryScopeOptions = {
+  /** Also walk the browser client entries of `apps/web` (`router.tsx` and `.tsx` routes). */
+  readonly includeBrowser?: boolean | undefined;
+};
+
 /**
- * The tracked files that the instrumented runner and API Worker bundles hold, from the covered
- * entries that `STACK_MODULE` imports. `tracked` holds the output of `git ls-files`.
+ * The tracked files that the instrumented runner, API Worker and optional browser bundles hold,
+ * from the covered entries that `STACK_MODULE` imports. `tracked` holds the output of
+ * `git ls-files`.
  */
 const coveredModules = (
   parse: Parse,
   tracked: ReadonlyArray<string>,
   read: ReadFile,
+  options?: InventoryScopeOptions,
 ): Effect.Effect<ReadonlyArray<string>, DeployError> =>
   Effect.gen(function* () {
     const trackedSet = new Set(tracked);
     const workspaces = yield* loadWorkspaces(tracked, read);
-    const entries = Arr.filter(
+    const stackEntries = Arr.filter(
       yield* moduleImports(parse, STACK_MODULE, read, workspaces, trackedSet),
       isCoveredEntry,
     );
-    if (entries.length === 0) {
+    if (stackEntries.length === 0) {
       return yield* fail(
         `${STACK_MODULE} imports no covered module below ${RUNNER_SOURCE} or ${API_WORKER_ENTRY}.`,
       );
     }
+    const browserEntries =
+      options?.includeBrowser === true ? Arr.filter(tracked, isBrowserRouteEntry) : [];
+    const entries = Arr.dedupe([...stackEntries, ...browserEntries]);
     const seen = new Set<string>(entries);
     const queue = [...entries];
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -573,8 +606,9 @@ export const inventoryScope = (
   tracked: TrackedPaths,
   read: ReadFile,
   parse: Parse,
+  options?: InventoryScopeOptions,
 ): Effect.Effect<InventoryScope, DeployError> =>
-  Effect.map(coveredModules(parse, tracked.files, read), (modules) => {
+  Effect.map(coveredModules(parse, tracked.files, read, options), (modules) => {
     const files = Arr.filter(modules, (path) => instrumentsPath(path, {}));
     return { files, excludes: excludeGlobs(tracked.files, files, tracked.submodules) };
   });

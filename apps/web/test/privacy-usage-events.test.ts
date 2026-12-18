@@ -13,9 +13,11 @@ describe("the privacy statement", () => {
     expect(analyticsBody("en")).toContain("clicks on copy buttons");
     expect(analyticsBody("en")).toContain("tool choices in the install card");
     expect(analyticsBody("en")).toContain("The copied text is never sent.");
+    expect(analyticsBody("en")).toContain("Fallow Cloud");
     expect(analyticsBody("nl")).toContain("klikken op kopieerknoppen");
     expect(analyticsBody("nl")).toContain("de keuze van een tool in de installatiekaart");
     expect(analyticsBody("nl")).toContain("De gekopieerde tekst wordt nooit verstuurd.");
-    expect(privacyLastUpdated).toBe("2026-12-08");
+    expect(analyticsBody("nl")).toContain("Fallow Cloud");
+    expect(privacyLastUpdated).toBe("2026-12-18");
   });
 });

@@ -119,7 +119,11 @@ const ErrorShell = ({
       <main id="main-content" className="relative z-0 flex flex-1 flex-col">
         {/* Installs the analytics client for the settings control of the footer. An error page
             has no public page data, so the client sends no page view. */}
-        <AnalyticsPageElement config={shell.analytics} page={null} />
+        <AnalyticsPageElement
+          config={shell.analytics}
+          browserCoverage={shell.browserCoverage}
+          page={null}
+        />
         {children}
         <PageFooter context={{ locale: isLocale(locale) ? locale : baseLocale, shell }} />
       </main>

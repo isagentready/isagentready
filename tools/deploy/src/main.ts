@@ -57,6 +57,8 @@ import {
   inventoryFailure,
   requireCleanTree,
   resolveFallowProjectId,
+  sourceMapsArgs,
+  sourceMapsFailure,
   waitCommand,
   type DeployPlan,
 } from "./plan.ts";
@@ -127,9 +129,13 @@ const uploadInventory = (
             ),
           ),
       parse,
+      { includeBrowser: plan.browserCoverage },
     );
+    const surfaces = plan.browserCoverage
+      ? "runner, API Worker and browser"
+      : "runner and API Worker";
     yield* Console.log(
-      `Fallow Cloud: the inventory holds the ${scope.files.length} files of the runner and API Worker bundles.`,
+      `Fallow Cloud: the inventory holds the ${scope.files.length} files of the ${surfaces} bundles.`,
     );
     yield* run(
       "fallow",
@@ -139,13 +145,28 @@ const uploadInventory = (
     );
   }).pipe(Effect.mapError((error) => inventoryFailure(sha, error)));
 
+const uploadSourceMaps = (
+  plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
+  projectId: string,
+  sha: string,
+) =>
+  Effect.gen(function* () {
+    yield* Console.log(`Fallow Cloud: uploading client source maps for ${sha}.`);
+    yield* run(
+      "fallow",
+      sourceMapsArgs(projectId, sha, plan.endpoint),
+      { FALLOW_API_URL: plan.endpoint },
+      INVENTORY_TIME_LIMIT,
+    );
+  }).pipe(Effect.mapError((error) => sourceMapsFailure(sha, error)));
+
 /**
- * Deploys with coverage. The Fallow Cloud steps (inventory upload, registration) never stop the
- * deploy or the check after it (issue #366). A failed deploy or a failed check is the error that
- * ends the script (exit code 1), because it is the most important one. When the deploy and the
- * check pass, a failed Fallow Cloud step ends the script with a `CoverageStepError` (exit code 75).
- * The entry prints the error that ends the script, and this function prints each other error, so
- * each error prints once.
+ * Deploys with coverage. The Fallow Cloud steps (inventory upload, client source maps,
+ * registration) never stop the deploy or the check after it (issue #366). A failed deploy or a
+ * failed check is the error that ends the script (exit code 1), because it is the most important
+ * one. When the deploy and the check pass, a failed Fallow Cloud step ends the script with a
+ * `CoverageStepError` (exit code 75). The entry prints the error that ends the script, and this
+ * function prints each other error, so each error prints once.
  */
 const deployWithCoverage = (
   plan: Extract<DeployPlan, { _tag: "WithCoverage" }>,
@@ -165,6 +186,9 @@ const deployWithCoverage = (
       yield* Effect.forEach(Arr.getFailures([inventory]), (error) => Console.error(error.message));
       return yield* deploy.failure;
     }
+    const sourceMaps = plan.browserCoverage
+      ? yield* Effect.result(uploadSourceMaps(plan, projectId, sha))
+      : Result.succeed(undefined);
     const registration = yield* Effect.result(registerDeployment(plan, projectId, sha));
     if (Result.isSuccess(registration)) {
       yield* Console.log(
@@ -172,7 +196,7 @@ const deployWithCoverage = (
       );
     }
     const verification = yield* Effect.result(verifyDeploy(target, startedAt));
-    const coverageFailures = Arr.getFailures([inventory, registration]);
+    const coverageFailures = Arr.getFailures([inventory, sourceMaps, registration]);
     if (Result.isFailure(verification)) {
       yield* Effect.forEach(coverageFailures, (error) => Console.error(error.message));
       return yield* verification.failure;
