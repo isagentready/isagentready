@@ -11,6 +11,8 @@ import { createAnalyticsBridge, installAnalytics } from "../client/analytics.ts"
 import { attempt } from "../client/attempt.ts";
 import type { BrowserCoverageController } from "../client/browser-coverage.ts";
 import type { AnalyticsConfig, BrowserCoverageConfig } from "./context.ts";
+import { isLeadPath } from "./leads-private.ts";
+import { isMonitoringTokenPath } from "./monitoring-private.ts";
 
 /** The copy of the banner. Phoenix writes it inline per locale, outside Gettext. */
 const copy = {
@@ -125,22 +127,42 @@ export const analyticsPage = (
 
 type Bridge = ReturnType<typeof createAnalyticsBridge>;
 
+const BROWSER_COVERAGE_SAMPLE_RATE = 0.1;
+
 let bridge: Bridge | null = null;
 let consentPermitted = false;
+let checkLiveConsent: () => boolean = () => false;
 let activeCoverageConfig: BrowserCoverageConfig | null = null;
 let coverageController: BrowserCoverageController | null = null;
 let coverageControllerKey: string | null = null;
 let coverageLoadId = 0;
+let sessionCoverageSampled: boolean | null = null;
+let hadUnconsentedState = false;
+
+export const isPrivateTokenPath = (pathname: string): boolean =>
+  isLeadPath(pathname) || isMonitoringTokenPath(pathname);
 
 const coverageKey = (config: BrowserCoverageConfig): string =>
   `${config.projectId}|${config.commitSha}|${config.endpoint}|${config.apiKey}`;
 
+const isCoverageCurrentlyPermitted = (): boolean =>
+  consentPermitted &&
+  activeCoverageConfig !== null &&
+  checkLiveConsent() &&
+  !isPrivateTokenPath(window.location.pathname);
+
 /** Reconciles the browser coverage collectors with the latest consent state and route config. */
 const syncBrowserCoverage = (): void => {
   const config = activeCoverageConfig;
-  if (!consentPermitted || config === null) {
+  if (!isCoverageCurrentlyPermitted() || config === null) {
+    hadUnconsentedState = true;
     coverageLoadId += 1;
     coverageController?.setEnabled(false);
+    return;
+  }
+  // Sample once per session before downloading the beacon chunk or installing any hooks.
+  sessionCoverageSampled ??= Math.random() < BROWSER_COVERAGE_SAMPLE_RATE;
+  if (!sessionCoverageSampled) {
     return;
   }
   const key = coverageKey(config);
@@ -152,15 +174,20 @@ const syncBrowserCoverage = (): void => {
   coverageController = null;
   coverageControllerKey = null;
   const loadId = (coverageLoadId += 1);
+  const initiallyUnconsented = hadUnconsentedState;
   void import("../client/browser-coverage.ts")
     .then(({ createBrowserCoverageController }) => {
-      if (loadId !== coverageLoadId || !consentPermitted || activeCoverageConfig === null) {
+      if (loadId !== coverageLoadId || !isCoverageCurrentlyPermitted()) {
         return;
       }
-      if (coverageKey(activeCoverageConfig) !== key) {
+      if (activeCoverageConfig === null || coverageKey(activeCoverageConfig) !== key) {
         return;
       }
-      coverageController = createBrowserCoverageController(activeCoverageConfig);
+      coverageController = createBrowserCoverageController(activeCoverageConfig, {
+        isPermitted: isCoverageCurrentlyPermitted,
+        sampleRate: 1,
+        initiallyUnconsented,
+      });
       coverageControllerKey = key;
       coverageController.setEnabled(true);
     })
@@ -172,14 +199,20 @@ const analyticsBridge = (
   config: AnalyticsConfig | null,
   browserCoverage: BrowserCoverageConfig | null,
 ): Bridge => {
-  activeCoverageConfig = browserCoverage;
+  activeCoverageConfig = isPrivateTokenPath(window.location.pathname) ? null : browserCoverage;
+  const consentHandler =
+    browserCoverage === null
+      ? undefined
+      : (permitted: boolean, isCurrentlyPermitted: () => boolean): void => {
+          consentPermitted = permitted;
+          checkLiveConsent = isCurrentlyPermitted;
+          if (!permitted) {
+            hadUnconsentedState = true;
+          }
+          syncBrowserCoverage();
+        };
   bridge ??= createAnalyticsBridge(
-    Promise.resolve(
-      installAnalytics(config, window, document, (permitted) => {
-        consentPermitted = permitted;
-        syncBrowserCoverage();
-      }),
-    ),
+    Promise.resolve(installAnalytics(config, window, document, consentHandler)),
   );
   syncBrowserCoverage();
   return bridge;
@@ -242,12 +275,17 @@ export const AnalyticsPageElement = ({
   const encodedScreen = JSON.stringify(screen);
   useEffect(() => {
     const element = ref.current;
-    if ((config === null && browserCoverage === null) || element === null) {
+    const currentPath = pageKey ?? location.pathname;
+    const effectiveCoverage =
+      isPrivateTokenPath(currentPath) || isPrivateTokenPath(location.pathname)
+        ? null
+        : browserCoverage;
+    if ((config === null && effectiveCoverage === null) || element === null) {
       activeCoverageConfig = null;
       syncBrowserCoverage();
       return;
     }
-    analyticsBridge(config, browserCoverage)(
+    analyticsBridge(config, effectiveCoverage)(
       "view",
       {
         analyticsPage: element.dataset["analyticsPage"],
@@ -255,7 +293,7 @@ export const AnalyticsPageElement = ({
         analyticsScanStatus: element.dataset["analyticsScanStatus"],
         analyticsScreen: element.dataset["analyticsScreen"],
       },
-      pageKey ?? location.pathname,
+      currentPath,
     );
   }, [config, browserCoverage, encoded, encodedScreen, pageKey, scanId, scanStatus]);
   return (

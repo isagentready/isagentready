@@ -1,6 +1,6 @@
 /**
  * Browser runtime coverage configuration, CSP and Document-Policy headers, consent gating,
- * lifecycle controller and Vite build gating (issue #244).
+ * lifecycle controller, payload sanitization, baseline resets and Vite build gating (issue #244).
  */
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -13,9 +13,13 @@ import {
   type AnalyticsWindow,
 } from "../src/client/analytics.ts";
 import {
+  BROWSER_COVERAGE_SAMPLE_RATE,
   browserBeaconConfig,
   createBrowserCoverageController,
+  resetIstanbulCoverageCounters,
+  sanitizeBrowserErrorGroup,
 } from "../src/client/browser-coverage.ts";
+import { isPrivateTokenPath } from "../src/shell/analytics.tsx";
 import { browserCoverageBindings } from "../src/shell/browser-coverage-bindings.ts";
 import { shellConfig } from "../src/shell/config.ts";
 import { browserHeaders } from "../src/shell/security.ts";
@@ -25,14 +29,23 @@ const PUB_KEY = "fallow_pub_k1_browser-coverage-test-key";
 const SRV_KEY = "fallow_srv_k1_server-only-test-key";
 const LIVE_KEY = "fallow_live_k1_full-access-test-key";
 
+const COVERAGE_CONFIG = {
+  apiKey: PUB_KEY,
+  commitSha: SHA,
+  endpoint: "https://api.fallow.cloud",
+  projectId: "isagentready/isagentready",
+};
+
 const bound = (stage: Readonly<Record<string, string>>) =>
   Effect.runSync(Config.all(browserCoverageBindings).parse(ConfigProvider.fromUnknown(stage)));
 
 const consentFixture = (options?: {
   readonly doNotTrack?: string;
   readonly globalPrivacyControl?: boolean;
+  readonly now?: () => number;
+  readonly initialLocal?: Readonly<Record<string, string>>;
 }) => {
-  const localValues = new Map<string, string>();
+  const localValues = new Map<string, string>(Object.entries(options?.initialLocal ?? {}));
   const sessionValues = new Map<string, string>();
   const listeners = new Map<string, (event: { readonly key?: string | null }) => void>();
   const clickHandlers = new Map<string, () => void>();
@@ -62,6 +75,7 @@ const consentFixture = (options?: {
       },
     },
     crypto: { randomUUID: () => "b636d21f-cd6d-4e83-9bf9-36ac441fb00a" },
+    Date: options?.now === undefined ? Date : { now: options.now },
     matchMedia: () => ({ matches: false }),
     addEventListener: (name, listener) => {
       listeners.set(name, listener);
@@ -96,7 +110,7 @@ const consentFixture = (options?: {
     localValues,
     allow: () => clickHandlers.get("[data-analytics-allow]")?.(),
     decline: () => clickHandlers.get("[data-analytics-decline]")?.(),
-    triggerStorage: (key: string) => listeners.get("storage")?.({ key }),
+    triggerStorage: (key: string | null) => listeners.get("storage")?.({ key }),
   };
 };
 
@@ -139,12 +153,7 @@ describe("browser coverage bindings and shell config", () => {
       FALLOW_BROWSER_INGEST_KEY: PUB_KEY,
       FALLOW_COMMIT_SHA: SHA,
     });
-    expect(shellConfig(env, "isagentready").browserCoverage).toEqual({
-      apiKey: PUB_KEY,
-      commitSha: SHA,
-      endpoint: "https://api.fallow.cloud",
-      projectId: "isagentready/isagentready",
-    });
+    expect(shellConfig(env, "isagentready").browserCoverage).toEqual(COVERAGE_CONFIG);
     expect(shellConfig(env, "webmcpaudit").browserCoverage).toBeNull();
   });
 
@@ -153,12 +162,7 @@ describe("browser coverage bindings and shell config", () => {
       browserHeaders(
         "nonce-1",
         { token: "phc_test", host: "https://eu.i.posthog.com" },
-        {
-          apiKey: PUB_KEY,
-          commitSha: SHA,
-          endpoint: "https://api.fallow.cloud",
-          projectId: "isagentready/isagentready",
-        },
+        COVERAGE_CONFIG,
       ),
     );
     expect(headers["content-security-policy"]).toContain(
@@ -170,76 +174,213 @@ describe("browser coverage bindings and shell config", () => {
     expect(withoutCoverage["content-security-policy"]).toContain("connect-src 'self';");
     expect(withoutCoverage["document-policy"]).toBeUndefined();
   });
+
+  it("identifies lead and monitoring token routes for client-side navigation guards", () => {
+    expect(isPrivateTokenPath("/en/monitoring/recovery")).toBe(true);
+    expect(isPrivateTokenPath("/nl/monitoring/email/verify/token-123")).toBe(true);
+    expect(isPrivateTokenPath("/en/unsubscribe/token-123")).toBe(true);
+    expect(isPrivateTokenPath("/en/verify/token-123")).toBe(true);
+    expect(isPrivateTokenPath("/en/scan/example.com")).toBe(false);
+    expect(isPrivateTokenPath("/en/")).toBe(false);
+  });
 });
 
-describe("browser coverage client lifecycle and consent gating", () => {
-  it("builds a beacon config with browser surface, blocks, script chunks and error breakdown", () => {
-    const cfg = browserBeaconConfig({
-      apiKey: PUB_KEY,
-      commitSha: SHA,
-      endpoint: "https://api.fallow.cloud",
-      projectId: "isagentready/isagentready",
-    });
+describe("browser coverage client lifecycle, sampling and sanitization", () => {
+  it("builds a beacon config with memory-only budget storage, blocks, script chunks and error breakdown", () => {
+    const cfg = browserBeaconConfig(COVERAGE_CONFIG);
     expect(cfg.runtimeSurface).toBe("browser");
     expect(cfg.coverageOrigin).toBe("production");
-    expect(cfg.sampleRate).toBe(1);
     expect(cfg.commitSha).toBe(SHA);
     expect(Reflect.get(cfg, "blockSource")).toBeDefined();
     expect(Reflect.get(cfg, "scriptChunkSource")).toBeDefined();
     expect(Reflect.get(cfg, "errorSource")).toBeDefined();
     expect(Reflect.get(cfg, "errorBreakdown")).toBeDefined();
+    expect(cfg.budgetStateStorage).toBeDefined();
+    void cfg.budgetStateStorage?.write("k", "v");
+    expect(cfg.budgetStateStorage?.read("k")).toBe("v");
+    void cfg.budgetStateStorage?.remove("k");
+    expect(cfg.budgetStateStorage?.read("k")).toBeNull();
   });
 
-  it("starts once when enabled and stops cleanly on disable", () => {
-    let starts = 0;
-    let stops = 0;
-    const controller = createBrowserCoverageController(
+  it("strips free-text error messages, routes and non-asset stack frames", () => {
+    const sanitized = sanitizeBrowserErrorGroup(
       {
-        apiKey: PUB_KEY,
-        commitSha: SHA,
-        endpoint: "https://api.fallow.cloud",
-        projectId: "isagentready/isagentready",
+        fingerprint: "fp-1",
+        type: "TypeError",
+        message: "Failed scanning private.example.com",
+        count: 1,
+        firstSeenAt: "2026-12-18T08:00:00.000Z",
+        lastSeenAt: "2026-12-18T08:00:00.000Z",
+        handled: false,
+        source: "uncaught",
+        route: "/en/scan/private.example.com",
+        stack: [
+          { url: "https://isagentready.com/en/scan/private.example.com", line: 10, column: 2 },
+          { url: "https://isagentready.com/assets/main-abc123.js?v=1", line: 42, column: 8 },
+          { url: "https://thirdparty.example/widget.js", line: 1, column: 1 },
+        ],
       },
-      () => {
+      "https://isagentready.com",
+    );
+    expect(sanitized).not.toBeNull();
+    expect(sanitized?.message).toBe("TypeError");
+    expect(sanitized?.route).toBeUndefined();
+    expect(sanitized?.stack).toEqual([{ url: "/assets/main-abc123.js", line: 42, column: 8 }]);
+
+    const documentOnly = sanitizeBrowserErrorGroup(
+      {
+        fingerprint: "fp-2",
+        type: "Error",
+        message: "Boom",
+        count: 1,
+        firstSeenAt: "2026-12-18T08:00:00.000Z",
+        lastSeenAt: "2026-12-18T08:00:00.000Z",
+        handled: false,
+        source: "uncaught",
+        stack: [
+          { url: "https://isagentready.com/en/scan/private.example.com", line: 1, column: 1 },
+        ],
+      },
+      "https://isagentready.com",
+    );
+    expect(documentOnly).toBeNull();
+  });
+
+  it("samples once per session before installing any hooks", () => {
+    expect(BROWSER_COVERAGE_SAMPLE_RATE).toBe(0.1);
+    let starts = 0;
+    const unsampled = createBrowserCoverageController(COVERAGE_CONFIG, {
+      sampleRate: 0.1,
+      random: () => 0.5,
+      startCollectors: () => {
         starts += 1;
+        return { stop: () => undefined };
+      },
+    });
+    unsampled.setEnabled(true);
+    unsampled.setEnabled(false);
+    unsampled.setEnabled(true);
+    expect(starts).toBe(0);
+
+    let sampledStarts = 0;
+    let stops = 0;
+    const resetFlags: Array<boolean> = [];
+    const sampled = createBrowserCoverageController(COVERAGE_CONFIG, {
+      sampleRate: 0.1,
+      random: () => 0.05,
+      startCollectors: (_cfg, session) => {
+        sampledStarts += 1;
+        resetFlags.push(session.resetBaseline);
         return {
           stop: () => {
             stops += 1;
           },
         };
       },
-    );
-    controller.setEnabled(false);
-    expect([starts, stops]).toEqual([0, 0]);
-    controller.setEnabled(true);
-    controller.setEnabled(true);
-    expect([starts, stops]).toEqual([1, 0]);
-    controller.setEnabled(false);
-    controller.setEnabled(false);
-    expect([starts, stops]).toEqual([1, 1]);
-    controller.setEnabled(true);
-    expect([starts, stops]).toEqual([2, 1]);
+    });
+    sampled.setEnabled(true);
+    sampled.setEnabled(true);
+    expect([sampledStarts, stops]).toEqual([1, 0]);
+    sampled.setEnabled(false);
+    sampled.setEnabled(false);
+    expect([sampledStarts, stops]).toEqual([1, 1]);
+    sampled.setEnabled(true);
+    expect([sampledStarts, stops]).toEqual([2, 1]);
+    expect(resetFlags).toEqual([false, true]);
   });
 
-  it("notifies onConsentChange for allow, decline, storage withdrawal and DNT/GPC", () => {
-    const events: Array<boolean> = [];
-    const fx = consentFixture();
-    installAnalytics(null, fx.win, fx.doc, (permitted) => {
-      events.push(permitted);
+  it("closes the per-instance send gate before stopping the self-profiler so disable never flushes", async () => {
+    const requests: Array<string> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      requests.push(
+        typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+      );
+      return new Response(null, { status: 202 });
+    };
+    const MockProfiler = class {
+      readonly sampleInterval = 10;
+      stop = async () => ({
+        resources: ["https://isagentready.com/assets/app-abc123.js"],
+        frames: [{ name: "render", resourceId: 0, line: 1, column: 1 }],
+        stacks: [{ frameId: 0 }],
+        samples: [{ timestamp: 10, stackId: 0 }],
+      });
+    };
+    const controller = createBrowserCoverageController(COVERAGE_CONFIG, {
+      sampleRate: 1,
+      origin: "https://isagentready.com",
+      profilerHost: {
+        Profiler: MockProfiler,
+        origin: "https://isagentready.com",
+        now: () => 100,
+        random: () => 0,
+      },
     });
+    controller.setEnabled(true);
+    controller.setEnabled(false);
+    // Re-enabling immediately must not let the previous stopped profiler flush.
+    controller.setEnabled(true);
+    controller.setEnabled(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    globalThis.fetch = originalFetch;
+    expect(requests).toEqual([]);
+  });
+
+  it("resets accumulated Istanbul coverage counters before enabling after a disabled period", () => {
+    const coverage = {
+      "apps/web/src/example.ts": {
+        path: "apps/web/src/example.ts",
+        f: { "0": 5, "1": 2 },
+        s: { "0": 9 },
+        b: { "0": [3, 1] },
+      },
+    };
+    resetIstanbulCoverageCounters(coverage);
+    expect(coverage["apps/web/src/example.ts"].f).toEqual({ "0": 0, "1": 0 });
+    expect(coverage["apps/web/src/example.ts"].s).toEqual({ "0": 0 });
+    expect(coverage["apps/web/src/example.ts"].b).toEqual({ "0": [0, 0] });
+  });
+
+  it("handles consent versioning, storage clear (key null), expiry and DNT/GPC", () => {
+    let clock = 1_000_000;
+    const events: Array<boolean> = [];
+    let checkLive: () => boolean = () => false;
+    const legacy = consentFixture({
+      now: () => clock,
+      initialLocal: {
+        "iar:analytics-consent": JSON.stringify({
+          choice: "allow",
+          expires: clock + 10_000,
+        }),
+      },
+    });
+    installAnalytics(null, legacy.win, legacy.doc, (permitted, isCurrentlyPermitted) => {
+      events.push(permitted);
+      checkLive = isCurrentlyPermitted;
+    });
+    // Legacy v1 PostHog-only consent does not enable Fallow Cloud and re-opens the banner.
     expect(events).toEqual([false]);
-    expect(fx.banner.hidden).toBe(false);
+    expect(checkLive()).toBe(false);
+    expect(legacy.banner.hidden).toBe(false);
 
-    fx.allow();
+    legacy.allow();
     expect(events).toEqual([false, true]);
-    expect(fx.captures).toEqual([]);
+    expect(checkLive()).toBe(true);
+    expect(legacy.captures).toEqual([]);
 
-    fx.localValues.delete("iar:analytics-consent");
-    fx.triggerStorage("iar:analytics-consent");
-    expect(events).toEqual([false, true, false]);
+    // Expiry revokes live permission even without a new click or storage event.
+    clock += 181 * 24 * 60 * 60 * 1000;
+    expect(checkLive()).toBe(false);
 
-    fx.decline();
-    expect(events).toEqual([false, true, false, false]);
+    // Reset clock and test localStorage.clear() storage event (key === null).
+    clock = 1_000_000;
+    legacy.allow();
+    expect(checkLive()).toBe(true);
+    legacy.localValues.clear();
+    legacy.triggerStorage(null);
+    expect(events.at(-1)).toBe(false);
+    expect(checkLive()).toBe(false);
 
     const gpcEvents: Array<boolean> = [];
     const gpc = consentFixture({ globalPrivacyControl: true });

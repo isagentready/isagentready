@@ -13,6 +13,7 @@ import {
 import { attempt } from "./attempt.ts";
 
 const CONSENT_KEY = "iar:analytics-consent";
+const CONSENT_VERSION = 2;
 const SESSION_KEY = "iar:analytics-session";
 const PENDING_KEY = "iar:analytics-scan";
 const CONSENT_LIFETIME = 180 * 24 * 60 * 60 * 1000;
@@ -161,7 +162,11 @@ export type AnalyticsController = {
   readonly view: (data: ViewData, key?: string) => void;
 };
 
-type Consent = { readonly choice: string; readonly expires: number };
+type Consent = {
+  readonly choice: string;
+  readonly expires: number;
+  readonly version?: number | undefined;
+};
 type Session = {
   readonly id: string;
   readonly distinct: string;
@@ -182,7 +187,12 @@ const field = (value: unknown, key: string): unknown =>
 
 const asConsent = (value: unknown): Consent | null =>
   typeof field(value, "choice") === "string" && typeof field(value, "expires") === "number"
-    ? { choice: String(field(value, "choice")), expires: Number(field(value, "expires")) }
+    ? {
+        choice: String(field(value, "choice")),
+        expires: Number(field(value, "expires")),
+        version:
+          typeof field(value, "version") === "number" ? Number(field(value, "version")) : undefined,
+      }
     : null;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, string>> =>
@@ -272,12 +282,24 @@ const disabled: AnalyticsController = {
   result: () => undefined,
 };
 
+/** Callback notified whenever diagnostics consent changes, paired with a live recheck function. */
+type ConsentChangeHandler = (permitted: boolean, isCurrentlyPermitted: () => boolean) => void;
+
+const shouldShowConsentBanner = (
+  consent: Consent | null,
+  currentTime: number,
+  requireCurrentVersion: boolean,
+): boolean =>
+  consent === null ||
+  consent.expires <= currentTime ||
+  (requireCurrentVersion && consent.choice === "allow" && consent.version !== CONSENT_VERSION);
+
 /** Installs the consent controls and returns the event controller. */
 export const installAnalytics = (
   config: AnalyticsClientConfig | null,
   win: AnalyticsWindow,
   doc: AnalyticsDocument,
-  onConsentChange?: (permitted: boolean) => void,
+  onConsentChange?: ConsentChangeHandler,
 ): AnalyticsController => {
   const token = config?.token;
   const host = config?.host;
@@ -324,6 +346,16 @@ export const installAnalytics = (
   const permitted = (): boolean => {
     const consent = asConsent(read(local, CONSENT_KEY));
     return !denied && !blocked() && consent?.choice === "allow" && consent.expires > now();
+  };
+  const diagnosticsPermitted = (): boolean => {
+    const consent = asConsent(read(local, CONSENT_KEY));
+    return (
+      !denied &&
+      !blocked() &&
+      consent?.choice === "allow" &&
+      consent.expires > now() &&
+      consent.version === CONSENT_VERSION
+    );
   };
   const entrySource = (): Readonly<Record<string, string>> => {
     const url = URL.canParse(doc.referrer) ? new URL(doc.referrer) : null;
@@ -436,7 +468,11 @@ export const installAnalytics = (
     doc.querySelector(SETTINGS)?.setAttribute?.("aria-expanded", String(visible));
   };
   const choose = (choice: "allow" | "decline"): void => {
-    const saved = write(local, CONSENT_KEY, { choice, expires: now() + CONSENT_LIFETIME });
+    const saved = write(local, CONSENT_KEY, {
+      choice,
+      expires: now() + CONSENT_LIFETIME,
+      version: CONSENT_VERSION,
+    });
     // Withdrawal must take effect even if the browser refuses to update an old permission.
     denied = choice === "decline" || !saved;
     if (choice === "decline" && !saved) {
@@ -451,7 +487,7 @@ export const installAnalytics = (
       opener.focus?.();
     }
     opener = null;
-    onConsentChange?.(permitted());
+    onConsentChange?.(diagnosticsPermitted(), diagnosticsPermitted);
     pageview();
   };
   doc.querySelector("[data-analytics-allow]")?.addEventListener?.("click", () => choose("allow"));
@@ -483,15 +519,14 @@ export const installAnalytics = (
     doc.documentElement?.setAttribute("data-analytics-controls", "");
   }
   const consent = asConsent(read(local, CONSENT_KEY));
-  show(!blocked() && (consent === null || consent.expires <= now()));
-  onConsentChange?.(permitted());
+  show(!blocked() && shouldShowConsentBanner(consent, now(), onConsentChange !== undefined));
+  onConsentChange?.(diagnosticsPermitted(), diagnosticsPermitted);
   win.addEventListener("storage", (event) => {
-    if (event.key !== CONSENT_KEY) {
+    if (event.key !== null && event.key !== CONSENT_KEY) {
       return;
     }
-    const allowed = permitted();
-    onConsentChange?.(allowed);
-    if (allowed) {
+    onConsentChange?.(diagnosticsPermitted(), diagnosticsPermitted);
+    if (permitted()) {
       return;
     }
     remove(tab, [SESSION_KEY, PENDING_KEY]);
