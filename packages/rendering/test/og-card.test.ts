@@ -93,6 +93,24 @@ describe("ogCardSvg", () => {
     expect(svg).toContain('height="630" fill="#8A5306"');
   });
 
+  it("keeps the longest Dutch date and the note on two lines", () => {
+    const svg = ogCardSvg(ogModel({ ...report, scanned_at: "2026-09-28T10:00:00Z" }), {
+      ...englishTexts,
+      locale: "nl",
+      ogCard: {
+        ...englishTexts.ogCard,
+        olderReport: (date) => `Ouder rapport van ${date}.`,
+        earlierMethod: "De score gebruikt de vorige methode.",
+      },
+    });
+    expect(textsOf(svg)).toEqual(
+      expect.arrayContaining([
+        "Ouder rapport van 28 september 2026.",
+        "De score gebruikt de vorige methode.",
+      ]),
+    );
+  });
+
   it("leaves the date out when the report has none", () => {
     const svg = ogCardSvg(ogModel({ ...report, scanned_at: null }), englishTexts);
     expect(textsOf(svg)).toContain("Its score uses the earlier method.");

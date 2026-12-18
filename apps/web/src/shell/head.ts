@@ -2,6 +2,7 @@
  * The document head of a page. A port of the head of `root.html.heex` and of
  * `IsagentreadyWeb.SEO`. Each page route calls `pageHead` from its `head` option.
  */
+import { SHARE_IMAGE_PATH } from "@isagentready/rendering/keys";
 import { m, type Locale } from "@isagentready/i18n";
 import type { AnyRouteMatch } from "@tanstack/react-router";
 import { headLinks } from "./agent-resources.ts";
@@ -186,7 +187,7 @@ export const pageHead = (match: HeadMatch, input: PageHeadInput = {}): Head => {
   const path = pathWithoutLocale(match.pathname, locale);
   const description = seo.description ?? defaultDescription();
   const url = seo.url ?? base;
-  const ogImage = seo.ogImage ?? `${base}/images/share-card.png`;
+  const ogImage = seo.ogImage ?? `${base}${SHARE_IMAGE_PATH[site.key]}`;
   const ogType = seo.ogType ?? "website";
   const socialTitle =
     seo.title === undefined
@@ -206,8 +207,8 @@ export const pageHead = (match: HeadMatch, input: PageHeadInput = {}): Head => {
       { property: "og:description", content: description },
       { property: "og:url", content: url },
       { property: "og:image", content: ogImage },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
+      { property: "og:image:width", content: "2400" },
+      { property: "og:image:height", content: "1260" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: socialTitle },
       { name: "twitter:description", content: description },

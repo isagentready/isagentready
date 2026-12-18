@@ -16,7 +16,7 @@
 import { Leads } from "@isagentready/db/Leads";
 import { Scanning } from "@isagentready/db/Scanning";
 import { signDownloadToken } from "@isagentready/rendering/download-token";
-import { isUuid, OG_CARD_VERSION } from "@isagentready/rendering/keys";
+import { isUuid, OG_CARD_VERSION, SHARE_IMAGE_PATH } from "@isagentready/rendering/keys";
 import type * as Workflows from "alchemy/Workflows";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -42,9 +42,6 @@ type RenderBindings = Effect.Success<typeof bindRendering>;
 type ReportWorkflowClient = Effect.Success<
   ReturnType<typeof Workflows.RunWorkflow<typeof ReportWorkflow>>
 >;
-
-/** The static image of a page without its own OG image (`apps/web/public`). */
-const FALLBACK_PATH = "/images/share-card.png";
 
 /** An image of a named scan never changes. */
 const PINNED_CACHE = "public, max-age=31536000, immutable";
@@ -74,7 +71,7 @@ const ogRoute = (services: RenderServices) =>
         holder: yield* (yield* SecureRandom.SecureRandom).uuidV4(),
       });
       if (result._tag === "Fallback") {
-        return HttpServerResponse.redirect(FALLBACK_PATH, {
+        return HttpServerResponse.redirect(SHARE_IMAGE_PATH[site], {
           status: 302,
           headers: { "cache-control": "public, max-age=60", "x-og-fallback": result.reason },
         });

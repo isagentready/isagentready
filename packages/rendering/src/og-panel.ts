@@ -255,6 +255,8 @@ const DOMAIN_LINE_RATIO = 1.12;
 const DOMAIN_ONE_LINE_SIZES = [104, 96, 88, 80, 72, 64];
 const DOMAIN_TWO_LINE_SIZES = [60, 56, 52, 48, 44];
 const DOMAIN_SMALLEST = 44;
+/** More characters than two lines at the smallest size can hold. */
+const DOMAIN_TAIL = 120;
 
 const px = (value: number): number => Math.round(value * 100) / 100;
 
@@ -310,7 +312,11 @@ export const fitDomain = (domain: string): FittedLines => {
   }
   const size = DOMAIN_SMALLEST;
   const characters = Arr.fromIterable(domain);
-  for (let start = 1; start < characters.length; start += 1) {
+  for (
+    let start = Math.max(1, characters.length - DOMAIN_TAIL);
+    start < characters.length;
+    start += 1
+  ) {
     const rest = `…${Arr.join(Arr.drop(characters, start), "")}`;
     const lines = textWidth(rest, size, DOMAIN) <= SITE_INNER_WIDTH ? [rest] : twoLines(rest, size);
     if (lines !== null) {
@@ -334,20 +340,26 @@ const wrapWords = (
       : [...lines, word];
   });
 
-/** The texts at the largest size that fits the width. Each text starts a line and wraps at a space. */
+/**
+ * The texts at the largest size that fits the width and the number of lines.
+ * Each text starts a line and wraps at a space.
+ */
 const fitLines = (
   texts: ReadonlyArray<string>,
   sizes: Arr.NonEmptyReadonlyArray<number>,
-  maxWidth: number,
+  box: { readonly width: number; readonly lines: number },
   style: TextStyle,
 ): FittedLines => {
   const at = (size: number): FittedLines => ({
     size,
-    lines: Arr.flatMap(texts, (text) => wrapWords(text, size, maxWidth, style)),
+    lines: Arr.flatMap(texts, (text) => wrapWords(text, size, box.width, style)),
   });
   for (const size of sizes) {
     const fitted = at(size);
-    if (Arr.every(fitted.lines, (line) => textWidth(line, size, style) <= maxWidth)) {
+    if (
+      fitted.lines.length <= box.lines &&
+      Arr.every(fitted.lines, (line) => textWidth(line, size, style) <= box.width)
+    ) {
       return fitted;
     }
   }
@@ -448,19 +460,28 @@ const stepBlock = (step: PanelStep, index: number): string => {
 const detailBlock = (detail: PanelDetail): string =>
   detail._tag === "Steps"
     ? Arr.join(Arr.map(detail.steps, stepBlock), "")
-    : textBlock(fitLines(detail.sentences, [40, 36, 32], SITE_INNER_WIDTH, BODY), SENTENCE_LINE, {
-        part: "sentence",
-        x: SITE_LEFT,
-        bottom: BOTTOM_BASELINE,
-        style: BODY,
-        fill: GRADE_PANEL_MUTED,
-      });
+    : textBlock(
+        fitLines(detail.sentences, [40, 36, 32], { width: SITE_INNER_WIDTH, lines: 2 }, BODY),
+        SENTENCE_LINE,
+        {
+          part: "sentence",
+          x: SITE_LEFT,
+          bottom: BOTTOM_BASELINE,
+          style: BODY,
+          fill: GRADE_PANEL_MUTED,
+        },
+      );
 
 const resultBlock = (result: PanelResult): string => {
   const place = { x: PANEL_LEFT, bottom: MIDDLE_BASELINE, fill: GRADE_PANEL_WHITE };
   if (result._tag === "Words") {
     return textBlock(
-      fitLines([result.text], [50, 46, 42, 38, 34], PANEL_INNER_WIDTH, OUTCOME),
+      fitLines(
+        [result.text],
+        [50, 46, 42, 38, 34],
+        { width: PANEL_INNER_WIDTH, lines: 3 },
+        OUTCOME,
+      ),
       OUTCOME_LINE,
       { ...place, part: "outcome", style: OUTCOME },
     );
@@ -476,12 +497,12 @@ const resultBlock = (result: PanelResult): string => {
 const gradePanel = (card: PanelCard): string => {
   const place = { x: PANEL_LEFT, fill: GRADE_PANEL_WHITE };
   const grade = textBlock(
-    fitLines([card.grade], [60, 54, 48, 42, 36], PANEL_INNER_WIDTH, GRADE),
+    fitLines([card.grade], [60, 54, 48, 42, 36], { width: PANEL_INNER_WIDTH, lines: 1 }, GRADE),
     0,
     { ...place, part: "grade-label", bottom: TOP_BASELINE, style: GRADE },
   );
   const caption = textBlock(
-    fitLines(card.caption, [36, 32, 28], PANEL_INNER_WIDTH, BODY),
+    fitLines(card.caption, [36, 32, 28], { width: PANEL_INNER_WIDTH, lines: 3 }, BODY),
     CAPTION_LINE,
     { ...place, part: "caption", bottom: BOTTOM_BASELINE, style: BODY },
   );

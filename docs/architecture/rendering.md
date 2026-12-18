@@ -159,7 +159,7 @@ People read the card as a thumbnail of about 500 pixels wide. No text is smaller
 
 A change of the card must raise `OG_CARD_VERSION`. The route serves a stored image of the current version without a new render.
 
-The pages without a scan use the static image `apps/web/public/images/share-card.png`. Give a new design a new file name, because social sites cache an image by its URL.
+The pages without a scan use a static image for each site (`SHARE_IMAGE_PATH` in `keys.ts`, files in `apps/web/public/images`). Give a new design a new file name, because social sites cache an image by its URL.
 
 A not-measurable scan read a challenge or an error page. The PDF shows the blocker and the one remedy of the report (texts of the `scanner` catalog in the locale of the report), the homepage access facts and "Let agents in, then rescan" on the cover. Page 2 has the category rows with "Not scored" and the robots.txt groups that AI crawlers follow, as robots.txt lines (each line cleaned and bounded on its own). An older report without a blocker or a remedy gets the general texts of the rendering catalog. It has no action plan, no checkpoint tables and no panels: contract 4.0 gives no checkpoint, issue or panel entry behind a failed gate, because they describe the challenge page. `REPORT_TEMPLATE_VERSION` is 3. An incomplete scan shows "Score unavailable".
 
@@ -301,7 +301,7 @@ Both live in the private R2 bucket of the scan pipeline (`ScanDocuments`), next 
 | --- | --- | --- |
 | `?scan_id=<id>`: a named scan | `public, max-age=31536000, immutable` | The image of a scan never changes. |
 | No `scan_id`: the latest scan of the domain | `public, max-age=300` | `ETag: "og-v<card version>-<scan id>"`; `If-None-Match` gets `304`. |
-| No completed scan, an invalid domain, a render that runs or is over a limit | `302` to `/images/share-card.png`, `public, max-age=60` | |
+| No completed scan, an invalid domain, a render that runs or is over a limit | `302` to the static image of the site, `public, max-age=60` | |
 
 Named invalidation: a new completed scan of the site. The URL without `scan_id` then resolves to the new scan id, so the `ETag` changes and a cache gets the new image within 5 minutes. The scan page links the URL with `scan_id`, which never needs an invalidation.
 
@@ -448,7 +448,7 @@ Measure there: the session time of a print (`X-Browser-Ms-Used` is not sent on a
 2. **A report that fails three renders, or that finds no gate slot in 90 questions,** stays `pending`. A second start of the same request is the same finished run. Should the leads unit start a new run with an attempt number, or should a cron job retry pending requests once a day?
 3. **Font licence.** Resolved on 2026-12-03: the owner keeps Clash Display, and the repository holds no copy of its files. The licence allows the web font and the PDF embedding; it does not allow redistribution through a repository. See "Fonts". The Elixir copy in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12. Changed on 2026-12-07: the maintainer chose Archivo (OFL) for the headings, and the install-time download of Clash Display is gone.
 4. **R2 lifecycle** for old OG versions: 180 days on `og/` (proposal).
-5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static `share-card.png`.
+5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static image of the site.
 
 ## Lane results
 

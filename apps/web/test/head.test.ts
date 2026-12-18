@@ -49,6 +49,14 @@ describe("pageHead", () => {
     });
   });
 
+  it("uses the share image of WebMCP Audit on its own host", () => {
+    const shell = { ...defaultShellConfig, siteKey: sites.webmcpaudit.key };
+    const head = pageHead({ context: { shell, locale: "en" }, pathname: "/en/" });
+    expect(meta(head, "og:image")).toBe(
+      "https://webmcpaudit.com/images/share-card-webmcpaudit.png",
+    );
+  });
+
   it("appends the page nodes to the site graph", () => {
     const head = pageHead(
       { context: context("en"), pathname: "/en/about" },

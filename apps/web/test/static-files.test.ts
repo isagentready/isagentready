@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { checkpointIndex202701, indexEnd, indexStart } from "../scripts/checkpoint-index.ts";
-import { ownedFiles, phoenixFiles, shareImage, staticFiles } from "../scripts/static-files.ts";
+import { SHARE_IMAGE_PATH } from "@isagentready/rendering/keys";
+import { ownedFiles, phoenixFiles, shareImages, staticFiles } from "../scripts/static-files.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -35,8 +36,12 @@ describe("static files", () => {
     expect(text).not.toContain("2026-10-30");
   });
 
-  it("has a default share image of 2400 by 1260 pixels", () => {
-    const png = readFileSync(join(root, "apps/web/public", shareImage));
+  it("has the default share image of each site", () => {
+    expect(shareImages.map((file) => `/${file}`)).toEqual(Object.values(SHARE_IMAGE_PATH));
+  });
+
+  it.each(shareImages)("%s has 2400 by 1260 pixels", (file) => {
+    const png = readFileSync(join(root, "apps/web/public", file));
     expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({
       width: 2400,
       height: 1260,
