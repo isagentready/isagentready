@@ -43,16 +43,18 @@ const withSite = <R>(
   token: string,
   read: (siteId: string) => Effect.Effect<Fields, QueryError, R>,
 ): Effect.Effect<Fields, QueryError, Monitoring | R> =>
-  authorizeManagementToken({
-    siteId: castUuid(siteId) ?? siteId,
-    token,
-    requirement: "current",
-  }).pipe(
-    Effect.flatMap(({ site }) => read(site.id)),
-    Effect.catchTag("@isagentready/monitoring/NotFound", () =>
-      Effect.succeed(toolError(INVALID_CREDENTIALS)),
-    ),
-  );
+  token === ""
+    ? Effect.succeed(toolError(INVALID_CREDENTIALS))
+    : authorizeManagementToken({
+        siteId: castUuid(siteId) ?? siteId,
+        token,
+        requirement: "current",
+      }).pipe(
+        Effect.flatMap(({ site }) => read(site.id)),
+        Effect.catchTag("@isagentready/monitoring/NotFound", () =>
+          Effect.succeed(toolError(INVALID_CREDENTIALS)),
+        ),
+      );
 
 const history = (siteId: string, args: Fields) =>
   Effect.gen(function* () {

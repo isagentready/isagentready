@@ -19,7 +19,16 @@ import { clientIp } from "../http/frame/frame.ts";
 import { jsonText } from "../http/frame/json.ts";
 import { jsonResponse } from "../http/frame/problem.ts";
 import type { InitiationSettings } from "../scans/initiation.ts";
-import { serverName, serverVersion, toolOf, tools } from "./agentContract.ts";
+import {
+  isToolInQueryScope,
+  mcpInstructions,
+  type McpScope,
+  parseToolsets,
+  scopedMcpTools,
+  serverName,
+  serverVersion,
+  toolOf,
+} from "./agentContract.ts";
 import { validateArguments } from "./inputValidator.ts";
 import {
   capabilities,
@@ -92,6 +101,9 @@ const toolsCall: Handler = (params, context) =>
     if (Option.isNone(definition)) {
       return result(toolError(`Unknown tool: ${name}`));
     }
+    if (!isToolInQueryScope(definition.value, context.scope)) {
+      return result(toolError(`Tool not enabled in this scope: ${name}`));
+    }
     const errors = validateArguments(args, definition.value.inputSchema);
     if (errors.length > 0) {
       return result(toolError(`invalid_arguments: ${jsonText(errors)}`));
@@ -109,7 +121,14 @@ const eventHandler =
 /** The methods of one protocol era only. */
 const ERA_METHODS: Readonly<Record<Era, Readonly<Record<string, Handler>>>> = {
   modern: {
-    "server/discover": () => Effect.succeed(result({ supportedVersions, capabilities })),
+    "server/discover": (_params, context) =>
+      Effect.succeed(
+        result({
+          supportedVersions,
+          capabilities,
+          instructions: mcpInstructions(scopedMcpTools(context.scope)),
+        }),
+      ),
     "events/list": eventHandler("events/list"),
     "events/subscribe": eventHandler("events/subscribe"),
     "events/unsubscribe": eventHandler("events/unsubscribe"),
@@ -121,6 +140,7 @@ const ERA_METHODS: Readonly<Record<Era, Readonly<Record<string, Handler>>>> = {
           protocolVersion: LEGACY_PROTOCOL_VERSION,
           capabilities: legacyCapabilities,
           serverInfo: serverInfoOf(context),
+          instructions: mcpInstructions(scopedMcpTools(context.scope)),
         }),
       ),
     "notifications/initialized": () => Effect.succeed({ _tag: "Ok" } as const),
@@ -129,7 +149,8 @@ const ERA_METHODS: Readonly<Record<Era, Readonly<Record<string, Handler>>>> = {
 
 /** The methods of both eras. */
 const SHARED_METHODS: Readonly<Record<string, Handler>> = {
-  "tools/list": () => Effect.succeed(result({ tools: tools("mcp") })),
+  "tools/list": (_params, context) =>
+    Effect.succeed(result({ tools: scopedMcpTools(context.scope) })),
   "resources/list": () => Effect.succeed(result({ resources: [scorecardResource] })),
   "resources/templates/list": () => Effect.succeed(result({ resourceTemplates })),
   "resources/read": readResource,
@@ -207,6 +228,20 @@ const bearerOf = (header: string | undefined): string =>
     ? Str.slice(7)(header)
     : "";
 
+/** Parses per-caller scoping query parameters (`read_only`, `toolsets`) from the request URL. */
+const scopeOf = (url: string, bearer: string): McpScope => {
+  const query = Option.match(Str.indexOf("?")(url), {
+    onNone: () => new URLSearchParams(),
+    onSome: (index) => new URLSearchParams(Str.slice(index + 1)(url)),
+  });
+  const rawReadOnly = Str.toLowerCase(query.get("read_only") ?? "");
+  return {
+    hasBearer: bearer !== "",
+    readOnly: rawReadOnly === "true" || rawReadOnly === "1",
+    toolsets: parseToolsets(query.get("toolsets")),
+  };
+};
+
 /** `handle/2`. */
 export const handleMcp = (
   settings: InitiationSettings,
@@ -219,10 +254,12 @@ export const handleMcp = (
     const request = yield* HttpServerRequest.HttpServerRequest;
     const params = yield* readParams;
     const headers = request.headers;
+    const bearer = bearerOf(headers["authorization"]);
     const context: ToolContext = {
       site: siteForHost(headers["host"]),
       clientIp: clientIp(request),
-      bearer: bearerOf(headers["authorization"]),
+      bearer,
+      scope: scopeOf(request.url, bearer),
       settings,
     };
     const era = requestEra(headers, params);
