@@ -19,6 +19,8 @@ export type CodeBlockProps = Omit<
   readonly showLanguage?: boolean | undefined;
   /** Wraps long lines instead of clipping behind horizontal scroll. */
   readonly wrap?: boolean | undefined;
+  /** Shows the copy action as a word, not as an icon. */
+  readonly copyWithText?: boolean | undefined;
   /** The usage id of the copy button. The default is `code-<language>`. */
   readonly snippet?: SnippetId | undefined;
   readonly className?: string | undefined;
@@ -39,6 +41,7 @@ export const CodeBlock = ({
   title,
   showLanguage = true,
   wrap = false,
+  copyWithText = false,
   snippet,
   className,
   ...rest
@@ -95,6 +98,7 @@ export const CodeBlock = ({
           label={m.default_copy_code_a9f41d53()}
           snippet={snippet ?? `code-${language}`}
           size="sm"
+          withText={copyWithText}
           className="code-block-copy absolute right-2.5 bottom-2.5 z-10"
         />
         <pre

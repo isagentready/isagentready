@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactElem
 import { countUp } from "../hooks/count-up.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
-import { scoreBand, scoreColor, type ScoreBand } from "../lib/helpers.tsx";
+import { scoreBand, type ScoreBand } from "../lib/helpers.tsx";
 
 type Size = "sm" | "md" | "lg" | "xl";
 
@@ -71,10 +71,10 @@ const verticalNumbers: Readonly<Record<Size, string>> = {
   xl: "text-4xl",
 };
 const horizontalContainers: Readonly<Record<Size, string>> = {
-  sm: "rounded-full px-2.5 py-0.5 gap-1.5",
-  md: "rounded-full px-3 py-1 gap-2",
-  lg: "rounded-full px-3.5 py-1.5 gap-2.5",
-  xl: "rounded-full px-4 py-2 gap-3",
+  sm: "gap-1.5 pl-1 pr-2.5 py-0.5",
+  md: "gap-2 pl-1 pr-3 py-1",
+  lg: "gap-2.5 pl-1 pr-3.5 py-1.5",
+  xl: "gap-3 pl-1 pr-4 py-2",
 };
 const horizontalTexts: Readonly<Record<Size, string>> = {
   sm: "text-xs",
@@ -82,26 +82,28 @@ const horizontalTexts: Readonly<Record<Size, string>> = {
   lg: "text-base",
   xl: "text-lg",
 };
+const gradeCircleSizes: Readonly<Record<Size, string>> = {
+  sm: "size-5 text-[10px]",
+  md: "size-7 text-xs",
+  lg: "size-8 text-sm",
+  xl: "size-10 text-base",
+};
 
-const dividers: Readonly<Record<ScoreBand, string>> = {
-  green: "bg-success/15",
-  orange: "bg-warning/15",
-  red: "bg-error/15",
+// Warm editorial grade tokens: teal for A/B, amber for C and coral for D/F.
+const backgrounds: Readonly<Record<ScoreBand, string>> = {
+  green: "border border-score-high/50 bg-score-high-tint",
+  orange: "border border-score-mid/55 bg-score-mid-tint",
+  red: "border border-score-low/50 bg-score-low-tint",
 };
 const texts: Readonly<Record<ScoreBand, string>> = {
-  green: "text-success",
-  orange: "text-warning",
-  red: "text-error",
+  green: "text-success !text-score-high-text",
+  orange: "text-warning !text-score-mid-text",
+  red: "text-error !text-score-low-text",
 };
-const backgrounds: Readonly<Record<ScoreBand, string>> = {
-  green: "bg-success/10 ring-1 ring-success/20",
-  orange: "bg-warning/10 ring-1 ring-warning/20",
-  red: "bg-error/10 ring-1 ring-error/20",
-};
-const glows: Readonly<Record<ScoreBand, string>> = {
-  green: "score-glow-green",
-  orange: "score-glow-orange",
-  red: "score-glow-red",
+const dividers: Readonly<Record<ScoreBand, string>> = {
+  green: "bg-score-high/50",
+  orange: "bg-score-mid/55",
+  red: "bg-score-low/50",
 };
 
 /** The color band from the score. Without a score, the grade selects the band. */
@@ -142,7 +144,7 @@ const AnimatedScore = ({
         "text-score inline-flex items-baseline gap-1",
         "animate-stat-value",
         scoreSizes[size],
-        scoreColor(score),
+        texts[scoreBand(score)],
         className,
       )}
       data-from={animateFrom}
@@ -173,7 +175,7 @@ const ScoreOnly = (props: ScoreOnlyProps): ReactElement => {
       className={cx(
         "text-score inline-flex items-baseline gap-1",
         scoreSizes[size],
-        scoreColor(score),
+        texts[scoreBand(score)],
         className,
       )}
       {...rest}
@@ -198,17 +200,22 @@ const GradeAndScore = ({
     return (
       <div
         className={cx(
-          "inline-flex items-center justify-center shrink-0",
+          "inline-flex items-center justify-center shrink-0 rounded-full border border-border bg-base-100",
           horizontalContainers[size],
-          backgrounds[band],
           className,
         )}
         {...rest}
       >
-        <span className={cx("text-score leading-none", horizontalTexts[size], texts[band])}>
+        <span
+          className={cx(
+            "text-score inline-flex items-center justify-center shrink-0 rounded-full leading-none",
+            gradeCircleSizes[size],
+            backgrounds[band],
+            texts[band],
+          )}
+        >
           {grade}
         </span>
-        <span className={cx("w-px self-stretch", dividers[band])} />
         <span
           className={cx("text-score tabular-nums leading-none", horizontalTexts[size], texts[band])}
         >
@@ -232,7 +239,6 @@ const GradeAndScore = ({
           "text-score uppercase tracking-widest leading-none",
           verticalGrades[size],
           texts[band],
-          glows[band],
         )}
       >
         {grade}
@@ -267,7 +273,7 @@ const GradeOnly = ({
       )}
       {...rest}
     >
-      <span className={cx("text-score", gradeTexts[size], texts[band], glows[band])}>{grade}</span>
+      <span className={cx("text-score", gradeTexts[size], texts[band])}>{grade}</span>
     </span>
   );
 };

@@ -66,15 +66,23 @@ export const ShareButtons = ({
 export type ShareMenuProps = ShareButtonsProps & {
   /** The label of the menu button, for example "Share". */
   readonly label: string;
+  /** The classes of the menu button, so that it matches the buttons beside it. */
+  readonly summaryClass?: string | undefined;
 };
 
+const menuButton =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink px-[18px] py-[11px] text-sm font-semibold leading-[18px] text-ink-content dark:bg-base-content dark:text-base-200";
+
 /**
- * One "Share" button that opens the share links and the copy button. The
- * label is visible from the `sm` width; on a phone the button shows the icon
- * and keeps the label for assistive technology. A click outside the menu or
+ * One "Share" button that opens the share links and the copy button. A click outside the menu or
  * the Escape key closes it.
  */
-export const ShareMenu = ({ label, className, ...buttons }: ShareMenuProps): ReactElement => {
+export const ShareMenu = ({
+  label,
+  className,
+  summaryClass,
+  ...buttons
+}: ShareMenuProps): ReactElement => {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: Event): void => {
@@ -100,9 +108,14 @@ export const ShareMenu = ({ label, className, ...buttons }: ShareMenuProps): Rea
   }, []);
   return (
     <details ref={ref} data-share-menu="" className={cx("relative", className)}>
-      <summary className="btn btn-sm btn-outline min-h-11 min-w-11 list-none border border-base-content/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
-        <span className="ph-share-network-bold size-4" aria-hidden="true" />
-        <span className="sr-only sm:not-sr-only">{label}</span>
+      <summary
+        className={cx(
+          "cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden",
+          summaryClass ?? menuButton,
+        )}
+      >
+        <span className="ph-export-bold size-[15px] shrink-0 max-sm:hidden" aria-hidden="true" />
+        {label}
       </summary>
       <div className="absolute right-0 top-[calc(100%+0.5rem)] z-20 rounded-2xl border border-base-content/10 bg-base-100 p-1.5 shadow-lg">
         <ShareButtons {...buttons} />

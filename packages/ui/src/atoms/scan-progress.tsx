@@ -23,15 +23,10 @@ export type ScanProgressProps = Omit<ComponentPropsWithoutRef<"div">, "className
 };
 
 const stepIcons: Readonly<Record<string, string>> = { done: "ph-check-bold", error: "ph-x-bold" };
-const stepBackgrounds: Readonly<Record<string, string>> = {
-  done: "bg-success/15",
-  active: "bg-primary/15",
-  error: "bg-error/15",
-};
 const stepTexts: Readonly<Record<string, string>> = {
-  done: "text-success",
+  done: "text-primary",
   error: "text-error",
-  pending: "text-base-content/30",
+  pending: "text-muted",
 };
 
 const stepStatusTexts: Readonly<Record<string, () => string>> = {
@@ -49,106 +44,93 @@ const stepStatusTexts: Readonly<Record<string, () => string>> = {
 export const stepStatusText = (status: string): string =>
   (stepStatusTexts[status] ?? m.web_waiting_8e5ebf96)();
 
-const lineColor = (status: string, position: "before" | "after"): string => {
-  if (status === "done" || ((status === "active" || status === "error") && position === "before")) {
-    return "bg-success/40";
+/** The icon classes of a step that is not active, or of an active step with its own icon. A done or
+ * failed step shows its status icon, so a completed step differs from a running step by shape. */
+const iconClass = (step: ScanStep, active: boolean): string =>
+  cx(
+    stepIcons[step.status] ?? step.icon ?? "ph-circle",
+    "size-4 shrink-0",
+    active ? "text-primary" : (stepTexts[step.status] ?? "text-muted"),
+  );
+
+const segmentClass = (status: string): string => {
+  switch (status) {
+    case "done":
+      return "bg-primary";
+    case "active":
+      return "bg-score-high";
+    case "error":
+      return "bg-error";
+    default:
+      return "bg-base-300";
   }
-  return "bg-base-300";
+};
+
+const labelTone = (status: string): string => {
+  switch (status) {
+    case "active":
+      return "font-semibold text-base-content";
+    case "done":
+    case "error":
+      return "font-medium text-base-content";
+    default:
+      return "font-medium text-muted";
+  }
 };
 
 type StepProps = {
   readonly step: ScanStep;
   readonly index: number;
-  readonly total: number;
-  readonly orientation: Orientation;
   /** True for the first running step only, so the list has at most one current step. */
   readonly current?: boolean | undefined;
 };
 
-/**
- * The icon classes of a step that is not active, or of an active step with its own icon. A done or
- * failed step shows its status icon, so a completed step differs from a running step by shape.
- */
-const iconClass = (step: ScanStep, active: boolean): string =>
-  cx(
-    stepIcons[step.status] ?? step.icon ?? "ph-circle",
-    "size-4",
-    active ? "text-primary" : (stepTexts[step.status] ?? "text-base-content/40"),
-  );
-
-const StepIcon = ({ step }: { readonly step: ScanStep }): ReactElement => {
+const Step = ({ step, index, current }: StepProps): ReactElement => {
   const active = step.status === "active";
   const spinner = active && step.icon === undefined;
   return (
     <div
-      className={cx(
-        "shrink-0 flex items-center justify-center size-8 rounded-full",
-        "transition-all duration-300",
-        stepBackgrounds[step.status] ?? "bg-base-content/10",
-        active && "ring-2 ring-primary/15 text-primary animate-traffic-pulse",
-      )}
-    >
-      {!spinner && <span className={iconClass(step, active)} aria-hidden="true" />}
-      {spinner && (
-        <span
-          className="ph-spinner-gap-bold size-4 text-primary animate-spin motion-reduce:animate-none"
-          aria-hidden="true"
-        />
-      )}
-    </div>
-  );
-};
-
-/** The step icon with the lines to the previous and the next step. */
-const StepTrack = ({ step, index, total, orientation }: StepProps): ReactElement => {
-  const vertical = orientation === "vertical";
-  const last = index === total - 1;
-  return (
-    <div className={vertical ? "flex flex-col items-center" : "flex items-center w-full"}>
-      {!vertical && index > 0 && (
-        <div className={cx("h-0.5 flex-1", lineColor(step.status, "before"))} />
-      )}
-      <StepIcon step={step} />
-      {!last && (
-        <div
-          className={cx(
-            vertical ? "w-0.5 flex-1 min-h-6 my-1" : "h-0.5 flex-1",
-            lineColor(step.status, "after"),
-          )}
-        />
-      )}
-    </div>
-  );
-};
-
-const Step = ({ step, index, total, orientation, current }: StepProps): ReactElement => {
-  const vertical = orientation === "vertical";
-  const muted = step.status === "skip" || step.status === "pending";
-  return (
-    <div
-      className={
-        vertical ? "flex gap-3" : "flex flex-col items-center text-center flex-1 min-w-[120px]"
-      }
       role="listitem"
       aria-current={current === true ? "step" : undefined}
+      className="flex min-w-0 flex-1 flex-col gap-2"
       style={{ animationDelay: `${index * 80}ms` }}
       data-animate=""
     >
-      <StepTrack step={step} index={index} total={total} orientation={orientation} />
-      <div className={vertical ? "pt-1 pb-4 min-w-0" : "mt-2 px-1"}>
-        <span className={cx("text-sm font-medium block", muted && "text-base-content/65")}>
-          {step.label}
-          <span className="sr-only">{`, ${stepStatusText(step.status)}`}</span>
-        </span>
-        {step.detail !== undefined && (
-          <span className="text-sm text-base-content/65 block mt-0.5">{step.detail}</span>
+      <div
+        className={cx(
+          "h-5 w-full rounded-[4px] transition-colors duration-300 motion-reduce:transition-none",
+          segmentClass(step.status),
         )}
+        aria-hidden="true"
+      />
+      <div className="flex min-w-0 items-start gap-1.5">
+        {spinner ? (
+          <span
+            className="ph-spinner-gap-bold size-4 shrink-0 text-primary animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : (
+          <span className={iconClass(step, active)} aria-hidden="true" />
+        )}
+        <div className="min-w-0">
+          <span className={cx("block text-[13px] leading-[18px]", labelTone(step.status))}>
+            {step.label}
+            <span className="sr-only">{`, ${stepStatusText(step.status)}`}</span>
+          </span>
+          {step.detail !== undefined && (
+            <span className="mt-0.5 block text-xs leading-[17px] text-muted">{step.detail}</span>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
-/** A vertical or horizontal step indicator of the scan progress. */
+/**
+ * The blocky segmented step bar of the scan progress. One segment per scan step: done, running,
+ * failed or waiting. It never shows a percentage. The wrapper keeps progressbar semantics and
+ * the steps stay a list for assistive technology.
+ */
 export const ScanProgress = ({
   steps,
   orientation = "vertical",
@@ -159,27 +141,34 @@ export const ScanProgress = ({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => mountOn(ref, inView), [steps]);
   const currentIndex = steps.findIndex((step) => step.status === "active");
+  const completed = steps.filter((step) => step.status === "done").length;
   return (
     <div
       ref={ref}
       id={id}
       className={cx(
-        orientation === "vertical" ? "flex flex-col gap-0" : "flex items-start gap-0 px-1 py-2",
+        "flex w-full flex-col gap-2",
+        orientation === "horizontal" && "px-1 py-2",
         className,
       )}
-      role="list"
+      role="progressbar"
+      aria-label={m.web_scan_progress_eee3a299()}
+      aria-valuemin={0}
+      aria-valuemax={Math.max(steps.length, 1)}
+      aria-valuenow={completed > 0 ? completed : undefined}
+      data-orientation={orientation}
       {...rest}
     >
-      {steps.map((step, index) => (
-        <Step
-          key={`${index}-${step.label}`}
-          step={step}
-          index={index}
-          total={steps.length}
-          orientation={orientation}
-          current={index === currentIndex}
-        />
-      ))}
+      <div className="flex w-full items-start gap-1.5" role="list">
+        {steps.map((step, index) => (
+          <Step
+            key={`${index}-${step.label}`}
+            step={step}
+            index={index}
+            current={index === currentIndex}
+          />
+        ))}
+      </div>
     </div>
   );
 };

@@ -29,20 +29,6 @@ export type PageCheckpoint = PageCategory["checkpoints"][number];
 export type PageIssue = PageReport["issues"][number];
 export type JourneyStepId = PageReport["journey"][number]["step"];
 
-/** The fields of a headline category that the score composition reads. */
-export type CompositionInput = Pick<
-  PageCategory,
-  | "id"
-  | "label"
-  | "weight"
-  | "state"
-  | "unavailable_reason"
-  | "percentage"
-  | "grade"
-  | "share"
-  | "points_lost"
->;
-
 export const scanHeadline = (
   result: ScanPage["result"],
   site: ScanPageSite,
@@ -147,7 +133,7 @@ export const stepDesign = {
 } satisfies Record<JourneyStepId, { label: () => string; icon: string }>;
 
 /** The second line of a category in the score composition. */
-export const categoryNote = (category: CompositionInput): string => {
+export const categoryNote = (category: PageCategory): string => {
   switch (category.state) {
     case "scored":
       return m.web_counts_for_points_of_the_score_ca88b8bf({

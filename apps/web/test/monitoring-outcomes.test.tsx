@@ -580,16 +580,20 @@ describe("the outcome import panel", () => {
     expect(outcomeDate(new Date(Date.UTC(2026, 0, 5)), "en")).toBe("January 5, 2026");
   });
 
-  it("shows the message of an import in the panel and opens its card", () => {
+  it("shows the message of an import in the panel, which is always visible", () => {
     const html = settings(siteView({ imports: [], supplemental: false }), "en", {
       kind: "alert",
       key: "outcome_error_invalid_header",
     });
     expect(html).not.toContain('id="monitoring-notice"');
     expect(html).toMatch(/<p[^>]*id="outcome-import-message"[^>]*role="alert"/);
-    expect(html).toMatch(/<details[^>]*id="monitoring-advanced-settings"[^>]*open=""/);
+    const beforeMessage = html.slice(0, html.indexOf('id="outcome-import-message"'));
+    expect(beforeMessage.match(/<details\b/g)?.length ?? 0).toBe(
+      beforeMessage.match(/<\/details>/g)?.length ?? 0,
+    );
     const plain = settings(siteView({ imports: [], supplemental: false }));
-    expect(plain).not.toMatch(/<details[^>]*id="monitoring-advanced-settings"[^>]*open=""/);
+    expect(plain).toContain('id="outcome-imports"');
+    expect(plain).not.toContain('id="outcome-import-message"');
   });
 
   it("has no panel when the session may not import", () => {

@@ -6,9 +6,7 @@
  */
 import { m } from "@isagentready/i18n";
 import type { ScanPage } from "@isagentready/scan-page/model";
-import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { AsyncCopyButton } from "@isagentready/ui/core/async-copy-button";
-import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import type { ReactElement } from "react";
 import { latestPath, snapshotPath } from "./paths.ts";
 import { loadScanExport } from "./server-functions.ts";
@@ -30,6 +28,11 @@ const loadPrompt = (page: ScanPage, locale: string, site: string): Promise<strin
     },
   }).then((result) => (result.ok ? result.data.text : Promise.reject(result.error)));
 
+const downloads = [
+  { format: "prompt", label: m.web_prompt_file_a170515d },
+  { format: "markdown", label: m.web_markdown_file_2c131e0c },
+] as const;
+
 export const ExportSection = ({
   page,
   locale,
@@ -39,47 +42,33 @@ export const ExportSection = ({
   readonly locale: string;
   readonly site: string;
 }): ReactElement => (
-  <section id="report-exports">
-    <ResultDisclosure
-      icon="ph-export-bold"
-      title={m.web_markdown_or_a_prompt_for_your_cd22eefa()}
-      subtitle={m.web_markdown_for_your_notes_or_a_e92de77b()}
-    >
-      <div className="space-y-4">
-        <p className="text-sm text-base-content/80">
-          {m.web_the_prompt_holds_text_from_the_39878dab()}
-        </p>
+  <div id="report-exports" className="mt-1.5 flex flex-col gap-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="[&_button]:h-auto [&_button]:min-h-6 [&_button]:border-0 [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-sm [&_button]:font-semibold [&_button]:leading-5 [&_button]:text-primary [&_button]:shadow-none [&_button]:hover:underline">
         <AsyncCopyButton
           load={() => loadPrompt(page, locale, site)}
           snippet="report-prompt"
+          variant="link"
           success={m.web_prompt_copied_3b3b758b()}
           failure={m.web_could_not_copy_the_prompt_d4d32bdd()}
         >
-          {m.web_copy_the_prompt_2fce9585()}
+          {m.web_copy_prompt_b7b898d4()}
         </AsyncCopyButton>
-        <ul className="space-y-1 text-sm">
-          <li>
-            <TextLink
-              href={exportHref(page, locale, "prompt")}
-              rel="nofollow"
-              icon="ph-download-simple-bold"
-              className="min-h-6"
-            >
-              {m.web_download_the_prompt_96e0c4a2()}
-            </TextLink>
-          </li>
-          <li>
-            <TextLink
-              href={exportHref(page, locale, "markdown")}
-              rel="nofollow"
-              icon="ph-download-simple-bold"
-              className="min-h-6"
-            >
-              {m.web_download_markdown_858538ac()}
-            </TextLink>
-          </li>
-        </ul>
       </div>
-    </ResultDisclosure>
-  </section>
+      {downloads.map((download) => (
+        <a
+          key={download.format}
+          href={exportHref(page, locale, download.format)}
+          rel="nofollow"
+          className="inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold leading-5 text-primary hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring"
+        >
+          <span className="ph-download-simple-bold size-4 shrink-0" aria-hidden="true" />
+          {download.label()}
+        </a>
+      ))}
+    </div>
+    <p className="text-[13px] leading-[150%] text-muted">
+      {m.web_the_prompt_holds_text_from_the_39878dab()}
+    </p>
+  </div>
 );

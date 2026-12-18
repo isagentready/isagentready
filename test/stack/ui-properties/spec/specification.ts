@@ -76,7 +76,13 @@ const horizontalOverflow = extract((state) => {
   // scrollbar. With a classic scrollbar (Linux, Windows), the page is then wider by the width of
   // the scrollbar. The theme toggle starts such a transition. The next state after the
   // transition shows a real overflow.
-  if (overflow <= 1 || state.document.activeViewTransition !== null) {
+  // The browser shows the RSS feed as plain text with long lines. The layout of that view is not
+  // part of the website.
+  if (
+    overflow <= 1 ||
+    state.document.contentType !== "text/html" ||
+    state.document.activeViewTransition !== null
+  ) {
     return { overflow: 0, culprit: null };
   }
   const culprit = [...state.document.querySelectorAll("body *")]

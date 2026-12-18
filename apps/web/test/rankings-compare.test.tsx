@@ -126,13 +126,13 @@ describe("the category tabs", () => {
         />
       </RouterContextProvider>,
     );
-    // The grade has the tone of its score band.
-    expect(html).toContain("bg-warning/14 text-warning-strong");
+    // The grade has its own tone.
+    expect(html).toContain("border-score-mid bg-score-mid-tint");
     expect(html).toContain('href="/en/rankings/tech?category=access-discovery"');
     expect(html).toContain("Tech readiness rankings");
     expect(html).not.toContain(">Discovery</span>");
     const head = html.split("<thead")[1]?.split("</thead>")[0] ?? "";
-    expect(head).toContain("<span>Access and discovery</span>");
+    expect(head).toMatch(/aria-label="Access and discovery"[^>]*><span>Access<\/span>/);
     expect(html).not.toContain('href="/en/rankings" aria-current="page"');
   });
 
@@ -174,7 +174,7 @@ describe("the category tabs", () => {
     expect(emptyResults).not.toContain("No rankings yet");
     // Without a table, a wide screen shows the category pills, so the visitor keeps the search.
     expect(emptyCategory).toMatch(
-      /class="hidden lg:block border-t[^"]*"[^>]*><nav[^>]*id="category-filter"/,
+      /class="max-lg:hidden [^"]* lg:block"><nav[^>]*id="category-filter"/,
     );
     expect(emptyResults).toContain('href="/en/rankings"');
 
@@ -263,7 +263,7 @@ describe("the result sets, the filter form and the rows", () => {
     const html = renderAt("/en/rankings", {});
     const sets = html.split('id="ranking-lists"')[1]?.split("</nav>")[0] ?? "";
     expect(sets).toMatch(/href="\/en\/rankings"[^>]*aria-current="page"/);
-    expect(sets).toContain("bg-base-100 text-base-content font-medium");
+    expect(sets).toContain("bg-ink text-ink-content");
     // The switch comes before the industry pills, and it looks different from them.
     expect(html.indexOf('id="ranking-lists"')).toBeLessThan(html.indexOf('id="industry-nav"'));
     expect(sets).not.toContain("bg-primary text-primary-content");
@@ -277,8 +277,8 @@ describe("the result sets, the filter form and the rows", () => {
   it("shows the submit button of the filter form only without JavaScript", () => {
     const html = renderAt("/en/rankings", {});
     const form = html.split('id="rankings-filter-form"')[1]?.split("</form>")[0] ?? "";
-    expect(form).toMatch(/<noscript><a|<noscript><button/);
-    expect(form.replace(/<noscript>.*?<\/noscript>/s, "")).not.toContain('type="submit"');
+    expect(form).toMatch(/<noscript[^>]*><button type="submit"/);
+    expect(form.replace(/<noscript[^>]*>.*?<\/noscript>/s, "")).not.toContain('type="submit"');
   });
 
   it("compacts industry filtering into a select inside the toolbar and moves industry links below results", () => {
@@ -303,14 +303,14 @@ describe("the result sets, the filter form and the rows", () => {
         row(2, "partial.example", ["access-discovery", "readable-content", "interaction"]),
       ],
     });
-    const body = html.split("<tbody>")[1]?.split("</tbody>")[0] ?? "";
+    const body = html.split("<tbody")[1]?.split("</tbody>")[0] ?? "";
     const items = body
       .split("<tr")
       .slice(1)
       .filter((item) => item.startsWith(" data-ranking-row"));
     expect(items).toHaveLength(2);
     for (const item of items) {
-      // Rank, website, score, grade, four categories, the scan date and the toggle of a phone.
+      // Rank, website, score, grade, four categories, the scan date and the arrow.
       expect((item.match(/<td/g) ?? []).length).toBe(10);
     }
     expect(items[0]).not.toContain("Not applicable");
@@ -352,7 +352,7 @@ describe("the result sets, the filter form and the rows", () => {
       ],
     });
     // Total count uses thousands separators matching the summary sentence.
-    expect(html).toContain("Showing 1–25 of 4,234 websites");
+    expect(html).toContain("Showing 1 to 25 of 4,234 websites, page 1 of 170.");
     // Pagination counter meets the /65 contrast floor.
     expect(html).not.toContain("text-base-content/30");
     // The table has a caption and column headers with a scope.
@@ -360,7 +360,7 @@ describe("the result sets, the filter form and the rows", () => {
     expect(html).toMatch(/<th scope="col" aria-sort="descending"[^>]*>/);
     expect((html.match(/aria-sort=/g) ?? []).length).toBe(1);
     // Ranking row links and pagination links have visible focus rings.
-    const rowLink = html.split("<tbody>")[1]?.split('<a href="/en/scan/')[1]?.split(">")[0] ?? "";
+    const rowLink = html.split("<tbody")[1]?.split('<a href="/en/scan/')[1]?.split(">")[0] ?? "";
     expect(rowLink).toContain("focus-visible:outline-2");
     const nav = html.split('aria-label="Pagination"')[1]?.split("</nav>")[0] ?? "";
     expect(nav).toContain("focus-visible:outline-2");
@@ -407,12 +407,12 @@ describe("the result sets, the filter form and the rows", () => {
         ),
     );
     const html = await response.text();
-    const nav = html.split('role="navigation"')[1]?.split("</nav>")[0] ?? "";
+    const nav = html.split('aria-label="Paginering"')[1]?.split("</nav>")[0] ?? "";
     expect(nav).toContain('aria-label="Pagina 2 van 2"');
     expect(nav).not.toContain('aria-label="Page 2"');
   });
 
-  it("renders unranked lists with editorial heading, card rows, empty state and styled pagination", () => {
+  it("renders unranked lists with a heading, linked rows, an empty state and pagination", () => {
     const router = createRouter({
       routeTree: createRootRoute(),
       history: createMemoryHistory({ initialEntries: ["/en/rankings/not-measurable?page=2"] }),
@@ -440,8 +440,7 @@ describe("the result sets, the filter form and the rows", () => {
         />
       </RouterContextProvider>,
     );
-    expect(listHtml).toContain("text-editorial-heading");
-    expect(listHtml).toContain("surface-default");
+    expect(listHtml).toMatch(/<h1[^>]*>Not measurable<\/h1>/);
     expect(listHtml).toContain("focus-visible:outline-2");
     expect(listHtml).toContain("/en/scan/blocked.example/snapshots/scan-1");
     expect(listHtml).toContain("The site blocked the scan.");
@@ -463,7 +462,6 @@ describe("the result sets, the filter form and the rows", () => {
     );
     expect(emptyHtml).toContain("No websites in this list.");
     expect(emptyHtml).toContain('href="/en/rankings"');
-    expect(emptyHtml).toContain("btn-primary");
   });
 
   it("shows a reset link when filters are active", () => {
@@ -491,7 +489,6 @@ describe("the result sets, the filter form and the rows", () => {
     const results = filtered.split('id="rankings-results"')[1] ?? "";
     expect(results).toContain("Show all websites");
     expect(results).toContain('href="/en/rankings"');
-    expect(unfiltered).not.toContain("text-[11px]");
 
     // On a site with a non-null defaultCategory, resetting filters returns to the default category.
     const webmcpFiltered = renderAt("/en/rankings?search=first", {
@@ -537,7 +534,7 @@ describe("isPastEnd", () => {
 
     const unknownIndustry = renderLoaded("/en/rankings/not-an-industry", { kind: "not-found" });
     expect(unknownIndustry).toContain("No rankings found for this industry");
-    expect(unknownIndustry).toContain("Show all websites");
+    expect(unknownIndustry).toContain("Ranked websites</a>");
     expect(unknownIndustry).toContain('href="/en/rankings"');
     expect(unknownIndustry).not.toContain("Could not load rankings");
 
@@ -548,7 +545,7 @@ describe("isPastEnd", () => {
       rows: [],
     });
     const pastEnd = renderLoaded("/en/rankings?page=3", { kind: "view", view: pastEndView });
-    expect(pastEnd).toContain("No more pages");
+    expect(pastEnd).toContain("Page 3 of 2");
     expect(pastEnd).toContain("Go to page 1");
     expect(pastEnd).toContain('href="/en/rankings"');
     expect(pastEnd).not.toContain("No rankings yet");
@@ -855,7 +852,7 @@ describe("rankings industry query redirect sanitization", () => {
     }
   });
 
-  it("collapses mobile filter selects behind a Filters button with active count and wraps category pills", () => {
+  it("shows the chosen filters in the selects and keeps the category pills behind a button on a phone", () => {
     const router = createRouter({
       routeTree: createRootRoute(),
       history: createMemoryHistory({
@@ -884,12 +881,13 @@ describe("rankings industry query redirect sanitization", () => {
     );
     expect(html).toContain('id="rankings-filters-toggle"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-controls="rankings-filter-controls rankings-category-controls"');
-    expect(html).toContain(">Filters<");
-    expect(html).toContain('data-active-filter-count=""');
-    expect(html).toContain(">4<");
-    expect(html).toContain('id="rankings-filter-controls" class="hidden lg:contents ');
+    expect(html).toContain('aria-controls="rankings-category-controls"');
+    const chosen = (id: string): string | undefined =>
+      /<option value="([^"]*)" selected="">/.exec(
+        html.split(`id="${id}"`)[1]?.split("</select>")[0] ?? "",
+      )?.[1];
+    expect(chosen("grade-filter")).toBe("high");
+    expect(chosen("rankings-sort")).toBe("category:newest");
     expect(html).toContain('id="category-filter"');
-    expect(html).toContain("[mask-image:none]");
   });
 });

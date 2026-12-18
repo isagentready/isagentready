@@ -2,14 +2,23 @@ import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 import { cx } from "../lib/cx.ts";
 
 type Size = "md" | "lg";
+type Layout = "default" | "paper";
 
 export type HeroProps = Omit<HTMLAttributes<HTMLElement>, "className" | "children" | "title"> & {
   readonly size?: Size | undefined;
   /** Uses the content width and the sentence-case heading. */
   readonly editorial?: boolean | undefined;
+  /** The Paper hero wash with a title column and an optional aside column. */
+  readonly layout?: Layout | undefined;
   readonly className?: string | undefined;
   readonly title: ReactNode;
+  /** The accented tail of the title, for example the audience of the page. */
+  readonly accent?: ReactNode | undefined;
   readonly subtitle?: ReactNode;
+  /** The right column of a Paper hero, for example the latest scans. A phone does not show it. */
+  readonly aside?: ReactNode | undefined;
+  /** The trust row below the call to action of a Paper hero. */
+  readonly trust?: ReactNode | undefined;
   /** The call to action, for example a scan form. */
   readonly children: ReactNode;
 };
@@ -29,16 +38,62 @@ const subtitles: Readonly<Record<Size, string>> = {
 };
 const actions: Readonly<Record<Size, string>> = { md: "mt-8", lg: "mt-10" };
 
-/** The hero of a page with a heading, a subtitle and a call to action. */
-export const Hero = ({
+const isPresent = (node: ReactNode): boolean => node !== undefined && node !== null;
+
+type VariantProps = Omit<HeroProps, "layout">;
+
+const PaperHero = ({
+  size: _size,
+  editorial: _editorial,
+  className,
+  title,
+  accent,
+  subtitle,
+  aside,
+  trust,
+  children,
+  ...rest
+}: VariantProps): ReactElement => (
+  <div className="paper-hero-wash w-full">
+    <section
+      className={cx(
+        "content-product relative mx-auto px-5 pb-8 pt-8 sm:px-6 sm:pb-20 sm:pt-16 lg:pb-[88px] lg:pt-[84px]",
+        className,
+      )}
+      {...rest}
+    >
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-[52px]">
+        <div className="flex min-w-0 flex-col">
+          <h1 className="font-display text-[44px] font-extrabold leading-none tracking-[-0.035em] text-base-content sm:text-[64px] sm:leading-[0.92] xl:text-[88px]">
+            {title}
+            {isPresent(accent) && <span className="text-primary sm:block">{accent}</span>}
+          </h1>
+          {isPresent(subtitle) && (
+            <p className="mt-[18px] max-w-[640px] text-base leading-[25px] text-muted sm:mt-[26px] sm:text-[19px] sm:leading-[1.55]">
+              {subtitle}
+            </p>
+          )}
+          <div className="mt-[22px] sm:mt-10">{children}</div>
+          {trust}
+        </div>
+        {isPresent(aside) && <div className="min-w-0 max-sm:hidden lg:pt-3">{aside}</div>}
+      </div>
+    </section>
+  </div>
+);
+
+const CentredHero = ({
   size = "md",
   editorial = false,
   className,
   title,
+  accent,
   subtitle,
+  aside: _aside,
+  trust: _trust,
   children,
   ...rest
-}: HeroProps): ReactElement => (
+}: VariantProps): ReactElement => (
   <section
     className={cx(
       "relative mx-auto text-center px-4",
@@ -61,8 +116,9 @@ export const Hero = ({
       )}
     >
       {title}
+      {isPresent(accent) && <span className="text-primary">{accent}</span>}
     </h1>
-    {subtitle !== undefined && subtitle !== null && (
+    {isPresent(subtitle) && (
       <p className={cx("text-current/80 max-w-2xl mx-auto leading-relaxed", subtitles[size])}>
         {subtitle}
       </p>
@@ -70,3 +126,7 @@ export const Hero = ({
     <div className={cx("relative", actions[size])}>{children}</div>
   </section>
 );
+
+/** The hero of a page with a heading, a subtitle and a call to action. */
+export const Hero = ({ layout = "default", ...props }: HeroProps): ReactElement =>
+  layout === "paper" ? <PaperHero {...props} /> : <CentredHero {...props} />;

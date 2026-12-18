@@ -30,14 +30,6 @@ export const GradeC = {
   ),
 };
 
-export const Compact = {
-  render: (): ReactElement => (
-    <div className="w-48">
-      <GradeScale bands={gradeBands202701} score={96} label={gradeLabel} compact />
-    </div>
-  ),
-};
-
 export const NoScore = {
   render: (): ReactElement => (
     <div className="max-w-sm">

@@ -19,7 +19,6 @@ import { LOGO_PATHS, LOGO_VIEW_BOX } from "./logo.ts";
 import {
   categoryBgHex,
   categoryHex,
-  INK_HEX,
   NEUTRAL_BG_HEX,
   NEUTRAL_HEX,
   scoreBgHex,
@@ -63,6 +62,18 @@ export const PRINT_CSP =
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const WEIGHT = /^\d{3}( \d{3})?$/;
 
+const PAPER_GROUND = "#F7F5F0";
+const PAPER_CARD = "#FFFFFF";
+const PAPER_BORDER = "rgba(22, 24, 31, 0.10)";
+const PAPER_HAIRLINE = "rgba(22, 24, 31, 0.06)";
+const PAPER_INK = "#16181F";
+const PAPER_MUTED = "#525660";
+const PAPER_TEAL = "#08695B";
+const PAPER_HIGH_BG = "#EDFDF8";
+const PAPER_MID_TEXT = "#8A5306";
+const PAPER_LOW_TEXT = "#B02A2A";
+const PAPER_MONO = '"JetBrains Mono", ui-monospace, monospace';
+
 /** The `@font-face` rules. A font whose bytes or weight do not match the pattern is left out. */
 const fontFaces = (fonts: ReadonlyArray<EmbeddedFont>): string =>
   Arr.join(
@@ -79,82 +90,82 @@ const e = escapeMarkup;
 export const REPORT_STYLE = `
 @page { size: A4; margin: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: "DM Sans", sans-serif; background: #FFFFFF; color: #4A4640; font-size: 11px; line-height: 1.6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-strong { font-weight: 600; color: ${INK_HEX}; }
+body { font-family: "DM Sans", sans-serif; background: ${PAPER_GROUND}; color: ${PAPER_MUTED}; font-size: 11px; line-height: 1.6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+strong { font-weight: 600; color: ${PAPER_INK}; }
 h1, h2, h3 { font-weight: inherit; }
 .section { break-before: page; }
-.accent-line { height: 3px; background: linear-gradient(90deg, #8B7CF6, #5DADE2 25%, #2DD4A8 50%, #FBBF24 75%, #E8614D); }
-.cover { min-height: 1122px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 32px; position: relative; }
+.accent-line { height: 3px; background: linear-gradient(90deg, #5057DC, #12714D 35%, #075378 65%, #8C5506 88%, #A52014); }
+.cover { min-height: 1122px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 32px; position: relative; background: ${PAPER_GROUND}; }
 .cover .accent-line { position: absolute; top: 0; left: 0; right: 0; }
 .cover-brand-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 48px; }
 .cover-logo { width: 28px; height: 28px; }
-.cover-brand { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; text-transform: uppercase; color: #B5AFA6; }
-.cover-subtitle { font-size: 11px; font-weight: 500; color: #8E887E; letter-spacing: 3px; text-transform: uppercase; margin-top: 6px; margin-bottom: 40px; }
-.cover-domain { font-family: "Archivo", sans-serif; font-weight: 800; font-size: 28px; color: ${INK_HEX}; margin-top: 8px; overflow-wrap: anywhere; letter-spacing: -0.01em; max-width: 100%; }
-.cover-date { font-size: 11px; color: #8E887E; margin-top: 8px; }
+.cover-brand { font-family: "Archivo", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; text-transform: uppercase; color: ${PAPER_INK}; }
+.cover-subtitle { font-size: 11px; font-weight: 500; color: ${PAPER_MUTED}; letter-spacing: 3px; text-transform: uppercase; margin-top: 6px; margin-bottom: 40px; }
+.cover-domain { font-family: "Archivo", sans-serif; font-weight: 800; font-size: 28px; color: ${PAPER_INK}; margin-top: 8px; overflow-wrap: anywhere; letter-spacing: -0.01em; max-width: 100%; }
+.cover-date { font-size: 11px; color: ${PAPER_MUTED}; margin-top: 8px; }
 .hero-row { display: flex; align-items: center; justify-content: center; gap: 24px; margin-top: 24px; width: 100%; }
 .hero-left { display: flex; flex-direction: column; align-items: center; }
 .gauge-wrap { position: relative; width: 180px; height: 180px; }
 .gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 28px; }
 .gauge-score { font-family: "Archivo", sans-serif; font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .gauge-score.unavailable { font-size: 18px; line-height: 1.2; }
-.gauge-label { font-size: 9px; color: #8E887E; margin-top: 4px; line-height: 1.3; }
-.grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 20px; border-radius: 16px; font-family: "Archivo", sans-serif; font-size: 22px; font-weight: 800; margin-top: 12px; border: 2px solid; }
-.cover-summary { max-width: 460px; margin: 16px auto 0; font-size: 11px; color: #6B655D; line-height: 1.7; }
+.gauge-label { font-size: 9px; color: ${PAPER_MUTED}; margin-top: 4px; line-height: 1.3; }
+.grade-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 20px; border-radius: 10px; font-family: "Archivo", sans-serif; font-size: 22px; font-weight: 800; margin-top: 12px; border: 1px solid; }
+.cover-summary { max-width: 460px; margin: 16px auto 0; font-size: 11px; color: ${PAPER_MUTED}; line-height: 1.7; }
 .profiles { list-style: none; }
 .cover-footer { margin-top: auto; padding-bottom: 14px; width: 100%; }
-.footer-line { height: 1px; background: #E5E1DB; margin-bottom: 10px; }
-.footer-text, .page-footer { display: flex; justify-content: space-between; font-size: 9px; color: #8E887E; }
-.footer-brand { color: #0C7B6B; font-weight: 600; }
-.page-footer { margin-top: 36px; padding-top: 12px; border-top: 1px solid #E5E1DB; }
+.footer-line { height: 1px; background: ${PAPER_BORDER}; margin-bottom: 10px; }
+.footer-text, .page-footer { display: flex; justify-content: space-between; font-size: 9px; color: ${PAPER_MUTED}; }
+.footer-brand { color: ${PAPER_TEAL}; font-weight: 600; }
+.page-footer { margin-top: 36px; padding-top: 12px; border-top: 1px solid ${PAPER_BORDER}; }
 .page-content { padding: 20px 32px 0; }
 .section-header { margin-bottom: 20px; }
-.section-num { font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 600; color: #8E887E; letter-spacing: 2px; margin-bottom: 2px; }
-.section-title { font-family: "Archivo", sans-serif; font-size: 20px; font-weight: 700; color: ${INK_HEX}; letter-spacing: 0.02em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid #E5E1DB; }
-.section-desc { font-size: 11px; color: #6B655D; margin-top: 6px; }
+.section-num { font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 600; color: ${PAPER_MUTED}; letter-spacing: 2px; margin-bottom: 2px; }
+.section-title { font-family: "Archivo", sans-serif; font-size: 20px; font-weight: 700; color: ${PAPER_INK}; letter-spacing: 0.02em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid ${PAPER_BORDER}; }
+.section-desc { font-size: 11px; color: ${PAPER_MUTED}; margin-top: 6px; }
 .cat-bars { list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.cat-bar-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: ${NEUTRAL_BG_HEX}; border-radius: 20px; border-top: 2px solid; break-inside: avoid; }
-.cat-bar-name { flex: 0 0 190px; font-size: 12px; font-weight: 600; color: ${INK_HEX}; }
-.cat-bar-weight { font-size: 10px; font-weight: 400; color: #6B655D; }
-.cat-bar-track { flex: 1; height: 6px; background: #E5E1DB; border-radius: 3px; overflow: hidden; }
+.cat-bar-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: ${PAPER_CARD}; border: 1px solid ${PAPER_BORDER}; border-radius: 12px; break-inside: avoid; }
+.cat-bar-name { flex: 0 0 190px; font-size: 12px; font-weight: 600; color: ${PAPER_INK}; }
+.cat-bar-weight { font-size: 10px; font-weight: 400; color: ${PAPER_MUTED}; }
+.cat-bar-track { flex: 1; height: 6px; background: ${PAPER_GROUND}; border-radius: 3px; overflow: hidden; }
 .cat-bar-fill { height: 100%; border-radius: 3px; }
 .cat-bar-pct { flex: 0 0 auto; min-width: 40px; text-align: right; font-family: "Archivo", sans-serif; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cat-bar-grade { flex: 0 0 32px; text-align: center; font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 12px; }
+.cat-bar-grade { flex: 0 0 32px; text-align: center; font-family: "Archivo", sans-serif; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
 .category-block { margin-bottom: 20px; }
-.cat-block-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-radius: 20px 20px 0 0; border-top: 2px solid; break-after: avoid; }
+.cat-block-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-radius: 12px 12px 0 0; border: 1px solid ${PAPER_BORDER}; break-after: avoid; }
 .cat-block-left { display: flex; align-items: center; gap: 10px; }
 .cat-block-dot { width: 8px; height: 8px; border-radius: 50%; }
-.cat-block-name { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; text-transform: uppercase; letter-spacing: 0.02em; }
-.cat-block-weight { font-size: 9px; font-weight: 500; color: #6B655D; background: #EFEDE9; padding: 2px 8px; border-radius: 12px; }
-.cat-block-score { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${INK_HEX}; font-variant-numeric: tabular-nums; }
-.checkpoint-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cat-block-name { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${PAPER_INK}; text-transform: uppercase; letter-spacing: 0.02em; }
+.cat-block-weight { font-size: 9px; font-weight: 500; color: ${PAPER_MUTED}; background: ${PAPER_GROUND}; padding: 2px 8px; border-radius: 8px; }
+.cat-block-score { font-family: "Archivo", sans-serif; font-size: 14px; font-weight: 700; color: ${PAPER_INK}; font-variant-numeric: tabular-nums; }
+.checkpoint-table { width: 100%; border-collapse: collapse; table-layout: fixed; background: ${PAPER_CARD}; }
 .checkpoint-table thead { display: table-header-group; }
-.checkpoint-table th { text-align: left; font-size: 9px; font-weight: 600; color: #6B655D; text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 12px; background: #EFEDE9; border-bottom: 1px solid #E5E1DB; }
-.checkpoint-table td { padding: 7px 12px; font-size: 11px; border-bottom: 1px solid #EFEDE9; vertical-align: top; overflow-wrap: anywhere; }
+.checkpoint-table th { text-align: left; font-size: 9px; font-weight: 600; color: ${PAPER_MUTED}; text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 12px; background: ${PAPER_GROUND}; border-bottom: 1px solid ${PAPER_BORDER}; }
+.checkpoint-table td { padding: 7px 12px; font-size: 11px; border-bottom: 1px solid ${PAPER_HAIRLINE}; vertical-align: top; overflow-wrap: anywhere; }
 .checkpoint-table tr { break-inside: avoid; }
-.checkpoint-table tbody tr:nth-child(even) td { background: #FAFAF8; }
+.checkpoint-table tbody tr:nth-child(even) td { background: #FBFAF8; }
 .col-status { width: 72px; }
-.col-name { width: 38%; font-weight: 500; color: ${INK_HEX}; }
-.col-score { width: 56px; text-align: right; color: #6B655D; font-variant-numeric: tabular-nums; }
-.col-details { color: #6B655D; font-size: 10px; }
+.col-name { width: 38%; font-weight: 500; color: ${PAPER_INK}; }
+.col-score { width: 56px; text-align: right; color: ${PAPER_MUTED}; font-variant-numeric: tabular-nums; }
+.col-details { color: ${PAPER_MUTED}; font-size: 10px; }
 .status { font-weight: 700; font-size: 10px; white-space: nowrap; }
 .status-mark { display: inline-block; vertical-align: -1px; }
-.status-pass { color: #0C7B6B; }
-.status-partial { color: #A16207; }
-.status-fail { color: #C53030; }
-.status-skip { color: #6B655D; }
-.cp-meta { display: block; font-size: 8px; color: #6B655D; font-weight: 400; }
+.status-pass { color: ${PAPER_TEAL}; }
+.status-partial { color: ${PAPER_MID_TEXT}; }
+.status-fail { color: ${PAPER_LOW_TEXT}; }
+.status-skip { color: ${PAPER_MUTED}; }
+.cp-meta { display: block; font-family: ${PAPER_MONO}; font-size: 8px; color: ${PAPER_MUTED}; font-weight: 400; }
 .rec-list { list-style: none; }
-.rec-item { display: flex; gap: 12px; padding: 14px 16px; border-radius: 20px; margin-bottom: 8px; break-inside: avoid; background: ${NEUTRAL_BG_HEX}; border-top: 2px solid #E5E1DB; }
-.rec-item.top { border-top-color: #2DD4A8; background: #EDFDF8; }
-.rec-number { flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Archivo", sans-serif; font-size: 12px; font-weight: 700; background: #E5E1DB; color: #4A4640; }
-.rec-item.top .rec-number { background: #0C7B6B; color: #FFFFFF; }
+.rec-item { display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; margin-bottom: 8px; break-inside: avoid; background: ${PAPER_CARD}; border: 1px solid ${PAPER_BORDER}; }
+.rec-item.top { border-color: rgba(8, 105, 91, 0.22); background: ${PAPER_HIGH_BG}; }
+.rec-number { flex: 0 0 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Archivo", sans-serif; font-size: 12px; font-weight: 700; background: ${PAPER_GROUND}; color: ${PAPER_MUTED}; }
+.rec-item.top .rec-number { background: ${PAPER_TEAL}; color: ${PAPER_CARD}; }
 .rec-content { flex: 1; min-width: 0; }
 .rec-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
-.rec-name { font-size: 12px; font-weight: 600; color: ${INK_HEX}; overflow-wrap: anywhere; }
-.rec-category { font-size: 9px; font-weight: 500; color: #6B655D; background: #EFEDE9; padding: 2px 8px; border-radius: 12px; white-space: nowrap; }
-.rec-gain { font-size: 10px; font-weight: 700; margin-left: auto; color: #0C7B6B; white-space: nowrap; }
-.rec-text { font-size: 11px; color: #4A4640; line-height: 1.5; overflow-wrap: anywhere; }
+.rec-name { font-size: 12px; font-weight: 600; color: ${PAPER_INK}; overflow-wrap: anywhere; }
+.rec-category { font-size: 9px; font-weight: 500; color: ${PAPER_MUTED}; background: ${PAPER_GROUND}; padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+.rec-gain { font-size: 10px; font-weight: 700; margin-left: auto; color: ${PAPER_TEAL}; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-text { font-size: 11px; color: ${PAPER_MUTED}; line-height: 1.5; overflow-wrap: anywhere; }
 `;
 
 export const logo = (): string =>
@@ -184,7 +195,7 @@ const gauge = (model: ReportModel, texts: RenderTexts): string => {
     model.headline === null
       ? ""
       : `<div class="grade-badge" style="background:${scoreBgHex(score)};color:${scoreTextHex(score)};border-color:${color}">${e(texts.grade(model.headline.grade))}</div>`;
-  return `<div class="hero-left"><div class="gauge-wrap"><svg viewBox="0 0 200 200" width="180" height="180" aria-hidden="true" style="display:block"><circle cx="100" cy="100" r="96" fill="none" stroke="#EFEDE9" stroke-width="0.5"/><circle cx="100" cy="100" r="80" fill="none" stroke="#E5E1DB" stroke-width="8"/>${arc}<circle cx="100" cy="100" r="64" fill="none" stroke="#EFEDE9" stroke-width="0.5"/></svg><div class="gauge-center">${center}</div></div>${grade}</div>`;
+  return `<div class="hero-left"><div class="gauge-wrap"><svg viewBox="0 0 200 200" width="180" height="180" aria-hidden="true" style="display:block"><circle cx="100" cy="100" r="96" fill="none" stroke="#ECE8E0" stroke-width="0.5"/><circle cx="100" cy="100" r="80" fill="none" stroke="#E5E1DA" stroke-width="8"/>${arc}<circle cx="100" cy="100" r="64" fill="none" stroke="#ECE8E0" stroke-width="0.5"/></svg><div class="gauge-center">${center}</div></div>${grade}</div>`;
 };
 
 /** The grid and the axes of a radar on the report cover. */
@@ -195,7 +206,7 @@ const radarFrameSvg = <K extends string>(
     Arr.map(
       radar.gridLevels,
       (grid) =>
-        `<polygon points="${grid.points}" fill="none" stroke="${grid.level % 40 === 0 ? "#E5E1DB" : "#EFEDE9"}" stroke-width="${grid.level === 100 ? "1.5" : "0.8"}"/>`,
+        `<polygon points="${grid.points}" fill="none" stroke="${grid.level % 40 === 0 ? "#E5E1DA" : "#ECE8E0"}" stroke-width="${grid.level === 100 ? "1.5" : "0.8"}"/>`,
     ),
     "",
   ),
@@ -203,7 +214,7 @@ const radarFrameSvg = <K extends string>(
     Arr.map(
       radar.axisLines,
       (point) =>
-        `<line x1="${radar.cx}" y1="${radar.cy}" x2="${point.x}" y2="${point.y}" stroke="#E5E1DB" stroke-width="0.8" stroke-dasharray="4 4"/>`,
+        `<line x1="${radar.cx}" y1="${radar.cy}" x2="${point.x}" y2="${point.y}" stroke="#E5E1DA" stroke-width="0.8" stroke-dasharray="4 4"/>`,
     ),
     "",
   ),
@@ -243,7 +254,7 @@ export const radarSvg = (model: ReportModel, texts: RenderTexts): string => {
     Arr.map(
       radar.labels,
       (label) =>
-        `<text x="${label.x}" y="${label.y - 4}" text-anchor="${label.anchor}" fill="${label.color}" font-family="DM Sans, sans-serif" font-size="13" font-weight="700">${e(texts.categoryShort[label.key])}</text><text x="${label.x}" y="${label.y + 12}" text-anchor="${label.anchor}" fill="#8E887E" font-family="DM Sans, sans-serif" font-size="11" font-weight="500">${label.percentage === null ? e(texts.notAvailable) : `${label.percentage}%`}</text>`,
+        `<text x="${label.x}" y="${label.y - 4}" text-anchor="${label.anchor}" fill="${label.color}" font-family="Archivo, sans-serif" font-size="13" font-weight="700">${e(texts.categoryShort[label.key])}</text><text x="${label.x}" y="${label.y + 12}" text-anchor="${label.anchor}" fill="#525660" font-family="DM Sans, sans-serif" font-size="11" font-weight="500">${label.percentage === null ? e(texts.notAvailable) : `${label.percentage}%`}</text>`,
     ),
     "",
   );

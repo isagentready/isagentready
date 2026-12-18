@@ -4,27 +4,13 @@
  * table with one verdict per AI crawler.
  */
 import { m, type Locale } from "@isagentready/i18n";
-import { Badge } from "@isagentready/ui/atoms/badge";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
-import { InlineCode } from "@isagentready/ui/atoms/prose";
-import { Tabs } from "@isagentready/ui/atoms/tabs";
-import { Card } from "@isagentready/ui/cards/card";
-import { Button } from "@isagentready/ui/core/button";
-import { Table } from "@isagentready/ui/core/table";
-import { FormInput } from "@isagentready/ui/forms/form-input";
-import { FormTextarea } from "@isagentready/ui/forms/form-textarea";
-import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { RobotsTest } from "@isagentready/tools/wire";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
+import { productPageClass } from "../page-intro.tsx";
 import { robotsNotice } from "./copy.ts";
 import { displayText, scanDomainOf } from "./display.ts";
-import {
-  ToolFailureCallout,
-  ToolFormError,
-  ToolIntro,
-  ToolSampleBar,
-  ToolScanCta,
-} from "./parts.tsx";
+import { ModeToolCard, ToolField, type ToolSample } from "./fields.tsx";
+import { resultHeadingClass, ToolIntro, ToolScanCta } from "./parts.tsx";
 import { useModeTool } from "./use-mode-tool.ts";
 import type { RobotsView, ToolView } from "./view.ts";
 
@@ -44,84 +30,40 @@ type VerdictFilter = "all" | "allow" | "disallow";
 
 const pastePlaceholder = "User-agent: GPTBot\nDisallow: /private";
 
-const robotsCopy = {
-  en: {
-    filterLabel: "Filter crawlers",
-    all: "All",
-    allowed: "Allowed",
-    blocked: "Blocked",
-    noMatchingFilter: "No crawlers match this filter.",
-    crawlers: (count: number): string => `${count} crawlers`,
-    ownGroups: "Own group of each crawler",
-    sampleHeading: "Try a sample:",
-    samples: [
-      {
-        id: "search-only",
-        label: "Allow search, block training",
-        body: [
-          "User-agent: *",
-          "Allow: /",
-          "",
-          "User-agent: GPTBot",
-          "Disallow: /",
-          "",
-          "User-agent: ClaudeBot",
-          "Disallow: /",
-          "",
-          "User-agent: Google-Extended",
-          "Disallow: /",
-        ].join("\n"),
-      },
-      {
-        id: "block-private",
-        label: "Protect /admin and /api",
-        body: ["User-agent: *", "Disallow: /admin/", "Disallow: /api/", "Allow: /"].join("\n"),
-      },
-    ],
+/** The samples of the paste form. The labels are functions, because the locale can change. */
+const robotsSamples = (): ReadonlyArray<ToolSample> => [
+  {
+    id: "search-only",
+    label: m.web_allow_search_block_training_6fd7e771(),
+    body: [
+      "User-agent: *",
+      "Allow: /",
+      "",
+      "User-agent: GPTBot",
+      "Disallow: /",
+      "",
+      "User-agent: ClaudeBot",
+      "Disallow: /",
+      "",
+      "User-agent: Google-Extended",
+      "Disallow: /",
+    ].join("\n"),
   },
-  nl: {
-    filterLabel: "Filter crawlers",
-    all: "Alle",
-    allowed: "Toegestaan",
-    blocked: "Geblokkeerd",
-    noMatchingFilter: "Geen crawlers voor dit filter.",
-    crawlers: (count: number): string => `${count} crawlers`,
-    ownGroups: "Eigen groep per crawler",
-    sampleHeading: "Probeer een voorbeeld:",
-    samples: [
-      {
-        id: "search-only",
-        label: "Zoeken toestaan, training blokkeren",
-        body: [
-          "User-agent: *",
-          "Allow: /",
-          "",
-          "User-agent: GPTBot",
-          "Disallow: /",
-          "",
-          "User-agent: ClaudeBot",
-          "Disallow: /",
-          "",
-          "User-agent: Google-Extended",
-          "Disallow: /",
-        ].join("\n"),
-      },
-      {
-        id: "block-private",
-        label: "/admin en /api afschermen",
-        body: ["User-agent: *", "Disallow: /admin/", "Disallow: /api/", "Allow: /"].join("\n"),
-      },
-    ],
+  {
+    id: "block-private",
+    label: m.web_protect_admin_and_api_3c169f92(),
+    body: ["User-agent: *", "Disallow: /admin/", "Disallow: /api/", "Allow: /"].join("\n"),
   },
-} as const;
+];
 
 const filterButtonClass = (active: boolean): string =>
   [
-    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 cursor-pointer",
+    "cursor-pointer rounded-full border px-3.5 py-[7px] text-[13px] leading-4 font-semibold tabular-nums",
+    "transition-colors duration-150 pointer-coarse:min-h-11 sm:px-4 sm:py-2 sm:text-sm sm:leading-[18px]",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     active
-      ? "bg-primary text-primary-content shadow-sm"
-      : "bg-base-content/5 text-base-content/70 hover:bg-base-content/10 hover:text-base-content",
+      ? "border-transparent bg-ink sm:px-[15px] text-ink-content dark:bg-base-content dark:text-base-100"
+      : "border-base-content/15 text-base-content hover:border-base-content/40 max-sm:bg-base-200",
   ].join(" ");
 
 const groupText = (group: string | null): string => {
@@ -190,24 +132,16 @@ const ruleText = (rule: Verdict["rule"]): string => {
   return `${rule.directive === "allow" ? "Allow" : "Disallow"}: ${displayText(rule.pattern)}`;
 };
 
-const ruleCell = (row: VerdictRow): ReactElement => (
-  <InlineCode className="break-all">{ruleText(row.rule)}</InlineCode>
-);
-
-/**
- * The classes of a column that only a wide screen shows. On a phone, the crawler cell shows the
- * group and the rule, so the table keeps two columns and does not scroll sideways.
- */
-const wideOnly = "hidden sm:table-cell";
+const groupLabel = (row: VerdictRow): string =>
+  row.ownGroups ? m.web_own_groups_e6bcf4bf() : groupText(row.group);
 
 const sourceText = (result: RobotsTest): string => {
   if (result.target === null) {
     return m.default_rules_from_the_pasted_text_e13e3321();
   }
-  const host = displayText(result.target.host);
   return result.found
-    ? m.default_rules_from_url_49cded98({ url: `${host}/robots.txt` })
-    : m.default_no_robots_txt_on_domain_the_9bf3c1be({ domain: host });
+    ? m.default_rules_from_url_49cded98({ url: `${displayText(result.target.host)}/robots.txt` })
+    : m.default_no_robots_txt_on_domain_the_9bf3c1be({ domain: displayText(result.target.host) });
 };
 
 /**
@@ -219,30 +153,178 @@ const focusIsIdle = (active: Element | null): boolean =>
   active === document.body ||
   (active instanceof HTMLButtonElement && active.type === "submit");
 
-/** The verdicts of a test. Each value of the site is text. */
-export const RobotsResult = ({
-  result,
-  locale = "en",
-  reveal = false,
+/** The access of a crawler: a badge on a wide screen, and an icon with a word on a phone. */
+const AccessLabel = ({ access }: { readonly access: Verdict["access"] }): ReactElement => {
+  const allowed = access === "allow";
+  return (
+    <span
+      className={`flex w-fit items-center gap-1 text-[13px] leading-4 font-semibold whitespace-nowrap sm:rounded-full sm:px-2.5 sm:py-1 sm:font-bold ${
+        allowed
+          ? "text-score-high-text sm:bg-score-high-tint"
+          : "text-score-low-text sm:bg-score-low-tint"
+      }`}
+    >
+      <span
+        className={`size-3 shrink-0 ${allowed ? "ph-check-bold" : "ph-x-bold"}`}
+        aria-hidden="true"
+      />
+      {allowed ? m.default_allowed_a12a43e5() : m.default_blocked_fb406dbd()}
+    </span>
+  );
+};
+
+/**
+ * The names of the crawlers that share a row. On a wide screen the list is as wide as the table
+ * (`100cqw`, the width of the table container), below the other cells of its row.
+ */
+const CrawlerChips = ({ agents }: { readonly agents: ReadonlyArray<string> }): ReactElement => (
+  <p className="mt-2.5 flex flex-wrap gap-x-1 gap-y-2 sm:mt-[17px] sm:mb-1 sm:w-[calc(100cqw-2.5rem)] sm:gap-2">
+    {agents.map((agent, index) => (
+      <span
+        key={agent}
+        className="rounded-md bg-base-300 px-1.5 py-[3px] font-mono text-[10px] leading-3 text-base-content sm:rounded-lg sm:px-2.5 sm:py-[5px] sm:text-xs sm:leading-4"
+      >
+        {agent}
+        {index < agents.length - 1 && <span className="sr-only">{", "}</span>}
+      </span>
+    ))}
+  </p>
+);
+
+/**
+ * The classes of a column that only a wide screen shows. On a phone, the crawler cell shows the
+ * group and the rule, so the table keeps two columns and does not scroll sideways.
+ */
+const wideOnly = "hidden sm:table-cell";
+
+const headClass =
+  "py-2.5 pr-3 text-left font-mono text-[10px] leading-3 font-normal tracking-[0.08em] text-muted uppercase first:pl-3.5 sm:py-3 sm:font-body sm:text-xs sm:leading-4 sm:font-bold sm:tracking-[0.06em] sm:first:pl-5";
+
+const cellClass = "border-t border-border py-3 pr-3 align-top first:pl-3.5 sm:py-3.5 sm:first:pl-5";
+
+const VerdictTableRow = ({ row }: { readonly row: VerdictRow }): ReactElement => {
+  const [first = ""] = row.agents;
+  const grouped = row.agents.length > 1;
+  return (
+    <tr
+      id={`robots-verdict-${first}`}
+      className={grouped ? "max-sm:bg-score-high-tint" : undefined}
+    >
+      <td className={cellClass}>
+        <p
+          className={`text-[13px] leading-4 break-words text-base-content sm:pt-[3px] sm:text-sm sm:leading-[18px] ${
+            grouped ? "font-bold" : "font-mono font-semibold sm:font-medium"
+          }`}
+        >
+          {grouped ? m.web_count_crawlers_3e37eea2({ count: row.agents.length }) : first}
+        </p>
+        <dl className="mt-1 flex flex-col gap-1 sm:hidden">
+          <dt className="sr-only">{m.default_group_c4d1c84a()}</dt>
+          <dd
+            className={`text-xs leading-4 ${grouped ? "font-semibold text-base-content" : "text-muted"}`}
+          >
+            {groupLabel(row)}
+          </dd>
+          <dt className="sr-only">{m.default_deciding_rule_d715fa7a()}</dt>
+          <dd className="font-mono text-[11px] leading-3.5 break-all text-base-content">
+            {ruleText(row.rule)}
+          </dd>
+        </dl>
+        {grouped && <CrawlerChips agents={row.agents} />}
+      </td>
+      <td className={cellClass}>
+        <AccessLabel access={row.access} />
+      </td>
+      <td className={`${wideOnly} ${cellClass} sm:pt-[17px] sm:text-sm sm:leading-[18px]`}>
+        {groupLabel(row)}
+      </td>
+      <td
+        className={`${wideOnly} ${cellClass} font-mono break-all sm:pt-[18px] sm:text-[13px] sm:leading-4`}
+      >
+        {ruleText(row.rule)}
+      </td>
+    </tr>
+  );
+};
+
+const VerdictTable = ({ rows }: { readonly rows: ReadonlyArray<VerdictRow> }): ReactElement => (
+  <div className="@container overflow-hidden rounded-2xl border border-border bg-base-200 sm:rounded-[20px]">
+    <table className="w-full table-fixed text-base-content">
+      <thead className="bg-base-300">
+        <tr>
+          <th scope="col" className={`${headClass} sm:w-[220px]`}>
+            {m.default_crawler_a0f53999()}
+          </th>
+          <th scope="col" className={`${headClass} w-[98px] sm:w-[120px]`}>
+            {m.default_access_94dc3a29()}
+          </th>
+          <th scope="col" className={`${wideOnly} ${headClass} sm:w-[220px]`}>
+            {m.default_group_c4d1c84a()}
+          </th>
+          <th scope="col" className={`${wideOnly} ${headClass}`}>
+            {m.default_deciding_rule_d715fa7a()}
+          </th>
+        </tr>
+      </thead>
+      <tbody id="robots-verdicts">
+        {rows.map((row) => (
+          <VerdictTableRow key={row.agents[0]} row={row} />
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+const VerdictFilters = ({
+  allowed,
+  total,
+  active,
+  onChange,
 }: {
-  readonly result: RobotsTest;
-  readonly locale?: Locale | undefined;
-  /** True for the answer to the last submit. Only that result may move the page. */
-  readonly reveal?: boolean | undefined;
+  readonly allowed: number;
+  readonly total: number;
+  readonly active: VerdictFilter;
+  readonly onChange: (filter: VerdictFilter) => void;
 }): ReactElement => {
-  const [filter, setFilter] = useState<VerdictFilter>("all");
-  const copy = robotsCopy[locale];
-  const total = result.verdicts.length;
-  const allowed = result.verdicts.filter((verdict) => verdict.access === "allow").length;
   const blocked = total - allowed;
-  const allowedPercent = total === 0 ? 0 : Math.round((allowed / total) * 100);
-  const visible =
-    filter === "all"
-      ? result.verdicts
-      : result.verdicts.filter((verdict) => verdict.access === filter);
-  const rows = verdictRows(visible);
-  const groupCell = (row: VerdictRow): string =>
-    row.ownGroups ? copy.ownGroups : groupText(row.group);
+  const options = [
+    { id: "all", label: m.web_all_count_24496fd4({ count: total }) },
+    { id: "allow", label: m.web_allowed_count_661e1431({ count: allowed }) },
+    { id: "disallow", label: m.web_blocked_count_55841459({ count: blocked }) },
+  ] as const;
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div
+        aria-hidden="true"
+        className="flex h-2 w-full overflow-hidden rounded-full bg-base-content/10 sm:hidden"
+      >
+        <div className="bg-score-high" style={{ width: `${(allowed / total) * 100}%` }} />
+        <div className="bg-score-low" style={{ width: `${(blocked / total) * 100}%` }} />
+      </div>
+      <div
+        role="group"
+        aria-label={m.web_filter_crawlers_0103f02a()}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            data-verdict-filter={option.id}
+            aria-pressed={active === option.id}
+            onClick={() => onChange(option.id)}
+            className={filterButtonClass(active === option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** Moves a new result into view when its first row is not fully visible. */
+const useReveal = (reveal: boolean): RefObject<HTMLElement | null> => {
   const section = useRef<HTMLElement>(null);
   // A new result appears below the form. When its first row is not fully in view, the page moves
   // the result to the top, so the blocked crawlers are in the first screen.
@@ -263,143 +345,62 @@ export const RobotsResult = ({
     element.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
     element.querySelector<HTMLElement>("#robots-result-heading")?.focus({ preventScroll: true });
   }, [reveal]);
+  return section;
+};
+
+/** The verdicts of a test. Each value of the site is text. */
+export const RobotsResult = ({
+  result,
+  reveal = false,
+}: {
+  readonly result: RobotsTest;
+  /** True for the answer to the last submit. Only that result may move the page. */
+  readonly reveal?: boolean | undefined;
+}): ReactElement => {
+  const [filter, setFilter] = useState<VerdictFilter>("all");
+  const section = useReveal(reveal);
+  const total = result.verdicts.length;
+  const allowed = result.verdicts.filter((verdict) => verdict.access === "allow").length;
+  const rows = verdictRows(
+    filter === "all"
+      ? result.verdicts
+      : result.verdicts.filter((verdict) => verdict.access === filter),
+  );
   return (
-    <section ref={section} id="robots-result" aria-live="polite" className="mt-10">
-      <DisplayHeading
-        level="h2"
-        size="sm"
-        editorial
-        id="robots-result-heading"
-        tabIndex={-1}
-        className="outline-none"
-      >
-        {m.default_allowed_of_total_ai_crawlers_may_814ff45d({
-          allowed,
-          total,
-          path: displayText(result.path),
-        })}
-      </DisplayHeading>
-      <p id="robots-source" className="mt-2 text-base-content/80">
-        {sourceText(result)}
-      </p>
+    <section
+      ref={section}
+      id="robots-result"
+      aria-live="polite"
+      className="flex min-w-0 scroll-mt-28 flex-col gap-4 max-sm:pt-2 sm:gap-5"
+    >
+      <div className="flex flex-col gap-2">
+        <h2
+          id="robots-result-heading"
+          tabIndex={-1}
+          className={`${resultHeadingClass} outline-none sm:font-bold`}
+        >
+          {m.default_allowed_of_total_ai_crawlers_may_814ff45d({
+            allowed,
+            total,
+            path: displayText(result.path),
+          })}
+        </h2>
+        <p
+          id="robots-source"
+          className="text-sm leading-5 break-words text-base-content/85 sm:leading-[18px] sm:text-muted"
+        >
+          {sourceText(result)}
+        </p>
+      </div>
       {total > 0 && (
-        <div className="mt-5 space-y-3">
-          <div
-            aria-hidden="true"
-            className="flex h-2 w-full overflow-hidden rounded-full bg-base-content/10"
-          >
-            {allowed > 0 && (
-              <div
-                className="bg-success transition-all duration-300"
-                style={{ width: `${allowedPercent}%` }}
-              />
-            )}
-            {blocked > 0 && (
-              <div
-                className="bg-error transition-all duration-300"
-                style={{ width: `${100 - allowedPercent}%` }}
-              />
-            )}
-          </div>
-          <div
-            role="group"
-            aria-label={copy.filterLabel}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {(
-              [
-                { id: "all", label: copy.all, count: total },
-                { id: "allow", label: copy.allowed, count: allowed },
-                { id: "disallow", label: copy.blocked, count: blocked },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                data-verdict-filter={option.id}
-                aria-pressed={filter === option.id}
-                onClick={() => setFilter(option.id)}
-                className={filterButtonClass(filter === option.id)}
-              >
-                <span>{option.label}</span>
-                <span
-                  className={
-                    filter === option.id
-                      ? "tabular-nums text-primary-content/85"
-                      : "tabular-nums text-base-content/65"
-                  }
-                >
-                  {option.count}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <VerdictFilters allowed={allowed} total={total} active={filter} onChange={setFilter} />
       )}
       {rows.length === 0 && total > 0 ? (
-        <p className="mt-6 text-sm text-base-content/70">{copy.noMatchingFilter}</p>
+        <p className="border-t border-border py-2.5 text-sm leading-5 text-base-content">
+          {m.web_no_crawlers_match_this_filter_055e2e64()}
+        </p>
       ) : (
-        <div className="mt-6 overflow-x-auto" tabIndex={0}>
-          <Table
-            id="robots-verdicts"
-            rows={rows}
-            rowId={(row) => `robots-verdict-${row.agents[0] ?? ""}`}
-            columns={[
-              {
-                label: m.default_crawler_a0f53999(),
-                render: (row) => (
-                  <>
-                    {row.agents.length === 1 ? (
-                      <span className="font-semibold">{row.agents[0]}</span>
-                    ) : (
-                      <>
-                        <span className="font-semibold">{copy.crawlers(row.agents.length)}</span>
-                        <span className="mt-0.5 block text-xs text-base-content/75">
-                          {row.agents.join(", ")}
-                        </span>
-                      </>
-                    )}
-                    <dl className="mt-2 space-y-1.5 text-xs sm:hidden">
-                      <div>
-                        <dt className="text-base-content/65">{m.default_group_c4d1c84a()}</dt>
-                        <dd>{groupCell(row)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-base-content/65">
-                          {m.default_deciding_rule_d715fa7a()}
-                        </dt>
-                        <dd>{ruleCell(row)}</dd>
-                      </div>
-                    </dl>
-                  </>
-                ),
-              },
-              {
-                label: m.default_access_94dc3a29(),
-                render: (verdict) =>
-                  verdict.access === "allow" ? (
-                    <Badge variant="green" icon="ph-check-bold">
-                      {m.default_allowed_a12a43e5()}
-                    </Badge>
-                  ) : (
-                    <Badge variant="red" icon="ph-x-bold">
-                      {m.default_blocked_fb406dbd()}
-                    </Badge>
-                  ),
-              },
-              {
-                label: m.default_group_c4d1c84a(),
-                className: wideOnly,
-                render: groupCell,
-              },
-              {
-                label: m.default_deciding_rule_d715fa7a(),
-                className: wideOnly,
-                render: ruleCell,
-              },
-            ]}
-          />
-        </div>
+        <VerdictTable rows={rows} />
       )}
     </section>
   );
@@ -408,103 +409,43 @@ export const RobotsResult = ({
 const robotsView = (view: ToolView | null): RobotsView | null =>
   view?.kind === "robots" ? view : null;
 
-type FormProps = {
-  readonly locale: Locale;
-  readonly input: RobotsView["input"] | undefined;
-  readonly loading: boolean;
-  readonly submit: ReturnType<typeof useModeTool>["submit"];
-};
-
 /** The value of a field after a post of the same mode, else empty. */
 const valueOf = (
   input: RobotsView["input"] | undefined,
   action: "fetch" | "paste",
-  field: "url" | "path" | "body",
+  field: "url" | "path",
 ): string => (input?.action === action ? input[field] : "");
 
-const FetchForm = ({ input, loading, submit }: FormProps): ReactElement => (
-  <form
-    id="robots-fetch-form"
-    method="post"
-    onSubmit={submit}
-    className="grid gap-4 sm:grid-cols-[2fr_1fr_auto] sm:items-end"
-  >
-    <input type="hidden" name="_action" value="fetch" />
-    <UrlInput
-      id="fetch_url"
-      name="fetch[url]"
-      value={valueOf(input, "fetch", "url")}
-      label={m.web_domain_24b258a7()}
-      placeholder="example.com"
-      required
-    />
-    <FormInput
-      id="fetch_path"
-      name="fetch[path]"
-      value={valueOf(input, "fetch", "path")}
-      label={m.web_path_optional_f9a18deb()}
-      placeholder="/blog"
-      maxLength={2048}
-    />
-    <Button
-      type="submit"
-      variant="primary"
-      loading={loading}
-      trailingIcon="ph-arrow-right-bold"
-      className="sm:min-w-32"
-    >
-      {m.default_test_4cd16867()}
-    </Button>
-  </form>
+const PathField = ({
+  mode,
+  input,
+}: {
+  readonly mode: "fetch" | "paste";
+  readonly input: RobotsView["input"] | undefined;
+}): ReactElement => (
+  <ToolField
+    id={`${mode}_path`}
+    name={`${mode}[path]`}
+    defaultValue={valueOf(input, mode, "path")}
+    label={m.web_path_optional_f9a18deb()}
+    placeholder="/blog"
+    maxLength={2048}
+    mono
+    className="sm:flex-1"
+  />
 );
 
-const PasteForm = ({ locale, input, loading, submit }: FormProps): ReactElement => {
-  const [sample, setSample] = useState<{ readonly key: number; readonly body: string } | null>(
-    null,
-  );
-  const copy = robotsCopy[locale];
-  const initialBody = sample === null ? valueOf(input, "paste", "body") : sample.body;
-  return (
-    <form id="robots-paste-form" method="post" onSubmit={submit} className="grid gap-4">
-      <input type="hidden" name="_action" value="paste" />
-      <ToolSampleBar
-        heading={copy.sampleHeading}
-        samples={copy.samples}
-        attribute="data-robots-sample"
-        onSelect={(body) => setSample((previous) => ({ key: (previous?.key ?? 0) + 1, body }))}
-      />
-      <FormTextarea
-        key={sample?.key ?? 0}
-        id="paste_body"
-        name="paste[body]"
-        value={initialBody}
-        label={m.default_robots_txt_contents_59d969da()}
-        rows={10}
-        mono
-        placeholder={pastePlaceholder}
-      />
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-        <FormInput
-          id="paste_path"
-          name="paste[path]"
-          value={valueOf(input, "paste", "path")}
-          label={m.web_path_optional_f9a18deb()}
-          placeholder="/blog"
-          maxLength={2048}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          loading={loading}
-          trailingIcon="ph-arrow-right-bold"
-          className="sm:min-w-32"
-        >
-          {m.default_test_4cd16867()}
-        </Button>
-      </div>
-    </form>
-  );
-};
+/**
+ * The domain of the scan card. The submitted URL keeps the spelling that the scan API reads. A
+ * paste has no domain.
+ */
+const scanDomain = (
+  input: RobotsView["input"] | undefined,
+  result: RobotsTest | null,
+): string | null =>
+  result === null || result.target === null || input === undefined
+    ? null
+    : scanDomainOf(input.url, result.target.origin);
 
 export const RobotsPage = ({
   locale,
@@ -516,71 +457,74 @@ export const RobotsPage = ({
   readonly initial: ToolView | null;
 }): ReactElement => {
   const tool = useModeTool("robots", locale, initial, robotsView, robotsNotice);
-  const forms: FormProps = {
-    locale,
-    input: tool.input,
-    loading: tool.loading,
-    submit: tool.submit,
-  };
+  const { result } = tool;
+  const aside = result !== null && result.target === null;
   return (
-    <section
-      aria-labelledby="robots-tester-heading"
-      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
-    >
+    <section aria-labelledby="robots-tester-heading" className={productPageClass}>
       <ToolIntro
         locale={locale}
+        tool="robots"
         headingId="robots-tester-heading"
         title={m.default_robots_txt_tester_for_ai_crawlers_a90e70ab()}
         intro={m.default_enter_a_domain_or_paste_a_20841e76()}
       />
-      <Card size="lg" className="mt-10">
-        <Tabs
-          id="robots-mode-tabs"
-          mode="toggle"
-          wrap
-          ariaLabel={m.default_robots_txt_source_04c288bd()}
-          tabs={[
-            {
-              id: "fetch",
-              label: m.default_fetch_from_a_site_1c7d1c9b(),
-              icon: "ph-globe-duotone",
-            },
-            {
-              id: "paste",
-              label: m.default_paste_robots_txt_39d2d281(),
-              icon: "ph-clipboard-text-duotone",
-            },
-          ]}
-          active={tool.mode}
-          onChange={tool.changeMode}
-          className="mb-6"
-        />
-        {tool.mode === "fetch" ? <FetchForm {...forms} /> : <PasteForm {...forms} />}
-        <ToolFormError id="robots-form" notice={tool.notice} />
-      </Card>
-      <ToolFailureCallout id="robots-error" notice={tool.notice} />
-      {tool.result !== null && (
-        <RobotsResult
-          key={`${tool.result.target?.host ?? "paste"}:${tool.result.path}:${tool.result.verdicts.length}`}
-          result={tool.result}
-          locale={locale}
-          reveal={tool.fresh}
-        />
-      )}
-      <ToolScanCta
-        id="robots-scan-cta"
-        locale={locale}
-        domain={
-          // The submitted URL keeps the spelling that the scan API reads.
-          tool.result?.target === undefined ||
-          tool.result.target === null ||
-          tool.resultInput === undefined
-            ? null
-            : scanDomainOf(tool.resultInput.url, tool.result.target.origin)
-        }
-        tool="robots"
-        checkpointCount={checkpointCount}
+      <ModeToolCard
+        name="robots"
+        tool={tool}
+        sourceLabel={m.default_robots_txt_source_04c288bd()}
+        fetchLabel={m.default_fetch_from_a_site_1c7d1c9b()}
+        pasteLabel={m.default_paste_robots_txt_39d2d281()}
+        submitLabel={m.default_test_4cd16867()}
+        fetchFields={(errorId) => (
+          <>
+            <ToolField
+              id="fetch_url"
+              name="fetch[url]"
+              defaultValue={valueOf(tool.input, "fetch", "url")}
+              label={m.web_domain_24b258a7()}
+              placeholder="example.com"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              errorId={errorId}
+              className="sm:flex-2"
+            />
+            <PathField mode="fetch" input={tool.input} />
+          </>
+        )}
+        pasteField={{
+          label: m.default_robots_txt_contents_59d969da(),
+          placeholder: pastePlaceholder,
+          samples: robotsSamples(),
+          attribute: "data-robots-sample",
+          className: "max-sm:text-xs max-sm:leading-5",
+        }}
+        pasteFields={<PathField mode="paste" input={tool.input} />}
       />
+      <div
+        className={
+          aside
+            ? "flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6"
+            : "flex flex-col gap-8 sm:gap-12"
+        }
+      >
+        {result !== null && (
+          <RobotsResult
+            key={`${result.target?.host ?? "paste"}:${result.path}:${result.verdicts.length}`}
+            result={result}
+            reveal={tool.fresh}
+          />
+        )}
+        <ToolScanCta
+          id="robots-scan-cta"
+          locale={locale}
+          domain={scanDomain(tool.resultInput, result)}
+          tool="robots"
+          checkpointCount={checkpointCount}
+          placement={aside ? "aside" : "wide"}
+        />
+      </div>
     </section>
   );
 };

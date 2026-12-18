@@ -30,11 +30,14 @@ describe("platform-install links", () => {
   });
 });
 
+/** The opening tags of the monospace elements that hold a command. */
 const commandTags = (html: string): ReadonlyArray<string> =>
-  [...html.matchAll(/<(?:code|span)\b[^>]*font-mono[^>]*>/g)].map((match) => match[0]);
+  [
+    ...html.matchAll(/(<(?:code|span)\b[^>]*font-mono[^>]*>)(?:<span[^>]*>\$ <\/span>)?claude /g),
+  ].map((match) => match[1] ?? "");
 
 describe("platform-install command text", () => {
-  it("lets a reader scroll to the end of a long command in each variant", () => {
+  it("shows the full text of a long command in each variant", () => {
     const long: ReadonlyArray<Platform> = [
       {
         id: "claude",
@@ -58,10 +61,12 @@ describe("platform-install command text", () => {
       const tags = commandTags(html);
       expect(tags.length).toBeGreaterThan(0);
       for (const tag of tags) {
+        expect(tag).not.toContain("truncate");
+        // The hero wraps the command. The other variants scroll, so a keyboard must reach them.
+        if (tag.includes("break-words")) continue;
         expect(tag).toContain('tabindex="0"');
         expect(tag).toContain("overflow-x-auto");
         expect(tag).toContain("whitespace-nowrap");
-        expect(tag).not.toContain("truncate");
       }
     }
   });

@@ -5,7 +5,9 @@ import { bandColor, type ScoreBand } from "../lib/helpers.tsx";
 export type ProfileOption = {
   readonly id: string;
   readonly label: string;
-  /** The score text, for example "79 · B", or the reason for no score. */
+  /** The line below the label, for example "Purpose profile" or the reason for no score. */
+  readonly note: string;
+  /** The score as text, for example "79", or the state of a profile without a score. */
   readonly value: string;
   readonly band: ScoreBand | null;
   /** False for a profile without a score. Its button is disabled. */
@@ -21,9 +23,41 @@ export type ProfileFilterProps = Omit<
   readonly active: string | null;
   /** Called with the profile id, or with `null` when the pressed button is pressed again. */
   readonly onSelect: (profile: string | null) => void;
-  /** The visible label of the group. */
+  /** The accessible name of the group. */
   readonly label: string;
   readonly className?: string | undefined;
+};
+
+const profileIcons: Readonly<Record<string, string>> = {
+  ai_search_visibility: "ph-magnifying-glass-bold",
+  browser_agent_usability: "ph-globe-bold",
+  api_tool_readiness: "ph-code-bold",
+};
+
+type ProfileState = "pressed" | "available" | "unavailable";
+
+const stateOf = (profile: ProfileOption, active: string | null): ProfileState => {
+  if (active === profile.id) return "pressed";
+  return profile.available ? "available" : "unavailable";
+};
+
+const pillClasses: Readonly<Record<ProfileState, string>> = {
+  pressed: "border-ink bg-ink text-ink-content",
+  available: "cursor-pointer border-border bg-base-200 text-base-content hover:bg-base-300",
+  unavailable: "cursor-not-allowed border-dashed border-[var(--field-border)] text-muted",
+};
+
+const iconClasses: Readonly<Record<ProfileState, string>> = {
+  pressed: "bg-[#2dd4a826] text-[#2dd4a8]",
+  available: "bg-base-300 text-base-content",
+  unavailable: "border border-border text-muted",
+};
+
+const valueClass = (profile: ProfileOption, state: ProfileState): string => {
+  if (state === "pressed") return "text-[22px] text-[#2dd4a8]";
+  return profile.available && profile.band !== null
+    ? cx("text-[22px]", bandColor(profile.band))
+    : "text-base uppercase text-muted";
 };
 
 /** Toggle buttons that filter a result by profile. A second press of the pressed button removes the filter. */
@@ -32,48 +66,63 @@ export const ProfileFilter = ({
   active,
   onSelect,
   label,
-  id,
   className,
   ...rest
-}: ProfileFilterProps): ReactElement => {
-  const labelId = `${id ?? "profile-filter"}-label`;
-  return (
-    <div id={id} data-profile-filter="" className={className} {...rest}>
-      <p id={labelId} className="mb-2 text-xs text-base-content/65">
-        {label}
-      </p>
-      <div role="group" aria-labelledby={labelId} className="grid gap-2 sm:grid-cols-3">
-        {profiles.map((profile) => {
-          const pressed = active === profile.id;
-          return (
-            <button
-              key={profile.id}
-              type="button"
-              data-profile-lens={profile.id}
-              aria-pressed={pressed ? "true" : "false"}
-              disabled={!profile.available}
-              onClick={() => onSelect(pressed ? null : profile.id)}
+}: ProfileFilterProps): ReactElement => (
+  <div
+    role="group"
+    aria-label={label}
+    data-profile-filter=""
+    className={cx("flex gap-2 sm:flex-wrap sm:gap-2.5", className)}
+    {...rest}
+  >
+    {profiles.map((profile) => {
+      const state = stateOf(profile, active);
+      return (
+        <button
+          key={profile.id}
+          type="button"
+          data-profile-lens={profile.id}
+          aria-pressed={state === "pressed" ? "true" : "false"}
+          disabled={!profile.available}
+          onClick={() => onSelect(state === "pressed" ? null : profile.id)}
+          className={cx(
+            "inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full border py-2 pr-3 pl-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:gap-3 sm:py-2.5 sm:pr-[18px] sm:pl-3",
+            pillClasses[state],
+          )}
+        >
+          <span
+            className={cx(
+              "flex size-8 shrink-0 items-center justify-center rounded-full max-sm:hidden",
+              iconClasses[state],
+            )}
+            aria-hidden="true"
+          >
+            <span className={cx(profileIcons[profile.id] ?? "ph-funnel-bold", "size-4")} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-px">
+            <span className="text-[13px] font-semibold leading-[18px] whitespace-nowrap sm:text-sm">
+              {profile.label}
+            </span>
+            <span
               className={cx(
-                "flex min-h-11 items-center justify-between gap-3 rounded-xl bg-base-content/[0.03] px-3 py-2.5 text-left text-sm hover:bg-base-content/[0.06] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60",
-                pressed && "bg-primary/[0.08] font-semibold ring-1 ring-primary/30",
+                "text-xs leading-4 whitespace-nowrap max-sm:hidden",
+                state === "pressed" ? "text-[#a3aab9]" : "text-muted",
               )}
             >
-              <span className="flex items-center gap-2">
-                <span className="ph-funnel-bold size-3.5 shrink-0 opacity-50" aria-hidden="true" />
-                {profile.label}
-              </span>
-              <span
-                className={cx(
-                  "font-display shrink-0 font-bold tabular-nums",
-                  profile.band !== null && bandColor(profile.band),
-                )}
-              >
-                {profile.value}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
+              {profile.note}
+            </span>
+          </span>
+          <span
+            className={cx(
+              "font-display font-extrabold leading-none tabular-nums max-sm:text-base sm:ml-1.5",
+              valueClass(profile, state),
+            )}
+          >
+            {profile.value}
+          </span>
+        </button>
+      );
+    })}
+  </div>
+);

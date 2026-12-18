@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { Callout } from "../src/atoms/callout.tsx";
@@ -121,6 +122,23 @@ describe("MobileMenu layout at 390x844", () => {
     expect(html).toContain("min-h-0 flex-1 overflow-y-auto");
     expect(html).toContain("border-t border-base-content/10");
     expect(html).toMatch(/class="[^"]*mobile-menu-link[^"]*min-h-11[^"]*"/);
+  });
+});
+
+describe("the score chip of the scan breadcrumb", () => {
+  const nav = (props: Partial<ComponentProps<typeof AppNav>>): string =>
+    renderToStaticMarkup(
+      <AppNav locale="en" currentPath="/scan/example.org" navScanDomain="example.org" {...props} />,
+    );
+
+  it("names a completed scan without a score in words", () => {
+    const html = nav({ navScanStatus: "complete" });
+    expect(html).toContain('<span class="sr-only">Not measured, no score</span>');
+    expect(html).toContain('<span aria-hidden="true">N/M</span>');
+  });
+
+  it("shows no chip for a scan that runs", () => {
+    expect(nav({ navScanStatus: "scanning" })).not.toContain("N/M");
   });
 });
 

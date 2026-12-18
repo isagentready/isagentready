@@ -156,6 +156,10 @@ export const SideResult = Schema.Struct({
    * earlier contract and for a comparison across methodology versions.
    */
   composition: Schema.optionalKey(Schema.Array(CompositionCategory)),
+  /** The completion time of the compared scan, in milliseconds since the epoch (UTC). */
+  completedAt: Schema.optionalKey(Schema.NullOr(Int)),
+  /** The place in the rankings. Absent when the compared scan is not the ranked one. */
+  position: Schema.optionalKey(Schema.Struct({ rank: Int, total: Int })),
   /**
    * The id of the compared scan. The page links to its snapshot report, which a later scan does
    * not change. Absent for an earlier contract.

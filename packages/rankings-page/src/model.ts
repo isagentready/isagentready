@@ -53,6 +53,8 @@ export type GradeOption = typeof GradeOption.Type;
 export const IndustryOption = Schema.Struct({
   slug: Schema.String,
   label: Schema.String,
+  /** The ranked websites of the industry. The key is optional, as `Row.completedAt`. */
+  websites: Schema.optionalKey(Int),
 });
 export type IndustryOption = typeof IndustryOption.Type;
 
@@ -89,9 +91,15 @@ export const Row = Schema.Struct({
    * optional, so a web Worker of this version also reads a view of an older API Worker.
    */
   completedAt: Schema.optionalKey(Schema.NullOr(Int)),
+  /** The label of the industry, or `null` for a website without one. */
+  industry: Schema.optionalKey(Schema.NullOr(Schema.String)),
   categories: Schema.Array(RowCategory),
 });
 export type Row = typeof Row.Type;
+
+/** The ranked websites per letter grade, from the lowest grade to the highest. */
+export const GradeMix = Schema.Array(Schema.Struct({ grade: Schema.String, websites: Int }));
+export type GradeMix = typeof GradeMix.Type;
 
 /** The statistics of the scope (all websites, or one industry). Port of `rankings_stats/1`. */
 export const Stats = Schema.Struct({
@@ -101,6 +109,7 @@ export const Stats = Schema.Struct({
   green: Int,
   /** The lowest score of the green band, for the text of the statistics. */
   greenMinimum: Int,
+  gradeMix: Schema.optionalKey(GradeMix),
 });
 export type Stats = typeof Stats.Type;
 
@@ -110,6 +119,17 @@ export const TopList = Schema.Struct({
   domains: Schema.Array(Schema.String),
 });
 export type TopList = typeof TopList.Type;
+
+export const UnrankedGroup = Schema.Literals(["not-measurable", "incomplete", "historical"]);
+export type UnrankedGroup = typeof UnrankedGroup.Type;
+
+/** The number of websites in each list without a rank. */
+export const UnrankedSizes = Schema.Struct({
+  "not-measurable": Int,
+  incomplete: Int,
+  historical: Int,
+});
+export type UnrankedSizes = typeof UnrankedSizes.Type;
 
 export const RankingsView = Schema.Struct({
   industry: Schema.NullOr(IndustryOption),
@@ -124,8 +144,31 @@ export const RankingsView = Schema.Struct({
   pages: Int,
   rows: Schema.Array(Row),
   topList: Schema.NullOr(TopList),
+  unranked: Schema.optionalKey(UnrankedSizes),
 });
 export type RankingsView = typeof RankingsView.Type;
+
+/** One of the latest public results. A website that is not measurable has no score and no grade. */
+export const LatestScan = Schema.Struct({
+  domain: Schema.String,
+  label: Schema.String,
+  result: Schema.NullOr(Schema.Struct({ score: Int, grade: Schema.String })),
+  /** The completion time, in milliseconds since the epoch (UTC). */
+  completedAt: Int,
+});
+export type LatestScan = typeof LatestScan.Type;
+
+export const HomeActivity = Schema.Struct({
+  latest: Schema.Array(LatestScan),
+  /** Every website with a scan, also a website without a rank. */
+  scanned: Int,
+  /** The number of scanned websites at the end of each of the last weeks. The last is `scanned`. */
+  growth: Schema.Array(Int),
+  /** The letter grade of the average score. */
+  averageGrade: Schema.String,
+  distribution: GradeMix,
+});
+export type HomeActivity = typeof HomeActivity.Type;
 
 /**
  * The live sections of the home page: the statistics of all ranked websites and the best
@@ -137,22 +180,27 @@ export const HomeView = Schema.Struct({
   categories: Schema.Array(CategoryOption),
   grades: Schema.Array(GradeOption),
   rows: Schema.Array(Row),
+  /**
+   * The scan activity. The key is optional, so a web Worker of this version also reads a view of
+   * an older API Worker.
+   */
+  activity: Schema.optionalKey(HomeActivity),
 });
 export type HomeView = typeof HomeView.Type;
-
-export const UnrankedGroup = Schema.Literals(["not-measurable", "incomplete", "historical"]);
-export type UnrankedGroup = typeof UnrankedGroup.Type;
 
 export const UnrankedView = Schema.Struct({
   group: UnrankedGroup,
   page: Int,
   hasNext: Schema.Boolean,
+  /** The size of each list, with the ranked websites. */
+  sizes: Schema.optionalKey(Schema.Struct({ ...UnrankedSizes.fields, ranked: Int })),
   sites: Schema.Array(
     Schema.Struct({
       domain: Schema.String,
       scanId: Schema.String,
       reason: Schema.NullOr(Schema.String),
       methodologyVersion: Schema.NullOr(Schema.String),
+      completedAt: Schema.optionalKey(Schema.NullOr(Int)),
     }),
   ),
 });

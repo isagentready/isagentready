@@ -177,10 +177,7 @@ describe("robots.txt result order", () => {
 
   it("names the crawler count in Dutch", () => {
     const html = renderToStaticMarkup(
-      <RobotsResult
-        locale="nl"
-        result={{ target, found: true, path: "/", verdicts: [...verdicts] }}
-      />,
+      <RobotsResult result={{ target, found: true, path: "/", verdicts: [...verdicts] }} />,
     );
     expect(rowsOf(html)[1]).toContain("3 crawlers");
   });
@@ -189,10 +186,7 @@ describe("robots.txt result order", () => {
     overwriteGetLocale(() => "nl");
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(
-      <RobotsResult
-        locale="nl"
-        result={{ target, found: true, path: "/", verdicts: [...verdicts] }}
-      />,
+      <RobotsResult result={{ target, found: true, path: "/", verdicts: [...verdicts] }} />,
     );
     const phoneHidden = (cell: Element): boolean =>
       cell.classList.contains("hidden") && cell.classList.contains("sm:table-cell");
@@ -861,7 +855,7 @@ describe("free tools interactive UX upgrades", () => {
   });
 
   it("renders the empty llms.txt preview at /65 contrast instead of /50", () => {
-    const html = renderToStaticMarkup(<LlmsOutput output={null} host={null} locale="en" />);
+    const html = renderToStaticMarkup(<LlmsOutput output={null} host={null} />);
     const container = document.createElement("div");
     container.innerHTML = html;
     const pre = container.querySelector("pre");

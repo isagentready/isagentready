@@ -78,6 +78,9 @@ const unescape = (text: string): string =>
     "&",
   )(Str.replaceAll("&quot;", '"')(Str.replaceAll("&lt;", "<")(Str.replaceAll("&gt;", ">")(text))));
 
+/** The text of the HTML, without the tags and the comments. */
+const textOf = (html: string): string => Str.replaceAll(/<[^>]*>/gu, "")(html);
+
 /**
  * The domains of the table rows, in order, from the title of the link in each row. A row
  * without a link gives "", so it fails the comparison. A row shows a domain with its invisible
@@ -113,6 +116,9 @@ const allSites = [
   })),
 ];
 
+/** The ranked websites and the two websites with a completed scan that has no rank. */
+const SCANNED_SITES = allSites.length + 2;
+
 const siteOf = (domain: string) =>
   Option.getOrUndefined(Arr.findFirst(allSites, (site) => visibleDomain(site.domain) === domain));
 
@@ -137,8 +143,8 @@ test(
     expect(status).toBe(200);
     expect(headers["cache-control"]).toBe("private, max-age=300");
     expect(rowDomains(html)).toEqual(shown(Arr.take(byScore, 25)));
-    expect(html).toContain("64 websites ranked.");
-    expect(html).toContain("Showing 1–25 of 64 websites");
+    expect(textOf(html)).toContain("64 websites ranked.");
+    expect(html).toContain("Showing 1 to 25 of 64 websites");
     expect(html).toContain('<link rel="canonical" href="https://isagentready.com/en/rankings"');
     expect(html).toContain('"@type":"ItemList"');
     expect(html).toContain('"numberOfItems":64');
@@ -201,8 +207,12 @@ test(
       expect(status).toBe(200);
       const stats = between(html, 'id="home-stats"', "</section>");
       expect(stats).not.toContain("skeleton");
-      expect(stats).toContain('<span data-count-value="">64</span>');
-      expect(stats).toContain(`<span data-count-value="">${average}/100</span>`);
+      const values = Arr.map(
+        Array.from(Str.matchAll(/data-home-stat=""[^>]*>([^<]*)</gu)(stats)),
+        (match) => match[1],
+      );
+      expect(Arr.take(values, 2)).toEqual([String(SCANNED_SITES), String(average)]);
+      expect(textOf(stats)).toContain(`${average}/100`);
       expect(homeDomains(html)).toEqual(Arr.take(byScore, 6));
       expect(between(html, 'id="home-top-rankings"', "</section>")).toContain(
         `href="/${locale}/rankings"`,
@@ -238,23 +248,23 @@ test(
     const counts = () =>
       Effect.promise(() =>
         tab
-          .locator("#home-stats [data-count-value]")
+          .locator("#home-stats [data-home-stat]")
           .evaluateAll((spans) => Array.from(spans, (span) => span.textContent ?? "")),
       );
     yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/`, { waitUntil: "networkidle" }));
     // A card in view keeps the value of the server: it does not drop to 0 and count up again.
     for (const delay of [50, 400, 1200]) {
       yield* Effect.promise(() => tab.waitForTimeout(delay));
-      expect(Arr.take(yield* counts(), 1)).toEqual(["64"]);
+      expect(Arr.take(yield* counts(), 1)).toEqual([String(SCANNED_SITES)]);
     }
     yield* Effect.promise(() =>
       tab.goto(`${websiteUrl}/en/rankings`, { waitUntil: "networkidle" }),
     );
     yield* Effect.promise(() => tab.locator('nav a[href="/en/"]').first().click());
     yield* Effect.promise(() =>
-      tab.locator("#home-top-rankings ol li").first().waitFor({ timeout: 20_000 }),
+      tab.locator("#home-top-rankings ol > li").first().waitFor({ timeout: 20_000 }),
     );
-    expect(yield* Effect.promise(() => tab.locator("#home-top-rankings ol li").count())).toBe(6);
+    expect(yield* Effect.promise(() => tab.locator("#home-top-rankings ol > li").count())).toBe(6);
     expect(problems).toEqual([]);
   }).pipe(Effect.scoped),
 );
@@ -321,7 +331,7 @@ test(
     expect(third.html).toContain("https://isagentready.com/en/rankings?page=3");
     const pastEnd = yield* page("/en/rankings?page=4");
     expect(pastEnd.status).toBe(200);
-    expect(pastEnd.html).toContain("No more pages");
+    expect(pastEnd.html).toContain("Page 4 of 3");
     expect(pastEnd.html).toContain('content="noindex, follow"');
     expect((yield* page("/en/rankings?page=abc")).status).toBe(200);
 
@@ -398,16 +408,16 @@ test(
   }),
 );
 
-/** The data rows of the rankings table. A phone also has a hidden details row per website. */
+/** The data rows of the rankings table. */
 const ROWS = "#rankings-results tr[data-ranking-row]";
 
 /** The visible domain text of each row: the text of the row link, without the badge initial. */
-const DOMAINS = `${ROWS} a[title] > span.truncate`;
+const DOMAINS = `${ROWS} a[title] [data-ranking-domain]`;
 
 /**
- * The viewports of the rankings browser tests. Below 1024 px the sort select and the category
- * links are in the form, behind the Filters button. A wide screen hides them: the column
- * headers of the table sort there. A wide screen shows the industry and grade selects at once.
+ * The viewports of the rankings browser tests. Each screen shows the industry, grade and sort
+ * selects. Below 1024 px a button opens the category links. A wide screen hides them: the column
+ * headers of the table sort there.
  */
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
@@ -480,7 +490,7 @@ const rankingsTab = (viewport: { readonly width: number; readonly height: number
         hydrated("#rankings-sort"),
       );
     /**
-     * On a phone, the Filters button shows the selects and the category links. The click moves
+     * On a phone, a button shows the category links below the selects. The click moves
      * the focus to the button, so a test checks the focus of the first render before this step.
      */
     const showFilters = Effect.gen(function* () {
@@ -612,7 +622,7 @@ test(
 test(
   "a phone without JavaScript shows the category links and opens a category view",
   Effect.gen(function* () {
-    // Issue 332: without JavaScript the Filters button is hidden, and the table hides its
+    // Issue 332: without JavaScript the category button is hidden, and the table hides its
     // category headers below 1024 px. The category links must show, as the selects do.
     const { websiteUrl } = yield* context;
     const browser = yield* Effect.acquireRelease(
@@ -658,8 +668,7 @@ test(
   "a select change before the hydration applies after it",
   Effect.gen(function* () {
     const { websiteUrl } = yield* context;
-    // A wide screen shows the grade select without JavaScript. A phone hides each select behind
-    // the Filters button until the hydration.
+    // Each screen shows the grade select without JavaScript.
     const { tab, valueOf, hold, rowsOf } = yield* rankingsTab(DESKTOP);
     // The scripts wait, so the visitor changes the select of the server HTML. The load of the
     // chosen view waits too, so the test sees the form while the navigation runs.
@@ -858,11 +867,13 @@ test(
       }),
     );
     yield* Effect.promise(() => tab.goto(`${websiteUrl}${pair}`, { waitUntil: "networkidle" }));
-    yield* Effect.promise(() => tab.getByText("Show checkpoints").first().click());
-    expect(yield* Effect.promise(() => tab.locator("details[open]").count())).toBe(1);
+    // The first category is open. A click on the second one opens it too.
+    const open = tab.locator("#compare-results details[open]");
+    expect(yield* Effect.promise(() => open.count())).toBe(1);
+    yield* Effect.promise(() => tab.locator("#compare-results summary").nth(1).click());
+    expect(yield* Effect.promise(() => open.count())).toBe(2);
     // Methodology 2027-01 has four categories: a radar would be a diamond, or a triangle without
     // Agent interfaces. The comparison shows the category cards only.
-    expect(yield* Effect.promise(() => tab.getByRole("tab", { name: "Radar" }).count())).toBe(0);
     expect(yield* Effect.promise(() => tab.locator("#compare-radar").count())).toBe(0);
     expect(
       yield* Effect.promise(() => tab.locator("#compare-results h3").allTextContents()),

@@ -7,18 +7,14 @@
  * fields form has an update button that posts the fields.
  */
 import { m, type Locale } from "@isagentready/i18n";
-import { Callout } from "@isagentready/ui/atoms/callout";
-import { CodeBlock } from "@isagentready/ui/atoms/code-block";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
-import { Card } from "@isagentready/ui/cards/card";
+import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import { Button } from "@isagentready/ui/core/button";
-import { FormInput } from "@isagentready/ui/forms/form-input";
-import { FormTextarea } from "@isagentready/ui/forms/form-textarea";
-import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { LlmsDraft } from "@isagentready/tools/wire";
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import { llmsNotice, type FailureNotice } from "./copy.ts";
+import { Fragment, useEffect, useRef, useState, type ReactElement } from "react";
+import { productPageClass } from "../page-intro.tsx";
+import { isInputFailure, llmsNotice, type FailureNotice } from "./copy.ts";
 import { displayText, inputHost, scanDomainOf } from "./display.ts";
+import { ToolField, ToolTextArea } from "./fields.tsx";
 import { ToolFailureCallout, ToolFormError, ToolIntro, ToolScanCta } from "./parts.tsx";
 import { renderLlmsText } from "./run-tool.ts";
 import { useToolRun } from "./use-tool-run.ts";
@@ -28,6 +24,7 @@ import {
   type LlmsFields,
   type LlmsView,
   type ToolView,
+  type ViewFailure,
 } from "./view.ts";
 
 /** The longest existing llms.txt that the page shows: the 64 KiB that the generator reads. */
@@ -71,178 +68,205 @@ const sourceText = (source: Source): string => {
     : `${m.default_prefilled_from_the_homepage_of_domain_840db521({ domain })} ${m.default_count_link_from_url_3a8e8607({ count: linkCount, url: displayText(sitemapUrl) })}`;
 };
 
-/** The existing llms.txt of the site. Each value of the site is text. */
+/** The existing llms.txt of the site: a note, and the file itself behind a disclosure. */
 export const ExistingLlmsTxt = ({ source }: { readonly source: Source }): ReactElement | null => {
   const { existing } = source.draft;
   if (existing === null) {
     return null;
   }
   const values = { domain: displayText(source.host), url: displayText(existing.url) };
+  const body = displayText(existing.body, maxExistingLength);
   return (
-    <section id="llms-existing" className="mt-8">
-      <Callout type={existing.valid ? "note" : "warning"}>
-        <p className="break-words">
+    <section
+      id="llms-existing"
+      className="flex items-start gap-2.5 rounded-[12px] bg-score-mid-tint px-3.5 py-3"
+    >
+      <span
+        className="ph-warning-circle-bold mt-0.5 size-[18px] shrink-0 text-score-mid-text"
+        aria-hidden="true"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-sm leading-[21px] break-words text-base-content">
           {existing.valid
             ? m.default_domain_already_has_an_llms_txt_f0721892(values)
             : m.default_domain_already_has_an_llms_txt_f6ef3806(values)}
         </p>
-      </Callout>
-      <CodeBlock
-        code={displayText(existing.body, maxExistingLength)}
-        language="plain"
-        title={m.default_current_llms_txt_4f43fcb6()}
-        snippet="llms-existing"
-        wrap
-        className="mt-4"
-      />
+        <details className="group">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-sm leading-5 font-semibold text-base-content pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+            {m.default_current_llms_txt_4f43fcb6()}
+            <span
+              className="ph-caret-down-bold size-3 transition-transform duration-150 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div data-theme="dark" className="relative mt-2 rounded-[12px] bg-base-100">
+            <pre className="max-h-80 overflow-y-auto p-3.5 pr-20 font-mono text-xs leading-5 break-words whitespace-pre-wrap text-base-content">
+              {body}
+            </pre>
+            <CopyButton
+              text={body}
+              snippet="llms-existing"
+              withText
+              className="absolute! top-2 right-2"
+            />
+          </div>
+        </details>
+      </div>
     </section>
   );
 };
 
-/** The output column: the text with copy and download, or the hint without a site name. */
-const llmsCopy = {
-  en: {
-    fillExample: "Fill with example",
-    lines: (count: number) => `${count} ${count === 1 ? "line" : "lines"}`,
-    links: (count: number) => `${count} ${count === 1 ? "link" : "links"}`,
-    chars: (count: number) => `${count} chars`,
-    previewPlaceholder:
-      "# Your site name\n\n> Short summary of what you offer.\n\n## Documentation\n- [Getting started](https://example.com/docs): Quick overview",
-    exampleFields: {
-      name: "Acme Developer Docs",
-      summary: "API reference, SDK guides and integration tutorials for the Acme platform.",
-      details: "All endpoints use JSON over HTTPS. Public docs update with each release.",
-      sections: [
-        "## Documentation",
-        "- [Quickstart](https://acme.example/docs/quickstart): Make your first request in five minutes",
-        "- [API Reference](https://acme.example/docs/api): Endpoints, authentication and error codes",
-        "",
-        "## Guides",
-        "- [Webhooks](https://acme.example/docs/webhooks): Verify signatures and handle retries",
-      ].join("\n"),
-    },
-  },
-  nl: {
-    fillExample: "Vul voorbeeld in",
-    lines: (count: number) => `${count} ${count === 1 ? "regel" : "regels"}`,
-    links: (count: number) => `${count} ${count === 1 ? "link" : "links"}`,
-    chars: (count: number) => `${count} tekens`,
-    previewPlaceholder:
-      "# Je sitenaam\n\n> Korte samenvatting van wat je aanbiedt.\n\n## Documentatie\n- [Aan de slag](https://example.com/docs): Kort overzicht",
-    exampleFields: {
-      name: "Acme Documentatie",
-      summary: "API-referentie, SDK-handleidingen en integratiegidsen voor het Acme-platform.",
-      details:
-        "Alle endpoints gebruiken JSON via HTTPS. Openbare docs worden bij elke release bijgewerkt.",
-      sections: [
-        "## Documentatie",
-        "- [Snelstart](https://acme.example/docs/quickstart): Doe je eerste verzoek in vijf minuten",
-        "- [API-referentie](https://acme.example/docs/api): Endpoints, authenticatie en foutcodes",
-        "",
-        "## Gidsen",
-        "- [Webhooks](https://acme.example/docs/webhooks): Verifieer handtekeningen en herpogingen",
-      ].join("\n"),
-    },
-  },
-} as const;
+type TextStats = { readonly lines: number; readonly links: number; readonly chars: number };
 
-const outputStats = (
-  text: string,
-): { readonly lines: number; readonly links: number; readonly chars: number } => {
+const outputStats = (text: string): TextStats => {
   const lines = text.trim() === "" ? 0 : text.trim().split("\n").length;
   const links = text.match(/^- \[[^\]]+\]\([^)]+\)/gm)?.length ?? 0;
   return { lines, links, chars: text.length };
 };
 
+const statsText = ({ lines, links, chars }: TextStats): string =>
+  [
+    m.web_count_line_93372f0d({ count: lines }),
+    m.web_count_link_85371903({ count: links }),
+    m.web_count_char_d99ce8d7({ count: chars }),
+  ].join(", ");
+
+/** The color of a line of the file: a heading, the summary quote, or plain text. */
+const lineClass = (line: string): string | undefined => {
+  if (line.startsWith("#")) {
+    return "text-primary";
+  }
+  return line.startsWith(">") ? "text-brand-gold" : undefined;
+};
+
+const ColoredText = ({ text }: { readonly text: string }): ReactElement => (
+  <>
+    {text
+      .trimEnd()
+      .split("\n")
+      .map((line, index) => (
+        <Fragment key={index}>
+          {index > 0 && "\n"}
+          {line !== "" && <span className={lineClass(line)}>{line}</span>}
+        </Fragment>
+      ))}
+  </>
+);
+
+const darkPillClass =
+  "rounded-full! border border-border bg-transparent! px-[18px]! py-[11px]! text-sm! leading-[18px]! font-semibold text-base-content!";
+
+/**
+ * The file and its actions. On a phone, the copy button sits in the title bar of the file and
+ * the download button has the full width.
+ */
+const GeneratedFile = ({
+  output,
+  host,
+}: {
+  readonly output: string;
+  readonly host: string | null;
+}): ReactElement => (
+  <>
+    <div data-theme="dark" className="relative flex flex-col gap-3.5 bg-transparent! sm:gap-[18px]">
+      <div className="overflow-hidden rounded-[12px] bg-ink sm:bg-base-100">
+        <p className="border-b border-border px-3 py-2 font-mono text-[11px] leading-3.5 text-muted sm:hidden">
+          llms.txt
+        </p>
+        <pre className="p-3 font-mono text-[11px] leading-[18px] break-words whitespace-pre-wrap text-base-content sm:p-[18px] sm:text-[13px] sm:leading-[22px]">
+          <ColoredText text={output} />
+        </pre>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <a
+          id="llms-download"
+          href={downloadHref(output)}
+          download="llms.txt"
+          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#0b6580] px-[18px] py-[11px] text-[15px] leading-[18px] font-semibold text-white transition-[filter] duration-150 hover:brightness-110 max-sm:w-full sm:min-h-10 sm:bg-primary sm:text-sm sm:font-bold sm:text-primary-content"
+        >
+          <span className="ph-download-simple-bold size-4 shrink-0 sm:hidden" aria-hidden="true" />
+          {m.default_download_llms_txt_2dd153b7()}
+        </a>
+        <CopyButton
+          text={output}
+          snippet="llms-generated"
+          withText
+          className={`${darkPillClass} max-sm:absolute max-sm:top-0 max-sm:right-0 max-sm:border-0 max-sm:px-3! max-sm:py-2! max-sm:text-xs! max-sm:leading-3.5!`}
+        />
+      </div>
+    </div>
+    <p className="text-[13px] leading-[19px] break-words text-base-content/85 sm:text-[#a3aab9]">
+      {m.default_place_the_file_at_the_root_8f7c8dc1({
+        url: `https://${displayText(host ?? "example.com")}/llms.txt`,
+      })}
+    </p>
+  </>
+);
+
+/** The output card: the text with copy and download, or the hint without a site name. */
 export const LlmsOutput = ({
   output,
   host,
-  locale = "en",
   onFillExample,
 }: {
   readonly output: string | null;
   readonly host: string | null;
-  readonly locale?: Locale | undefined;
   readonly onFillExample?: (() => void) | undefined;
-}): ReactElement => {
-  const copy = llmsCopy[locale];
-  const stats = output === null ? null : outputStats(output);
-  return (
-    <section id="llms-output" aria-live="polite" className="lg:sticky lg:top-28 lg:self-start">
-      <Card size="lg" surface="elevated">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <DisplayHeading level="h2" size="sm" editorial>
-            llms.txt
-          </DisplayHeading>
-          {stats !== null && (
-            <div
-              data-llms-stats=""
-              className="flex flex-wrap items-center gap-2 text-xs text-base-content/65 tabular-nums"
+}): ReactElement => (
+  <section
+    id="llms-output"
+    aria-live="polite"
+    className="min-w-0 lg:sticky lg:top-28 lg:self-start"
+  >
+    <div className="flex flex-col gap-3.5 rounded-[20px] border border-border bg-white p-[18px] shadow-[0_12px_28px_-16px_rgb(22_24_31/12%)] sm:gap-[18px] sm:border-0 sm:bg-ink sm:p-7 sm:shadow-none max-sm:dark:bg-base-200">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:items-center">
+        <h2 className="font-display text-[22px] leading-[26px] font-extrabold tracking-[-0.02em] text-base-content sm:text-[28px] sm:leading-8 sm:text-ink-content">
+          llms.txt
+        </h2>
+        {output !== null && (
+          <p
+            data-llms-stats=""
+            className="text-xs leading-4 text-muted tabular-nums sm:text-[#a3aab9]"
+          >
+            {statsText(outputStats(output))}
+          </p>
+        )}
+      </div>
+      {output === null ? (
+        <>
+          <div className="flex flex-col gap-4">
+            <p
+              id="llms-name-hint"
+              className="text-sm leading-[22px] text-base-content sm:text-ink-content"
             >
-              <span>{copy.lines(stats.lines)}</span>
-              <span aria-hidden="true">{"\u00b7"}</span>
-              <span>{copy.links(stats.links)}</span>
-              <span aria-hidden="true">{"\u00b7"}</span>
-              <span>{copy.chars(stats.chars)}</span>
-            </div>
-          )}
-        </div>
-        {output === null ? (
-          <div className="mt-6 space-y-4">
-            <p id="llms-name-hint" className="text-sm text-base-content/75 leading-relaxed">
               {m.default_add_a_site_name_to_see_f56365b7()}
             </p>
             <pre
               aria-hidden="true"
-              className="rounded-xl border border-dashed border-base-content/15 bg-base-100/70 p-4 font-mono text-xs text-base-content/65 whitespace-pre-wrap select-none"
+              data-theme="dark"
+              className="rounded-[12px] border border-dashed border-base-content/25 bg-base-100 p-3.5 font-mono text-xs leading-5 break-words whitespace-pre-wrap text-base-content/65 select-none sm:p-[18px] sm:text-[13px] sm:leading-[22px]"
             >
-              {copy.previewPlaceholder}
+              {m.web_your_site_name_short_summary_of_a451c57a()}
             </pre>
-            {onFillExample !== undefined && (
-              <Button
-                type="button"
-                data-llms-example=""
-                variant="outline"
-                size="sm"
-                icon="ph-sparkle-bold"
-                onClick={onFillExample}
-              >
-                {copy.fillExample}
-              </Button>
-            )}
           </div>
-        ) : (
-          <>
-            <CodeBlock
-              code={output}
-              language="plain"
-              title="llms.txt"
-              snippet="llms-generated"
-              wrap
-              className="mt-6"
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                id="llms-download"
-                href={downloadHref(output)}
-                download="llms.txt"
-                variant="secondary"
-                icon="ph-download-simple-bold"
-              >
-                {m.default_download_llms_txt_2dd153b7()}
-              </Button>
-            </div>
-            <p className="mt-4 text-sm text-base-content/75 break-words">
-              {m.default_place_the_file_at_the_root_8f7c8dc1({
-                url: `https://${displayText(host ?? "example.com")}/llms.txt`,
-              })}
-            </p>
-          </>
-        )}
-      </Card>
-    </section>
-  );
-};
+          {onFillExample !== undefined && (
+            <button
+              type="button"
+              data-llms-example=""
+              onClick={onFillExample}
+              className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-full border border-primary px-4 py-[9px] text-[13px] leading-4 font-bold text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11 sm:border-card-teal sm:text-card-teal"
+            >
+              <span className="ph-sparkle-bold size-3.5 shrink-0" aria-hidden="true" />
+              {m.web_fill_with_example_119bace8()}
+            </button>
+          )}
+        </>
+      ) : (
+        <GeneratedFile output={output} host={host} />
+      )}
+    </div>
+  </section>
+);
 
 const llmsView = (view: ToolView | null): LlmsView | null => (view?.kind === "llms" ? view : null);
 
@@ -321,16 +345,25 @@ type LlmsState = {
   readonly source: Source | null;
   readonly url: string;
   readonly notice: FailureNotice | null;
+  /** True when the visitor must correct the domain. */
+  readonly invalid: boolean;
   readonly fillExample: () => void;
 };
 
-const noticeOf = (view: LlmsView | null): FailureNotice | null => {
+const failureOf = (view: LlmsView | null): ViewFailure | null => {
   const reply = view?.reply ?? null;
   if (reply === null || reply._tag === "Completed") {
     return null;
   }
-  return llmsNotice(reply._tag === "Failed" ? reply.failure : reply, view?.input.url ?? "");
+  return reply._tag === "Failed" ? reply.failure : reply;
 };
+
+const exampleFields = (): LlmsFields => ({
+  name: m.web_acme_developer_docs_40687bfe(),
+  summary: m.web_api_reference_sdk_guides_and_integration_e2f10e0a(),
+  details: m.web_all_endpoints_use_json_over_https_ed255671(),
+  sections: m.web_documentation_quickstart_https_acme_example_docs_5ac4aa7d(),
+});
 
 /** The state of the generator. A completed draft replaces the fields, the text and the source. */
 const useLlmsState = (locale: Locale, initial: ToolView | null): LlmsState => {
@@ -349,6 +382,7 @@ const useLlmsState = (locale: Locale, initial: ToolView | null): LlmsState => {
     }
   });
   const view = llmsView(tool.view);
+  const failure = failureOf(view);
   return {
     tool,
     live,
@@ -356,9 +390,10 @@ const useLlmsState = (locale: Locale, initial: ToolView | null): LlmsState => {
     draftKey,
     source,
     url: (view ?? first)?.input.url ?? "",
-    notice: noticeOf(view),
+    notice: failure === null ? null : llmsNotice(failure, view?.input.url ?? ""),
+    invalid: failure !== null && isInputFailure(failure),
     fillExample: () => {
-      const sample = llmsCopy[locale].exampleFields;
+      const sample = exampleFields();
       setSource(null);
       setFields(sample);
       setDraftKey((key) => key + 1);
@@ -367,64 +402,117 @@ const useLlmsState = (locale: Locale, initial: ToolView | null): LlmsState => {
   };
 };
 
+/** The surface of a card on a phone. A wide screen shows the prefill form and the fields in one card. */
+const phoneCardClass =
+  "max-sm:rounded-2xl max-sm:border max-sm:border-border max-sm:bg-base-200 max-sm:p-4";
+
+/** An empty text area starts at its design height. A filled one is as high as its text. */
+const editorAreaClass = (value: string, emptyHeight: string): string =>
+  value === "" ? emptyHeight : "";
+
+const editorTextClass =
+  "px-3 py-[11px] text-[15px] leading-[21px] sm:px-3.5 sm:py-3 sm:leading-[22px]";
+
 /** The editable fields. A change renders the text; without JavaScript the button posts them. */
 const FieldsForm = ({
-  state,
+  state: { draftKey, fields, live, url },
 }: {
   readonly state: Pick<LlmsState, "fields" | "draftKey" | "live" | "url">;
 }): ReactElement => (
   <form
-    key={state.draftKey}
+    key={draftKey}
     id="llms-fields-form"
     method="post"
-    className="mt-6 grid gap-4"
-    onChange={(event) => state.live.change(fieldValues(event.currentTarget))}
+    className="flex flex-col gap-3.5 sm:gap-[18px]"
+    onChange={(event) => live.change(fieldValues(event.currentTarget))}
     onSubmit={(event) => {
       event.preventDefault();
-      state.live.change(fieldValues(event.currentTarget));
+      live.change(fieldValues(event.currentTarget));
     }}
   >
     <input type="hidden" name="_action" value="update" />
-    <input type="hidden" name="fetch[url]" value={state.url} />
-    <FormInput
+    <input type="hidden" name="fetch[url]" value={url} />
+    <ToolField
       id="llms_name"
       name="llms[name]"
-      value={state.fields.name}
+      size="editor"
+      defaultValue={fields.name}
       label={m.web_site_name_33f8b40b()}
       placeholder="Example"
       maxLength={llmsFieldLimits.name}
     />
-    <FormTextarea
+    <ToolTextArea
       id="llms_summary"
       name="llms[summary]"
-      value={state.fields.summary}
+      defaultValue={fields.summary}
       label={m.default_summary_4ab71aad()}
-      rows={3}
+      rows={2}
       maxLength={llmsFieldLimits.summary}
+      className={`${editorTextClass} ${editorAreaClass(fields.summary, "min-h-[84px]")}`}
     />
-    <FormTextarea
+    <ToolTextArea
       id="llms_details"
       name="llms[details]"
-      value={state.fields.details}
+      defaultValue={fields.details}
       label={m.default_details_optional_42623b4e()}
-      rows={3}
+      rows={2}
       maxLength={llmsFieldLimits.details}
+      className={`${editorTextClass} ${editorAreaClass(fields.details, "min-h-[84px]")}`}
     />
-    <FormTextarea
+    <ToolTextArea
       id="llms_sections"
       name="llms[sections]"
-      value={state.fields.sections}
+      defaultValue={fields.sections}
       label={m.default_sections_markdown_heading_then_title_url_a05959c6()}
-      rows={12}
-      mono
+      rows={8}
+      spellCheck={false}
       maxLength={llmsFieldLimits.sections}
+      className={`max-h-[36rem] p-[11px] font-mono text-[11px] leading-[18px] sm:px-3.5 sm:py-3 sm:text-[13px] sm:leading-[22px] ${editorAreaClass(fields.sections, "min-h-[200px]")}`}
     />
     <noscript>
-      <Button type="submit" variant="secondary">
+      <Button type="submit" variant="secondary" shape="default">
         {m.web_update_llms_txt_becb9180()}
       </Button>
     </noscript>
   </form>
+);
+
+const PrefillForm = ({ state }: { readonly state: LlmsState }): ReactElement => (
+  <div className={`flex flex-col gap-3 ${phoneCardClass}`}>
+    <form
+      id="llms-fetch-form"
+      method="post"
+      onSubmit={state.tool.submit}
+      className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-2.5"
+    >
+      <input type="hidden" name="_action" value="fetch" />
+      <ToolField
+        id="fetch_url"
+        name="fetch[url]"
+        size="editor"
+        defaultValue={state.url}
+        label={m.web_domain_24b258a7()}
+        placeholder="example.com"
+        inputMode="url"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        errorId={state.invalid ? "llms-form-error" : undefined}
+        className="sm:flex-1"
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        shape="default"
+        loading={state.tool.loading}
+        trailingIcon="ph-arrow-right-bold"
+        className="h-12 w-full shrink-0 border border-transparent text-[15px] leading-[18px] font-semibold sm:w-auto sm:border-(--field-border) sm:bg-transparent sm:px-[18px] sm:text-sm sm:font-bold sm:text-base-content sm:hover:border-base-content sm:[&>.ph-arrow-right-bold]:hidden"
+      >
+        {m.default_prefill_from_site_bfb92a92()}
+      </Button>
+    </form>
+    <ToolFormError id="llms-form" notice={state.notice} />
+  </div>
 );
 
 export const LlmsPage = ({
@@ -437,64 +525,39 @@ export const LlmsPage = ({
   readonly initial: ToolView | null;
 }): ReactElement => {
   const state = useLlmsState(locale, initial);
-  const { tool, source, notice } = state;
+  const { source, notice } = state;
   return (
-    <section
-      aria-labelledby="llms-generator-heading"
-      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
-    >
+    <section aria-labelledby="llms-generator-heading" className={productPageClass}>
       <ToolIntro
         locale={locale}
+        tool="llms"
         headingId="llms-generator-heading"
         title={m.default_llms_txt_generator_050d8774()}
+        leadBeside="header"
         intro={m.default_llms_txt_gives_ai_agents_a_56a1adcf()}
       />
-      <Card size="lg" className="mt-10">
-        <form
-          id="llms-fetch-form"
-          method="post"
-          onSubmit={tool.submit}
-          className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
-        >
-          <input type="hidden" name="_action" value="fetch" />
-          <UrlInput
-            id="fetch_url"
-            name="fetch[url]"
-            value={state.url}
-            label={m.web_domain_24b258a7()}
-            placeholder="example.com"
-            required
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            loading={tool.loading}
-            trailingIcon="ph-arrow-right-bold"
-            className="sm:min-w-32"
+      <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-[18px] sm:rounded-[20px] sm:border sm:border-border sm:bg-base-200 sm:p-7 sm:[&_label]:leading-5">
+          <PrefillForm state={state} />
+          <ToolFailureCallout id="llms-error" notice={notice} />
+          {source !== null && <ExistingLlmsTxt source={source} />}
+          {source !== null && (
+            <p id="llms-source" className="text-[13px] leading-[19px] break-words text-muted">
+              {sourceText(source)}
+            </p>
+          )}
+          <div
+            className={`flex flex-col gap-3.5 max-sm:mt-2 sm:gap-[18px] sm:border-t sm:border-border sm:pt-5 ${phoneCardClass}`}
           >
-            {m.default_prefill_from_site_bfb92a92()}
-          </Button>
-        </form>
-        <ToolFormError id="llms-form" notice={notice} />
-      </Card>
-      <ToolFailureCallout id="llms-error" notice={notice} />
-      {source !== null && (
-        <p id="llms-source" className="mt-8 text-base-content/80 break-words">
-          {sourceText(source)}
-        </p>
-      )}
-      {source !== null && <ExistingLlmsTxt source={source} />}
-      <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <Card size="lg">
-          <DisplayHeading level="h2" size="sm" editorial>
-            {m.default_fields_e46f8b5a()}
-          </DisplayHeading>
-          <FieldsForm state={state} />
-        </Card>
+            <h2 className="font-display text-[22px] leading-[26px] font-extrabold tracking-[-0.02em] text-base-content sm:text-[28px] sm:leading-8">
+              {m.default_fields_e46f8b5a()}
+            </h2>
+            <FieldsForm state={state} />
+          </div>
+        </div>
         <LlmsOutput
           output={state.live.output}
           host={source?.host ?? null}
-          locale={locale}
           onFillExample={state.fillExample}
         />
       </div>

@@ -1,15 +1,27 @@
 import { m, type Locale } from "@isagentready/i18n";
-import { PageHeader } from "@isagentready/ui/core/header";
-import { Pagination } from "@isagentready/ui/atoms/pagination";
-import { NavCard } from "@isagentready/ui/cards/nav-card";
-import { Button } from "@isagentready/ui/core/button";
-import { BlogCard, formatBlogTag } from "@isagentready/ui/features/blog-card";
-import { EmptyState } from "@isagentready/ui/features/empty-state";
-import { SectionHeading } from "@isagentready/ui/features/section-heading";
+import { formatBlogTag } from "@isagentready/ui/features/blog-card";
+import {
+  BlogFeature,
+  BlogRows,
+  BlogSideCard,
+  BlogTagFeature,
+  BlogTagRows,
+  BlogTile,
+} from "@isagentready/ui/features/blog-list";
 import { Link } from "@isagentready/ui/link";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import type { ReactElement } from "react";
+import { BlogPagination } from "../../../blog/blog-pagination.tsx";
 import { listPosts, listTags, type Post } from "../../../blog/posts.ts";
+import {
+  Breadcrumb,
+  ExploreSection,
+  focusRing,
+  pageColumn,
+  pageLead,
+  pageTitle,
+  panel,
+} from "../../../pages/sections.tsx";
 import { shellSite, type PageContext } from "../../../shell/context.ts";
 import { breadcrumbList, notFoundHead, pageHead } from "../../../shell/head.ts";
 import { PageFooter } from "../../../shell/page-layout.tsx";
@@ -20,25 +32,69 @@ const perPage = 10;
 
 type BlogSearch = { readonly tag?: string | undefined; readonly page?: string | undefined };
 
-const blogFilterCopy = {
-  en: {
-    navLabel: "Filter articles by topic",
-    resetFilter: "Show all articles",
-  },
-  nl: {
-    navLabel: "Filter artikelen op onderwerp",
-    resetFilter: "Toon alle artikelen",
-  },
-} as const;
-
-const pillClass = (active: boolean): string =>
+const filterPill = (active: boolean): string =>
   [
-    "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-    active
-      ? "bg-primary text-primary-content shadow-sm"
-      : "bg-base-content/5 text-base-content/70 hover:bg-base-content/10 hover:text-base-content",
+    "relative inline-flex items-center gap-1.5 rounded-full px-4 py-[9px] text-[13px] leading-4 transition-colors duration-200",
+    "pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[5px] pointer-coarse:after:inset-x-0 pointer-coarse:after:content-['']",
+    focusRing,
+    active ? "bg-primary text-primary-content" : "bg-base-content/5 hover:bg-base-content/10",
   ].join(" ");
+
+const FilterLink = ({
+  href,
+  label,
+  count,
+  active,
+}: {
+  readonly href: string;
+  readonly label: string;
+  readonly count: number;
+  readonly active: boolean;
+}): ReactElement => (
+  <Link href={href} aria-current={active ? "true" : undefined} className={filterPill(active)}>
+    <span className="font-semibold">{label}</span>
+    <span
+      className={`font-medium tabular-nums ${active ? "text-primary-content/85" : "text-muted"}`}
+    >
+      {count}
+    </span>
+  </Link>
+);
+
+/** The topics with the number of posts of each topic. */
+const TopicFilter = ({
+  locale,
+  posts,
+  tag,
+}: {
+  readonly locale: Locale;
+  readonly posts: ReadonlyArray<Post>;
+  readonly tag: string | undefined;
+}): ReactElement => {
+  const blog = `/${locale}/blog`;
+  return (
+    <nav
+      aria-label={m.web_filter_articles_by_topic_ad4bcb2e()}
+      className="mt-8 flex flex-wrap gap-2 pointer-coarse:gap-y-3 sm:mt-10"
+    >
+      <FilterLink
+        href={blog}
+        label={m.default_all_be0bca06()}
+        count={posts.length}
+        active={tag === undefined}
+      />
+      {listTags().map((item) => (
+        <FilterLink
+          key={item}
+          href={`${blog}?tag=${item}`}
+          label={formatBlogTag(item, locale)}
+          count={posts.filter((post) => post.tags.includes(item)).length}
+          active={tag === item}
+        />
+      ))}
+    </nav>
+  );
+};
 
 /** `parse_page/1`: the page number, at least 1. Phoenix fails on a value that is not a number. */
 const pageNumber = (page: string | undefined): number => {
@@ -61,74 +117,117 @@ const listing = (posts: ReadonlyArray<Post>, tag: string | undefined, page: numb
   };
 };
 
-/** A group of cards. An empty group renders nothing, as the `:if` of the template. */
-const CardGroup = ({
-  locale,
-  posts,
-  size,
-  className,
-}: {
-  readonly locale: string;
-  readonly posts: ReadonlyArray<Post>;
-  readonly size: "md" | "sm";
-  readonly className: string;
-}): ReactElement | null =>
-  posts.length === 0 ? null : (
-    <div className={className}>
-      {posts.map((post) => (
-        <BlogCard
-          key={post.slug}
-          editorial
-          id={`blog-${post.slug}`}
-          post={post}
-          locale={locale}
-          size={size}
-        />
-      ))}
-    </div>
-  );
+type PostsProps = { readonly locale: Locale; readonly posts: ReadonlyArray<Post> };
 
-/** Page 1 has the featured layout: one large card, two medium cards, then compact cards. */
-const FeaturedPosts = ({
-  locale,
-  featured,
-  rest,
-}: {
-  readonly locale: string;
-  readonly featured: Post;
-  readonly rest: ReadonlyArray<Post>;
-}): ReactElement => (
-  <>
-    <BlogCard editorial id={`blog-${featured.slug}`} post={featured} locale={locale} size="lg" />
-    <CardGroup
-      locale={locale}
-      posts={rest.slice(0, 2)}
-      size="md"
-      className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4"
-    />
-    <CardGroup locale={locale} posts={rest.slice(2)} size="sm" className="space-y-3 mt-4" />
-  </>
+/** The first page without a filter: one dark card, two cards next to it, then rows. */
+const FirstPage = ({ locale, posts }: PostsProps): ReactElement => {
+  const side = posts.slice(1, 3);
+  const rows = posts.slice(3);
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,704px)_minmax(0,1fr)] lg:gap-6">
+        {posts.slice(0, 1).map((post) => (
+          <BlogFeature key={post.slug} post={post} locale={locale} />
+        ))}
+        <div className="flex flex-col gap-4 lg:gap-6">
+          {side.map((post) => (
+            <BlogSideCard key={post.slug} post={post} locale={locale} />
+          ))}
+        </div>
+      </div>
+      {rows.length > 0 && (
+        <div className="mt-8 sm:mt-10">
+          <BlogRows posts={rows} locale={locale} />
+        </div>
+      )}
+    </>
+  );
+};
+
+/** The first page of a topic: one narrow dark card next to compact rows. */
+const FirstTagPage = ({ locale, posts }: PostsProps): ReactElement => (
+  <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-8">
+    {posts.slice(0, 1).map((post) => (
+      <BlogTagFeature key={post.slug} post={post} locale={locale} />
+    ))}
+    {posts.length > 1 && <BlogTagRows posts={posts.slice(1)} locale={locale} />}
+  </div>
+);
+
+/** A later page: equal cards, without a featured post. */
+const LaterPage = ({ locale, posts }: PostsProps): ReactElement => (
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+    {posts.map((post) => (
+      <BlogTile key={post.slug} post={post} locale={locale} />
+    ))}
+  </div>
+);
+
+const NoPosts = ({ locale }: { readonly locale: Locale }): ReactElement => (
+  <div className={`flex flex-col items-center gap-3.5 px-6 py-14 text-center ${panel}`}>
+    <span className="flex size-14 items-center justify-center rounded-full bg-base-300">
+      <span className="ph-article size-6" aria-hidden="true" />
+    </span>
+    <h2 className="font-display text-2xl leading-[30px] font-extrabold tracking-[-0.02em] sm:text-[28px] sm:leading-[34px]">
+      {m.default_no_posts_found_8bea1f33()}
+    </h2>
+    <p className="text-[15px] leading-[22px] text-muted">
+      {m.default_no_articles_match_this_filter_try_9a4a42b5()}
+    </p>
+    <Link
+      href={`/${locale}/blog`}
+      className={`inline-flex h-10 items-center rounded-full border border-(--field-border) px-[18px] text-sm leading-[18px] font-semibold transition-colors duration-200 hover:bg-base-content/5 pointer-coarse:h-11 ${focusRing}`}
+    >
+      {m.web_show_all_articles_cb0b2c08()}
+    </Link>
+  </div>
 );
 
 const Posts = ({
   locale,
   result,
+  tag,
 }: {
-  readonly locale: string;
+  readonly locale: Locale;
   readonly result: Listing;
-}): ReactElement | null => {
-  const [featured, ...rest] = result.entries;
-  if (featured === undefined || result.page !== 1) {
-    return (
-      <CardGroup
-        locale={locale}
-        posts={result.entries}
-        size="md"
-        className="grid grid-cols-1 md:grid-cols-2 gap-4"
-      />
-    );
+  readonly tag: string | undefined;
+}): ReactElement => {
+  if (result.entries.length === 0) {
+    return <NoPosts locale={locale} />;
   }
-  return <FeaturedPosts locale={locale} featured={featured} rest={rest} />;
+  if (result.page > 1) {
+    return <LaterPage locale={locale} posts={result.entries} />;
+  }
+  return tag === undefined ? (
+    <FirstPage locale={locale} posts={result.entries} />
+  ) : (
+    <FirstTagPage locale={locale} posts={result.entries} />
+  );
+};
+
+/** The title of the blog with the link to the RSS feed. */
+const BlogHeader = ({ locale }: { readonly locale: Locale }): ReactElement => {
+  const feed = `/${locale}/feed.xml`;
+  return (
+    <header
+      data-page-header=""
+      className="flex flex-col items-start gap-5 pt-8 sm:pt-14 lg:flex-row lg:items-end lg:justify-between lg:gap-12"
+    >
+      <div className="flex max-w-[640px] flex-col gap-4">
+        <Breadcrumb locale={locale} current={m.default_blog_59fc08a3()} />
+        <h1 className={pageTitle}>{m.default_blog_59fc08a3()}</h1>
+        <p className={pageLead}>{m.default_articles_about_ai_agent_readiness_web_3258154e()}</p>
+      </div>
+      <a
+        href={feed}
+        aria-label={`${m.web_rss_feed_of_the_blog_6dacffdd()}: ${feed}`}
+        className={`inline-flex shrink-0 items-center gap-2 rounded-full border border-(--field-border) px-3.5 py-2 transition-colors duration-200 hover:bg-base-content/5 pointer-coarse:min-h-11 ${focusRing}`}
+      >
+        <span className="ph-rss-bold size-4 text-accent" aria-hidden="true" />
+        <span className="font-mono text-[13px] leading-4">{feed}</span>
+      </a>
+    </header>
+  );
 };
 
 export const BlogIndexView = ({
@@ -144,122 +243,40 @@ export const BlogIndexView = ({
   const posts = listPosts(locale);
   const result = listing(posts, tag, pageNumber(page));
   const blog = `/${locale}/blog`;
-  const copy = blogFilterCopy[locale];
-  const tagCounts = new Map<string, number>();
-  for (const post of posts) {
-    for (const item of post.tags) {
-      tagCounts.set(item, (tagCounts.get(item) ?? 0) + 1);
-    }
-  }
   return (
     <>
-      <section className="content-product px-4 sm:px-6 pb-10 sm:pb-16">
-        <PageHeader
-          className="mb-10 sm:mb-14"
-          lead={m.default_articles_about_ai_agent_readiness_web_3258154e()}
-        >
-          {m.default_blog_59fc08a3()}
-        </PageHeader>
-        <nav aria-label={copy.navLabel} className="flex flex-wrap gap-2 mb-10">
-          <Link
-            href={blog}
-            aria-current={tag === undefined ? "true" : undefined}
-            className={pillClass(tag === undefined)}
-          >
-            <span>{m.default_all_be0bca06()}</span>
-            <span
-              className={
-                tag === undefined
-                  ? "tabular-nums text-primary-content/85"
-                  : "tabular-nums text-base-content/65"
-              }
-            >
-              {posts.length}
-            </span>
-          </Link>
-          {listTags().map((item) => (
-            <Link
-              key={item}
-              href={`${blog}?tag=${item}`}
-              aria-current={tag === item ? "true" : undefined}
-              className={pillClass(tag === item)}
-            >
-              <span>{formatBlogTag(item, locale)}</span>
-              <span
-                className={
-                  tag === item
-                    ? "tabular-nums text-primary-content/85"
-                    : "tabular-nums text-base-content/65"
-                }
-              >
-                {tagCounts.get(item) ?? 0}
-              </span>
-            </Link>
-          ))}
-        </nav>
-        {result.entries.length === 0 && (
-          <EmptyState
-            editorial
-            headingLevel="h2"
-            icon="ph-article-bold"
-            title={m.default_no_posts_found_8bea1f33()}
-            description={m.default_no_articles_match_this_filter_try_9a4a42b5()}
-          >
-            {tag !== undefined && (
-              <Button href={blog} variant="outline" size="sm">
-                {copy.resetFilter}
-              </Button>
-            )}
-          </EmptyState>
-        )}
-        <Posts locale={locale} result={result} />
-        {result.totalPages > 1 && (
-          <div className="mt-12 flex justify-center">
-            <Pagination
-              page={result.page}
-              totalPages={result.totalPages}
-              baseUrl={tag === undefined ? blog : `${blog}?tag=${tag}`}
-            />
-          </div>
-        )}
-      </section>
-
-      <section className="content-product px-4 sm:px-6 py-16">
-        <SectionHeading
-          size="sm"
-          editorial
+      <div className={`${pageColumn} pb-10`}>
+        <BlogHeader locale={locale} />
+        <TopicFilter locale={locale} posts={posts} tag={tag} />
+        <section aria-label={m.default_blog_59fc08a3()} className="mt-8 sm:mt-10">
+          <Posts locale={locale} result={result} tag={tag} />
+          <BlogPagination
+            page={result.page}
+            totalPages={result.totalPages}
+            baseUrl={tag === undefined ? blog : `${blog}?tag=${tag}`}
+          />
+        </section>
+        <ExploreSection
           subtitle={m.default_explore_the_checks_behind_measured_stable_480dfba3()}
-        >
-          {m.default_explore_more_f8edd273()}
-        </SectionHeading>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <NavCard
-            editorial
-            label={m.default_test_your_site_1bfe2bdd()}
-            heading={m.web_scan_now_1d74dd36()}
-            href={`/${locale}/`}
-          >
-            {m.web_enter_your_url_and_get_a_ce3c3ae1()}
-          </NavCard>
-          <NavCard
-            editorial
-            label={m.default_see_who_leads_3fdf9939()}
-            heading={m.default_rankings_5b47265c()}
-            href={`/${locale}/rankings`}
-          >
-            {m.default_see_how_top_websites_score_across_09d5392a()}
-          </NavCard>
-          <NavCard
-            editorial
-            label={m.default_learn_more_4fe7de88()}
-            heading={m.default_about_82b26a00()}
-            href={`/${locale}/about`}
-          >
-            {m.default_why_ai_agent_readiness_matters_and_486d2eb6()}
-          </NavCard>
-        </div>
-      </section>
-
+          links={[
+            {
+              heading: m.web_scan_now_1d74dd36(),
+              href: `/${locale}/`,
+              text: m.web_enter_your_url_and_get_a_ce3c3ae1(),
+            },
+            {
+              heading: m.default_rankings_5b47265c(),
+              href: `/${locale}/rankings`,
+              text: m.default_see_how_top_websites_score_across_09d5392a(),
+            },
+            {
+              heading: m.default_about_82b26a00(),
+              href: `/${locale}/about`,
+              text: m.default_why_ai_agent_readiness_matters_and_486d2eb6(),
+            },
+          ]}
+        />
+      </div>
       <PageFooter context={context} />
     </>
   );

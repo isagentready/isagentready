@@ -1,11 +1,9 @@
 import { m } from "@isagentready/i18n";
 import type { ReactElement } from "react";
-import { ArrowLink } from "../atoms/arrow-link.tsx";
-import { Badge } from "../atoms/badge.tsx";
-import { Card } from "../cards/card.tsx";
 import { cx } from "../lib/cx.ts";
-import { formatDate } from "../lib/format-date.ts";
-import type { CardVariant } from "../lib/helpers.tsx";
+import { formatDayMonth } from "../lib/format-date.ts";
+import { Link } from "../lib/link.tsx";
+import { ArrowText } from "./blog-arrow.tsx";
 
 export type BlogPost = {
   readonly slug: string;
@@ -13,42 +11,35 @@ export type BlogPost = {
   readonly description: string;
   /** The ISO date of the publication, for example `2026-03-15`. */
   readonly publishedAt: string;
+  /** The ISO date of the last editorial update, when the post has one. */
+  readonly updatedAt?: string | undefined;
   readonly readingTime: number;
   readonly tags: ReadonlyArray<string>;
+  /** One measured result of the article. The featured card shows it. */
+  readonly highlight?: BlogHighlight | undefined;
+  /** The drawing of a post without a measured result. The default is a bar pattern. */
+  readonly picture?: "robots" | undefined;
+};
+
+/** A count of a total, for example 139 of 435 scans, with a caption. */
+export type BlogHighlight = {
+  readonly value: number;
+  readonly total: number;
+  /** A short name of the count, for the small card. */
+  readonly label: string;
+  readonly caption: string;
 };
 
 export type BlogCardProps = {
   readonly post: BlogPost;
   readonly locale?: string | undefined;
-  /** `lg` is featured, `md` is standard, `sm` is compact. */
-  readonly size?: "lg" | "md" | "sm" | undefined;
-  /** The legacy card accent. The editorial card ignores it. */
-  readonly accent?: CardVariant | undefined;
+  /** The card has one size. The lists of the blog use `features/blog-list`. */
+  readonly size?: "md" | undefined;
+  /** Each card has the editorial style. */
   readonly editorial?: boolean | undefined;
   readonly id?: string | undefined;
   readonly className?: string | undefined;
 };
-
-const Meta = ({
-  post,
-  locale,
-  muted,
-}: {
-  readonly post: BlogPost;
-  readonly locale: string;
-  readonly muted: boolean;
-}): ReactElement => (
-  <div
-    className={cx(
-      "flex items-center gap-2 text-xs",
-      muted ? "text-base-content/65 mb-1.5" : "text-current/80",
-    )}
-  >
-    <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, locale, "short")}</time>
-    <span>•</span>
-    <span>{m.default_reading_time_min_read_861a9966({ reading_time: post.readingTime })}</span>
-  </div>
-);
 
 const tagLabels: Readonly<Record<"en" | "nl", Readonly<Record<string, string>>>> = {
   en: {
@@ -88,154 +79,117 @@ export const formatBlogTag = (tag: string, locale = "en"): string => {
   return spaced.length === 0 ? "" : `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
 };
 
-const Tags = ({
-  tags,
-  locale,
-}: {
-  readonly tags: ReadonlyArray<string>;
-  readonly locale: string;
-}): ReactElement => (
-  <>
-    {tags.map((tag) => (
-      <Badge key={tag} variant="outline" className="normal-case tracking-normal">
-        {formatBlogTag(tag, locale)}
-      </Badge>
-    ))}
-  </>
-);
+/** Makes the link of a title cover its preview. The preview has the class `relative`. */
+export const coverLinkClass =
+  "after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus-ring";
 
-const Compact = ({
+const MetaRow = ({
   post,
   locale,
-  editorial,
-  id,
-  className,
 }: {
   readonly post: BlogPost;
   readonly locale: string;
-  readonly editorial: boolean;
-  readonly id: string | undefined;
-  readonly className: string | undefined;
-}): ReactElement => (
-  <Card
-    id={id}
-    variant="default"
-    surface={editorial ? "default" : null}
-    size="md"
-    href={`/${locale}/blog/${post.slug}`}
-    linkLabel={post.title}
-    arrow={false}
-    className={className}
-  >
-    <div className="flex items-center gap-4">
-      <div className="flex-1 min-w-0">
-        <Meta post={post} locale={locale} muted />
-        <h3 className="text-lg font-semibold leading-snug group-hover:text-primary transition-colors duration-200 break-words hyphens-auto">
-          {post.title}
-        </h3>
-        <p className="text-sm text-base-content/65 line-clamp-1 mt-1">{post.description}</p>
-      </div>
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="hidden sm:flex flex-wrap gap-1.5">
-          <Tags tags={post.tags} locale={locale} />
-        </div>
-        <ArrowLink className="card-icon-animate group-hover:scale-110" />
-      </div>
-    </div>
-  </Card>
-);
-
-/** The classes and the surface of the large and the medium card. */
-const layouts = {
-  lg: {
-    heading: "h2",
-    headingClass:
-      "text-3xl sm:text-4xl lg:text-5xl leading-[1.1] mb-4 group-hover:translate-x-1 transition-transform duration-300 ease-out break-words hyphens-auto",
-    header: "mb-6",
-    card: undefined,
-    description: "text-sm sm:text-base text-current/80 max-w-2xl mb-6 leading-relaxed",
-    tags: "flex flex-wrap gap-2",
-    editorialSurface: "elevated",
-  },
-  md: {
-    heading: "h3",
-    headingClass:
-      "text-xl sm:text-2xl leading-tight mb-3 group-hover:translate-x-0.5 transition-transform duration-300 ease-out break-words hyphens-auto",
-    header: "mb-4",
-    card: "flex flex-col",
-    description: "text-sm text-current/80 line-clamp-2 mb-4",
-    tags: "flex flex-wrap gap-1.5 mt-auto",
-    editorialSurface: "default",
-  },
-} as const;
-
-const Featured = ({
-  post,
-  locale,
-  size,
-  accent,
-  editorial,
-  id,
-  className,
-}: {
-  readonly post: BlogPost;
-  readonly locale: string;
-  readonly size: "lg" | "md";
-  readonly accent: CardVariant;
-  readonly editorial: boolean;
-  readonly id: string | undefined;
-  readonly className: string | undefined;
 }): ReactElement => {
-  const layout = layouts[size];
-  const Heading = layout.heading;
+  const day = formatDayMonth(post.updatedAt ?? post.publishedAt, locale);
+  const date = post.updatedAt === undefined ? day : m.web_updated_date_3d6deddd({ date: day });
+  const [firstTag = ""] = post.tags;
   return (
-    <Card
-      id={id}
-      variant={editorial ? "default" : accent}
-      surface={editorial ? layout.editorialSurface : null}
-      size={size}
-      href={`/${locale}/blog/${post.slug}`}
-      linkLabel={post.title}
-      arrow={false}
-      className={cx(layout.card, className)}
-    >
-      <div className={cx("flex items-center justify-between gap-3", layout.header)}>
-        <Meta post={post} locale={locale} muted={false} />
-        <ArrowLink className="card-icon-animate group-hover:scale-110" />
-      </div>
-      <Heading
-        className={cx(editorial ? "text-editorial-heading" : "text-display", layout.headingClass)}
-      >
-        {post.title}
-      </Heading>
-      <p className={layout.description}>{post.description}</p>
-      <div className={layout.tags}>
-        <Tags tags={post.tags} locale={locale} />
-      </div>
-    </Card>
+    <p className="mt-5 flex items-center gap-2 text-[13px] leading-[18px]">
+      <span className="min-w-0 truncate font-semibold">{formatBlogTag(firstTag, locale)}</span>
+      <span className="ml-auto shrink-0 text-muted">
+        {`${date}, ${m.default_count_min_read_1dc719ff({ count: post.readingTime })}`}
+      </span>
+    </p>
   );
 };
 
-/** A blog post card in three sizes. */
-export const BlogCard = ({
-  post,
-  locale = "en",
-  size = "md",
-  accent = "default",
-  editorial = false,
-  id,
-  className,
-}: BlogCardProps): ReactElement =>
-  size === "sm" ? (
-    <Compact post={post} locale={locale} editorial={editorial} id={id} className={className} />
-  ) : (
-    <Featured
-      post={post}
-      locale={locale}
-      size={size}
-      accent={accent}
-      editorial={editorial}
-      id={id}
-      className={className}
-    />
-  );
+/** The measured result of the article, with a bar that shows the share of the total. */
+const HighlightPicture = ({ highlight }: { readonly highlight: BlogHighlight }): ReactElement => (
+  <div className="flex flex-col gap-2.5">
+    <p className="text-[13px] leading-[18px] font-medium text-muted">{highlight.label}</p>
+    <div className="flex items-end gap-3.5">
+      <p className="font-display text-[64px] leading-[58px] font-extrabold tracking-[-0.04em] text-score-low-text">
+        {highlight.value}
+        <span className="pl-1 text-lg leading-5 font-bold tracking-normal text-muted">
+          {`/${highlight.total}`}
+        </span>
+      </p>
+      <span aria-hidden="true" className="mb-2 flex w-[104px] gap-0.5">
+        <span
+          className="h-2.5 rounded-[3px] bg-brand-coral"
+          style={{ flexGrow: highlight.value }}
+        />
+        <span
+          className="h-2.5 rounded-[3px] bg-muted"
+          style={{ flexGrow: highlight.total - highlight.value }}
+        />
+      </span>
+    </div>
+  </div>
+);
+
+const bars = [
+  "h-[22px] bg-[var(--field-border)]",
+  "h-[34px] bg-[var(--field-border)]",
+  "h-12 bg-primary",
+  "h-[70px] bg-primary",
+  "h-24 bg-primary",
+  "h-[118px] bg-score-high",
+];
+
+/** A bar pattern for an article without a measured result. */
+const BarPicture = (): ReactElement => (
+  <div aria-hidden="true" className="flex items-end gap-2">
+    {bars.map((bar) => (
+      <span key={bar} className={cx("w-3.5 rounded-[3px]", bar)} />
+    ))}
+  </div>
+);
+
+const robotsLines = [
+  ["User-agent:", "GPTBot", "text-[#7DE3C9]"],
+  ["Disallow:", "/", "text-[#F58A7C]"],
+  ["User-agent:", "ClaudeBot", "text-[#7DE3C9]"],
+  ["Allow:", "/", "text-[#5EE0B4]"],
+] as const;
+
+/** A robots.txt drawing, for an article about the access of agents. */
+const RobotsPicture = (): ReactElement => (
+  <div
+    aria-hidden="true"
+    className="flex w-[220px] flex-col rounded-[14px] bg-[#14171E] px-3.5 py-3 font-mono text-xs leading-5 text-[#E8E9EC]"
+  >
+    {robotsLines.map(([name, value, tone]) => (
+      <span key={`${name}${value}`}>
+        <span className={tone}>{name}</span> {value}
+      </span>
+    ))}
+  </div>
+);
+
+const Picture = ({ highlight, picture }: BlogPost): ReactElement => {
+  if (highlight !== undefined) return <HighlightPicture highlight={highlight} />;
+  return picture === "robots" ? <RobotsPicture /> : <BarPicture />;
+};
+
+/** A post preview with a picture area, a title and a description. The home page shows it. */
+export const BlogCard = ({ post, locale = "en", id, className }: BlogCardProps): ReactElement => (
+  <article id={id} className={cx("group relative flex min-w-0 flex-col rounded-[14px]", className)}>
+    <div className="flex h-[168px] w-full shrink-0 items-end overflow-hidden rounded-[14px] bg-base-300 p-[18px]">
+      <Picture {...post} />
+    </div>
+    <MetaRow post={post} locale={locale} />
+    <h3 className="mt-3 font-body text-[21px] leading-[128%] font-bold tracking-[-0.01em] transition-colors duration-200 group-hover:text-primary">
+      <Link href={`/${locale}/blog/${post.slug}`} className={coverLinkClass}>
+        {post.title}
+      </Link>
+    </h3>
+    <p className="mt-2 text-sm leading-[155%] text-muted">{post.description}</p>
+    <span
+      aria-hidden="true"
+      className="mt-[18px] text-sm leading-[18px] font-semibold text-primary underline-offset-4 group-hover:underline"
+    >
+      <ArrowText label={m.web_read_article_6454af39()} />
+    </span>
+  </article>
+);

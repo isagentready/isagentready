@@ -257,6 +257,80 @@ export const topDomainsStatement = (limit: number): PageStatement => ({
   params: [limit],
 });
 
+/**
+ * The latest public results: ranked scans, and scans of websites that are not measurable.
+ * Each branch reads `limit` rows of its completion time index.
+ */
+export const latestResultsStatement = (limit: number): PageStatement => ({
+  sql: `SELECT domain, score, letter_grade, completed_at FROM (
+    SELECT * FROM (
+      SELECT w.domain, w.latest_ranked_overall_score AS score,
+        s.ranking_letter_grade AS letter_grade, w.latest_ranked_completed_at AS completed_at
+      FROM websites AS w JOIN scans AS s ON s.id = w.latest_ranked_scan_id
+      WHERE ${ranked} AND w.latest_ranked_completed_at IS NOT NULL
+      ORDER BY w.latest_ranked_completed_at DESC, w.latest_ranked_scan_id DESC LIMIT ?)
+    UNION ALL
+    SELECT * FROM (
+      SELECT w.domain, NULL, NULL, u.completed_at
+      FROM unranked_results AS u JOIN websites AS w ON w.id = u.website_id
+      WHERE u.result_group = 'not-measurable' AND u.completed_at IS NOT NULL
+      ORDER BY u.completed_at DESC, u.scan_id DESC LIMIT ?)
+  ) ORDER BY completed_at DESC, domain LIMIT ?`,
+  params: [limit, limit, limit],
+});
+
+/**
+ * The websites with a completed scan per week in which the service first saw them, for the growth
+ * line of the home page. It reads one row and one entry of `scans_completed_by_website` per
+ * website (5 336 websites at the production count), because the table has no index on the time.
+ */
+export const websitesPerWeekStatement: PageStatement = {
+  sql: `SELECT inserted_at / 604800000 AS week, count(*) AS websites FROM websites AS w
+  WHERE EXISTS (SELECT 1 FROM scans AS s WHERE s.website_id = w.id AND s.status = 'completed')
+  GROUP BY week ORDER BY week`,
+  params: [],
+};
+
+/**
+ * The ranked websites per industry. The key of `ranking_score_counts` starts with the industry, so
+ * the statement reads at most 101 rows per industry. The empty industry holds the total.
+ */
+export const industryCountsStatement: PageStatement = {
+  sql: `SELECT industry, sum(websites) AS websites FROM ranking_score_counts
+  WHERE industry > '' AND websites > 0 GROUP BY industry`,
+  params: [],
+};
+
+/** The websites without a rank per result group. It reads one index entry per website. */
+export const unrankedCountsStatement: PageStatement = {
+  sql: `SELECT result_group, count(*) AS websites FROM unranked_results GROUP BY result_group`,
+  params: [],
+};
+
+/**
+ * The rank of a ranked scan in the default order, the number of ranked websites and their median. It reads the
+ * score counts and the websites with the same score. A scan that is not the ranked one gives no row.
+ */
+export const rankStatement = (scanId: string): PageStatement => ({
+  sql: `SELECT 1
+    + (SELECT coalesce(sum(c.websites), 0) FROM ranking_score_counts AS c
+       WHERE c.industry = '' AND c.score > w.latest_ranked_overall_score)
+    + (SELECT count(*) FROM websites AS o
+       WHERE o.latest_ranked_scan_id IS NOT NULL AND o.latest_ranked_inserted_at IS NOT NULL
+         AND o.latest_ranked_overall_score = w.latest_ranked_overall_score
+         AND (o.latest_ranked_completed_at > w.latest_ranked_completed_at
+           OR (o.latest_ranked_completed_at = w.latest_ranked_completed_at
+             AND o.latest_ranked_scan_id > w.latest_ranked_scan_id))) AS rank,
+    (SELECT coalesce(sum(websites), 0) FROM ranking_score_counts WHERE industry = '') AS total,
+    (SELECT min(score) FROM (
+       SELECT score, sum(websites) OVER (ORDER BY score) AS up_to, sum(websites) OVER () AS every
+       FROM ranking_score_counts WHERE industry = '' AND websites > 0)
+     WHERE up_to * 2 >= every) AS median
+  FROM scans AS s JOIN websites AS w ON w.id = s.website_id
+  WHERE s.id = ? AND w.latest_ranked_scan_id = s.id AND ${ranked}`,
+  params: [scanId],
+});
+
 const filteredTotal = (query: PageQuery, p: Parts): PageStatement | null => {
   if (query.search !== "") {
     return {
@@ -289,7 +363,7 @@ export const pageStatements = (query: PageQuery, trigramJson: string): PageState
   const searchTotal = filteredTotal(query, p);
   const rows: PageStatement = {
     sql: `${withClause([...p.ctes, `page AS MATERIALIZED (${pageSelect(p)})`])}SELECT w.domain,
-    page.scan_id, w.latest_ranked_overall_score AS overall_score,
+    w.category AS industry, page.scan_id, w.latest_ranked_overall_score AS overall_score,
     s.ranking_letter_grade AS letter_grade, s.methodology_version, s.completed_at,
     (SELECT json_group_array(json_array(h.value ->> 'id', h.value ->> 'percentage',
        100, h.value ->> 'weight', json(coalesce(h.value -> 'highlights', '[]'))))

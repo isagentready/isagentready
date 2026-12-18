@@ -96,7 +96,7 @@ const Desktop = ({
 }: RowParts & Pick<RankingRowProps, "highlightCategory">): ReactElement => {
   const Heading = headingLevel;
   return (
-    <div className="hidden lg:flex items-center gap-3">
+    <div className="hidden lg:flex items-center gap-4">
       <span
         className={cx(
           "shrink-0 flex items-center justify-center size-9 rounded-xl text-sm font-bold tabular-nums",
@@ -106,15 +106,34 @@ const Desktop = ({
         {rank}
       </span>
       <div className="shrink-0 flex items-center gap-3 w-56 xl:w-64">
-        <CompanyBadge url={domain} name={domain} size="md" />
+        <CompanyBadge
+          url={domain}
+          name={domain}
+          size="sm"
+          className="!rounded-[9px] !ring-0 !border !border-border !bg-base-200"
+        />
         <Heading
-          className="font-display font-bold text-sm uppercase tracking-wide truncate"
+          className="font-body font-bold text-[15px] leading-[18px] truncate text-base-content"
           title={domain}
         >
           {domain}
         </Heading>
       </div>
-      <div className="flex-1 flex items-center gap-1.5">
+      <div className="flex shrink-0 items-baseline gap-[3px] w-16">
+        <span className="font-display text-[22px] font-extrabold leading-none tracking-tight tabular-nums text-base-content">
+          {score}
+        </span>
+        <span className="font-mono text-[10px] leading-[12px] text-muted">/100</span>
+      </div>
+      <div className="shrink-0">
+        <LetterGrade
+          grade={grade}
+          band={band}
+          size="sm"
+          className="transition-transform duration-200 hover:scale-105"
+        />
+      </div>
+      <div className="flex-1 flex items-center gap-1.5 min-w-0">
         {categories.map((category) =>
           category.score === null ? (
             <NotApplicableChip
@@ -137,12 +156,6 @@ const Desktop = ({
           ),
         )}
       </div>
-      <LetterGrade
-        score={score}
-        grade={grade}
-        band={band}
-        className="transition-transform duration-200 hover:scale-105"
-      />
     </div>
   );
 };
@@ -254,14 +267,14 @@ export const RankingRow = ({
 }: RankingRowProps): ReactElement => (
   <Link
     href={href}
-    className="group block rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+    className="group block rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
   >
     <Card
       variant="default"
       surface={surface}
       size="sm"
       className={cx(
-        "!overflow-visible transition-[box-shadow] duration-200 group-hover:ring-1 group-hover:ring-base-content/20",
+        "!rounded-[20px] !overflow-visible border border-border transition-[box-shadow] duration-200 group-hover:ring-1 group-hover:ring-base-content/20",
         className,
       )}
     >

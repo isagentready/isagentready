@@ -65,3 +65,21 @@ export const formatDate = (
   const name = englishMonths[month - 1] ?? "";
   return `${format === "long" ? name : name.slice(0, 3)} ${String(day).padStart(2, "0")}, ${year}`;
 };
+
+/** Formats an ISO date with the day first in both languages: "9 June 2026" or "9 Jun 2026". */
+export const formatDayFirst = (
+  isoDate: string,
+  locale: string,
+  format: "long" | "short" = "long",
+): string => {
+  if (locale === "nl") {
+    return formatDate(isoDate, locale, format);
+  }
+  const [year, month, day] = parts(isoDate);
+  const name = englishMonths[month - 1] ?? "";
+  return `${day} ${format === "long" ? name : name.slice(0, 3)} ${year}`;
+};
+
+/** Formats an ISO date without the year, for a recent date: "9 Jun". */
+export const formatDayMonth = (isoDate: string, locale: string): string =>
+  formatDayFirst(isoDate, locale, "short").replace(/ \d+$/, "");

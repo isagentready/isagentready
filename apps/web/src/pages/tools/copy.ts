@@ -23,7 +23,7 @@ export const toolCatalog: ReadonlyArray<CatalogTool> = [
   {
     key: "robots",
     path: "/tools/robots-txt-tester",
-    icon: "ph-robot-duotone",
+    icon: "ph-robot-bold",
     label: m.default_crawler_access_9907cd51,
     title: m.default_robots_txt_tester_593dd7bb,
     description: m.default_check_which_ai_crawlers_your_robots_b21ecd05,
@@ -31,7 +31,7 @@ export const toolCatalog: ReadonlyArray<CatalogTool> = [
   {
     key: "llms",
     path: "/tools/llms-txt-generator",
-    icon: "ph-file-text-duotone",
+    icon: "ph-file-text-bold",
     label: m.default_ai_discovery_47bd9907,
     title: m.default_llms_txt_generator_050d8774,
     description: m.default_draft_an_llms_txt_file_from_a8d9fc56,
@@ -39,7 +39,7 @@ export const toolCatalog: ReadonlyArray<CatalogTool> = [
   {
     key: "structured-data",
     path: "/tools/structured-data-validator",
-    icon: "ph-code-block-duotone",
+    icon: "ph-brackets-curly-bold",
     label: m.default_structured_data_e1fd5e94,
     title: m.default_structured_data_validator_fe9c320a,
     description: m.default_check_the_json_ld_on_a_3bf3dbae,
@@ -85,11 +85,18 @@ const sharedTexts: FailureTexts = {
   ToolsBusy: () => m.web_the_free_tools_are_busy_please_97639a63(),
 };
 
-/** The failures of the input, which show below the form. */
-const formFailures: ReadonlySet<ViewFailure["_tag"]> = new Set([
+/** The failures that the visitor corrects in the field. The field shows an error edge. */
+const inputFailures: ReadonlySet<ViewFailure["_tag"]> = new Set([
   "InvalidTarget",
   "EmptyInput",
   "InputTooLarge",
+]);
+
+export const isInputFailure = (failure: ViewFailure): boolean => inputFailures.has(failure._tag);
+
+/** The failures that show below the form: the input failures and the rate limit. */
+const formFailures: ReadonlySet<ViewFailure["_tag"]> = new Set([
+  ...inputFailures,
   "ToolRateLimited",
 ]);
 

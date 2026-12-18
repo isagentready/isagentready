@@ -19,7 +19,6 @@ const Interactive = ({ initial }: { readonly initial: string | null }): ReactEle
   const [active, setActive] = useState<string | null>(initial);
   return (
     <ProfileFilter
-      id="profiles-story"
       label="Filter the detailed results by profile"
       profiles={profileOptions}
       active={active}

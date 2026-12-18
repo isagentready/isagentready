@@ -1,20 +1,24 @@
 import { m, type Locale } from "@isagentready/i18n";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Button } from "@isagentready/ui/core/button";
+import { BlogCard } from "@isagentready/ui/features/blog-card";
 import { Hero } from "@isagentready/ui/features/hero";
 import { DevToolsCard } from "@isagentready/ui/features/platform-install";
-import { SectionHeading } from "@isagentready/ui/features/section-heading";
+import { Link } from "@isagentready/ui/link";
 import { createFileRoute } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ReactElement } from "react";
 import { latestPosts, type Post } from "../../blog/posts.ts";
+import { DarkCtaSection } from "../../pages/home/dark-cta.tsx";
+import { LatestScansCard, LatestScansSkeleton, UpdatedAt } from "../../pages/home/latest-scans.tsx";
+import { sectionHeading, sectionSpacing } from "../../pages/home/section.ts";
+import { StagesSection } from "../../pages/home/stages.tsx";
+import { loadHome } from "../../server/home-page.ts";
 import { shellSite } from "../../shell/context.ts";
 import { mcpPlatforms, skillPlatforms } from "../../shell/dev-tools.ts";
 import { pageHead } from "../../shell/head.ts";
 import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl, type Site, type SiteKey } from "../../shell/site.ts";
-import { loadHome } from "../../server/home-page.ts";
 import {
   type HomeData,
   HomeLiveSections,
@@ -25,38 +29,6 @@ import {
   settleHome,
 } from "../../slots/home-rankings.tsx";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
-import { PostsSection } from "../../pages/sections.tsx";
-
-/** A port of `HomeLive`. */
-const stages = (): ReadonlyArray<{
-  readonly id: string;
-  readonly icon: string;
-  readonly color: "teal" | "gold" | "coral";
-  readonly title: string;
-  readonly description: string;
-}> => [
-  {
-    id: "find",
-    icon: "ph-magnifying-glass-bold",
-    color: "teal",
-    title: m.default_find_c62a34f0(),
-    description: m.default_agents_can_reach_your_site_and_2faa6e7e(),
-  },
-  {
-    id: "read",
-    icon: "ph-book-open-bold",
-    color: "gold",
-    title: m.default_read_66329e47(),
-    description: m.default_agents_can_fetch_and_parse_your_5bc481ee(),
-  },
-  {
-    id: "act",
-    icon: "ph-cursor-click-bold",
-    color: "coral",
-    title: m.default_act_d7ff2701(),
-    description: m.default_agents_can_finish_tasks_through_forms_050aacb4(),
-  },
-];
 
 /** The copy of the cross link section. Phoenix writes it inline per locale. */
 const crossLinkCopy = {
@@ -78,24 +50,32 @@ const toolDescriptions: Readonly<Record<SiteKey, string>> = {
   webmcpaudit: "Audit a website URL for WebMCP and agent protocol readiness",
 };
 
-const DeveloperLink = ({
-  site,
-  locale,
-}: {
-  readonly site: Site;
-  readonly locale: Locale;
-}): ReactElement | null =>
-  site.key === "isagentready" ? (
-    <div className="mt-6 text-center">
-      <TextLink
-        href={`/${locale}/developers`}
-        trailingIcon="ph-arrow-right-bold"
-        className="min-h-6"
-      >
-        {m.default_developer_documentation_fc201add()}
-      </TextLink>
-    </div>
-  ) : null;
+const TrustRow = ({ locale }: { readonly locale: Locale }): ReactElement => (
+  <div className="mt-[22px] flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] leading-[18px] text-muted sm:gap-x-5 sm:pl-7 sm:text-sm sm:font-medium sm:text-base-content">
+    {[m.web_free_no_sign_up_253eb387(), m.web_results_in_about_30_seconds_61409dff()].map(
+      (text) => (
+        <span key={text} className="inline-flex items-center gap-1 sm:gap-1.5">
+          <span
+            className="ph-check-bold size-[11px] sm:size-[15px] text-primary"
+            aria-hidden="true"
+          />
+          {text}
+        </span>
+      ),
+    )}
+    <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+    <Link
+      href={`/${locale}/audits`}
+      className="relative inline-flex items-center gap-1.5 font-semibold text-base-content before:absolute before:-inset-y-[13px] before:inset-x-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+    >
+      <span className="ph-lock size-[15px] max-sm:hidden" aria-hidden="true" />
+      <span className="underline decoration-1 underline-offset-4">
+        {m.web_private_site_audit_up_to_500_53158e87()}
+      </span>
+      <span className="ph-arrow-up-right size-3.5" aria-hidden="true" />
+    </Link>
+  </div>
+);
 
 const BlogSection = ({
   locale,
@@ -105,16 +85,79 @@ const BlogSection = ({
   readonly posts: ReadonlyArray<Post>;
 }): ReactElement | null =>
   posts.length === 0 ? null : (
-    <div className="bg-base-content/[0.03]">
-      <PostsSection
-        locale={locale}
-        posts={posts}
-        title={m.default_from_the_blog_1205da90()}
-        subtitle={m.default_deep_dives_into_ai_agent_protocols_9bb135ef()}
-        className="content-product px-4 sm:px-6 py-20"
-      />
-    </div>
+    <section className={sectionSpacing}>
+      <div className="flex items-end justify-between gap-4">
+        <h2 className={`${sectionHeading} lg:mt-3`}>
+          {m.web_field_notes_on_the_agent_web_3651089d()}
+        </h2>
+        <TextLink
+          href={`/${locale}/blog`}
+          trailingIcon="ph-arrow-right-bold"
+          className="shrink-0 text-[15px] font-semibold leading-5"
+        >
+          {m.web_all_articles_3df52981()}
+        </TextLink>
+      </div>
+      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {posts.map((post) => (
+          <BlogCard key={post.slug} editorial post={post} locale={locale} size="md" />
+        ))}
+      </div>
+    </section>
   );
+
+const industryChip =
+  "rounded-full border px-3 py-1.5 font-mono text-[10px] font-medium uppercase leading-[13px] tracking-[0.08em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+
+const industries: ReadonlyArray<readonly [slug: string, label: () => string]> = [
+  ["tech", m.default_tech_50a8cc43],
+  ["finance", m.default_finance_f67539cf],
+];
+
+const RankingsSection = ({
+  locale,
+  home,
+}: {
+  readonly locale: Locale;
+  readonly home: HomeData;
+}): ReactElement => (
+  <section className={sectionSpacing}>
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <h2 className={`${sectionHeading} lg:mt-3`}>
+        {m.web_who_the_agents_can_already_use_ce5ab625()}
+      </h2>
+      <div className="flex items-center gap-2 max-md:hidden">
+        <Link
+          href={`/${locale}/rankings`}
+          className={`${industryChip} border-transparent bg-ink text-ink-content`}
+        >
+          {m.web_all_industries_5d565f38()}
+        </Link>
+        {industries.map(([slug, label]) => (
+          <Link
+            key={slug}
+            href={`/${locale}/rankings/${slug}`}
+            className={`${industryChip} border-border bg-base-200 text-base-content hover:border-[var(--field-border)]`}
+          >
+            {label()}
+          </Link>
+        ))}
+        <Link
+          href={`/${locale}/rankings`}
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--field-border)] bg-base-200 px-3.5 py-2 text-[13px] font-semibold leading-[17px] text-base-content hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          {m.web_full_rankings_3a01188d()}
+          <span className="ph-arrow-right-bold size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+    <div id="home-top-rankings" className="mt-3 md:mt-8">
+      <HomeLiveSections data={home} fallback={<HomeTopRankingsSkeleton />}>
+        {(load) => <HomeTopRankings locale={locale} load={load} />}
+      </HomeLiveSections>
+    </div>
+  </section>
+);
 
 const CrossLinkSection = ({
   site,
@@ -124,16 +167,36 @@ const CrossLinkSection = ({
   readonly locale: Locale;
 }): ReactElement | null =>
   site.crossLink === null ? null : (
-    <section className="content-reading px-4 sm:px-6 py-12 text-center">
-      <div className="surface-elevated px-6 py-10 sm:px-10">
-        <h2 className="text-2xl font-bold mb-4">{crossLinkCopy[locale].title}</h2>
-        <p className="text-base-content/70 mb-6">{crossLinkCopy[locale].text}</p>
-        <Button href={site.crossLink} variant="primary" size="lg" trailingIcon="ph-arrow-right">
+    <section className={sectionSpacing}>
+      <div className="mx-auto flex max-w-[960px] flex-col items-center gap-3.5 rounded-[20px] border border-border bg-base-200 px-6 py-10 text-center shadow-[0_10px_30px_-18px_rgba(22,24,31,0.12)] sm:px-10">
+        <h2 className="font-display text-2xl font-extrabold leading-[30px] tracking-[-0.01em]">
+          {crossLinkCopy[locale].title}
+        </h2>
+        <p className="text-base leading-6 text-muted">{crossLinkCopy[locale].text}</p>
+        <Button
+          href={site.crossLink}
+          variant="primary"
+          size="lg"
+          trailingIcon="ph-arrow-right-bold"
+          className="mt-1.5 rounded-[12px]!"
+        >
           {crossLinkCopy[locale].button}
         </Button>
+        <p className="font-mono text-[11px] leading-[14px] text-muted">
+          {m.web_links_to_url_b1506217({ url: site.crossLink })}
+        </p>
       </div>
     </section>
   );
+
+/** The title in two parts, so the last words take the accent colour. */
+const heroTitle = (): { readonly lead: string; readonly accent: string | undefined } => {
+  const title = m.default_is_your_website_ready_for_ai_e86f2850();
+  const start = title.lastIndexOf("AI");
+  return start <= 0
+    ? { lead: title, accent: undefined }
+    : { lead: title.slice(0, start), accent: title.slice(start) };
+};
 
 const Home = (): ReactElement => {
   const context = Route.useRouteContext();
@@ -141,108 +204,73 @@ const Home = (): ReactElement => {
   const site = shellSite(context.shell);
   const { home } = Route.useLoaderData();
   const posts = site.showBlog ? latestPosts(locale, 3) : [];
-  const path = (rest: string): string => `/${locale}${rest}`;
+  const { lead, accent } = heroTitle();
   return (
     <>
       <Hero
-        size="lg"
-        editorial
+        layout="paper"
         id="top"
-        title={m.default_is_your_website_ready_for_ai_e86f2850()}
-        subtitle={m.web_ai_systems_access_websites_in_different_53c84af2()}
+        title={lead}
+        accent={accent}
+        subtitle={
+          site.key === "isagentready"
+            ? m.web_isagentready_tests_whether_ai_crawlers_browser_f9c9f038()
+            : m.web_ai_systems_access_websites_in_different_53c84af2()
+        }
+        aside={
+          <HomeLiveSections data={home} fallback={<LatestScansSkeleton />}>
+            {(load) => <LatestScansCard locale={locale} load={load} />}
+          </HomeLiveSections>
+        }
+        trust={<TrustRow locale={locale} />}
       >
         <ScanEntryForm
           locale={locale}
           origin={{ type: "home" }}
+          variant="pill"
           size="lg"
-          placeholder={m.default_enter_website_url_ef09c32b()}
+          id="home-scan-form"
+          inputId="home-scan-url"
+          placeholder={m.web_yourwebsite_com_5568b4b2()}
           buttonText={m.web_scan_now_1d74dd36()}
           toolDescription={toolDescriptions[site.key]}
-          className="mx-auto"
         />
-        <p className="mt-5 flex flex-col items-center justify-center gap-x-1.5 gap-y-1 text-sm text-base-content/70 sm:flex-row sm:flex-wrap">
-          <span>{m.default_does_your_website_have_more_pages_1a034f28()}</span>
-          <TextLink
-            href={path("/audits")}
-            trailingIcon="ph-arrow-right-bold"
-            className="!inline min-h-6 [&>span:last-child]:ml-1.5 [&>span:last-child]:inline-block [&>span:last-child]:align-middle"
-          >
-            {m.default_get_a_private_site_audit_with_924e0cdc()}
-          </TextLink>
-        </p>
       </Hero>
 
-      <section className="content-product px-4 sm:px-6 pb-20">
-        <div id="home-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <HomeLiveSections data={home} fallback={<HomeStatsSkeleton />}>
-            {(load) => (
+      <section id="home-stats" className="content-product px-5 sm:mt-2 sm:px-6">
+        <HomeLiveSections data={home} fallback={<HomeStatsSkeleton />}>
+          {(load) => (
+            <div className="flex flex-col gap-[18px]">
+              {load.kind === "view" && <UpdatedAt locale={locale} activity={load.view.activity} />}
               <HomeStatsSection
-                locale={locale}
                 load={load}
                 checkpointCount={context.shell.methodology.checkpointCount}
                 categoryCount={context.shell.methodology.categoryCount}
               />
-            )}
-          </HomeLiveSections>
-        </div>
+            </div>
+          )}
+        </HomeLiveSections>
       </section>
 
-      <section id="stages" className="content-product px-4 sm:px-6 pb-20">
-        <SectionHeading size="sm" editorial>
-          {m.default_what_we_check_4245a97b()}
-        </SectionHeading>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {stages().map((stage) => (
-            <AlertCard
-              key={stage.id}
-              editorial
-              surface="default"
-              icon={stage.icon}
-              iconColor={stage.color}
-              title={stage.title}
-              description={stage.description}
-              href={path("/methodology")}
-              data-stage={stage.id}
-            />
-          ))}
-        </div>
-        <div className="mt-6 text-center">
-          <TextLink
-            href={path("/methodology")}
-            trailingIcon="ph-arrow-right-bold"
-            className="min-h-6"
-          >
-            {m.default_read_the_methodology_29720e1f()}
-          </TextLink>
-        </div>
-      </section>
+      <StagesSection />
 
-      <section className="content-product px-4 sm:px-6 pb-20">
-        <DevToolsCard
-          editorial
-          variant="hero"
-          mcpPlatforms={mcpPlatforms}
-          skillPlatforms={skillPlatforms}
-        />
-        <DeveloperLink site={site} locale={locale} />
+      <section className={sectionSpacing}>
+        <div className="border-t border-base-content pt-12">
+          <DevToolsCard
+            editorial
+            variant="hero"
+            docsHref={site.key === "isagentready" ? `/${locale}/developers` : undefined}
+            mcpPlatforms={mcpPlatforms}
+            skillPlatforms={skillPlatforms}
+          />
+        </div>
       </section>
 
       <BlogSection locale={locale} posts={posts} />
 
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
-          subtitle={m.default_see_how_the_best_prepared_websites_29fab0e7()}
-        >
-          {m.default_top_rankings_b3592a39()}
-        </SectionHeading>
-        <div id="home-top-rankings">
-          <HomeLiveSections data={home} fallback={<HomeTopRankingsSkeleton />}>
-            {(load) => <HomeTopRankings locale={locale} load={load} />}
-          </HomeLiveSections>
-        </div>
-      </section>
+      <RankingsSection locale={locale} home={home} />
+
+      <DarkCtaSection locale={locale} home={home} toolDescription={toolDescriptions[site.key]} />
 
       <CrossLinkSection site={site} locale={locale} />
 

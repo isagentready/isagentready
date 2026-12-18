@@ -10,8 +10,13 @@ import {
   type PageQuery,
   type PageStatement,
   pageStatements,
+  industryCountsStatement,
+  latestResultsStatement,
+  rankStatement,
   topDomainsStatement,
   trigrams,
+  unrankedCountsStatement,
+  websitesPerWeekStatement,
 } from "./RankingsPageSql.ts";
 import { makeDatabase, type DatabaseServices } from "./Sql.ts";
 
@@ -162,6 +167,8 @@ export interface PageRow {
   readonly letterGrade: string | null;
   readonly methodologyVersion: string | null;
   readonly completedAt: number | null;
+  /** The stored industry name, or `null` for a website without one. */
+  readonly industry: string | null;
   readonly categories: ReadonlyArray<PageCategory>;
 }
 
@@ -175,6 +182,57 @@ export interface PageView {
   /** The first domains of the default order, when the caller asked for them. */
   readonly topDomains: ReadonlyArray<string>;
 }
+
+/** A result set of websites without a current rank. */
+export type UnrankedGroup = "not-measurable" | "incomplete" | "historical";
+
+/** The sizes of the lists that the rankings pages link to. */
+export interface ListSizes {
+  /** The ranked websites per stored industry name. */
+  readonly industries: ReadonlyArray<{ readonly industry: string; readonly websites: number }>;
+  readonly unranked: Readonly<Record<UnrankedGroup, number>>;
+}
+
+/** The place of a ranked scan in the default order. */
+export interface RankPosition {
+  readonly rank: number;
+  readonly total: number;
+  /** The lower median score of the ranked websites. */
+  readonly median: number;
+}
+
+/** One of the latest public results. A website that is not measurable has no score. */
+export interface LatestResult {
+  readonly domain: string;
+  readonly score: number | null;
+  readonly letterGrade: string | null;
+  readonly completedAt: number;
+}
+
+/** The scan activity of the home page. */
+export interface HomeActivity {
+  readonly latest: ReadonlyArray<LatestResult>;
+  /** The websites per week of their first scan, in order. `week` counts from the epoch. */
+  readonly weeks: ReadonlyArray<{ readonly week: number; readonly websites: number }>;
+}
+
+const LatestResultRow = Schema.Struct({
+  domain: Schema.String,
+  score: Schema.NullOr(Schema.Int),
+  letter_grade: Schema.NullOr(Schema.String),
+  completed_at: Schema.Int,
+});
+
+const WeekCount = Schema.Struct({ week: Schema.Int, websites: Schema.Int });
+
+const IndustryCount = Schema.Struct({ industry: Schema.String, websites: Schema.Int });
+
+const UnrankedCount = Schema.Struct({
+  result_group: Schema.Literals(["not-measurable", "incomplete", "historical"]),
+  websites: Schema.Int,
+});
+
+const RankRow = Schema.Struct({ rank: Schema.Int, total: Schema.Int, median: Schema.Int });
 
 const DomainRow = Schema.Struct({ domain: Schema.String });
 
@@ -197,6 +255,7 @@ const PageCategoryJson = Schema.Tuple([
 
 const PageRowSchema = Schema.Struct({
   domain: Schema.String,
+  industry: Schema.NullOr(Schema.String),
   scan_id: Schema.String,
   overall_score: Schema.Int,
   letter_grade: Schema.NullOr(Schema.String),
@@ -474,11 +533,7 @@ const make = Effect.gen(function* () {
             (s.ranking_overall_score IS NOT NULL AND s.ranking_letter_grade IS NOT NULL))`,
     );
 
-  const unranked = (
-    group: "not-measurable" | "incomplete" | "historical",
-    limit: number,
-    offset: number,
-  ) =>
+  const unranked = (group: UnrankedGroup, limit: number, offset: number) =>
     db.all(
       "rankings.unranked",
       Schema.Struct({
@@ -486,8 +541,10 @@ const make = Effect.gen(function* () {
         scanId: Schema.String,
         reason: Schema.NullOr(Schema.String),
         methodologyVersion: Schema.NullOr(Schema.String),
+        completedAt: Schema.NullOr(Schema.Int),
       }),
-      sql`SELECT w.domain, r.scan_id AS scanId, r.reason, r.methodology_version AS methodologyVersion
+      sql`SELECT w.domain, r.scan_id AS scanId, r.reason, r.methodology_version AS methodologyVersion,
+            r.completed_at AS completedAt
           FROM unranked_results AS r JOIN websites AS w ON w.id = r.website_id
           WHERE r.result_group = ${group} ORDER BY r.completed_at DESC, r.scan_id DESC
           LIMIT ${limit} OFFSET ${offset}`,
@@ -529,6 +586,7 @@ const make = Effect.gen(function* () {
         topDomains: Arr.map(domains, (row) => row.domain),
         rows: Arr.map(rows, (row) => ({
           domain: row.domain,
+          industry: row.industry,
           scanId: row.scan_id,
           overallScore: row.overall_score,
           letterGrade: row.letter_grade,
@@ -553,6 +611,53 @@ const make = Effect.gen(function* () {
       };
     });
 
+  /** The sizes of the industries and of the lists without a rank, in one batch. */
+  const listSizes: Effect.Effect<ListSizes, QueryError> = Effect.gen(function* () {
+    const results = yield* db.batch("rankings.listSizes", [
+      unsafe(industryCountsStatement),
+      unsafe(unrankedCountsStatement),
+    ]);
+    const industries = yield* db.decodeAll("rankings.listSizes", IndustryCount, results[0]);
+    const groups = yield* db.decodeAll("rankings.listSizes", UnrankedCount, results[1]);
+    const size = (group: UnrankedGroup): number =>
+      Option.match(
+        Arr.findFirst(groups, (row) => row.result_group === group),
+        { onNone: () => 0, onSome: (row) => row.websites },
+      );
+    return {
+      industries,
+      unranked: {
+        "not-measurable": size("not-measurable"),
+        incomplete: size("incomplete"),
+        historical: size("historical"),
+      },
+    };
+  });
+
+  /** The place of a scan in the rankings. None for a scan that is not the ranked one. */
+  const rankOf = (scanId: string): Effect.Effect<Option.Option<RankPosition>, QueryError> =>
+    db.first("rankings.rankOf", RankRow, unsafe(rankStatement(scanId)));
+
+  /** The latest public results and the growth of the scanned websites, in one batch. */
+  const homeActivity = (limit: number): Effect.Effect<HomeActivity, QueryError> =>
+    Effect.gen(function* () {
+      const results = yield* db.batch("rankings.homeActivity", [
+        unsafe(latestResultsStatement(limit)),
+        unsafe(websitesPerWeekStatement),
+      ]);
+      const latest = yield* db.decodeAll("rankings.homeActivity", LatestResultRow, results[0]);
+      const weeks = yield* db.decodeAll("rankings.homeActivity", WeekCount, results[1]);
+      return {
+        latest: Arr.map(latest, (row) => ({
+          domain: row.domain,
+          score: row.score,
+          letterGrade: row.letter_grade,
+          completedAt: row.completed_at,
+        })),
+        weeks,
+      };
+    });
+
   return {
     summaries,
     rows,
@@ -561,6 +666,9 @@ const make = Effect.gen(function* () {
     countRanked,
     badge,
     pageView,
+    homeActivity,
+    listSizes,
+    rankOf,
     unranked,
   } as const;
 });

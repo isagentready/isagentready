@@ -19,7 +19,7 @@ describe("blog index UX", () => {
     expect(html).toContain('aria-current="true"');
     expect(html).not.toContain("text-base-content/50");
     expect(html).not.toContain("opacity-75");
-    expect(html).toContain("text-base-content/70");
+    expect(html).toContain("text-muted");
     expect(html).toContain("focus-visible:outline-2");
     expect(html).toContain("tabular-nums");
     expect(html).toContain(">AI agents<");
@@ -52,7 +52,7 @@ describe("blog index UX", () => {
 });
 
 describe("blog post UX", () => {
-  it("clears the floating breadcrumb, fixes CTA heading level, and provides 44px author and copy actions", () => {
+  it("puts the breadcrumb above the title, fixes CTA heading level, and provides 44px author and copy actions", () => {
     const html = renderToStaticMarkup(
       <BlogPostView
         context={context}
@@ -72,7 +72,9 @@ describe("blog post UX", () => {
         related={[]}
       />,
     );
-    expect(html).toMatch(/<header data-page-header="" class="relative pt-20 sm:pt-24/);
+    expect(html).toMatch(
+      /<header data-page-header=""[^>]*><nav aria-label="Breadcrumb"[\s\S]*<\/nav><h1/,
+    );
     expect(html).toContain("size-11");
     expect(html).toContain("data-copy-text");
     expect(html).toContain("https://isagentready.com/en/blog/test-post");
@@ -80,7 +82,7 @@ describe("blog post UX", () => {
     expect(html).toMatch(/<h2[^>]*>Scan your website/);
     expect(html).toContain(">AI agents<");
     expect(html).toContain(">Getting started<");
-    expect(html).toContain("normal-case");
+    expect(html).not.toMatch(/uppercase[^>]*>AI agents</);
   });
 
   it("hides reading progress when reduced motion is preferred", () => {

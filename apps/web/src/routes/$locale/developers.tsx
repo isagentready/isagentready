@@ -1,308 +1,384 @@
-import { CodeBlock } from "@isagentready/ui/atoms/code-block";
-import { PageHeader } from "@isagentready/ui/core/header";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
-import { InlineCode } from "@isagentready/ui/atoms/prose";
+import { m } from "@isagentready/i18n";
+import { TabPanel, Tabs } from "@isagentready/ui/atoms/tabs";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
-import { Card } from "@isagentready/ui/cards/card";
-import { CommandBlock } from "@isagentready/ui/features/command-block";
-import { DevToolsCard } from "@isagentready/ui/features/platform-install";
-import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
-import { probeStepSnippet } from "@isagentready/ui/usage-events";
+import type { Platform } from "@isagentready/ui/features/platform-install";
+import {
+  installTabSelectedEvent,
+  installTool,
+  probeStepSnippet,
+  type InstallRow,
+  type InstallTabSelectedDetail,
+} from "@isagentready/ui/usage-events";
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { useFragmentDetails } from "../../pages/fragment-details.ts";
+import { InkCode, InkCommand } from "../../pages/ink-code.tsx";
+import { MetaBar } from "../../pages/meta-bar.tsx";
 import { developerPage } from "../../pages/page-copy.ts";
+import { PageIntro, productPageClass, SectionIntro } from "../../pages/page-intro.tsx";
 import { shellSite, type PageContext } from "../../shell/context.ts";
 import { mcpPlatforms, skillPlatforms } from "../../shell/dev-tools.ts";
 import { pageHead } from "../../shell/head.ts";
 import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl } from "../../shell/site.ts";
 
-const text = "text-base-content/80 leading-relaxed";
+type DeveloperPage = ReturnType<typeof developerPage>;
 
-const jumpPillClass = [
-  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold",
-  "bg-base-content/5 text-base-content/75 hover:bg-base-content/10 hover:text-base-content",
-  "transition-colors duration-200",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-].join(" ");
+const textClass = "text-sm leading-[22px] text-muted";
 
-const developerHubCopy = {
-  en: {
-    jumpLabel: "On this page",
-    quickStart: "Quick start",
-    cliApi: "CLI & API",
-    sdk: "SDK",
-    reference: "Reference",
-    ci: "CI workflow",
-    referenceHeading: "Reference and specifications",
-    referenceSubtitle: "Protocols, checkpoint fields, discoverability probes and CI setup.",
+const cardClass = "rounded-[20px] border border-border bg-base-200";
+
+const cardHeadingClass =
+  "font-display text-2xl leading-7 font-extrabold tracking-[-0.02em] text-base-content";
+
+const jumpLinks = [
+  ["#developer-quick-start", m.web_quick_start_d1c1f2fa],
+  ["#developer-cli", m.web_cli_and_api_72ef7a76],
+  ["#developer-sdk", () => "SDK"],
+  ["#developer-reference", m.web_reference_79ba7698],
+  ["#developer-ci", m.web_ci_workflow_29306694],
+] as const;
+
+const endpointLinks = [
+  { href: "/openapi.json", label: "OpenAPI" },
+  { href: "/api/v2/checkpoints", label: "/api/v2/checkpoints" },
+  { href: "/.well-known/mcp/server-card.json", label: "MCP" },
+];
+
+const platformTones = {
+  dark: {
+    theme: "dark",
+    card: "bg-ink!",
+    tabs: "bg-base-200 [&_[role=tab]]:text-[#c3c7d0]! [&_[role=tab][aria-selected=true]]:bg-primary! [&_[role=tab][aria-selected=true]]:text-primary-content!",
+    command: "inset",
   },
-  nl: {
-    jumpLabel: "Op deze pagina",
-    quickStart: "Snelstart",
-    cliApi: "CLI & API",
-    sdk: "SDK",
-    reference: "Referentie",
-    ci: "CI-workflow",
-    referenceHeading: "Referentie en specificaties",
-    referenceSubtitle: "Protocollen, checkpoint-velden, probes en CI-koppeling.",
+  light: {
+    theme: undefined,
+    card: "border border-border bg-base-200",
+    tabs: "bg-base-300 [&_[role=tab]]:text-muted! [&_[role=tab][aria-selected=true]]:bg-white! [&_[role=tab][aria-selected=true]]:text-base-content! dark:[&_[role=tab][aria-selected=true]]:bg-base-100!",
+    command: "light",
   },
 } as const;
 
+const tabsClass =
+  "m-0! gap-1! [&_[role=tab]]:px-3.5! [&_[role=tab]]:py-[7px]! [&_[role=tab]]:text-[13px]! [&_[role=tab]]:leading-4! [&_[role=tab]]:font-medium! [&_[role=tab][aria-selected=true]]:font-bold! [&_[role=tab]]:pointer-coarse:min-h-11";
+
+const reportTabSelected = (platform: string, row: InstallRow): void => {
+  const tool = installTool(platform);
+  if (tool !== undefined) {
+    const detail: InstallTabSelectedDetail = { tool, row };
+    document.dispatchEvent(new CustomEvent(installTabSelectedEvent, { bubbles: true, detail }));
+  }
+};
+
+const PlatformCard = ({
+  id,
+  heading,
+  platforms,
+  row,
+  tone,
+  ariaLabel,
+  hint,
+}: {
+  readonly id: string;
+  readonly heading: string;
+  readonly platforms: ReadonlyArray<Platform>;
+  readonly row: InstallRow;
+  readonly tone: keyof typeof platformTones;
+  readonly ariaLabel: string;
+  readonly hint: string;
+}): ReactElement => {
+  const style = platformTones[tone];
+  const [active, setActive] = useState(platforms[0]?.id ?? "");
+  const selectPlatform = (next: string): void => {
+    if (next !== active) {
+      setActive(next);
+      reportTabSelected(next, row);
+    }
+  };
+  return (
+    <div
+      id={id}
+      data-install-row={row}
+      data-theme={style.theme}
+      className={`flex min-w-0 flex-col gap-4 rounded-[20px] p-5 text-base-content sm:p-7 ${style.card}`}
+    >
+      <h3 className="text-lg leading-6 font-bold">{heading}</h3>
+      <div className={`w-fit max-w-full rounded-full ${style.tabs}`}>
+        <Tabs
+          id={`${id}-tabs`}
+          mode="tabs"
+          variant="pill"
+          ariaLabel={ariaLabel}
+          active={active}
+          onChange={selectPlatform}
+          tabs={platforms.map((platform) => ({ id: platform.id, label: platform.label }))}
+          className={tabsClass}
+        />
+      </div>
+      {platforms.map((platform) => (
+        <TabPanel
+          key={platform.id}
+          tabsId={`${id}-tabs`}
+          tab={platform.id}
+          active={platform.id === active}
+        >
+          <InkCommand
+            command={platform.command}
+            snippet={installTool(platform.id)}
+            tone={style.command}
+          />
+        </TabPanel>
+      ))}
+      <p className="text-[13px] leading-5 text-muted">{hint}</p>
+    </div>
+  );
+};
+
+const QuickStart = ({ copy }: { readonly copy: DeveloperPage["copy"] }): ReactElement => (
+  <section
+    id="developer-quick-start"
+    data-developer-task="quick-start"
+    className="flex scroll-mt-28 flex-col gap-5 max-sm:pt-4 sm:pt-8"
+  >
+    <SectionIntro
+      headingId="developer-quick-start-heading"
+      title={copy.quick_start_heading}
+      lead={copy.quick_start_body}
+      leadWidth="narrow"
+    />
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <PlatformCard
+        id="mcp-platforms-hero"
+        heading={copy.mcp_heading}
+        platforms={mcpPlatforms}
+        row="scan"
+        tone="dark"
+        ariaLabel={m.default_choose_your_editor_9a77dc2a()}
+        hint={m.default_install_our_mcp_server_to_scan_25e26adf()}
+      />
+      <PlatformCard
+        id="skill-platforms-devtools"
+        heading={copy.skills_heading}
+        platforms={skillPlatforms}
+        row="fix"
+        tone="light"
+        ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
+        hint={copy.skills_body}
+      />
+    </div>
+  </section>
+);
+
+const Libraries = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
+  const { copy } = page;
+  return (
+    <div className="flex flex-col gap-5 lg:flex-row">
+      <section
+        id="developer-cli"
+        data-developer-task="scan"
+        className={`flex min-w-0 lg:flex-[1_1_0] scroll-mt-28 flex-col gap-3.5 p-5 sm:p-7 ${cardClass}`}
+      >
+        <h2 className={cardHeadingClass}>{copy.cli_heading}</h2>
+        <p className={textClass}>{copy.cli_body}</p>
+        <InkCommand command="npm install -g isagentready" snippet="cli-install" />
+        <InkCommand command="npx isagentready scan example.com" snippet="cli-scan" />
+        <p className="text-sm leading-[22px] text-base-content">{copy.api_body}</p>
+      </section>
+
+      <section
+        id="developer-sdk"
+        data-developer-task="sdk"
+        className={`flex min-w-0 lg:flex-[1.2_1_0] scroll-mt-28 flex-col gap-3.5 p-5 sm:p-7 ${cardClass}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+          <h2 className={cardHeadingClass}>{copy.sdk_heading}</h2>
+          <TextLink
+            href="https://npmx.dev/package/isagentready"
+            variant="primary"
+            trailingIcon="ph-arrow-up-right-bold"
+            className="gap-0.5! text-[13px] leading-[18px] font-bold [&>span:last-child]:size-3"
+          >
+            {copy.sdk_registry}
+          </TextLink>
+        </div>
+        <p className={textClass}>{copy.sdk_body}</p>
+        <InkCommand command="npm install isagentready" snippet="sdk-install" />
+        <InkCode
+          code={page.sdkExample}
+          language="javascript"
+          title="sdk.mjs"
+          snippet="sdk-example"
+        />
+      </section>
+    </div>
+  );
+};
+
+const Disclosure = ({
+  id,
+  task,
+  title,
+  open = false,
+  children,
+}: {
+  readonly id: string;
+  readonly task: string;
+  readonly title: string;
+  readonly open?: boolean | undefined;
+  readonly children: ReactNode;
+}): ReactElement => (
+  <details
+    id={id}
+    open={open}
+    data-developer-task={task}
+    className="result-disclosure scroll-mt-28"
+  >
+    <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-[18px] text-base leading-[22px] font-bold text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring">
+      <span className="min-w-0">{title}</span>
+      <span
+        className="result-disclosure-caret ph-caret-down-bold size-4 shrink-0 transition-transform duration-200"
+        aria-hidden="true"
+      />
+    </summary>
+    <div className={`-mt-1.5 flex flex-col gap-3 pb-[18px] ${textClass}`}>{children}</div>
+  </details>
+);
+
+const ReferenceList = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
+  const { copy } = page;
+  return (
+    <div className={`min-w-0 flex-1 divide-y divide-border px-5 py-2 sm:px-6 ${cardClass}`}>
+      <Disclosure
+        id="developer-checkpoint-fields"
+        task="checkpoint-fields"
+        title={copy.fields_heading}
+        open
+      >
+        <p>{copy.fields_body}</p>
+        <dl className="flex flex-col gap-1.5">
+          {copy.fields.map(([field, description]) => (
+            <div key={field} className="flex flex-col gap-x-4 sm:flex-row">
+              <dt className="font-mono text-[13px] leading-5 text-base-content sm:w-[130px] sm:shrink-0">
+                {field}
+              </dt>
+              <dd className="leading-5">{description}</dd>
+            </div>
+          ))}
+        </dl>
+      </Disclosure>
+      <Disclosure id="developer-protocols" task="protocols" title={copy.protocol_heading}>
+        <p>{copy.protocol_body}</p>
+      </Disclosure>
+      <Disclosure id="developer-errors" task="reliability" title={copy.errors_heading}>
+        <p>{copy.errors_body}</p>
+        <p>{copy.problem_body}</p>
+      </Disclosure>
+      <Disclosure id="discoverability-probes" task="discoverability" title={copy.probes_heading}>
+        <p>{copy.probes_body}</p>
+        {page.probeCommands.map((command, index) => (
+          <InkCommand key={command} command={command} snippet={probeStepSnippet(index)} />
+        ))}
+        <p>{copy.probes_usage}</p>
+        <p>{copy.probes_caveat}</p>
+      </Disclosure>
+      <Disclosure
+        id="developer-compatibility"
+        task="reliability"
+        title={copy.compatibility_heading}
+      >
+        <p>{copy.compatibility_body}</p>
+        <p>{copy.a2a_body}</p>
+      </Disclosure>
+    </div>
+  );
+};
+
+const CiCard = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
+  const { copy } = page;
+  return (
+    <section
+      id="developer-ci"
+      data-developer-task="ci"
+      data-theme="dark"
+      className="flex w-full min-w-0 shrink-0 scroll-mt-28 flex-col gap-3.5 rounded-[20px] bg-ink! p-5 text-[13px] leading-5 text-muted sm:p-7 lg:w-[460px]"
+    >
+      <h3 className={cardHeadingClass}>{copy.ci_heading}</h3>
+      <p className="text-sm leading-[22px] text-[#c3c7d0]">{copy.ci_body}</p>
+      <InkCode
+        code={page.ciWorkflow}
+        language="yaml"
+        snippet="ci-workflow"
+        size="sm"
+        surface="inset"
+        wrap
+      />
+      <p className="text-xs leading-[17px] uppercase">
+        {m.web_long_lines_wrap_on_screen_only_b14c4cd7()}
+      </p>
+      <p>{copy.auth_body}</p>
+      <p>{copy.ci_secrets}</p>
+      <p>{copy.badge_body}</p>
+    </section>
+  );
+};
+
 /** The developer hub view. */
 export const DevelopersView = ({ context }: { readonly context: PageContext }): ReactElement => {
-  const page = developerPage(shellSite(context.shell).key, context.locale);
+  useFragmentDetails();
+  const { locale } = context;
+  const page = developerPage(shellSite(context.shell).key, locale);
   const { copy } = page;
-  const hub = developerHubCopy[context.locale];
   return (
     <>
-      <section
-        aria-labelledby="developer-page-heading"
-        className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
-      >
-        <PageHeader id="developer-page-heading" lead={copy.subtitle}>
-          {copy.heading}
-        </PageHeader>
-
-        <nav
-          id="developer-jump-nav"
-          aria-label={hub.jumpLabel}
-          className="mt-8 flex flex-col gap-3 rounded-2xl border border-base-content/8 bg-base-200/70 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+      <div className={productPageClass}>
+        <PageIntro
+          trail={[{ label: m.default_home_5f47dfe0(), href: `/${locale}/` }]}
+          current={copy.heading}
+          headingId="developer-page-heading"
+          title={copy.heading}
+          lead={copy.subtitle}
+          level="index"
+        />
+        <MetaBar
+          pill={m.web_on_this_page_19c98a95()}
+          linksLabel={copy.protocol_heading}
+          links={endpointLinks}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <a href="#developer-quick-start" className={jumpPillClass}>
-              {hub.quickStart}
-            </a>
-            <a href="#developer-cli" className={jumpPillClass}>
-              {hub.cliApi}
-            </a>
-            <a href="#developer-sdk" className={jumpPillClass}>
-              {hub.sdk}
-            </a>
-            <a href="#developer-reference" className={jumpPillClass}>
-              {hub.reference}
-            </a>
-            <a href="#developer-ci" className={jumpPillClass}>
-              {hub.ci}
-            </a>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 border-t border-base-content/8 pt-3 text-sm sm:border-t-0 sm:pt-0">
-            <TextLink href="/openapi.json" variant="primary" size="sm" icon="ph-file-code-bold">
-              OpenAPI
-            </TextLink>
-            <TextLink
-              href="/api/v2/checkpoints"
-              variant="primary"
-              size="sm"
-              icon="ph-list-checks-bold"
-            >
-              /api/v2/checkpoints
-            </TextLink>
-            <TextLink
-              href="/.well-known/mcp/server-card.json"
-              variant="primary"
-              size="sm"
-              icon="ph-plugs-bold"
-            >
-              MCP
-            </TextLink>
-          </div>
-        </nav>
-
+          <nav
+            id="developer-jump-nav"
+            aria-label={m.web_on_this_page_19c98a95()}
+            className="flex flex-wrap items-center gap-x-6 gap-y-2"
+          >
+            {jumpLinks.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="rounded text-sm leading-5 font-semibold text-base-content transition-colors duration-150 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:py-3"
+              >
+                {label()}
+              </a>
+            ))}
+          </nav>
+        </MetaBar>
+        <QuickStart copy={copy} />
+        <Libraries page={page} />
         <section
-          id="developer-quick-start"
-          data-developer-task="quick-start"
-          className="mt-12 scroll-mt-28"
+          id="developer-reference"
+          className="flex scroll-mt-28 flex-col gap-4 max-sm:pt-4 sm:pt-10"
         >
-          <DisplayHeading level="h2" size="sm" editorial>
-            {copy.quick_start_heading}
-          </DisplayHeading>
-          <p className={`mt-3 max-w-2xl ${text}`}>{copy.quick_start_body}</p>
-          <DevToolsCard
-            variant="hero"
-            editorial
-            headingLevel="h3"
-            mcpPlatforms={mcpPlatforms}
-            skillPlatforms={skillPlatforms}
-            scanLabel={copy.mcp_heading}
-            fixLabel={copy.skills_heading}
-            className="mt-6"
+          <SectionIntro
+            headingId="developer-reference-heading"
+            title={m.web_reference_and_specifications_a86b76ad()}
+            lead={m.web_protocols_checkpoint_fields_discoverability_probes_and_f78d8849()}
+            leadWidth="fit"
           />
-        </section>
-
-        <section id="developer-cli" data-developer-task="scan" className="mt-14 scroll-mt-28">
-          <Card variant="default" size="md">
-            <h2 className="text-editorial-heading text-xl">{copy.cli_heading}</h2>
-            <p className={`mt-3 ${text}`}>{copy.cli_body}</p>
-            <div className="mt-4 space-y-2">
-              <CommandBlock command="npm install -g isagentready" snippet="cli-install" />
-              <CommandBlock command="npx isagentready scan example.com" snippet="cli-scan" />
-            </div>
-            <p className={`mt-3 ${text}`}>
-              <TextLink href="/openapi.json" variant="primary">
-                OpenAPI
-              </TextLink>
-              {`: ${copy.api_body}`}
-            </p>
-          </Card>
-        </section>
-
-        <section id="developer-sdk" data-developer-task="sdk" className="mt-10 scroll-mt-28">
-          <Card variant="default" size="md">
-            <h2 className="text-editorial-heading text-xl">{copy.sdk_heading}</h2>
-            <p className={`mt-3 ${text}`}>{copy.sdk_body}</p>
-            <div className="mt-4">
-              <CommandBlock command="npm install isagentready" snippet="sdk-install" />
-            </div>
-            <p className="mt-3">
-              <TextLink
-                href="https://npmx.dev/package/isagentready"
-                variant="primary"
-                trailingIcon="ph-arrow-up-right-bold"
-              >
-                {copy.sdk_registry}
-              </TextLink>
-            </p>
-            <CodeBlock
-              code={page.sdkExample}
-              language="javascript"
-              title="sdk.mjs"
-              snippet="sdk-example"
-              className="mt-4"
-            />
-          </Card>
-        </section>
-
-        <section id="developer-reference" className="mt-16 scroll-mt-28">
-          <DisplayHeading level="h2" size="sm" editorial>
-            {hub.referenceHeading}
-          </DisplayHeading>
-          <p className={`mt-2 max-w-2xl ${text}`}>{hub.referenceSubtitle}</p>
-          <div className="mt-6 space-y-3">
-            <section data-developer-task="protocols">
-              <ResultDisclosure
-                id="developer-protocols"
-                icon="ph-plugs-bold"
-                title={copy.protocol_heading}
-              >
-                <p className={text}>{copy.protocol_body}</p>
-                <p className={`mt-3 ${text}`}>{copy.skills_body}</p>
-              </ResultDisclosure>
-            </section>
-
-            <section
-              id="developer-checkpoint-fields"
-              data-developer-task="checkpoint-fields"
-              className="scroll-mt-28"
-            >
-              <ResultDisclosure
-                id="developer-checkpoint-fields-disclosure"
-                icon="ph-list-checks-bold"
-                title={copy.fields_heading}
-              >
-                <p className={text}>{copy.fields_body}</p>
-                <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-                  {copy.fields.map(([field, description]) => (
-                    <Fragment key={field}>
-                      <dt>
-                        <InlineCode>{field}</InlineCode>
-                      </dt>
-                      <dd className="text-base-content/80">{description}</dd>
-                    </Fragment>
-                  ))}
-                </dl>
-                <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                  <TextLink
-                    href="/openapi.json"
-                    variant="primary"
-                    trailingIcon="ph-arrow-right-bold"
-                  >
-                    OpenAPI
-                  </TextLink>
-                  <TextLink
-                    href="/api/v2/checkpoints"
-                    variant="primary"
-                    trailingIcon="ph-arrow-right-bold"
-                  >
-                    /api/v2/checkpoints
-                  </TextLink>
-                  <TextLink
-                    href="/.well-known/mcp/server-card.json"
-                    variant="primary"
-                    trailingIcon="ph-arrow-right-bold"
-                  >
-                    MCP
-                  </TextLink>
-                </p>
-              </ResultDisclosure>
-            </section>
-
-            <section
-              id="discoverability-probes"
-              data-developer-task="discoverability"
-              className="scroll-mt-28"
-            >
-              <ResultDisclosure
-                id="developer-probes"
-                icon="ph-binoculars-bold"
-                title={copy.probes_heading}
-              >
-                <p className={text}>{copy.probes_body}</p>
-                <div className="mt-4 space-y-2">
-                  {page.probeCommands.map((command, index) => (
-                    <CommandBlock
-                      key={command}
-                      command={command}
-                      snippet={probeStepSnippet(index)}
-                    />
-                  ))}
-                </div>
-                <p className={`mt-3 ${text}`}>{copy.probes_usage}</p>
-                <p className={`mt-3 ${text}`}>{copy.probes_caveat}</p>
-              </ResultDisclosure>
-            </section>
-
-            <section data-developer-task="reliability" className="space-y-3">
-              <ResultDisclosure
-                id="developer-errors"
-                icon="ph-warning-circle-bold"
-                title={copy.errors_heading}
-              >
-                <p className={text}>{copy.errors_body}</p>
-                <p className={`mt-3 ${text}`}>{copy.problem_body}</p>
-              </ResultDisclosure>
-              <ResultDisclosure
-                id="developer-compatibility"
-                icon="ph-arrows-clockwise-bold"
-                title={copy.compatibility_heading}
-              >
-                <p className={text}>{copy.compatibility_body}</p>
-                <p className={`mt-3 ${text}`}>{copy.auth_body}</p>
-                <p className={`mt-3 ${text}`}>{copy.a2a_body}</p>
-              </ResultDisclosure>
-            </section>
-
-            <section id="developer-ci" data-developer-task="ci" className="scroll-mt-28">
-              <ResultDisclosure
-                id="developer-ci-disclosure"
-                icon="ph-git-branch-bold"
-                title={copy.ci_heading}
-              >
-                <p className={text}>{copy.ci_body}</p>
-                <CodeBlock
-                  code={page.ciWorkflow}
-                  language="yaml"
-                  title={copy.ci_title}
-                  snippet="ci-workflow"
-                  className="mt-4"
-                />
-                <p className={text}>{copy.ci_secrets}</p>
-                <p className={`mt-3 ${text}`}>{copy.badge_body}</p>
-              </ResultDisclosure>
-            </section>
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+            <ReferenceList page={page} />
+            <CiCard page={page} />
           </div>
         </section>
-      </section>
+      </div>
       <PageFooter context={context} />
     </>
   );
@@ -319,10 +395,7 @@ export const Route = createFileRoute("/$locale/developers")({
       pageTitle: copy.heading,
       seo: {
         title: copy.heading,
-        description:
-          locale === "nl"
-            ? "Documentatie voor de IsAgentReady API, MCP, A2A en skills."
-            : "Documentation for the IsAgentReady API, MCP, A2A, and skills.",
+        description: m.web_documentation_for_the_isagentready_api_mcp_dfae60ec(),
         url: localeUrl(site, locale, "/developers"),
       },
     });

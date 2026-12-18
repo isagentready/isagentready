@@ -1,15 +1,12 @@
 /**
- * The states of the scan page without a result: scanning (queued, starting, running), failed or
- * canceled, missing, and the scan form after a form post without JavaScript. Ports of
- * `render_scanning/1`, `render_failed/1` and `render_not_found/1` of `ScanLive`.
+ * The states of the scan page without a result: scanning (queued, starting, running), missing, and
+ * the scan form after a form post without JavaScript. Ports of `render_scanning/1` and
+ * `render_not_found/1` of `ScanLive`. The failed state is in `failed-view.tsx`.
  */
 import { m } from "@isagentready/i18n";
-import type { FailureKind, ScanPage } from "@isagentready/scan-page/model";
+import type { ScanPage } from "@isagentready/scan-page/model";
 import type { ScanPhase } from "@isagentready/scan-progress/client";
-import { CompanyBadge } from "@isagentready/ui/atoms/company-badge";
 import { ScanProgress, stepStatusText } from "@isagentready/ui/atoms/scan-progress";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
-import { Card } from "@isagentready/ui/cards/card";
 import { Button } from "@isagentready/ui/core/button";
 import { EmptyState } from "@isagentready/ui/features/empty-state";
 import { Hero } from "@isagentready/ui/features/hero";
@@ -17,8 +14,9 @@ import { ScanForm } from "@isagentready/ui/features/scan-form";
 import { categoryIcon } from "@isagentready/ui/helpers";
 import { useState, type ReactElement } from "react";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
-import { failureSuggestions } from "./copy.ts";
-import { categoryDesign } from "./report-copy.ts";
+import { cx } from "./cx.ts";
+import { categoryDesign, stepDesign } from "./report-copy.ts";
+import { DomainText } from "./report-header.tsx";
 import type { PageFailure } from "./route-data.ts";
 import {
   initialProgress,
@@ -49,21 +47,29 @@ const headlineProgressCategories = [
   {
     id: "access_discovery",
     label: () => m.scanner_access_and_discovery_d295a9ee(),
+    short: () => stepDesign.find.label(),
+    detail: () => m.web_robots_txt_sitemaps_llms_txt_and_d79ab462(),
     checkers: ["discovery"],
   },
   {
     id: "readable_content",
     label: () => m.scanner_readable_content_6d4d8afe(),
+    short: () => stepDesign.read.label(),
+    detail: () => m.web_fetchable_html_headings_and_structured_data_24b762ac(),
     checkers: ["structured_data", "semantics"],
   },
   {
     id: "interaction",
     label: () => m.scanner_interaction_26d58a69(),
+    short: () => stepDesign.act.label(),
+    detail: () => m.web_labelled_forms_semantic_buttons_and_machine_713a1fd6(),
     checkers: ["semantics"],
   },
   {
     id: "agent_interfaces",
     label: () => m.scanner_agent_interfaces_dc97bf10(),
+    short: () => m.scanner_agent_interfaces_dc97bf10(),
+    detail: () => m.web_mcp_api_catalogs_and_agent_cards_b174a5d4(),
     checkers: ["agent_protocols", "security"],
   },
 ] as const;
@@ -99,11 +105,21 @@ const rawCategoryStatus = (
 const mayRun = (checkers: ReadonlyArray<string>, current: string | null): boolean =>
   current === null || checkers.includes(current);
 
+type ProgressStep = {
+  readonly label: string;
+  readonly status: string;
+  readonly icon: string | undefined;
+  /** The label below the segment of the progress bar. */
+  readonly short?: string | undefined;
+  /** What the step checks and how much it counts. */
+  readonly detail?: string | undefined;
+};
+
 /** Marks a step done only after every checker feeding it finishes, with at most one step active. */
 const headlineStepStatuses = (
   steps: Readonly<Record<string, string>>,
   current: string | null,
-): ReadonlyArray<{ readonly label: string; readonly status: string; readonly icon: string }> => {
+): ReadonlyArray<ProgressStep> => {
   let hasActive = false;
   return headlineProgressCategories.map((category) => {
     const raw = rawCategoryStatus(steps, category.checkers);
@@ -114,6 +130,8 @@ const headlineStepStatuses = (
     }
     return {
       label: category.label(),
+      short: category.short(),
+      detail: category.detail(),
       status,
       icon: categoryDesign(category.id).icon,
     };
@@ -124,11 +142,7 @@ const headlineStepStatuses = (
 const legacyStepStatuses = (
   steps: Readonly<Record<string, string>>,
   current: string | null,
-): ReadonlyArray<{
-  readonly label: string;
-  readonly status: string;
-  readonly icon: string | undefined;
-}> => {
+): ReadonlyArray<ProgressStep> => {
   let hasActive = false;
   return [...legacyLabels.keys()].map((id) => {
     const raw = steps[id] ?? "pending";
@@ -148,11 +162,7 @@ const legacyStepStatuses = (
 export const progressSteps = (
   progress: LiveProgress,
   reported: boolean,
-): ReadonlyArray<{
-  readonly label: string;
-  readonly status: string;
-  readonly icon: string | undefined;
-}> =>
+): ReadonlyArray<ProgressStep> =>
   reported
     ? headlineStepStatuses(progress.steps, progress.checker)
     : legacyStepStatuses(progress.steps, progress.checker);
@@ -239,6 +249,116 @@ const useProgressAnnouncement = (steps: AnnouncedSteps): string => {
   return state.text;
 };
 
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** The line above the progress bar: the running step, or the phase when no step runs. */
+const progressStepLabel = (
+  progress: LiveProgress,
+  steps: ReadonlyArray<ProgressStep>,
+  reported: boolean,
+): string => {
+  const index = steps.findIndex((step) => step.status === "active");
+  const step = steps[index];
+  return step === undefined
+    ? progressSubtitle(progress, reported)
+    : m.web_step_step_of_total_checking_category_733fec37({
+        step: index + 1,
+        total: steps.length,
+        category: lowerFirst(step.label),
+      });
+};
+
+type StepLook = { readonly pill: string; readonly marker: string; readonly icon: string | null };
+
+const waitingLook: StepLook = {
+  pill: "bg-base-300 text-muted",
+  marker: "border-[1.5px] border-dashed border-field-border text-muted",
+  icon: null,
+};
+
+const stepLooks: Readonly<Record<string, StepLook>> = {
+  active: { ...waitingLook, pill: "bg-ink text-ink-content" },
+  done: {
+    pill: "bg-score-high-tint text-score-high-text",
+    marker: "bg-score-high-tint text-score-high-text",
+    icon: "ph-check-bold",
+  },
+  error: {
+    pill: "bg-score-low-tint text-score-low-text",
+    marker: "bg-score-low-tint text-score-low-text",
+    icon: "ph-x-bold",
+  },
+};
+
+const StepMarker = ({
+  status,
+  position,
+}: {
+  readonly status: string;
+  readonly position: number;
+}): ReactElement => {
+  if (status === "active") {
+    return (
+      <span className="size-8 shrink-0 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary motion-reduce:animate-none" />
+    );
+  }
+  const look = stepLooks[status] ?? waitingLook;
+  return (
+    <span
+      className={cx(
+        "flex size-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold leading-[14px]",
+        look.marker,
+      )}
+    >
+      {look.icon === null ? position : <span className={cx(look.icon, "size-4")} />}
+    </span>
+  );
+};
+
+const StepRow = ({
+  step,
+  position,
+  last,
+}: {
+  readonly step: ProgressStep;
+  readonly position: number;
+  readonly last: boolean;
+}): ReactElement => {
+  const active = step.status === "active";
+  const waiting = !active && stepLooks[step.status] === undefined;
+  return (
+    <li className="flex w-full gap-[18px]">
+      <div className="flex w-8 shrink-0 flex-col items-center" aria-hidden="true">
+        <StepMarker status={step.status} position={position} />
+        {!last && <span className="mt-1.5 min-h-[34px] w-0.5 grow rounded-[2px] bg-border" />}
+      </div>
+      <div className={cx("min-w-0 flex-1", !last && "pb-[22px]")}>
+        <div className="flex items-start justify-between gap-3 pt-1">
+          <span
+            className={cx(
+              "min-w-0 break-words text-lg font-bold leading-6",
+              waiting ? "text-muted" : "text-base-content",
+            )}
+          >
+            {active ? m.web_checking_category_166b165a({ category: step.label }) : step.label}
+          </span>
+          <span
+            className={cx(
+              "shrink-0 rounded-full px-[9px] py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em]",
+              (stepLooks[step.status] ?? waitingLook).pill,
+            )}
+          >
+            {stepStatusText(step.status)}
+          </span>
+        </div>
+        {step.detail !== undefined && (
+          <p className="mt-0.5 text-sm leading-[150%] text-muted">{step.detail}</p>
+        )}
+      </div>
+    </li>
+  );
+};
+
 /** The queue and the start of a container: the states that Phoenix did not have. */
 const WaitNotice = ({ progress }: { readonly progress: LiveProgress }): ReactElement | null => {
   const queued = progress.phase === "queued" && progress.queuePosition >= 1;
@@ -246,19 +366,22 @@ const WaitNotice = ({ progress }: { readonly progress: LiveProgress }): ReactEle
     return null;
   }
   return (
-    <div className="max-w-md mx-auto w-full mb-6" data-scan-wait={progress.phase}>
-      <div className="flex items-center gap-3 rounded-xl bg-base-content/[0.04] border border-base-content/[0.06] px-5 py-4">
+    <div
+      className="mt-6 w-full rounded-[16px] border border-border bg-base-100 px-4 py-3"
+      data-scan-wait={progress.phase}
+    >
+      <div className="flex items-start gap-3">
         <span
-          className="ph-hourglass-bold size-5 shrink-0 text-primary animate-pulse"
+          className="ph-hourglass-bold mt-0.5 size-5 shrink-0 text-primary"
           aria-hidden="true"
         />
-        <div className="flex-1 min-w-0 text-left">
-          <p className="text-sm font-medium">
+        <div className="min-w-0 flex-1 text-left">
+          <p className="text-sm font-semibold leading-5 text-base-content">
             {queued
               ? m.default_you_re_next_in_line_0bbb2620({ count: progress.queuePosition })
               : m.web_the_scanner_is_starting_this_can_316622fe()}
           </p>
-          <p className="text-xs text-base-content/65 mt-0.5">
+          <p className="mt-0.5 text-xs leading-[150%] text-muted">
             {m.default_your_scan_will_start_shortly_2bc35f7e()}
           </p>
         </div>
@@ -283,107 +406,69 @@ export const ScanningView = ({
   );
   const reported = page.scan.progress_steps === "reported";
   const steps = progressSteps(progress, reported);
-  const subtitle = progressSubtitle(progress, reported);
+  const stepHeading = progressStepLabel(progress, steps, reported);
   const announcement = useProgressAnnouncement(steps);
   return (
-    <Hero size="lg" editorial title={m.default_scanning_e933f5c4()} subtitle={subtitle}>
-      <div className="flex items-center justify-center gap-3 text-2xl md:text-3xl mb-8">
-        <CompanyBadge url={`https://${page.domain}`} name={page.domain} size="md" />
-        <span className="truncate">{page.domain}</span>
-      </div>
-      <WaitNotice progress={progress} />
-      <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
-        {announcement}
-      </p>
-      <noscript>
-        <meta httpEquiv="refresh" content={String(POLL_INTERVAL_MS / 1_000)} />
-        <p className="text-sm text-base-content/65 mb-6">
-          {m.web_this_page_refreshes_every_seconds_seconds_56f9f979({
-            seconds: POLL_INTERVAL_MS / 1_000,
-          })}
+    <section className="content-product px-4 pb-16 pt-16 sm:px-6 sm:pt-24 lg:pb-20">
+      <div className="mx-auto w-full max-w-[744px] rounded-[24px] border border-border bg-base-200 px-5 pb-8 pt-7 shadow-[0_30px_60px_-36px_#16181f1f] sm:px-9 sm:pb-9 sm:pt-8">
+        <h1 className="font-display text-[38px] font-extrabold leading-none tracking-[-0.03em] text-base-content sm:mt-[18px] sm:text-[52px]">
+          <span>{m.default_scanning_e933f5c4()}</span>{" "}
+          <span className="text-primary hyphens-none wrap-anywhere">
+            <DomainText domain={page.domain} />
+          </span>
+        </h1>
+        <p className="mt-2.5 max-w-[560px] text-base leading-[155%] text-muted">
+          {m.web_we_fetch_your_site_the_way_bc6fd3ba()}
         </p>
-      </noscript>
-      {progress.polling && (
-        <p className="text-xs text-base-content/65 mb-4" data-scan-polling="">
-          {m.web_live_updates_are_not_available_the_cef48d22()}
+        <WaitNotice progress={progress} />
+        <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
+          {announcement}
         </p>
-      )}
-      <div className="max-w-2xl mx-auto w-full">
-        <Card size="lg">
-          <div className="space-y-6">
-            <div
-              className="w-full bg-base-300/30 rounded-full h-2 overflow-hidden"
-              role="progressbar"
-              aria-label={m.web_scan_progress_eee3a299()}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent > 0 ? progress.percent : undefined}
-            >
-              <div
-                className={
-                  progress.percent > 0
-                    ? "h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-500 ease-out"
-                    : "h-full w-1/3 bg-gradient-to-r from-primary to-secondary rounded-full animate-pulse motion-reduce:animate-none"
-                }
-                style={progress.percent > 0 ? { width: `${progress.percent}%` } : undefined}
-              />
-            </div>
-            {steps.length > 0 && (
-              <ScanProgress id="scan-progress" steps={steps} orientation="vertical" />
-            )}
-          </div>
-        </Card>
-      </div>
-    </Hero>
-  );
-};
-
-/** `error_description/2`. A canceled scan has no stored text. */
-const failureText = (page: ScanPage): string => {
-  if (page.scan.error_message !== null) {
-    return page.scan.error_message;
-  }
-  return page.scan.status === "canceled"
-    ? m.default_scan_canceled_8de1a53d()
-    : m.default_an_unexpected_error_occurred_73e9e18a();
-};
-
-/** `render_failed/1`. "Try Again" posts the domain to the scan form. */
-export const FailedView = ({
-  page,
-  formAction,
-}: {
-  readonly page: ScanPage;
-  readonly formAction: string;
-}): ReactElement => {
-  const kind: FailureKind | null = page.scan.failure_kind;
-  return (
-    <div className="max-w-2xl mx-auto space-y-8" data-scan-failed={page.scan.status}>
-      <AlertCard
-        icon="ph-warning-bold"
-        iconColor="error"
-        editorial
-        headingLevel="h1"
-        title={m.web_scan_failed_afb22a17()}
-        description={failureText(page)}
-      >
-        <div className="mt-4 space-y-3">
-          <p className="text-sm text-base-content/65">{m.default_suggestions_a0845046()}</p>
-          <ul className="text-sm text-base-content/65 space-y-1 list-disc list-inside">
-            {failureSuggestions(kind).map((suggestion) => (
-              <li key={suggestion}>{suggestion}</li>
-            ))}
-          </ul>
-          <form action={formAction} method="post" data-rescan-form="">
-            <input type="hidden" name="scan[url]" value={page.domain} />
-            <input type="hidden" name="rescan" value="1" />
-            <Button type="submit" variant="primary" icon="ph-arrow-clockwise-bold">
-              {m.web_try_again_79dded10()}
-            </Button>
-          </form>
+        <noscript>
+          <meta httpEquiv="refresh" content={String(POLL_INTERVAL_MS / 1_000)} />
+          <p className="mt-4 text-sm text-muted">
+            {m.web_this_page_refreshes_every_seconds_seconds_56f9f979({
+              seconds: POLL_INTERVAL_MS / 1_000,
+            })}
+          </p>
+        </noscript>
+        {progress.polling && (
+          <p className="mt-4 text-xs text-muted" data-scan-polling="">
+            {m.web_live_updates_are_not_available_the_cef48d22()}
+          </p>
+        )}
+        <div className="mt-7 w-full">
+          <p
+            className="text-[15px] font-semibold leading-5 text-base-content"
+            data-scan-step-label=""
+          >
+            {stepHeading}
+          </p>
+          {steps.length > 0 && (
+            <ScanProgress
+              id="scan-progress"
+              steps={steps.map((step) => ({
+                label: step.short ?? step.label,
+                status: step.status,
+              }))}
+              className="mt-2.5 [&_.size-4]:hidden"
+            />
+          )}
         </div>
-      </AlertCard>
-    </div>
+        {steps.length > 0 && (
+          <ol className="mt-[30px]" data-scan-step-list="">
+            {steps.map((step, index) => (
+              <StepRow
+                key={step.label}
+                step={step}
+                position={index + 1}
+                last={index === steps.length - 1}
+              />
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
   );
 };
 

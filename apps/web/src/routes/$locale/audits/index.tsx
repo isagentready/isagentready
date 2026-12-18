@@ -1,8 +1,8 @@
 import { m } from "@isagentready/i18n";
-import { PageHeader } from "@isagentready/ui/core/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { type ReactElement, useState } from "react";
+import { PageWash } from "../../../pages/monitoring/parts.tsx";
 import { CheckoutCard, PlanCard } from "../../../pages/site-audit-acquisition.tsx";
 import { NoticeFlash, noticeOf, type Notice } from "../../../pages/site-audit.tsx";
 import { workerEnv } from "../../../server/env.ts";
@@ -40,41 +40,57 @@ const Acquisition = (): ReactElement => {
   };
   return (
     <>
-      <section
-        className="content-product px-4 sm:px-6 pb-12 sm:pb-20"
-        aria-labelledby="audit-heading"
-      >
-        <PageHeader
-          id="audit-heading"
-          lead={m.default_check_multiple_pages_of_your_website_1b7d7822()}
+      <PageWash tone="page">
+        <section
+          className="content-product px-5 pb-12 font-body text-base-content sm:px-6 lg:pb-16"
+          aria-labelledby="audit-heading"
         >
-          {m.web_site_readiness_audit_3fc9d30f()}
-        </PageHeader>
-        <NoticeFlash notice={notice ?? null} />
-        <div className="mt-10 grid gap-8 lg:grid-cols-2 lg:items-start">
-          <div className="space-y-4">
-            {offer.plans.map((plan) => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                selected={!disabled && selectedPlan === plan.id}
+          <NoticeFlash notice={notice ?? null} className="relative top-5 lg:top-10" />
+          <div className="grid gap-6 pt-5 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_480px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:pt-[88px]">
+            <div className="flex flex-col gap-2 sm:gap-5">
+              <h1
+                id="audit-heading"
+                className="font-display text-[32px] leading-9 font-extrabold tracking-[-0.035em] text-balance sm:text-5xl sm:leading-none xl:text-[64px]"
+              >
+                {m.web_site_readiness_audit_3fc9d30f()}
+              </h1>
+              <p className="text-sm leading-[21px] text-muted sm:text-lg sm:leading-[29px] sm:text-base-content">
+                {m.default_check_multiple_pages_of_your_website_1b7d7822()}
+              </p>
+            </div>
+            <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <CheckoutCard
+                locale={locale}
+                plans={offer.plans}
+                defaultPlan={defaultPlan}
                 disabled={disabled}
-                onSelect={choosePlan}
+                onSelectPlan={setSelectedPlan}
               />
-            ))}
-            <p className="text-sm leading-relaxed text-base-content/70">
-              {m.default_public_pages_on_the_same_website_00a37069()}
-            </p>
+            </div>
+            <div className="flex min-w-0 flex-col gap-3 max-sm:-mt-1 sm:gap-5">
+              {offer.plans.length > 0 && (
+                <div className="flex flex-col gap-3 sm:mt-2 sm:flex-row">
+                  {offer.plans.map((plan) => (
+                    <PlanCard
+                      key={plan.id}
+                      plan={plan}
+                      selected={!disabled && selectedPlan === plan.id}
+                      disabled={disabled}
+                      onSelect={choosePlan}
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-[15px] leading-6 max-sm:hidden">
+                {m.default_includes_one_full_recheck_within_14_e0019399()}
+              </p>
+              <p className="text-[13px] leading-5 text-muted max-sm:px-0.5 sm:text-sm sm:leading-[22px]">
+                {m.default_public_pages_on_the_same_website_00a37069()}
+              </p>
+            </div>
           </div>
-          <CheckoutCard
-            locale={locale}
-            plans={offer.plans}
-            defaultPlan={defaultPlan}
-            disabled={disabled}
-            onSelectPlan={setSelectedPlan}
-          />
-        </div>
-      </section>
+        </section>
+      </PageWash>
       <PageFooter context={context} />
     </>
   );

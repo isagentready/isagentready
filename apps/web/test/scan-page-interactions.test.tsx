@@ -41,8 +41,12 @@ const scanPage = (input: ScanPageInput): ScanPage => {
   return model.kind === "scan" ? model : expect.unreachable("expected a scan page");
 };
 
-const scoredV4 = (domain: string, id: string): ScanPage => {
-  const run = completeResult(["1.2"]);
+const scoredV4 = (
+  domain: string,
+  id: string,
+  failed: ReadonlyArray<string> = ["1.2"],
+): ScanPage => {
+  const run = completeResult(failed);
   const scan = currentScan({
     id,
     methodology_version: "2027-01",
@@ -153,9 +157,81 @@ describe("scan page browser interactions", () => {
   });
 
   it.each([
-    ["a category tile", "a[data-category-tile]"],
-    ["a row of the weight table", "[data-composition-category] a"],
-  ])("moves from %s to its section, with and without a profile filter", async (_name, links) => {
+    ["a category tile", "a[data-category-tile]", ["1.2", "1.3", "2.1", "3.1", "3.2"]],
+    ["a category of the score bar", "[data-composition-category] a", ["1.2"]],
+  ])(
+    "moves from %s to its section, with and without a profile filter",
+    async (_name, links, failed) => {
+      const root = createRoot(container);
+      act(() => {
+        root.render(
+          <RouterContextProvider router={router}>
+            <ScanPageView
+              model={scoredV4("example.com", currentScan().id, failed)}
+              locale="en"
+              site="isagentready"
+              post={null}
+            />
+          </RouterContextProvider>,
+        );
+      });
+      const lens = (): string | null | undefined =>
+        container
+          .querySelector('[data-profile-lens="ai_search_visibility"]')
+          ?.getAttribute("aria-pressed");
+      const tiles = (): ReadonlyArray<HTMLAnchorElement> => [
+        ...container.querySelectorAll<HTMLAnchorElement>(links),
+      ];
+      const target = (tile: HTMLAnchorElement): HTMLDetailsElement | null =>
+        container.querySelector<HTMLDetailsElement>(tile.getAttribute("href") ?? "#none");
+      const click = (tile: HTMLAnchorElement, init: MouseEventInit = {}): boolean => {
+        const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+        act(() => {
+          tile.dispatchEvent(event);
+        });
+        return event.defaultPrevented;
+      };
+      act(() => {
+        container
+          .querySelector<HTMLButtonElement>('[data-profile-lens="ai_search_visibility"]')
+          ?.click();
+      });
+      expect(lens()).toBe("true");
+      const shown = tiles().find((tile) => target(tile) !== null);
+      const hidden = tiles().find((tile) => target(tile) === null);
+      if (shown === undefined || hidden === undefined)
+        return expect.unreachable("expected a shown and a hidden category");
+
+      // A section that the filter shows: the filter stays, the section opens.
+      expect(click(shown)).toBe(true);
+      expect(lens()).toBe("true");
+      expect(target(shown)?.open).toBe(true);
+      expect(window.location.hash).toBe(shown.getAttribute("href"));
+      // The same fragment a second time opens the section again.
+      act(() => {
+        const section = target(shown);
+        if (section !== null) section.open = false;
+      });
+      click(shown);
+      expect(target(shown)?.open).toBe(true);
+
+      // A modified click stays with the browser and keeps the filter.
+      expect(click(hidden, { metaKey: true })).toBe(false);
+      expect(lens()).toBe("true");
+
+      // A section that the filter hides: the filter goes, then the section opens.
+      expect(click(hidden)).toBe(true);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(lens()).toBe("false");
+      expect(target(hidden)?.open).toBe(true);
+      expect(window.location.hash).toBe(hidden.getAttribute("href"));
+      act(() => root.unmount());
+    },
+  );
+
+  it("keeps the result counts of a category when the filter hides rows", () => {
     const root = createRoot(container);
     act(() => {
       root.render(
@@ -169,58 +245,41 @@ describe("scan page browser interactions", () => {
         </RouterContextProvider>,
       );
     });
-    const lens = (): string | null | undefined =>
-      container
-        .querySelector('[data-profile-lens="ai_search_visibility"]')
-        ?.getAttribute("aria-pressed");
-    const tiles = (): ReadonlyArray<HTMLAnchorElement> => [
-      ...container.querySelectorAll<HTMLAnchorElement>(links),
-    ];
-    const target = (tile: HTMLAnchorElement): HTMLDetailsElement | null =>
-      container.querySelector<HTMLDetailsElement>(tile.getAttribute("href") ?? "#none");
-    const click = (tile: HTMLAnchorElement, init: MouseEventInit = {}): boolean => {
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
-      act(() => {
-        tile.dispatchEvent(event);
-      });
-      return event.defaultPrevented;
-    };
+    const summary = (): string =>
+      container.querySelector("#cat-access_discovery summary")?.textContent ?? "";
+    const before = summary();
+    expect(before).toContain("1 fail");
+    const pass = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.startsWith("Pass"),
+    );
+    act(() => pass?.click());
+    expect(pass?.getAttribute("aria-pressed")).toBe("true");
+    expect(summary()).toBe(before);
+    act(() => root.unmount());
+  });
+
+  it("opens the report request when a link names it", () => {
+    const root = createRoot(container);
     act(() => {
-      container
-        .querySelector<HTMLButtonElement>('[data-profile-lens="ai_search_visibility"]')
-        ?.click();
+      root.render(
+        <RouterContextProvider router={router}>
+          <ScanPageView
+            model={scoredV4("example.com", currentScan().id)}
+            locale="en"
+            site="isagentready"
+            post={null}
+          />
+        </RouterContextProvider>,
+      );
     });
-    expect(lens()).toBe("true");
-    const shown = tiles().find((tile) => target(tile) !== null);
-    const hidden = tiles().find((tile) => target(tile) === null);
-    if (shown === undefined || hidden === undefined)
-      return expect.unreachable("expected a shown and a hidden category");
-
-    // A section that the filter shows: the filter stays, the section opens.
-    expect(click(shown)).toBe(true);
-    expect(lens()).toBe("true");
-    expect(target(shown)?.open).toBe(true);
-    expect(window.location.hash).toBe(shown.getAttribute("href"));
-    // The same fragment a second time opens the section again.
+    const request = container.querySelector<HTMLDetailsElement>("#detailed-report-request");
+    expect(request?.open).toBe(false);
+    window.location.hash = "#detailed-report-request";
     act(() => {
-      const section = target(shown);
-      if (section !== null) section.open = false;
+      window.dispatchEvent(new Event("hashchange"));
     });
-    click(shown);
-    expect(target(shown)?.open).toBe(true);
-
-    // A modified click stays with the browser and keeps the filter.
-    expect(click(hidden, { metaKey: true })).toBe(false);
-    expect(lens()).toBe("true");
-
-    // A section that the filter hides: the filter goes, then the section opens.
-    expect(click(hidden)).toBe(true);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(lens()).toBe("false");
-    expect(target(hidden)?.open).toBe(true);
-    expect(window.location.hash).toBe(hidden.getAttribute("href"));
+    expect(request?.open).toBe(true);
+    window.location.hash = "";
     act(() => root.unmount());
   });
 

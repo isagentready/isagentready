@@ -35,3 +35,62 @@ export const expiry = (date: Date, locale: MonitoringLocale): string => {
 
 /** An ISO 8601 time in the format of Elixir: "2026-09-01T09:00:00Z". */
 export const iso8601 = (date: Date): string => date.toISOString().replace(/\.\d{3}Z$/, "Z");
+
+const shortLocales: Readonly<Record<MonitoringLocale, string>> = { en: "en-GB", nl: "nl-NL" };
+
+/** The short forms of a time: "Tue 15 Dec", "09:02 CET", both, or the clock with its UTC time. */
+export type ShortTimeFormat = "full" | "day" | "clock" | "clockUtc";
+
+export type ShortTimeInput = {
+  readonly date: Date;
+  readonly locale: MonitoringLocale;
+  readonly timeZone: string;
+  /** The current year, or `null` when the caller does not know it. Another year shows in the text. */
+  readonly year: number | null;
+};
+
+const shortParts = ({
+  date,
+  locale,
+  timeZone,
+  year,
+}: ShortTimeInput): { readonly day: string; readonly time: string; readonly zone: string } => {
+  const values = new Map(
+    new Intl.DateTimeFormat(shortLocales[locale], {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZoneName: "short",
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value] as const),
+  );
+  const part = (type: Intl.DateTimeFormatPartTypes): string => values.get(type) ?? "";
+  const day = `${part("weekday")} ${part("day")} ${part("month")}`;
+  return {
+    day: part("year") === String(year) ? day : `${day} ${part("year")}`,
+    time: `${part("hour")}:${part("minute")}`,
+    zone: part("timeZoneName"),
+  };
+};
+
+/** A short time for a dense list: "Tue 15 Dec, 09:02 CET" or "di 15 dec, 09:02 CET". */
+export const shortTime = (input: ShortTimeInput, format: ShortTimeFormat = "full"): string => {
+  const { day, time, zone } = shortParts(input);
+  const clock = `${time} ${zone}`;
+  switch (format) {
+    case "full":
+      return `${day}, ${clock}`;
+    case "day":
+      return day;
+    case "clock":
+      return clock;
+    case "clockUtc":
+      return zone === "UTC" ? clock : `${clock} (${input.date.toISOString().slice(11, 16)} UTC)`;
+  }
+};

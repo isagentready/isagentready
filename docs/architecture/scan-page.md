@@ -86,8 +86,8 @@ The reads come from `apps/api/src/scanPage/load.ts` (inferred from the code, not
 
 | Page | D1 queries | R2 reads |
 | --- | --- | --- |
-| Completed scan | 4: the scan row, the history (at most 10 rows), the website row, the latest published benchmark | 1: the scan document, with its stored public snapshot |
-| Completed scan with `compare_to` | 5: as above, plus the compared scan row | 2 |
+| Completed scan | 5: the scan row, the history (at most 10 rows), the website row, the place in the rankings (`position`, absent when the scan is not the ranked one), the latest published benchmark | 1: the scan document, with its stored public snapshot |
+| Completed scan with `compare_to` | 6: as above, plus the compared scan row | 2 |
 | Pending scan | 4: the scan row, the history, the website row, the queue position | 0 |
 | Running, failed or canceled scan | 3: the scan row, the history, the website row | 0 |
 | Domain without a scan | 1: the scan row | 0 |
@@ -160,32 +160,33 @@ For contract 4.0, the page uses the same report builder as the public API. The b
 
 ### The result view of contract 4.0
 
-The owner chose the design "B+C 2" on 2026-12-04. The UI plan of 2026-12-07 (variant A of the report top) moved the verdict and the first fixes into the first screen. `apps/web/src/pages/scan/report-summary.tsx` and `report-details.tsx` render the view. The parts of a scored report, from top to bottom:
+The result view follows the Paper design of 2026-12. `apps/web/src/pages/scan/report-details.tsx` sets the order of the parts. A report with grade A or B puts the score in one strip below the header. A report with a lower grade starts with the full score card and the first fixes.
 
-| Part | Content | Component |
+| Part | Content | File and component |
 | --- | --- | --- |
-| Header | The domain, then Compare, Rescan and one Share menu (LinkedIn, X, copy link). The title breaks the domain only after a dot, never with a hyphen. On a phone the Share button shows only its icon. | `ShareMenu` |
-| Score | The headline score, the grade, the grade bands with the score marked, and the next grade with its lowest score | `GradeScale` |
-| Fix these first | The first three issues of the action plan, each with its category and the change of the headline score. Each row links to the issue in the action plan. | `TopFixList` |
-| Category scores | One row with the score of each headline category. Each tile links to the category section. | `CategoryTiles` |
-| How the score is built | A closed disclosure: the journey strip, the checkpoints per step, and the bar and table of the category weights. Find, Read and Act footnote. On a phone the journey steps stack with a down arrow, as the owner asked on 2026-12-04. | `JourneyStrip`, `StageStrip`, `ScoreComposition` |
-| Scan history | The earlier scans, below the summary | `ResultDisclosure` |
-| Action plan | The first issue with the score now and after the fix, its fix steps and sources, then the other issues with the score change of each, in the success tone. The view model sorts the issues on the change of the headline score, then on the checkpoint points, so the numbers go down from the first row to the last row. A stored report keeps its own order. The install command of the skills is the last row of the plan: in the "Then N more" list, or in the `action` row of the first card when the plan has one issue. | `NextFixCard`, `CheckpointRow`, `SkillInstallCard` |
-| Detailed results | The profile filter, then the categories under the headings Find, Read and Act. A category lists failed checkpoints first, then partial, passed, not applicable and not measured. An open checkpoint shows its fix without a second card and without a second title. | `ProfileFilter`, `CategorySection`, `CheckpointRow`, `CheckpointFix` |
-| Beyond the score | The four panels as a grid of disclosures | `ResultDisclosure` |
+| Header | The domain, then Compare, Rescan and one Share menu (LinkedIn, X, copy link). The title breaks the domain only after a dot, never with a hyphen. | `report-header.tsx`, `ShareMenu` |
+| Score | The headline score, the grade, the grade bands with the score marked, the next grade with its lowest score, and the last scores as bars | `score-card.tsx`, `GradeScale` |
+| Fix these first | The first three issues of the action plan, each with its category and the estimated change of the headline score. Each row links to the issue in the action plan. Grades A and B do not show this part. | `TopFixList` |
+| Headline categories | One card with the points of each category. Each card links to the category section. Grades A and B show the categories in the strip. | `CategoryTiles` |
+| How the score is built | A disclosure with the journey strip, the points of each category as one bar, and the footnote about Find, Read and Act. It is closed for grades A and B. | `report-summary.tsx`, `JourneyStrip`, `EarnedBar` |
+| Action plan | The first issue on a dark card with its code, the estimated score and the check of the fix. Then the other issues with the score change of each. The view model sorts the issues on the change of the headline score, then on the checkpoint points. A stored report keeps its own order. | `report-plan.tsx`, `NextFixCard` |
+| Checkpoints | The profile filter and the result filter, then the categories under the headings Find, Read and Act. A category lists failed checkpoints first, then partial, passed, not applicable and not measured. | `report-checkpoints.tsx`, `ProfileFilter`, `SegmentedFilter`, `CategorySection`, `CheckpointRow` |
+| Signals we track, but never score | The four panels as cards. Each signal opens to show what the scan found. | `report-signals.tsx` |
+| Scan history | The earlier scans and the comparison with one of them | `report-history.tsx` |
+| Next steps | The prompt for a coding assistant, the skills, the exports, the PDF report and the badge | `next-steps.tsx` |
 
-A report without a score keeps the journey strip at the top of the summary card, because the gate is the result.
+A not-measurable scan shows "Not measurable" in place of the score (`unscored-report.tsx`). The journey strip shows the failed gate and "Not reached" for Find, Read and Act. Then the page shows these parts:
 
-A not-measurable scan shows the failed gate and "not reached" for Find, Read and Act. Each category says "Not measured". The blocker and the remedy are the main content of the summary card:
+- When the WAF evidence of the scan found bot protection, a note names the vendor (`BotProtectionNote`). The scanner finds the vendor in the headers and cookies of the response of the home page (`packages/scanner/src/waf.ts`). The report keeps it in `access_blockers`, and the view model sends it as `bot_protection`.
+- The remedy has a rescan button and a link to the scanner identity page.
+- The gate facts hold the HTTP status, the robots.txt policy and the time of the scan.
+- The robots.txt groups of the AI crawlers have one card each (`RobotsGroupCard`).
 
-- The left column shows the blocker. When the WAF evidence of the scan found bot protection, a note names the vendor (`BotProtectionNote`). The scanner finds the vendor in the headers and cookies of the response of the home page (`packages/scanner/src/waf.ts`). The report keeps it in `access_blockers`, and the view model sends it as `bot_protection`.
-- The right column shows the remedy with a rescan button (`AlertCard`), then the gate facts (`FactList`). The robots.txt policy is one fact, for example "Allows AI crawlers". A closed disclosure (`ResultDisclosure`) holds the robots.txt groups of the AI crawlers, one card each (`RobotsGroupCard`).
-
-The page shows no checkpoint rows and no panels: the scanner read a challenge or error page, not the site. "Next steps" keeps the developer tools. It has no badge card, because the badge shows the latest ranked grade and a not-measurable scan has none.
+The page shows no checkpoint rows and no panels: the scanner read a challenge or error page, not the site. "Next steps" has no badge card, because the badge shows the latest ranked grade and a not-measurable scan has none.
 
 The view model (`packages/scan-page/src/report-v4.ts`) supplies every number and the order of the issues: `journey` (the step of each category and the counts), `share` and `points_lost` of each category, `profile_checkpoints`, `bot_protection`, and `reason`, the message of the reason code of a failing checkpoint. The page derives no score. The step of a category is the step that most of its checkpoints test. Two checkpoints test another step (Soft-404 hygiene in Find, aria-hidden misuse in Act); a footnote on the page says so.
 
-A snapshot reads the document of its scan ID. Only the latest page links to the latest 4.0 JSON for its domain and locale. The link says "Download the report as JSON"; its `title` names the contract version for developers. The export section says "Markdown or a prompt for your coding assistant". The exports use contract 3.2, but the visible text names no contract.
+A snapshot reads the document of its scan ID. Only the latest page links to the latest 4.0 JSON for its domain and locale. The link says "Download the report as JSON"; its `title` names the contract version for developers. The exports use contract 3.2, but the visible text names no contract.
 
 WebMCP Audit shows the frozen Agent interfaces category and protocol checkpoints from the panels. The link to the full report retains the scan ID and locale.
 

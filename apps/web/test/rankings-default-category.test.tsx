@@ -90,7 +90,10 @@ const sortSelect = (html: string): string =>
 
 /** The results region: from its start to the industry directory after it. */
 const results = (html: string): string =>
-  html.split('id="rankings-results"')[1]?.split("<details")[0] ?? "";
+  html
+    .split('id="rankings-results"')[1]
+    ?.split("<footer")[0]
+    ?.split('aria-labelledby="industries-title"')[0] ?? "";
 
 type Node = DefaultTreeAdapterMap["childNode"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -289,26 +292,28 @@ describe("the filter form without JavaScript", () => {
     ).toBe("/en/rankings/news?category=interaction");
   });
 
-  it("shows the selects and no Filters button on a narrow screen", () => {
-    const html = render(webmcp, {});
+  it("shows the selects and no category button on a narrow screen", () => {
+    const html = render(defaultShellConfig, {});
     expect(tagOf(html, "rankings-filters-toggle")).toContain("[@media(scripting:none)]:hidden");
-    const controls = tagOf(html, "rankings-filter-controls");
-    expect(controls).toContain("hidden lg:contents");
-    expect(controls).toContain("max-lg:[@media(scripting:none)]:grid");
+    for (const id of ["industry-filter", "grade-filter", "rankings-sort"]) {
+      const label = html.split(`id="${id}"`)[0]?.split("<label").at(-1) ?? "hidden";
+      expect(label.split(">")[0]).not.toContain("hidden");
+    }
   });
 
   it("shows the category pills on a narrow screen without JavaScript", () => {
-    // Issue 332: without JavaScript a phone showed no category control. The Filters button and
-    // the pills were hidden, and the table hides its category headers below 1024 px.
+    // Issue 332: without JavaScript a phone showed no category control. The button and the pills
+    // were hidden, and the table hides its category headers below 1024 px.
     const pillsWrapper = (html: string): string =>
       /<div[^>]*\sclass="([^"]*)"><nav[^>]*id="category-filter"/.exec(html)?.[1] ?? "";
     const withTable = pillsWrapper(render(defaultShellConfig, {}));
-    expect(withTable.split(" ")).toContain("hidden");
-    expect(withTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
+    expect(withTable.split(" ")).toContain("max-lg:hidden");
+    expect(withTable.split(" ")).toContain("lg:hidden");
+    expect(withTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:!block");
     expect(withTable.split(" ")).not.toContain("lg:block");
     const withoutTable = pillsWrapper(render(defaultShellConfig, { rows: [], total: 0 }));
     expect(withoutTable.split(" ")).toContain("lg:block");
-    expect(withoutTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:block");
+    expect(withoutTable.split(" ")).toContain("max-lg:[@media(scripting:none)]:!block");
   });
 
   it("names the submit button Zoeken on the Dutch page", () => {
@@ -324,25 +329,20 @@ describe("the filter form without JavaScript", () => {
   });
 });
 
-describe("the Filters button on a narrow screen", () => {
-  it("names each part that it shows in aria-controls", () => {
-    // Public issue 25: the button named only the selects, not the category pills.
+describe("the category button on a narrow screen", () => {
+  it("names the category pills in aria-controls", () => {
     const html = render(defaultShellConfig, {});
-    const controls = /aria-controls="([^"]*)"/.exec(tagOf(html, "rankings-filters-toggle"))?.[1];
-    const ids = (controls ?? "").split(" ");
-    expect(ids).toEqual(["rankings-filter-controls", "rankings-category-controls"]);
-    for (const id of ids) {
-      expect(tagOf(html, id)).not.toBe("");
-    }
+    expect(tagOf(html, "rankings-filters-toggle")).toContain(
+      'aria-controls="rankings-category-controls"',
+    );
     expect(html).toMatch(/id="rankings-category-controls"[^>]*><nav[^>]*id="category-filter"/);
   });
 
-  it("names only the selects on webmcpaudit.com, which shows no category pills", () => {
+  it("is absent on webmcpaudit.com, which shows no category pills", () => {
     const html = render(webmcp, {});
-    expect(tagOf(html, "rankings-filters-toggle")).toContain(
-      'aria-controls="rankings-filter-controls"',
-    );
+    expect(html).not.toContain("rankings-filters-toggle");
     expect(html).not.toContain("rankings-category-controls");
+    expect(tagOf(html, "rankings-sort")).not.toBe("");
   });
 });
 
@@ -405,5 +405,41 @@ describe("the empty state of a search in a category", () => {
       }),
     );
     expect(links(state)).toEqual([["/en/rankings", "Show all websites"]]);
+  });
+});
+
+describe("the table of webmcpaudit.com", () => {
+  const rows = [
+    {
+      ...row,
+      categories: [
+        {
+          slug: "agent-interfaces",
+          label: "Agent interfaces",
+          score: 87,
+          weight: 15,
+          grade: "A",
+          highlights: [],
+        },
+      ],
+    },
+    { ...row, rank: 2, domain: "second.example", label: "second.example" },
+  ];
+  const headers = (html: string): ReadonlyArray<string> =>
+    elementsNamed(parse(results(html)), "th").map((cell) => textOf(cell).trim());
+
+  it("shows the agent interfaces next to the overall score, and no other category", () => {
+    const html = render(webmcp, { rows });
+    expect(headers(html)).toEqual(["#Rank", "Domain", "Agent interfaces", "Overall", "Scanned"]);
+    expect(results(html)).toContain('aria-sort="descending"');
+    const cells = elementsNamed(parse(results(html)), "td").map((cell) => textOf(cell).trim());
+    expect(cells).toContain("Agent interfaces: 87");
+    expect(cells).toContain("Agent interfaces: N/ANot applicable");
+  });
+
+  it("keeps the four categories on isagentready.com", () => {
+    expect(headers(render(defaultShellConfig, { defaultCategory: null, rows }))).toContain(
+      "Content",
+    );
   });
 });

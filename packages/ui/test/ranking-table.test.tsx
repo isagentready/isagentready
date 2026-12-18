@@ -1,10 +1,7 @@
-// @vitest-environment happy-dom
 /**
  * The dense table of the rankings: column headers that sort, one cell per category, and the
- * disclosure of a row on a phone.
+ * labels of the values for a phone, which shows no column headers.
  */
-import { act, type ReactElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -14,10 +11,34 @@ import {
 } from "../src/features/ranking-table.tsx";
 
 const categories: ReadonlyArray<RankingTableCategory> = [
-  { slug: "access-discovery", label: "Access and discovery", href: "/c/access", active: null },
-  { slug: "readable-content", label: "Readable content", href: "/c/content", active: null },
-  { slug: "interaction", label: "Interaction", href: "/c/interaction", active: "descending" },
-  { slug: "agent-interfaces", label: "Agent interfaces", href: "/c/interfaces", active: null },
+  {
+    slug: "access-discovery",
+    label: "Access and discovery",
+    shortLabel: "Access",
+    href: "/c/access",
+    active: null,
+  },
+  {
+    slug: "readable-content",
+    label: "Readable content",
+    shortLabel: "Content",
+    href: "/c/content",
+    active: null,
+  },
+  {
+    slug: "interaction",
+    label: "Interaction",
+    shortLabel: "Interact.",
+    href: "/c/interaction",
+    active: "descending",
+  },
+  {
+    slug: "agent-interfaces",
+    label: "Agent interfaces",
+    shortLabel: "Interfaces",
+    href: "/c/interfaces",
+    active: null,
+  },
 ];
 
 const props: RankingTableProps = {
@@ -33,9 +54,10 @@ const props: RankingTableProps = {
       href: "/en/scan/alpha.example",
       score: 91,
       grade: "A",
+      gradeLabel: "Agent-ready",
       band: "green",
       categories: [90, 92, 88, 95],
-      scanned: { text: "7 Dec 2026", dateTime: "2026-12-07" },
+      scanned: { text: "7 Dec", dateTime: "2026-12-07" },
     },
     {
       rank: 2,
@@ -43,29 +65,13 @@ const props: RankingTableProps = {
       href: "/en/scan/beta.example",
       score: 35,
       grade: "F",
+      gradeLabel: "Not ready",
       band: "red",
       categories: [40, 30, 20, null],
       scanned: null,
     },
   ],
 };
-
-const mount = (element: ReactElement): { container: HTMLDivElement; root: Root } => {
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  act(() => root.render(element));
-  return { container, root };
-};
-
-const unmount = (container: HTMLDivElement, root: Root): void => {
-  act(() => root.unmount());
-  container.remove();
-};
-
-const button = (container: HTMLElement, domain: string): HTMLButtonElement | null =>
-  container.querySelector<HTMLButtonElement>(`button[aria-label="Category scores of ${domain}"]`);
 
 describe("RankingTable", () => {
   it("is a table with a caption, column headers with a scope and one sorted column", () => {
@@ -88,100 +94,55 @@ describe("RankingTable", () => {
 
   it("keeps a cell for each category, shows a missing one as not applicable, and keeps domains as text", () => {
     const html = renderToStaticMarkup(<RankingTable {...props} />);
-    const rows = (html.split("<tbody>")[1] ?? "")
+    const rows = (html.split("<tbody")[1] ?? "")
       .split("<tr")
       .slice(1)
       .filter((item) => item.startsWith(" data-ranking-row"));
     expect(rows).toHaveLength(2);
     expect((rows[1]?.match(/<td/g) ?? []).length).toBe((rows[0]?.match(/<td/g) ?? []).length);
     expect(rows[1]).toContain("Not applicable");
-    expect(rows[0]).toContain('<time dateTime="2026-12-07">7 Dec 2026</time>');
-    expect(html).toContain(">alpha.example</span>");
-    expect(html).not.toContain("uppercase");
+    expect(rows[0]).toContain('<time dateTime="2026-12-07">7 Dec</time>');
+    // The visible text of a domain keeps its case.
+    const domain =
+      /<span data-ranking-domain="" class="([^"]*)">alpha\.example<\/span>/.exec(html)?.[1] ??
+      "uppercase";
+    expect(domain.split(" ")).toContain("truncate");
+    expect(domain).not.toContain("uppercase");
   });
 
-  it("colors the grade and the score bar by the score band", () => {
+  it("shows the short name of a category and gives the full name to assistive technology", () => {
     const html = renderToStaticMarkup(<RankingTable {...props} />);
-    expect(html).toContain("bg-success/12 text-success-strong");
-    expect(html).toContain("bg-error/12 text-error-strong");
-    expect(html).toContain('class="block h-full rounded-full bg-error" style="width:35%"');
+    const head = html.split("<thead")[1]?.split("</thead>")[0] ?? "";
+    expect(head).toContain("<span>Interact.</span>");
+    expect(head).toMatch(/href="\/c\/interaction" aria-label="Interaction"/);
   });
 
-  it("opens and closes the category scores of a row", () => {
-    const { container, root } = mount(<RankingTable {...props} />);
-    const toggle = button(container, "beta.example");
-    const details = (): Element | null =>
-      container.querySelector(`#${CSS.escape(toggle?.getAttribute("aria-controls") ?? "")}`);
-    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(details()?.getAttribute("data-ranking-details")).toBe("closed");
-    expect(details()?.className).toContain("hidden");
-    act(() => toggle?.click());
-    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
-    expect(details()?.getAttribute("data-ranking-details")).toBe("open");
-    expect(details()?.textContent).toContain("Agent interfaces");
-    expect(details()?.textContent).toContain("Not applicable");
-    expect(details()?.textContent).toContain("Scanned");
-    // The other row stays closed.
-    expect(container.querySelectorAll('[data-ranking-details="open"]')).toHaveLength(1);
-    act(() => toggle?.click());
-    expect(details()?.getAttribute("data-ranking-details")).toBe("closed");
-    unmount(container, root);
-  });
-
-  it("shows the details on a phone without JavaScript and hides the toggle there", () => {
+  it("colors and names the grade", () => {
     const html = renderToStaticMarkup(<RankingTable {...props} />);
-    const rows = html.match(/<tr[^>]*data-ranking-details="closed"[^>]*>/g) ?? [];
-    expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      expect(row).toContain("max-lg:[@media(scripting:none)]:table-row");
-    }
-    expect(html).toContain("[@media(scripting:none)]:hidden");
-    // Each toggle controls a row that is in the document.
-    for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g)) {
-      expect(html).toContain(`id="${id}"`);
-    }
+    expect(html).toContain("border-score-high bg-score-high ");
+    expect(html).toContain("border-score-low bg-score-low ");
+    expect(html).toContain("Agent-ready</span>");
+    expect(html).toContain("Not ready</span>");
   });
 
-  it("opens one row when two rows have the same link", () => {
-    const { container, root } = mount(
-      <RankingTable {...props} rows={props.rows.map((row) => ({ ...row, href: "#" }))} />,
-    );
-    act(() => button(container, "beta.example")?.click());
-    expect(container.querySelectorAll('[data-ranking-details="open"]')).toHaveLength(1);
-    unmount(container, root);
-  });
-
-  it("closes a row when another website takes its rank after a sort", () => {
-    const { container, root } = mount(<RankingTable {...props} />);
-    const expanded = (domain: string): string | null | undefined =>
-      button(container, domain)?.getAttribute("aria-expanded");
-    act(() => button(container, "alpha.example")?.click());
-    expect(expanded("alpha.example")).toBe("true");
-    expect(expanded("beta.example")).toBe("false");
-    const [first, second] = props.rows;
-    const sorted =
-      first === undefined || second === undefined
-        ? []
-        : [
-            { ...second, rank: 1 },
-            { ...first, rank: 2 },
-          ];
-    act(() => root.render(<RankingTable {...props} rows={sorted} />));
-    // alpha.example now has rank 2: its row starts closed, and no other row opens.
-    expect(expanded("alpha.example")).toBe("false");
-    expect(expanded("beta.example")).toBe("false");
-    unmount(container, root);
-  });
-
-  it("gives each table its own details ids", () => {
+  it("uses the tone of the score band for a grade without its own tone", () => {
     const html = renderToStaticMarkup(
-      <>
-        <RankingTable {...props} />
-        <RankingTable {...props} />
-      </>,
+      <RankingTable {...props} rows={props.rows.map((row) => ({ ...row, grade: "?" }))} />,
     );
-    const ids = [...html.matchAll(/aria-controls="([^"]+)"/g)].map(([, id]) => id);
-    expect(ids).toHaveLength(4);
-    expect(new Set(ids).size).toBe(4);
+    expect(html).toContain("border-score-high bg-score-high-tint");
+    expect(html).toContain("border-score-low bg-score-low-tint");
+  });
+
+  it("names each category value of a row, because a phone shows no column headers", () => {
+    const html = renderToStaticMarkup(<RankingTable {...props} />);
+    const row = (html.split("data-ranking-row")[2] ?? "").replaceAll(/<[^>]+>/g, "");
+    expect(row).toContain("Access and discovery: 40");
+    expect(row).toContain("Agent interfaces: N/ANot applicable");
+    expect(html).toContain('<thead class="hidden ');
+  });
+
+  it("shows the footer after the table", () => {
+    const html = renderToStaticMarkup(<RankingTable {...props} footer="Page 1" />);
+    expect(html.split("</table>")[1]).toContain("Page 1");
   });
 });

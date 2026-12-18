@@ -11,20 +11,22 @@ import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Callout } from "@isagentready/ui/atoms/callout";
 import { Flash } from "@isagentready/ui/core/flash";
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { scanLimitText } from "./copy.ts";
+import { FailedView } from "./failed-view.tsx";
 import type { LeadFormState } from "./lead-form.tsx";
 import { latestPath, scanUrl, type ScanPageSite } from "./paths.ts";
 import { CompletedResult } from "./result-view.tsx";
 import { startScan } from "./server-functions.ts";
 import type { PageFailure } from "./route-data.ts";
-import {
-  FailedView,
-  FailureView,
-  MissingView,
-  ScanFormView,
-  ScanningView,
-} from "./state-views.tsx";
+import { FailureView, MissingView, ScanFormView, ScanningView } from "./state-views.tsx";
 
 /** A notice after a rescan that started no scan. */
 type RescanNotice =
@@ -189,26 +191,39 @@ const useArrival = (
 
 type ViewProps = Omit<ScanPageViewProps, "model"> & { readonly page: ScanPage };
 
+/** The width and the padding of a state without a header on the page wash. */
+const narrowState = "content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-24 sm:pb-12";
+
 /** The completed result with its announcement, or the failure. */
-const FinishedView = ({ page, locale, site, post }: ViewProps): ReactElement => {
+const FinishedView = ({
+  page,
+  locale,
+  site,
+  post,
+  notice,
+}: ViewProps & { readonly notice: ReactNode }): ReactElement => {
   const [lens, setLens] = useState<string | null>(null);
   const action = latestPath(locale, page.domain);
   if (page.scan.status !== "completed" || page.result === null) {
-    return <FailedView page={page} formAction={action} />;
+    return (
+      <div className={narrowState}>
+        {notice}
+        <FailedView page={page} formAction={action} locale={locale} />
+      </div>
+    );
   }
   return (
-    <>
-      <CompletedResult
-        page={page}
-        result={page.result}
-        locale={locale}
-        site={site}
-        lens={lens}
-        onLens={setLens}
-        rescanAction={page.snapshot ? null : action}
-        leadState={post?.kind === "lead" ? post.state : undefined}
-      />
-    </>
+    <CompletedResult
+      page={page}
+      result={page.result}
+      locale={locale}
+      site={site}
+      lens={lens}
+      onLens={setLens}
+      rescanAction={page.snapshot ? null : action}
+      leadState={post?.kind === "lead" ? post.state : undefined}
+      notice={notice}
+    />
   );
 };
 
@@ -251,10 +266,13 @@ const ScanView = (props: ViewProps): ReactElement => {
       {scanning ? (
         <ScanningView key={page.scan.id} page={page} onTerminal={arrival.onTerminal} />
       ) : (
-        <>
-          {notice !== null && <RescanFlash notice={notice} onDismiss={dismissNotice} />}
-          <FinishedView key={page.scan.id} {...props} />
-        </>
+        <FinishedView
+          key={page.scan.id}
+          {...props}
+          notice={
+            notice === null ? null : <RescanFlash notice={notice} onDismiss={dismissNotice} />
+          }
+        />
       )}
     </div>
   );
@@ -302,7 +320,7 @@ export const ScanPageView = ({
 }: ScanPageViewProps): ReactElement => {
   if (failure !== null) {
     return (
-      <div className="content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-20 sm:pb-12">
+      <div className={narrowState}>
         <FailureView failure={failure} />
       </div>
     );
@@ -312,22 +330,15 @@ export const ScanPageView = ({
   }
   if (model.kind === "missing") {
     return (
-      <div className="content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-20 sm:pb-12">
+      <div className={narrowState}>
         <MissingView domain={model.domain} locale={locale} />
       </div>
     );
   }
-  const scanning = model.scan.status === "pending" || model.scan.status === "running";
   // One element for each state, so the view keeps its state when a scan completes.
   return (
     <>
-      <div
-        className={
-          scanning ? undefined : "content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-20 sm:pb-12"
-        }
-      >
-        <ScanView page={model} locale={locale} site={site} post={post} />
-      </div>
+      <ScanView page={model} locale={locale} site={site} post={post} />
       {site === "webmcpaudit" && model.result !== null && (
         <CrossLink locale={locale} page={model} />
       )}

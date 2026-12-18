@@ -60,28 +60,52 @@ describe("the home statistics", () => {
   it("renders the real values on the server, not a skeleton", () => {
     const html = renderToStaticMarkup(
       <HomeStatsSection
-        locale="en"
-        load={{ kind: "view", view: view(rows) }}
+        load={{ kind: "view", view: view(rows), loadedAt: 0 }}
         checkpointCount={42}
         categoryCount={4}
       />,
     );
     expect(html).not.toContain("skeleton");
-    expect(html).toContain("WEBSITES SCANNED");
+    expect(html).toContain("Websites scanned");
     expect(html).toContain("5,336");
-    expect(html).toContain("58/100");
+    expect(html).toMatch(/>58<\/span><span[^>]*>\/100</);
     expect(html).toContain(">42<");
-    expect(html).toContain("Across 4 weighted categories");
+    expect(html).toContain("4 categories");
+    // An older API Worker sends no activity: the page then shows no invented chart or grade.
+    expect(html).not.toContain("<polyline");
+    expect(html).not.toContain("Grade ");
+  });
+
+  it("shows the scanned websites, the growth line and the average grade of the activity", () => {
+    const html = renderToStaticMarkup(
+      <HomeStatsSection
+        load={{
+          kind: "view",
+          loadedAt: 0,
+          view: {
+            ...view(rows, 5_137),
+            activity: {
+              latest: [],
+              scanned: 5_336,
+              growth: [5_000, 5_100, 5_336],
+              averageGrade: "D",
+              distribution: [{ grade: "D", websites: 10 }],
+            },
+          },
+        }}
+        checkpointCount={42}
+        categoryCount={4}
+      />,
+    );
+    expect(html).toContain("5,336");
+    expect(html).toContain("5,137 in the public rankings");
+    expect(html).toContain("Grade D");
+    expect(html).toContain('points="0.0,32.0 150.0,22.9 300.0,1.3"');
   });
 
   it("shows the alert of Phoenix when the data cannot load", () => {
     const html = renderToStaticMarkup(
-      <HomeStatsSection
-        locale="en"
-        load={{ kind: "unavailable" }}
-        checkpointCount={42}
-        categoryCount={4}
-      />,
+      <HomeStatsSection load={{ kind: "unavailable" }} checkpointCount={42} categoryCount={4} />,
     );
     expect(html).toContain("Could not load stats");
     expect(html).not.toContain("skeleton");
@@ -91,40 +115,41 @@ describe("the home statistics", () => {
     activeLocale = "nl";
     const html = renderToStaticMarkup(
       <HomeStatsSection
-        locale="nl"
-        load={{ kind: "view", view: view(rows) }}
+        load={{ kind: "view", view: view(rows), loadedAt: 0 }}
         checkpointCount={42}
         categoryCount={4}
       />,
     );
-    expect(html).not.toContain("WEBSITES SCANNED");
+    expect(html).not.toContain("Websites scanned");
   });
 });
 
 describe("the home top rankings", () => {
   it("renders a link per website and the link to all rankings", () => {
     const html = renderToStaticMarkup(
-      <HomeTopRankings locale="nl" load={{ kind: "view", view: view(rows) }} />,
+      <HomeTopRankings locale="nl" load={{ kind: "view", view: view(rows), loadedAt: 0 }} />,
     );
     expect(html).not.toContain("skeleton");
     expect(html).toContain('href="/nl/scan/first.example"');
     expect(html).toContain('href="/nl/scan/second.example"');
     expect(html).toContain('href="/nl/rankings"');
     expect(html).toMatch(/<ol[^>]*>/);
-    // The second row has no Agent interfaces: it keeps an empty slot, so both rows have 4 columns.
+    // The second row has no Agent interfaces: it keeps an empty bar, so both cards have 4 bars.
     expect(html).toContain("Not applicable");
-    const columns = (html.match(/flex flex-col items-center gap-0\.5/g) ?? []).length;
-    expect(columns).toBe(8);
+    for (const label of ["FIND", "READ", "ACT", "API"]) {
+      expect(html.split(`>${label}<`)).toHaveLength(3);
+    }
   });
 
-  it("shows an even number of top rankings for the two-column grid", () => {
+  it("shows an even number of top rankings for the two-column and three-column grids", () => {
     expect(HOME_TOP_COUNT).toBe(6);
     expect(HOME_TOP_COUNT % 2).toBe(0);
+    expect(HOME_TOP_COUNT % 3).toBe(0);
   });
 
   it("shows the empty state of an empty database", () => {
     const html = renderToStaticMarkup(
-      <HomeTopRankings locale="en" load={{ kind: "view", view: view([], 0) }} />,
+      <HomeTopRankings locale="en" load={{ kind: "view", view: view([], 0), loadedAt: 0 }} />,
     );
     expect(html).toContain("No rankings yet");
     expect(html).toContain("Be the first to scan a website and claim the top spot.");
@@ -142,7 +167,7 @@ describe("the home top rankings", () => {
 describe("the home live sections", () => {
   it("render the values of resolved data and the skeletons of pending data", () => {
     const resolved = renderToStaticMarkup(
-      <HomeLiveSections data={{ kind: "view", view: view(rows) }}>
+      <HomeLiveSections data={{ kind: "view", view: view(rows), loadedAt: 0 }}>
         {(load) => <HomeTopRankings locale="en" load={load} />}
       </HomeLiveSections>,
     );

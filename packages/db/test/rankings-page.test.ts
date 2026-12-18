@@ -2,12 +2,14 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
+import { TestClock } from "effect/testing";
 import verifySql from "../conversion/verify.sql?raw";
 import rebuildSql from "../conversion/rebuild_projections.sql?raw";
 import { Rankings } from "../src/Rankings.ts";
-import { type PageQuery, trigrams } from "../src/RankingsPageSql.ts";
+import { latestResultsStatement, type PageQuery, trigrams } from "../src/RankingsPageSql.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, defaultCategories, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
@@ -271,6 +273,117 @@ describe("Rankings.pageView", () => {
         discard: true,
       });
       expect(yield* problems).toEqual(noProblems);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Rankings.homeActivity", () => {
+  const WEEK = 604_800_000;
+  const notMeasurable = { status: "not_measurable", reason: "challenge", categories: [] } as const;
+
+  it.effect("merges ranked and not measurable results, newest first", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("old.example", 90, 1_000);
+      yield* rankedWebsite("middle.example", 70, 2_000);
+      const blocked = yield* website("blocked.example");
+      yield* completedScan(blocked.id, {
+        methodologyVersion: "2027-01",
+        score: 0,
+        at: 3_000,
+        headline: notMeasurable,
+      });
+      yield* rankedWebsite("new.example", 50, 4_000);
+      const activity = yield* rankings.homeActivity(3);
+      expect(activity.latest).toEqual([
+        { domain: "new.example", score: 50, letterGrade: "C", completedAt: 4_000 },
+        { domain: "blocked.example", score: null, letterGrade: null, completedAt: 3_000 },
+        { domain: "middle.example", score: 70, letterGrade: "B", completedAt: 2_000 },
+      ]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("counts the new websites with a completed scan per week", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      for (const [domain, at] of [
+        ["a.example", 10 * WEEK],
+        ["b.example", 11 * WEEK - 1],
+        ["c.example", 12 * WEEK],
+      ] as const) {
+        yield* TestClock.setTime(at);
+        yield* completedScan((yield* website(domain)).id, { score: 60, at });
+      }
+      // A website whose scan did not complete is not a scanned website.
+      yield* website("no-scan.example");
+      expect((yield* rankings.homeActivity(4)).weeks).toEqual([
+        { week: 10, websites: 2 },
+        { week: 12, websites: 1 },
+      ]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("reads the latest results from an index, not from a full table", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const statement = latestResultsStatement(4);
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${statement.sql}`,
+        statement.params,
+      );
+      const details = Arr.map(plan, (step) => step.detail);
+      expect(Arr.filter(details, (detail) => /^SCAN (w|u|s)$/u.test(detail))).toEqual([]);
+      expect(details).toContainEqual(expect.stringContaining("unranked_results_by_group"));
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Rankings.listSizes", () => {
+  it.effect("counts the ranked websites per industry and the websites without a rank", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("bank.example", 90, 1_000, { category: "Finance" });
+      yield* rankedWebsite("broker.example", 70, 2_000, { category: "Finance" });
+      yield* rankedWebsite("other.example", 60, 3_000);
+      const blocked = yield* website("blocked.example");
+      yield* completedScan(blocked.id, {
+        methodologyVersion: "2027-01",
+        score: 0,
+        at: 4_000,
+        headline: { status: "not_measurable", reason: "challenge", categories: [] },
+      });
+      expect(yield* rankings.listSizes).toEqual({
+        industries: [{ industry: "Finance", websites: 2 }],
+        unranked: { "not-measurable": 1, incomplete: 0, historical: 0 },
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Rankings.rankOf", () => {
+  it.effect("gives the place of each row of the default list, also for equal scores", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("low.example", 30, 1_000);
+      yield* rankedWebsite("high.example", 90, 1_000);
+      yield* rankedWebsite("tie-old.example", 60, 1_000);
+      yield* rankedWebsite("tie-new.example", 60, 2_000);
+      yield* rankedWebsite("tie-same-time.example", 60, 2_000);
+      const { rows } = yield* rankings.pageView(query());
+      const positions = yield* Effect.forEach(rows, (row) => rankings.rankOf(row.scanId));
+      expect(positions).toEqual(
+        Arr.map(rows, (_, index) =>
+          Option.some({ rank: index + 1, total: rows.length, median: 60 }),
+        ),
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives no place to a scan that is not the ranked one", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("ranked.example", 30, 1_000);
+      expect(yield* rankings.rankOf("missing")).toEqual(Option.none());
     }).pipe(Effect.provide(layer)),
   );
 });

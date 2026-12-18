@@ -1,5 +1,8 @@
 import { paraglideMiddleware } from "@isagentready/i18n/server";
 import type {
+  CategoryPair,
+  CheckpointPair,
+  CheckpointSide,
   ComparePending,
   CompareResult,
   CompareSelect,
@@ -105,8 +108,6 @@ describe("the compare page", () => {
         content: expect.stringContaining("second.example scored 50/100"),
       }),
     );
-    expect(html).toContain("&quot;band&quot;:&quot;orange&quot;");
-    expect(html).toContain("&quot;band&quot;:&quot;red&quot;");
   });
 
   const scored = (a: number, b: number, fields: Partial<CompareResult> = {}): CompareResult =>
@@ -119,7 +120,7 @@ describe("the compare page", () => {
       ...fields,
     });
 
-  describe("the scoreboard", () => {
+  describe("the verdict and the category rows", () => {
     const bands2027 = [
       { id: "a", label: "A", min: 90, max: 100, tone: "green" as const },
       { id: "b", label: "B", min: 75, max: 89, tone: "green" as const },
@@ -157,27 +158,16 @@ describe("the compare page", () => {
       expect(verdict).toBeLessThan(html.indexOf('id="compare-score-b"'));
     });
 
-    it("shows the two scores side by side at each width, with the grade and a bar in the band color", async () => {
+    it("shows the two scores side by side and gives the higher one the primary color", async () => {
+      const scoreClass = (html: string, key: "a" | "b"): string =>
+        new RegExp(`id="compare-score-${key}".*?<dd class="([^"]*)"`, "su").exec(html)?.[1] ?? "";
       const { html } = await render(board(), "en");
-      const scores = html.split('id="compare-scores"')[1]?.split('id="compare-score-a"')[0] ?? "";
-      expect(scores).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
-      expect(scores).not.toContain("grid-cols-1");
-      const a = html.split('id="compare-score-a"')[1]?.split('id="compare-score-b"')[0] ?? "";
-      // 72 is orange under the bands of 2027-01 (green from 75), not green as with 70/40.
-      expect(a).toMatch(/<p[^>]*text-warning[^>]*>72<\/p>/);
-      expect(a).toMatch(/<p[^>]*text-warning[^>]*>C<\/p>/);
-      expect(a).toMatch(/class="[^"]*bg-warning[^"]*" style="width:72%"/);
-      const b = html.split('id="compare-score-b"')[1] ?? "";
-      expect(b).toMatch(/<p[^>]*text-error[^>]*>50<\/p>/);
-    });
-
-    it("draws the arc of each gauge in the band color, not in the category colors", async () => {
-      const { html } = await render(board(), "en");
-      const config = /id="gauge-a"[^>]*data-config="([^"]*)"/.exec(html)?.[1] ?? "";
-      const decoded = config.replaceAll("&quot;", '"');
-      expect(decoded).toContain('"band":"orange"');
-      expect(decoded).toContain('"color":"band"');
-      expect(decoded).not.toContain('"color":"discovery"');
+      expect(html).toMatch(/id="compare-scores"[^>]*grid-cols-\[minmax\(0,1fr\)_auto_minmax/);
+      expect(scoreClass(html, "a")).toContain("text-primary");
+      expect(scoreClass(html, "b")).not.toContain("text-primary");
+      const swapped = (await render(scored(50, 72), "en")).html;
+      expect(scoreClass(swapped, "a")).not.toContain("text-primary");
+      expect(scoreClass(swapped, "b")).toContain("text-primary");
     });
 
     it("shows each category as two bars on one scale with the difference as a number", async () => {
@@ -189,43 +179,29 @@ describe("the compare page", () => {
       expect(results).toContain("first.example leads by 20 pts");
     });
 
-    it("writes the title with a visible space around vs and shows each domain in lower case", async () => {
+    it("writes each domain in lower case in the HTML", async () => {
       const { html } = await render(board(), "en");
-      expect(html).toMatch(
-        /<h1[^>]*\[word-spacing:0\.25em\][^>]*>first\.example vs second\.example/,
-      );
-      expect(html).not.toMatch(
-        /class="[^"]*uppercase[^"]*"[^>]*>(first\.example|second\.example)</,
-      );
+      expect(html).toMatch(/<h1[^>]*>first\.example vs second\.example<\/h1>/);
+      expect(html).not.toContain("FIRST.EXAMPLE");
     });
 
     it("wraps a long winning domain in the verdict instead of cutting it off", async () => {
       const { html } = await render(board(), "en");
-      const verdict = html.split('id="compare-verdict"')[1]?.split("</p>")[0] ?? "";
-      expect(verdict).toMatch(
-        /<p class="[^"]*\[overflow-wrap:anywhere\][^"]*">first\.example leads/,
+      const heading = /id="compare-verdict"[^>]*><h2 class="([^"]*)">first\.example leads by/.exec(
+        html,
       );
-      expect(verdict).not.toMatch(/<p class="[^"]*truncate/);
+      expect(heading?.[1]).toContain("[overflow-wrap:anywhere]");
+      expect(heading?.[1]).not.toContain("truncate");
     });
 
-    it("names each site visibly in a category row and hides the decorative favicons", async () => {
+    it("names the site of each bar for a screen reader", async () => {
       const { html } = await render(board(), "en");
-      const card = html.split('id="compare-results"')[1]?.split("<details")[0] ?? "";
-      expect(card).toMatch(
-        /<span class="(?![^"]*sr-only)[^"]*" title="first\.example">first\.example<\/span>/,
-      );
-      expect(card).toMatch(
-        /<span class="(?![^"]*sr-only)[^"]*" title="second\.example">second\.example<\/span>/,
-      );
-      expect(card).not.toContain('class="sr-only">first.example');
-      const badges = [...html.matchAll(/<div aria-[^>]*data-initial="[A-Z]"/g)].length;
-      const hidden = [...html.matchAll(/<div aria-hidden="true"[^>]*data-initial="[A-Z]"/g)].length;
-      expect(badges).toBeGreaterThan(0);
-      expect(hidden).toBe(badges);
-      expect(html).not.toMatch(/<div (?![^>]*aria-hidden)[^>]*data-initial="[A-Z]"/);
+      const card = html.split('id="compare-results"')[1]?.split("</summary>")[0] ?? "";
+      expect(card).toContain('<span class="sr-only">first.example</span>');
+      expect(card).toContain('<span class="sr-only">second.example</span>');
     });
 
-    it("shows a tied category as a difference of zero", async () => {
+    it("marks a tied category", async () => {
       const { html } = await render(
         scored(60, 60, {
           categories: [
@@ -243,37 +219,33 @@ describe("the compare page", () => {
         "en",
       );
       const results = html.split('id="compare-results"')[1] ?? "";
-      expect((results.match(/>±0</g) ?? []).length).toBe(2);
+      expect(results).toContain(">Tie</span>");
+      expect(results).not.toContain("leads by");
     });
   });
 
-  it("shows a neutral primary trophy and the difference in points for either leader", async () => {
-    const { html } = await render(scored(70, 50), "en");
-    const verdict = html.split('id="compare-verdict"')[1] ?? "";
-    expect(verdict).toContain("ph-trophy-bold text-primary");
-    expect(verdict).toContain("bg-primary/15");
-    expect(verdict).toContain("first.example leads overall");
-    expect(verdict).toContain(
+  it("states the leader and the difference for either leader", async () => {
+    const verdict = async (a: number, b: number, locale: "en" | "nl"): Promise<string> =>
+      (await render(scored(a, b), locale)).html
+        .split('id="compare-verdict"')[1]
+        ?.split("</p>")[0]
+        ?.replace(/<[^>]*>/gu, "") ?? "";
+    const ahead = await verdict(70, 50, "en");
+    expect(ahead).toContain("first.example leads by 20 pts");
+    expect(ahead).toContain(
       "first.example scored 70/100 and second.example scored 50/100 under methodology 2027-01, a difference of 20 points.",
     );
-    const behind = (await render(scored(40, 75), "en")).html.split('id="compare-verdict"')[1] ?? "";
-    expect(behind).toContain("ph-trophy-bold text-primary");
-    expect(behind).not.toContain("text-error");
+    const behind = await verdict(40, 75, "en");
+    expect(behind).toContain("second.example leads by 35 pts");
     expect(behind).toContain("second.example scored 75/100 and first.example scored 40/100");
-    expect(behind).toContain("a difference of 35 points");
-    const nl = (await render(scored(70, 50), "nl")).html;
-    expect(nl).toContain("een verschil van 20 punten");
+    expect(await verdict(70, 69, "en")).toContain("first.example leads by 1 pt");
+    expect(await verdict(70, 50, "nl")).toContain("first.example leidt met 20 punten");
+    const tie = await verdict(60, 60, "en");
+    expect(tie).toContain("a tie!");
+    expect(tie).toContain("Both websites scored 60/100 under methodology 2027-01.");
   });
 
-  it("shows the equals icon and both scores for a tie", async () => {
-    const { html } = await render(scored(60, 60), "en");
-    const verdict = html.split('id="compare-verdict"')[1] ?? "";
-    expect(verdict).toContain("ph-equals-bold");
-    expect(verdict).not.toContain("ph-trophy-bold");
-    expect(verdict).toContain("Both websites scored 60/100 under methodology 2027-01.");
-  });
-
-  it("gives each category of methodology 2027-01 its own icon", async () => {
+  it("gives each category of methodology 2027-01 its own color", async () => {
     const pair = (id: string, label: string) => ({
       id,
       slug: id.replaceAll("_", "-"),
@@ -294,23 +266,16 @@ describe("the compare page", () => {
       }),
       "en",
     );
-    const icon = (label: string): string =>
-      new RegExp(
-        `class="size-5 shrink-0 ([^"]*)" aria-hidden="true"></span><h3[^>]*>${label}</h3>`,
-      ).exec(html)?.[1] ?? "";
-    const icons = [
-      "Access and discovery",
-      "Readable content",
-      "Interaction",
-      "Agent interfaces",
-    ].map(icon);
-    expect(icons).toEqual([
-      "ph-magnifying-glass-duotone",
-      "ph-tree-structure-duotone",
-      "ph-cursor-click-duotone",
-      "ph-plugs-connected-duotone",
+    const results = html.split('id="compare-results"')[1] ?? "";
+    const colors = [...results.matchAll(/<summary[\s\S]*?<span class="[^"]*(bg-cat-[a-z]+)/g)].map(
+      (match) => match[1],
+    );
+    expect(colors).toEqual([
+      "bg-cat-discovery",
+      "bg-cat-semantics",
+      "bg-cat-interaction",
+      "bg-cat-protocols",
     ]);
-    expect(html).not.toContain("ph-brackets-curly-duotone");
   });
 
   describe("the score composition", () => {
@@ -373,46 +338,51 @@ describe("the compare page", () => {
         }),
       });
 
-    it("shows how the score of each site is built, before the category cards", async () => {
+    const sectionOf = (html: string): string =>
+      html.split('id="compare-composition"')[1]?.split("</section>")[0] ?? "";
+
+    it("shows the points of each category before the category rows", async () => {
       const { html } = await render(pair(), "en");
-      const section =
-        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
       expect(html.indexOf('id="compare-composition"')).toBeLessThan(
         html.indexOf('id="compare-results"'),
       );
-      const cards = section.split("data-compare-composition").slice(1);
-      expect(cards).toHaveLength(2);
-      expect(cards[0]).toContain("first.example");
-      expect(cards[1]).toContain("second.example");
-      expect(section).toContain("How the score is built");
-      // The rows of each card: Find, Read and Act with the categories of each step.
-      for (const card of cards) {
-        expect(card.match(/data-composition-category="/g)).toHaveLength(4);
-        expect(card).toContain("Scored category weights (85) rescale");
-      }
-      expect(cards[1]).toContain("-17.6 pts");
-      expect(cards[0]).toContain("-8.2 pts");
+      const section = sectionOf(html);
+      // 41.2% at 80, 41.2% at 100 and 17.6% at 100 or 0.
+      expect(section).toContain("Access and discovery: 33, Readable content: 41, Interaction: 18");
+      expect(section).toContain("Access and discovery: 33, Readable content: 41</p>");
+      expect(section).toContain("Difference 90 − 75 = 15");
     });
 
-    it("gives each category row the icon of that category on the cards and in the rankings", async () => {
-      const { html } = await render(pair(), "en");
-      const card =
-        html.split('id="compare-composition"')[1]?.split("data-compare-composition")[1] ?? "";
-      const icons = [
-        ...card.matchAll(/data-composition-category="([a-z_]+)"[\s\S]*?class="(ph-[a-z-]+)/g),
-      ].map((match) => [match[1], match[2]]);
-      expect(icons).toEqual([
-        ["access_discovery", "ph-magnifying-glass-duotone"],
-        ["readable_content", "ph-tree-structure-duotone"],
-        ["interaction", "ph-cursor-click-duotone"],
-        ["agent_interfaces", "ph-plugs-connected-duotone"],
-      ]);
+    it("explains the weight of a category without a score by its state", async () => {
+      const current = pair();
+      const section = sectionOf((await render(current, "en")).html);
+      expect(section).toContain("Agent interfaces excluded for first.example.");
+      expect(section).toContain(
+        "No public agent interface was found, so its 15% weight moves to the other 3 categories: 35/85, 35/85, and 15/85.",
+      );
+      const unavailable = composition(100).map((entry) =>
+        entry.id === "agent_interfaces"
+          ? { ...entry, state: "unavailable" as const, unavailable_reason: "not_measured" as const }
+          : entry,
+      );
+      const timeout = sectionOf(
+        (
+          await render(
+            {
+              ...current,
+              a: { ...current.a, composition: unavailable },
+              b: { ...current.b, composition: unavailable },
+            },
+            "en",
+          )
+        ).html,
+      );
+      expect(timeout).toContain("The category was not measured, so its 15% weight moves");
+      expect(timeout).not.toContain("No public agent interface was found");
     });
 
-    it("links each category row to that category in the report of the compared scan", async () => {
-      const { html } = await render(pair(), "nl");
-      const section =
-        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
+    it("links each category to that category in the report of the compared scan", async () => {
+      const section = sectionOf((await render(pair(), "nl")).html);
       expect(section).toContain(
         'href="/nl/scan/first.example/snapshots/0f8fad5b-d9cb-469f-a165-70867728950e#cat-access_discovery"',
       );
@@ -420,19 +390,7 @@ describe("the compare page", () => {
       // A view without the id of the compared scan links to the latest report.
       expect(section).toContain('href="/nl/scan/second.example#cat-interaction"');
       expect(section).not.toContain('href="#cat-');
-    });
-
-    it("names the site in the caption of each table", async () => {
-      const { html } = await render(pair(), "en");
-      const section =
-        html.split('id="compare-composition"')[1]?.split('id="compare-results"')[0] ?? "";
-      const captions = [...section.matchAll(/<caption[^>]*>([^<]*)<\/caption>/g)].map(
-        (match) => match[1],
-      );
-      expect(captions).toEqual([
-        "first.example: Category scores and the points that each category loses",
-        "second.example: Category scores and the points that each category loses",
-      ]);
+      expect(section).toContain('aria-label="first.example: Access and discovery"');
     });
 
     it("shows no score composition for a comparison without it", async () => {
@@ -504,7 +462,9 @@ describe("the compare page", () => {
     const { html: failedHtml } = await renderView(failed, "en");
     expect(failedHtml).toContain("Scan failed");
     expect(failedHtml).not.toContain(">Scanning<");
-    expect(failedHtml).toContain("btn-outline");
+    expect(failedHtml).toMatch(
+      /<form[^>]*method="post"[\s\S]*<button type="submit"[^>]*>Try again</,
+    );
 
     const running: ComparePending = {
       state: "pending",
@@ -515,141 +475,132 @@ describe("the compare page", () => {
     expect(runningHtml).toContain("Scanning");
   });
 
-  it("wraps long domains on mobile, labels profile columns, localizes checkpoint status and keeps focus and contrast", async () => {
-    const pair = scored(90, 80, {
-      a: side("very-long-subdomain.christianbarbosa.com.br", {
-        score: 90,
-        grade: "A",
-        outcome: "scored",
-      }),
-      b: side("another-long-domain.example.org", {
-        score: 80,
-        grade: "B",
-        outcome: "scored",
-      }),
-      profiles: [
-        {
-          label: "AI search visibility",
-          a: { kind: "score", score: 90 },
-          b: { kind: "not_applicable" },
-        },
-      ],
-      categories: [
-        {
-          id: "access_discovery",
-          slug: "access-discovery",
-          label: "Access and discovery",
-          weight: 35,
-          a: 90,
-          b: 80,
-          checkpoints: [
-            {
-              id: "1.1",
-              name: "robots.txt",
-              chip: null,
-              a: { status: "pass", score: 10, maxScore: 10, details: null, caveat: null },
-              b: { status: "skip", score: null, maxScore: null, details: null, caveat: null },
-            },
-          ],
-        },
-      ],
-    });
-    const { html } = await render(pair, "nl");
-    // H1 wraps long domains cleanly on 390px screens.
-    expect(html).toMatch(/<h1[^>]*break-words/);
-    // Each scoreboard column constrains its width, so a long domain truncates on mobile.
-    expect(html).toContain("max-w-full min-w-0 items-center gap-2");
-    expect(html).toMatch(/<h2 class="min-w-0 truncate[^"]*" title="very-long-subdomain/);
-    // Readiness profiles shows domain column headers.
-    const profiles = html.split('id="compare-profiles"')[1]?.split("</details>")[0] ?? "";
-    expect(profiles).toContain("very-long-subdomain.christianbarbosa.com.br");
-    expect(profiles).toContain("another-long-domain.example.org");
-    // Checkpoint status for screen readers is localized in Dutch and meets /65 contrast floor.
-    expect(html).toContain('<span class="sr-only">Geslaagd </span>');
-    expect(html).toContain('<span class="sr-only">Overgeslagen </span>');
-    expect(html).not.toContain('<span class="sr-only">pass </span>');
-    expect(html).not.toContain("text-base-content/40");
-    // Category checkpoint toggle has visible keyboard focus ring.
-    const results = html.split('id="compare-results"')[1] ?? "";
-    expect(results).toMatch(/<summary[^>]*focus-visible:outline-2/);
+  const checkpoint = (
+    id: string,
+    a: Partial<CheckpointSide> | null,
+    b: Partial<CheckpointSide> | null,
+  ): CheckpointPair => {
+    const full = (fields: Partial<CheckpointSide> | null): CheckpointSide | null =>
+      fields === null
+        ? null
+        : { status: "pass", score: null, maxScore: null, details: null, caveat: null, ...fields };
+    return { id, name: `Checkpoint ${id}`, chip: null, a: full(a), b: full(b) };
+  };
 
-    // Non-comparable outcome reason uses muted small styling instead of bare <p>.
-    const { html: blockedHtml } = await render(view({}), "en");
-    expect(blockedHtml).not.toContain("<p>The site presented an access challenge.</p>");
-    expect(blockedHtml).toMatch(
-      /<p class="[^"]*text-xs[^"]*text-base-content\/65[^"]*">The site presented an access challenge\.<\/p>/,
+  const access = (checkpoints: ReadonlyArray<CheckpointPair>): CategoryPair => ({
+    id: "access_discovery",
+    slug: "access-discovery",
+    label: "Access and discovery",
+    weight: 35,
+    a: 90,
+    b: 70,
+    checkpoints,
+  });
+
+  const rowsOf = (html: string): ReadonlyArray<string> =>
+    (html.split('id="compare-results"')[1] ?? "").split("<li").slice(1);
+
+  it("gives the edge to a pass over a fail without points and to no side when one is not measured", async () => {
+    const { html } = await render(
+      scored(90, 70, {
+        categories: [
+          access([
+            checkpoint("pass-fail", {}, { status: "fail" }),
+            checkpoint("partial-pass", { status: "partial", score: 5, maxScore: 10 }, {}),
+            checkpoint("tie", {}, {}),
+            checkpoint("unmeasured", {}, { status: "not_measured" }),
+            checkpoint("missing", {}, null),
+          ]),
+        ],
+      }),
+      "en",
+    );
+    const edges = rowsOf(html)
+      .filter((row) => row.includes("Edge: "))
+      .map((row) => /Edge: <\/span>([^<]*)</.exec(row)?.[1]);
+    expect(edges).toEqual(["A", "B", "Tie", "-", "-"]);
+    expect(html).toContain(
+      "5 checkpoints. A is ahead in 1, B is ahead in 1. 2 are not measured on B.",
     );
   });
 
-  it("shows visible form labels, pending status badges, directional lead arrows and back navigation", async () => {
-    const formState: CompareSelect = {
+  it("localizes the checkpoint status and shows what the scanner found on a side that did not pass", async () => {
+    const pair = scored(90, 70, {
+      categories: [
+        access([
+          checkpoint(
+            "1.1",
+            { score: 10, maxScore: 10, details: "Present" },
+            { status: "fail", score: 0, maxScore: 10, details: "Missing", caveat: "Bot check" },
+          ),
+          checkpoint("1.2", {}, { status: "skip" }),
+        ]),
+      ],
+    });
+    const nl = (await render(pair, "nl")).html;
+    expect(nl).toContain(">Geslaagd 10/10<");
+    expect(nl).toContain(">Gefaald 0/10<");
+    expect(nl).toContain(">Overgeslagen<");
+    expect(nl).not.toMatch(/>pass/iu);
+    const { html } = await render(pair, "en");
+    expect(html).toContain("second.example: Missing Bot check");
+    expect(html).not.toContain("Present");
+    expect(html.split('id="compare-results"')[1]).toMatch(/<summary[^>]*focus-visible:outline-2/);
+    expect(html).not.toContain("text-base-content/40");
+  });
+
+  it("gives the difference from the side of site A and marks a profile without two scores", async () => {
+    const { html } = await render(
+      scored(70, 80, {
+        categories: [access([]), { ...access([]), id: "readable_content", a: 50, b: 90 }],
+        profiles: [
+          { label: "Search", a: { kind: "score", score: 90 }, b: { kind: "score", score: 80 } },
+          { label: "Tools", a: { kind: "score", score: 90 }, b: { kind: "not_applicable" } },
+        ],
+      }),
+      "en",
+    );
+    const results = html.split('id="compare-results"')[1] ?? "";
+    expect(results).toContain('<span aria-hidden="true">+20</span>');
+    expect(results).toContain('<span aria-hidden="true">−40</span>');
+    expect(results).toContain("second.example leads by 40 pts");
+    const profiles = html.split('id="compare-profiles"')[1]?.split("</section>")[0] ?? "";
+    expect(profiles).toContain('<span aria-hidden="true">+10 pts</span>');
+    expect(profiles).toContain(">N/A<");
+    expect(profiles).toContain(">Not comparable<");
+    expect(profiles).toContain('<span class="sr-only">second.example</span>');
+  });
+
+  it("labels the form, shows the error of each field and keeps the sites in the swap link", async () => {
+    const empty: CompareSelect = {
       state: "select",
       domainA: "",
       domainB: "",
       errorA: null,
       errorB: null,
     };
-    const { html: formHtml } = await renderView(formState, "en");
-    // Website A and B labels are visible, not hidden with sr-only.
-    expect(formHtml).toMatch(/<label[^>]*for="compare-domain-a"[^>]*>Website A<\/label>/);
-    expect(formHtml).not.toMatch(/<label[^>]*for="compare-domain-a"[^>]*sr-only/);
+    const { html } = await renderView(empty, "en");
+    expect(html).toMatch(/<label[^>]*><span class="(?![^"]*sr-only)[^"]*">Website A<\/span><input/);
+    expect(html).not.toContain("Swap domains");
+    const invalid = (
+      await renderView({ ...empty, domainA: "bad", errorA: "Please enter a valid domain" }, "en")
+    ).html;
+    expect(invalid).toMatch(/aria-invalid="true" aria-describedby="compare-domain-a-error"/);
+    expect(invalid).toMatch(/id="compare-domain-a-error" role="alert"[^>]*>Please enter a valid/);
+    expect(invalid).toContain('href="/en/compare?domain_b=bad"');
+  });
 
+  it("shows the status of each side with a way back", async () => {
     const running: ComparePending = {
       state: "pending",
       a: { domain: "first.example", status: "running" },
       b: { domain: "second.example", status: "failed" },
     };
-    const { html: pendingHtml } = await renderView(running, "en");
-    expect(pendingHtml).toContain("ph-spinner-gap animate-spin");
-    expect(pendingHtml).toContain('href="/en/compare"');
-    expect(pendingHtml).toMatch(/<h1[^>]*break-words/);
-    expect((pendingHtml.match(/Scanning\.\.\./g) ?? []).length).toBe(1);
-
-    const pair = scored(70, 80, {
-      categories: [
-        {
-          id: "access_discovery",
-          slug: "access-discovery",
-          label: "Access and discovery",
-          weight: 35,
-          a: 90,
-          b: 70,
-          checkpoints: [
-            {
-              id: "1.1",
-              name: "robots.txt",
-              chip: null,
-              a: { status: "pass", score: 10, maxScore: 10, details: "Present", caveat: null },
-              b: { status: "fail", score: 0, maxScore: 10, details: "Missing", caveat: null },
-            },
-          ],
-        },
-        {
-          id: "readable_content",
-          slug: "readable-content",
-          label: "Readable content",
-          weight: 35,
-          a: 50,
-          b: 90,
-          checkpoints: [],
-        },
-      ],
-    });
-    const { html } = await render(pair, "en");
-    // Back link to start a new comparison.
-    expect(html).toContain('href="/en/compare"');
-    // The lead in points stands next to the bar of the leading site, without error red.
-    const results = html.split('id="compare-results"')[1] ?? "";
-    const rows = results.split("<h3").slice(1);
-    expect(rows[0]).toMatch(/>\+20<\/span>[\s\S]*>70<\/span><span[^>]*><\/span>/);
-    expect(rows[1]).toMatch(/>50<\/span><span[^>]*><\/span>[\s\S]*>\+40<\/span>/);
-    const fills = [...results.matchAll(/rounded-full (bg-[^"]+)" style="width/g)].map((f) => f[1]);
-    expect(new Set(fills)).toEqual(new Set(["bg-primary", "bg-base-content/35"]));
-    // Checkpoint notes drop left indent on narrow mobile widths.
-    expect(results).toContain("sm:pl-8");
-    expect(results).toContain("text-success-strong");
-    expect(results).toContain("text-error-strong");
-    // No sub-12px text and profile domain labels stay accessible on desktop.
-    expect(html).not.toContain("text-[11px]");
+    const { html } = await renderView(running, "en");
+    expect(html).toMatch(/<a href="\/en\/compare"[^>]*>.*?Compare<\/a>/);
+    expect(html.match(/Scanning\.\.\./g)).toHaveLength(1);
+    expect(html).toContain("Scan failed");
+    expect(html).toContain('http-equiv="refresh" content="5"');
+    expect(html).toMatch(/<h1[^>]*\[overflow-wrap:anywhere\]/);
   });
 });

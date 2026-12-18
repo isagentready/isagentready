@@ -1,167 +1,151 @@
 import { m } from "@isagentready/i18n";
-import { PageHeader } from "@isagentready/ui/core/header";
-import { TextLink } from "@isagentready/ui/atoms/text-link";
-import { Card } from "@isagentready/ui/cards/card";
+import { ArrowText } from "@isagentready/ui/features/blog-arrow";
+import { Link } from "@isagentready/ui/link";
 import { createFileRoute } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { author, contactCopy, contactMeta } from "../../pages/page-copy.ts";
+import { Breadcrumb, inlineLink, pageColumn, pageTitle, panel } from "../../pages/sections.tsx";
 import { shellSite, type PageContext } from "../../shell/context.ts";
 import { breadcrumbList, pageHead } from "../../shell/head.ts";
 import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl, siteBaseUrl } from "../../shell/site.ts";
+
+type ContactChannel = {
+  readonly label: string;
+  readonly text?: string | undefined;
+  readonly icon: string;
+  readonly href: string;
+  readonly address: string;
+};
+
+const channelLink = `${inlineLink} min-w-0 break-words leading-[22px] underline decoration-1 !underline-offset-[3px]`;
+
+/** One channel. The e-mail address has no description and a larger type size. */
+const Channel = ({ channel }: { readonly channel: ContactChannel }): ReactElement => {
+  const mail = channel.href.startsWith("mailto:");
+  return (
+    <li className="flex flex-col gap-1.5 border-t border-border py-[18px] first:border-t-0 first:pt-0">
+      <h3 className="text-sm leading-5 font-semibold">{channel.label}</h3>
+      {channel.text !== undefined && (
+        <p className="text-sm leading-[22px] text-muted">{channel.text}</p>
+      )}
+      <p className="flex items-center gap-2 pt-0.5">
+        <span className={`${channel.icon} size-4 shrink-0 text-primary`} aria-hidden="true" />
+        <a
+          href={channel.href}
+          rel={mail ? undefined : "me"}
+          className={`${channelLink} ${mail ? "text-lg" : "text-[15px]"}`}
+        >
+          {channel.address}
+        </a>
+      </p>
+    </li>
+  );
+};
+
+const TopicCard = ({
+  title,
+  text,
+  children,
+}: {
+  readonly title: string;
+  readonly text: string;
+  readonly children?: ReactNode;
+}): ReactElement => (
+  <section className={`flex flex-col gap-3 p-6 sm:p-7 ${panel}`}>
+    <h2 className="font-display text-[22px] leading-7 font-bold">{title}</h2>
+    <p className="text-sm leading-[22px]">{text}</p>
+    {children !== undefined && <p className="flex flex-wrap gap-5 pt-1">{children}</p>}
+  </section>
+);
+
+const topicLink = `${inlineLink} text-sm leading-5`;
 
 /** The contact page view with direct channels and topical guidance. */
 export const ContactView = ({ context }: { readonly context: PageContext }): ReactElement => {
   const { locale } = context;
   const copy = contactCopy(locale);
   const email = context.shell.contactEmail;
+  const channels: ReadonlyArray<ContactChannel> = [
+    ...(email === null
+      ? []
+      : [
+          {
+            label: copy.email_label,
+            icon: "ph-envelope-simple",
+            href: `mailto:${email}`,
+            address: email,
+          },
+        ]),
+    {
+      label: copy.linkedin_label,
+      text: copy.linkedin_body,
+      icon: "ph-linkedin-logo",
+      href: author.linkedin,
+      address: "linkedin.com/in/bartwaardenburg",
+    },
+    {
+      label: copy.github_label,
+      text: copy.github_body,
+      icon: "ph-github-logo",
+      href: author.github,
+      address: "github.com/BartWaardenburg",
+    },
+    {
+      label: copy.site_label,
+      text: copy.site_body,
+      icon: "ph-globe",
+      href: author.site,
+      address: "waardenburg.dev",
+    },
+  ];
   return (
     <>
-      <section className="content-product px-4 sm:px-6 pb-16 sm:pb-24">
-        <PageHeader lead={copy.intro}>{copy.heading}</PageHeader>
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start mt-10">
-          <Card variant="default" surface="elevated" size="lg">
+      <div className={`${pageColumn} pb-10`}>
+        <header data-page-header="" className="flex flex-col gap-4 pt-8 sm:gap-5 sm:pt-[72px]">
+          <Breadcrumb locale={locale} current={copy.heading} />
+          <h1 className={pageTitle}>{copy.heading}</h1>
+          <p className="max-w-[760px] text-base leading-[26px] text-muted sm:text-lg sm:leading-[29px]">
+            {copy.intro}
+          </p>
+        </header>
+        <div className="mt-10 grid grid-cols-1 items-start gap-5 lg:grid-cols-[614px_minmax(0,1fr)]">
+          <section className="flex flex-col gap-6 rounded-[20px] border border-border bg-white p-6 shadow-[0_1px_2px_rgb(22_24_31/5%),0_12px_32px_-12px_rgb(22_24_31/12%)] sm:p-9 dark:bg-base-200 dark:shadow-none">
             <div className="flex items-center gap-3">
-              <span className="flex items-center justify-center size-10 rounded-xl bg-primary/10 text-primary shrink-0">
-                <span className="ph-chat-circle-dots-duotone size-5" aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-primary/10 text-primary">
+                <span className="ph-chat-circle size-5" aria-hidden="true" />
               </span>
-              <h2 className="text-editorial-heading text-xl">{copy.channels_heading}</h2>
+              <h2 className="font-display text-2xl leading-[30px] font-bold tracking-[-0.01em]">
+                {copy.channels_heading}
+              </h2>
             </div>
-            <ul className="mt-6 divide-y divide-base-content/8">
-              {email !== null && (
-                <li className="pb-4 first:pt-0">
-                  <h3 className="text-sm font-semibold">{copy.email_label}</h3>
-                  <p className="mt-1">
-                    <TextLink
-                      href={`mailto:${email}`}
-                      variant="primary"
-                      icon="ph-envelope-simple-bold"
-                      className="break-all"
-                    >
-                      {email}
-                    </TextLink>
-                  </p>
-                </li>
-              )}
-              <li className="py-4 first:pt-0">
-                <h3 className="text-sm font-semibold">{copy.linkedin_label}</h3>
-                <p className="mt-1 text-sm text-base-content/75 leading-relaxed">
-                  {copy.linkedin_body}
-                </p>
-                <p className="mt-2">
-                  <TextLink
-                    href={author.linkedin}
-                    variant="primary"
-                    size="sm"
-                    icon="ph-linkedin-logo-bold"
-                    rel="me"
-                  >
-                    linkedin.com/in/bartwaardenburg
-                  </TextLink>
-                </p>
-              </li>
-              <li className="py-4">
-                <h3 className="text-sm font-semibold">{copy.github_label}</h3>
-                <p className="mt-1 text-sm text-base-content/75 leading-relaxed">
-                  {copy.github_body}
-                </p>
-                <p className="mt-2">
-                  <TextLink
-                    href={author.github}
-                    variant="primary"
-                    size="sm"
-                    icon="ph-github-logo-bold"
-                    rel="me"
-                  >
-                    github.com/BartWaardenburg
-                  </TextLink>
-                </p>
-              </li>
-              <li className="pt-4">
-                <h3 className="text-sm font-semibold">{copy.site_label}</h3>
-                <p className="mt-1 text-sm text-base-content/75 leading-relaxed">
-                  {copy.site_body}
-                </p>
-                <p className="mt-2">
-                  <TextLink
-                    href={author.site}
-                    variant="primary"
-                    size="sm"
-                    icon="ph-globe-bold"
-                    rel="me"
-                  >
-                    waardenburg.dev
-                  </TextLink>
-                </p>
-              </li>
+            <ul>
+              {channels.map((channel) => (
+                <Channel key={channel.href} channel={channel} />
+              ))}
             </ul>
-          </Card>
-
-          <div className="grid gap-5">
-            <Card variant="default" surface="default" size="md">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center justify-center size-9 rounded-xl bg-base-content/6 text-base-content/75 shrink-0">
-                  <span className="ph-flag-duotone size-5" aria-hidden="true" />
-                </span>
-                <h2 className="text-editorial-heading text-xl">{copy.reports_heading}</h2>
-              </div>
-              <p className="mt-3 text-sm text-base-content/80 leading-relaxed">
-                {copy.reports_body}
-              </p>
-            </Card>
-            <Card variant="default" surface="default" size="md">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center justify-center size-9 rounded-xl bg-base-content/6 text-base-content/75 shrink-0">
-                  <span className="ph-code-duotone size-5" aria-hidden="true" />
-                </span>
-                <h2 className="text-editorial-heading text-xl">{copy.agents_heading}</h2>
-              </div>
-              <p className="mt-3 text-sm text-base-content/80 leading-relaxed">
-                {copy.agents_body}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                <TextLink
-                  href={`/${locale}/developers`}
-                  variant="primary"
-                  size="sm"
-                  trailingIcon="ph-arrow-right-bold"
-                >
-                  {copy.developers_link}
-                </TextLink>
-                <TextLink
-                  href="/auth.md"
-                  variant="primary"
-                  size="sm"
-                  trailingIcon="ph-arrow-right-bold"
-                >
-                  {copy.auth_link}
-                </TextLink>
-              </div>
-            </Card>
-            <Card variant="default" surface="default" size="md">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center justify-center size-9 rounded-xl bg-base-content/6 text-base-content/75 shrink-0">
-                  <span className="ph-shield-check-duotone size-5" aria-hidden="true" />
-                </span>
-                <h2 className="text-editorial-heading text-xl">{copy.privacy_heading}</h2>
-              </div>
-              <p className="mt-3 text-sm text-base-content/80 leading-relaxed">
-                {copy.privacy_body}
-              </p>
-              <p className="mt-4">
-                <TextLink
-                  href={`/${locale}/privacy`}
-                  variant="primary"
-                  size="sm"
-                  trailingIcon="ph-arrow-right-bold"
-                >
-                  {copy.privacy_heading}
-                </TextLink>
-              </p>
-            </Card>
+          </section>
+          <div className="flex flex-col gap-5">
+            <TopicCard title={copy.reports_heading} text={copy.reports_body} />
+            <TopicCard title={copy.agents_heading} text={copy.agents_body}>
+              <Link href={`/${locale}/developers`} className={topicLink}>
+                <ArrowText label={copy.developers_link} />
+              </Link>
+              <Link
+                href="/auth.md"
+                className={`${inlineLink} font-mono text-[13px] leading-5 !font-medium`}
+              >
+                <ArrowText label={copy.auth_link} />
+              </Link>
+            </TopicCard>
+            <TopicCard title={copy.privacy_heading} text={copy.privacy_body}>
+              <Link href={`/${locale}/privacy`} className={topicLink}>
+                <ArrowText label={copy.privacy_heading} />
+              </Link>
+            </TopicCard>
           </div>
         </div>
-      </section>
+      </div>
       <PageFooter context={context} />
     </>
   );

@@ -1,5 +1,5 @@
 import { m } from "@isagentready/i18n";
-import type { HTMLAttributes, ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Eyebrow } from "../atoms/eyebrow.tsx";
 import { cx } from "../lib/cx.ts";
 import { linkify } from "../lib/helpers.tsx";
@@ -12,10 +12,7 @@ export type TrainingCheck = {
   readonly details: string;
 };
 
-export type TrainingExposurePanelProps = Omit<
-  HTMLAttributes<HTMLDetailsElement>,
-  "className" | "children"
-> & {
+export type TrainingExposurePanelProps = {
   readonly checks: ReadonlyArray<TrainingCheck>;
   readonly summary?: string | null | undefined;
   readonly className?: string | undefined;
@@ -100,17 +97,14 @@ export const TrainingExposurePanel = ({
   checks,
   summary,
   className,
-  ...rest
 }: TrainingExposurePanelProps): ReactElement => (
   <CategorySection
-    {...rest}
-    // Like in Phoenix, the fixed id wins over an `id` prop.
     id="cat-training"
     label={m.default_ai_training_exposure_ba65523a()}
     category="training"
     state={m.default_supplemental_2cf3b9cd()}
     subtitle={m.default_does_not_affect_the_readiness_score_83f2d4b1()}
-    data-score-effect="none"
+    attributes={{ "data-score-effect": "none" }}
     className={className}
   >
     <div className="px-4 py-3">

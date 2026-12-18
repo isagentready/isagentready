@@ -1,9 +1,10 @@
 import { m } from "@isagentready/i18n";
-import { CodeBlock } from "@isagentready/ui/atoms/code-block";
-import { TextLink } from "@isagentready/ui/atoms/text-link";
-import { PageHeader } from "@isagentready/ui/core/header";
+import { CopyButton } from "@isagentready/ui/atoms/copy-button";
+import { formatDayFirst } from "@isagentready/ui/format-date";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement, ReactNode } from "react";
+import { developerPage } from "../../pages/page-copy.ts";
+import { PageCrumbs } from "../../pages/page-intro.tsx";
 import {
   currentIdentity,
   identityChanges,
@@ -19,15 +20,12 @@ import { breadcrumbList, pageHead } from "../../shell/head.ts";
 import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl } from "../../shell/site.ts";
 
-const tocLinkClass =
-  "block rounded-lg px-2.5 py-1.5 text-sm text-base-content/70 hover:bg-base-content/5 hover:text-base-content transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
-const sectionClass =
-  "scroll-mt-28 border-t border-base-content/8 pt-8 first:border-t-0 first:pt-0 mt-10 first:mt-0";
-
-const bodyClass = "mt-3 text-base-content/80 leading-relaxed";
-
 type SectionId = "user-agent" | "ja4" | "ip-addresses" | "other-requests" | "changes";
+
+const bodyClass = "text-base leading-[26px] text-muted";
+
+const linkClass =
+  "rounded font-semibold text-primary underline decoration-1 underline-offset-[3px] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 const Section = ({
   id,
@@ -38,8 +36,10 @@ const Section = ({
   readonly title: string;
   readonly children: ReactNode;
 }): ReactElement => (
-  <section id={id} className={sectionClass}>
-    <h2 className="text-editorial-heading text-xl">{title}</h2>
+  <section id={id} className="flex scroll-mt-28 flex-col gap-4">
+    <h2 className="font-display text-2xl leading-[30px] font-extrabold tracking-[-0.02em] text-base-content sm:text-[28px] sm:leading-[34px]">
+      {title}
+    </h2>
     {children}
   </section>
 );
@@ -48,25 +48,73 @@ const Section = ({
 const Value = ({
   label,
   value,
-  title,
 }: {
   readonly label: string;
   readonly value: string;
-  readonly title: string;
 }): ReactElement => (
-  <div className="mt-4">
-    <p className="text-sm text-base-content/80">{label}</p>
-    <CodeBlock
-      className="mt-2"
-      code={value}
-      language="plain"
-      title={title}
-      showLanguage={false}
-      wrap
+  <>
+    <p className={bodyClass}>{label}</p>
+    <div
       data-identity-value={value}
-    />
-  </div>
+      className="flex items-start gap-4 rounded-[12px] border border-border bg-base-200 px-4 py-3.5"
+    >
+      <code className="min-w-0 flex-1 font-mono text-sm leading-6 wrap-anywhere text-base-content">
+        {value}
+      </code>
+      <CopyButton
+        text={value}
+        snippet="code-plain"
+        withText
+        className="rounded-[4px]! bg-transparent! p-0! leading-6! text-muted! hover:text-base-content! pointer-coarse:-my-2.5 pointer-coarse:min-w-11"
+      />
+    </div>
+  </>
 );
+
+const codeTerms = /(\/\.well-known\/\S+\.txt|mint\/\d+\.\d+\.\d+|\/favicon\.ico)/u;
+
+/** A text with its paths and its user agent in the code font. */
+const CodeTerms = ({ text }: { readonly text: string }): ReactElement => (
+  <>
+    {text.split(codeTerms).map((part, index) =>
+      codeTerms.test(part) ? (
+        <code
+          key={`${index}-${part}`}
+          className="font-mono text-sm wrap-anywhere text-base-content"
+        >
+          {part}
+        </code>
+      ) : (
+        part
+      ),
+    )}
+  </>
+);
+
+const NumberedItem = ({
+  number,
+  text,
+}: {
+  readonly number: number;
+  readonly text: string;
+}): ReactElement => (
+  <li className="flex gap-3">
+    <span className="font-mono text-[13px] leading-[26px] text-primary" aria-hidden="true">
+      {String(number).padStart(2, "0")}
+    </span>
+    <p className={`min-w-0 ${bodyClass}`}>
+      <CodeTerms text={text} />
+    </p>
+  </li>
+);
+
+const changeStyles = {
+  planned: {
+    card: "border-dashed border-score-mid/45",
+    badge: "bg-score-mid/15 text-score-mid-text",
+  },
+  live: { card: "border-border", badge: "bg-score-high/15 text-score-high-text" },
+} as const;
 
 const ChangeEntry = ({
   change,
@@ -76,37 +124,88 @@ const ChangeEntry = ({
   readonly change: IdentityChange;
   readonly copy: ScannerIdentityCopy;
   readonly locale: PageContext["locale"];
+}): ReactElement => {
+  const style = changeStyles[change.status];
+  const values = [
+    [copy.scanLabel, change.scannerUserAgent],
+    [copy.auditLabel, change.auditUserAgent],
+    [copy.ja4Short, change.ja4],
+    [copy.ja4WithoutSniShort, change.ja4WithoutSni],
+  ] as const;
+  return (
+    <li
+      data-identity-change={change.status}
+      className={`flex flex-col gap-3.5 rounded-2xl border bg-base-200 p-5 ${style.card}`}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <span
+          className={`rounded-full px-2.5 py-1 text-[11px] leading-3.5 font-semibold ${style.badge}`}
+        >
+          {copy.statusLabel[change.status]}
+        </span>
+        <time dateTime={change.date} className="text-[15px] leading-5 font-bold text-base-content">
+          {formatDayFirst(change.date, locale)}
+        </time>
+      </div>
+      <p className="text-[15px] leading-6 wrap-anywhere text-muted">{change.summary[locale]}</p>
+      <dl className="flex flex-col gap-1.5 border-t border-border pt-3 font-mono text-xs leading-5">
+        {values.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-x-4 sm:flex-row">
+            <dt className="text-muted sm:w-[140px] sm:shrink-0">{label}</dt>
+            <dd className="min-w-0 wrap-anywhere text-base-content">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
+};
+
+const Intro = ({
+  locale,
+  copy,
+  sections,
+}: {
+  readonly locale: PageContext["locale"];
+  readonly copy: ScannerIdentityCopy;
+  readonly sections: ReadonlyArray<readonly [SectionId, string]>;
 }): ReactElement => (
-  <li
-    data-identity-change={change.status}
-    className="rounded-2xl border border-base-content/8 bg-base-200/70 p-4 sm:p-5"
-  >
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+  <header className="flex flex-col gap-5">
+    <PageCrumbs
+      trail={[
+        { label: m.default_home_5f47dfe0(), href: `/${locale}/` },
+        {
+          label: developerPage("isagentready", locale).copy.heading,
+          href: `/${locale}/developers`,
+        },
+      ]}
+      current={copy.heading}
+    />
+    <h1 className="font-display text-[36px] leading-10 font-extrabold tracking-[-0.03em] text-base-content sm:text-[56px] sm:leading-[58px]">
+      {copy.heading}
+    </h1>
+    <p className="text-base leading-[26px] text-muted sm:text-lg sm:leading-[29px]">{copy.lead}</p>
+    <nav
+      id="scanner-identity-toc"
+      aria-labelledby="scanner-identity-toc-label"
+      className="flex flex-wrap gap-x-5 gap-y-2 rounded-2xl border border-border px-[18px] py-3.5"
+    >
       <span
-        className={
-          change.status === "planned"
-            ? "rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning-content"
-            : "rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-base-content"
-        }
+        id="scanner-identity-toc-label"
+        className="text-[11px] leading-5 font-semibold text-muted"
       >
-        {copy.statusLabel[change.status]}
+        {copy.toc}
       </span>
-      <time dateTime={change.date} className="text-sm text-base-content/65">
-        {change.date}
-      </time>
-    </div>
-    <p className="mt-3 text-sm text-base-content/80 leading-relaxed">{change.summary[locale]}</p>
-    <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-      <dt className="text-base-content/65">{copy.scanLabel}</dt>
-      <dd className="min-w-0 break-words font-mono text-xs leading-6">{change.scannerUserAgent}</dd>
-      <dt className="text-base-content/65">{copy.auditLabel}</dt>
-      <dd className="min-w-0 break-words font-mono text-xs leading-6">{change.auditUserAgent}</dd>
-      <dt className="text-base-content/65">{copy.ja4Short}</dt>
-      <dd className="min-w-0 break-all font-mono text-xs leading-6">{change.ja4}</dd>
-      <dt className="text-base-content/65">{copy.ja4WithoutSniShort}</dt>
-      <dd className="min-w-0 break-all font-mono text-xs leading-6">{change.ja4WithoutSni}</dd>
-    </dl>
-  </li>
+      {sections.map(([id, title]) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          className="rounded text-sm leading-5 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:py-3"
+        >
+          {title}
+        </a>
+      ))}
+    </nav>
+  </header>
 );
 
 /** The scanner identity page: what a site owner allowlists, and the announced changes. */
@@ -124,109 +223,72 @@ export const ScannerIdentityView = ({
     ["other-requests", copy.otherHeading],
     ["changes", copy.changesHeading],
   ];
+  const otherRequests = [
+    copy.ownershipItem.replace("%{path}", ownershipProofPath),
+    copy.faviconItem,
+  ];
   return (
     <>
-      <div className="content-product px-4 sm:px-6 pb-16 sm:pb-24">
-        <div className="mx-auto max-w-5xl">
-          <PageHeader className="max-w-3xl lg:ml-[17rem]" lead={copy.lead}>
-            {copy.heading}
-          </PageHeader>
+      <div className="mx-auto flex w-full max-w-[816px] flex-col gap-10 px-5 pt-8 pb-16 sm:px-6 sm:pt-[72px] sm:pb-24">
+        <Intro locale={locale} copy={copy} sections={sections} />
 
-          <div className="mt-10 grid gap-10 lg:grid-cols-[14rem_minmax(0,48rem)] lg:gap-12">
-            <aside className="lg:sticky lg:top-28 lg:self-start">
-              <nav
-                id="scanner-identity-toc"
-                aria-label={copy.toc}
-                className="rounded-2xl border border-base-content/8 bg-base-200/70 p-4"
-              >
-                <p className="px-2.5 text-label text-base-content/65">{copy.toc}</p>
-                <ol className="mt-3 space-y-1">
-                  {sections.map(([id, title]) => (
-                    <li key={id}>
-                      <a href={`#${id}`} className={tocLinkClass}>
-                        {title}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            </aside>
+        <Section id="user-agent" title={copy.userAgentHeading}>
+          <Value label={copy.scanUserAgentLabel} value={currentIdentity.scannerUserAgent} />
+          <Value label={copy.auditUserAgentLabel} value={currentIdentity.auditUserAgent} />
+          <p className={bodyClass}>{copy.userAgentNote}</p>
+        </Section>
 
-            <article className="min-w-0">
-              <Section id="user-agent" title={copy.userAgentHeading}>
-                <Value
-                  label={copy.scanUserAgentLabel}
-                  value={currentIdentity.scannerUserAgent}
-                  title="User-Agent"
-                />
-                <Value
-                  label={copy.auditUserAgentLabel}
-                  value={currentIdentity.auditUserAgent}
-                  title="User-Agent"
-                />
-                <p className={bodyClass}>{copy.userAgentNote}</p>
-              </Section>
+        <Section id="ja4" title={copy.ja4Heading}>
+          <Value label={copy.ja4Label} value={currentIdentity.ja4} />
+          <Value label={copy.ja4WithoutSniLabel} value={currentIdentity.ja4WithoutSni} />
+          <p className={bodyClass}>
+            {`${copy.ja4HttpNote} ${copy.ja4Body} `}
+            <a href={tlsProfileUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {copy.ja4Source}
+            </a>
+          </p>
+        </Section>
 
-              <Section id="ja4" title={copy.ja4Heading}>
-                <Value label={copy.ja4Label} value={currentIdentity.ja4} title="JA4" />
-                <Value
-                  label={copy.ja4WithoutSniLabel}
-                  value={currentIdentity.ja4WithoutSni}
-                  title="JA4"
-                />
-                <p className={bodyClass}>{copy.ja4HttpNote}</p>
-                <p className={bodyClass}>{copy.ja4Body}</p>
-                <p className="mt-4">
-                  <TextLink
-                    href={tlsProfileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    icon="ph-github-logo-bold"
-                  >
-                    {copy.ja4Source}
-                  </TextLink>
-                </p>
-              </Section>
+        <Section id="ip-addresses" title={copy.ipHeading}>
+          <p className={bodyClass}>{copy.ipBody}</p>
+          <p className="rounded-[12px] border border-card-teal/20 bg-card-teal/9 px-5 py-4 text-base leading-[26px] text-base-content">
+            {copy.ipAdvice}
+          </p>
+        </Section>
 
-              <Section id="ip-addresses" title={copy.ipHeading}>
-                <p className={bodyClass}>{copy.ipBody}</p>
-                <p className={bodyClass}>{copy.ipAdvice}</p>
-              </Section>
+        <Section id="other-requests" title={copy.otherHeading}>
+          <p className={bodyClass}>{copy.otherBody}</p>
+          <ol className="flex flex-col gap-4">
+            {otherRequests.map((text, index) => (
+              <NumberedItem key={text} number={index + 1} text={text} />
+            ))}
+          </ol>
+        </Section>
 
-              <Section id="other-requests" title={copy.otherHeading}>
-                <p className={bodyClass}>{copy.otherBody}</p>
-                <ul className="mt-3 list-disc space-y-2 pl-5 text-base-content/80 leading-relaxed">
-                  <li>{copy.ownershipItem.replace("%{path}", ownershipProofPath)}</li>
-                  <li>{copy.faviconItem}</li>
-                </ul>
-              </Section>
-
-              <Section id="changes" title={copy.changesHeading}>
-                <p className={bodyClass}>{copy.changesBody}</p>
-                <p className="mt-4">
-                  <TextLink
-                    href={identityHistoryUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    icon="ph-github-logo-bold"
-                  >
-                    {copy.changesHistory}
-                  </TextLink>
-                </p>
-                <ol className="mt-6 space-y-4" aria-label={copy.changesHeading}>
-                  {identityChanges.map((change) => (
-                    <ChangeEntry
-                      key={`${change.status}-${change.date}`}
-                      change={change}
-                      copy={copy}
-                      locale={locale}
-                    />
-                  ))}
-                </ol>
-              </Section>
-            </article>
-          </div>
-        </div>
+        <Section id="changes" title={copy.changesHeading}>
+          <p className={bodyClass}>{copy.changesBody}</p>
+          <ol className="flex flex-col gap-4" aria-label={copy.changesHeading}>
+            {identityChanges.map((change) => (
+              <ChangeEntry
+                key={`${change.status}-${change.date}`}
+                change={change}
+                copy={copy}
+                locale={locale}
+              />
+            ))}
+          </ol>
+          <p className="text-[15px] leading-[22px]">
+            <a
+              href={identityHistoryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
+              {copy.changesHistory}
+              <span aria-hidden="true">{" ↗"}</span>
+            </a>
+          </p>
+        </Section>
       </div>
       <PageFooter context={context} />
     </>

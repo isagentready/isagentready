@@ -19,7 +19,6 @@ export const Default = group(0, (): ReactElement => (
   <>
     <Template className="max-w-2xl">
       <TrainingExposurePanel
-        id="training-exposure-panel-single-default"
         checks={[
           {
             details: "Domain appears in Common Crawl dataset (CC-MAIN-2025-05)",
@@ -56,7 +55,6 @@ export const AllProtected = group(1, (): ReactElement => (
   <>
     <Template className="max-w-2xl">
       <TrainingExposurePanel
-        id="training-exposure-panel-single-all-protected"
         checks={[
           {
             details: "Domain appears in Common Crawl dataset",
@@ -87,7 +85,6 @@ export const NoSummary = group(2, (): ReactElement => (
   <>
     <Template className="max-w-2xl">
       <TrainingExposurePanel
-        id="training-exposure-panel-single-no-summary"
         checks={[
           {
             details: "Domain not found in Common Crawl dataset",

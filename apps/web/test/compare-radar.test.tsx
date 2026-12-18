@@ -83,9 +83,7 @@ const pair = (a: SideResult, b: SideResult, methodologyVersion: string): Compare
   b,
 });
 
-it("shows no radar and no view switch for a comparison of methodology 2027-01", ({
-  onTestFinished,
-}) => {
+it("shows no radar for a comparison of methodology 2027-01", ({ onTestFinished }) => {
   const { container, render } = mount(onTestFinished);
   render(
     pair(
@@ -94,15 +92,11 @@ it("shows no radar and no view switch for a comparison of methodology 2027-01", 
       "2027-01",
     ),
   );
-  expect(container.querySelector('[role="tab"][data-value="radar"]')).toBeNull();
-  expect(container.querySelector("#compare-result-tabs")).toBeNull();
+  expect(container.querySelector("#compare-radar")).toBeNull();
   expect(container.textContent).not.toContain("Radar");
-  // The category view stays, without a tab panel around it.
   const results = container.querySelector("#compare-results");
   expect(results?.textContent).toContain("Access and discovery");
-  expect(results?.querySelector('[role="tabpanel"]')).toBeNull();
-  // A heading names the category list, as the "Categories" tab did.
-  expect(results?.querySelector("h2")?.textContent).toBe("Categories");
+  expect(results?.querySelector("h2")?.textContent).toBe("Where the points come from");
   expect(results?.getAttribute("aria-labelledby")).toBe(results?.querySelector("h2")?.id);
 });
 
@@ -124,9 +118,6 @@ it("keeps the radar of an older comparison, matches its axes and explains a pair
     "2026-10-30",
   );
   render(view);
-  act(() =>
-    container.querySelector<HTMLButtonElement>('[role="tab"][data-value="radar"]')?.click(),
-  );
   await vi.dynamicImportSettled();
   expect(container.querySelector("#compare-radar svg")?.textContent).toContain(
     "\u25CF100% \u25CF0%",
@@ -140,7 +131,7 @@ it("keeps the radar of an older comparison, matches its axes and explains a pair
     ]),
   });
   expect(container.querySelector("#compare-radar")).toBeNull();
-  expect(container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toContain(
+  expect(container.querySelector("#compare-results")?.textContent).toContain(
     "A radar chart requires three categories with a score for both sites.",
   );
 });

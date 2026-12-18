@@ -3,7 +3,7 @@
  * with the built stylesheet of the site. Each edge needs a contrast of 3:1 or more against
  * its surface (WCAG 1.4.11). The fixture renders the e-mail field of `WorkspaceSignIn` and the
  * fields of `Input`. It reads the classes of the check list and the schedule choice from the
- * source of the monitoring site page, so a class change on that page also changes the test.
+ * source of the monitoring setup pages, so a class change on those pages also changes the test.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,17 +15,21 @@ import { Input } from "../src/core/input.tsx";
 import { WorkspaceSignIn } from "../src/monitoring/workspace-sign-in.tsx";
 import { buildCss, siteStylesheetEntry } from "./build-css.ts";
 
-const sitePage = readFileSync(
-  path.join(import.meta.dirname, "../../../apps/web/src/pages/monitoring/site.tsx"),
-  "utf8",
-);
+const sitePage = ["starting-point.tsx", "schedule.tsx"]
+  .map((file) =>
+    readFileSync(
+      path.join(import.meta.dirname, "../../../apps/web/src/pages/monitoring", file),
+      "utf8",
+    ),
+  )
+  .join("\n");
 
-/** The class attribute of the one input of the site page with the given daisyUI class. */
+/** The class attribute of the one input of the setup pages with the given daisyUI class. */
 const sitePageClass = (control: "checkbox" | "radio"): string => {
   const found = [...sitePage.matchAll(/className="([^"]*)"/g)]
     .map((match) => match[1] ?? "")
     .filter((value) => value.split(/\s+/).includes(control));
-  expect(found, `${control} classes on the monitoring site page`).toHaveLength(1);
+  expect(found, `${control} classes on the monitoring setup pages`).toHaveLength(1);
   return found[0] ?? "";
 };
 

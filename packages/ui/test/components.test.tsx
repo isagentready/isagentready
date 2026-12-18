@@ -161,9 +161,9 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
       actions={[(site) => <a href={`/sites/${site.id}`}>Open</a>]}
     />
   ),
-  "blog_card/lg": () => <BlogCard id="post-lg" post={post} size="lg" accent="violet" />,
+  "blog_card/lg": () => <BlogCard id="post-lg" post={post} />,
   "blog_card/md": () => <BlogCard post={post} locale="nl" />,
-  "blog_card/sm": () => <BlogCard post={post} size="sm" editorial className="h-full" />,
+  "blog_card/sm": () => <BlogCard post={post} editorial className="h-full" />,
   "category_detail_card/default": () => (
     <CategoryDetailCard
       id="detail-discovery"
@@ -346,16 +346,17 @@ const cases: Readonly<Record<string, () => ReactElement>> = {
   ),
 };
 
+const differencesOf = (name: string): typeof knownDifferences =>
+  knownDifferences.filter(
+    (difference) =>
+      difference.story === "*" ||
+      difference.story === name ||
+      name.startsWith(`${difference.story}/`),
+  );
+
 /** Applies the known differences that apply to each story or to this case. */
 const rewrite = (name: string, html: string): string =>
-  knownDifferences
-    .filter(
-      (difference) =>
-        difference.story === "*" ||
-        difference.story === name ||
-        name.startsWith(`${difference.story}/`),
-    )
-    .reduce((result, difference) => difference.phoenix?.(result) ?? result, html);
+  differencesOf(name).reduce((result, difference) => difference.phoenix?.(result) ?? result, html);
 
 describe("the known differences", () => {
   it("add the card fill only to a light element with a bg-card class token", () => {
@@ -386,11 +387,14 @@ describe("the known differences", () => {
 });
 
 describe.each(Object.entries(cases))("%s", (name, render) => {
-  it("renders like Phoenix", () => {
+  const redesigned = differencesOf(name).some((difference) => difference.phoenix === undefined);
+
+  it(redesigned ? "differs from Phoenix by design" : "renders like Phoenix", () => {
     const expected = phoenixHtml(name);
     expect(expected, "the case has a Phoenix render").toBeDefined();
-    expect(normalizeHtml(renderToStaticMarkup(render()))).toBe(
-      normalizeHtml(rewrite(name, expected ?? "")),
-    );
+    const actual = normalizeHtml(renderToStaticMarkup(render()));
+    const reference = normalizeHtml(rewrite(name, expected ?? ""));
+    if (redesigned) expect(actual, "remove the entry when it matches").not.toBe(reference);
+    else expect(actual).toBe(reference);
   });
 });

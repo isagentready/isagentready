@@ -71,6 +71,12 @@ describe("buildScanPage", () => {
     });
   });
 
+  it("gives the place in the rankings only when the scan has one", () => {
+    const position = { rank: 1, total: 5137, median: 46 };
+    expect(scanPage(pageInput(currentScan(), { position })).position).toEqual(position);
+    expect(scanPage(pageInput(currentScan(), { position: null }))).not.toHaveProperty("position");
+  });
+
   it("gives each profile lens only the categories with checkpoints of that profile", () => {
     const result = resultOf(scanPage(pageInput(currentScan())));
     for (const category of result.categories) {

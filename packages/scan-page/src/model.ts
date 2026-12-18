@@ -254,6 +254,11 @@ export const ScanPageModel = Schema.Union([
     result: Schema.NullOr(Schema.Union([ScanReportView, ResultView])),
     /** The website has a ranked headline, so the badge shows a grade. */
     badge_available: Schema.Boolean,
+    /**
+     * The place of the scan in the rankings. Absent for a scan that is not the ranked one. The key
+     * is optional, so a web Worker of this version also reads a page of an older API Worker.
+     */
+    position: Schema.optionalKey(Schema.Struct({ rank: Int, total: Int, median: Int })),
   }),
 ]);
 export type ScanPageModel = typeof ScanPageModel.Type;

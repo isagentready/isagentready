@@ -439,6 +439,24 @@ const page = (
     />,
   );
 
+const startingPoint = (scanId: string) => ({
+  scanId,
+  completedAt: 1_800_000_000_000,
+  score: 82,
+  grade: "B",
+  stale: false,
+  checks: [
+    {
+      id: "1.1",
+      name: "robots.txt",
+      category: "Discovery",
+      minimumStatus: "pass" as const,
+      selected: true,
+      eligible: true,
+    },
+  ],
+});
+
 describe("the monitoring pages", () => {
   it("render site text as bounded, inert text", () => {
     for (const tab of ["overview", "history", "settings"] as const) {
@@ -475,18 +493,26 @@ describe("the monitoring pages", () => {
     }
   });
 
-  it("explains alerts and names the site before the first baseline scan", () => {
+  it("names the site before the first baseline scan and explains alerts with the choice of checks", () => {
     const domain = "monitoring.example.com";
-    const view = siteView({
+    const setup = {
       hasPolicy: false,
-      site: { id: siteId, domain, status: "verified", schedule: null, maskedEmail: null },
-    });
+      site: {
+        id: siteId,
+        domain,
+        status: "verified" as const,
+        schedule: null,
+        maskedEmail: null,
+      },
+    };
+    const view = siteView(setup);
+    const choiceView = siteView({ ...setup, startingPoints: [startingPoint("scan-1")] });
     for (const [locale, recovery] of [
       ["en", "When it returns, we will send a recovery alert."],
       ["nl", "Zodra het weer terug is, sturen we een herstelmelding."],
     ] as const) {
       const html = page(view, locale);
-      expect(html.includes(recovery)).toBe(true);
+      expect(page(choiceView, locale)).toContain(recovery);
       const form = html
         .match(/<form\b[^>]*>[\s\S]*?<\/form>/g)
         ?.find((item) => item.includes('value="start_baseline_scan"'));
@@ -521,7 +547,10 @@ describe("the monitoring pages", () => {
 
   it("give every form of the site page a real action and method", () => {
     const html = page(siteView({ sensitiveReady: true }), "nl", "settings");
-    const forms = html.match(/<form[^>]*>/g) ?? [];
+    // A form with the method `dialog` only closes the confirmation dialog.
+    const forms = (html.match(/<form[^>]*>/g) ?? []).filter(
+      (form) => !form.includes('method="dialog"'),
+    );
     expect(forms.length).toBeGreaterThan(3);
     for (const form of forms) {
       expect(form).toContain('method="post"');
@@ -617,17 +646,8 @@ describe("the monitoring pages", () => {
       <LinkConfirmation kind="access" locale="nl" action="/nl/monitoring/access" ready />,
     );
     const button = /<button[^>]*type="submit"[^>]*>/.exec(html)?.[0] ?? "";
-    expect(button).not.toMatch(/\sdisabled/);
+    expect(button).not.toMatch(/\sdisabled=/);
     expect(html).not.toContain("<noscript>");
-  });
-
-  it("shows the shield icon of the confirmation, hidden from assistive technology", () => {
-    const html = renderToString(
-      <LinkConfirmation kind="access" locale="en" action="/en/monitoring/access" ready={false} />,
-    );
-    expect(html).toMatch(
-      /<div[^>]*aria-hidden="true"[^>]*><svg[^>]*><path d="M12 3 5 6v5c0 4.6 2.9 8 7 10 4.1-2 7-5.4 7-10V6l-7-3Z"/,
-    );
   });
 
   it("render the link pages without a token in the HTML", () => {
@@ -666,11 +686,28 @@ describe("the monitoring pages", () => {
       "en",
       "overview",
     );
-    expect(overviewHtml).toContain("monitoring-completed-setup");
-    expect(overviewHtml).toContain("Setup complete");
-    expect(overviewHtml).toContain("monitoring-more-actions");
+    // A complete setup needs no card. An incomplete one shows a warning.
+    expect(overviewHtml).not.toContain("monitoring-incomplete-setup");
+    const incompleteHtml = page(
+      siteView({
+        site: {
+          id: siteId,
+          domain: "shop.example",
+          status: "verified",
+          schedule: "daily",
+          maskedEmail: null,
+        },
+      }),
+    );
+    expect(incompleteHtml).toContain("monitoring-incomplete-setup");
     expect(overviewHtml).toContain("/en/scan/shop.example/snapshots/scan-123");
-    expect(overviewHtml).toContain("Review notifications");
+    expect(overviewHtml).not.toContain("Review notifications");
+    const undeliveredHtml = page(
+      siteView({
+        projection: { ...projection, delivery: { status: "failed", checkedAt: 1_800_000_000_000 } },
+      }),
+    );
+    expect(undeliveredHtml).toContain("Review notifications");
     expect(overviewHtml).toContain('<p id="monitoring-selected-checks"');
 
     const standardsHtml = page(
@@ -715,8 +752,6 @@ describe("the monitoring pages", () => {
       "en",
       "history",
     );
-    expect(historyHtml).toContain("What this means");
-    expect(historyHtml).toContain("Next step");
     expect(historyHtml).toContain("Review the changed result");
 
     const lostHistoryHtml = page(
@@ -748,22 +783,18 @@ describe("the monitoring pages", () => {
     expect(settingsHtml).toContain("Connected services");
   });
 
-  it("summarizes the selected checks, the more actions and the e-mail status as Phoenix does", () => {
+  it("lists the selected checks with their starting level and shows the e-mail status", () => {
     const html = page(siteView(), "en", "overview");
-    // The selected checks card shows the stage line under the count, with a name for screen readers.
     const selected =
-      /<details[^>]*id="monitoring-selected-checks"[\s\S]*?<\/summary>/.exec(html)?.[0] ?? "";
-    expect(selected).toContain("rounded-[1.25rem]");
-    expect(selected).toContain('<span class="sr-only">View selected checks</span>');
-    expect(selected).toMatch(/Find[\s\S]*1\/1/);
-    // More actions has the caret of the Phoenix expandable.
-    const more = /<details id="monitoring-more-actions"[\s\S]*?<\/summary>/.exec(html)?.[0] ?? "";
-    expect(more).toContain("ph-caret-down");
-    // The e-mail status is a band with an envelope icon.
+      /<section id="monitoring-selected-checks"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    expect(selected).toContain("1.1");
+    expect(selected).toContain("Starting level");
+    expect(selected).toContain("Pass");
+    expect(html).toContain('href="/en/monitoring/' + siteId + '#monitoring-selected-checks"');
     const status =
-      /<div id="monitoring-notification-status"[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? "";
-    expect(status).toContain("bg-base-200/35");
+      /<section id="monitoring-notification-status"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     expect(status).toContain("ph-envelope-simple");
+    expect(status).toContain("o***@example.com");
   });
 
   it("shows the e-mail state of a history item as a pill with an envelope", () => {
@@ -786,7 +817,7 @@ describe("the monitoring pages", () => {
       "history",
     );
     const pill = /<p data-delivery-status="delivered"[^>]*>[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
-    expect(pill).toContain("rounded-full");
+    expect(pill).toContain("bg-score-high-tint");
     expect(pill).toContain("ph-envelope-simple");
   });
 
@@ -853,30 +884,28 @@ describe("the monitoring pages", () => {
     }
   });
 
-  it("groups the settings in two disclosure cards, as the Phoenix dashboard does", () => {
+  it("shows each setting without a closed card around it", () => {
     const html = page(siteView(), "en", "settings");
-    const settings = /<details[^>]*id="monitoring-settings"[^>]*>/.exec(html)?.[0] ?? "";
-    const advanced = /<details[^>]*id="monitoring-advanced-settings"[^>]*>/.exec(html)?.[0] ?? "";
-    // The settings card is open, so the links to `#monitoring-recipient-recovery` land on a visible form.
-    expect(settings).toMatch(/\sopen=""/);
-    expect(advanced).not.toMatch(/\sopen/);
-    expect(html).toContain("lg:grid-cols-2");
-    expect(html).toMatch(/<summary[^>]*>Settings<span class="ph-caret-down/);
-    expect(html).toMatch(/<summary[^>]*>Advanced<span class="ph-caret-down/);
-    // The schedule uses the select of the design system, with its label and caret.
-    expect(html).toMatch(/<select id="monitoring-schedule-select" name="schedule"[^>]*bg-base-200/);
-    // The recipient label and the reasons box follow the Phoenix layout.
-    expect(html).toMatch(/uppercase[^"]*">Important changes go to<\/p>/);
-    expect(html).toMatch(
-      /<details id="monitoring-email-reasons" class="[^"]*rounded-xl bg-base-200\/55/,
-    );
-    // The reasons box is a disclosure inside the open settings card. Its caret follows its own
-    // open state (a named group), not the state of the card around it.
+    // The links to `#monitoring-recipient-recovery` land on a visible form.
+    expect(html).toMatch(/<div id="monitoring-settings"/);
+    expect(html).toMatch(/<section[^>]*id="monitoring-advanced-settings"/);
+    expect(html).toMatch(/<form[^>]*id="monitoring-recipient-recovery"/);
+    expect(html.match(/<details\b/g)).toHaveLength(1);
+    // The frequency is one group of radio buttons with the current value checked.
+    const frequency = /<fieldset id="monitoring-schedule-select"[\s\S]*?<\/fieldset>/.exec(
+      html,
+    )?.[0];
+    const radios = frequency?.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
+    expect(radios).toHaveLength(2);
+    expect(radios.every((radio) => radio.includes('name="schedule"'))).toBe(true);
+    const checked = radios.filter((radio) => /\schecked=""/.test(radio));
+    expect(checked).toHaveLength(1);
+    expect(checked[0]).toContain('value="daily"');
+    // The caret of the reasons follows its own open state (a named group).
     const reasons =
       /<details id="monitoring-email-reasons"[\s\S]*?<\/summary>/.exec(html)?.[0] ?? "";
     expect(reasons).toContain("group/reasons");
     expect(reasons).toContain("group-open/reasons:rotate-180");
-    expect(reasons).not.toMatch(/\sgroup-open:rotate-180/);
   });
 
   it("ignores malformed percent-encoding in the link cookie without throwing", () => {
@@ -944,7 +973,7 @@ describe("the monitoring pages", () => {
     );
   });
 
-  it("aligns workspace sign-in controls, workspace card buttons, and top bar with notice padding", () => {
+  it("links each workspace site, and shows one top bar with the notice below it", () => {
     const acquisition = page({ _tag: "Acquisition", sessionSiteId: null }, "en");
     expect(acquisition).not.toContain("sm:mt-7");
     expect(acquisition).toMatch(/<label[^>]*for="workspace-email"/);
@@ -966,8 +995,7 @@ describe("the monitoring pages", () => {
       "en",
     );
     const card = /<article[^>]*>[\s\S]*?<\/article>/.exec(workspace)?.[0] ?? "";
-    expect(card).toContain("flex-col");
-    expect(card).toContain("mt-auto");
+    expect(card).toContain(`href="/en/monitoring/${siteId}"`);
 
     const withNotice = renderToString(
       <MonitoringPage
@@ -982,9 +1010,8 @@ describe("the monitoring pages", () => {
       />,
     );
     expect(withNotice).toMatch(
-      /<div class="content-product px-4[^"]*">\s*<p id="monitoring-notice"/,
+      /<div class="content-product px-5[^"]*">\s*<p[^>]*id="monitoring-notice"[^>]*role="alert"/,
     );
-    expect(withNotice).toContain("text-error-strong");
     // Combined workspace back link and sign-out bar appears once, not in two separate chrome containers.
     const barMatches = withNotice.match(/monitoring-sign-out/g) ?? [];
     expect(barMatches).toHaveLength(1);
@@ -1019,7 +1046,7 @@ describe("the monitoring pages", () => {
     expect(setupHtml).not.toContain("text-base-content/60");
   });
 
-  it("does not duplicate first-scan card while a baseline scan is running and collapses extra scans", () => {
+  it("does not duplicate first-scan card while a baseline scan is running and shows the checks of one scan at a time", () => {
     const runningHtml = page(
       siteView({
         hasPolicy: false,
@@ -1038,42 +1065,7 @@ describe("the monitoring pages", () => {
     expect(runningHtml).toContain("loading-spinner");
     expect(runningHtml).not.toContain("Run one scan first");
 
-    const twoPoints = [
-      {
-        scanId: "scan-1",
-        completedAt: 1_800_000_000_000,
-        score: 82,
-        grade: "B",
-        stale: false,
-        checks: [
-          {
-            id: "1.1",
-            name: "robots.txt",
-            category: "Discovery",
-            minimumStatus: "pass" as const,
-            selected: true,
-            eligible: true,
-          },
-        ],
-      },
-      {
-        scanId: "scan-2",
-        completedAt: 1_799_000_000_000,
-        score: 70,
-        grade: "C",
-        stale: false,
-        checks: [
-          {
-            id: "1.1",
-            name: "robots.txt",
-            category: "Discovery",
-            minimumStatus: "pass" as const,
-            selected: true,
-            eligible: true,
-          },
-        ],
-      },
-    ];
+    const twoPoints = [startingPoint("scan-1"), startingPoint("scan-2")];
     const multiHtml = page(
       siteView({
         hasPolicy: false,
@@ -1089,8 +1081,11 @@ describe("the monitoring pages", () => {
       }),
       "en",
     );
-    expect(multiHtml).toContain('id="other-starting-scans"');
-    expect(multiHtml).toContain("lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]");
+    // The checks of the selected scan show once. The other scan is a tile with its own form.
+    expect(multiHtml).toContain('id="starting-point-scan-1"');
+    expect(multiHtml).toContain('id="starting-point-scan-2"');
+    expect(multiHtml.match(/type="checkbox"/g)).toHaveLength(1);
+    expect(multiHtml.match(/value="choose_baseline"/g)).toHaveLength(2);
 
     const scheduleHtml = page(
       siteView({
@@ -1106,8 +1101,7 @@ describe("the monitoring pages", () => {
       "en",
     );
     expect(scheduleHtml).toContain("has-[:checked]:border-primary");
-    expect(scheduleHtml).toContain("radio-primary");
-    expect(scheduleHtml).toContain("lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]");
+    expect(scheduleHtml.match(/type="radio"/g)).toHaveLength(2);
   });
 
   it("avoids viewport overflow on link pages and adds navigation and copy actions on link results", () => {

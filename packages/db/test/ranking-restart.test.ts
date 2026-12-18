@@ -83,6 +83,7 @@ describe("migration 0015: unranked pages", () => {
           scanId: "s5",
           reason: "checker_failed",
           methodologyVersion: "2027-01",
+          completedAt: 3,
         },
       ]);
     }).pipe(Effect.provide(layer)),

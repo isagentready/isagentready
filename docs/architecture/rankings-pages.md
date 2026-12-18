@@ -100,6 +100,14 @@ One rankings view is one D1 batch (`Rankings.pageView` in `packages/db/src/Ranki
 3. `searchTotal`: only with a search.
 4. `topDomains`: only on `/rankings`, the 10 domains of the `ItemList`.
 
+Three more statements give the numbers around the lists. Their cost is inferred from the index that they read, not measured:
+
+- `Rankings.listSizes` runs beside each rankings view and each view of the websites without a rank. It reads at most 101 rows per industry from `ranking_score_counts`, and one index entry per website without a rank.
+- `Rankings.rankOf` runs two times for a comparison. It reads the score counts and the ranked websites with the same score. A compared scan that is not the ranked scan has no place.
+- `Rankings.countRanked` gives the size of the ranked list on a page of websites without a rank.
+
+The new keys of the view models are optional. A web Worker of this version also reads a view of an older API Worker, and then leaves out the counts, the industry line, the scan days and the place.
+
 ### Method
 
 - Data: `packages/db/queries/fill.sql` at the production row counts (5 336 websites, 5 137 ranked, 15 374 scans, 72 995 category rows, 825 177 checkpoint rows), then migrations 0003 to 0011.
@@ -270,11 +278,12 @@ Compare shows the outcome for each site. A comparison of 2027-01 shows the categ
 
 ## Home page
 
-The home page shows the statistics of all ranked websites and the six best websites (`apps/web/src/slots/home-rankings.tsx`) in a balanced two-column grid.
+The home page shows the statistics of all ranked websites and the six best websites (`apps/web/src/slots/home-rankings.tsx`) in two or three columns. A phone shows three websites. The hero shows the four latest public results from the small breakpoint up.
 
 - `GET /pages/{locale}/home` of the API Worker gives `HomeView`: the statistics, the headline categories, the grade bands and six rows. It runs `Rankings.pageView` with a page size of 6 and no top list. It reads the score counts (at most 102 rows) and the rows of 6 websites with their highlights (inferred from the measured cost of 25 rows: about 780 rows read).
+- `HomeView.activity` comes from `Rankings.homeActivity`. It holds the latest public results, the number of scanned websites, their growth in the last twelve weeks and the ranked websites per grade. The latest results read an index. The growth reads one row per website, because `websites.inserted_at` has no index. The key is optional: with an older API Worker, the page omits the charts and the latest results.
 - The route loader waits for the data on the server, so the first HTML holds the values. Phoenix showed skeletons until the LiveView connected. A client navigation to the home page gets a promise and shows the skeletons until it resolves.
-- The animated statistic cards hold the final value in the server HTML and keep that value before scroll intersection so a card below the fold never shows 0.
+- The statistic cards hold the final value in the server HTML and have no count animation.
 - An empty D1 gives "0" and "0/100" in the cards and the "No rankings yet" state with the scan button. A failed API call, or a failed request of a client navigation, gives the two alerts of `HomeLive` ("Could not load stats", "Could not load rankings"). The page keeps the status 200, because its other content does not depend on the data.
 
 ## Categories, result sets and rows
