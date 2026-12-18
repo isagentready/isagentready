@@ -1,7 +1,6 @@
 /**
- * The OG card of a report 4.0 in the Grade Panel direction: a white left
- * panel with the brand, the domain and the four journey steps, and a full
- * bleed grade panel on the right in the color of the grade band.
+ * The OG card of a report 4.0: a white panel with the brand, the domain and
+ * the four steps of the agent, and a grade panel in the color of the grade band.
  */
 import { describe, expect, it } from "@effect/vitest";
 import { initWasm } from "@resvg/resvg-wasm";
@@ -12,6 +11,7 @@ import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { beforeAll } from "vite-plus/test";
@@ -21,16 +21,18 @@ import { isPng } from "../src/keys.ts";
 import {
   ARCHIVO_EXTRABOLD_ADVANCE,
   DISPLAY_FAMILY,
-  DM_SANS_BOLD_ADVANCE,
+  DM_SANS_MEDIUM_ADVANCE,
   fitDomain,
   OG_FONT_FAMILY,
   OG_HEIGHT,
+  OG_MIN_TEXT,
   OG_PIXEL_HEIGHT,
   OG_PIXEL_WIDTH,
   OG_WIDTH,
-  textWidth,
-} from "../src/og-card.ts";
-import { OG_MIN_TEXT, ogCardV4, TILE_INNER_WIDTH } from "../src/og-card-v4.ts";
+  PANEL_INNER_WIDTH,
+  SITE_INNER_WIDTH,
+} from "../src/og-panel.ts";
+import { ogCardV4 } from "../src/og-card-v4.ts";
 import { ogPng } from "../src/og-png.ts";
 import { gradePanelHex } from "../src/palette.ts";
 import { reportV4Model } from "../src/report-v4-model.ts";
@@ -113,6 +115,7 @@ const stepValues = (svg: string): ReadonlyArray<string> =>
 interface StepText {
   readonly x: number;
   readonly size: number;
+  readonly tracking: number;
   readonly text: string;
 }
 
@@ -123,13 +126,14 @@ interface StepGroup {
 
 const stepText = (body: string, part: "step-label" | "step-value"): StepText => {
   const pattern = new RegExp(
-    `<text data-part="${part}" x="([\\d.]+)"[^>]*font-size="([\\d.]+)"[^>]*>([^<]*)</text>`,
+    `<text data-part="${part}" x="([\\d.]+)"[^>]*font-size="([\\d.]+)"[^>]*letter-spacing="([-\\d.]+)"[^>]*>([^<]*)</text>`,
   );
   const match = pattern.exec(body);
   return {
     x: Number(match?.[1] ?? Number.NaN),
     size: Number(match?.[2] ?? Number.NaN),
-    text: unescape(match?.[3] ?? ""),
+    tracking: Number(match?.[3] ?? Number.NaN),
+    text: unescape(match?.[4] ?? ""),
   };
 };
 
@@ -146,6 +150,14 @@ const dutchCardTexts: RenderTexts = {
   notAvailable: "n.v.t.",
   notMeasurable: "Niet meetbaar",
   scoreUnavailable: "Score niet beschikbaar",
+  ogCard: {
+    ...englishTexts.ogCard,
+    yes: "Ja",
+    no: "Nee",
+    unknown: "Onbekend",
+    noGrade: "Geen cijfer",
+    scanUnfinished: "De scan is niet afgerond",
+  },
   v4: {
     ...englishTexts.v4,
     stepLabel: { get_in: "Toegang", find: "Vinden", read: "Lezen", act: "Handelen" },
@@ -180,7 +192,7 @@ describe("ogCardV4", () => {
     expect(runs).toContain("example.com");
     expect(runs).toEqual(expect.arrayContaining(["Get in", "Find", "Read", "Act"]));
     expect(runs).toContain("Yes");
-    expect(stepValues(svg)).toEqual(["Yes", "100", "100", "100 and 75"]);
+    expect(stepValues(svg)).toEqual(["Yes", "100", "100", "75"]);
     expect(runs).toContain("Grade A");
     expect(runs).toContain("96");
     expect(runs).toContain("out of 100");
@@ -219,20 +231,31 @@ describe("ogCardV4", () => {
     );
     expect(unavailable).toContain('fill="#525660"');
     expect(spokenText(unavailable)).toContain("No grade");
-    expect(spokenText(unavailable)).toContain("Score unavailable");
     expect(spokenText(unavailable)).toContain("Not scored");
+    expect(spokenText(unavailable)).toContain("Agent interfaces");
     expect(count(unavailable, "score")).toBe(0);
     expect(count(unavailable, "grade-label")).toBe(1);
     const notApplicable = ogCardV4(reportV4Model(gradeCV4(), "webmcpaudit"), englishTexts);
     expect(notApplicable).toContain('fill="#525660"');
     expect(spokenText(notApplicable)).toContain("Not applicable");
+    expect(spokenText(notApplicable)).toContain("Agent interfaces");
     expect(count(notApplicable, "score")).toBe(0);
   });
 
-  it("shows both values of Act in full when both categories score 100", () => {
-    const values = stepValues(card(perfectV4()));
-    expect(values[3]).toBe("100 and 100");
-    expect(values[3]).not.toContain("…");
+  it("shows the lowest score of the categories of Act, in the tone of that score", () => {
+    expect(stepValues(card(perfectV4()))[3]).toBe("100");
+    const report = scoredV4();
+    const low = ogCardV4(
+      reportV4Model({
+        ...report,
+        categories: Arr.map(report.categories, (category) =>
+          category.id === "interaction" ? { ...category, percentage: 12 } : category,
+        ),
+      }),
+      englishTexts,
+    );
+    expect(stepValues(low)[3]).toBe("12");
+    expect(low).toMatch(/fill="#B02A2A"[^>]*>12<\/text>/);
   });
 
   it("shows n/a for Act when neither category applies", () => {
@@ -240,9 +263,7 @@ describe("ogCardV4", () => {
   });
 
   it("shows one value for Act when Agent interfaces does not apply", () => {
-    const value = stepValues(card(gradeCV4()))[3] ?? "";
-    expect(value).not.toContain(" and ");
-    expect(value).not.toBe("");
+    expect(stepValues(card(gradeCV4()))[3]).toMatch(/^\d+$/);
   });
 
   it("uses the grade panel colors of the four tone bands", () => {
@@ -278,7 +299,7 @@ describe("ogCardV4", () => {
     expect(svg).toContain('fill="#525660"');
     expect(spokenText(svg)).toContain("No grade");
     expect(spokenText(svg)).toContain("Score unavailable");
-    expect(spokenText(svg)).toContain("The scan did not finish.");
+    expect(spokenText(svg)).toContain("The scan did not finish");
     expect(stepValues(svg)).toContain("Unknown");
     expect(stepValues(svg)).not.toContain("–");
     expect(count(svg, "score")).toBe(0);
@@ -289,32 +310,22 @@ describe("ogCardV4", () => {
     const svg = card(notMeasurableV4());
     expect(svg).toContain('fill="#525660"');
     expect(spokenText(svg)).toContain("No grade");
-    expect(spokenText(svg)).toContain("Score unavailable");
+    expect(spokenText(svg)).toContain("Not measurable");
+    expect(spokenText(svg)).not.toContain("Score unavailable");
     expect(spokenText(svg)).toContain("Bot challenge");
     expect(stepValues(svg)[0]).toBe("No");
     expect(count(svg, "score")).toBe(0);
     expect(count(svg, "step")).toBe(4);
   });
 
-  it("sizes a long domain smaller so it stays inside the white panel", () => {
-    const svg = card({ ...scoredV4(), domain: `${repeated("w", 160)}.com` });
-    const domain =
-      /<text data-part="domain" x="80" y="[\d.]+" fill="#16181F" font-family="Archivo" font-size="(\d+)"[^>]*letter-spacing="([-\d.]+)"[^>]*>([^<]*)<\/text>/.exec(
-        svg,
-      );
-    expect(domain).not.toBeNull();
-    const size = Number(domain?.[1] ?? 0);
-    const tracking = Number(domain?.[2] ?? 0);
-    const text = unescape(domain?.[3] ?? "");
-    expect(size).toBeLessThan(88);
-    expect(textWidth(text, size, "archivo", tracking)).toBeLessThanOrEqual(TILE_INNER_WIDTH);
-    expect(Str.endsWith("…")(text)).toBe(true);
-  });
-
-  it("keeps a normal domain at the large display size", () => {
+  it("puts the domain and the score on one baseline, and the steps and the caption on one", () => {
     const svg = card(scoredV4());
-    expect(svg).toMatch(/data-part="domain"[^>]*font-size="88"/);
-    expect(svg).toMatch(/data-part="domain"[^>]*fill="#16181F"/);
+    const baselineOf = (part: string): string | undefined =>
+      new RegExp(`data-part="${part}" x="[\\d.]+" y="([\\d.]+)"`).exec(svg)?.[1];
+    expect(baselineOf("domain")).toBeDefined();
+    expect(baselineOf("domain")).toBe(baselineOf("score"));
+    expect(baselineOf("step-value")).toBeDefined();
+    expect(baselineOf("step-value")).toBe(baselineOf("caption"));
   });
 
   it("holds no small text: no eyebrow, no subtitle, no category name", () => {
@@ -340,12 +351,16 @@ describe("ogCardV4", () => {
           Arr.reduce(
             Arr.fromIterable(group.label.text),
             0,
-            (total, character) => total + (advanceOf(dmsans, character) ?? 1) * group.label.size,
+            (total, character) =>
+              total + (advanceOf(dmsans, character) ?? 1) * group.label.size + group.label.tracking,
           ),
           Arr.reduce(
             Arr.fromIterable(group.value.text),
             0,
-            (total, character) => total + (advanceOf(archivo, character) ?? 1) * group.value.size,
+            (total, character) =>
+              total +
+              (advanceOf(archivo, character) ?? 1) * group.value.size +
+              group.value.tracking,
           ),
         ),
       }));
@@ -355,7 +370,7 @@ describe("ogCardV4", () => {
       expect(Arr.every(groups, (group) => !Str.includes("…")(group.value.text))).toBe(true);
       const last = widths[widths.length - 1];
       expect(last === undefined ? Number.NaN : last.x + last.width).toBeLessThanOrEqual(
-        OG_WIDTH - 420 - 72,
+        OG_WIDTH - 420,
       );
       for (let index = 1; index < widths.length; index++) {
         const previous = widths[index - 1];
@@ -370,14 +385,17 @@ describe("ogCardV4", () => {
   it.each([
     ["en", englishTexts],
     ["nl", dutchCardTexts],
-  ] as const)("wraps Score unavailable inside the grade panel in %s", (_locale, texts) => {
+  ] as const)("wraps the outcome inside the grade panel in %s", (_locale, texts) => {
     const archivo = fontBytes("Archivo-ExtraBold.ttf");
-    for (const report of [incompleteV4, notMeasurableV4]) {
+    for (const [report, heading] of [
+      [incompleteV4, texts.scoreUnavailable],
+      [notMeasurableV4, texts.notMeasurable],
+    ] as const) {
       const svg = ogCardV4(reportV4Model(report()), texts);
       const outcomes = Arr.map(
         Arr.fromIterable(
           Str.matchAll(
-            /<text data-part="outcome" x="836" y="[\d.]+"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g,
+            /<text data-part="outcome" x="832" y="[\d.]+"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g,
           )(svg),
         ),
         (match) => ({ size: Number(match[1]), text: unescape(match[2] ?? "") }),
@@ -388,7 +406,7 @@ describe("ogCardV4", () => {
           Arr.map(outcomes, (outcome) => outcome.text),
           " ",
         ),
-      ).toContain(texts.scoreUnavailable);
+      ).toBe(heading);
       for (const outcome of outcomes) {
         expect(outcome.size).toBeGreaterThanOrEqual(OG_MIN_TEXT);
         expect(outcome.text).not.toContain("…");
@@ -397,7 +415,7 @@ describe("ogCardV4", () => {
           0,
           (total, character) => total + (advanceOf(archivo, character) ?? 1) * outcome.size,
         );
-        expect(width).toBeLessThanOrEqual(420 - 56 * 2);
+        expect(width).toBeLessThanOrEqual(PANEL_INNER_WIDTH);
       }
     }
   });
@@ -485,16 +503,14 @@ describe("ogCardV4", () => {
   });
 });
 
-describe("the advance tables of fitDomain", () => {
+describe("the advance tables", () => {
   it.each([
     ["Archivo-ExtraBold.ttf", ARCHIVO_EXTRABOLD_ADVANCE],
-    ["DMSans-Bold.ttf", DM_SANS_BOLD_ADVANCE],
+    ["DMSans-Medium.ttf", DM_SANS_MEDIUM_ADVANCE],
   ] as const)("hold the advance widths of %s", (file, table) => {
     const bytes = fontBytes(file);
-    const characters =
-      file === "Archivo-ExtraBold.ttf"
-        ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzëéïöü0123456789.,-_ ·–/"
-        : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_ ";
+    const characters = Record.keys(table);
+    expect(characters.length).toBeGreaterThan(60);
     for (const character of characters) {
       expect({ character, advance: table[character] }).toEqual({
         character,
@@ -502,11 +518,43 @@ describe("the advance tables of fitDomain", () => {
       });
     }
   });
+});
 
-  it("fits a domain in Archivo", () => {
-    expect(fitDomain("fallow.tools", "archivo")).toEqual({ text: "FALLOW.TOOLS", size: 38 });
-    expect(fitDomain(`${repeated("w", 240)}.com`, "archivo").text).toMatch(/…$/);
+describe("fitDomain", () => {
+  const widthOf = (text: string, size: number): number =>
+    Arr.reduce(
+      Arr.fromIterable(text),
+      0,
+      (total, character) =>
+        total + ((advanceOf(fontBytes("Archivo-ExtraBold.ttf"), character) ?? 1) - 0.025) * size,
+    );
+
+  it("keeps a short domain on one line at the largest size", () => {
+    expect(fitDomain("fallow.tools")).toEqual({ size: 104, lines: ["fallow.tools"] });
   });
+
+  it("breaks a long domain after a hyphen or a dot", () => {
+    expect(fitDomain("catalogus.internationaal-voorbeeld.example.org")).toEqual({
+      size: 52,
+      lines: ["catalogus.internationaal-", "voorbeeld.example.org"],
+    });
+  });
+
+  it.each([`${repeated("sub.", 50)}example.com`, `${repeated("w", 160)}.com`, repeated("w", 160)])(
+    "cuts the start of %s and keeps the end",
+    (domain) => {
+      const fitted = fitDomain(domain);
+      const text = Arr.join(fitted.lines, "");
+      expect(fitted.size).toBe(44);
+      expect(fitted.lines.length).toBeLessThanOrEqual(2);
+      expect(Str.startsWith("…")(text)).toBe(true);
+      expect(Str.endsWith(Str.slice(1)(text))(domain)).toBe(true);
+      expect(text.length).toBeGreaterThan(10);
+      for (const line of fitted.lines) {
+        expect(widthOf(line, fitted.size)).toBeLessThanOrEqual(SITE_INNER_WIDTH);
+      }
+    },
+  );
 });
 
 describe("ogPng of a report 4.0", () => {

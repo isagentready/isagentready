@@ -67,6 +67,18 @@ export interface RenderTextsV4 {
   readonly checkpointPoints: (points: number) => string;
 }
 
+/** The texts that only the OG image has. */
+export interface OgCardTexts {
+  readonly yes: string;
+  readonly no: string;
+  readonly unknown: string;
+  readonly noGrade: string;
+  readonly scanUnfinished: string;
+  /** The note on the card of a report older than contract 4.0. */
+  readonly olderReport: (date: string) => string;
+  readonly earlierMethod: string;
+}
+
 export type RenderLocale = "en" | "nl";
 
 export interface RenderTexts {
@@ -121,6 +133,7 @@ export interface RenderTexts {
   readonly notAvailable: string;
   readonly ogAlt: (domain: string, score: number, grade: string) => string;
   readonly ogAltUnavailable: (domain: string) => string;
+  readonly ogCard: OgCardTexts;
   readonly v4: RenderTextsV4;
 }
 

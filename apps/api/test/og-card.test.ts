@@ -20,28 +20,34 @@ const reportOf = (scan: StoredScan) => {
   return { scan, report };
 };
 
-/** The subtitle under the domain: what the headline measures. */
-const subtitleOf = (svg: string): string | null =>
-  /letter-spacing="3">([^<]*)<\/text>/.exec(svg)?.[1] ?? null;
-
-/** The large score of the card, or `null` when the card shows no score. */
-const headlineOf = (svg: string): string | null =>
-  /font-size="128" font-weight="700" letter-spacing="-4">(\d+)<\/text>/.exec(svg)?.[1] ?? null;
+/** The text of each element of a part of the card, joined with a space. */
+const partOf = (svg: string, part: string): string =>
+  Arr.join(
+    Arr.map(
+      Arr.fromIterable(
+        Str.matchAll(new RegExp(`data-part="${part}"[^>]*>([^<]*)</text>`, "g"))(svg),
+      ),
+      (match) => match[1] ?? "",
+    ),
+    " ",
+  );
 
 describe("OG card of a report older than contract 4.0", () => {
   it("shows the site score on IsAgentReady", () => {
     const { scan, report } = reportOf(olderScan());
     const svg = ogCard(scan, report, "isagentready");
-    expect(headlineOf(svg)).toBe("70");
-    expect(subtitleOf(svg)).toBe("MEASURED STABLE-CORE COVERAGE");
+    expect(partOf(svg, "brand")).toBe("IsAgentReady.com");
+    expect(partOf(svg, "score")).toBe("70");
+    expect(partOf(svg, "caption")).toBe("out of 100");
   });
 
   it("shows no score on WebMCP Audit when the page shows no Agent interfaces score", () => {
     const { scan, report } = reportOf(olderScan());
     const svg = ogCard(scan, report, "webmcpaudit");
-    expect(headlineOf(svg)).toBeNull();
-    expect(svg).toContain("Score unavailable");
-    expect(subtitleOf(svg)).toBe("PROTOCOLS");
+    expect(partOf(svg, "brand")).toBe("WebMCP Audit");
+    expect(partOf(svg, "score")).toBe("");
+    expect(partOf(svg, "outcome")).toBe("Score unavailable");
+    expect(partOf(svg, "caption")).toBe("Protocols");
   });
 });
 
@@ -52,8 +58,8 @@ describe("OG card of a current v3 report of an API site on WebMCP Audit", () => 
     expect(headline.score).not.toBeNull();
     expect(headline.score).not.toBe(report.overall_score);
     const svg = ogCard(scan, report, "webmcpaudit");
-    expect(headlineOf(svg)).toBe(String(headline.score));
-    expect(svg).toContain(`font-size="32" font-weight="700">${headline.grade}</text>`);
+    expect(partOf(svg, "score")).toBe(String(headline.score));
+    expect(partOf(svg, "grade-label")).toBe(`Grade ${headline.grade}`);
     // The score is the score of one category, so the card names that category.
     const label = Option.getOrNull(
       Option.flatMapNullishOr(
@@ -62,6 +68,6 @@ describe("OG card of a current v3 report of an API site on WebMCP Audit", () => 
       ),
     );
     expect(label).not.toBeNull();
-    expect(subtitleOf(svg)).toBe(Str.toUpperCase(label ?? ""));
+    expect(partOf(svg, "caption")).toBe(`${label}, out of 100`);
   });
 });

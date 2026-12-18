@@ -11,7 +11,7 @@ import { Resvg } from "@resvg/resvg-wasm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { isPng } from "./keys.ts";
-import { OG_FONT_FAMILY, OG_PIXEL_WIDTH } from "./og-card.ts";
+import { OG_FONT_FAMILY, OG_PIXEL_WIDTH } from "./og-panel.ts";
 
 export class OgRenderFailed extends Schema.TaggedError<OgRenderFailed>()(
   "@isagentready/rendering/OgRenderFailed",

@@ -77,7 +77,7 @@ Option 1. It keeps the layout of the Phoenix report, makes a better tagged struc
 
 ### Options
 
-1. **SVG plus resvg in the Worker (chosen).** `ogCardSvg` (report v3) and `ogCardV4` (report 4.0, `packages/rendering`) draw the card with fixed coordinates in a frame of 1200 by 630 units: for report v3 the radar, the domain, the score, the grade and the category bars; for report 4.0 the domain, the score, the grade and the journey tiles (see "Report 4.0"). `ogPng` rasterizes it with `@resvg/resvg-wasm` 2.6.2 at twice that size, 2400 by 1260 pixels, the density of the production image. resvg gets the two DM Sans TrueType files and the Archivo ExtraBold TrueType file as bytes, and loads no system font.
+1. **SVG plus resvg in the Worker (chosen).** `ogCardSvg` (report v3) and `ogCardV4` (report 4.0, `packages/rendering`) draw the card with fixed coordinates in a frame of 1200 by 630 units. Both use the Grade Panel layout of `og-panel.ts` (see "The OG card"). `ogPng` rasterizes it with `@resvg/resvg-wasm` 2.6.2 at twice that size, 2400 by 1260 pixels, the density of the production image. resvg gets the two DM Sans TrueType files and the Archivo ExtraBold TrueType file as bytes, and loads no system font.
 2. **Browser Rendering screenshot** of the Phoenix card HTML, as production does today.
 3. **Satori plus resvg.** Satori turns JSX with flexbox into SVG. The card has a fixed layout, so the flexbox engine adds size and no function.
 
@@ -123,27 +123,45 @@ Cost at the worst case of "Limits and abuse": 5 000 renders a day at 0.224 s (th
 
 ### Decision
 
-Option 1. Limits: the size of a text in resvg is not available to the SVG builder, so `fitDomain` has a table of advance widths for the characters of a domain, one for DM Sans Bold (report v3) and one for Archivo ExtraBold (report 4.0); another character counts as the widest. A test reads each width from the font file. A second test reads the `cmap` table of each bundled font and checks that each character of each card text has a glyph in the font that draws it: the old 4.0 card had the "≥" sign, which DM Sans does not have, and resvg drew a missing-glyph box.
+Option 1. Limits: the size of a text in resvg is not available to the SVG builder, so `fitDomain` has a table of advance widths for the characters of a domain, one for DM Sans Medium and one for Archivo ExtraBold; another character counts as the widest. A test reads each width from the font file. A second test reads the `cmap` table of each bundled font and checks that each character of each card text has a glyph in the font that draws it: the old 4.0 card had the "≥" sign, which DM Sans does not have, and resvg drew a missing-glyph box.
 
 ## Report 4.0
 
-A scan under methodology `2027-01` has report contract 4.0. Both outputs read `reportV4Model(report)`: it bounds and cleans each text with `plainText` (the bounds of "Untrusted text"), and it takes each color from a fixed table. The owner chose layout "B+C 2" for the 4.0 result page (branch `feat/result-view-2027-01`) and variant B, the journey tiles, for the OG card (2026-12-04). The outputs follow that choice. There is no radar: a radar of four axes is a diamond, and a site without agent interfaces (about three of four sites) gets a triangle.
+A scan under methodology `2027-01` has report contract 4.0. Both outputs read `reportV4Model(report)`: it bounds and cleans each text with `plainText` (the bounds of "Untrusted text"), and it takes each color from a fixed table. The owner chose layout "B+C 2" for the 4.0 result page (branch `feat/result-view-2027-01`) on 2026-12-04, and the Grade Panel for the OG card on 2026-12-18. The outputs follow that choice. There is no radar: a radar of four axes is a diamond, and a site without agent interfaces (about three of four sites) gets a triangle.
 
 The journey has four steps: Get in (the access gate), Find (Access and discovery), Read (Readable content) and Act (Interaction, and Agent interfaces when the site advertises an interface). The result view groups the categories the same way (`journeySteps` and `stepOf` in the model).
 
 | Part | OG image | PDF report |
 | --- | --- | --- |
-| Score and grade | Large score in Archivo, "/100", grade badge | Gauge with the score, grade badge |
-| Journey / Categories | Four tiles: the step name and one large value. Get in: a check mark, a cross or a dash. Act with two values when Agent interfaces applies ("100 · 70"). The colour bar of a tile is the tone of its weakest category. | Cover: one dedicated access status bar ("Get in") and four individual category cards in their category colors, each with its journey step label, score and grade |
+| Score and grade | A panel in the color of the grade with the grade, the score and "out of 100" | Gauge with the score, grade badge |
+| Journey / Categories | Four columns: the step name and one large value. Get in: "Yes", "No" or "Unknown". Act shows the lower score of Interaction and Agent interfaces. The value has the tone of the weakest category. | Cover: one dedicated access status bar ("Get in") and four individual category cards in their category colors, each with its journey step label, score and grade |
 | How the score is built | | Page 2: one 100-point bar where every scored category carries its own label and category color, then one row per category with share, percentage, grade and severity-colored points lost |
 | Grade scale | | Five bands with a marker at the score, with an accessible label |
 | Colors | Green from the second-highest band (75), orange from the third (60), red below. The category colors are the `--color-cat-*` tokens of `packages/ui`. | The same |
 | Category that does not apply | Left out of the step value | A row with the reason, for example "the site advertises no API or MCP server" |
 | What to fix first, detailed results, panels | | Starts on Page 2 right below the score breakdown, ordered by headline points lost with numbered fix steps and verification commands; `@page` margin boxes draw running headers and pinned footers with page counts (`REPORT_TEMPLATE_VERSION` 4) |
 
-The OG card is read as a thumbnail of about 500 pixels wide. It holds no small text: no eyebrow, no subtitle, no category name and no thin bar. No text is smaller than 4 % of the card height (`OG_MIN_TEXT`, 26 units of 630). A test checks the size of every text element of the card in each state (scored, grade C, not measurable, incomplete) and in both locales. A second test checks that each step label and value fits its tile with the advance widths of the font file, and that no label or value is cut with an ellipsis (a cut text always fits). The cases include an Act step with two values of 100 and an Act step where no category applies.
+### The OG card
 
-A not-measurable scan read a challenge or an error page. The OG card shows the domain, "Not measurable", the shield and one short reason line ("Bot challenge"). It has no score, grade or tiles. The PDF shows the blocker and the one remedy of the report (texts of the `scanner` catalog in the locale of the report), the homepage access facts and "Let agents in, then rescan" on the cover. Page 2 has the category rows with "Not scored" and the robots.txt groups that AI crawlers follow, as robots.txt lines (each line cleaned and bounded on its own). An older report without a blocker or a remedy gets the general texts of the rendering catalog. It has no action plan, no checkpoint tables and no panels: contract 4.0 gives no checkpoint, issue or panel entry behind a failed gate, because they describe the challenge page. `REPORT_TEMPLATE_VERSION` is 3. An incomplete scan shows "Score unavailable" and a dash for each step without a score.
+`panelCardSvg` in `og-panel.ts` draws every card. A white panel holds the brand, the domain and the detail. The grade panel holds the grade, the score and a caption. The domain and the score share one baseline. The last line of the detail and the caption share another.
+
+| Card | Detail | Grade panel |
+| --- | --- | --- |
+| Report 4.0 | The four steps | The grade, the score and "out of 100" |
+| Report 4.0, not measurable | The four steps | "No grade", "Not measurable" and the access reason |
+| Report 4.0, incomplete | The four steps | "No grade", "Score unavailable" and "The scan did not finish" |
+| WebMCP Audit | The four steps | The grade and the score of Agent interfaces, or "Not applicable" or "Not scored" |
+| Older report | The date of the report and a note on the earlier method | The grade, the score and "out of 100" |
+
+A domain has one line from 104 to 64 units, or two lines from 60 to 44 units. The break comes after a dot or a hyphen. A longer domain loses its start, because the end names the site.
+
+People read the card as a thumbnail of about 500 pixels wide. No text is smaller than 4 % of the card height (`OG_MIN_TEXT`, 26 units of 630). A test checks the size of every text element in each state and in both locales. A second test checks that each step label and value fits its column with the advance widths of the font file.
+
+A change of the card must raise `OG_CARD_VERSION`. The route serves a stored image of the current version without a new render.
+
+The pages without a scan use a static image for each site (`SHARE_IMAGE_PATH` in `keys.ts`, files in `apps/web/public/images`). Give a new design a new file name, because social sites cache an image by its URL.
+
+A not-measurable scan read a challenge or an error page. The PDF shows the blocker and the one remedy of the report (texts of the `scanner` catalog in the locale of the report), the homepage access facts and "Let agents in, then rescan" on the cover. Page 2 has the category rows with "Not scored" and the robots.txt groups that AI crawlers follow, as robots.txt lines (each line cleaned and bounded on its own). An older report without a blocker or a remedy gets the general texts of the rendering catalog. It has no action plan, no checkpoint tables and no panels: contract 4.0 gives no checkpoint, issue or panel entry behind a failed gate, because they describe the challenge page. `REPORT_TEMPLATE_VERSION` is 3. An incomplete scan shows "Score unavailable".
 
 ### Proof of 2026-12-04
 
@@ -226,7 +244,8 @@ The maintainer chose Archivo on 2026-12-07 (plan `ui-improvements-2026-12`, item
 | --- | --- | --- |
 | `reportModel(report, storedScan)` | `packages/rendering/src/report-model.ts` | `ReportGenerator.report_input/2` |
 | `reportHtml({ model, texts, fonts, generatedAt })` | `packages/rendering/src/report-html.ts` | `report.html.heex` |
-| `ogModel(report)`, `ogCardSvg(model, texts)`, `fitDomain`, `ogFrame` | `packages/rendering/src/og-card.ts` | `og_image.html.heex`, `OgImageGenerator.build_radar_svg/1` |
+| `panelCardSvg(card)`, `fitDomain` | `packages/rendering/src/og-panel.ts` | new: the layout of every OG card |
+| `ogModel(report)`, `ogCardSvg(model, texts)` | `packages/rendering/src/og-card.ts` | `og_image.html.heex`, for an older report |
 | `reportV4Model(report)` | `packages/rendering/src/report-v4-model.ts` | new: the model of both outputs of a report 4.0 |
 | `ogCardV4(model, texts)` | `packages/rendering/src/og-card-v4.ts` | `og_image.html.heex`, for report 4.0 |
 | `reportHtmlV4(report, options)` | `packages/rendering/src/report-v4.ts` | `report.html.heex`, for report 4.0 |
@@ -282,7 +301,7 @@ Both live in the private R2 bucket of the scan pipeline (`ScanDocuments`), next 
 | --- | --- | --- |
 | `?scan_id=<id>`: a named scan | `public, max-age=31536000, immutable` | The image of a scan never changes. |
 | No `scan_id`: the latest scan of the domain | `public, max-age=300` | `ETag: "og-v<card version>-<scan id>"`; `If-None-Match` gets `304`. |
-| No completed scan, an invalid domain, a render that runs or is over a limit | `302` to `/images/og-default.png`, `public, max-age=60` | |
+| No completed scan, an invalid domain, a render that runs or is over a limit | `302` to the static image of the site, `public, max-age=60` | |
 
 Named invalidation: a new completed scan of the site. The URL without `scan_id` then resolves to the new scan id, so the `ETag` changes and a cache gets the new image within 5 minutes. The scan page links the URL with `scan_id`, which never needs an invalidation.
 
@@ -429,7 +448,7 @@ Measure there: the session time of a print (`X-Browser-Ms-Used` is not sent on a
 2. **A report that fails three renders, or that finds no gate slot in 90 questions,** stays `pending`. A second start of the same request is the same finished run. Should the leads unit start a new run with an attempt number, or should a cron job retry pending requests once a day?
 3. **Font licence.** Resolved on 2026-12-03: the owner keeps Clash Display, and the repository holds no copy of its files. The licence allows the web font and the PDF embedding; it does not allow redistribution through a repository. See "Fonts". The Elixir copy in `priv/static/fonts/clash-display/` goes with the Elixir code in phase 12. Changed on 2026-12-07: the maintainer chose Archivo (OFL) for the headings, and the install-time download of Clash Display is gone.
 4. **R2 lifecycle** for old OG versions: 180 days on `og/` (proposal).
-5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static `og-default.png`, as in Phoenix.
+5. **The OG image of other pages.** Only the scan pages have a dynamic image; the other pages use the static image of the site.
 
 ## Lane results
 

@@ -19,7 +19,7 @@ export const REPORT_TEMPLATE_VERSION = 6;
  * The scan page puts the version in the image URL (`v`), so a cache that
  * holds an immutable card of the old version does not serve it again.
  */
-export const OG_CARD_VERSION = 4;
+export const OG_CARD_VERSION = 5;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -43,6 +43,15 @@ export const ogObjectKey = (
   version: number = OG_CARD_VERSION,
   site: "isagentready" | "webmcpaudit" = "isagentready",
 ): string => `og/scan/${scanId}/v${version}${site === "isagentready" ? "" : `-${site}`}.png`;
+
+/**
+ * The static share image of each site, for a page without its own image. A new
+ * design gets a new file name: social sites cache an image by its URL.
+ */
+export const SHARE_IMAGE_PATH = {
+  isagentready: "/images/share-card.png",
+  webmcpaudit: "/images/share-card-webmcpaudit.png",
+} as const;
 
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

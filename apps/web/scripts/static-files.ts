@@ -22,5 +22,11 @@ export const phoenixFiles: ReadonlyArray<string> = [
  */
 export const ownedFiles: ReadonlyArray<string> = ["llms.txt", "llms-full.txt"];
 
+/** The default share image of each site (`SHARE_IMAGE_PATH` of the rendering package). */
+export const shareImages: ReadonlyArray<string> = [
+  "images/share-card.png",
+  "images/share-card-webmcpaudit.png",
+];
+
 /** Every static file that the web app serves. */
-export const staticFiles: ReadonlyArray<string> = [...phoenixFiles, ...ownedFiles];
+export const staticFiles: ReadonlyArray<string> = [...phoenixFiles, ...ownedFiles, ...shareImages];

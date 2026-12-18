@@ -19,6 +19,8 @@ describe("pageHead", () => {
     expect(head.meta[0]).toEqual({ title: "IsAgentReady · AI Agent Readiness Scanner" });
     expect(meta(head, "og:title")).toBe("IsAgentReady - AI Agent Readiness Scanner");
     expect(meta(head, "robots")).toBe("index, follow");
+    expect(meta(head, "og:image")).toBe("https://isagentready.com/images/share-card.png");
+    expect(JSON.stringify(head.scripts)).toContain("/android-chrome-512x512.png");
     expect(head.links[0]).toEqual({ rel: "canonical", href: "https://isagentready.com" });
   });
 
@@ -45,6 +47,14 @@ describe("pageHead", () => {
       title: "IsAgentReady Blog",
       href: "/nl/feed.xml",
     });
+  });
+
+  it("uses the share image of WebMCP Audit on its own host", () => {
+    const shell = { ...defaultShellConfig, siteKey: sites.webmcpaudit.key };
+    const head = pageHead({ context: { shell, locale: "en" }, pathname: "/en/" });
+    expect(meta(head, "og:image")).toBe(
+      "https://webmcpaudit.com/images/share-card-webmcpaudit.png",
+    );
   });
 
   it("appends the page nodes to the site graph", () => {

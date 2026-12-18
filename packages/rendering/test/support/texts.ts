@@ -68,6 +68,15 @@ export const englishTexts: RenderTexts = {
   ogAlt: (domain, score, grade) =>
     `AI agent readiness of ${domain}: ${score} out of 100, grade ${grade}`,
   ogAltUnavailable: (domain) => `AI agent readiness of ${domain}: score unavailable`,
+  ogCard: {
+    yes: "Yes",
+    no: "No",
+    unknown: "Unknown",
+    noGrade: "No grade",
+    scanUnfinished: "The scan did not finish",
+    olderReport: (date) => `Older report of ${date}.`,
+    earlierMethod: "Its score uses the earlier method.",
+  },
   v4: {
     headlineScore: "Headline score",
     grade: "Grade",

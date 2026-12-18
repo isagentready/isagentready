@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import { repeated } from "./support/repeat.ts";
 import { initWasm } from "@resvg/resvg-wasm";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm?inline";
 import * as Arr from "effect/Array";
@@ -9,14 +8,8 @@ import * as Str from "effect/String";
 import { beforeAll } from "vite-plus/test";
 import { ogFontBytes } from "../src/fonts.ts";
 import { isPng } from "../src/keys.ts";
-import {
-  fitDomain,
-  OG_BACKGROUND,
-  OG_PIXEL_HEIGHT,
-  OG_PIXEL_WIDTH,
-  ogCardSvg,
-  ogModel,
-} from "../src/og-card.ts";
+import { ogCardSvg, ogModel } from "../src/og-card.ts";
+import { OG_PIXEL_HEIGHT, OG_PIXEL_WIDTH } from "../src/og-panel.ts";
 import { ogPng } from "../src/og-png.ts";
 import { hasHiddenCharacters, markupShape, outside, strayAngles } from "./support/markup.ts";
 import {
@@ -57,40 +50,96 @@ const pngSize = (png: Uint8Array): { readonly width: number; readonly height: nu
 };
 
 describe("ogModel", () => {
-  it("reads the score, the grade and the five categories", () => {
+  it("reads the domain, the score, the grade and the date", () => {
     const report = v3(completeCurrentScan(), "example.com");
-    const model = ogModel(report);
-    expect(model).toMatchObject({ domain: "example.com", score: 100, grade: "A+" });
-    for (const category of report.categories) {
-      expect(Reflect.get(model.categories, category.id)).toBe(category.percentage);
-    }
+    expect(ogModel(report)).toEqual({
+      domain: "example.com",
+      result: { score: 100, grade: "A+" },
+      scannedAt: report.scanned_at,
+      headlineCategory: null,
+    });
   });
 
   it("has no score when the grade is missing", () => {
     const model = ogModel({ ...v3(reportScan()), letter_grade: null });
-    expect(model.score).toBeNull();
-    expect(model.grade).toBeNull();
+    expect(model.result).toBeNull();
   });
 });
 
-describe("fitDomain", () => {
-  it("keeps a short domain at the largest size", () => {
-    expect(fitDomain("example.com")).toEqual({ text: "EXAMPLE.COM", size: 38 });
-  });
-
-  it("shrinks a longer domain", () => {
-    expect(fitDomain("a-rather-long-subdomain.example-company.co.uk").size).toBeLessThan(38);
-  });
-
-  it("cuts a domain that does not fit at the smallest size", () => {
-    const fitted = fitDomain(`${repeated("w", 240)}.com`);
-    expect(fitted.size).toBe(22);
-    expect(Str.endsWith("…")(fitted.text)).toBe(true);
-    expect(fitted.text.length).toBeLessThan(40);
-  });
-});
+/** The texts of the card, in order. */
+const textsOf = (svg: string): ReadonlyArray<string> =>
+  Arr.map(
+    Arr.fromIterable(Str.matchAll(/<text[^>]*>([^<]*)<\/text>/g)(svg)),
+    (match) => match[1] ?? "",
+  );
 
 describe("ogCardSvg", () => {
+  const report = {
+    ...v3(completeCurrentScan(), "example.com"),
+    scanned_at: "2026-11-02T10:00:00Z",
+  };
+
+  it("shows the date and the method of an older report next to its grade", () => {
+    const svg = ogCardSvg(ogModel(report, { score: 64, grade: "C" }), englishTexts);
+    expect(textsOf(svg)).toEqual([
+      "IsAgentReady.com",
+      "example.com",
+      "Older report of November 2, 2026.",
+      "Its score uses the earlier method.",
+      "Grade C",
+      "64",
+      "out of 100",
+    ]);
+    expect(svg).toContain('height="630" fill="#8A5306"');
+  });
+
+  it("keeps the longest Dutch date and the note on two lines", () => {
+    const svg = ogCardSvg(ogModel({ ...report, scanned_at: "2026-09-28T10:00:00Z" }), {
+      ...englishTexts,
+      locale: "nl",
+      ogCard: {
+        ...englishTexts.ogCard,
+        olderReport: (date) => `Ouder rapport van ${date}.`,
+        earlierMethod: "De score gebruikt de vorige methode.",
+      },
+    });
+    expect(textsOf(svg)).toEqual(
+      expect.arrayContaining([
+        "Ouder rapport van 28 september 2026.",
+        "De score gebruikt de vorige methode.",
+      ]),
+    );
+  });
+
+  it("leaves the date out when the report has none", () => {
+    const svg = ogCardSvg(ogModel({ ...report, scanned_at: null }), englishTexts);
+    expect(textsOf(svg)).toContain("Its score uses the earlier method.");
+    expect(svg).not.toContain("Older report of");
+  });
+
+  it("names the category on the card of WebMCP Audit", () => {
+    const svg = ogCardSvg(
+      ogModel(report, { score: 81, grade: "B", category: "Agent protocols" }),
+      englishTexts,
+    );
+    expect(textsOf(svg)).toEqual(
+      expect.arrayContaining(["WebMCP Audit", "81", "Agent protocols,", "out of 100"]),
+    );
+  });
+
+  it("shows no score and no note on the method without a score", () => {
+    const svg = ogCardSvg(ogModel(report, { score: null, grade: null }), englishTexts);
+    expect(textsOf(svg)).toEqual([
+      "IsAgentReady.com",
+      "example.com",
+      "Older report of November 2, 2026.",
+      "No grade",
+      "Score",
+      "unavailable",
+    ]);
+    expect(svg).toContain('height="630" fill="#525660"');
+  });
+
   it("is deterministic and references nothing", () => {
     const model = ogModel(v3(completeCurrentScan(), "example.com"));
     const svg = ogCardSvg(model, englishTexts);
@@ -111,17 +160,6 @@ describe("ogCardSvg", () => {
       expect(hasHiddenCharacters(svg)).toBe(false);
     },
   );
-});
-
-describe("the card background", () => {
-  // resvg shades each pixel of a gradient or a pattern. A field over the whole
-  // card at 2400 by 1260 pixels took most of the render time (measured: 360 ms
-  // of CPU against 91 ms with ellipses and one grid path).
-  it("shades only the area of each color field, and draws the grid as one path", () => {
-    expect(OG_BACKGROUND).not.toContain("<pattern");
-    expect(OG_BACKGROUND).not.toMatch(/<rect[^>]*fill="url\(#mesh-/);
-    expect(Str.split("<ellipse")(OG_BACKGROUND).length - 1).toBe(3);
-  });
 });
 
 describe("ogPng", () => {

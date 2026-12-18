@@ -117,6 +117,15 @@ export const renderTexts = (locale: RenderLocale): RenderTexts => {
       }),
     ogAltUnavailable: (domain) =>
       t("AI agent readiness of %{domain}: score unavailable", { domain }),
+    ogCard: {
+      yes: t("Yes"),
+      no: t("No"),
+      unknown: t("Unknown"),
+      noGrade: t("No grade"),
+      scanUnfinished: t("The scan did not finish"),
+      olderReport: (date) => t("Older report of %{date}.", { date }),
+      earlierMethod: t("Its score uses the earlier method."),
+    },
     v4: {
       headlineScore: t("Headline score"),
       grade: t("Grade"),
