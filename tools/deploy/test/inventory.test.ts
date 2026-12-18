@@ -356,4 +356,34 @@ describe("inventoryScope of this repository", () => {
         );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it.effect(
+    "includes browser routes, client modules and UI sources when includeBrowser is true",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = fileURLToPath(new URL("../../..", import.meta.url));
+        const tracked = trackedPaths(yield* git(root, ["ls-files", "--stage", "-z"]));
+        const scope = yield* inventoryScope(
+          tracked,
+          (file) =>
+            fs
+              .readFileString(path.join(root, file))
+              .pipe(Effect.mapError(() => new DeployError({ message: `cannot read ${file}` }))),
+          parseSync,
+          { includeBrowser: true },
+        );
+        expect(scope.files).toContain("apps/web/src/routes/__root.tsx");
+        expect(scope.files).toContain("apps/web/src/client/browser-coverage.ts");
+        expect(scope.files).toContain("packages/ui/src/core/button.tsx");
+        expect(scope.files).not.toContain("apps/web/src/routeTree.gen.ts");
+        expect(scope.files).not.toContain("apps/web/src/Website.ts");
+        expect(scope.files).not.toContain("apps/web/src/server.ts");
+        for (const file of scope.files) {
+          expect(file).not.toMatch(/^apps\/web\/src\/server\//);
+          expect(file).not.toMatch(/\/(?:test|fixtures)\/|\.test\.tsx?$|\.stories\.tsx?$/);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

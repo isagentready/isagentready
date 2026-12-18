@@ -7,6 +7,7 @@ import * as Redacted from "effect/Redacted";
 import { searchIndexing } from "@isagentready/api/indexing";
 import { analyticsBindings } from "./shell/analytics-bindings.ts";
 import { websiteAssets } from "./shell/asset-headers.ts";
+import { browserCoverageBindings } from "./shell/browser-coverage-bindings.ts";
 import { rankingsNoticeBindings } from "./shell/rankings-notice-binding.ts";
 import { zoneRoutes } from "./shell/zone-routes.ts";
 
@@ -19,6 +20,8 @@ const websiteEnv = {
   ),
   // The PostHog project of the stage (`shell/analytics-bindings.ts`), read by `shell/config.ts`.
   ...analyticsBindings,
+  // The Fallow Cloud browser coverage settings of the stage (`shell/browser-coverage-bindings.ts`).
+  ...browserCoverageBindings,
   // The public contact address of the contact page (`shell/config.ts`).
   CONTACT_EMAIL: Config.String("CONTACT_EMAIL").pipe(Config.withDefault("")),
   // The rankings rebuild notice of the stage (`shell/rankings-notice-binding.ts`).

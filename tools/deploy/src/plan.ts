@@ -21,7 +21,8 @@ export const resolveFallowProjectId = (variables: NodeJS.ProcessEnv): string => 
 
 const DEFAULT_ENDPOINT = "https://api.fallow.cloud";
 const FULL_KEY_PREFIX = "fallow_live_k1_";
-const INGEST_KEY_PREFIXES = ["fallow_pub_k1_", "fallow_srv_k1_"] as const;
+const PUBLISHABLE_KEY_PREFIX = "fallow_pub_k1_";
+const INGEST_KEY_PREFIXES = [PUBLISHABLE_KEY_PREFIX, "fallow_srv_k1_"] as const;
 
 const isIngestKey = (key: string): boolean =>
   Arr.some(INGEST_KEY_PREFIXES, (prefix) => Str.startsWith(prefix)(key));
@@ -59,6 +60,7 @@ export type DeployPlan =
       readonly _tag: "WithCoverage";
       readonly apiKey: Redacted.Redacted<string>;
       readonly endpoint: string;
+      readonly browserCoverage: boolean;
     };
 
 type Variables = NodeJS.ProcessEnv;
@@ -75,13 +77,14 @@ const value = (variables: Variables, name: string): string => variables[name] ??
 export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, DeployError> => {
   const apiKey = value(variables, "FALLOW_API_KEY");
   const ingestKey = value(variables, "FALLOW_INGEST_KEY");
-  if (apiKey === "" && ingestKey === "") {
+  const browserIngestKey = value(variables, "FALLOW_BROWSER_INGEST_KEY");
+  if (apiKey === "" && ingestKey === "" && browserIngestKey === "") {
     return Effect.succeed({ _tag: "WithoutCoverage" });
   }
   if (!Str.startsWith(FULL_KEY_PREFIX)(apiKey)) {
     return Effect.fail(
       new DeployError({
-        message: `FALLOW_API_KEY must be a full key (prefix ${FULL_KEY_PREFIX}) when FALLOW_INGEST_KEY is set.`,
+        message: `FALLOW_API_KEY must be a full key (prefix ${FULL_KEY_PREFIX}) when FALLOW_INGEST_KEY or FALLOW_BROWSER_INGEST_KEY is set.`,
       }),
     );
   }
@@ -92,11 +95,19 @@ export const deployPlan = (variables: Variables): Effect.Effect<DeployPlan, Depl
       }),
     );
   }
+  if (browserIngestKey !== "" && !Str.startsWith(PUBLISHABLE_KEY_PREFIX)(browserIngestKey)) {
+    return Effect.fail(
+      new DeployError({
+        message: `FALLOW_BROWSER_INGEST_KEY must be a publishable key (prefix ${PUBLISHABLE_KEY_PREFIX}).`,
+      }),
+    );
+  }
   const endpoint = value(variables, "FALLOW_API_URL");
   return Effect.succeed({
     _tag: "WithCoverage",
     apiKey: Redacted.make(apiKey),
     endpoint: endpoint === "" ? DEFAULT_ENDPOINT : endpoint,
+    browserCoverage: browserIngestKey !== "",
   });
 };
 
@@ -180,6 +191,16 @@ const UPLOAD_EXIT_CODES: Readonly<Record<number, string>> = {
   13: "server error",
 };
 
+const uploadFailureDetail = (cause: {
+  readonly message: string;
+  readonly exitCode?: number | undefined;
+}): string => {
+  const meaning = cause.exitCode === undefined ? undefined : UPLOAD_EXIT_CODES[cause.exitCode];
+  return meaning === undefined
+    ? cause.message
+    : `${Str.replace(/\.$/, "")(cause.message)} (${meaning}).`;
+};
+
 /**
  * The message of a failed inventory upload. It does not claim that Fallow Cloud has no inventory:
  * after a network error, the server can have it. A documented fallow exit code gets its meaning.
@@ -187,14 +208,8 @@ const UPLOAD_EXIT_CODES: Readonly<Record<number, string>> = {
 export const inventoryFailureMessage = (
   sha: string,
   cause: { readonly message: string; readonly exitCode?: number | undefined },
-): string => {
-  const meaning = cause.exitCode === undefined ? undefined : UPLOAD_EXIT_CODES[cause.exitCode];
-  const detail =
-    meaning === undefined
-      ? cause.message
-      : `${Str.replace(/\.$/, "")(cause.message)} (${meaning}).`;
-  return `The inventory upload of ${sha} did not complete: ${detail} The deploy continues. Upload the inventory again with a new deploy.`;
-};
+): string =>
+  `The inventory upload of ${sha} did not complete: ${uploadFailureDetail(cause)} The deploy continues. Upload the inventory again with a new deploy.`;
 
 /**
  * The fixed text of a platform error. The message of a platform error holds the command line of
@@ -211,6 +226,42 @@ export const inventoryFailure = (
 ): DeployError =>
   new DeployError({
     message: inventoryFailureMessage(
+      sha,
+      error._tag === "PlatformError"
+        ? { message: platformFailureText(error) }
+        : { message: error.message, exitCode: error.exitCode },
+    ),
+  });
+
+/** The arguments of `fallow coverage upload-source-maps` for the web client bundle. */
+export const sourceMapsArgs = (
+  projectId: string,
+  sha: string,
+  endpoint: string = DEFAULT_ENDPOINT,
+  dir: string = "apps/web/dist/client",
+): ReadonlyArray<string> => [
+  "coverage",
+  "upload-source-maps",
+  `--dir=${dir}`,
+  `--repo=${projectId}`,
+  `--git-sha=${sha}`,
+  `--endpoint=${endpoint}`,
+];
+
+/** The message of a failed client source-map upload. */
+const sourceMapsFailureMessage = (
+  sha: string,
+  cause: { readonly message: string; readonly exitCode?: number | undefined },
+): string =>
+  `The client source-map upload of ${sha} did not complete: ${uploadFailureDetail(cause)} Upload the source maps again with a new deploy.`;
+
+/** The deploy error of a failed client source-map upload. */
+export const sourceMapsFailure = (
+  sha: string,
+  error: DeployError | PlatformError.PlatformError,
+): DeployError =>
+  new DeployError({
+    message: sourceMapsFailureMessage(
       sha,
       error._tag === "PlatformError"
         ? { message: platformFailureText(error) }

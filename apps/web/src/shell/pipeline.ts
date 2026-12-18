@@ -669,11 +669,11 @@ export const handleRequest = async (
   // A page of a lead or monitoring token gets the strict CSP of Phoenix and no analytics: an
   // analytics script reads `location.href`.
   const tokenRoute = leadRoute || isMonitoringTokenPath(url.pathname);
-  const shell = tokenRoute ? { ...baseShell, analytics: null } : baseShell;
+  const shell = tokenRoute ? { ...baseShell, analytics: null, browserCoverage: null } : baseShell;
   const links: ReadonlyArray<readonly [string, string]> = [["link", linkHeader(siteBaseUrl(site))]];
   const nonce = createNonce();
   const browser = [
-    ...browserHeaders(nonce, shell.analytics),
+    ...browserHeaders(nonce, shell.analytics, shell.browserCoverage),
     ...(tokenRoute ? [["content-security-policy", leadCsp(nonce)] as const] : []),
     ...links,
   ];

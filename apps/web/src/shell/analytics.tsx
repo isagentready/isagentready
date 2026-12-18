@@ -9,13 +9,16 @@ import { footerLinkClass } from "@isagentready/ui/layout/footer";
 import { useEffect, useRef, type ReactElement } from "react";
 import { createAnalyticsBridge, installAnalytics } from "../client/analytics.ts";
 import { attempt } from "../client/attempt.ts";
-import type { AnalyticsConfig } from "./context.ts";
+import type { BrowserCoverageController } from "../client/browser-coverage.ts";
+import type { AnalyticsConfig, BrowserCoverageConfig } from "./context.ts";
+import { isLeadPath } from "./leads-private.ts";
+import { isMonitoringTokenPath } from "./monitoring-private.ts";
 
 /** The copy of the banner. Phoenix writes it inline per locale, outside Gettext. */
 const copy = {
   en: {
     title: "Anonymous analytics",
-    body: "May we measure visits and scanner use with PostHog? We store a random session ID in this browser. No recordings, email addresses or scanned domains. You can change your choice at any time.",
+    body: "May we measure visits, scanner use and anonymous client diagnostics with PostHog and Fallow Cloud? We store a random session ID in this browser. No recordings, email addresses or scanned domains. You can change your choice at any time.",
     privacy: "Privacy statement",
     allow: "Allow analytics",
     decline: "Decline analytics",
@@ -23,7 +26,7 @@ const copy = {
   },
   nl: {
     title: "Anonieme statistieken",
-    body: "Mogen we bezoeken en gebruik van de scanner meten met PostHog? We bewaren een willekeurig sessienummer in deze browser. Geen opnames, e-mailadressen of gescande domeinen. Je kunt je keuze altijd aanpassen.",
+    body: "Mogen we bezoeken, gebruik van de scanner en anonieme clientdiagnostiek meten met PostHog en Fallow Cloud? We bewaren een willekeurig sessienummer in deze browser. Geen opnames, e-mailadressen of gescande domeinen. Je kunt je keuze altijd aanpassen.",
     privacy: "Privacyverklaring",
     allow: "Toestaan",
     decline: "Weigeren",
@@ -124,11 +127,94 @@ export const analyticsPage = (
 
 type Bridge = ReturnType<typeof createAnalyticsBridge>;
 
+const BROWSER_COVERAGE_SAMPLE_RATE = 0.1;
+
 let bridge: Bridge | null = null;
+let consentPermitted = false;
+let checkLiveConsent: () => boolean = () => false;
+let activeCoverageConfig: BrowserCoverageConfig | null = null;
+let coverageController: BrowserCoverageController | null = null;
+let coverageControllerKey: string | null = null;
+let coverageLoadId = 0;
+let sessionCoverageSampled: boolean | null = null;
+let hadUnconsentedState = false;
+
+export const isPrivateTokenPath = (pathname: string): boolean =>
+  isLeadPath(pathname) || isMonitoringTokenPath(pathname);
+
+const coverageKey = (config: BrowserCoverageConfig): string =>
+  `${config.projectId}|${config.commitSha}|${config.endpoint}|${config.apiKey}`;
+
+const isCoverageCurrentlyPermitted = (): boolean =>
+  consentPermitted &&
+  activeCoverageConfig !== null &&
+  checkLiveConsent() &&
+  !isPrivateTokenPath(window.location.pathname);
+
+/** Reconciles the browser coverage collectors with the latest consent state and route config. */
+const syncBrowserCoverage = (): void => {
+  const config = activeCoverageConfig;
+  if (!isCoverageCurrentlyPermitted() || config === null) {
+    hadUnconsentedState = true;
+    coverageLoadId += 1;
+    coverageController?.setEnabled(false);
+    return;
+  }
+  // Sample once per session before downloading the beacon chunk or installing any hooks.
+  sessionCoverageSampled ??= Math.random() < BROWSER_COVERAGE_SAMPLE_RATE;
+  if (!sessionCoverageSampled) {
+    return;
+  }
+  const key = coverageKey(config);
+  if (coverageController !== null && coverageControllerKey === key) {
+    coverageController.setEnabled(true);
+    return;
+  }
+  coverageController?.setEnabled(false);
+  coverageController = null;
+  coverageControllerKey = null;
+  const loadId = (coverageLoadId += 1);
+  const initiallyUnconsented = hadUnconsentedState;
+  void import("../client/browser-coverage.ts")
+    .then(({ createBrowserCoverageController }) => {
+      if (loadId !== coverageLoadId || !isCoverageCurrentlyPermitted()) {
+        return;
+      }
+      if (activeCoverageConfig === null || coverageKey(activeCoverageConfig) !== key) {
+        return;
+      }
+      coverageController = createBrowserCoverageController(activeCoverageConfig, {
+        isPermitted: isCoverageCurrentlyPermitted,
+        sampleRate: 1,
+        initiallyUnconsented,
+      });
+      coverageControllerKey = key;
+      coverageController.setEnabled(true);
+    })
+    .catch(() => undefined);
+};
 
 /** The bridge of the analytics client. The first call installs the consent controls. */
-const analyticsBridge = (config: AnalyticsConfig): Bridge => {
-  bridge ??= createAnalyticsBridge(Promise.resolve(installAnalytics(config, window, document)));
+const analyticsBridge = (
+  config: AnalyticsConfig | null,
+  browserCoverage: BrowserCoverageConfig | null,
+): Bridge => {
+  activeCoverageConfig = isPrivateTokenPath(window.location.pathname) ? null : browserCoverage;
+  const consentHandler =
+    browserCoverage === null
+      ? undefined
+      : (permitted: boolean, isCurrentlyPermitted: () => boolean): void => {
+          consentPermitted = permitted;
+          checkLiveConsent = isCurrentlyPermitted;
+          if (!permitted) {
+            hadUnconsentedState = true;
+          }
+          syncBrowserCoverage();
+        };
+  bridge ??= createAnalyticsBridge(
+    Promise.resolve(installAnalytics(config, window, document, consentHandler)),
+  );
+  syncBrowserCoverage();
   return bridge;
 };
 
@@ -168,6 +254,7 @@ export const reportScanRequested = (
  */
 export const AnalyticsPageElement = ({
   config,
+  browserCoverage = null,
   page,
   screen = page,
   pageKey,
@@ -175,6 +262,7 @@ export const AnalyticsPageElement = ({
   scanStatus,
 }: {
   readonly config: AnalyticsConfig | null;
+  readonly browserCoverage?: BrowserCoverageConfig | null | undefined;
   readonly page: AnalyticsPageData | null;
   readonly screen?: AnalyticsPageData | null | undefined;
   /** The key of the page view. Without it, the client uses the pathname of the browser. */
@@ -187,10 +275,17 @@ export const AnalyticsPageElement = ({
   const encodedScreen = JSON.stringify(screen);
   useEffect(() => {
     const element = ref.current;
-    if (config === null || element === null) {
+    const currentPath = pageKey ?? location.pathname;
+    const effectiveCoverage =
+      isPrivateTokenPath(currentPath) || isPrivateTokenPath(location.pathname)
+        ? null
+        : browserCoverage;
+    if ((config === null && effectiveCoverage === null) || element === null) {
+      activeCoverageConfig = null;
+      syncBrowserCoverage();
       return;
     }
-    analyticsBridge(config)(
+    analyticsBridge(config, effectiveCoverage)(
       "view",
       {
         analyticsPage: element.dataset["analyticsPage"],
@@ -198,9 +293,9 @@ export const AnalyticsPageElement = ({
         analyticsScanStatus: element.dataset["analyticsScanStatus"],
         analyticsScreen: element.dataset["analyticsScreen"],
       },
-      pageKey ?? location.pathname,
+      currentPath,
     );
-  }, [config, encoded, encodedScreen, pageKey, scanId, scanStatus]);
+  }, [config, browserCoverage, encoded, encodedScreen, pageKey, scanId, scanStatus]);
   return (
     <div
       id="analytics-page"

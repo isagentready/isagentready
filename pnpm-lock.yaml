@@ -237,6 +237,9 @@ importers:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
         version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(072d7a2da6c49ad2e761c57fa1b2f608)
+      '@fallow-cli/beacon':
+        specifier: 0.15.0
+        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       '@isagentready/api':
         specifier: workspace:*
         version: link:../api
@@ -313,6 +316,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      oxc-coverage-instrument:
+        specifier: 0.22.0
+        version: 0.22.0(@babel/core@7.29.16(supports-color@10.2.2))
       parse5:
         specifier: 'catalog:'
         version: 8.1.1

@@ -13,6 +13,8 @@ import {
   inventoryFailureMessage,
   requireCleanTree,
   resolveFallowProjectId,
+  sourceMapsArgs,
+  sourceMapsFailure,
   waitCommand,
 } from "../src/plan.ts";
 
@@ -48,8 +50,20 @@ describe("deployPlan", () => {
       if (plan._tag === "WithCoverage") {
         expect(Redacted.value(plan.apiKey)).toBe(FULL);
         expect(plan.endpoint).toBe("https://api.fallow.cloud");
+        expect(plan.browserCoverage).toBe(false);
         expect(Redacted.isRedacted(plan.apiKey)).toBe(true);
       }
+    }
+    const withBrowser = Effect.runSync(
+      deployPlan({
+        FALLOW_API_KEY: FULL,
+        FALLOW_INGEST_KEY: SERVER_INGEST,
+        FALLOW_BROWSER_INGEST_KEY: INGEST,
+      }),
+    );
+    expect(withBrowser._tag).toBe("WithCoverage");
+    if (withBrowser._tag === "WithCoverage") {
+      expect(withBrowser.browserCoverage).toBe(true);
     }
   });
 
@@ -58,10 +72,17 @@ describe("deployPlan", () => {
       { FALLOW_API_KEY: FULL },
       { FALLOW_INGEST_KEY: INGEST },
       { FALLOW_INGEST_KEY: SERVER_INGEST },
+      { FALLOW_BROWSER_INGEST_KEY: INGEST },
       { FALLOW_API_KEY: INGEST, FALLOW_INGEST_KEY: INGEST },
       { FALLOW_API_KEY: SERVER_INGEST, FALLOW_INGEST_KEY: SERVER_INGEST },
       { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: FULL },
       { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: READ_ONLY },
+      { FALLOW_API_KEY: FULL, FALLOW_INGEST_KEY: SERVER_INGEST, FALLOW_BROWSER_INGEST_KEY: FULL },
+      {
+        FALLOW_API_KEY: FULL,
+        FALLOW_INGEST_KEY: SERVER_INGEST,
+        FALLOW_BROWSER_INGEST_KEY: SERVER_INGEST,
+      },
     ];
     for (const variables of cases) {
       const message = failure(deployPlan(variables));
@@ -223,5 +244,27 @@ describe("inventoryFailureMessage", () => {
     ).toBe(
       `The inventory upload of ${SHA} did not complete: fallow coverage did not end within 10m. The deploy continues. Upload the inventory again with a new deploy.`,
     );
+  });
+});
+
+describe("sourceMapsArgs and sourceMapsFailure", () => {
+  it("builds upload-source-maps arguments for the web client bundle", () => {
+    expect(sourceMapsArgs("owner/repo", SHA, "https://api.fallow.cloud")).toEqual([
+      "coverage",
+      "upload-source-maps",
+      "--dir=apps/web/dist/client",
+      "--repo=owner/repo",
+      `--git-sha=${SHA}`,
+      "--endpoint=https://api.fallow.cloud",
+    ]);
+  });
+
+  it("maps documented exit codes on client source-map upload failure", () => {
+    expect(
+      sourceMapsFailure(
+        SHA,
+        new DeployError({ message: "fallow coverage ended with exit code 12.", exitCode: 12 }),
+      ).message,
+    ).toContain("ended with exit code 12 (authentication rejected).");
   });
 });
