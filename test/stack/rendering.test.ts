@@ -273,7 +273,7 @@ test(
       HttpClientRequest.get(`${apiUrl}/og/scan/unknown.fixture.test`),
     );
     expect(unknown.status).toBe(302);
-    expect(unknown.headers["location"]).toBe("/images/og-default.png");
+    expect(unknown.headers["location"]).toBe("/images/share-card.png");
   }),
   { timeout: 600_000 },
 );

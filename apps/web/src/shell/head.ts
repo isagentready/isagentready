@@ -127,7 +127,7 @@ const siteJsonLd = (
         name: site.name,
         description: `${site.name} scans websites for AI agent readiness across discovery, structured data, semantics, agent protocols and security, and publishes public rankings and monitoring.`,
         url: base,
-        logo: `${base}/images/og-default.png`,
+        logo: `${base}/android-chrome-512x512.png`,
         founder: { "@id": `${base}/#bart` },
         contactPoint: email === null || email === "" ? contactPoint : { ...contactPoint, email },
         address: {
@@ -186,7 +186,7 @@ export const pageHead = (match: HeadMatch, input: PageHeadInput = {}): Head => {
   const path = pathWithoutLocale(match.pathname, locale);
   const description = seo.description ?? defaultDescription();
   const url = seo.url ?? base;
-  const ogImage = seo.ogImage ?? `${base}/images/og-default.png`;
+  const ogImage = seo.ogImage ?? `${base}/images/share-card.png`;
   const ogType = seo.ogType ?? "website";
   const socialTitle =
     seo.title === undefined

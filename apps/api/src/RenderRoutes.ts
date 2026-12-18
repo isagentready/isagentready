@@ -43,8 +43,8 @@ type ReportWorkflowClient = Effect.Success<
   ReturnType<typeof Workflows.RunWorkflow<typeof ReportWorkflow>>
 >;
 
-/** The static image of a page without its own OG image (`priv/static/images/og-default.png`). */
-const FALLBACK_PATH = "/images/og-default.png";
+/** The static image of a page without its own OG image (`apps/web/public`). */
+const FALLBACK_PATH = "/images/share-card.png";
 
 /** An image of a named scan never changes. */
 const PINNED_CACHE = "public, max-age=31536000, immutable";

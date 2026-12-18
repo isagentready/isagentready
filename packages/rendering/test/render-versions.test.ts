@@ -26,14 +26,14 @@ const sha256 = (parts: ReadonlyArray<string | Uint8Array>): Effect.Effect<string
 };
 
 describe("the render versions", () => {
-  // Version 4: the v3 card of WebMCP Audit shows the headline of its scan page.
+  // Version 5: every card has the Grade Panel layout.
   it.effect("raise the OG card version for the Archivo fonts", () =>
     Effect.gen(function* () {
       expect({
         version: OG_CARD_VERSION,
         fonts: yield* sha256(ogFontBytes()),
       }).toEqual({
-        version: 4,
+        version: 5,
         fonts: "b35a68e0f13c922344c1223cb4af2cb754ff28b4ed9646ce3a2f1c60485112fa",
       });
     }),

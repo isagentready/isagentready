@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { checkpointIndex202701, indexEnd, indexStart } from "../scripts/checkpoint-index.ts";
-import { ownedFiles, phoenixFiles, staticFiles } from "../scripts/static-files.ts";
+import { ownedFiles, phoenixFiles, shareImage, staticFiles } from "../scripts/static-files.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -33,6 +33,14 @@ describe("static files", () => {
     expect(start).toBeGreaterThan(-1);
     expect(text.slice(start + indexStart.length + 1, end - 1)).toBe(checkpointIndex202701());
     expect(text).not.toContain("2026-10-30");
+  });
+
+  it("has a default share image of 2400 by 1260 pixels", () => {
+    const png = readFileSync(join(root, "apps/web/public", shareImage));
+    expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({
+      width: 2400,
+      height: 1260,
+    });
   });
 
   // A copy that Git ignores exists only in the checkout that ran the sync script.

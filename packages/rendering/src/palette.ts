@@ -46,6 +46,10 @@ export const NEUTRAL_HEX = "#8E887E";
 export const NEUTRAL_BG_HEX = "#F8F7F5";
 export const INK_HEX = "#1A1D23";
 
+/** The tone of a score of a report older than contract 4.0. */
+export const scoreTone = (score: number): "high" | "mid" | "low" =>
+  score >= 70 ? "high" : score >= 40 ? "mid" : "low";
+
 /** `ReportHTML.score_hex/1`: the vibrant color of a score band. */
 export const scoreHex = (score: number | null): string => {
   if (score === null) {

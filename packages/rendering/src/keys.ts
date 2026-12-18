@@ -19,7 +19,7 @@ export const REPORT_TEMPLATE_VERSION = 6;
  * The scan page puts the version in the image URL (`v`), so a cache that
  * holds an immutable card of the old version does not serve it again.
  */
-export const OG_CARD_VERSION = 4;
+export const OG_CARD_VERSION = 5;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

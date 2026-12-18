@@ -1666,6 +1666,104 @@
           "Alle categorieën van de scan met hun gewicht."
         ]
       }
+    },
+    {
+      "id": "rendering_yes_5a639eb6",
+      "context": null,
+      "msgid": "Yes",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Yes"
+        ],
+        "nl": [
+          "Ja"
+        ]
+      }
+    },
+    {
+      "id": "rendering_no_6b908c58",
+      "context": null,
+      "msgid": "No",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No"
+        ],
+        "nl": [
+          "Nee"
+        ]
+      }
+    },
+    {
+      "id": "rendering_unknown_fcca9033",
+      "context": null,
+      "msgid": "Unknown",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Unknown"
+        ],
+        "nl": [
+          "Onbekend"
+        ]
+      }
+    },
+    {
+      "id": "rendering_no_grade_a393c7af",
+      "context": null,
+      "msgid": "No grade",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No grade"
+        ],
+        "nl": [
+          "Geen cijfer"
+        ]
+      }
+    },
+    {
+      "id": "rendering_the_scan_did_not_finish_f22741f2",
+      "context": null,
+      "msgid": "The scan did not finish",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan did not finish"
+        ],
+        "nl": [
+          "De scan is niet afgerond"
+        ]
+      }
+    },
+    {
+      "id": "rendering_older_report_of_date_d0bf4c3b",
+      "context": null,
+      "msgid": "Older report of %{date}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Older report of %{date}."
+        ],
+        "nl": [
+          "Ouder rapport van %{date}."
+        ]
+      }
+    },
+    {
+      "id": "rendering_its_score_uses_the_earlier_method_10666ccd",
+      "context": null,
+      "msgid": "Its score uses the earlier method.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Its score uses the earlier method."
+        ],
+        "nl": [
+          "De score gebruikt de vorige methode."
+        ]
+      }
     }
   ]
 }

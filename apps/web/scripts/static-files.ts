@@ -22,5 +22,8 @@ export const phoenixFiles: ReadonlyArray<string> = [
  */
 export const ownedFiles: ReadonlyArray<string> = ["llms.txt", "llms-full.txt"];
 
+/** The default share image. A new design gets a new name: social sites cache an image by its URL. */
+export const shareImage = "images/share-card.png";
+
 /** Every static file that the web app serves. */
-export const staticFiles: ReadonlyArray<string> = [...phoenixFiles, ...ownedFiles];
+export const staticFiles: ReadonlyArray<string> = [...phoenixFiles, ...ownedFiles, shareImage];
