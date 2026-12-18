@@ -117,6 +117,26 @@ export const headlineCategoryHex: Readonly<Record<HeadlineCategoryId, string>> =
 export const headlineCategoryBgHex: Readonly<Record<HeadlineCategoryId, string>> =
   headlinePrintColors("background");
 
+/** The ink color of the white side of the 4.0 OG card, from the text-ink token. */
+export const GRADE_PANEL_INK = "#16181F";
+
+/** The muted text color of the white side of the 4.0 OG card, from the text-muted token. */
+export const GRADE_PANEL_MUTED = "#525660";
+
+/** The white of the 4.0 OG card background and its grade panel text. */
+export const GRADE_PANEL_WHITE = "#FFFFFF";
+
+/**
+ * The colors of the solid grade panel of the 4.0 OG card. The values are the
+ * WCAG AA grade text tokens: white text passes 4.5:1 on each of them.
+ */
+export const gradePanelHex: Readonly<Record<"high" | "mid" | "low" | "none", string>> = {
+  high: "#08695B",
+  mid: "#8A5306",
+  low: "#B02A2A",
+  none: "#525660",
+};
+
 /** The colors of a score tone of report 4.0: the vivid color, a dark text color and a background. */
 export const toneHex: Readonly<
   Record<

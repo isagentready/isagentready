@@ -33,14 +33,14 @@ export type ButtonProps =
       Omit<ComponentPropsWithoutRef<"button">, keyof OwnProps> & { readonly href?: undefined });
 
 const variants: Readonly<Record<ButtonVariant, string>> = {
-  primary: "btn-primary",
-  secondary: "btn-neutral",
+  primary: "btn-primary hover:brightness-105",
+  secondary: "btn-neutral hover:brightness-110",
   ghost: "btn-ghost",
   // The theme sets `--border: 0px`, so the outlined variants set their own border width.
-  outline: "btn-outline border border-base-content/15",
-  danger: "btn-outline btn-error border",
+  outline: "btn-outline border border-base-content/15 hover:border-base-content/25",
+  danger: "btn-outline btn-error border hover:bg-error hover:text-error-content",
   link: "btn-link",
-  cta: "btn-primary uppercase motion-safe:animate-cta-glow",
+  cta: "btn-primary uppercase hover:brightness-105 motion-safe:animate-cta-glow",
 };
 
 // DaisyUI sizes follow `--size-field`. The minimum heights keep the 44 pixel touch target.
@@ -98,11 +98,12 @@ export const Button = (props: ButtonProps): ReactElement => {
   const effectiveSize = variant === "cta" ? "lg" : size;
   const classes = cx(
     "btn",
+    "transition-[color,background-color,border-color,box-shadow,filter] duration-200",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     variant === undefined ? null : variants[variant],
     sizes[effectiveSize],
-    shape === "pill" && "rounded-full",
+    shape === "pill" ? "rounded-full" : "rounded-[12px]",
     fullWidth && "btn-block",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     loading && "pointer-events-none btn-loading-shimmer",
     className,
   );

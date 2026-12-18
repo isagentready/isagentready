@@ -26,16 +26,16 @@ export const headlineCategoryTones: Readonly<Record<HeadlineCategory, CategoryTo
 
 /**
  * The print colors of each tone, for a document on white.
- * - `color`: the brand value of the `--color-cat-<tone>` token (OKLCH converted to sRGB).
+ * - `color`: the dark theme value of the `--color-cat-<tone>` token (the accessible Paper hue).
  *   `test/category-tones.test.ts` compares it with the stylesheet.
- * - `background`: a light tint of the color, at about 8 % on white.
+ * - `background`: a light tint of the Paper category color, at about 8 % on white.
  */
 export const categoryTonePrintHex: Readonly<
   Record<CategoryTone, { readonly color: string; readonly background: string }>
 > = {
-  discovery: { color: "#6B83FB", background: "#F0F3FF" },
-  search: { color: "#2AC4CC", background: "#ECF9FA" },
-  protocols: { color: "#F6B900", background: "#FEF8E6" },
-  semantics: { color: "#00CF9D", background: "#EBFBF6" },
-  security: { color: "#FC5855", background: "#FFF2F1" },
+  discovery: { color: "#6B83FB", background: "#F1F2FC" },
+  search: { color: "#55B7CF", background: "#EBF1F4" },
+  protocols: { color: "#D4A843", background: "#F6F1EB" },
+  semantics: { color: "#2DD4A8", background: "#ECF4F1" },
+  security: { color: "#E05A4A", background: "#F8EDEC" },
 };

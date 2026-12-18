@@ -34,26 +34,26 @@ export type JourneyStripProps = Omit<HTMLAttributes<HTMLOListElement>, "classNam
   readonly className?: string | undefined;
 };
 
-/** The tint of a scored row on a phone. From the small breakpoint the pill stays neutral. */
+/** The tint of a scored row on a phone. From the small breakpoint the card stays neutral. */
 const rowTints: Readonly<Record<ScoreBand, string>> = {
-  green: "bg-success/10",
-  orange: "bg-warning/10",
-  red: "bg-error/10",
+  green: "max-sm:bg-success/10",
+  orange: "max-sm:bg-warning/10",
+  red: "max-sm:bg-error/10",
 };
 
-const pillClass = (state: JourneyState): string => {
+const cardClass = (state: JourneyState): string => {
   switch (state.kind) {
     case "passed":
-      return "bg-success/10 text-success";
+      return "border-primary/25 bg-base-100";
     case "failed":
-      return "bg-error/10 text-error";
+      return "border-error/25 bg-base-100";
     case "scored":
       return cx(
-        state.band === null ? "bg-base-content/[0.05]" : rowTints[state.band],
-        "sm:bg-base-content/[0.05]",
+        "border-border bg-base-100",
+        state.band === null ? "max-sm:bg-base-content/[0.04]" : rowTints[state.band],
       );
     case "not_reached":
-      return "border border-dashed border-base-content/20 text-base-content/65";
+      return "border-dashed border-base-content/20 bg-base-100/50 text-muted";
     default: {
       const exhaustive: never = state;
       return exhaustive;
@@ -64,12 +64,13 @@ const pillClass = (state: JourneyState): string => {
 const valueClass = (state: JourneyState): string => {
   switch (state.kind) {
     case "passed":
+      return "text-primary";
     case "failed":
-      return "text-base-content/70";
+      return "text-error";
     case "scored":
-      return cx("font-bold", state.band === null ? "text-base-content/65" : bandColor(state.band));
+      return cx("font-bold", state.band === null ? "text-muted" : bandColor(state.band));
     case "not_reached":
-      return "";
+      return "text-muted";
     default: {
       const exhaustive: never = state;
       return exhaustive;
@@ -88,24 +89,41 @@ const iconOf = (step: JourneyStep): string => {
   }
 };
 
+const iconTone = (state: JourneyState): string => {
+  switch (state.kind) {
+    case "passed":
+      return "text-primary";
+    case "failed":
+      return "text-error";
+    case "scored":
+      return state.band === null ? "text-muted" : bandColor(state.band);
+    case "not_reached":
+      return "text-muted";
+    default: {
+      const exhaustive: never = state;
+      return exhaustive;
+    }
+  }
+};
+
 /** The arrow between two steps: a small centered down arrow on a phone, a right arrow from the small breakpoint. */
 const Connector = (): ReactElement => (
   <>
     <span
-      className="ph-caret-down-bold size-3 self-center text-base-content/30 sm:hidden"
+      className="ph-caret-down-bold size-3 self-center text-muted sm:hidden"
       aria-hidden="true"
     />
-    <span
-      className="ph-caret-right-bold hidden size-3.5 text-base-content/30 sm:block"
-      aria-hidden="true"
-    />
+    <span className="ph-caret-right-bold hidden size-4 text-muted sm:block" aria-hidden="true" />
   </>
 );
 
 /** The state of a step: one text from the small breakpoint, and the compact or the detail text on a phone. */
 const StepValue = ({ step }: { readonly step: JourneyStep }): ReactElement => {
   const compact = step.compactValue ?? step.value;
-  const className = cx("tabular-nums text-right", valueClass(step.state));
+  const className = cx(
+    "tabular-nums text-right text-[13px] font-semibold leading-[18px] sm:text-left",
+    valueClass(step.state),
+  );
   return (
     <>
       <span data-value="wide" className={cx(className, "hidden sm:inline")}>
@@ -135,8 +153,8 @@ const StepValue = ({ step }: { readonly step: JourneyStep }): ReactElement => {
 /**
  * The steps of an agent, from the gate to the last step, each with its state.
  * On a phone each step is a full-width row with a small down arrow between the
- * rows; from the small breakpoint the steps form one row of pills with a right
- * arrow.
+ * rows; from the small breakpoint the steps form one row of warm cards with a
+ * right arrow.
  */
 export const JourneyStrip = ({
   steps,
@@ -147,10 +165,7 @@ export const JourneyStrip = ({
   <ol
     aria-label={label}
     data-journey-strip=""
-    className={cx(
-      "flex w-full flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2",
-      className,
-    )}
+    className={cx("flex w-full flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-2", className)}
     {...rest}
   >
     {steps.map((step, index) => (
@@ -158,19 +173,28 @@ export const JourneyStrip = ({
         key={step.id}
         data-journey-step={step.id}
         data-state={step.state.kind}
-        className="max-sm:@container flex w-full flex-col items-stretch gap-1 sm:w-auto sm:flex-row sm:items-center sm:gap-2"
+        className="max-sm:@container flex w-full flex-col items-stretch gap-1 sm:flex-1 sm:flex-row sm:items-center sm:gap-2"
       >
         {index > 0 && <Connector />}
         <span
           data-journey-row=""
           className={cx(
-            "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm sm:min-h-9 sm:w-auto sm:justify-start sm:gap-2 sm:rounded-full sm:py-1.5",
-            pillClass(step.state),
+            "flex min-h-11 w-full items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-sm sm:min-h-[112px] sm:w-auto sm:flex-1 sm:flex-col sm:items-start sm:justify-between sm:gap-3",
+            cardClass(step.state),
           )}
         >
           <span className="flex min-w-0 items-center gap-2">
-            <span className={cx(iconOf(step), "size-4 shrink-0")} aria-hidden="true" />
-            <span data-step-label="" className="font-semibold">
+            <span
+              className={cx(iconOf(step), "size-4 shrink-0 sm:size-5", iconTone(step.state))}
+              aria-hidden="true"
+            />
+            <span
+              data-step-label=""
+              className={cx(
+                "font-display text-[22px] font-extrabold leading-[105%] tracking-tight sm:text-[32px]",
+                step.state.kind === "not_reached" ? "text-muted" : "text-base-content",
+              )}
+            >
               {step.label}
             </span>
           </span>

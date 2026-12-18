@@ -1,14 +1,13 @@
 import { m } from "@isagentready/i18n";
 import { useEffect, useRef, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { CopyButton } from "../atoms/copy-button.tsx";
-import { Eyebrow } from "../atoms/eyebrow.tsx";
 import { TabPanel, Tabs } from "../atoms/tabs.tsx";
 import { Card } from "../cards/card.tsx";
 import { platformTabs } from "../hooks/platform-tabs.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
 import { installTool, type InstallRow } from "../lib/usage-events.ts";
-import { CommandBlock, scrollableCommand } from "./command-block.tsx";
+import { scrollableCommand } from "./command-block.tsx";
 import { CtaCard } from "./cta-card.tsx";
 
 export type Platform = { readonly id: string; readonly label: string; readonly command: string };
@@ -51,18 +50,20 @@ const PlatformChoice = ({
   ariaLabel,
   platforms,
   size = "md",
+  variant = "chip",
   className,
 }: {
   readonly id: string;
   readonly ariaLabel: string;
   readonly platforms: ReadonlyArray<Platform>;
   readonly size?: "sm" | "md";
+  readonly variant?: "chip" | "underline" | undefined;
   readonly className?: string;
 }): ReactElement => (
   <Tabs
     id={id}
     mode="tabs"
-    variant="chip"
+    variant={variant}
     size={size}
     ariaLabel={ariaLabel}
     active={platforms[0]?.id ?? null}
@@ -115,19 +116,47 @@ const CommandPanels = ({
   </>
 );
 
-const categoryDots: Readonly<Record<string, string>> = {
-  discovery: "bg-[var(--color-cat-discovery)]",
-  structured_data: "bg-[var(--color-cat-search)]",
-  semantics: "bg-[var(--color-cat-semantics)]",
-  agent_protocols: "bg-[var(--color-cat-protocols)]",
-  security: "bg-[var(--color-cat-security)]",
-};
-
-const dotOf = (category: string | null | undefined): string =>
-  categoryDots[category ?? ""] ?? "bg-base-content/30";
+/** The minimal command display of the hero layout: a mono command box and a solid dark copy button. */
+const HeroCommandPanels = ({
+  tabsId,
+  platforms,
+}: {
+  readonly tabsId: string;
+  readonly platforms: ReadonlyArray<Platform>;
+}): ReactElement => (
+  <div className="overflow-hidden">
+    {platforms.map((platform, index) => (
+      <TabPanel
+        key={platform.id}
+        tabsId={tabsId}
+        tab={platform.id}
+        active={index === 0}
+        data-command-display=""
+        data-platform={platform.id}
+        data-command={platform.command}
+        className="flex items-center gap-3 rounded-xl border border-border bg-base-200 py-2 pl-[18px] pr-2"
+      >
+        <code
+          tabIndex={0}
+          className={cx("font-mono text-[13px] leading-5 text-base-content", scrollableCommand)}
+        >
+          {platform.command}
+        </code>
+        <CopyButton
+          text={platform.command}
+          snippet={installTool(platform.id)}
+          size="sm"
+          className="shrink-0 !rounded-[12px] bg-ink text-ink-content hover:brightness-110"
+        />
+      </TabPanel>
+    ))}
+  </div>
+);
 
 const externalLink =
-  "inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors duration-150";
+  "inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary transition-colors duration-150 hover:text-primary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+
+const skillsRepository = "https://github.com/isagentready/isagentready-skills";
 
 export type SkillInstallCardProps = Omit<
   HTMLAttributes<HTMLElement>,
@@ -164,11 +193,10 @@ export const SkillInstallCard = ({
         )}
       >
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-base-content/80 shrink-0">
-          <span className={cx("size-2 rounded-full", dotOf(category))} />
           {m.web_fix_with_ai_skills_d02d9d2a()}
         </span>
         <div className="w-full min-w-0">
-          <div className="flex items-center gap-2 rounded-lg bg-base-content/[0.04] px-3 py-1.5">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-base-200 px-3 py-1.5">
             {platforms.map((platform) => (
               <span
                 key={platform.id}
@@ -177,7 +205,7 @@ export const SkillInstallCard = ({
                 data-command={platform.command}
                 tabIndex={0}
                 className={cx(
-                  "font-mono text-xs text-base-content/65",
+                  "font-mono text-xs text-muted",
                   scrollableCommand,
                   platform.id !== first?.id && "hidden",
                 )}
@@ -207,10 +235,9 @@ export const SkillInstallCard = ({
       {...rest}
       features={
         failingCategories.length > 0 ? (
-          <ul className="space-y-3">
+          <ul className="space-y-2.5">
             {failingCategories.map(([failing, label]) => (
               <li key={failing} className="flex items-center gap-3 text-sm">
-                <span className={cx("size-2 rounded-full shrink-0", dotOf(failing))} />
                 <span>{label}</span>
               </li>
             ))}
@@ -228,7 +255,7 @@ export const SkillInstallCard = ({
             <CommandPanels tabsId="skill-platforms-hero-tabs" platforms={platforms} small={false} />
           </div>
           <a
-            href="https://github.com/isagentready/isagentready-skills"
+            href={skillsRepository}
             target="_blank"
             rel="noopener noreferrer"
             className={externalLink}
@@ -257,46 +284,6 @@ export type DevToolsCardProps = Omit<
   readonly className?: string | undefined;
 };
 
-const InstallGroup = ({
-  id,
-  label,
-  ariaLabel,
-  storageKey,
-  row,
-  platforms,
-}: {
-  readonly id: string;
-  readonly row: InstallRow;
-  readonly label: string;
-  readonly ariaLabel: string;
-  readonly storageKey: string;
-  readonly platforms: ReadonlyArray<Platform>;
-}): ReactElement => (
-  <div>
-    <Eyebrow as="span" className="mb-1.5 block">
-      {label}
-    </Eyebrow>
-    <PlatformGroup id={id} storageKey={storageKey} row={row} className="space-y-2">
-      <PlatformChoice id={`${id}-tabs`} ariaLabel={ariaLabel} platforms={platforms} />
-      <div className="overflow-hidden rounded-xl">
-        {platforms.map((platform, index) => (
-          <TabPanel
-            key={platform.id}
-            tabsId={`${id}-tabs`}
-            tab={platform.id}
-            active={index === 0}
-            data-command-display=""
-            data-platform={platform.id}
-            data-command={platform.command}
-          >
-            <CommandBlock command={platform.command} snippet={installTool(platform.id)} />
-          </TabPanel>
-        ))}
-      </div>
-    </PlatformGroup>
-  </div>
-);
-
 const CompactGroup = ({
   id,
   storageKey,
@@ -313,9 +300,7 @@ const CompactGroup = ({
   readonly platforms: ReadonlyArray<Platform>;
 }): ReactElement => (
   <PlatformGroup id={id} storageKey={storageKey} row={row}>
-    <Eyebrow as="span" className="mb-1.5 block">
-      {label}
-    </Eyebrow>
+    <span className="mb-2 block text-sm font-semibold text-base-content">{label}</span>
     <PlatformChoice
       id={`${id}-tabs`}
       ariaLabel={ariaLabel}
@@ -323,25 +308,92 @@ const CompactGroup = ({
       size="sm"
       className="mb-2"
     />
-    <div className="rounded-lg bg-base-content/[0.04] overflow-hidden">
+    <div className="rounded-xl border border-border bg-base-200 overflow-hidden">
       <CommandPanels tabsId={`${id}-tabs`} platforms={platforms} small />
     </div>
   </PlatformGroup>
 );
 
-const featureItems = (): ReactElement => (
-  <ul className="space-y-3">
-    {[
-      ["ph-magnifying-glass-bold", m.default_scan_any_website_directly_from_your_dcce56ba()],
-      ["ph-wrench-bold", m.default_fix_failing_checks_with_ai_agent_80c12fea()],
-      ["ph-arrow-clockwise-bold", m.default_re_scan_to_verify_improvements_e87f0b2b()],
-    ].map(([icon, text]) => (
-      <li key={icon} className="flex items-center gap-3 text-sm">
-        <span className={cx(icon, "size-4 opacity-60 shrink-0")} />
-        <span>{text}</span>
-      </li>
-    ))}
-  </ul>
+type ToolRow = {
+  readonly name: string;
+  readonly tone: string;
+  readonly description: ReactNode;
+};
+
+const toolRows: ReadonlyArray<ToolRow> = [
+  {
+    name: "scan_website",
+    tone: "text-primary",
+    description: "Scans example.com and returns the score, the grade and the purpose profiles.",
+  },
+  {
+    name: "get_scan_results",
+    tone: "text-primary",
+    description: (
+      <>
+        {"With "}
+        <span
+          className="text-[13px]"
+          style={{ fontFamily: "JetBrains Mono, ui-monospace, monospace" }}
+        >
+          only_failing
+        </span>
+        {", returns the failing checkpoints in priority order, each with fix steps."}
+      </>
+    ),
+  },
+  {
+    name: "get_checkpoint",
+    tone: "text-primary",
+    description: "Reads why a checkpoint matters and what the scanner expects.",
+  },
+  {
+    name: "fix-checkpoints",
+    tone: "text-accent-strong",
+    description:
+      "The skill applies the fixes in your code, runs the verify command when you agree, and asks for a rescan.",
+  },
+];
+
+const headerActionClass =
+  "inline-flex min-h-11 items-center justify-center rounded-full px-[18px] py-[11px] text-sm font-semibold leading-[18px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+
+const HeroSection = ({
+  id,
+  title,
+  description,
+  storageKey,
+  row,
+  ariaLabel,
+  platforms,
+  footer,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly storageKey: string;
+  readonly row: InstallRow;
+  readonly ariaLabel: string;
+  readonly platforms: ReadonlyArray<Platform>;
+  readonly footer?: ReactNode;
+}): ReactElement => (
+  <section className="flex flex-col gap-3.5">
+    <h3 className="font-display text-[26px] font-extrabold leading-[110%] tracking-tight text-base-content">
+      {title}
+    </h3>
+    <p className="max-w-[480px] text-base leading-[155%] text-muted">{description}</p>
+    <PlatformGroup id={id} storageKey={storageKey} row={row} className="flex flex-col gap-3.5">
+      <PlatformChoice
+        id={`${id}-tabs`}
+        ariaLabel={ariaLabel}
+        platforms={platforms}
+        variant="underline"
+        className="mt-1"
+      />
+      <HeroCommandPanels tabsId={`${id}-tabs`} platforms={platforms} />
+      {footer}
+    </PlatformGroup>
+  </section>
 );
 
 /** The MCP server and the AI agent skills, with their install commands per platform. */
@@ -363,7 +415,7 @@ export const DevToolsCard = ({
           <span className="ph-terminal-window-bold size-5 opacity-60" />
           <span className="text-card-title">{m.web_developer_tools_2ed704b8()}</span>
         </div>
-        <p className="text-sm text-base-content/65 mb-4">
+        <p className="text-sm text-muted mb-4">
           {m.default_scan_and_fix_from_your_editor_6d530658()}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -371,7 +423,7 @@ export const DevToolsCard = ({
             id="mcp-platforms-compact"
             storageKey="mcp-platform"
             row="scan"
-            label={m.default_scan_06db7812()}
+            label={scanLabel ?? m.default_scan_06db7812()}
             ariaLabel={m.default_choose_your_editor_9a77dc2a()}
             platforms={mcpPlatforms}
           />
@@ -379,7 +431,7 @@ export const DevToolsCard = ({
             id="skill-platforms-compact"
             storageKey="skill-platform"
             row="fix"
-            label={m.default_fix_318e315e()}
+            label={fixLabel ?? m.default_fix_318e315e()}
             ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
             platforms={skillPlatforms}
           />
@@ -387,63 +439,101 @@ export const DevToolsCard = ({
       </Card>
     );
   }
+  const Heading = headingLevel;
   return (
-    <CtaCard
-      editorial={editorial}
-      badgeIcon="ph-terminal-window-bold"
-      badgeText={m.web_developer_tools_2ed704b8()}
-      title={
-        editorial
-          ? m.default_scan_and_fix_from_your_editor_b92248b4()
-          : m.default_scan_and_fix_from_your_editor_afa76e54()
-      }
-      headingLevel={headingLevel}
-      description={m.default_install_our_mcp_server_to_scan_25e26adf()}
-      className={className}
-      {...rest}
-      features={featureItems()}
-      action={
-        <div className="space-y-4">
-          <InstallGroup
+    <section data-layout="split" className={cx("relative", className)} {...rest}>
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <Heading className="font-display text-3xl font-extrabold leading-[100%] tracking-[-0.02em] text-base-content sm:text-[36px]">
+          Scan in chat. Fix in your editor.
+        </Heading>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="https://github.com/isagentready/isagentready/tree/main/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cx(
+              headerActionClass,
+              "border border-border text-base-content hover:bg-base-content/[0.04]",
+            )}
+          >
+            Developer docs
+          </a>
+          <a
+            href="https://github.com/isagentready/isagentready"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cx(headerActionClass, "bg-ink text-ink-content hover:bg-ink/90")}
+          >
+            View on GitHub
+          </a>
+        </div>
+      </div>
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_500px] lg:gap-14">
+        <div className="flex min-w-0 flex-col gap-10">
+          <HeroSection
             id="mcp-platforms-hero"
-            label={scanLabel ?? m.default_scan_06db7812()}
-            ariaLabel={m.default_choose_your_editor_9a77dc2a()}
+            title={scanLabel ?? "Model Context Protocol server"}
+            description="Let Claude Code, Codex or any MCP client scan a domain and explain the score in chat."
             storageKey="mcp-platform"
             row="scan"
+            ariaLabel={m.default_choose_your_editor_9a77dc2a()}
             platforms={mcpPlatforms}
           />
-          <InstallGroup
+          <HeroSection
             id="skill-platforms-devtools"
-            label={fixLabel ?? m.default_fix_318e315e()}
-            ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
+            title={fixLabel ?? "Skills for your coding assistant"}
+            description="SKILL.md packs that turn findings into patches for robots.txt, JSON-LD and markup. Copilot and Codex clone the skills into ~/.agents/skills."
             storageKey="skill-platform"
             row="fix"
+            ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
             platforms={skillPlatforms}
+            footer={
+              <a
+                href={skillsRepository}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={externalLink}
+              >
+                <span className="ph-github-logo-bold size-4" />
+                <span>AI skills on GitHub</span>
+                <span className="ph-arrow-up-right-bold size-3" />
+              </a>
+            }
           />
-          <div className="flex items-center gap-4">
-            <a
-              href="https://npmx.dev/package/isagentready-mcp"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={externalLink}
-            >
-              <span className="ph-package-bold size-4" />
-              <span>{m.web_mcp_server_18cc9660()}</span>
-              <span className="ph-arrow-up-right-bold size-3" />
-            </a>
-            <a
-              href="https://github.com/isagentready/isagentready-skills"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={externalLink}
-            >
-              <span className="ph-github-logo-bold size-4" />
-              <span>{m.web_ai_skills_fa810c5d()}</span>
-              <span className="ph-arrow-up-right-bold size-3" />
-            </a>
-          </div>
         </div>
-      }
-    />
+        <aside className="flex min-w-0 flex-col rounded-[20px] border border-border bg-base-200 p-5 sm:p-7">
+          <span className="text-sm font-medium leading-5 text-muted">
+            You ask your coding assistant:
+          </span>
+          <p className="mt-2 font-display text-xl font-bold leading-[120%] tracking-[-0.015em] text-base-content">
+            "Scan example.com and fix what fails."
+          </p>
+          <span className="mt-5 text-sm font-medium leading-5 text-muted">
+            It calls IsAgentReady:
+          </span>
+          <div className="mt-2 flex flex-col border-t border-border">
+            {toolRows.map((tool, index) => (
+              <div
+                key={tool.name}
+                className={cx(
+                  "flex flex-col gap-1 py-[14px] sm:flex-row sm:gap-4",
+                  index < toolRows.length - 1 && "border-b border-border",
+                )}
+              >
+                <div
+                  className={cx(
+                    "w-[150px] shrink-0 font-mono text-[13px] font-semibold leading-5",
+                    tool.tone,
+                  )}
+                >
+                  {tool.name}
+                </div>
+                <p className="text-sm leading-5 text-base-content">{tool.description}</p>
+              </div>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </section>
   );
 };

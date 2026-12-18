@@ -1,15 +1,18 @@
 /**
- * The OG image of a report 4.0 (methodology `2027-01`) as SVG: the journey
- * tiles of the result view. A social platform shows the card as a thumbnail
- * of about 500 pixels wide, so the card holds only large parts: the domain,
- * the score with the grade, and one tile per step of the agent (Get in, Find,
- * Read, Act) with one large value. No text is smaller than `OG_MIN_TEXT`.
+ * The OG image of a report 4.0 (methodology 2027-01) as SVG: the Grade Panel
+ * layout. A white left panel holds the brand, the domain and the four steps
+ * of the agent (Get in, Find, Read, Act). A full bleed panel on the right
+ * holds the grade and the score in the solid color of the grade band, so the
+ * color itself tells the result in a feed.
  *
  * - Every value comes from `reportV4Model`, which bounds and cleans the text.
  *   Each value passes `escapeMarkup` here. No value of the report becomes a
  *   color, a URL or an attribute other than text.
- * - Each text uses a family that the renderer loads: Archivo for the
- *   large parts, DM Sans for the reason line of a not-measurable scan.
+ * - Each text uses a family that the renderer loads: Archivo for the large
+ *   parts and the grade, DM Sans for the step labels and the caption. No text
+ *   is smaller than `OG_MIN_TEXT`.
+ * - The panel colors come from `gradePanelHex`, the WCAG AA grade text tokens
+ *   of the design system: white text passes 4.5:1 on each of them.
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
@@ -17,19 +20,16 @@ import { LOGO_PATHS, LOGO_VIEW_BOX } from "./logo.ts";
 import {
   DISPLAY_FAMILY,
   fitText,
-  OG_BACKGROUND,
   OG_FONT_FAMILY,
   OG_HEIGHT,
   OG_WIDTH,
   textWidth,
 } from "./og-card.ts";
-import { INK_HEX, toneHex } from "./palette.ts";
+import { GRADE_PANEL_INK, GRADE_PANEL_MUTED, GRADE_PANEL_WHITE, gradePanelHex } from "./palette.ts";
 import {
-  type AccessReason,
   type JourneyStep,
   journeySteps,
   type ReportV4Model,
-  stepValue,
   type Tone,
   unscoredHeading,
 } from "./report-v4-model.ts";
@@ -37,7 +37,6 @@ import { escapeMarkup } from "./text.ts";
 import type { RenderTexts } from "./texts.ts";
 
 const e = escapeMarkup;
-const MUTED = "#0F172A";
 
 /**
  * The smallest text size of the card, in SVG units: 4 % of the card height.
@@ -45,200 +44,359 @@ const MUTED = "#0F172A";
  */
 export const OG_MIN_TEXT = Math.ceil(OG_HEIGHT * 0.04);
 
-const CARD = { x: 48, y: 40, width: 1104, height: 500 } as const;
-const LEFT = 96;
-const RIGHT = 1104;
+const GRADE_PANEL_WIDTH = 420;
+const GRADE_PANEL_X = OG_WIDTH - GRADE_PANEL_WIDTH;
+const LEFT_PADDING_X = 80;
+const LEFT_RIGHT_PADDING = 72;
+const LEFT_TOP = 64;
+const LEFT_BOTTOM = OG_HEIGHT - 60;
+const LEFT_INNER_WIDTH = GRADE_PANEL_X - LEFT_PADDING_X - LEFT_RIGHT_PADDING;
+const PANEL_PADDING_X = 56;
+const PANEL_INNER_LEFT = GRADE_PANEL_X + PANEL_PADDING_X;
+const PANEL_INNER_WIDTH = GRADE_PANEL_WIDTH - PANEL_PADDING_X * 2;
+const PANEL_TOP = 64;
+const PANEL_BOTTOM = OG_HEIGHT - 60;
 
-const BRAND = "IsAgentReady.com";
+/** The inner width of the left panel: the space of the journey strip. */
+export const TILE_INNER_WIDTH = LEFT_INNER_WIDTH;
 
-/** The logo and the brand name, centered under the card, with a line at each side. */
-const brand = (): string => {
-  const logoWidth = 50;
-  const group = logoWidth + 8 + textWidth(BRAND, 28, "archivo", 0.5);
-  const start = Math.round(OG_WIDTH / 2 - group / 2);
-  const end = Math.round(start + group);
-  return `<rect x="${start - 80}" y="590" width="60" height="1.5" fill="${INK_HEX}" fill-opacity="0.12"/><rect x="${end + 20}" y="590" width="60" height="1.5" fill="${INK_HEX}" fill-opacity="0.12"/><svg x="${start}" y="572" width="${logoWidth}" height="30" viewBox="${LOGO_VIEW_BOX}">${Arr.join(
+const BRAND_SIZE = 44;
+const BRAND_LINE = 50;
+const DOMAIN_LINE = 96;
+const DOMAIN_TRACKING = -0.025;
+const DOMAIN_SIZES = [88, 80, 72, 64, 56, 48, 40] as const;
+const JOURNEY_LABEL_SIZE = 28;
+const JOURNEY_LABEL_LINE = 34;
+const JOURNEY_GAP_Y = 8;
+const JOURNEY_VALUE_LINE = 50;
+const JOURNEY_HEIGHT = JOURNEY_LABEL_LINE + JOURNEY_GAP_Y + JOURNEY_VALUE_LINE;
+const JOURNEY_GAPS = [36, 28, 20, 16, 12, 8] as const;
+const GRADE_LABEL_LINE = 62;
+const SCORE_LINE = 196;
+const CAPTION_LINE = 38;
+const UNSCORED_LINE = 60;
+const UNKNOWN = "Unknown";
+
+const px = (value: number): number => Math.round(value * 100) / 100;
+
+/** The baseline of a line of Archivo text in a fixed line box. */
+const archivoBaseline = (top: number, lineHeight: number, size: number): number =>
+  top + (lineHeight - size * 1.11) / 2 + size * 0.89;
+
+/** The baseline of a line of DM Sans text in a fixed line box. */
+const sansBaseline = (top: number, lineHeight: number, size: number): number =>
+  top + (lineHeight - size * 1.2) / 2 + size * 0.96;
+
+const FREE_VERTICAL = LEFT_BOTTOM - LEFT_TOP - BRAND_LINE - DOMAIN_LINE - JOURNEY_HEIGHT;
+const BLOCK_GAP = FREE_VERTICAL / 2;
+const BRAND_BASELINE = archivoBaseline(LEFT_TOP, BRAND_LINE, BRAND_SIZE);
+const DOMAIN_TOP = LEFT_TOP + BRAND_LINE + BLOCK_GAP;
+const JOURNEY_TOP = DOMAIN_TOP + DOMAIN_LINE + BLOCK_GAP;
+const JOURNEY_LABEL_BASELINE = sansBaseline(JOURNEY_TOP, JOURNEY_LABEL_LINE, JOURNEY_LABEL_SIZE);
+const JOURNEY_VALUE_TOP = JOURNEY_TOP + JOURNEY_LABEL_LINE + JOURNEY_GAP_Y;
+
+interface FittedText {
+  readonly text: string;
+  readonly size: number;
+}
+
+interface WrappedText {
+  readonly size: number;
+  readonly lines: ReadonlyArray<string>;
+}
+
+interface JourneyItem {
+  readonly label: string;
+  readonly value: string;
+  readonly tone: Tone;
+}
+
+interface JourneyLayout {
+  readonly valueSize: number;
+  readonly columns: ReadonlyArray<{ readonly x: number; readonly width: number }>;
+}
+
+interface LeftPanelParts {
+  readonly brand: string;
+  readonly domain: string;
+  readonly journey: string;
+}
+
+const brandName = (model: ReportV4Model): string =>
+  model.headline._tag === "Category" ? "WebMCP Audit" : "IsAgentReady.com";
+
+const brandBlock = (name: string): string => {
+  const logoWidth = 80;
+  const logoHeight = 48;
+  const logoX = LEFT_PADDING_X;
+  const logoY = LEFT_TOP;
+  const paths = Arr.join(
     Arr.map(LOGO_PATHS, (path) => `<path fill="${path.fill}" d="${path.d}"/>`),
     "",
-  )}</svg><text x="${start + logoWidth + 8}" y="600" fill="${INK_HEX}" fill-opacity="0.7" font-family="${DISPLAY_FAMILY}" font-size="28" font-weight="700" letter-spacing="0.5">IsAgentReady<tspan fill="#2DD4A8">.</tspan>com</text>`;
+  );
+  return `<svg data-part="logo" x="${logoX}" y="${logoY}" width="${logoWidth}" height="${logoHeight}" viewBox="${LOGO_VIEW_BOX}">${paths}</svg><text data-part="brand" x="${logoX + logoWidth + 14}" y="${px(BRAND_BASELINE)}" fill="${GRADE_PANEL_INK}" font-family="${DISPLAY_FAMILY}" font-size="${BRAND_SIZE}" font-weight="800">${e(name)}</text>`;
 };
 
-const frame = (content: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}" font-family="${OG_FONT_FAMILY}">
-${OG_BACKGROUND}
-<rect x="${CARD.x}" y="${CARD.y}" width="${CARD.width}" height="${CARD.height}" rx="28" fill="#FFFFFF" stroke="${INK_HEX}" stroke-opacity="0.08"/>
-${content}
-${brand()}
-</svg>
-`;
-
-const domainText = (domain: string, x: number, y: number, maxWidth: number): string => {
-  const fitted = fitText(Str.toUpperCase(domain), {
-    sizes: [56, 50, 44, 38, 32, 28],
-    maxWidth,
-    font: "archivo",
-    tracking: 0.5,
-  });
-  return `<text x="${x}" y="${y}" fill="${INK_HEX}" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="800" letter-spacing="0.5">${e(fitted.text)}</text>`;
-};
-
-/**
- * The name of a category headline under the domain, so the score next to it
- * does not read as the site score. A site headline has no line.
- */
-const headlineLabel = (model: ReportV4Model, maxWidth: number): string => {
-  if (model.headline._tag === "Site" || model.headline.label === "") {
-    return "";
+const fitDomainText = (domain: string): FittedText => {
+  for (const size of DOMAIN_SIZES) {
+    const tracking = DOMAIN_TRACKING * size;
+    if (textWidth(domain, size, "archivo", tracking) <= LEFT_INNER_WIDTH) {
+      return { text: domain, size };
+    }
   }
-  const fitted = fitText(model.headline.label, {
-    sizes: [30, 28, OG_MIN_TEXT],
+  const size = DOMAIN_SIZES[DOMAIN_SIZES.length - 1] ?? 40;
+  return fitText(domain, {
+    sizes: [size],
+    maxWidth: LEFT_INNER_WIDTH,
+    font: "archivo",
+    tracking: DOMAIN_TRACKING * size,
+  });
+};
+
+const domainBlock = (domain: string): string => {
+  const fitted = fitDomainText(domain);
+  const tracking = DOMAIN_TRACKING * fitted.size;
+  return `<text data-part="domain" x="${LEFT_PADDING_X}" y="${px(archivoBaseline(DOMAIN_TOP, DOMAIN_LINE, fitted.size))}" fill="${GRADE_PANEL_INK}" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="800" letter-spacing="${px(tracking)}">${e(fitted.text)}</text>`;
+};
+
+const gateValue = (passed: boolean | null): string =>
+  passed === true ? "Yes" : passed === false ? "No" : UNKNOWN;
+
+const gateTone = (passed: boolean | null): Tone =>
+  passed === true ? "high" : passed === false ? "low" : "none";
+
+const stepValueText = (step: JourneyStep, texts: RenderTexts): string => {
+  if (step.categories.length === 0) {
+    return texts.notAvailable;
+  }
+  const values = Arr.map(step.categories, (category) =>
+    category.percentage === null ? UNKNOWN : String(category.percentage),
+  );
+  if (Arr.every(values, (value) => value === UNKNOWN)) {
+    return UNKNOWN;
+  }
+  return Arr.join(values, texts.locale === "nl" ? " en " : " and ");
+};
+
+const journeyItems = (model: ReportV4Model, texts: RenderTexts): ReadonlyArray<JourneyItem> => [
+  {
+    label: texts.v4.stepLabel.get_in,
+    value: gateValue(model.gate.passed),
+    tone: gateTone(model.gate.passed),
+  },
+  ...Arr.map(journeySteps(model), (step) => ({
+    label: texts.v4.stepLabel[step.id],
+    value: stepValueText(step, texts),
+    tone: step.tone,
+  })),
+];
+
+const columnsOf = (
+  widths: ReadonlyArray<number>,
+  gap: number,
+): ReadonlyArray<{ readonly x: number; readonly width: number }> => {
+  const columns: Array<{ readonly x: number; readonly width: number }> = [];
+  let x = LEFT_PADDING_X;
+  for (const width of widths) {
+    columns.push({ x, width });
+    x += width + gap;
+  }
+  return columns;
+};
+
+const fitJourney = (items: ReadonlyArray<JourneyItem>, scored: boolean): JourneyLayout => {
+  const sizes = scored ? [44, 40, 36, 32, 28] : [40, 36, 32, 28];
+  for (const valueSize of sizes) {
+    const widths = Arr.map(items, (item) =>
+      Math.max(
+        textWidth(item.label, JOURNEY_LABEL_SIZE, "archivo"),
+        textWidth(item.value, valueSize, "archivo"),
+      ),
+    );
+    const total = Arr.reduce(widths, 0, (sum, width) => sum + width);
+    for (const gap of JOURNEY_GAPS) {
+      if (total + gap * Math.max(items.length - 1, 0) <= TILE_INNER_WIDTH) {
+        return { valueSize, columns: columnsOf(widths, gap) };
+      }
+    }
+  }
+  const valueSize = sizes[sizes.length - 1] ?? 28;
+  const widths = Arr.map(items, (item) =>
+    Math.max(
+      textWidth(item.label, JOURNEY_LABEL_SIZE, "archivo"),
+      textWidth(item.value, valueSize, "archivo"),
+    ),
+  );
+  const gap = JOURNEY_GAPS[JOURNEY_GAPS.length - 1] ?? 8;
+  return { valueSize, columns: columnsOf(widths, gap) };
+};
+
+const journeyBlock = (items: ReadonlyArray<JourneyItem>, layout: JourneyLayout): string =>
+  Arr.join(
+    Arr.map(items, (item, index) => {
+      const column = layout.columns[index];
+      if (column === undefined) {
+        return "";
+      }
+      const valueBaseline = archivoBaseline(
+        JOURNEY_VALUE_TOP,
+        JOURNEY_VALUE_LINE,
+        layout.valueSize,
+      );
+      return `<g data-part="step"><text data-part="step-label" x="${px(column.x)}" y="${px(JOURNEY_LABEL_BASELINE)}" fill="${GRADE_PANEL_MUTED}" font-family="${OG_FONT_FAMILY}" font-size="${JOURNEY_LABEL_SIZE}" font-weight="500">${e(item.label)}</text><text data-part="step-value" x="${px(column.x)}" y="${px(valueBaseline)}" fill="${gradePanelHex[item.tone]}" font-family="${DISPLAY_FAMILY}" font-size="${layout.valueSize}" font-weight="800">${e(item.value)}</text></g>`;
+    }),
+    "",
+  );
+
+const leftPanel = (model: ReportV4Model, texts: RenderTexts): string => {
+  const items = journeyItems(model, texts);
+  const layout = fitJourney(items, model.outcome._tag === "Scored");
+  const parts: LeftPanelParts = {
+    brand: brandBlock(brandName(model)),
+    domain: domainBlock(model.domain),
+    journey: journeyBlock(items, layout),
+  };
+  return `${parts.brand}${parts.domain}${parts.journey}`;
+};
+
+const wrapWords = (text: string, size: number, maxWidth: number): ReadonlyArray<string> => {
+  const words = Arr.filter(Str.split(" ")(text), (word) => word !== "");
+  if (words.length === 0) {
+    return [text];
+  }
+  const lines: Array<string> = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current === "" ? word : `${current} ${word}`;
+    if (current === "" || textWidth(candidate, size, "archivo") <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  lines.push(current);
+  return lines;
+};
+
+const fitWrapped = (
+  segments: ReadonlyArray<string>,
+  sizes: ReadonlyArray<number>,
+  maxWidth: number,
+): WrappedText => {
+  for (const size of sizes) {
+    const lines = Arr.flatMap(segments, (segment) => wrapWords(segment, size, maxWidth));
+    if (Arr.every(lines, (line) => textWidth(line, size, "archivo") <= maxWidth)) {
+      return { size, lines };
+    }
+  }
+  const fallbackSize = sizes[sizes.length - 1] ?? OG_MIN_TEXT;
+  const fitted = fitText(Arr.join(segments, " "), {
+    sizes: [fallbackSize],
     maxWidth,
     font: "archivo",
   });
-  return `<text data-part="headline-label" x="${LEFT}" y="196" fill="${MUTED}" fill-opacity="0.7" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="700">${e(fitted.text)}</text>`;
+  return { size: fallbackSize, lines: [fitted.text] };
 };
 
-/** A check mark, a cross or a dash in a circle, drawn as shapes. */
-const mark = (
-  kind: "check" | "cross" | "dash",
-  cx: number,
-  cy: number,
-  r: number,
-  tone: Tone,
-): string => {
-  const color = toneHex[tone].text;
-  const k = r * 0.42;
-  const shapes: Readonly<Record<typeof kind, string>> = {
-    check: `<path d="M${cx - k} ${cy + 0.05 * r}l${k * 0.75} ${k * 0.75} ${k * 1.35}-${k * 1.45}" fill="none" stroke="${color}" stroke-width="${r * 0.16}" stroke-linecap="round" stroke-linejoin="round"/>`,
-    cross: `<path d="M${cx - k} ${cy - k}l${2 * k} ${2 * k}M${cx + k} ${cy - k}l-${2 * k} ${2 * k}" fill="none" stroke="${color}" stroke-width="${r * 0.16}" stroke-linecap="round"/>`,
-    dash: `<path d="M${cx - k} ${cy}h${2 * k}" fill="none" stroke="${color}" stroke-width="${r * 0.16}" stroke-linecap="round"/>`,
-  };
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${toneHex[tone].vivid}" fill-opacity="0.16"/>${shapes[kind]}`;
+const fitScore = (score: number): FittedText => {
+  const text = String(score);
+  const sizes = [236, 220, 204, 190, 176, 164, 150, 140];
+  for (const size of sizes) {
+    if (textWidth(text, size, "archivo", -0.05 * size) <= PANEL_INNER_WIDTH) {
+      return { text, size };
+    }
+  }
+  const size = sizes[sizes.length - 1] ?? 140;
+  return fitText(text, {
+    sizes: [size],
+    maxWidth: PANEL_INNER_WIDTH,
+    font: "archivo",
+    tracking: -0.05 * size,
+  });
 };
 
-const BADGE = 104;
-const SCORE_SIZE = 132;
-const SLASH = "/100";
+const panelColor = (model: ReportV4Model): string =>
+  model.outcome._tag === "Scored" ? gradePanelHex[model.tone] : gradePanelHex.none;
 
-/** The left edge of the score and the left edge of "/100", right-aligned at the card edge. */
-const scoreLayout = (score: number): { readonly numberX: number; readonly slashX: number } => {
-  const digits = String(score);
-  const slashX = RIGHT - BADGE - 26 - textWidth(SLASH, 30, "archivo");
-  return {
-    numberX: slashX - 10 - (textWidth(digits, SCORE_SIZE, "archivo") - (digits.length - 1) * 3),
-    slashX,
-  };
+const topLabelText = (model: ReportV4Model, texts: RenderTexts): string =>
+  model.outcome._tag === "Scored" ? texts.grade(model.outcome.grade) : "No grade";
+
+const captionSegments = (model: ReportV4Model, texts: RenderTexts): ReadonlyArray<string> => {
+  const outcome = model.outcome;
+  if (outcome._tag === "Scored") {
+    if (model.headline._tag === "Category" && model.headline.label !== "") {
+      return [`${model.headline.label},`, texts.outOf100];
+    }
+    return [texts.outOf100];
+  }
+  if (outcome._tag === "Incomplete") {
+    if (model.headline._tag === "Category" && model.headline.unscored !== null) {
+      return [unscoredHeading(model, texts)];
+    }
+    return ["The scan did not finish."];
+  }
+  return [texts.v4.accessShort[outcome.reason]];
 };
 
-/** The score, "/100" and the grade badge. */
-const scoreGroup = (model: ReportV4Model, score: number, grade: string): string => {
-  const tone = toneHex[model.tone];
-  const { numberX, slashX } = scoreLayout(score);
-  const badgeX = RIGHT - BADGE;
-  return `<text data-part="score" x="${Math.round(numberX)}" y="168" fill="${tone.vivid}" font-family="${DISPLAY_FAMILY}" font-size="${SCORE_SIZE}" font-weight="800" letter-spacing="-3">${score}</text><text x="${Math.round(slashX)}" y="168" fill="${MUTED}" fill-opacity="0.4" font-family="${DISPLAY_FAMILY}" font-size="30" font-weight="800">${SLASH}</text><rect data-part="grade" x="${badgeX}" y="66" width="${BADGE}" height="${BADGE}" rx="26" fill="${tone.bg}" stroke="${tone.vivid}" stroke-opacity="0.55" stroke-width="2.5"/><text x="${badgeX + BADGE / 2}" y="${66 + BADGE * 0.7}" text-anchor="middle" fill="${tone.text}" font-family="${DISPLAY_FAMILY}" font-size="64" font-weight="800">${e(grade)}</text>`;
-};
-
-const TILE = { y: 214, height: 294, gap: 16 } as const;
-const TILE_WIDTH = (RIGHT - LEFT - TILE.gap * 3) / 4;
-const tileX = (index: number): number => LEFT + index * (TILE_WIDTH + TILE.gap);
-
-/** The inner width of a tile: the space of its label and its value. */
-export const TILE_INNER_WIDTH = TILE_WIDTH - 52;
-
-const tile = (index: number, label: string, tone: Tone, body: string): string => {
-  const x = tileX(index);
-  const fitted = fitText(label, {
-    sizes: [38, 34, 30, 28, 26],
-    maxWidth: TILE_INNER_WIDTH,
+const rightPanel = (model: ReportV4Model, texts: RenderTexts): string => {
+  const color = panelColor(model);
+  const top = fitText(topLabelText(model, texts), {
+    sizes: [56, 48, 40, 34, 30, OG_MIN_TEXT],
+    maxWidth: PANEL_INNER_WIDTH,
     font: "archivo",
   });
-  return `<g data-part="step"><rect x="${x}" y="${TILE.y}" width="${TILE_WIDTH}" height="${TILE.height}" rx="24" fill="#F6F4F1"/><rect x="${x + 24}" y="${TILE.y}" width="${TILE_WIDTH - 48}" height="8" rx="4" fill="${toneHex[tone].vivid}"/><text data-part="step-label" x="${x + 26}" y="${TILE.y + 78}" fill="${INK_HEX}" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="700">${e(fitted.text)}</text>${body}</g>`;
-};
-
-const valueTile = (index: number, step: JourneyStep, texts: RenderTexts): string => {
-  const fitted = fitText(stepValue(step, texts.notAvailable), {
-    sizes: [104, 92, 80, 68, 58, 48, 40],
-    maxWidth: TILE_INNER_WIDTH,
-    font: "archivo",
-    tracking: -1,
-  });
-  return tile(
-    index,
-    texts.v4.stepLabel[step.id],
-    step.tone,
-    `<text data-part="step-value" x="${tileX(index) + 26}" y="${TILE.y + 236}" fill="${toneHex[step.tone].text}" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="800" letter-spacing="-1">${e(fitted.text)}</text>`,
+  const caption = fitWrapped(
+    captionSegments(model, texts),
+    [30, 28, OG_MIN_TEXT],
+    PANEL_INNER_WIDTH,
   );
-};
-
-const GATE_MARK = {
-  passed: { kind: "check", tone: "high" },
-  failed: { kind: "cross", tone: "low" },
-  unknown: { kind: "dash", tone: "none" },
-} as const;
-
-const gateTile = (model: ReportV4Model, texts: RenderTexts): string => {
-  const state =
-    model.gate.passed === true
-      ? GATE_MARK.passed
-      : model.gate.passed === false
-        ? GATE_MARK.failed
-        : GATE_MARK.unknown;
-  return tile(
-    0,
-    texts.v4.stepLabel.get_in,
-    state.tone,
-    mark(state.kind, tileX(0) + 82, TILE.y + 196, 52, state.tone),
-  );
-};
-
-const journeyTiles = (model: ReportV4Model, texts: RenderTexts): string =>
-  `${gateTile(model, texts)}${Arr.join(
-    Arr.map(journeySteps(model), (step, index) => valueTile(index + 1, step, texts)),
+  const outcome = model.outcome;
+  const score = outcome._tag === "Scored" ? fitScore(outcome.score) : null;
+  const unscored =
+    score === null
+      ? fitWrapped(
+          [texts.scoreUnavailable],
+          [54, 50, 48, 44, 40, 36, 32, 28, OG_MIN_TEXT],
+          PANEL_INNER_WIDTH,
+        )
+      : null;
+  const middleHeight = score !== null ? SCORE_LINE : (unscored?.lines.length ?? 1) * UNSCORED_LINE;
+  const bottomHeight = caption.lines.length * CAPTION_LINE;
+  const free = PANEL_BOTTOM - PANEL_TOP - GRADE_LABEL_LINE - middleHeight - bottomHeight;
+  const gap = Math.max(free / 2, 0);
+  const middleTop = PANEL_TOP + GRADE_LABEL_LINE + gap;
+  const bottomTop = PANEL_BOTTOM - bottomHeight;
+  const topElement = `<text data-part="grade-label" x="${PANEL_INNER_LEFT}" y="${px(archivoBaseline(PANEL_TOP, GRADE_LABEL_LINE, top.size))}" fill="${GRADE_PANEL_WHITE}" font-family="${DISPLAY_FAMILY}" font-size="${top.size}" font-weight="800">${e(top.text)}</text>`;
+  const middleElement =
+    score !== null
+      ? `<text data-part="score" x="${PANEL_INNER_LEFT}" y="${px(archivoBaseline(middleTop, SCORE_LINE, score.size))}" fill="${GRADE_PANEL_WHITE}" font-family="${DISPLAY_FAMILY}" font-size="${score.size}" font-weight="800" letter-spacing="${px(-0.05 * score.size)}">${e(score.text)}</text>`
+      : Arr.join(
+          Arr.map(unscored?.lines ?? [], (line, index) => {
+            const lineTop = middleTop + index * UNSCORED_LINE;
+            const size = unscored?.size ?? OG_MIN_TEXT;
+            return `<text data-part="outcome" x="${PANEL_INNER_LEFT}" y="${px(archivoBaseline(lineTop, UNSCORED_LINE, size))}" fill="${GRADE_PANEL_WHITE}" font-family="${DISPLAY_FAMILY}" font-size="${size}" font-weight="800">${e(line)}</text>`;
+          }),
+          "",
+        );
+  const captionElement = Arr.join(
+    Arr.map(caption.lines, (line, index) => {
+      const lineTop = bottomTop + index * CAPTION_LINE;
+      return `<text data-part="caption" x="${PANEL_INNER_LEFT}" y="${px(sansBaseline(lineTop, CAPTION_LINE, caption.size))}" fill="${GRADE_PANEL_WHITE}" fill-opacity="0.85" font-family="${OG_FONT_FAMILY}" font-size="${caption.size}" font-weight="500">${e(line)}</text>`;
+    }),
     "",
-  )}`;
-
-/** The heading of a scan without a score, at the largest size that fits. */
-const heading = (
-  text: string,
-  position: { readonly x: number; readonly y: number; readonly anchor: "start" | "end" },
-  maxWidth: number,
-  color: string,
-  sizes: ReadonlyArray<number>,
-): string => {
-  const fitted = fitText(text, { sizes, maxWidth, font: "archivo" });
-  return `<text data-part="outcome" x="${position.x}" y="${position.y}" text-anchor="${position.anchor}" fill="${color}" font-family="${DISPLAY_FAMILY}" font-size="${fitted.size}" font-weight="800">${e(fitted.text)}</text>`;
-};
-
-const shield = (cx: number, cy: number): string => {
-  const tone = toneHex.low;
-  return `<circle cx="${cx}" cy="${cy}" r="150" fill="${tone.bg}"/><circle cx="${cx}" cy="${cy}" r="100" fill="${tone.vivid}" fill-opacity="0.16"/><path d="M${cx} ${cy - 62}l50 19v37c0 32-21 54-50 66c-29-12-50-34-50-66v-37z" fill="${tone.bg}" stroke="${tone.text}" stroke-width="8" stroke-linejoin="round"/><path d="M${cx} ${cy - 32}v34" stroke="${tone.text}" stroke-width="9" stroke-linecap="round"/><circle cx="${cx}" cy="${cy + 22}" r="6" fill="${tone.text}"/>`;
-};
-
-const notMeasurable = (model: ReportV4Model, texts: RenderTexts, reason: AccessReason): string => {
-  const x = 520;
-  const width = RIGHT - x;
-  return frame(
-    `${shield(290, 290)}${domainText(model.domain, x, 214, width)}${heading(texts.notMeasurable, { x, y: 318, anchor: "start" }, width, toneHex.low.text, [84, 76, 68, 60, 52, 44])}${mark("cross", x + 22, 382, 22, "low")}<text data-part="reason" x="${x + 60}" y="394" fill="${toneHex.low.text}" font-size="34" font-weight="700">${e(texts.v4.accessShort[reason])}</text>`,
   );
+  return `<rect data-part="grade-panel" x="${GRADE_PANEL_X}" y="0" width="${GRADE_PANEL_WIDTH}" height="${OG_HEIGHT}" fill="${color}"/>${topElement}${middleElement}${captionElement}`;
 };
 
 /** The SVG of the OG image of a report 4.0. */
 export const ogCardV4 = (model: ReportV4Model, texts: RenderTexts): string => {
-  const outcome = model.outcome;
-  switch (outcome._tag) {
-    case "NotMeasurable":
-      return notMeasurable(model, texts, outcome.reason);
-    case "Scored":
-      return frame(
-        `${domainText(model.domain, LEFT, 150, scoreLayout(outcome.score).numberX - 40 - LEFT)}${headlineLabel(model, scoreLayout(outcome.score).numberX - 40 - LEFT)}${scoreGroup(model, outcome.score, outcome.grade)}${journeyTiles(model, texts)}`,
-      );
-    case "Incomplete":
-      return frame(
-        `${domainText(model.domain, LEFT, 150, 560)}${headlineLabel(model, 560)}${heading(unscoredHeading(model, texts), { x: RIGHT, y: 150, anchor: "end" }, 400, toneHex.none.text, [44, 38, 32, 28])}${journeyTiles(model, texts)}`,
-      );
-    default: {
-      const exhaustive: never = outcome;
-      return exhaustive;
-    }
-  }
+  const left = leftPanel(model, texts);
+  const right = rightPanel(model, texts);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}" font-family="${OG_FONT_FAMILY}">
+<rect data-part="left-panel" x="0" y="0" width="${GRADE_PANEL_X}" height="${OG_HEIGHT}" fill="${GRADE_PANEL_WHITE}"/>
+${left}
+${right}
+</svg>
+`;
 };

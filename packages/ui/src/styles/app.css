@@ -36,12 +36,14 @@
   default: false;
   prefersdark: true;
   color-scheme: "dark";
-  --color-base-100: oklch(14% 0.008 260);
-  --color-base-200: oklch(17% 0.01 255);
-  --color-base-300: oklch(21% 0.012 255);
-  --color-base-content: oklch(95% 0.005 260);
-  --color-primary: oklch(75% 0.17 170);
-  --color-primary-content: oklch(17% 0.01 255);
+  --color-base-100: #0b0d12;
+  --color-base-200: #12151c;
+  --color-base-300: #1a1e28;
+  --color-base-content: #eff0f4;
+  --color-muted: #a3aab9;
+  --color-border: rgb(239 240 244 / 12%);
+  --color-primary: #2dd4a8;
+  --color-primary-content: #06231c;
   --color-secondary: oklch(82% 0.12 192);
   --color-secondary-content: oklch(17% 0.01 255);
   --color-accent: oklch(75% 0.15 55);
@@ -56,6 +58,16 @@
   --color-warning-content: oklch(25% 0.06 65);
   --color-error: oklch(68% 0.2 25);
   --color-error-content: oklch(95% 0.01 25);
+  /* Score tones: the Paper score states on the dark surface */
+  --color-score-high: #2dd4a8;
+  --color-score-high-text: #2dd4a8;
+  --color-score-high-tint: rgb(45 212 168 / 12%);
+  --color-score-mid: #fbbf24;
+  --color-score-mid-text: #fbbf24;
+  --color-score-mid-tint: rgb(251 191 36 / 14%);
+  --color-score-low: #e8614d;
+  --color-score-low-text: #f46360;
+  --color-score-low-tint: rgb(232 97 77 / 14%);
   /* Tone text for tinted chips: the dark tones already read on a tint */
   --success-strong: var(--color-success);
   --warning-strong: var(--color-warning);
@@ -63,13 +75,18 @@
   --info-strong: var(--color-info);
   --accent-strong: var(--color-accent);
   --focus-ring: oklch(78% 0.16 170);
-  /* Category colors: the brand values, with 3:1 on the dark surfaces */
-  --color-cat-discovery: oklch(65% 0.18 272);
-  --color-cat-search: oklch(75% 0.12 200);
-  --color-cat-protocols: oklch(82% 0.17 85);
-  --color-cat-semantics: oklch(75% 0.17 170);
-  --color-cat-security: oklch(68% 0.2 25);
-  --color-cat-training: oklch(82% 0.17 85);
+  /* Brand colors: the Paper identity palette */
+  --color-brand-teal: #37b9b4;
+  --color-brand-gold: #fdcd50;
+  --color-brand-coral: #f46360;
+  /* Category colors: Paper hues, lightened to 3:1 on the dark surfaces */
+  --color-cat-discovery: #6b83fb;
+  --color-cat-search: #55b7cf;
+  --color-cat-interaction: #55b7cf;
+  --color-cat-protocols: #d4a843;
+  --color-cat-semantics: #2dd4a8;
+  --color-cat-security: #e05a4a;
+  --color-cat-training: #d4a843;
   /* Progress track: a tint of the text color keeps 3:1 for each category bar */
   --progress-track: oklch(from var(--color-base-content) l c h / 0.06);
   /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
@@ -90,16 +107,18 @@
   default: true;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(93% 0.01 80);
-  --color-base-200: oklch(97% 0.005 80);
-  --color-base-300: oklch(90% 0.012 80);
-  --color-base-content: oklch(20% 0.01 255);
-  --color-primary: oklch(43% 0.15 170);
-  --color-primary-content: oklch(100% 0 0);
-  --color-secondary: oklch(52% 0.12 196);
-  --color-secondary-content: oklch(100% 0 0);
-  --color-accent: oklch(60% 0.16 55);
-  --color-accent-content: oklch(100% 0 0);
+  --color-base-100: #ece8df;
+  --color-base-200: #f7f5f0;
+  --color-base-300: #e4dfd4;
+  --color-base-content: #16181f;
+  --color-muted: #525660;
+  --color-border: rgb(22 24 31 / 10%);
+  --color-primary: #08695b;
+  --color-primary-content: #ffffff;
+  --color-secondary: #0b6580;
+  --color-secondary-content: #ffffff;
+  --color-accent: #9a510e;
+  --color-accent-content: #ffffff;
   --color-neutral: oklch(35% 0.01 255);
   --color-neutral-content: oklch(98% 0 0);
   --color-info: oklch(52% 0.12 196);
@@ -110,6 +129,16 @@
   --color-warning-content: oklch(25% 0.06 65);
   --color-error: oklch(49% 0.22 25);
   --color-error-content: oklch(100% 0 0);
+  /* Score tones: the Paper score states on the light surface */
+  --color-score-high: #2dd4a8;
+  --color-score-high-text: #08695b;
+  --color-score-high-tint: #edfdf8;
+  --color-score-mid: #fbbf24;
+  --color-score-mid-text: #8a5306;
+  --color-score-mid-tint: #fff9e6;
+  --color-score-low: #e8614d;
+  --color-score-low-text: #b02a2a;
+  --color-score-low-tint: #fef0ee;
   /* Tone text for tinted chips: darker than the tone for 4.5:1 on a tint */
   --success-strong: oklch(40% 0.12 170);
   --warning-strong: oklch(45% 0.12 65);
@@ -117,17 +146,22 @@
   --info-strong: oklch(45% 0.1 200);
   --accent-strong: oklch(45% 0.14 55);
   --focus-ring: oklch(31% 0.11 170);
-  /* Category colors: the light values of the chart theme, with 3:1 on the light surfaces */
+  /* Brand colors: the Paper identity palette */
+  --color-brand-teal: #37b9b4;
+  --color-brand-gold: #fdcd50;
+  --color-brand-coral: #f46360;
+  /* Category colors: Paper values, with 3:1 on the light surfaces */
   --color-cat-discovery: #5057dc;
   --color-cat-search: #075378;
-  --color-cat-protocols: #aa6a08;
-  --color-cat-semantics: #1a895f;
+  --color-cat-interaction: #075378;
+  --color-cat-protocols: #8c5506;
+  --color-cat-semantics: #12714d;
   --color-cat-security: #a52014;
-  --color-cat-training: #aa6a08;
+  --color-cat-training: #8c5506;
   /* Progress track: a tint lowers the bar contrast under 3:1, a white track keeps 3:1 */
   --progress-track: oklch(100% 0 0);
   /* Edge of an empty field and an unchecked control: 3:1 on base-100 and base-200 */
-  --field-border: oklch(55% 0.01 255);
+  --field-border: #747882;
   --radius-selector: 0.75rem;
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -294,6 +328,27 @@
 /* Theme-dependent tokens. The values live in the daisyUI theme blocks, so a
    nested data-theme (for example a colored card) resolves its own value. */
 @theme inline {
+  --color-muted: var(--color-muted);
+  --color-border: var(--color-border);
+  --color-score-high: var(--color-score-high);
+  --color-score-high-text: var(--color-score-high-text);
+  --color-score-high-tint: var(--color-score-high-tint);
+  --color-score-mid: var(--color-score-mid);
+  --color-score-mid-text: var(--color-score-mid-text);
+  --color-score-mid-tint: var(--color-score-mid-tint);
+  --color-score-low: var(--color-score-low);
+  --color-score-low-text: var(--color-score-low-text);
+  --color-score-low-tint: var(--color-score-low-tint);
+  --color-cat-discovery: var(--color-cat-discovery);
+  --color-cat-search: var(--color-cat-search);
+  --color-cat-interaction: var(--color-cat-interaction);
+  --color-cat-protocols: var(--color-cat-protocols);
+  --color-cat-semantics: var(--color-cat-semantics);
+  --color-cat-security: var(--color-cat-security);
+  --color-cat-training: var(--color-cat-training);
+  --color-brand-teal: var(--color-brand-teal);
+  --color-brand-gold: var(--color-brand-gold);
+  --color-brand-coral: var(--color-brand-coral);
   --color-success-strong: var(--success-strong);
   --color-warning-strong: var(--warning-strong);
   --color-error-strong: var(--error-strong);
@@ -457,22 +512,53 @@ body {
   max-width: var(--content-width-product);
 }
 
-.surface-default,
-.surface-elevated {
-  border: 1px solid oklch(from var(--color-base-content) l c h / 0.08);
-  border-radius: 1.25rem;
-}
-
 .surface-default {
-  background: oklch(from var(--color-base-200) l c h / 0.72);
+  background: var(--color-base-200);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-box);
   box-shadow: 0 1px 2px oklch(0% 0 0 / 0.03);
 }
 
 .surface-elevated {
+  border: 1px solid oklch(from var(--color-base-content) l c h / 0.08);
+  border-radius: var(--radius-box);
   background: oklch(from var(--color-base-200) l c h / 0.96);
   box-shadow:
     0 1px 2px oklch(0% 0 0 / 0.04),
     0 18px 48px -28px oklch(0% 0 0 / 0.22);
+}
+
+/* Paper hero wash: warm Paper canvas with teal, gold and coral radial glows. */
+.paper-hero-wash {
+  background-image:
+    radial-gradient(
+      circle farthest-corner at 12% 7.9999999999999964% in oklab,
+      #37b9b438 0%,
+      #00000000 38%
+    ),
+    radial-gradient(
+      circle farthest-corner at 88% 14.000000000000002% in oklab,
+      #fdcd5033 0%,
+      #00000000 36%
+    ),
+    radial-gradient(circle farthest-corner at 62% 104% in oklab, #f463601f 0%, #00000000 44%),
+    linear-gradient(in oklab 180deg, #e4dfd4 0%, #ece8df 70%, #ece8df 100%);
+}
+
+[data-theme="dark"] .paper-hero-wash {
+  background-image:
+    radial-gradient(
+      circle farthest-corner at 12% 7.9999999999999964% in oklab,
+      #37b9b42e 0%,
+      #00000000 38%
+    ),
+    radial-gradient(
+      circle farthest-corner at 88% 14.000000000000002% in oklab,
+      #fdcd502e 0%,
+      #00000000 36%
+    ),
+    radial-gradient(circle farthest-corner at 62% 104% in oklab, #f4636024 0%, #00000000 44%),
+    linear-gradient(in oklab 180deg, #1a1e28 0%, #0b0d12 70%, #0b0d12 100%);
 }
 
 /* Archivo headings: weight 700 for section and card headings, 800 for the page title (`h1`).
@@ -908,15 +994,14 @@ body {
   gap: 1rem;
   padding: 1rem 1rem 1rem 1.25rem;
   border-radius: 999px;
-  background: oklch(from var(--color-base-200) l c h / 0.5);
-  backdrop-filter: blur(20px);
-  /* Ring via box-shadow instead of border - no layout impact,
-     so mobile menu padding aligns pixel-perfectly. */
-  border: none;
+  background: rgb(247 245 240 / 72%);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  /* Hairline border instead of a ring, so mobile menu padding aligns pixel-perfectly. */
+  border: 1px solid var(--color-border);
   box-shadow:
-    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
-    0 2px 8px -2px oklch(0% 0 0 / 0.05),
-    0 8px 24px -4px oklch(0% 0 0 / 0.03);
+    0 24px 48px -20px rgb(22 24 31 / 38%),
+    0 2px 6px rgb(22 24 31 / 6%);
   transition:
     background-color 300ms ease,
     box-shadow 300ms ease;
@@ -952,28 +1037,25 @@ body {
 
 /* Scrolled state - more opaque, deeper shadow */
 #app-header.nav-scrolled .nav-island {
-  background: oklch(from var(--color-base-200) l c h / 0.6);
+  background: rgb(247 245 240 / 88%);
   box-shadow:
-    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.08),
-    0 4px 12px -2px oklch(0% 0 0 / 0.08),
-    0 16px 40px -8px oklch(0% 0 0 / 0.06);
+    0 24px 48px -16px rgb(22 24 31 / 44%),
+    0 2px 6px rgb(22 24 31 / 8%);
 }
 
 /* Dark theme overrides */
 [data-theme="dark"] .nav-island {
-  background: oklch(from var(--color-base-100) l c h / 0.68);
+  background: rgb(18 21 28 / 78%);
   box-shadow:
-    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.04),
-    0 2px 8px -2px oklch(0% 0 0 / 0.08),
-    0 8px 24px -4px oklch(0% 0 0 / 0.06);
+    0 24px 48px -20px rgb(0 0 0 / 55%),
+    0 2px 6px rgb(0 0 0 / 28%);
 }
 
 [data-theme="dark"] #app-header.nav-scrolled .nav-island {
-  background: oklch(from var(--color-base-100) l c h / 0.6);
+  background: rgb(18 21 28 / 90%);
   box-shadow:
-    0 0 0 1px oklch(from var(--color-base-content) l c h / 0.06),
-    0 4px 12px -2px oklch(0% 0 0 / 0.12),
-    0 16px 40px -8px oklch(0% 0 0 / 0.1);
+    0 24px 48px -16px rgb(0 0 0 / 65%),
+    0 2px 6px rgb(0 0 0 / 35%);
 }
 
 /* ── Segmented Indicator ─────────────────────────── */

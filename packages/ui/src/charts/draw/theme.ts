@@ -20,12 +20,17 @@ const colors: Readonly<Record<string, ThemedColor>> = {
   sage: { dark: "#9EAEAD", light: "#4D6666" },
 };
 
-/** The category colors. Both values match the `--color-cat-*` tokens of the theme. */
+/**
+ * The category colors follow the Paper category tones. The light values match the
+ * `--color-cat-*` tokens; protocols is lifted to `#9A5E06` so it stays apart from
+ * security for readers with deuteranopia. The dark values are the accessible dark
+ * theme tokens. `test/chart-palette-contrast.test.tsx` checks both properties.
+ */
 const categoryColors: Readonly<Record<string, ThemedColor>> = {
-  discovery: { dark: "#7C6BF0", light: "#5057DC" },
-  search: { dark: "#5ABDC6", light: "#075378" },
-  protocols: { dark: "#D4A843", light: "#AA6A08" },
-  semantics: { dark: "#2DD4A8", light: "#1A895F" },
+  discovery: { dark: "#6B83FB", light: "#5057DC" },
+  search: { dark: "#55B7CF", light: "#075378" },
+  protocols: { dark: "#D4A843", light: "#9A5E06" },
+  semantics: { dark: "#2DD4A8", light: "#12714D" },
   security: { dark: "#E05A4A", light: "#A52014" },
 };
 
