@@ -4,6 +4,7 @@
  * set. The query orders by a category when the view has one; the other sorts apply without a
  * category.
  */
+import { gradeWord } from "./grade-words.ts";
 import { m } from "@isagentready/i18n";
 import type { RankingsView } from "@isagentready/rankings-page/model";
 import {
@@ -29,16 +30,6 @@ const shortLabels: Readonly<Record<HeadlineCategory, () => string>> = {
   interaction: m.web_interact_86ec9e85,
   "agent-interfaces": m.web_interfaces_decba8a3,
 };
-
-const gradeLabels: Readonly<Record<string, () => string>> = {
-  A: m.web_agent_ready_5a428846,
-  B: m.web_strong_c70de34c,
-  C: m.web_developing_9c26a914,
-  D: m.web_weak_922ce3ef,
-  F: m.web_not_ready_b7625e9b,
-};
-
-const gradeLabel = (grade: string): string => gradeLabels[grade.slice(0, 1)]?.() ?? grade;
 
 type TableHeaders = {
   readonly website: SortableHeader;
@@ -160,7 +151,7 @@ export const tableRows = (
     href: `/${locale}/scan/${encodeURIComponent(row.domain)}`,
     score: row.score,
     grade: row.grade,
-    gradeLabel: gradeLabel(row.grade),
+    gradeLabel: gradeWord(row.grade) ?? row.grade,
     band: rankingBand(row.score, view.grades),
     categories: categories.map(
       (column) => row.categories.find((category) => category.slug === column.slug)?.score ?? null,

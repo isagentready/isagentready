@@ -150,7 +150,7 @@ const CategoryResult = ({
           ? m.default_not_applicable_71bf4fd9()
           : m.default_unavailable_71d96937()
       }
-      failureSummary={categorySummary(category, checkpoints)}
+      failureSummary={categorySummary(category, category.checkpoints)}
       index={index}
       step={step}
       attributes={{ "data-category-state": category.state }}

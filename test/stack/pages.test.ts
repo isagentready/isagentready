@@ -78,6 +78,9 @@ const unescape = (text: string): string =>
     "&",
   )(Str.replaceAll("&quot;", '"')(Str.replaceAll("&lt;", "<")(Str.replaceAll("&gt;", ">")(text))));
 
+/** The text of the HTML, without the tags and the comments. */
+const textOf = (html: string): string => Str.replaceAll(/<[^>]*>/gu, "")(html);
+
 /**
  * The domains of the table rows, in order, from the title of the link in each row. A row
  * without a link gives "", so it fails the comparison. A row shows a domain with its invisible
@@ -137,7 +140,7 @@ test(
     expect(status).toBe(200);
     expect(headers["cache-control"]).toBe("private, max-age=300");
     expect(rowDomains(html)).toEqual(shown(Arr.take(byScore, 25)));
-    expect(html).toContain("64 websites ranked.");
+    expect(textOf(html)).toContain("64 websites ranked.");
     expect(html).toContain("Showing 1–25 of 64 websites");
     expect(html).toContain('<link rel="canonical" href="https://isagentready.com/en/rankings"');
     expect(html).toContain('"@type":"ItemList"');
@@ -201,8 +204,12 @@ test(
       expect(status).toBe(200);
       const stats = between(html, 'id="home-stats"', "</section>");
       expect(stats).not.toContain("skeleton");
-      expect(stats).toContain('<span data-count-value="">64</span>');
-      expect(stats).toContain(`<span data-count-value="">${average}/100</span>`);
+      const values = Arr.map(
+        Array.from(Str.matchAll(/data-home-stat=""[^>]*>([^<]*)</gu)(stats)),
+        (match) => match[1],
+      );
+      expect(Arr.take(values, 2)).toEqual(["64", String(average)]);
+      expect(textOf(stats)).toContain(`${average}/100`);
       expect(homeDomains(html)).toEqual(Arr.take(byScore, 6));
       expect(between(html, 'id="home-top-rankings"', "</section>")).toContain(
         `href="/${locale}/rankings"`,
@@ -238,7 +245,7 @@ test(
     const counts = () =>
       Effect.promise(() =>
         tab
-          .locator("#home-stats [data-count-value]")
+          .locator("#home-stats [data-home-stat]")
           .evaluateAll((spans) => Array.from(spans, (span) => span.textContent ?? "")),
       );
     yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/`, { waitUntil: "networkidle" }));
@@ -402,7 +409,7 @@ test(
 const ROWS = "#rankings-results tr[data-ranking-row]";
 
 /** The visible domain text of each row: the text of the row link, without the badge initial. */
-const DOMAINS = `${ROWS} a[title] > span.truncate`;
+const DOMAINS = `${ROWS} a[title] [data-ranking-domain]`;
 
 /**
  * The viewports of the rankings browser tests. Each screen shows the industry, grade and sort

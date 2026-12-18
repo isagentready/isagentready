@@ -103,7 +103,9 @@ describe("RankingTable", () => {
     expect(rows[1]).toContain("Not applicable");
     expect(rows[0]).toContain('<time dateTime="2026-12-07">7 Dec</time>');
     // The visible text of a domain keeps its case.
-    const domain = /<span class="([^"]*)">alpha\.example<\/span>/.exec(html)?.[1] ?? "uppercase";
+    const domain =
+      /<span data-ranking-domain="" class="([^"]*)">alpha\.example<\/span>/.exec(html)?.[1] ??
+      "uppercase";
     expect(domain.split(" ")).toContain("truncate");
     expect(domain).not.toContain("uppercase");
   });

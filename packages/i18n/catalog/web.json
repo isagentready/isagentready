@@ -10872,20 +10872,6 @@
       }
     },
     {
-      "id": "web_rank_rank_of_total_better_than_ce6d14ef",
-      "context": null,
-      "msgid": "Rank %{rank} of %{total}. Better than %{percent}% of sites. The median is %{median}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          "Rank %{rank} of %{total}. Better than %{percent}% of sites. The median is %{median}."
-        ],
-        "nl": [
-          "Plaats %{rank} van %{total}. Beter dan %{percent}% van de sites. De mediaan is %{median}."
-        ]
-      }
-    },
-    {
       "id": "web_top_percent_rank_rank_of_total_c247d4dd",
       "context": null,
       "msgid": "Top %{percent}%, rank #%{rank} of %{total}",
@@ -10938,6 +10924,34 @@
         ],
         "nl": [
           "Totaal"
+        ]
+      }
+    },
+    {
+      "id": "web_rank_rank_of_total_ranked_above_72d8c9ae",
+      "context": null,
+      "msgid": "Rank %{rank} of %{total}. Ranked above %{percent}% of sites. The median is %{median}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Rank %{rank} of %{total}. Ranked above %{percent}% of sites. The median is %{median}."
+        ],
+        "nl": [
+          "Plaats %{rank} van %{total}. Hoger dan %{percent}% van de sites. De mediaan is %{median}."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_of_domain_stopped_98768c6e",
+      "context": null,
+      "msgid": "The scan of %{domain} stopped",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan of %{domain} stopped"
+        ],
+        "nl": [
+          "De scan van %{domain} is gestopt"
         ]
       }
     }

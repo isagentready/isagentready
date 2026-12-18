@@ -140,7 +140,7 @@ const sourceText = (result: RobotsTest): string => {
     return m.default_rules_from_the_pasted_text_e13e3321();
   }
   return result.found
-    ? m.default_rules_from_url_49cded98({ url: `${displayText(result.target.origin)}/robots.txt` })
+    ? m.default_rules_from_url_49cded98({ url: `${displayText(result.target.host)}/robots.txt` })
     : m.default_no_robots_txt_on_domain_the_9bf3c1be({ domain: displayText(result.target.host) });
 };
 

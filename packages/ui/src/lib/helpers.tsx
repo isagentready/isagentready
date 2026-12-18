@@ -1,7 +1,7 @@
 /**
  * Shared helpers of the design system. A port of `IsagentreadyWeb.DesignSystem.Helpers`.
  */
-import { m } from "@isagentready/i18n";
+import { getLocale, m } from "@isagentready/i18n";
 import type { ReactNode } from "react";
 import {
   type CategoryTone,
@@ -11,11 +11,14 @@ import {
 
 export type { CategoryTone, HeadlineCategory };
 
-/** Formats an integer with a comma as the thousands separator, the same as the CountUp `comma` format. */
+/** Formats an integer with the thousands separator of the page language: a comma, or a point in Dutch. */
 export const formatInteger = (value: number): string =>
   value < 0
     ? `-${formatInteger(-value)}`
-    : String(Math.trunc(value)).replaceAll(/\B(?=(\d{3})+(?!\d))/g, ",");
+    : String(Math.trunc(value)).replaceAll(
+        /\B(?=(\d{3})+(?!\d))/g,
+        getLocale() === "nl" ? "." : ",",
+      );
 
 export type ScoreBand = "green" | "orange" | "red";
 

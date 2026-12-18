@@ -15,6 +15,7 @@ import {
 } from "./report-checkpoints.tsx";
 import { outcomeLabel, reportOutcome, type PageReport } from "./report-copy.ts";
 import { isHighBand } from "./report-figures.ts";
+import { openAround } from "../fragment-details.ts";
 import { ReportHeader } from "./report-header.tsx";
 import { ReportHistory } from "./report-history.tsx";
 import { ActionPlan } from "./report-plan.tsx";
@@ -47,17 +48,6 @@ const interfacesHeadline = (report: PageReport): Headline => {
 
 const headlineOf = (report: PageReport, site: ScanPageSite): Headline =>
   site === "webmcpaudit" ? interfacesHeadline(report) : siteHeadline(report);
-
-/** Opens an element and each disclosure around it. */
-const openAround = (element: HTMLElement | null): void => {
-  let current = element;
-  while (current !== null) {
-    if (current instanceof HTMLDetailsElement) {
-      current.open = true;
-    }
-    current = current.parentElement;
-  }
-};
 
 /**
  * Opens the section with the id, scrolls to it and moves the focus to its

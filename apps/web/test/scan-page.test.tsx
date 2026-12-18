@@ -476,7 +476,7 @@ describe("contract 4.0", () => {
     expect(ranks([], first)).toEqual(["Top 1%, rank #1 of 5,137"]);
     expect(ranks([], { ...first, rank: 900 })).toEqual(["Rank #900 of 5,137"]);
     expect(ranks(weak, first)).toEqual([
-      "Rank 1 of 5,137. Better than 99% of sites. The median is 46.",
+      "Rank 1 of 5,137. Ranked above 99% of sites. The median is 46.",
     ]);
     expect(ranks([], null)).toEqual([]);
     expect(ranks(weak, null)).toEqual([]);
@@ -1451,7 +1451,7 @@ describe("contract 4.0", () => {
     // An implicit grid column has the size `auto`, so the long line of the
     // badge code widens it past a 390 px viewport. `grid-cols-1` is
     // `minmax(0, 1fr)`: the code block then scrolls inside its own box.
-    const grid = nextSteps.match(/<div class="([^"]*)"><section id="detailed-report-request"/u);
+    const grid = nextSteps.match(/<div class="([^"]*)"><section class="report-request-section"/u);
     expect(grid?.[1]?.split(" ")).toContain("grid-cols-1");
   });
 

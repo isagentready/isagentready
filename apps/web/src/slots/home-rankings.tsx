@@ -184,7 +184,10 @@ const HomeStat = ({
       )}
     </div>
     <p className="flex items-baseline gap-1.5 md:mt-7">
-      <span className="font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.03em] text-base-content md:text-[48px] md:leading-[0.9] md:tracking-[-0.04em] lg:text-[72px]">
+      <span
+        data-home-stat=""
+        className="font-display text-[28px] font-extrabold leading-[30px] tracking-[-0.03em] text-base-content md:text-[48px] md:leading-[0.9] md:tracking-[-0.04em] lg:text-[72px]"
+      >
         {value}
       </span>
       {suffix !== undefined && (
@@ -293,14 +296,14 @@ const categoryShortLabels: Readonly<Record<string, string>> = {
 
 const bands: ReadonlyArray<readonly [minimum: number, label: () => string]> = [
   [90, m.web_agent_ready_5a428846],
-  [75, m.web_ready_1faf1b9a],
-  [60, m.web_improving_19e66a72],
-  [40, m.web_developing_9c26a914],
-  [0, m.web_not_ready_b7625e9b],
+  [75, m.web_strong_c70de34c],
+  [60, m.web_developing_9c26a914],
+  [40, m.web_emerging_262e902d],
+  [0, m.web_at_risk_7086c6d9],
 ];
 
 const bandLabel = (score: number): string =>
-  (bands.find(([minimum]) => score >= minimum)?.[1] ?? m.web_not_ready_b7625e9b)();
+  (bands.find(([minimum]) => score >= minimum)?.[1] ?? m.web_at_risk_7086c6d9)();
 
 const CategoryBar = ({ category }: { readonly category: RankingCategory }): ReactElement => (
   <li className="flex items-center gap-2.5 font-mono text-[10px] font-medium leading-3">

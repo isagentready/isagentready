@@ -1,6 +1,6 @@
 /** The progress of the five setup steps. Port of `verification_progress/1` and `setup_progress/1`. */
 import { Icon } from "@isagentready/ui/core/icon";
-import { Fragment, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { monitoringCopy, say } from "./copy.ts";
 import type { Locale } from "./paths.ts";
 
@@ -30,31 +30,41 @@ const StepItem = ({
   step,
   index,
   status,
+  last,
   locale,
 }: {
   readonly step: string;
   readonly index: number;
   readonly status: StepStatus;
+  readonly last: boolean;
   readonly locale: Locale;
 }): ReactElement => {
   const prefix = announcement(status, locale);
   return (
     <li
       aria-current={status === "current" ? "step" : undefined}
-      className="flex min-w-0 items-center gap-2.5 xl:shrink-0"
+      className={`flex min-w-0 items-center gap-3.5 ${last ? "" : "lg:grow"}`}
     >
-      <span
-        aria-hidden="true"
-        className={`flex size-[30px] shrink-0 items-center justify-center rounded-full font-mono text-xs leading-[14px] font-bold ${circles[status]}`}
-      >
-        {status === "done" ? <Icon name="ph-check-bold" className="size-3.5" /> : index}
+      <span className="flex min-w-0 items-center gap-2.5 xl:shrink-0">
+        <span
+          aria-hidden="true"
+          className={`flex size-[30px] shrink-0 items-center justify-center rounded-full font-mono text-xs leading-[14px] font-bold ${circles[status]}`}
+        >
+          {status === "done" ? <Icon name="ph-check-bold" className="size-3.5" /> : index}
+        </span>
+        <span
+          className={`min-w-0 text-xs leading-[18px] xl:text-sm ${status === "next" ? "font-medium text-muted" : "font-bold"}`}
+        >
+          {prefix !== null && <span className="sr-only">{prefix}</span>}
+          {step}
+        </span>
       </span>
-      <span
-        className={`min-w-0 text-xs leading-[18px] xl:text-sm ${status === "next" ? "font-medium text-muted" : "font-bold"}`}
-      >
-        {prefix !== null && <span className="sr-only">{prefix}</span>}
-        {step}
-      </span>
+      {!last && (
+        <span
+          aria-hidden="true"
+          className={`hidden h-0.5 min-w-3 grow rounded-[2px] lg:block ${status === "done" ? "bg-primary" : "bg-base-content/12"}`}
+        />
+      )}
     </li>
   );
 };
@@ -90,20 +100,16 @@ const SetupSteps = ({
       </span>
     </div>
     <ol className="sr-only sm:not-sr-only sm:flex sm:items-center sm:gap-3.5">
-      {steps.map((step, offset) => {
-        const status = statusOf(offset + 1, current);
-        return (
-          <Fragment key={step}>
-            <StepItem step={step} index={offset + 1} status={status} locale={locale} />
-            {offset < steps.length - 1 && (
-              <li
-                role="presentation"
-                className={`hidden h-0.5 min-w-3 grow rounded-[2px] lg:block ${status === "done" ? "bg-primary" : "bg-base-content/12"}`}
-              />
-            )}
-          </Fragment>
-        );
-      })}
+      {steps.map((step, offset) => (
+        <StepItem
+          key={step}
+          step={step}
+          index={offset + 1}
+          status={statusOf(offset + 1, current)}
+          last={offset === steps.length - 1}
+          locale={locale}
+        />
+      ))}
     </ol>
   </nav>
 );

@@ -231,6 +231,58 @@ describe("scan page browser interactions", () => {
     },
   );
 
+  it("keeps the result counts of a category when the filter hides rows", () => {
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <RouterContextProvider router={router}>
+          <ScanPageView
+            model={scoredV4("example.com", currentScan().id)}
+            locale="en"
+            site="isagentready"
+            post={null}
+          />
+        </RouterContextProvider>,
+      );
+    });
+    const summary = (): string =>
+      container.querySelector("#cat-access_discovery summary")?.textContent ?? "";
+    const before = summary();
+    expect(before).toContain("1 fail");
+    const pass = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.startsWith("Pass"),
+    );
+    act(() => pass?.click());
+    expect(pass?.getAttribute("aria-pressed")).toBe("true");
+    expect(summary()).toBe(before);
+    act(() => root.unmount());
+  });
+
+  it("opens the report request when a link names it", () => {
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <RouterContextProvider router={router}>
+          <ScanPageView
+            model={scoredV4("example.com", currentScan().id)}
+            locale="en"
+            site="isagentready"
+            post={null}
+          />
+        </RouterContextProvider>,
+      );
+    });
+    const request = container.querySelector<HTMLDetailsElement>("#detailed-report-request");
+    expect(request?.open).toBe(false);
+    window.location.hash = "#detailed-report-request";
+    act(() => {
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(request?.open).toBe(true);
+    window.location.hash = "";
+    act(() => root.unmount());
+  });
+
   it("opens enclosing category and target checkpoint for a checkpoint URL fragment", () => {
     window.location.hash = "#cp-ia.ai-crawler-directives";
     const root = createRoot(container);

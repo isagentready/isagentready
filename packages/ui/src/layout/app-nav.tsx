@@ -67,6 +67,30 @@ const dispatchToSubNav = (type: string, focusTarget: string | null): void => {
     );
 };
 
+/**
+ * Cmd+K and Ctrl+K move the focus to the scan field of the page, as the hint in the field says.
+ * A page without that field shows the scan field of the navigation.
+ */
+const useScanShortcut = (): void => {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      const command = event.metaKey || event.ctrlKey;
+      if (event.key.toLowerCase() !== "k" || !command || event.altKey || event.shiftKey) {
+        return;
+      }
+      event.preventDefault();
+      const field = document.querySelector<HTMLInputElement>("main [data-scan-shortcut]");
+      if (field === null) {
+        dispatchToSubNav("sub-nav:show-search", "#nav-scan-desktop");
+      } else {
+        field.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+};
+
 const backToTopLabel = (locale: string): string =>
   locale === "nl" ? "Terug naar boven" : "Back to top";
 
@@ -737,6 +761,7 @@ export const AppNav = ({
 }: AppNavProps): ReactElement => {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => mountOn(ref, appShell), []);
+  useScanShortcut();
   const groups = navGroups(navLinks(siteConfig, locale));
   const displayName = siteConfig?.displayName ?? "ISAGENTREADY";
   return (

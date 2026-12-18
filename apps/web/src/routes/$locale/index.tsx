@@ -212,7 +212,11 @@ const Home = (): ReactElement => {
         id="top"
         title={lead}
         accent={accent}
-        subtitle={m.web_isagentready_tests_whether_ai_crawlers_browser_f9c9f038()}
+        subtitle={
+          site.key === "isagentready"
+            ? m.web_isagentready_tests_whether_ai_crawlers_browser_f9c9f038()
+            : m.web_ai_systems_access_websites_in_different_53c84af2()
+        }
         aside={
           <HomeLiveSections data={home} fallback={<LatestScansSkeleton />}>
             {(load) => <LatestScansCard locale={locale} load={load} />}

@@ -105,6 +105,7 @@ const CopyValue = ({
   success,
   value,
   locale,
+  className = "",
 }: {
   readonly id: string;
   readonly label: string;
@@ -112,47 +113,47 @@ const CopyValue = ({
   readonly success: Label;
   readonly value: string;
   readonly locale: Locale;
+  readonly className?: string | undefined;
 }): ReactElement => (
-  <div id={id} data-copy-feedback="" className="flex min-w-0 flex-col gap-[7px]">
+  <div id={id} data-copy-feedback="" className={`flex min-w-0 flex-col gap-[7px] ${className}`}>
     <dt className={fieldLabel}>{label}</dt>
-    <dd
-      className={`flex min-w-0 grow items-center gap-2.5 rounded-[12px] border border-[var(--field-border)] py-[7px] pr-2 pl-3.5 max-sm:flex-col max-sm:items-start max-sm:p-3 ${fieldSurface}`}
-    >
-      <code className="min-w-0 grow font-mono text-[13px] leading-[18px] font-medium wrap-anywhere">
-        {value}
-      </code>
-      <CopyAction
-        value={value}
-        label={say(action, locale)}
-        copied={m.default_copied_2afe717b({}, { locale })}
-        success={say(success, locale)}
-        failure={say(copy.copy_failed, locale)}
+    <dd className="flex min-w-0 grow flex-col gap-[7px]">
+      <div
+        className={`flex min-w-0 grow items-center gap-2.5 rounded-[12px] border border-[var(--field-border)] py-[7px] pr-2 pl-3.5 max-sm:flex-col max-sm:items-start max-sm:p-3 ${fieldSurface}`}
       >
-        {m.web_copy_204f9a1a({}, { locale })}
-      </CopyAction>
+        <code className="min-w-0 grow font-mono text-[13px] leading-[18px] font-medium wrap-anywhere">
+          {value}
+        </code>
+        <CopyAction
+          value={value}
+          label={say(action, locale)}
+          copied={m.default_copied_2afe717b({}, { locale })}
+          success={say(success, locale)}
+          failure={say(copy.copy_failed, locale)}
+        >
+          {m.web_copy_204f9a1a({}, { locale })}
+        </CopyAction>
+      </div>
+      <CopyStatus />
     </dd>
-    <CopyStatus />
   </div>
 );
 
 type ValuesProps = { readonly instructions: ProofInstructions; readonly locale: Locale };
 
 const DnsValues = ({ instructions, locale }: ValuesProps): ReactElement => (
-  <dl className="mt-[18px] flex min-w-0 flex-col gap-3">
-    <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-[72px_minmax(0,1fr)_72px]">
-      <PlainValue label={m.web_type_24b688cb({}, { locale })} value="TXT" />
-      <div className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
-        <CopyValue
-          id="verification-record-host"
-          label={m.web_host_847539bd({}, { locale })}
-          action={copy.copy_record_host}
-          success={copy.host_copied}
-          value={instructions.recordName ?? ""}
-          locale={locale}
-        />
-      </div>
-      <PlainValue label={m.web_ttl_f3248d5d({}, { locale })} value="3600" />
-    </div>
+  <dl className="mt-[18px] grid min-w-0 grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-[72px_minmax(0,1fr)_72px]">
+    <PlainValue label={m.web_type_24b688cb({}, { locale })} value="TXT" />
+    <CopyValue
+      id="verification-record-host"
+      label={m.web_host_847539bd({}, { locale })}
+      action={copy.copy_record_host}
+      success={copy.host_copied}
+      value={instructions.recordName ?? ""}
+      locale={locale}
+      className="max-sm:order-1 max-sm:col-span-2"
+    />
+    <PlainValue label={m.web_ttl_f3248d5d({}, { locale })} value="3600" />
     <CopyValue
       id="verification-record-value"
       label={m.web_value_054164d0({}, { locale })}
@@ -160,6 +161,7 @@ const DnsValues = ({ instructions, locale }: ValuesProps): ReactElement => (
       success={copy.value_copied}
       value={instructions.challenge}
       locale={locale}
+      className="order-2 col-span-full"
     />
   </dl>
 );

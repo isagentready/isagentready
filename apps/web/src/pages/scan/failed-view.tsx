@@ -44,7 +44,9 @@ const FailureAlert = ({ page }: { readonly page: ScanPage }): ReactElement => (
         <span className="ph-warning-bold size-5" />
       </span>
       <h3 className="min-w-0 text-[20px] font-bold leading-[26px] text-base-content hyphens-none wrap-anywhere">
-        {m.web_we_could_not_reach_domain_475cb6eb({ domain: page.domain })}
+        {page.scan.status === "canceled"
+          ? m.web_the_scan_of_domain_stopped_98768c6e({ domain: page.domain })
+          : m.web_we_could_not_reach_domain_475cb6eb({ domain: page.domain })}
       </h3>
     </div>
     <p className="text-sm leading-[155%] text-base-content">

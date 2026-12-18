@@ -14,7 +14,8 @@ import {
   type PageCategory,
   type PageReport,
 } from "./report-copy.ts";
-import { bandFill, bandText, gradeWord } from "./report-figures.ts";
+import { gradeWord } from "../grade-words.ts";
+import { bandFill, bandText } from "./report-figures.ts";
 
 /** The score that the summary shows: the headline, or one category on WebMCP Audit. */
 export type Headline = {
@@ -115,7 +116,7 @@ const RankLine = ({
   readonly position: NonNullable<ScanPage["position"]>;
 }): ReactElement => (
   <p data-rank="" className="mt-3.5 text-[13px] leading-[18px] text-muted">
-    {m.web_rank_rank_of_total_better_than_ce6d14ef({
+    {m.web_rank_rank_of_total_ranked_above_72d8c9ae({
       rank: formatInteger(rank),
       total: formatInteger(total),
       percent: Math.floor(((total - rank) / total) * 100),

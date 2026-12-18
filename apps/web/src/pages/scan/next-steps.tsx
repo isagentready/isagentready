@@ -410,8 +410,9 @@ export const NextSteps = ({
         {findings.length > 0 && <AgentPanel findings={findings} domain={page.domain} />}
         <StepCards page={page} locale={locale} site={site} hasBadge={hasBadge} />
         <div className={cx("grid grid-cols-1 items-start gap-4", hasBadge && "lg:grid-cols-2")}>
-          <section id="detailed-report-request" className="report-request-section">
+          <section className="report-request-section">
             <ResultDisclosure
+              id="detailed-report-request"
               icon="ph-file-pdf-bold"
               title={m.default_request_a_detailed_report_2ae6a809()}
               subtitle={m.default_optional_follow_up_with_a_personalized_6260e32b()}

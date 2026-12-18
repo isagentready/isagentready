@@ -80,7 +80,7 @@ const SideScore = ({
   readonly id: string;
   readonly leads: boolean;
 }): ReactElement => (
-  <div id={id} className="flex min-w-0 flex-col-reverse items-center gap-2">
+  <dl id={id} className="flex min-w-0 flex-col-reverse items-center gap-2">
     <dt
       className="max-w-full truncate font-mono text-[10px] font-medium uppercase leading-3 tracking-[0.08em] text-muted lg:max-w-[180px]"
       title={side.domain}
@@ -95,7 +95,7 @@ const SideScore = ({
     >
       {points(side)}
     </dd>
-  </div>
+  </dl>
 );
 
 const Verdict = ({
@@ -120,7 +120,7 @@ const Verdict = ({
           {verdictTexts[lead](view, scanDaysText(view.a, view.b, locale) ?? "")}
         </p>
       </div>
-      <dl
+      <div
         id="compare-scores"
         className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-[22px] lg:grid-cols-[auto_auto_auto]"
       >
@@ -129,7 +129,7 @@ const Verdict = ({
           {m.default_vs_67545be4()}
         </div>
         <SideScore side={view.b} id="compare-score-b" leads={lead === "b"} />
-      </dl>
+      </div>
     </div>
   );
 };

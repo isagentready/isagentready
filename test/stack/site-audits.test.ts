@@ -295,8 +295,8 @@ test(
       200,
     );
     const limited = yield* waitForPage(websiteUrl, cookie, small, "Audit completed");
-    expect(limited.text).toContain("Coverage is limited");
-    expect(limited.text).toContain("Limit: 3");
+    expect(limited.text).toContain("The crawl reached its limit or could not discover every page.");
+    expect(limited.text).toContain("/ limit 3");
 
     const blocked = yield* purchase(
       websiteUrl,

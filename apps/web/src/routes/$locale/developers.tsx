@@ -11,6 +11,7 @@ import {
 } from "@isagentready/ui/usage-events";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type ReactElement, type ReactNode } from "react";
+import { useFragmentDetails } from "../../pages/fragment-details.ts";
 import { InkCode, InkCommand } from "../../pages/ink-code.tsx";
 import { MetaBar } from "../../pages/meta-bar.tsx";
 import { developerPage } from "../../pages/page-copy.ts";
@@ -324,6 +325,7 @@ const CiCard = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
 
 /** The developer hub view. */
 export const DevelopersView = ({ context }: { readonly context: PageContext }): ReactElement => {
+  useFragmentDetails();
   const { locale } = context;
   const page = developerPage(shellSite(context.shell).key, locale);
   const { copy } = page;

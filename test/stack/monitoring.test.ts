@@ -254,7 +254,7 @@ const setupBrowser = (
     const confirm = yield* owner.get("/en/monitoring/access");
     expect(confirm.text).not.toContain(token);
     // The link cookie enables the confirmation; without it, the button stays disabled.
-    expect(submitButtonOf(confirm.text)).not.toMatch(/\sdisabled/);
+    expect(submitButtonOf(confirm.text)).not.toMatch(/\sdisabled(?=[\s=>])/);
     const withoutLink = yield* browser(websiteUrl, ip).get("/en/monitoring/access");
     expect(submitButtonOf(withoutLink.text)).toMatch(/\sdisabled=""/);
     const other = browser(websiteUrl, ip);

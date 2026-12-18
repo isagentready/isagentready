@@ -89,6 +89,7 @@ const PillField = ({
         inputMode="url"
         autoComplete="url"
         data-url-input=""
+        data-scan-shortcut=""
         className={cx(
           "min-w-0 w-full flex-1 bg-transparent -ml-1.5 sm:-ml-2 text-base text-base-content placeholder:text-muted sm:text-[19px]",
           "rounded-full outline-none",

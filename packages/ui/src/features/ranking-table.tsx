@@ -282,6 +282,7 @@ export const DomainLink = ({ row }: { readonly row: RankingTableRow }): ReactEle
     />
     <span className="flex min-w-0 flex-col gap-0.5">
       <span
+        data-ranking-domain=""
         className={cx(
           "truncate text-[15px] font-semibold leading-[18px] text-base-content group-hover/row:text-primary lg:font-bold",
           !hasIndustry(row) && row.scanned !== null && "max-lg:pb-[14px]",

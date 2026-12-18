@@ -113,7 +113,7 @@ const badgeClasses = (variant: Variant, active: boolean): string => {
   }
   return variant === "pill"
     ? "bg-primary-content/20 text-primary-content"
-    : "bg-primary/15 text-primary";
+    : "bg-primary/15 text-success-strong";
 };
 
 export const tabButtonId = (tabsId: string, tab: string): string => `${tabsId}-tab-${tab}`;

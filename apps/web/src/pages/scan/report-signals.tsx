@@ -92,8 +92,8 @@ const SignalRow = ({
 };
 
 /** The number of signals with each result, and the adoption of the emerging practices. */
-const panelSummary = (panel: Panel): string => {
-  const counts = countResults(panel.checkpoints);
+const panelSummary = (panel: Panel, rows: ReadonlyArray<PageCheckpoint>): string => {
+  const counts = countResults(rows);
   const results =
     panel.id === "usage_preferences"
       ? [
@@ -102,7 +102,7 @@ const panelSummary = (panel: Panel): string => {
         ]
       : resultTexts(counts, ["pass", "partial", "fail", "skip", "not_measured"]);
   const summary = m.web_count_check_results_0a85f74c({
-    count: panel.checkpoints.length,
+    count: rows.length,
     results: listText(results),
   });
   return panel.adoption_percentage === null
@@ -133,7 +133,7 @@ const PanelCard = ({ panel }: { readonly panel: Panel }): ReactElement => {
         {rows.slice(0, shownRows).map(row)}
         {hidden.length > 0 && (
           <MoreRows
-            summary={panelSummary(panel)}
+            summary={panelSummary(panel, rows)}
             action={m.web_show_all_count_checks_49952a5e({ count: rows.length })}
             className="-mb-3.5"
           >
@@ -142,7 +142,7 @@ const PanelCard = ({ panel }: { readonly panel: Panel }): ReactElement => {
         )}
       </div>
       {hidden.length === 0 && (
-        <p className="mt-3.5 text-[13px] leading-[18px] text-muted">{panelSummary(panel)}</p>
+        <p className="mt-3.5 text-[13px] leading-[18px] text-muted">{panelSummary(panel, rows)}</p>
       )}
     </article>
   );
