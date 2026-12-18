@@ -11,7 +11,12 @@
  * no list of its own. docs/architecture/rankings-pages.md lists what changes
  * at the switch to the next methodology.
  */
-import type { PageRow, PageView } from "@isagentready/db/Rankings";
+import type {
+  HomeActivity as HomeActivityRows,
+  ListSizes,
+  PageRow,
+  PageView,
+} from "@isagentready/db/Rankings";
 import type { PageQuery } from "@isagentready/db/RankingsPageSql";
 import { round } from "@isagentready/scanner/elixir";
 import { currentColourBands, currentGradeBands } from "@isagentready/scanner/current-version";
@@ -22,15 +27,22 @@ import { gradeIn } from "@isagentready/scanner/headline-scoring";
 const gradeBands = currentGradeBands;
 
 const letterGrade = (score: number): string => gradeIn(gradeBands, score);
-import { allIndustries, industryLabel, industrySlugToName } from "@isagentready/scanner/taxonomy";
+import {
+  allIndustries,
+  industryLabel,
+  industryNameToSlugOf,
+  industrySlugToName,
+} from "@isagentready/scanner/taxonomy";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Str from "effect/String";
 import type {
   CategoryOption,
+  GradeMix,
   GradeOption,
   Highlight,
+  HomeActivity,
   HomeView,
   IndustryOption,
   RankingsView,
@@ -110,9 +122,22 @@ export const gradeOptions = (): ReadonlyArray<GradeOption> =>
 export const categoryOptions = (): ReadonlyArray<CategoryOption> =>
   Arr.map(headlineCategories, ({ slug, label }) => ({ slug, label }));
 
-/** The industries, sorted by their English label. The web app sorts them again after translation. */
-export const industryOptions = (): ReadonlyArray<IndustryOption> =>
-  Arr.map(allIndustries(msgid), ([slug, label]) => ({ slug, label }));
+/**
+ * The industries, sorted by their English label, with their size when the caller knows it. The web
+ * app sorts them again after translation.
+ */
+export const industryOptions = (
+  sizes: ListSizes["industries"] | null = null,
+): ReadonlyArray<IndustryOption> =>
+  Arr.map(allIndustries(msgid), ([slug, label]) => {
+    if (sizes === null) return { slug, label };
+    const size = Arr.findFirst(sizes, (row) => row.industry === industrySlugToName(slug));
+    return { slug, label, websites: Option.isSome(size) ? size.value.websites : 0 };
+  });
+
+/** The label of a stored industry name. An unknown name has no label. */
+const storedIndustryLabel = (name: string | null): string | null =>
+  name === null ? null : industryLabel(industryNameToSlugOf(name), msgid);
 
 /** An industry of the path, or `null` for an unknown slug. */
 export const resolveIndustry = (
@@ -220,6 +245,8 @@ export interface BuildInput {
   readonly resolved: ResolvedView;
   readonly defaultCategory: string | null;
   readonly data: PageView;
+  /** The sizes of the other lists. The home page does not read them. */
+  readonly sizes?: ListSizes | undefined;
   /** The translated name of a checkpoint id. */
   readonly checkpointName: (id: string) => string;
 }
@@ -236,8 +263,56 @@ export const homeQuery = (): PageQuery => ({
   perPage: HOME_TOP_COUNT,
 });
 
-/** The view model of the home page from the rows of `homeQuery`. */
-export const buildHomeView = (data: PageView, checkpointName: (id: string) => string): HomeView => {
+/** The number of latest results on the home page. */
+export const HOME_LATEST_COUNT = 4;
+
+/** The number of points of the growth line. */
+const GROWTH_WEEKS = 12;
+
+/**
+ * The number of scanned websites at the end of each of the last weeks. A week without a new
+ * website repeats the previous number.
+ */
+const growth = (weeks: HomeActivityRows["weeks"]): ReadonlyArray<number> => {
+  const last = Arr.last(weeks);
+  if (Option.isNone(last)) return [];
+  const first = weeks[0]?.week ?? last.value.week;
+  const start = Math.max(first, last.value.week - GROWTH_WEEKS + 1);
+  return Arr.map(Arr.range(start, last.value.week), (week) =>
+    Arr.reduce(weeks, 0, (sum, entry) => (entry.week <= week ? sum + entry.websites : sum)),
+  );
+};
+
+/** The ranked websites per letter grade. */
+const gradeMix = (scoreCounts: PageView["scoreCounts"]): GradeMix =>
+  Arr.map(["F", "D", "C", "B", "A"], (grade) => ({
+    grade,
+    websites: sumWebsites(scoreCounts, (score) => letterGrade(score) === grade),
+  }));
+
+const homeActivity = (
+  scoreCounts: PageView["scoreCounts"],
+  average: number,
+  { latest, weeks }: HomeActivityRows,
+): HomeActivity => ({
+  latest: Arr.map(latest, ({ domain, score, letterGrade: grade, completedAt }) => ({
+    domain,
+    label: visibleDomain(domain),
+    result: score === null ? null : { score, grade: grade ?? letterGrade(score) },
+    completedAt,
+  })),
+  scanned: Arr.reduce(weeks, 0, (sum, week) => sum + week.websites),
+  growth: growth(weeks),
+  averageGrade: letterGrade(average),
+  distribution: gradeMix(scoreCounts),
+});
+
+/** The view model of the home page from the rows of `homeQuery` and `Rankings.homeActivity`. */
+export const buildHomeView = (
+  data: PageView,
+  activity: HomeActivityRows,
+  checkpointName: (id: string) => string,
+): HomeView => {
   const view = buildView({
     industry: null,
     resolved: { ...resolveView({}, null, null), topList: false },
@@ -250,6 +325,7 @@ export const buildHomeView = (data: PageView, checkpointName: (id: string) => st
     categories: view.categories,
     grades: view.grades,
     rows: view.rows.slice(0, HOME_TOP_COUNT),
+    activity: homeActivity(data.scoreCounts, view.stats.average, activity),
   };
 };
 
@@ -280,12 +356,13 @@ export const buildView = (input: BuildInput): RankingsView => {
     defaultCategory: input.defaultCategory,
     categories: categoryOptions(),
     grades,
-    industries: industryOptions(),
+    industries: industryOptions(input.sizes?.industries),
     stats: {
       total: scopeTotal,
       average: scopeTotal === 0 ? 0 : round(scoreSum / scopeTotal),
       green: sumWebsites(data.scoreCounts, (score) => score >= greenMinimum),
       greenMinimum,
+      gradeMix: gradeMix(data.scoreCounts),
     },
     total,
     pages: Math.min(pageCount(total), MAX_PAGE),
@@ -297,8 +374,10 @@ export const buildView = (input: BuildInput): RankingsView => {
       grade: row.letterGrade ?? letterGrade(row.overallScore),
       methodologyVersion: row.methodologyVersion,
       completedAt: row.completedAt,
+      industry: storedIndustryLabel(row.industry),
       categories: rowCategories(row, msgid, input.checkpointName),
     })),
     topList: resolved.topList ? { total: scopeTotal, domains: data.topDomains } : null,
+    ...(input.sizes === undefined ? {} : { unranked: input.sizes.unranked }),
   };
 };

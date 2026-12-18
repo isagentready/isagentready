@@ -15,10 +15,11 @@
  * Status: 200 with the view, 404 for an unknown locale or industry.
  *
  * `GET /pages/{locale}/home` gives the view model of the live sections of
- * the home page (`HomeView`): the statistics and the five best websites.
+ * the home page (`HomeView`): the statistics, the best websites and the latest scans.
  */
 import { Rankings } from "@isagentready/db/Rankings";
 import {
+  HOME_LATEST_COUNT,
   TOP_LIST_SIZE,
   buildHomeView,
   buildView,
@@ -83,12 +84,16 @@ const rankingsView = (locale: PageLocale, industry: Industry, url: URL) =>
       url.searchParams.get("site") === "webmcpaudit" ? "agent-interfaces" : null;
     const resolved = resolveView(rawParams(url), industry?.name ?? null, defaultCategory);
     const rankings = yield* Rankings;
-    const data = yield* rankings.pageView(resolved.query, resolved.topList ? TOP_LIST_SIZE : 0);
+    const [data, sizes] = yield* Effect.all(
+      [rankings.pageView(resolved.query, resolved.topList ? TOP_LIST_SIZE : 0), rankings.listSizes],
+      { concurrency: 2 },
+    );
     return buildView({
       industry: industry?.option ?? null,
       resolved,
       defaultCategory,
       data,
+      sizes,
       checkpointName: checkpointName(locale),
     });
   });
@@ -97,12 +102,21 @@ const unrankedView = (group: UnrankedGroup) =>
   Effect.gen(function* () {
     const page = parsePage((yield* requestUrl).searchParams.get("page") ?? undefined);
     if (page > MAX_PAGE) return pageNotFound();
-    const sites = yield* (yield* Rankings).unranked(group, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE);
+    const rankings = yield* Rankings;
+    const [sites, sizes, ranked] = yield* Effect.all(
+      [
+        rankings.unranked(group, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
+        rankings.listSizes,
+        rankings.countRanked,
+      ],
+      { concurrency: 3 },
+    );
     if (page > 1 && sites.length === 0) return pageNotFound();
     return pageJson({
       group,
       page,
       hasNext: page < MAX_PAGE && sites.length > PAGE_SIZE,
+      sizes: { ...sizes.unranked, ranked },
       sites: sites.slice(0, PAGE_SIZE),
     });
   });
@@ -124,8 +138,12 @@ const view = Effect.gen(function* () {
 const home = Effect.gen(function* () {
   const locale = pageLocale((yield* HttpRouter.params)["locale"]);
   if (locale === null) return pageNotFound();
-  const data = yield* (yield* Rankings).pageView(homeQuery(), 0);
-  return pageJson(buildHomeView(data, checkpointName(locale)));
+  const rankings = yield* Rankings;
+  const [data, activity] = yield* Effect.all(
+    [rankings.pageView(homeQuery(), 0), rankings.homeActivity(HOME_LATEST_COUNT)],
+    { concurrency: 2 },
+  );
+  return pageJson(buildHomeView(data, activity, checkpointName(locale)));
 }).pipe(Effect.orDie);
 
 export const rankingsPageRoutes = Layer.mergeAll(

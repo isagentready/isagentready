@@ -13,6 +13,7 @@
  *
  * Status: 200 with the view, 404 for an unknown locale.
  */
+import { Rankings } from "@isagentready/db/Rankings";
 import { Scanning } from "@isagentready/db/Scanning";
 import { buildCompare } from "./compareBuild.ts";
 import type { CompareView, SideStatus } from "@isagentready/rankings-page/compare-model";
@@ -114,6 +115,18 @@ const storedScan = (scan: LatestScan) =>
     ? Effect.die("a completed scan has no document")
     : Effect.map(loadDocument(scan.id, scan.document_sha256), (loaded) => loaded.scan);
 
+/** The time and the place of a compared scan. */
+const scanFacts = (scan: LatestScan) =>
+  Effect.map(
+    Effect.flatMap(Rankings, (rankings) => rankings.rankOf(scan.id)),
+    (position) => ({
+      completedAt: scan.completed_at,
+      ...(Option.isSome(position)
+        ? { position: { rank: position.value.rank, total: position.value.total } }
+        : {}),
+    }),
+  );
+
 /** The view of two valid domains: the status of the scans, or the comparison. */
 const pairView = (locale: Locale, pair: { readonly a: string; readonly b: string }) =>
   Effect.gen(function* () {
@@ -129,12 +142,14 @@ const pairView = (locale: Locale, pair: { readonly a: string; readonly b: string
       return pending;
     }
     const [a, b] = yield* Effect.all([storedScan(rowA), storedScan(rowB)]);
-    return buildCompare({
+    const [factsA, factsB] = yield* Effect.all([scanFacts(rowA), scanFacts(rowB)]);
+    const result = buildCompare({
       locale,
       ...(yield* pageBuilder(true)),
       a: { domain: pair.a, scan: a },
       b: { domain: pair.b, scan: b },
     });
+    return { ...result, a: { ...result.a, ...factsA }, b: { ...result.b, ...factsB } };
   });
 
 const view = Effect.gen(function* () {

@@ -211,6 +211,22 @@ describe("GET /internal/web/scan-page", () => {
     ),
   );
 
+  it.effect("gives only the ranked scan of a website its place in the rankings", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const domain = "ranked.example";
+        const rankedId = yield* completedWorkflowScan(domain, completeResult());
+        const otherId = yield* seedScan(domain, "completed", olderScan(), "fresh");
+        const path = `/internal/web/scan-page?domain=${domain}`;
+        const ranked = yield* json(yield* get(`${path}&scan_id=${rankedId}`));
+        expect(ranked).toMatchObject({ scan: { id: rankedId }, position: { rank: 1, total: 1 } });
+        const snapshot = yield* json(yield* get(`${path}&scan_id=${otherId}`));
+        expect(snapshot).toMatchObject({ scan: { id: otherId } });
+        expect(snapshot).not.toHaveProperty("position");
+      }),
+    ),
+  );
+
   it.effect("gives a pending scan its queue position and no result", () =>
     run(() =>
       Effect.gen(function* () {

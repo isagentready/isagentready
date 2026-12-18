@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
+import { Rankings } from "@isagentready/db/Rankings";
 import { checkpointCatalog, pageBuilder, reportBuilder } from "../reports/builder.ts";
 import { catalogTexts } from "../reports/texts.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
@@ -94,7 +95,7 @@ const comparedScan = (
 /** The view model of the scan page. */
 export const loadScanPage = (
   query: ScanPageQuery,
-): Effect.Effect<ScanPageModel, QueryError | ScanDocumentError, Reads | Benchmarks> =>
+): Effect.Effect<ScanPageModel, QueryError | ScanDocumentError, Reads | Benchmarks | Rankings> =>
   Effect.gen(function* () {
     const domain = yield* publicWebsiteDomain(query.domain);
     if (domain === undefined || (query.scanId !== null && !isFullUuid(query.scanId))) {
@@ -111,6 +112,8 @@ export const loadScanPage = (
     const history = yield* scanning.publicScanHistory(domain, HISTORY_LIMIT);
     const website = yield* scanning.getWebsiteByDomain(domain);
     const queuePosition = scan.status === "pending" ? yield* scanning.queuePosition(scan.id) : 0;
+    const position =
+      scan.status === "completed" ? yield* (yield* Rankings).rankOf(scan.id) : Option.none();
     const dependencies = yield* pageBuilder(Option.isSome(stored));
     return buildScanPage(dependencies, {
       locale: query.locale,
@@ -124,6 +127,7 @@ export const loadScanPage = (
       compareTo: query.compareTo,
       compared: Option.getOrNull(compared),
       website: Option.getOrNull(website),
+      position: Option.getOrNull(position),
     });
   });
 

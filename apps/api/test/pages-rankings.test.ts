@@ -65,7 +65,21 @@ describe("the rankings view model", () => {
             { id: "mid", label: "C", min: 60, max: 74, tone: "orange" },
             { id: "low", label: "D-F", min: 0, max: 59, tone: "red" },
           ],
+          unranked: { "not-measurable": 0, incomplete: 0, historical: 0 },
         });
+        expect(body).toHaveProperty(
+          "industries",
+          expect.arrayContaining([{ slug: "finance", label: "Finance", websites: 1 }]),
+        );
+        expect(body).toHaveProperty("rows.0.industry", "Finance");
+        expect(body).toHaveProperty("rows.1.industry", null);
+        expect(body).toHaveProperty("stats.gradeMix", [
+          { grade: "F", websites: 1 },
+          { grade: "D", websites: 0 },
+          { grade: "C", websites: 0 },
+          { grade: "B", websites: 1 },
+          { grade: "A", websites: 0 },
+        ]);
       }),
     ),
   );
@@ -169,6 +183,18 @@ describe("the home view model", () => {
           grades: [{ id: "high" }, { id: "mid" }, { id: "low" }],
         });
         expect(body).toHaveProperty("rows.length", 6);
+        expect(body).toMatchObject({
+          activity: {
+            scanned: 7,
+            averageGrade: "D",
+            latest: [
+              { domain: "site0.example", result: { score: 90 } },
+              { domain: "site1.example", result: { score: 82 } },
+              { domain: "site2.example", result: { score: 70 } },
+              { domain: "site3.example", result: { score: 60 } },
+            ],
+          },
+        });
       }),
     ),
   );

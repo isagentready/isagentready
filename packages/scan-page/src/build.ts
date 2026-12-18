@@ -108,6 +108,12 @@ export interface ScanPageInput {
     readonly latest_ranked_scan_id: string | null;
     readonly latest_ranked_overall_score: number | null;
   } | null;
+  /** The place of the scan in the rankings, or `null` for a scan that is not the ranked one. */
+  readonly position?: {
+    readonly rank: number;
+    readonly total: number;
+    readonly median: number;
+  } | null;
 }
 
 const iso = (millis: number | null): string | null =>
@@ -948,5 +954,6 @@ export const buildScanPage = (
     comparison,
     result,
     badge_available: badgeAvailable(input, result),
+    ...(input.position ? { position: input.position } : {}),
   };
 };
