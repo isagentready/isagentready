@@ -243,6 +243,8 @@ export type CheckpointPageData = {
     readonly id: string;
     readonly legacyId: string;
     readonly name: string;
+    /** The headline category of the current version. A supplemental or retired one has none. */
+    readonly category: string | null;
     readonly stage: string;
     readonly strength: string | null;
     readonly strengthSource: string | null;
@@ -318,6 +320,10 @@ const role202701 = new Map(
   version202701.checkpoints.map((rule) => [rule.stableId, rule.role] as const),
 );
 
+const category202701 = new Map(
+  version202701.checkpoints.map((rule) => [rule.stableId, rule.category] as const),
+);
+
 /**
  * `CheckpointLive.mount/3`: a stable id gives the page, a legacy id gives a redirect to the
  * stable id, and an unknown id gives a 404.
@@ -341,6 +347,10 @@ export const checkpointPage = (locale: string, id: string): CheckpointLookup => 
         id: definition.id,
         legacyId: definition.legacy_id,
         name: definition.name,
+        category:
+          definition.lifecycle.retired === null
+            ? (category202701.get(definition.id) ?? null)
+            : null,
         stage: definition.stage,
         strength: definition.strength,
         strengthSource: definition.strength_source,

@@ -147,7 +147,7 @@ describe("tableRows", () => {
       href: "/en/scan/a%20b.example",
       band: "red",
       categories: [null, null, 44, null],
-      scanned: { text: "7 Dec 2026", dateTime: "2026-12-07" },
+      scanned: { text: "7 Dec", dateTime: "2026-12-07" },
     });
   });
 });
@@ -157,15 +157,15 @@ describe("scannedDate", () => {
     // 23:30 UTC is already the next day east of UTC. The page shows the UTC day on the server and
     // in the browser, so the hydration matches.
     const at = Date.UTC(2026, 11, 7, 23, 30);
-    expect(scannedDate("en", at)).toEqual({ text: "7 Dec 2026", dateTime: "2026-12-07" });
-    expect(scannedDate("nl", at)).toEqual({ text: "7 dec 2026", dateTime: "2026-12-07" });
+    expect(scannedDate("en", at)).toEqual({ text: "7 Dec", dateTime: "2026-12-07" });
+    expect(scannedDate("nl", at)).toEqual({ text: "7 dec", dateTime: "2026-12-07" });
   });
 
   it("gives the same month names on each runtime", () => {
     // The ICU data of workerd writes "Sept" for en-GB; a browser can write "Sep".
     const september = Date.UTC(2026, 8, 7);
-    expect(scannedDate("en", september)?.text).toBe("7 Sep 2026");
-    expect(scannedDate("nl", Date.UTC(2026, 2, 1))?.text).toBe("1 mrt 2026");
+    expect(scannedDate("en", september)?.text).toBe("7 Sep");
+    expect(scannedDate("nl", Date.UTC(2026, 2, 1))?.text).toBe("1 mrt");
   });
 
   it("is null without a time or for a time that is not a date", () => {

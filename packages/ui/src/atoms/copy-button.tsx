@@ -21,6 +21,8 @@ export type CopyButtonProps = Omit<ComponentPropsWithoutRef<"button">, "classNam
   readonly size?: Size | undefined;
   /** `ghost` matches the ghost `IconButton` in a row of icon actions. */
   readonly variant?: Variant | undefined;
+  /** Shows the word "Copy" on a solid button, not the icon. */
+  readonly withText?: boolean | undefined;
   readonly className?: string | undefined;
 };
 
@@ -38,6 +40,9 @@ const sizes: Readonly<Record<Size, string>> = {
   lg: "size-10 min-h-11 min-w-11 [&_span]:size-5",
 };
 
+const textButton =
+  "shrink-0 !rounded-[12px] bg-ink px-3.5 py-2 text-[13px] font-semibold leading-[17px] text-ink-content hover:bg-ink/90 pointer-coarse:min-h-11";
+
 /** A button that copies a text. The check icon shows for two seconds after a copy. */
 export const CopyButton = ({
   text,
@@ -45,6 +50,7 @@ export const CopyButton = ({
   snippet,
   size = "md",
   variant = "subtle",
+  withText = false,
   className,
   ...rest
 }: CopyButtonProps): ReactElement => {
@@ -63,14 +69,24 @@ export const CopyButton = ({
       className={cx(
         "inline-flex items-center justify-center rounded-full transition-colors duration-200 cursor-pointer",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-        variants[variant],
-        sizes[size],
+        withText ? textButton : [variants[variant], sizes[size]],
         className,
       )}
       aria-label={label ?? m.default_copy_to_clipboard_e429fa65()}
     >
-      <span className="ph-copy" data-copy-icon="" />
-      <span className="ph-check text-success hidden" data-check-icon="" />
+      {withText ? (
+        <>
+          <span data-copy-icon="">{m.web_copy_204f9a1a()}</span>
+          <span className="hidden" data-check-icon="">
+            {m.web_copied_2afe717b()}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="ph-copy" data-copy-icon="" />
+          <span className="ph-check text-success hidden" data-check-icon="" />
+        </>
+      )}
     </button>
   );
 };

@@ -1,6 +1,15 @@
 import type { ReactElement } from "react";
-import { CategoryTiles, ScoreComposition } from "../../src/features/score-composition.tsx";
-import { compositionText, gradeCComposition, scoredComposition } from "./fixtures.ts";
+import {
+  CategoryTiles,
+  EarnedBar,
+  ScoreComposition,
+} from "../../src/features/score-composition.tsx";
+import {
+  categoryTiles,
+  compositionText,
+  gradeCComposition,
+  scoredComposition,
+} from "./fixtures.ts";
 
 const dutchSteps: Readonly<Record<string, string>> = {
   find: "Vinden",
@@ -53,47 +62,17 @@ export const NarrowStepDutch = {
 };
 
 export const Tiles = {
+  render: (): ReactElement => <CategoryTiles label="Category scores" tiles={categoryTiles} />,
+};
+
+export const Earned = {
   render: (): ReactElement => (
-    <CategoryTiles
-      label="Category scores"
-      tiles={[
-        {
-          id: "access_discovery",
-          label: "Access and discovery",
-          score: 0,
-          stateText: "n/a",
-          band: "red",
-          href: "#cat-access_discovery",
-          accessibleLabel: "Access and discovery: 0 of 100",
-        },
-        {
-          id: "readable_content",
-          label: "Readable content",
-          score: 62,
-          stateText: "n/a",
-          band: "orange",
-          href: "#cat-readable_content",
-          accessibleLabel: "Readable content: 62 of 100",
-        },
-        {
-          id: "interaction",
-          label: "Interaction",
-          score: 91,
-          stateText: "n/a",
-          band: "green",
-          href: "#cat-interaction",
-          accessibleLabel: "Interaction: 91 of 100",
-        },
-        {
-          id: "agent_interfaces",
-          label: "Agent interfaces",
-          score: null,
-          stateText: "n/a",
-          band: null,
-          href: "#cat-agent_interfaces",
-          accessibleLabel: "Agent interfaces: n/a of 100",
-        },
-      ]}
+    <EarnedBar
+      categories={categoryTiles.flatMap(({ points, ...tile }) =>
+        points === null
+          ? []
+          : [{ ...tile, ...points, points: `${points.earned} / ${points.max} pts` }],
+      )}
     />
   ),
 };

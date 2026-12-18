@@ -3,76 +3,159 @@
  * Phoenix writes this copy in English only, outside Gettext, and so does this port.
  */
 import { m } from "@isagentready/i18n";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
-import { NavCard } from "@isagentready/ui/cards/nav-card";
-import { StatCard } from "@isagentready/ui/cards/stat-card";
-import { Button } from "@isagentready/ui/core/button";
-import { Hero } from "@isagentready/ui/features/hero";
-import { SectionHeading } from "@isagentready/ui/features/section-heading";
+import { ArrowText } from "@isagentready/ui/features/blog-arrow";
 import type { ReactElement } from "react";
 import type { PageContext } from "../shell/context.ts";
 import { PageFooter } from "../shell/page-layout.tsx";
 import { siteBaseUrl, sites } from "../shell/site.ts";
-import { ScanEntryForm } from "../slots/scan-entry.tsx";
 import type { Faq } from "./about-faqs.ts";
-import { FaqList } from "./sections.tsx";
+import { MetricCard } from "./about-sections.tsx";
+import { ScanField } from "./scan-field.tsx";
+import {
+  ExploreSection,
+  FaqSection,
+  focusRing,
+  pageColumn,
+  panel,
+  RowHeading,
+  ruledSection,
+  sectionGap,
+  sectionText,
+} from "./sections.tsx";
 
 const protocols: ReadonlyArray<{
-  readonly icon: string;
-  readonly color: "gold" | "teal" | "coral";
   readonly title: string;
   readonly description: string;
 }> = [
   {
-    icon: "ph-code-bold",
-    color: "gold",
-    title: "WebMCP declarative API",
+    title: "WebMCP declarative API (experimental)",
     description:
       "HTML form attributes that expose your site's actions as tool definitions for AI agents. The easiest way to make your website agent-interactive without building an API.",
   },
   {
-    icon: "ph-identification-card-bold",
-    color: "teal",
     title: "A2A agent card",
     description:
       "Google's Agent-to-Agent protocol. A JSON file at /.well-known/agent.json that describes your site's agent capabilities, skills, and supported interaction modes.",
   },
   {
-    icon: "ph-plugs-connected-bold",
-    color: "coral",
     title: "MCP discovery",
     description:
       "Model Context Protocol server discovery via /.well-known/mcp.json. Lets AI agents like Claude find and connect to your MCP endpoint for tool-use interactions.",
   },
   {
-    icon: "ph-file-doc-bold",
-    color: "teal",
     title: "OpenAPI spec",
     description:
       "An OpenAPI/Swagger specification that documents your API endpoints. AI agents use this to understand available operations, parameters, and response schemas.",
   },
   {
-    icon: "ph-users-bold",
-    color: "coral",
     title: "agents.json",
     description:
       "A directory file listing all agents and protocols your site supports. Helps AI systems discover which interaction methods are available in one lookup.",
   },
   {
-    icon: "ph-text-columns-bold",
-    color: "gold",
     title: "Form quality",
     description:
       "How well your HTML forms are structured for agent interaction: labels, field types, autocomplete attributes, and accessibility that lets agents fill forms correctly.",
   },
   {
-    icon: "ph-cursor-click-bold",
-    color: "gold",
     title: "Interactive surface coverage",
     description:
       "What percentage of your site's interactive elements (forms, buttons, actions) are exposed as agent-callable tools via WebMCP or similar protocols.",
   },
 ];
+
+const metrics: ReadonlyArray<{
+  readonly label: string;
+  readonly value: string;
+  readonly text: string;
+}> = [
+  {
+    label: "Evidence status",
+    value: "EXP.",
+    text: "WebMCP observations are experimental and do not affect the score",
+  },
+  {
+    label: "Purpose profiles",
+    value: "3",
+    text: "The primary interpretation layer for applicable stable signals",
+  },
+  {
+    label: "Methodology",
+    value: "2027",
+    text: "Weights and grade bands are explicit versioned policy choices",
+  },
+  {
+    label: "Score effect",
+    value: "0",
+    text: "Experimental WebMCP and browser outcomes add no headline points",
+  },
+];
+
+const AuditHeader = ({ locale }: { readonly locale: string }): ReactElement => (
+  <header
+    data-page-header=""
+    className="flex flex-col items-center gap-6 pt-10 text-center sm:pt-[88px]"
+  >
+    <h1 className="max-w-[860px] font-display text-[44px] leading-[46px] font-extrabold tracking-[-0.035em] text-balance sm:text-[64px] sm:leading-[64px] lg:text-[80px] lg:leading-[80px]">
+      What is WebMCP?
+    </h1>
+    <p className="max-w-[680px] text-base leading-[26px] text-muted sm:text-[19px] sm:leading-[30px]">
+      WebMCP, A2A, and MCP are the protocols that let AI agents interact with your website, not just
+      read it. We audit exactly how ready you are.
+    </p>
+    <ScanField
+      size="lg"
+      locale={locale}
+      origin={{ type: "about" }}
+      placeholder={m.default_enter_website_url_ef09c32b()}
+      buttonText={m.web_audit_now_1f01c17e()}
+      toolDescription="Audit a website URL for WebMCP and agent protocol readiness"
+      className="sm:w-[640px]"
+    />
+  </header>
+);
+
+/** The audited protocols, and a dark card with the link to the full audit. */
+const ProtocolSection = (): ReactElement => (
+  <section className={`${sectionGap} ${ruledSection} flex flex-col gap-8`}>
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+      <h2 className="font-display text-[34px] leading-[38px] font-extrabold tracking-[-0.03em] sm:text-5xl sm:leading-[52px]">
+        What we audit
+      </h2>
+      <p className={`lg:w-[520px] lg:shrink-0 ${sectionText}`}>
+        Checks covering the agent protocol layer: the interfaces AI agents use to discover,
+        understand, and interact with your website&apos;s functionality.
+      </p>
+    </div>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+      {protocols.map((protocol) => (
+        <div key={protocol.title} className={`flex flex-col gap-3 p-6 ${panel}`}>
+          <h3 className="font-display text-xl leading-[26px] font-bold">{protocol.title}</h3>
+          <p className="text-sm leading-[22px] text-muted">{protocol.description}</p>
+        </div>
+      ))}
+      <div
+        data-theme="dark"
+        className="flex flex-col justify-between gap-3 rounded-[20px] bg-ink p-6 text-base-content"
+      >
+        <h3 className="font-display text-[22px] leading-7 font-bold text-ink-content">
+          Want the complete picture?
+        </h3>
+        <p className="text-sm leading-[22px] text-muted">
+          WebMCP Audit focuses on agent protocols. For the full AI readiness audit across 4
+          categories (access and discovery, readable content, interaction, and agent interfaces),
+          visit IsAgentReady.
+        </p>
+        <a
+          href={siteBaseUrl(sites.isagentready)}
+          className={`w-fit rounded-sm text-[15px] leading-5 font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:py-3 ${focusRing}`}
+        >
+          <ArrowText label="Full AI Readiness Audit" direction="up-right" />
+        </a>
+      </div>
+    </div>
+  </section>
+);
 
 export const WebMcpAbout = ({
   context,
@@ -84,143 +167,34 @@ export const WebMcpAbout = ({
   const { locale } = context;
   return (
     <>
-      <Hero
-        size="lg"
-        editorial
-        title="What is WebMCP?"
-        subtitle="WebMCP, A2A, and MCP are the protocols that let AI agents interact with your website, not just read it. We audit exactly how ready you are."
-      >
-        <ScanEntryForm
-          locale={locale}
-          origin={{ type: "about" }}
-          size="lg"
-          placeholder={m.default_enter_website_url_ef09c32b()}
-          buttonText={m.web_audit_now_1f01c17e()}
-          toolDescription="Audit a website URL for WebMCP and agent protocol readiness"
-          className="mx-auto"
-        />
-      </Hero>
-
-      <div className="bg-base-content/[0.03]">
-        <section className="content-product px-4 sm:px-6 py-20">
-          <SectionHeading
-            size="md"
-            editorial
-            subtitle="Checks covering the agent protocol layer: the interfaces AI agents use to discover, understand, and interact with your website's functionality."
-          >
-            What we audit
-          </SectionHeading>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {protocols.map((protocol) => (
-              <AlertCard
-                key={protocol.title}
-                editorial
-                surface="default"
-                icon={protocol.icon}
-                iconColor={protocol.color}
-                title={protocol.title}
-                description={protocol.description}
-              />
+      <div className={`${pageColumn} pb-10`}>
+        <AuditHeader locale={locale} />
+        <ProtocolSection />
+        <section className={`${sectionGap} ${ruledSection}`}>
+          <RowHeading
+            title="Why agent protocols matter"
+            subtitle="AI agents are evolving from reading websites to interacting with them. These protocols are the bridge."
+          />
+          <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            {metrics.map((metric) => (
+              <MetricCard key={metric.label} size="md" {...metric} />
             ))}
           </div>
         </section>
-      </div>
-
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
-          subtitle="AI agents are evolving from reading websites to interacting with them. These protocols are the bridge."
-        >
-          Why agent protocols matter
-        </SectionHeading>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <StatCard
-            surface="default"
-            label="EVIDENCE STATUS"
-            value="EXP."
-            icon="ph-chart-line-up-bold"
-            variant="muted"
-            secondaryText="WebMCP observations are experimental and do not affect the score"
-          />
-          <StatCard
-            surface="default"
-            label="PURPOSE PROFILES"
-            value="3"
-            animateTo={3}
-            icon="ph-list-checks-bold"
-            variant="muted"
-            secondaryText="The primary interpretation layer for applicable stable signals"
-          />
-          <StatCard
-            surface="default"
-            label="METHODOLOGY"
-            value="2027"
-            animateTo={2027}
-            animateFormat="plain"
-            icon="ph-warning-bold"
-            secondaryText="Weights and grade bands are explicit versioned policy choices"
-          />
-          <StatCard
-            surface="default"
-            label="SCORE EFFECT"
-            value="0"
-            animateTo={0}
-            icon="ph-trophy-bold"
-            secondaryText="Experimental WebMCP and browser outcomes add no headline points"
-          />
-        </div>
-      </section>
-
-      <div className="bg-base-content/[0.03]">
-        <section className="content-reading px-4 sm:px-6 py-20 text-center">
-          <SectionHeading
-            size="sm"
-            editorial
-            subtitle="WebMCP Audit focuses on agent protocols. For the full AI readiness audit across 4 categories (access and discovery, readable content, interaction, and agent interfaces), visit IsAgentReady."
-          >
-            Want the complete picture?
-          </SectionHeading>
-          <Button
-            href={siteBaseUrl(sites.isagentready)}
-            variant="primary"
-            size="lg"
-            trailingIcon="ph-arrow-right"
-          >
-            Full AI Readiness Audit
-          </Button>
-        </section>
-      </div>
-
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
+        <FaqSection
+          title="Frequently asked questions"
           subtitle="Common questions about WebMCP, agent protocols, and how we audit them."
-        >
-          Frequently asked questions
-        </SectionHeading>
-        <FaqList faqs={faqs} />
-      </section>
-
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
+          faqs={faqs}
+          openIndex={0}
+        />
+        <ExploreSection
           subtitle="Measure protocol evidence and see which applicable checks need attention."
-        >
-          Explore more
-        </SectionHeading>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <NavCard editorial label="TEST YOUR SITE" heading="Audit now" href={`/${locale}/`}>
-            Enter your URL and get a detailed WebMCP audit in under a minute.
-          </NavCard>
-          <NavCard editorial label="SEE WHO LEADS" heading="Rankings" href={`/${locale}/rankings`}>
-            See how websites rank on agent protocol readiness.
-          </NavCard>
-        </div>
-      </section>
-
+          links={[
+            { heading: m.web_audit_now_1f01c17e(), href: `/${locale}/` },
+            { heading: m.default_rankings_5b47265c(), href: `/${locale}/rankings` },
+          ]}
+        />
+      </div>
       <PageFooter context={context} />
     </>
   );

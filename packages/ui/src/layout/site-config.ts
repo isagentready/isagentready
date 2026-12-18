@@ -99,7 +99,7 @@ const navigation: ReadonlyArray<NavigationItem> = [
   },
 ];
 
-/** The site audit link that the layout adds after the navigation of each site. */
+/** The site audit link that the layout adds after the navigation of the main site. */
 const siteAudit: NavigationItem = {
   key: "audits",
   group: "resources",
@@ -108,14 +108,12 @@ const siteAudit: NavigationItem = {
   icon: "ph-list-checks-bold",
 };
 
+/** The legal links of the footer. The contact page is in the company group of the footer. */
 export const legalNavigation: ReadonlyArray<{
   readonly key: string;
   readonly label: () => string;
   readonly path: string;
-}> = [
-  { key: "contact", label: m.default_contact_cf92da45, path: "/contact" },
-  { key: "privacy", label: m.default_privacy_c4af02ed, path: "/privacy" },
-];
+}> = [{ key: "privacy", label: m.default_privacy_c4af02ed, path: "/privacy" }];
 
 export type NavLink = {
   readonly key: string;
@@ -138,7 +136,7 @@ export const navLinks = (
     ...navigation.filter((item) =>
       siteConfig === null ? item.optIn !== true : siteConfig.navLinks.includes(item.key),
     ),
-    siteAudit,
+    ...((siteConfig?.crossLink ?? null) === null ? [siteAudit] : []),
   ].map((item) => ({
     key: item.key,
     group: item.group,
@@ -169,5 +167,7 @@ const stripLocale = (path: string): string => {
 export const activePath = (path: string, currentPath: string | null | undefined): boolean => {
   const base = stripLocale(path);
   const current = currentPath ?? "";
-  return base === "/" ? current === "/" || current.startsWith("/scan") : current.startsWith(base);
+  return base === "/"
+    ? current === "/" || current === "/scan" || current.startsWith("/scan/")
+    : current.startsWith(base);
 };

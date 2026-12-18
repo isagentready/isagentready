@@ -1,5 +1,8 @@
 /** Synthetic values of the result view of report contract 4.0 for the stories and tests. */
+import type { NextFixEstimate, NextFixVerification } from "../../src/features/next-fix-card.tsx";
+import type { ProfileOption } from "../../src/features/profile-filter.tsx";
 import type {
+  CategoryTile,
   CompositionCategory,
   CompositionGroup,
 } from "../../src/features/score-composition.tsx";
@@ -17,68 +20,54 @@ export const gradeBands202701: ReadonlyArray<GradeScaleBand> = [
 
 export const gradeLabel = "Grade bands: A from 90, B from 75, C from 60, D from 40, F below 40.";
 
+const passedGate: JourneyStep = {
+  id: "gate",
+  label: "Get in",
+  detail: "The home page answered the scanner with HTTP 200.",
+  state: { kind: "passed", label: "Passed" },
+};
+
 export const scoredJourney: ReadonlyArray<JourneyStep> = [
-  {
-    id: "gate",
-    label: "Get in",
-    icon: "ph-door-open-bold",
-    value: "passed",
-    state: { kind: "passed" },
-  },
+  passedGate,
   {
     id: "find",
     label: "Find",
-    icon: "ph-magnifying-glass-bold",
-    value: "100",
-    compactValue: "100 · A",
-    state: { kind: "scored", band: "green" },
+    detail: "All checks passed",
+    state: { kind: "scored", points: "35 / 35 pts" },
   },
   {
     id: "read",
     label: "Read",
-    icon: "ph-book-open-text-bold",
-    value: "100",
-    compactValue: "100 · A",
-    state: { kind: "scored", band: "green" },
+    detail: "All checks passed",
+    state: { kind: "scored", points: "35 / 35 pts" },
   },
   {
     id: "act",
     label: "Act",
-    icon: "ph-cursor-click-bold",
-    value: "100 · 70",
-    detailValue: "Interaction 100 · Agent interfaces 70",
-    state: { kind: "scored", band: "orange" },
+    detail: "Live MCP verification",
+    state: { kind: "scored", points: "26 / 30 pts" },
   },
 ];
 
 export const gradeCJourney: ReadonlyArray<JourneyStep> = [
-  {
-    id: "gate",
-    label: "Get in",
-    icon: "ph-door-open-bold",
-    value: "passed",
-    state: { kind: "passed" },
-  },
+  passedGate,
   {
     id: "find",
     label: "Find",
-    icon: "ph-magnifying-glass-bold",
-    value: "56",
-    state: { kind: "scored", band: "red" },
+    detail: "robots.txt, XML sitemap and 2 more",
+    state: { kind: "scored", points: "23 / 41 pts" },
   },
   {
     id: "read",
     label: "Read",
-    icon: "ph-book-open-text-bold",
-    value: "69",
-    state: { kind: "scored", band: "orange" },
+    detail: "Server-side rendered content",
+    state: { kind: "scored", points: "28 / 41 pts" },
   },
   {
     id: "act",
     label: "Act",
-    icon: "ph-cursor-click-bold",
-    value: "100",
-    state: { kind: "scored", band: "green" },
+    detail: "No interface to measure",
+    state: { kind: "unscored", label: "n/a" },
   },
 ];
 
@@ -86,31 +75,12 @@ export const blockedJourney: ReadonlyArray<JourneyStep> = [
   {
     id: "gate",
     label: "Get in",
-    icon: "ph-door-open-bold",
-    value: "bot challenge",
-    state: { kind: "failed" },
+    detail: "The home page gave the scanner a bot challenge.",
+    state: { kind: "failed", label: "Failed" },
   },
-  {
-    id: "find",
-    label: "Find",
-    icon: "ph-magnifying-glass-bold",
-    value: "not reached",
-    state: { kind: "not_reached" },
-  },
-  {
-    id: "read",
-    label: "Read",
-    icon: "ph-book-open-text-bold",
-    value: "not reached",
-    state: { kind: "not_reached" },
-  },
-  {
-    id: "act",
-    label: "Act",
-    icon: "ph-cursor-click-bold",
-    value: "not reached",
-    state: { kind: "not_reached" },
-  },
+  { id: "find", label: "Find", state: { kind: "not_reached", label: "Not reached" } },
+  { id: "read", label: "Read", state: { kind: "not_reached", label: "Not reached" } },
+  { id: "act", label: "Act", state: { kind: "not_reached", label: "Not reached" } },
 ];
 
 const access: CompositionCategory = {
@@ -216,32 +186,89 @@ export const compositionText = {
   notScored: "n/a",
 };
 
-export const gateFacts = [
-  { id: "gate", name: "HTTP bot accessibility", ok: false, value: "bot challenge" },
-  { id: "robots_txt", name: "robots.txt", ok: true, value: "Passed" },
-  { id: "ai_crawler_directives", name: "AI crawler directives", ok: true, value: "Passed" },
-] as const;
-
-export const profileOptions = [
+export const profileOptions: ReadonlyArray<ProfileOption> = [
   {
     id: "ai_search_visibility",
     label: "AI search visibility",
-    value: "100 · A",
+    note: "Purpose profile",
+    value: "100",
     band: "green",
     available: true,
   },
   {
     id: "browser_agent_usability",
     label: "Browser agent usability",
-    value: "78 · B",
+    note: "Purpose profile",
+    value: "78",
     band: "green",
     available: true,
   },
   {
     id: "api_tool_readiness",
     label: "API and tool readiness",
+    note: "No API or MCP server advertised",
     value: "n/a",
     band: null,
     available: false,
   },
-] as const;
+];
+
+export const categoryTiles: ReadonlyArray<CategoryTile> = [
+  {
+    id: "access_discovery",
+    label: "Access and discovery",
+    tone: "discovery",
+    points: { earned: 0, max: 41 },
+    stateText: "n/a",
+    href: "#cat-access_discovery",
+    accessibleLabel: "Access and discovery: 0 of 41",
+    step: "Find",
+    summary: "4 fail, 2 partial",
+  },
+  {
+    id: "readable_content",
+    label: "Readable content",
+    tone: "semantics",
+    points: { earned: 26, max: 41 },
+    stateText: "n/a",
+    href: "#cat-readable_content",
+    accessibleLabel: "Readable content: 26 of 41",
+    step: "Read",
+    summary: "2 fail, 1 partial",
+  },
+  {
+    id: "interaction",
+    label: "Interaction",
+    tone: "protocols",
+    points: { earned: 16, max: 18 },
+    stateText: "n/a",
+    href: "#cat-interaction",
+    accessibleLabel: "Interaction: 16 of 18",
+    step: "Act",
+    summary: "1 partial",
+  },
+  {
+    id: "agent_interfaces",
+    label: "Agent interfaces",
+    tone: "security",
+    points: null,
+    stateText: "n/a",
+    href: "#cat-agent_interfaces",
+    accessibleLabel: "Agent interfaces: not applicable",
+    step: "Act",
+    summary: "No API or MCP server advertised",
+  },
+];
+
+/** The estimate of a fix that moves the grade from C to B. */
+export const fixEstimate: NextFixEstimate = {
+  before: { score: 69, grade: "C" },
+  after: { score: 87, grade: "B" },
+  gain: "+18 pts",
+  category: { label: "Access and discovery", before: 23, after: 41, max: 41 },
+};
+
+export const fixVerification: NextFixVerification = {
+  command: "curl -sf https://example.com/robots.txt",
+  note: "Expected: no Disallow: / rule applies to GPTBot.",
+};

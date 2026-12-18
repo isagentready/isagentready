@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { BotProtectionNote } from "../src/features/bot-protection-note.tsx";
-import { FactList } from "../src/features/fact-list.tsx";
 import { FixStepList } from "../src/features/fix-step-list.tsx";
 import { GradeScale } from "../src/features/grade-scale.tsx";
 import { ProfileFilter } from "../src/features/profile-filter.tsx";
@@ -20,7 +19,8 @@ import {
   compositionText,
   gradeBands202701,
   gradeCComposition,
-  gateFacts,
+  fixEstimate,
+  fixVerification,
   gradeLabel,
   profileOptions,
   scoredComposition,
@@ -37,46 +37,30 @@ describe("JourneyStrip", () => {
   it("is a named ordered list with one item per step", () => {
     const list = doc.querySelector("ol");
     expect(list?.getAttribute("aria-label")).toBe("Agent journey");
-    expect(doc.querySelectorAll("li")).toHaveLength(4);
+    expect(doc.querySelectorAll("[data-journey-step]")).toHaveLength(4);
     const texts = (selector: string): ReadonlyArray<string | null> =>
       [...doc.querySelectorAll(`[data-journey-step] ${selector}`)].map((item) => item.textContent);
     expect(texts("[data-step-label]")).toEqual(["Get in", "Find", "Read", "Act"]);
-    expect(texts('[data-value="wide"]')).toEqual(["passed", "100", "100", "100 · 70"]);
+    expect(texts("[data-value]")).toEqual(["Passed", "35 / 35 pts", "35 / 35 pts", "26 / 30 pts"]);
   });
 
-  it("stacks full-width rows on a phone and puts the steps in a row from the small breakpoint", () => {
+  it("stacks full-width cards on a phone and puts them in a row from the large breakpoint", () => {
     const list = doc.querySelector("ol");
     expect(list?.className).toContain("flex-col");
-    expect(list?.className).toContain("sm:flex-row");
-    // Size containment only on a phone: from the small breakpoint a step sizes to its content.
-    const step = doc.querySelector('[data-journey-step="find"]');
-    expect(step?.className.split(" ")).toContain("max-sm:@container");
-    expect(step?.className.split(" ")).not.toContain("@container");
-    const row = doc.querySelector('[data-journey-step="find"] [data-journey-row]');
-    expect(row?.className).toContain("w-full");
-    expect(row?.className).toContain("min-h-11");
-    expect(row?.className).toContain("sm:w-auto");
-    expect(doc.querySelectorAll(".ph-caret-down-bold.sm\\:hidden")).toHaveLength(3);
-    expect(doc.querySelectorAll(".ph-caret-right-bold.hidden.sm\\:block")).toHaveLength(3);
+    expect(list?.className).toContain("lg:flex-row");
+    // The arrows are decoration: assistive technology counts only the steps.
+    const arrows = [...doc.querySelectorAll("ol > li:not([data-journey-step])")];
+    expect(arrows).toHaveLength(3);
+    for (const arrow of arrows) expect(arrow.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("colors the value of a scored step, and its phone row, with the band of its score", () => {
-    const act = doc.querySelector('[data-journey-step="act"] .tabular-nums');
-    expect(act?.className).toContain("text-warning");
-    expect(doc.querySelector('[data-journey-step="act"] [data-journey-row]')?.className).toContain(
-      "bg-warning/10",
+  it("shows what the scan found in a step, and no empty line without a detail", () => {
+    const find = doc.querySelector('[data-journey-step="find"]');
+    expect(find?.textContent).toBe("FindAll checks passed35 / 35 pts");
+    const bare = parse(
+      renderToStaticMarkup(<JourneyStrip label="Agent journey" steps={blockedJourney} />),
     );
-  });
-
-  it("shows the phone row the compact value, or the category names when the row is wide enough", () => {
-    expect(
-      doc.querySelector('[data-journey-step="find"] [data-value="compact"]')?.textContent,
-    ).toBe("100 · A");
-    const act = doc.querySelector('[data-journey-step="act"]');
-    expect(act?.querySelector('[data-value="detail"]')?.textContent).toBe(
-      "Interaction 100 · Agent interfaces 70",
-    );
-    expect(act?.querySelector('[data-value="compact"]')?.textContent).toBe("100 · 70");
+    expect(bare.querySelector('[data-journey-step="find"]')?.textContent).toBe("FindNot reached");
   });
 
   it("marks a failed gate and the steps that the scan did not reach", () => {
@@ -86,10 +70,9 @@ describe("JourneyStrip", () => {
     expect(blocked.querySelector('[data-journey-step="gate"]')?.getAttribute("data-state")).toBe(
       "failed",
     );
-    expect(blocked.querySelectorAll('[data-state="not_reached"]')).toHaveLength(3);
-    expect(
-      blocked.querySelector('[data-state="not_reached"] [data-journey-row]')?.className,
-    ).toContain("border-dashed");
+    const notReached = [...blocked.querySelectorAll('[data-state="not_reached"]')];
+    expect(notReached).toHaveLength(3);
+    for (const step of notReached) expect(step.className).toContain("border-dashed");
   });
 });
 
@@ -171,123 +154,138 @@ describe("ScoreComposition", () => {
 });
 
 describe("GradeScale", () => {
-  it("marks the score and keeps accessible band contrast for inactive segments", () => {
+  it("marks the score, and gives the active grade a taller bar and a stronger letter", () => {
     const doc = parse(
       renderToStaticMarkup(<GradeScale bands={gradeBands202701} score={69} label={gradeLabel} />),
     );
     expect(doc.querySelector(".sr-only")?.textContent).toBe(gradeLabel);
-    expect(doc.querySelector("[data-grade-marker]")?.getAttribute("style")).toContain("left:68.81");
+    const marker = doc.querySelector("[data-grade-marker]");
+    expect(marker?.textContent).toBe("69");
+    expect(marker?.getAttribute("style")).toContain("69%");
     const active = doc.querySelector('[data-grade-band="C"]');
     const inactive = doc.querySelector('[data-grade-band="B"]');
-    expect(active?.className).toContain("bg-warning");
-    expect(active?.className).toContain("h-2.5");
-    expect(inactive?.className).toContain("bg-success/65");
-    expect(inactive?.className).not.toContain("opacity-25");
+    expect(active?.className).toContain("bg-score-mid");
+    expect(active?.className).toContain("h-3");
+    expect(inactive?.className).toContain("h-2");
+    expect(active?.nextElementSibling?.className).toContain("text-base-content");
+    expect(inactive?.nextElementSibling?.className).toContain("text-muted");
   });
 
-  it("shows only the label of the active band when compact, and no marker without a score", () => {
-    const compact = parse(
-      renderToStaticMarkup(
-        <GradeScale bands={gradeBands202701} score={96} label={gradeLabel} compact />,
-      ),
-    );
-    expect([...compact.querySelectorAll(".invisible")].map((label) => label.textContent)).toEqual([
-      "F",
-      "D 40+",
-      "C 60+",
-      "B 75+",
-    ]);
-    const none = parse(
+  it("shows the limits of the bands from low to high, and no marker without a score", () => {
+    const doc = parse(
       renderToStaticMarkup(<GradeScale bands={gradeBands202701} score={null} label={gradeLabel} />),
     );
-    expect(none.querySelector("[data-grade-marker]")).toBeNull();
+    expect(
+      [...doc.querySelectorAll("[data-grade-band]")].map((band) =>
+        band.getAttribute("data-grade-band"),
+      ),
+    ).toEqual(["F", "D", "C", "B", "A"]);
+    expect([...doc.querySelectorAll(".absolute")].map((tick) => tick.textContent)).toEqual([
+      "0",
+      "40",
+      "60",
+      "75",
+      "90",
+      "100",
+    ]);
+    expect(doc.querySelector("[data-grade-marker]")).toBeNull();
   });
 });
 
 describe("BotProtectionNote", () => {
-  it("names the protection and shows its source only when one exists", () => {
+  it("names the protection, the kind of the answer and the source", () => {
     const doc = parse(
       renderToStaticMarkup(
         <BotProtectionNote
-          title="Bot protection context"
+          title="DataDome answered for example.com"
+          kind="bot challenge"
           text="This site uses DataDome bot protection."
           source="Found in the response headers."
         />,
       ),
     );
     const note = doc.querySelector("[data-bot-protection]");
-    expect([...(note?.querySelectorAll("p") ?? [])].map((p) => p.textContent)).toEqual([
-      "Bot protection context",
-      "This site uses DataDome bot protection.",
-      "Found in the response headers.",
-    ]);
-    const bare = parse(
-      renderToStaticMarkup(<BotProtectionNote title="Bot protection context" text="Protected." />),
+    expect(note?.querySelector("h4")?.textContent).toBe("DataDome answered for example.com");
+    expect(note?.textContent).toContain("bot challenge");
+    expect(note?.querySelector("p")?.textContent).toBe(
+      "This site uses DataDome bot protection. Found in the response headers.",
     );
-    expect(bare.querySelectorAll("p")).toHaveLength(2);
   });
 });
 
 describe("NextFixCard", () => {
-  it("shows the score now and after the fix only when both exist", () => {
-    const withScores = parse(
+  it("shows the score now and after the fix only with an estimate", () => {
+    const withEstimate = parse(
       renderToStaticMarkup(
         <NextFixCard
-          eyebrow="Fix this next"
           title="Live MCP verification"
           priority="high"
-          priorityLabel="High priority"
-          before={{ label: "Now", value: 96 }}
-          after={{ label: "After the fix", value: 100 }}
+          context="Agent interfaces"
+          description={["Answer the discovery request."]}
+          code={null}
+          estimate={fixEstimate}
+          verification={null}
         />,
       ),
     );
-    expect(withScores.querySelector("h3")?.textContent).toBe("Live MCP verification");
-    expect(withScores.body.textContent).toContain("After the fix100");
+    expect(withEstimate.querySelector("h3")?.textContent).toBe("Live MCP verification");
+    const change = withEstimate.querySelector("[data-score-change]");
+    expect(change?.textContent).toContain("Now 69");
+    expect(change?.textContent).toContain("After the fix 87");
+    expect(change?.textContent).toContain("Grade C → B");
+    expect(change?.textContent).toContain("23 → 41 / 41");
     const without = parse(
       renderToStaticMarkup(
         <NextFixCard
-          eyebrow="Fix this next"
           title="Headings"
           priority="medium"
-          priorityLabel="Medium priority"
+          context={null}
+          description={[]}
+          code={null}
+          estimate={null}
+          verification={null}
         />,
       ),
     );
     expect(without.body.textContent).not.toContain("After the fix");
-    expect(without.querySelector("[data-next-fix-action]")).toBeNull();
+    expect(without.querySelector("[data-verify]")).toBeNull();
   });
 
-  it("puts the action row last, at the bottom edge of the card", () => {
+  it("shows the verification command with a copy button, and the rescan action next to it", () => {
     const doc = parse(
       renderToStaticMarkup(
         <NextFixCard
-          eyebrow="Fix this next"
           title="Headings"
           priority="medium"
-          priorityLabel="Medium priority"
-          action={<p>Install the skills</p>}
-        >
-          <p>Steps</p>
-        </NextFixCard>,
+          context={null}
+          description={[]}
+          code={null}
+          estimate={null}
+          verification={fixVerification}
+          rescan={<button type="submit">Rescan</button>}
+        />,
       ),
     );
-    const row = doc.querySelector("article > [data-next-fix-action]");
-    expect(row?.textContent).toBe("Install the skills");
-    expect(doc.querySelector("article")?.lastElementChild).toBe(row);
-    expect(row?.className).toContain("-mb-5");
+    const panel = doc.querySelector("[data-verify]");
+    expect(panel?.querySelector("pre code")?.textContent).toBe(fixVerification.command);
+    expect(panel?.querySelector("[data-copy-text]")?.getAttribute("data-copy-text")).toBe(
+      fixVerification.command,
+    );
+    expect(panel?.textContent).toContain("Expected: no Disallow: / rule applies to GPTBot.");
+    expect(panel?.querySelector('button[type="submit"]')?.textContent).toBe("Rescan");
   });
 
-  it("turns URLs in recommendation text into clickable links", () => {
+  it("turns URLs in the description into clickable links", () => {
     const doc = parse(
       renderToStaticMarkup(
         <NextFixCard
-          eyebrow="Fix this next"
           title="Headings"
           priority="medium"
-          priorityLabel="Medium priority"
           context="Readable content"
-          recommendation="See https://web.dev/articles/headings for guidance."
+          description={["See https://web.dev/articles/headings for guidance."]}
+          code={null}
+          estimate={null}
+          verification={null}
         />,
       ),
     );
@@ -295,7 +293,6 @@ describe("NextFixCard", () => {
       'a[href="https://web.dev/articles/headings"]',
     );
     expect(link?.textContent).toBe("web.dev/articles/headings");
-    expect(doc.body.innerHTML).not.toContain("text-base-content/60");
   });
 });
 
@@ -351,24 +348,11 @@ describe("RecommendationCard", () => {
   });
 });
 
-describe("FactList", () => {
-  it("shows each state as text next to its icon", () => {
-    const doc = parse(renderToStaticMarkup(<FactList facts={gateFacts} />));
-    expect([...doc.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "HTTP bot accessibilitybot challenge",
-      "robots.txtPassed",
-      "AI crawler directivesPassed",
-    ]);
-    expect(doc.querySelector('[data-fact="gate"]')?.getAttribute("data-ok")).toBe("false");
-  });
-});
-
 describe("ProfileFilter", () => {
-  it("names the group with its visible label and disables a profile without a score", () => {
+  it("names the group and disables a profile without a score", () => {
     const doc = parse(
       renderToStaticMarkup(
         <ProfileFilter
-          id="p"
           label="Filter by profile"
           profiles={profileOptions}
           active="ai_search_visibility"
@@ -376,8 +360,9 @@ describe("ProfileFilter", () => {
         />,
       ),
     );
-    expect(doc.querySelector('[role="group"]')?.getAttribute("aria-labelledby")).toBe("p-label");
-    expect(doc.getElementById("p-label")?.textContent).toBe("Filter by profile");
+    expect(doc.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(
+      "Filter by profile",
+    );
     expect(
       doc.querySelector('[data-profile-lens="ai_search_visibility"]')?.getAttribute("aria-pressed"),
     ).toBe("true");
@@ -420,15 +405,24 @@ describe("RobotsGroupCard", () => {
     const doc = parse(
       renderToStaticMarkup(
         <RobotsGroupCard
+          title="Wildcard group"
+          subtitle="1 AI crawler follows it"
           userAgent="*"
           agents="AI crawlers: GPTBot"
           directives={[{ directive: "disallow", path: "/checkout/" }]}
+          ruleCount="2 rules"
+          noGroup="No group."
           truncated="More rules."
         />,
       ),
     );
-    expect(doc.querySelector("h5")?.textContent).toBe("User-agent: *");
-    expect(doc.querySelector("li")?.textContent).toBe("Disallow/checkout/");
+    expect(doc.querySelector("h3")?.textContent).toBe("Wildcard group");
+    expect([...doc.querySelectorAll("pre code > span")].map((line) => line.textContent)).toEqual([
+      "User-agent: *",
+      "Disallow: /checkout/",
+    ]);
+    expect(doc.body.textContent).toContain("AI crawlers: GPTBot");
+    expect(doc.body.textContent).toContain("2 rules");
     expect(doc.body.textContent).toContain("More rules.");
   });
 
@@ -436,16 +430,20 @@ describe("RobotsGroupCard", () => {
     const doc = parse(
       renderToStaticMarkup(
         <RobotsGroupCard
+          title="No group"
+          subtitle="1 AI crawler"
           userAgent={null}
           agents="AI crawlers: X"
           directives={[]}
-          noGroup="No group."
+          ruleCount="0 rules"
+          noGroup="No rules apply."
+          truncated={null}
         />,
       ),
     );
-    expect(doc.querySelector("h5")).toBeNull();
-    expect(doc.querySelector("ul")).toBeNull();
-    expect(doc.body.textContent).toContain("No group.");
+    expect(doc.querySelector("pre")).toBeNull();
+    expect(doc.body.textContent).toContain("No rules apply.");
+    expect(doc.body.textContent).not.toContain("0 rules");
   });
 });
 

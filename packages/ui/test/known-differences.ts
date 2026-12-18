@@ -6,57 +6,7 @@
  * - Without `phoenix`, the group is not compared. The test then checks that the group still
  *   differs, so a fix removes the entry.
  */
-import { stepStatusText } from "../src/atoms/scan-progress.tsx";
-import { formatBlogTag } from "../src/features/blog-card.tsx";
 import { countText } from "../src/hooks/count-up.ts";
-
-/**
- * The contrast fix of the category score chip (#42): the score keeps the text color on hover, and
- * both progress tracks use the theme track token without a darker hover tint.
- */
-const withChipContrast = (html: string): string =>
-  html
-    .replaceAll(
-      /text-sm font-bold tabular-nums leading-none transition-colors duration-200 group-hover\/chip:text-\[var\(--color-cat-[a-z]+\)\]/g,
-      "text-sm font-bold tabular-nums leading-none",
-    )
-    .replaceAll(
-      "flex-1 h-1 rounded-full bg-base-content/[0.06] overflow-hidden self-center transition-colors duration-200 group-hover/chip:bg-base-content/[0.10]",
-      "flex-1 h-1 rounded-full bg-[var(--progress-track)] overflow-hidden self-center",
-    )
-    .replaceAll(
-      "h-1.5 rounded-full bg-base-content/[0.06] overflow-hidden",
-      "h-1.5 rounded-full bg-[var(--progress-track)] overflow-hidden",
-    );
-
-/** The step status of a Phoenix scan progress step, from the classes of its icon. */
-const phoenixStepStatus = (step: string): string => {
-  if (step.includes("bg-success/15")) {
-    return "done";
-  }
-  if (step.includes("bg-error/15")) {
-    return "error";
-  }
-  if (step.includes("bg-primary/15")) {
-    return "active";
-  }
-  return step.includes("size-4 text-base-content/30") ? "pending" : "skip";
-};
-
-/** Adds the status text, the hidden status icon and the current step to a Phoenix step. */
-const withStepStatus = (step: string): string => {
-  const status = phoenixStepStatus(step);
-  return step
-    .replace('role="listitem"', status === "active" ? 'role="listitem" aria-current="step"' : "$&")
-    .replaceAll(
-      /<span class="(ph-[^"]*size-4[^"]*)"><\/span>/g,
-      '<span class="$1" aria-hidden="true"></span>',
-    )
-    .replace(
-      /(<span class="text-sm font-medium block[^"]*">\s*)([^<]*?)(\s*<\/span>)/,
-      `$1$2<span class="sr-only">, ${stepStatusText(status)}</span>$3`,
-    );
-};
 
 /** The value of an attribute of an HTML start tag, or `undefined`. */
 const attribute = (tag: string, name: string): string | undefined =>
@@ -70,7 +20,40 @@ type KnownDifference = {
   readonly phoenix?: (html: string) => string;
 };
 
+const paperDesign =
+  "The Paper design of December 2026 replaces the markup. The tests of the component and of its pages cover it.";
+
+/** The stories that the Paper design replaces, with the groups that differ from Phoenix. */
+const redesigned: ReadonlyArray<readonly [string, KnownDifference["group"]]> = [
+  ["actions/button", "all"],
+  ["atoms/letter_grade", "all"],
+  ["atoms/scan_progress", "all"],
+  ["atoms/tabs", 2],
+  ["blog_card", "all"],
+  ["cards/stat_card", "all"],
+  ["category_score_chip", "all"],
+  ["compositions/dashboard", "all"],
+  ["dev_tools_card", "all"],
+  ["features/category_section", "all"],
+  ["features/checkpoint_row", "all"],
+  ["features/empty_state", 0],
+  ["features/empty_state", 2],
+  ["features/hero", 0],
+  ["features/hero", 2],
+  ["features/hero", 3],
+  ["features/scan_form", "all"],
+  ["features/training_exposure_panel", "all"],
+  ["monitoring/existing_run", "all"],
+  ["monitoring/first_check_pending", "all"],
+  ["monitoring/workspace_sign_in", "all"],
+  ["page/app_nav", "all"],
+  ["page/footer", "all"],
+  ["ranking_row", "all"],
+  ["skill_install_card", "all"],
+];
+
 export const knownDifferences: ReadonlyArray<KnownDifference> = [
+  ...redesigned.map(([story, group]): KnownDifference => ({ story, group, reason: paperDesign })),
   {
     story: "*",
     group: "all",
@@ -215,17 +198,6 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
         ),
   },
   {
-    story: "features/scan_form",
-    group: "all",
-    reason:
-      "New scans run under methodology 2027-01 with 4 headline categories. Phoenix keeps the tool description of methodology 2026-10-30 with 5 categories.",
-    phoenix: (html) =>
-      html.replaceAll(
-        "AI agent readiness across 5 categories",
-        "AI agent readiness across 4 categories",
-      ),
-  },
-  {
     story: "features/empty_state",
     group: "all",
     reason:
@@ -242,28 +214,6 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     reason:
       "Neutral stage counts use text-base-content/65 instead of text-base-content/55 to meet 4.5:1 contrast in light theme.",
     phoenix: (html) => html.replaceAll("text-base-content/55", "text-base-content/65"),
-  },
-  {
-    story: "page/footer",
-    group: "all",
-    reason:
-      "The resources group ends with a link to the public source code repository. Phoenix has no such link.",
-    phoenix: (html) =>
-      html.replace(
-        /(Site audit\s*<\/a>\s*<\/li>)/,
-        '$1<li><a href="https://github.com/isagentready/isagentready" target="_blank" rel="noopener noreferrer" class="text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200 inline-flex items-center gap-1">Source code<span class="ph-arrow-up-right-bold size-3" aria-hidden="true"></span></a></li>',
-      ),
-  },
-  {
-    story: "page/footer",
-    group: "all",
-    reason:
-      "New scans run under methodology 2027-01 with 4 headline categories. The Phoenix footer keeps the 5 categories of methodology 2026-10-30.",
-    phoenix: (html) =>
-      html.replaceAll(
-        "actionable recommendations across 5 categories.",
-        "actionable recommendations across 4 categories.",
-      ),
   },
   {
     story: "*",
@@ -362,90 +312,6 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
         .replaceAll("text-warning", "text-warning-strong"),
   },
   {
-    story: "page/app_nav",
-    group: "all",
-    reason:
-      "Sub-nav controls declare aria-controls and aria-expanded, hide the closed settings panel with hidden/inert/aria-hidden, keep the scan input focus outline inset, add a focus ring on the scan submit button, and raise cross-link contrast.",
-    phoenix: (html) =>
-      html
-        .replaceAll(
-          /(<button\b[^>]*\baria-label="Settings"[^>]*?)>/g,
-          '$1 id="nav-settings-desktop" data-nav-settings-trigger aria-controls="sub-nav" aria-expanded="false">',
-        )
-        .replaceAll(
-          /(<button\b[^>]*\bdata-nav-scan-trigger[^>]*?)>/g,
-          '$1 aria-controls="sub-nav" aria-expanded="false">',
-        )
-        .replaceAll(
-          /(<input\b[^>]*\bid="nav-scan-url"[^>]*?)focus-visible:outline-offset-2/g,
-          "$1focus-visible:-outline-offset-2",
-        )
-        .replaceAll(
-          'class="flex items-center gap-2.5 shrink-0 group"',
-          'class="flex items-center gap-2.5 shrink-0 group rounded-lg"',
-        )
-        .replaceAll(
-          "focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-1",
-          "focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-2",
-        )
-        .replaceAll(
-          "hover:bg-base-content/5 focus-visible:outline-2 focus-visible:outline-focus-ring",
-          "hover:bg-base-content/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-        )
-        .replaceAll(
-          "focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-4",
-          "focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-2",
-        )
-        .replaceAll(
-          /(<button\b[^>]*\baria-label="Scan"[^>]*?)hover:brightness-110/g,
-          "$1focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring hover:brightness-110",
-        )
-        .replaceAll(
-          '<div class="sub-nav-settings hidden">',
-          '<div aria-hidden="true" class="sub-nav-settings hidden" hidden inert>',
-        )
-        .replaceAll(
-          "mobile-menu-link group relative flex items-center gap-3 px-3 py-3 rounded-2xl text-display text-xl sm:text-2xl",
-          "mobile-menu-link group relative flex items-center gap-3 px-3 py-2 min-h-11 rounded-2xl text-display text-lg sm:text-2xl",
-        )
-        .replaceAll(
-          "flex items-center justify-center size-10 sm:size-11 rounded-full shrink-0",
-          "flex items-center justify-center size-9 sm:size-11 rounded-full shrink-0",
-        )
-        .replaceAll(
-          "flex-1 overflow-y-auto px-6 py-4 sm:px-10",
-          "min-h-0 flex-1 overflow-y-auto px-6 py-2 sm:px-10",
-        )
-        .replaceAll("mobile-nav-group py-3 first:pt-0", "mobile-nav-group py-2 first:pt-0")
-        .replaceAll("px-3 pb-2", "px-3 pb-1.5")
-        .replaceAll(
-          "shrink-0 px-8 pb-10 pt-6 flex items-center justify-center gap-4 mobile-menu-item",
-          "shrink-0 border-t border-base-content/10 bg-base-100/95 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] flex items-center justify-center gap-4 mobile-menu-item",
-        )
-        .replaceAll("Scan Now", "Scan now"),
-  },
-  {
-    story: "page/footer",
-    group: "all",
-    reason:
-      "Footer column headings use h2 for a valid heading outline, footer adds mt-auto so short pages push the footer to the bottom of the viewport, and footer links include keyboard focus-visible rings with full hover contrast.",
-    phoenix: (html) =>
-      html
-        .replaceAll(/<h4\b([^>]*mb-4[^>]*)>([\s\S]*?)<\/h4>/g, "<h2$1>$2</h2>")
-        .replaceAll(
-          'class="bg-ink text-ink-content dark:bg-base-200 dark:text-base-content "',
-          'class="mt-auto bg-ink text-ink-content dark:bg-base-200 dark:text-base-content"',
-        )
-        .replaceAll(
-          'class="hover:opacity-60 transition-opacity underline underline-offset-2"',
-          'class="hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors underline underline-offset-2"',
-        )
-        .replaceAll(
-          'class="text-sm text-current/65 hover:text-current transition-colors duration-200"',
-          'class="text-sm text-current/65 hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-sm transition-colors duration-200"',
-        ),
-  },
-  {
     story: "atoms/pagination",
     group: "all",
     reason:
@@ -489,83 +355,6 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
       ),
   },
   {
-    story: "category_score_chip",
-    group: "all",
-    reason:
-      "React CategoryScoreChip hides the hover-only popout from assistive technology, raises skipped checkpoint text contrast to /65, and keeps the score and bar contrast on hover (#42).",
-    phoenix: (html) =>
-      withChipContrast(html)
-        .replaceAll("data-popout-content", 'data-popout-content="" aria-hidden="true"')
-        .replaceAll('data-popout-content=""=""', 'data-popout-content=""')
-        .replaceAll(
-          "bg-base-content/10 text-base-content/40",
-          "bg-base-content/10 text-base-content/65",
-        )
-        .replaceAll(
-          "text-xs tabular-nums font-semibold shrink-0 text-base-content/40",
-          "text-xs tabular-nums font-semibold shrink-0 text-base-content/65",
-        ),
-  },
-  {
-    story: "ranking_row",
-    group: "all",
-    reason:
-      "React RankingRow adds podium rank tones for ranks 1 to 3, card hover ring feedback, focus-visible outlines on links, wider compact category spacing, mt-auto bar alignment, /65 contrast and aria-hidden on hover popouts. The category chips keep the score and bar contrast on hover (#42).",
-    phoenix: (html) =>
-      withChipContrast(html)
-        .replace(
-          'class="block"',
-          'class="group block rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"',
-        )
-        .replaceAll(
-          "group !overflow-visible",
-          "!overflow-visible transition-[box-shadow] duration-200 group-hover:ring-1 group-hover:ring-base-content/20",
-        )
-        .replaceAll(
-          /<span\b[^>]*class="([^"]*?size-(?:7|9)[^"]*?)"[^>]*>\s*(\d+)\s*<\/span>/g,
-          (full, classes: string, rank: string) => {
-            if (!classes.includes("tabular-nums")) return full;
-            const tone =
-              rank === "1"
-                ? "bg-warning/20 text-warning-strong ring-1 ring-warning/35"
-                : rank === "2"
-                  ? "bg-info/15 text-info-strong ring-1 ring-info/30"
-                  : rank === "3"
-                    ? "bg-primary/15 text-primary ring-1 ring-primary/30"
-                    : "bg-base-content/[0.05] text-base-content/65";
-            const cleaned = classes
-              .replace(/\bbg-base-content\/\[0\.05\]\s*/g, "")
-              .replace(/\btext-base-content\/50\b/g, "")
-              .replace(/\s+/g, " ")
-              .trim();
-            return `<span class="${cleaned} ${tone}">${rank}</span>`;
-          },
-        )
-        .replaceAll("mt-3 grid grid-cols-5 gap-1", "mt-3 grid grid-cols-5 gap-2 sm:gap-3")
-        .replaceAll(
-          "mt-3 grid grid-flow-col auto-cols-fr gap-1",
-          "mt-3 grid grid-flow-col auto-cols-fr gap-2 sm:gap-3",
-        )
-        .replaceAll(
-          "w-full rounded-full bg-base-content/[0.06] overflow-hidden",
-          "mt-auto w-full rounded-full bg-base-content/[0.06] overflow-hidden",
-        )
-        .replaceAll("data-popout-content", 'data-popout-content="" aria-hidden="true"')
-        .replaceAll('data-popout-content=""=""', 'data-popout-content=""'),
-  },
-  {
-    story: "blog_card",
-    group: "all",
-    reason:
-      "BlogCard tag badges render readable localized labels without uppercase styling instead of raw slugs.",
-    phoenix: (html) =>
-      html.replaceAll(
-        /<span\b[^>]*class="inline-flex items-center rounded-full font-semibold uppercase tracking-wide text-xs gap-1\.5 px-3 py-1 bg-transparent text-base-content ring-1 ring-base-content\/20"[^>]*>\s*([^<]+?)\s*<\/span>/g,
-        (_match, rawTag: string) =>
-          `<span class="inline-flex items-center rounded-full font-semibold uppercase tracking-wide text-xs gap-1.5 px-3 py-1 bg-transparent text-base-content ring-1 ring-base-content/20 normal-case tracking-normal">${formatBlogTag(rawTag.trim(), "en")}</span>`,
-      ),
-  },
-  {
     story: "*",
     group: "all",
     reason:
@@ -587,60 +376,13 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
         ),
   },
   {
-    story: "skill_install_card",
-    group: "all",
-    reason:
-      "SkillInstallCard uses sentence case for badge and button labels and links to the isagentready organisation repository.",
-    phoenix: (html) =>
-      html
-        .replaceAll("Fix with AI Skills", "Fix with AI skills")
-        .replaceAll("AI Skills", "AI skills")
-        .replaceAll(
-          "https://github.com/bartwaardenburg/isagentready-skills",
-          "https://github.com/isagentready/isagentready-skills",
-        ),
-  },
-  ...["features/checkpoint_row", "features/category_section"].map((story): KnownDifference => ({
-    story,
-    group: "all",
-    reason:
-      "A checkpoint row puts its badge below the label on a phone, so a long label and its category do not wrap into each other. From the `sm` width the row keeps the Phoenix layout. An open row also allows a long label to break.",
-    phoenix: (html) =>
-      html
-        .replaceAll(
-          'class="flex flex-wrap items-center gap-2 text-sm font-medium"',
-          'class="flex flex-col items-start gap-1 text-sm font-medium sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"',
-        )
-        .replaceAll(
-          'class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium"',
-          'class="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm font-medium break-words sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"',
-        ),
-  })),
-  {
-    story: "dev_tools_card",
-    group: "all",
-    reason:
-      "DevToolsCard uses sentence case for badge, heading and link labels and links to the isagentready organisation repository. The MCP server link goes to npmx.dev, as the maintainer asked on 2026-12-08.",
-    phoenix: (html) =>
-      html
-        .replaceAll("DEVELOPER TOOLS", "Developer tools")
-        .replaceAll("Developer Tools", "Developer tools")
-        .replaceAll("MCP Server", "MCP server")
-        .replaceAll("AI Skills", "AI skills")
-        .replaceAll(
-          "https://github.com/bartwaardenburg/isagentready-skills",
-          "https://github.com/isagentready/isagentready-skills",
-        )
-        .replaceAll("https://www.npmjs.com/package/", "https://npmx.dev/package/"),
-  },
-  ...["cta_card", "skill_install_card", "dev_tools_card"].map((story): KnownDifference => ({
-    story,
+    story: "cta_card",
     group: "all",
     reason:
       "CtaCard has a second, inline layout for a page where another action must stay the strongest element. The section names its layout in `data-layout`. The split layout keeps the Phoenix markup.",
     phoenix: (html) =>
       html.replaceAll(/(<section\b[^>]*\bclass="relative\s*")/g, '$1 data-layout="split"'),
-  })),
+  },
   {
     story: "file_upload",
     group: "all",
@@ -650,27 +392,6 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
       html.replaceAll(
         'class="text-sm text-base-content/50"',
         'class="text-sm text-base-content/80"',
-      ),
-  },
-  {
-    story: "atoms/scan_progress",
-    group: "all",
-    reason:
-      "A done or failed step shows its status icon (check or cross) instead of its category icon, so a completed step differs from a running step by shape and not only by color.",
-    phoenix: (html) =>
-      html
-        .replaceAll(/ph-[a-z-]+(-bold size-4 text-success)/g, "ph-check$1")
-        .replaceAll(/ph-[a-z-]+(-bold size-4 text-error)/g, "ph-x$1"),
-  },
-  {
-    story: "atoms/scan_progress",
-    group: "all",
-    reason:
-      'Each step has a status text for assistive technology (issue 302). Phoenix showed the status only with an icon. The status icon is hidden from assistive technology, and the running step has `aria-current="step"`.',
-    phoenix: (html) =>
-      html.replaceAll(
-        /<div class="[^"]*" role="listitem"[\s\S]*?(?=<div class="[^"]*" role="listitem"|<\/div>\s*<\/div>\s*$)/g,
-        withStepStatus,
       ),
   },
 ];

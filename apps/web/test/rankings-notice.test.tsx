@@ -113,17 +113,14 @@ describe("the rankings notice on the page", () => {
     expect(html).not.toContain('id="rankings-rebuild-notice"');
   });
 
-  it("explains the rebuild in English in one line above the results", () => {
+  it("explains the rebuild in English above the results", () => {
     const html = render("en", on, { kind: "view", view });
-    const notice = html.split('id="rankings-rebuild-notice"')[1]?.split("</p>")[0] ?? "";
+    const notice = html.split('id="rankings-rebuild-notice"')[1]?.split("</div>")[0] ?? "";
     expect(notice).toContain("We are rebuilding the rankings.");
     expect(notice).toContain(
       "Each new scan uses methodology 2027-01. A website returns to the rankings when its new scan is complete.",
     );
-    // Below 1280 px only the first sentence shows, so the notice stays one line. The full Dutch
-    // text needs about 1000 px and wraps at 640, 768 and 1024 px (#287).
-    expect(notice).toMatch(/<span class="hidden xl:inline"> ?Each new scan/);
-    // One paragraph, not a card with a heading.
+    // The notice is not a section of the page, so it has no heading.
     expect(notice).not.toContain("<h2");
     expect(html.indexOf("ranking-lists")).toBeLessThan(html.indexOf("rankings-rebuild-notice"));
     expect(html.indexOf("rankings-filter-form")).toBeLessThan(

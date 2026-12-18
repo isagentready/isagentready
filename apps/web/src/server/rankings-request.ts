@@ -24,7 +24,12 @@ export type RankingsLoad =
 
 /** The data of the live sections of the home page. */
 export type HomeLoad =
-  | { readonly kind: "view"; readonly view: HomeView }
+  | {
+      readonly kind: "view";
+      readonly view: HomeView;
+      /** The time of the load, so the server and the browser show the same elapsed times. */
+      readonly loadedAt: number;
+    }
   | { readonly kind: "unavailable" };
 
 /** The longest industry slug of the path that the API sees. The longest known slug has 13 characters. */
@@ -83,9 +88,10 @@ const labels = (
 
 /** The rows with the labels of their categories in the locale. */
 const localizeRows = (rows: ReadonlyArray<Row>, locale: "en" | "nl"): ReadonlyArray<Row> => {
-  const { categoryLabel } = labels(locale);
+  const { text, categoryLabel } = labels(locale);
   return rows.map((row) => ({
     ...row,
+    ...(typeof row.industry === "string" ? { industry: text(row.industry) } : {}),
     categories: row.categories.map((category) => ({
       ...category,
       label: categoryLabel(category.label),

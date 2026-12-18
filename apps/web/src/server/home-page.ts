@@ -14,6 +14,6 @@ export const loadHome = createServerFn({ method: "GET" })
   .handler(async ({ data: locale }): Promise<HomeLoad> => {
     const result = await createApiClient(internalApi(workerEnv())).homePage(locale);
     return result.ok
-      ? { kind: "view", view: localizeHomeView(result.data, locale) }
+      ? { kind: "view", view: localizeHomeView(result.data, locale), loadedAt: Date.now() }
       : { kind: "unavailable" };
   });

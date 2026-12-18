@@ -4,26 +4,13 @@
  * for each JSON-LD block with its types, issues and parse error.
  */
 import { m, type Locale } from "@isagentready/i18n";
-import { Badge } from "@isagentready/ui/atoms/badge";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
-import { InlineCode } from "@isagentready/ui/atoms/prose";
-import { Tabs } from "@isagentready/ui/atoms/tabs";
-import { Card } from "@isagentready/ui/cards/card";
-import { Button } from "@isagentready/ui/core/button";
-import { FormTextarea } from "@isagentready/ui/forms/form-textarea";
-import { UrlInput } from "@isagentready/ui/forms/url-input";
 import type { StructuredDataCheck } from "@isagentready/tools/wire";
-import { useState, type ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { productPageClass } from "../page-intro.tsx";
 import { structuredDataNotice } from "./copy.ts";
 import { boundedList, displayText, scanDomainOf } from "./display.ts";
-import {
-  HiddenItems,
-  ToolFailureCallout,
-  ToolFormError,
-  ToolIntro,
-  ToolSampleBar,
-  ToolScanCta,
-} from "./parts.tsx";
+import { ModeToolCard, ToolField, type ToolSample } from "./fields.tsx";
+import { HiddenItems, resultHeadingClass, ToolIntro, ToolScanCta } from "./parts.tsx";
 import { useModeTool } from "./use-mode-tool.ts";
 import type { StructuredDataView, ToolView } from "./view.ts";
 
@@ -35,64 +22,31 @@ const pastePlaceholder = `<script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "Organization", "name": "Example", "url": "https://example.com"}
 </script>`;
 
-const schemaCopy = {
-  en: {
-    sampleHeading: "Try a sample:",
-    samples: [
-      {
-        id: "valid-org",
-        label: "Valid Organization",
-        body: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "name": "Example Co",
-  "url": "https://example.com"
-}
-</script>`,
-      },
-      {
-        id: "missing-fields",
-        label: "Article with missing fields",
-        body: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "How AI agents read your site"
-}
-</script>`,
-      },
-    ],
+const jsonLdScript = (value: Readonly<Record<string, string>>): string =>
+  `<script type="application/ld+json">\n${JSON.stringify(value, null, 2)}\n</script>`;
+
+/** The samples of the paste form. The second one misses properties that the scanner expects. */
+const schemaSamples = (): ReadonlyArray<ToolSample> => [
+  {
+    id: "valid-org",
+    label: m.web_valid_organization_a1e90432(),
+    body: jsonLdScript({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: m.web_example_co_3a859543(),
+      url: "https://example.com",
+    }),
   },
-  nl: {
-    sampleHeading: "Probeer een voorbeeld:",
-    samples: [
-      {
-        id: "valid-org",
-        label: "Geldige Organization",
-        body: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "name": "Voorbeeld BV",
-  "url": "https://example.com"
-}
-</script>`,
-      },
-      {
-        id: "missing-fields",
-        label: "Article met ontbrekende velden",
-        body: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "Zo lezen AI-agents je site"
-}
-</script>`,
-      },
-    ],
+  {
+    id: "missing-fields",
+    label: m.web_article_with_missing_fields_09cab5c6(),
+    body: jsonLdScript({
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: m.web_how_ai_agents_read_your_site_8c5d363f(),
+    }),
   },
-} as const;
+];
 
 /** `block_issue_count/1`: a broken block is one issue. */
 const blockIssueCount = (block: Block): number =>
@@ -123,117 +77,149 @@ const reasonText = (reason: "unexpected_character" | "unexpected_end"): string =
     ? m.web_unexpected_end_of_input_60fee24e()
     : m.web_unexpected_character_4731489b();
 
+/** A type, an identifier or an error position of the site, as text. */
+const CodeChip = ({
+  muted = false,
+  children,
+}: {
+  readonly muted?: boolean | undefined;
+  readonly children: ReactNode;
+}): ReactElement => (
+  <code
+    className={`max-w-full rounded-md bg-base-300 px-[7px] py-[3px] font-mono text-[11px] leading-3.5 break-all sm:px-2 sm:text-[13px] sm:leading-[18px] ${
+      muted ? "text-base-content sm:text-muted" : "text-base-content"
+    }`}
+  >
+    {children}
+  </code>
+);
+
+const PropertyIssue = ({ children }: { readonly children: string }): ReactElement => (
+  <p className="flex items-start gap-2 text-sm leading-5 text-base-content">
+    <span
+      className="ph-warning-circle-bold mt-0.5 size-4 shrink-0 text-score-mid-text"
+      aria-hidden="true"
+    />
+    <span className="min-w-0 break-words">{children}</span>
+  </p>
+);
+
 const EntityItem = ({ entity }: { readonly entity: Entity }): ReactElement => {
   const types = boundedList(entity.types);
   return (
-    <li className="grid gap-1">
-      <div className="flex flex-wrap items-center gap-2">
+    <li className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {types.shown.map((type, index) => (
-          <InlineCode key={index} className="break-all">
-            {displayText(type)}
-          </InlineCode>
+          <CodeChip key={index}>{displayText(type)}</CodeChip>
         ))}
         {entity.types.length === 0 && (
-          <span className="text-base-content/80">{m.default_no_type_a7f677b0()}</span>
+          <span className="text-sm leading-5 text-muted">{m.default_no_type_a7f677b0()}</span>
         )}
-        {entity.id !== null && (
-          <InlineCode className="break-all">{displayText(entity.id)}</InlineCode>
-        )}
+        {entity.id !== null && <CodeChip muted>{displayText(entity.id)}</CodeChip>}
       </div>
       <HiddenItems count={types.hidden} />
       {entity.missing.length > 0 && (
-        <p className="flex items-start gap-2 text-sm text-base-content/90 break-words">
-          <span
-            className="ph-warning-circle-bold size-4 text-warning shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <span>
-            {m.default_missing_properties_ff66b66d({ properties: propertyList(entity.missing) })}
-          </span>
-        </p>
+        <PropertyIssue>
+          {m.default_missing_properties_ff66b66d({ properties: propertyList(entity.missing) })}
+        </PropertyIssue>
       )}
       {entity.empty.length > 0 && (
-        <p className="flex items-start gap-2 text-sm text-base-content/90 break-words">
-          <span
-            className="ph-warning-circle-bold size-4 text-warning shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <span>
-            {m.default_empty_properties_cb7fd726({ properties: propertyList(entity.empty) })}
-          </span>
-        </p>
+        <PropertyIssue>
+          {m.default_empty_properties_cb7fd726({ properties: propertyList(entity.empty) })}
+        </PropertyIssue>
       )}
     </li>
   );
 };
 
-const BlockStatusBadge = ({ block }: { readonly block: Block }): ReactElement => {
+const statusTones = {
+  valid: {
+    icon: "ph-check-bold",
+    className: "border-score-high/40 bg-score-high-tint text-score-high-text",
+  },
+  warning: {
+    icon: "ph-warning-bold",
+    className: "border-score-mid/50 bg-score-mid-tint text-score-mid-text",
+  },
+  error: {
+    icon: "ph-x-bold",
+    className: "border-score-low/30 bg-score-low-tint text-score-low-text",
+  },
+} as const;
+
+const blockStatus = (
+  block: Block,
+): { readonly tone: keyof typeof statusTones; readonly label: string } => {
   if (block.status === "invalid_json") {
-    return (
-      <Badge variant="red" icon="ph-x-bold">
-        {m.default_invalid_json_ac2181c0()}
-      </Badge>
-    );
+    return { tone: "error", label: m.default_invalid_json_ac2181c0() };
   }
   if (block.status === "no_schema_context") {
-    return (
-      <Badge variant="orange" icon="ph-warning-bold">
-        {m.default_no_schema_org_context_9031ba18()}
-      </Badge>
-    );
+    return { tone: "warning", label: m.default_no_schema_org_context_9031ba18() };
   }
   const issues = blockIssueCount(block);
-  return issues === 0 ? (
-    <Badge variant="green" icon="ph-check-bold">
-      {m.default_no_issues_a2367cf0()}
-    </Badge>
-  ) : (
-    <Badge variant="orange" icon="ph-warning-bold">
-      {m.default_count_issue_55c42f9e({ count: issues })}
-    </Badge>
+  return issues === 0
+    ? { tone: "valid", label: m.default_no_issues_a2367cf0() }
+    : { tone: "warning", label: m.default_count_issue_55c42f9e({ count: issues }) };
+};
+
+const BlockStatusBadge = ({ block }: { readonly block: Block }): ReactElement => {
+  const { tone, label } = blockStatus(block);
+  const { icon, className } = statusTones[tone];
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-4 font-semibold sm:gap-[5px] sm:px-2.5 sm:py-[3px] sm:text-[13px] ${className}`}
+    >
+      <span className={`size-3 shrink-0 ${icon}`} aria-hidden="true" />
+      {label}
+    </span>
   );
 };
 
 const BlockCard = ({ block }: { readonly block: Block }): ReactElement => {
   const entities = boundedList(block.entities);
   return (
-    <Card id={`schema-block-${block.index}`}>
-      <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-semibold">{m.default_block_index_ba9f324b({ index: block.index })}</h3>
+    <div
+      id={`schema-block-${block.index}`}
+      className="flex min-w-0 flex-col gap-3.5 rounded-2xl border border-border bg-base-200 p-4 sm:px-6 sm:py-[22px]"
+    >
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 sm:gap-x-3">
+        <h3 className="text-base leading-5 font-bold text-base-content">
+          {m.default_block_index_ba9f324b({ index: block.index })}
+        </h3>
         <BlockStatusBadge block={block} />
       </div>
       {block.error !== null && (
-        <p className="mt-3">
-          <InlineCode>
+        <p className="flex">
+          <CodeChip>
             {m.default_line_line_column_column_message_7ec6cb83({
               line: block.error.line,
               column: block.error.column,
               message: reasonText(block.error.reason),
             })}
-          </InlineCode>
+          </CodeChip>
         </p>
       )}
       {block.status === "no_schema_context" && (
-        <p className="mt-3 text-base-content/80">
+        <p className="text-sm leading-[22px] text-muted">
           {m.default_this_block_does_not_set_context_2098352a()}
         </p>
       )}
       {block.duplicateTypes.length > 0 && (
-        <p className="mt-3 break-words">
+        <p className="text-sm leading-5 break-words text-base-content">
           {m.default_duplicate_type_in_this_block_types_05d876aa({
             types: displayText(block.duplicateTypes.join(", ")),
           })}
         </p>
       )}
       {entities.shown.length > 0 && (
-        <ul className="mt-4 grid gap-3">
+        <ul className="flex flex-col gap-2.5 sm:gap-3.5">
           {entities.shown.map((entity, index) => (
             <EntityItem key={index} entity={entity} />
           ))}
         </ul>
       )}
       <HiddenItems count={entities.hidden} />
-    </Card>
+    </div>
   );
 };
 
@@ -246,28 +232,40 @@ export const StructuredDataResult = ({
   const types = boundedList(check.report.types);
   const blocks = boundedList(check.report.blocks);
   return (
-    <section id="schema-result" aria-live="polite" className="mt-10">
-      <DisplayHeading level="h2" size="sm" editorial>
-        <span id="schema-summary">{summaryText(check.report)}</span>
-      </DisplayHeading>
-      <p id="schema-source" className="mt-2 text-base-content/80 break-words">
+    <section
+      id="schema-result"
+      aria-live="polite"
+      className="flex min-w-0 flex-col gap-2 max-sm:pt-2 sm:gap-4"
+    >
+      <h2 id="schema-summary" className={resultHeadingClass}>
+        {summaryText(check.report)}
+      </h2>
+      <p
+        id="schema-source"
+        className="text-sm leading-5 break-words text-base-content/85 sm:text-muted"
+      >
         {sourceText(check.url)}
       </p>
       {types.shown.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 max-sm:mt-1.5">
           {types.shown.map((type, index) => (
-            <InlineCode key={index} className="break-all">
+            <code
+              key={index}
+              className="max-w-full rounded-md bg-base-300 px-2 py-1 font-mono text-xs leading-3.5 break-all text-base-content sm:px-2.5 sm:text-[13px] sm:leading-[18px]"
+            >
               {displayText(type)}
-            </InlineCode>
+            </code>
           ))}
         </div>
       )}
       <HiddenItems count={types.hidden} />
-      <div className="mt-6 grid gap-4">
-        {blocks.shown.map((block) => (
-          <BlockCard key={block.index} block={block} />
-        ))}
-      </div>
+      {blocks.shown.length > 0 && (
+        <div className="mt-3 flex flex-col gap-3 sm:mt-2 sm:gap-4">
+          {blocks.shown.map((block) => (
+            <BlockCard key={block.index} block={block} />
+          ))}
+        </div>
+      )}
       <HiddenItems count={blocks.hidden} />
     </section>
   );
@@ -290,81 +288,6 @@ const scanDomain = (
     ? null
     : scanDomainOf(result.url, input.url);
 
-type FormProps = {
-  readonly locale: Locale;
-  readonly input: StructuredDataView["input"] | undefined;
-  readonly loading: boolean;
-  readonly submit: ReturnType<typeof useModeTool>["submit"];
-};
-
-const FetchForm = ({ input, loading, submit }: FormProps): ReactElement => (
-  <form
-    id="schema-fetch-form"
-    method="post"
-    onSubmit={submit}
-    className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end"
-  >
-    <input type="hidden" name="_action" value="fetch" />
-    <UrlInput
-      id="fetch_url"
-      name="fetch[url]"
-      value={input?.action === "fetch" ? input.url : ""}
-      label={m.web_page_url_850c0ae9()}
-      placeholder="example.com/products"
-      required
-    />
-    <Button
-      type="submit"
-      variant="primary"
-      loading={loading}
-      trailingIcon="ph-arrow-right-bold"
-      className="sm:min-w-32"
-    >
-      {m.default_validate_6db3d58d()}
-    </Button>
-  </form>
-);
-
-const PasteForm = ({ locale, input, loading, submit }: FormProps): ReactElement => {
-  const [sample, setSample] = useState<{ readonly key: number; readonly body: string } | null>(
-    null,
-  );
-  const copy = schemaCopy[locale];
-  const initialBody = sample === null ? (input?.action === "paste" ? input.body : "") : sample.body;
-  return (
-    <form id="schema-paste-form" method="post" onSubmit={submit} className="grid gap-4">
-      <input type="hidden" name="_action" value="paste" />
-      <ToolSampleBar
-        heading={copy.sampleHeading}
-        samples={copy.samples}
-        attribute="data-schema-sample"
-        onSelect={(body) => setSample((previous) => ({ key: (previous?.key ?? 0) + 1, body }))}
-      />
-      <FormTextarea
-        key={sample?.key ?? 0}
-        id="paste_body"
-        name="paste[body]"
-        value={initialBody}
-        label={m.default_html_or_json_ld_700598a2()}
-        rows={12}
-        mono
-        placeholder={pastePlaceholder}
-      />
-      <div>
-        <Button
-          type="submit"
-          variant="primary"
-          loading={loading}
-          trailingIcon="ph-arrow-right-bold"
-          className="sm:min-w-32"
-        >
-          {m.default_validate_6db3d58d()}
-        </Button>
-      </div>
-    </form>
-  );
-};
-
 export const StructuredDataPage = ({
   locale,
   checkpointCount,
@@ -381,53 +304,63 @@ export const StructuredDataPage = ({
     structuredDataView,
     structuredDataNotice,
   );
-  const forms: FormProps = {
-    locale,
-    input: tool.input,
-    loading: tool.loading,
-    submit: tool.submit,
-  };
+  const { input, result } = tool;
   return (
-    <section
-      aria-labelledby="schema-validator-heading"
-      className="content-product px-4 sm:px-6 pb-16 sm:pb-24"
-    >
+    <section aria-labelledby="schema-validator-heading" className={productPageClass}>
       <ToolIntro
         locale={locale}
+        tool="structured-data"
         headingId="schema-validator-heading"
         title={m.default_structured_data_validator_fe9c320a()}
         intro={m.default_enter_a_page_url_or_paste_1b086e21()}
       />
-      <Card size="lg" className="mt-10">
-        <Tabs
-          id="schema-mode-tabs"
-          mode="toggle"
-          wrap
-          ariaLabel={m.default_json_ld_source_d9201be9()}
-          tabs={[
-            { id: "fetch", label: m.default_fetch_a_page_6afc42dd(), icon: "ph-globe-duotone" },
-            {
-              id: "paste",
-              label: m.default_paste_html_or_json_ld_08983d51(),
-              icon: "ph-clipboard-text-duotone",
-            },
-          ]}
-          active={tool.mode}
-          onChange={tool.changeMode}
-          className="mb-6"
-        />
-        {tool.mode === "fetch" ? <FetchForm {...forms} /> : <PasteForm {...forms} />}
-        <ToolFormError id="schema-form" notice={tool.notice} />
-      </Card>
-      <ToolFailureCallout id="schema-error" notice={tool.notice} />
-      {tool.result !== null && <StructuredDataResult check={tool.result} />}
-      <ToolScanCta
-        id="schema-scan-cta"
-        locale={locale}
-        domain={scanDomain(tool.resultInput, tool.result)}
-        tool="structured-data"
-        checkpointCount={checkpointCount}
+      <ModeToolCard
+        name="schema"
+        tool={tool}
+        sourceLabel={m.default_json_ld_source_d9201be9()}
+        fetchLabel={m.default_fetch_a_page_6afc42dd()}
+        pasteLabel={m.default_paste_html_or_json_ld_08983d51()}
+        submitLabel={m.default_validate_6db3d58d()}
+        fetchFields={(errorId) => (
+          <ToolField
+            id="fetch_url"
+            name="fetch[url]"
+            defaultValue={input?.action === "fetch" ? input.url : ""}
+            label={m.web_page_url_850c0ae9()}
+            placeholder="example.com/products"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            errorId={errorId}
+            className="sm:flex-1"
+          />
+        )}
+        pasteField={{
+          label: m.default_html_or_json_ld_700598a2(),
+          placeholder: pastePlaceholder,
+          samples: schemaSamples(),
+          attribute: "data-schema-sample",
+          className: "max-sm:max-h-[156px] max-sm:text-[11px] max-sm:leading-[18px]",
+        }}
       />
+      <div
+        className={
+          result === null
+            ? "contents"
+            : "flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6"
+        }
+      >
+        {result !== null && <StructuredDataResult check={result} />}
+        <ToolScanCta
+          id="schema-scan-cta"
+          locale={locale}
+          domain={scanDomain(tool.resultInput, result)}
+          tool="structured-data"
+          checkpointCount={checkpointCount}
+          placement={result === null ? "wide" : "aside"}
+        />
+      </div>
     </section>
   );
 };

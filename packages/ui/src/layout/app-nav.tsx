@@ -6,10 +6,8 @@ import {
   type FormEvent,
   type ReactElement,
 } from "react";
-import { CompanyBadge } from "../atoms/company-badge.tsx";
 import { Eyebrow } from "../atoms/eyebrow.tsx";
 import { IconButton } from "../atoms/icon-button.tsx";
-import { LetterGrade } from "../atoms/letter-grade.tsx";
 import { Icon } from "../core/icon.tsx";
 import { UrlInput } from "../forms/url-input.tsx";
 import { appShell, closeMobileMenu, openMobileMenu } from "../hooks/app-shell.ts";
@@ -93,14 +91,14 @@ const NavBrand = ({
 
 const desktopLinkClasses = (active: boolean): string =>
   cx(
-    "relative z-1 inline-flex items-center justify-center rounded-full px-3.5 py-2",
+    "relative z-1 inline-flex items-center justify-center rounded-full py-2",
     "text-sm leading-[18px] whitespace-nowrap select-none",
     "transition-colors duration-200",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     "active:scale-[0.97] active:duration-[60ms]",
     active
-      ? "bg-ink text-ink-content font-semibold dark:bg-base-content dark:text-base-100"
-      : "text-base-content font-medium hover:bg-base-content/[0.06]",
+      ? "bg-ink px-4 text-ink-content font-semibold dark:bg-base-content dark:text-base-100"
+      : "px-3.5 text-base-content font-medium hover:bg-base-content/[0.06]",
   );
 
 const DesktopNavLink = ({
@@ -147,6 +145,9 @@ const ResourceNavLink = ({
   );
 };
 
+/** The pages of the resources group that the menu does not list on each site. */
+const unlistedResourcePaths = ["/methodology", "/scanner-identity"] as const;
+
 const DesktopResourceNav = ({
   links,
   currentPath,
@@ -154,26 +155,23 @@ const DesktopResourceNav = ({
   readonly links: ReadonlyArray<NavLink>;
   readonly currentPath: string;
 }): ReactElement => {
-  const active = links.some((link) => activePath(link.path, currentPath));
+  const active = [...links.map((link) => link.path), ...unlistedResourcePaths].some((path) =>
+    activePath(path, currentPath),
+  );
   return (
     <details id="nav-resources" data-resources-disclosure="" className="nav-resources relative z-2">
       <summary
         className={cx(
-          "nav-resources-trigger flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-2",
+          "nav-resources-trigger flex cursor-pointer items-center rounded-full py-2",
           "list-none text-sm leading-[18px] whitespace-nowrap select-none",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
           active
-            ? "bg-ink text-ink-content font-semibold dark:bg-base-content dark:text-base-100"
-            : "text-base-content font-medium hover:bg-base-content/[0.06]",
+            ? "bg-ink px-4 text-ink-content font-semibold dark:bg-base-content dark:text-base-100"
+            : "px-3.5 text-base-content font-medium hover:bg-base-content/[0.06]",
         )}
         aria-current={active ? "page" : undefined}
       >
         <span data-nav-label="">{m.default_resources_58cd2764()}</span>
-        <Icon
-          name="ph-caret-down-bold"
-          className="nav-resources-caret size-3 shrink-0"
-          aria-hidden="true"
-        />
       </summary>
       <div className="nav-resources-panel absolute right-0 top-[calc(100%+0.75rem)] flex w-64 flex-col gap-0.5 rounded-2xl p-1.5">
         {links.map((link) => (
@@ -220,10 +218,21 @@ const DesktopNavTrack = ({
       {linksOf(groups, "primary").map((link) => (
         <DesktopNavLink key={link.key} link={link} currentPath={currentPath} />
       ))}
-      {resources.length > 0 && <DesktopResourceNav links={resources} currentPath={currentPath} />}
+      {/* A menu with one link is a needless step, so that link is in the track. */}
+      {resources.length > 1 ? (
+        <DesktopResourceNav links={resources} currentPath={currentPath} />
+      ) : (
+        resources.map((link) => (
+          <DesktopNavLink key={link.key} link={link} currentPath={currentPath} />
+        ))
+      )}
     </nav>
   );
 };
+
+/** The sister site calls a scan an audit. */
+const scanLabelOf = (siteConfig: SiteConfig | null): string =>
+  (siteConfig?.crossLink ?? null) === null ? m.web_scan_now_1d74dd36() : m.web_audit_now_1f01c17e();
 
 const NavActions = ({
   locale,
@@ -240,10 +249,10 @@ const NavActions = ({
       {siteConfig?.crossLink !== null && siteConfig?.crossLink !== undefined && (
         <a
           href={siteConfig.crossLink}
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-sm text-xs font-medium text-base-content/65 transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 text-sm font-semibold leading-[18px] text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
-          <Icon name="ph-arrow-square-out" className="size-3.5" aria-hidden="true" />
           {siteConfig.crossLinkLabel}
+          <Icon name="ph-arrow-up-right-bold" className="size-3" aria-hidden="true" />
         </a>
       )}
       <IconButton
@@ -251,20 +260,20 @@ const NavActions = ({
         data-nav-settings-trigger=""
         aria-expanded="false"
         aria-controls="sub-nav"
-        icon="ph-gear-six"
+        icon="ph-gear-six-bold"
         label={m.default_settings_e3b2cb7e()}
         variant="ghost"
         size="md"
-        className="border border-base-content/15"
+        className="border border-base-content/15 [&_span]:size-[15px]!"
         onClick={() => dispatchToSubNav("sub-nav:toggle-settings", "#nav-settings-desktop")}
       />
       <Link
         id="nav-scan-desktop"
         href={`/${locale}/#top`}
-        className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-semibold leading-[18px] text-primary-content transition-all duration-200 hover:brightness-110 active:scale-[0.97] active:duration-[60ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-[18px] py-[11px] text-sm font-semibold leading-[18px] text-primary-content transition-all duration-200 hover:brightness-110 active:scale-[0.97] active:duration-[60ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
-        <span>{m.web_scan_now_1d74dd36()}</span>
-        <Icon name="ph-arrow-right-bold" className="size-4" aria-hidden="true" />
+        <span>{scanLabelOf(siteConfig)}</span>
+        <Icon name="ph-arrow-right-bold" className="size-[15px]" aria-hidden="true" />
       </Link>
     </div>
     <div
@@ -290,11 +299,55 @@ const NavActions = ({
 const BackToTop = ({ locale }: { readonly locale: string }): ReactElement => (
   <a
     href="#top"
-    className="flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-base-content/65 transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+    className="flex shrink-0 items-center gap-1 rounded-sm text-[13px] font-medium leading-4 text-muted transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
   >
-    <Icon name="ph-caret-up-bold" className="size-3" aria-hidden="true" />
+    <Icon name="ph-caret-up-bold" className="size-[13px]" aria-hidden="true" />
     <span>{backToTopLabel(locale)}</span>
   </a>
+);
+
+const CrumbDivider = (): ReactElement => (
+  <span className="h-4 w-px shrink-0 bg-base-content/12" aria-hidden="true" />
+);
+
+const scoreChipTones: Readonly<Record<ScoreBand, string>> = {
+  green: "border-score-high bg-score-high text-[#06231c]",
+  orange: "border-score-mid bg-score-mid-tint text-score-mid-text",
+  red: "border-score-low bg-score-low-tint text-score-low-text",
+};
+
+const scoreChip =
+  "flex shrink-0 items-center gap-1.5 rounded-full border py-[3px] pl-1 pr-[9px] font-display text-xs font-extrabold leading-none";
+
+const scoreChipGrade =
+  "flex size-[18px] items-center justify-center rounded-full bg-white/70 text-[11px] leading-none";
+
+const ScoreChip = ({
+  band = "red",
+  grade,
+  score,
+}: {
+  readonly band?: ScoreBand | undefined;
+  readonly grade: string;
+  readonly score: number;
+}): ReactElement => (
+  <span className={cx(scoreChip, scoreChipTones[band])}>
+    <span className={cx(scoreChipGrade, band !== "green" && "dark:bg-base-content/10")}>
+      {grade}
+    </span>
+    <span>{score}</span>
+  </span>
+);
+
+/** The chip of a completed scan without a score. */
+const NoScoreChip = (): ReactElement => (
+  <span className={cx(scoreChip, "border-[var(--field-border)] bg-base-300 text-muted")}>
+    <span className="sr-only">{m.web_not_measured_no_score_4743f309()}</span>
+    <span className={cx(scoreChipGrade, "dark:bg-base-content/10")} aria-hidden="true">
+      ?
+    </span>
+    <span aria-hidden="true">N/M</span>
+  </span>
 );
 
 type ScanCrumbProps = Pick<
@@ -312,33 +365,28 @@ const ScanBreadcrumb = ({
 }: ScanCrumbProps): ReactElement => (
   <div
     data-breadcrumb=""
-    className="sub-nav-breadcrumb flex items-center gap-2 px-4 h-12 overflow-hidden"
+    className="sub-nav-breadcrumb flex items-center gap-2.5 py-2 pl-[18px] pr-2.5 text-[13px] leading-4 overflow-hidden"
   >
     <Link
       href={`/${locale}/`}
-      className="shrink-0 rounded-sm text-xs font-medium text-base-content/65 transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      className="shrink-0 rounded-sm text-[13px] font-medium leading-4 text-muted transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     >
       {m.default_scanner_5b0fcf03()}
     </Link>
     <Icon
       name="ph-caret-right-bold"
-      className="size-3 shrink-0 text-base-content/35"
+      className="size-[13px] shrink-0 text-[var(--field-border)]"
       aria-hidden="true"
     />
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-      <CompanyBadge url={`https://${navScanDomain ?? ""}`} name={navScanDomain ?? ""} size="xs" />
-      <span className="truncate text-sm font-semibold">{navScanDomain}</span>
-    </div>
+    <span className="min-w-0 truncate font-bold">{navScanDomain}</span>
     {navScanStatus !== undefined && navScanScore !== undefined && navScanGrade !== undefined && (
-      <LetterGrade
-        band={navScanBand}
-        grade={navScanGrade}
-        score={navScanScore}
-        size="sm"
-        orientation="horizontal"
-      />
+      <ScoreChip band={navScanBand} grade={navScanGrade} score={navScanScore} />
     )}
-    <BackToTop locale={locale} />
+    {navScanStatus === "complete" && navScanScore === undefined && <NoScoreChip />}
+    <span className="flex items-center gap-2.5 max-sm:hidden">
+      <CrumbDivider />
+      <BackToTop locale={locale} />
+    </span>
   </div>
 );
 
@@ -351,23 +399,21 @@ const GenericBreadcrumb = ({
 }): ReactElement => (
   <div
     data-breadcrumb=""
-    className="sub-nav-breadcrumb flex items-center gap-2 px-4 h-12 overflow-hidden"
+    className="sub-nav-breadcrumb flex items-center gap-2.5 py-2 pl-[18px] pr-2.5 text-[13px] leading-4 overflow-hidden"
   >
     <Link
       href={`/${locale}${breadcrumb.parentPath}`}
-      className="shrink-0 rounded-sm text-xs font-medium text-base-content/65 transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      className="shrink-0 rounded-sm text-[13px] font-medium leading-4 text-muted transition-colors duration-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     >
       {breadcrumb.parent}
     </Link>
     <Icon
       name="ph-caret-right-bold"
-      className="size-3 shrink-0 text-base-content/35"
+      className="size-[13px] shrink-0 text-[var(--field-border)]"
       aria-hidden="true"
     />
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-      <span className={cx(breadcrumb.icon, "size-4 shrink-0 opacity-40")} aria-hidden="true" />
-      <span className="truncate text-sm font-semibold">{breadcrumb.label}</span>
-    </div>
+    <span className="min-w-0 truncate font-bold">{breadcrumb.label}</span>
+    <CrumbDivider />
     <BackToTop locale={locale} />
   </div>
 );
@@ -558,11 +604,13 @@ const MobileMenu = ({
   currentPath,
   groups,
   displayName,
+  scanLabel,
 }: {
   readonly locale: string;
   readonly currentPath: string;
   readonly groups: ReadonlyArray<NavGroup>;
   readonly displayName: string;
+  readonly scanLabel: string;
 }): ReactElement => {
   const primaryLinks = linksOf(groups, "primary");
   const resourceLinks = [...linksOf(groups, "resources")].sort(
@@ -654,7 +702,7 @@ const MobileMenu = ({
             onClick={closeMobileMenu}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#2DD4A8] px-6 py-[15px] text-base font-semibold leading-5 text-[#06231C] transition-all duration-200 hover:brightness-105 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           >
-            <span>{m.web_scan_now_1d74dd36()}</span>
+            <span>{scanLabel}</span>
             <Icon name="ph-arrow-right-bold" className="size-[17px]" aria-hidden="true" />
           </Link>
           <div className="mt-[18px] flex items-center justify-between gap-4">
@@ -704,7 +752,7 @@ export const AppNav = ({
         // The shell behaviours find the header by this id. Like in Phoenix, it wins over an `id` prop.
         id="app-header"
         data-sticky-layer=""
-        className={cx("sticky top-0 z-40 w-full px-4 sm:px-6 pb-1", className)}
+        className={cx("sticky z-40 w-full px-4 sm:px-6", className)}
       >
         <div
           className="nav-island mx-auto !items-center !gap-3 !py-1.5 !pl-4 !pr-1.5 lg:!gap-[22px] lg:!py-[7px] lg:!pl-[22px] lg:!pr-[7px] lg:w-fit"
@@ -742,6 +790,7 @@ export const AppNav = ({
         currentPath={currentPath}
         groups={groups}
         displayName={displayName}
+        scanLabel={scanLabelOf(siteConfig)}
       />
     </>
   );

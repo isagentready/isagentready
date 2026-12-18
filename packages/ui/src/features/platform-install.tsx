@@ -116,7 +116,7 @@ const CommandPanels = ({
   </>
 );
 
-/** The minimal command display of the hero layout: a mono command box and a solid dark copy button. */
+/** The command box of the hero layout. A long command wraps. */
 const HeroCommandPanels = ({
   tabsId,
   platforms,
@@ -124,7 +124,7 @@ const HeroCommandPanels = ({
   readonly tabsId: string;
   readonly platforms: ReadonlyArray<Platform>;
 }): ReactElement => (
-  <div className="overflow-hidden">
+  <div>
     {platforms.map((platform, index) => (
       <TabPanel
         key={platform.id}
@@ -134,20 +134,12 @@ const HeroCommandPanels = ({
         data-command-display=""
         data-platform={platform.id}
         data-command={platform.command}
-        className="flex items-center gap-3 rounded-xl border border-border bg-base-200 py-2 pl-[18px] pr-2"
+        className="flex items-center gap-3 rounded-[12px] border border-border bg-base-200 py-2 pl-[18px] pr-2"
       >
-        <code
-          tabIndex={0}
-          className={cx("font-mono text-[13px] leading-5 text-base-content", scrollableCommand)}
-        >
+        <code className="min-w-0 flex-1 break-words font-mono text-[13px] leading-5 text-base-content">
           {platform.command}
         </code>
-        <CopyButton
-          text={platform.command}
-          snippet={installTool(platform.id)}
-          size="sm"
-          className="shrink-0 !rounded-[12px] bg-ink text-ink-content hover:brightness-110"
-        />
+        <CopyButton text={platform.command} snippet={installTool(platform.id)} withText />
       </TabPanel>
     ))}
   </div>
@@ -280,6 +272,8 @@ export type DevToolsCardProps = Omit<
   readonly scanLabel?: string | undefined;
   readonly fixLabel?: string | undefined;
   readonly headingLevel?: "h2" | "h3" | undefined;
+  /** The link of the developer documentation in the hero layout. */
+  readonly docsHref?: string | undefined;
   readonly editorial?: boolean | undefined;
   readonly className?: string | undefined;
 };
@@ -317,46 +311,48 @@ const CompactGroup = ({
 type ToolRow = {
   readonly name: string;
   readonly tone: string;
-  readonly description: ReactNode;
+  readonly description: () => string;
 };
 
 const toolRows: ReadonlyArray<ToolRow> = [
   {
     name: "scan_website",
     tone: "text-primary",
-    description: "Scans example.com and returns the score, the grade and the purpose profiles.",
+    description: m.web_scans_example_com_and_returns_the_f3266353,
   },
   {
     name: "get_scan_results",
     tone: "text-primary",
-    description: (
-      <>
-        {"With "}
-        <span
-          className="text-[13px]"
-          style={{ fontFamily: "JetBrains Mono, ui-monospace, monospace" }}
-        >
-          only_failing
-        </span>
-        {", returns the failing checkpoints in priority order, each with fix steps."}
-      </>
-    ),
+    description: m.web_with_only_failing_returns_the_failing_c6dc8b85,
   },
   {
     name: "get_checkpoint",
     tone: "text-primary",
-    description: "Reads why a checkpoint matters and what the scanner expects.",
+    description: m.web_reads_why_a_checkpoint_matters_and_94cf7253,
   },
   {
     name: "fix-checkpoints",
-    tone: "text-accent-strong",
-    description:
-      "The skill applies the fixes in your code, runs the verify command when you agree, and asks for a rescan.",
+    tone: "text-[#9a510e] dark:text-accent",
+    description: m.web_the_skill_applies_the_fixes_in_008c5557,
   },
 ];
 
+const onlyFailing = "only_failing";
+
+/** The description of a tool. The name of a parameter has the code font. */
+const ToolDescription = ({ text }: { readonly text: string }): ReactElement => {
+  const [before = "", after] = text.split(onlyFailing);
+  return (
+    <p className="min-w-0 flex-1 text-sm leading-5 text-base-content">
+      {before}
+      {after !== undefined && <code className="font-mono text-[13px]">{onlyFailing}</code>}
+      {after}
+    </p>
+  );
+};
+
 const headerActionClass =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-[18px] py-[11px] text-sm font-semibold leading-[18px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+  "inline-flex items-center justify-center rounded-full border px-[18px] py-[11px] text-sm font-semibold leading-[18px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11";
 
 const HeroSection = ({
   id,
@@ -366,174 +362,189 @@ const HeroSection = ({
   row,
   ariaLabel,
   platforms,
-  footer,
 }: {
   readonly id: string;
-  readonly title: string;
+  readonly title: ReactNode;
   readonly description: string;
   readonly storageKey: string;
   readonly row: InstallRow;
   readonly ariaLabel: string;
   readonly platforms: ReadonlyArray<Platform>;
-  readonly footer?: ReactNode;
 }): ReactElement => (
   <section className="flex flex-col gap-3.5">
-    <h3 className="font-display text-[26px] font-extrabold leading-[110%] tracking-tight text-base-content">
+    <h3 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] text-base-content">
       {title}
     </h3>
-    <p className="max-w-[480px] text-base leading-[155%] text-muted">{description}</p>
+    <p className="max-w-[480px] text-base leading-[1.55] text-muted">{description}</p>
     <PlatformGroup id={id} storageKey={storageKey} row={row} className="flex flex-col gap-3.5">
       <PlatformChoice
         id={`${id}-tabs`}
         ariaLabel={ariaLabel}
         platforms={platforms}
         variant="underline"
-        className="mt-1"
+        className="mt-1.5"
       />
       <HeroCommandPanels tabsId={`${id}-tabs`} platforms={platforms} />
-      {footer}
     </PlatformGroup>
   </section>
 );
 
-/** The MCP server and the AI agent skills, with their install commands per platform. */
-export const DevToolsCard = ({
-  variant = "hero",
+type DevToolsLayoutProps = Omit<DevToolsCardProps, "variant">;
+
+const CompactDevTools = ({
   mcpPlatforms,
   skillPlatforms,
   scanLabel,
   fixLabel,
-  headingLevel = "h2",
+  headingLevel: _headingLevel,
+  docsHref: _docsHref,
   editorial = false,
   className,
   ...rest
-}: DevToolsCardProps): ReactElement => {
-  if (variant === "compact") {
-    return (
-      <Card size="lg" surface={editorial ? "default" : null} className={className} {...rest}>
-        <div className="flex items-center gap-3 mb-3">
-          <span className="ph-terminal-window-bold size-5 opacity-60" />
-          <span className="text-card-title">{m.web_developer_tools_2ed704b8()}</span>
-        </div>
-        <p className="text-sm text-muted mb-4">
-          {m.default_scan_and_fix_from_your_editor_6d530658()}
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <CompactGroup
-            id="mcp-platforms-compact"
-            storageKey="mcp-platform"
-            row="scan"
-            label={scanLabel ?? m.default_scan_06db7812()}
-            ariaLabel={m.default_choose_your_editor_9a77dc2a()}
-            platforms={mcpPlatforms}
-          />
-          <CompactGroup
-            id="skill-platforms-compact"
-            storageKey="skill-platform"
-            row="fix"
-            label={fixLabel ?? m.default_fix_318e315e()}
-            ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
-            platforms={skillPlatforms}
-          />
-        </div>
-      </Card>
-    );
-  }
-  const Heading = headingLevel;
-  return (
-    <section data-layout="split" className={cx("relative", className)} {...rest}>
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <Heading className="font-display text-3xl font-extrabold leading-[100%] tracking-[-0.02em] text-base-content sm:text-[36px]">
-          Scan in chat. Fix in your editor.
-        </Heading>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <a
-            href="https://github.com/isagentready/isagentready/tree/main/docs"
-            target="_blank"
-            rel="noopener noreferrer"
+}: DevToolsLayoutProps): ReactElement => (
+  <Card size="lg" surface={editorial ? "default" : null} className={className} {...rest}>
+    <div className="flex items-center gap-3 mb-3">
+      <span className="ph-terminal-window-bold size-5 opacity-60" />
+      <span className="text-card-title">{m.web_developer_tools_2ed704b8()}</span>
+    </div>
+    <p className="text-sm text-muted mb-4">{m.default_scan_and_fix_from_your_editor_6d530658()}</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <CompactGroup
+        id="mcp-platforms-compact"
+        storageKey="mcp-platform"
+        row="scan"
+        label={scanLabel ?? m.default_scan_06db7812()}
+        ariaLabel={m.default_choose_your_editor_9a77dc2a()}
+        platforms={mcpPlatforms}
+      />
+      <CompactGroup
+        id="skill-platforms-compact"
+        storageKey="skill-platform"
+        row="fix"
+        label={fixLabel ?? m.default_fix_318e315e()}
+        ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
+        platforms={skillPlatforms}
+      />
+    </div>
+  </Card>
+);
+
+/** An example of a request to a coding assistant, with the tools that it calls. */
+const ToolExample = (): ReactElement => (
+  <aside className="flex min-w-0 flex-col rounded-[20px] border border-border bg-base-200 p-5 sm:p-7">
+    <p className="text-sm font-medium leading-5 text-muted">
+      {m.web_you_ask_your_coding_assistant_2360bda6()}
+    </p>
+    <p className="mt-1.5 font-display text-2xl font-bold leading-[1.2] tracking-[-0.015em] text-base-content">
+      {m.web_scan_example_com_and_fix_what_d17fffac()}
+    </p>
+    <p className="mt-6 text-sm font-medium leading-5 text-muted">
+      {m.web_it_calls_isagentready_4ec04d9d()}
+    </p>
+    <ul className="mt-2 flex flex-col border-t border-border">
+      {toolRows.map((tool) => (
+        <li
+          key={tool.name}
+          className="flex flex-col gap-1 border-b border-border py-3.5 last:border-b-0 sm:flex-row sm:gap-4"
+        >
+          <code
             className={cx(
-              headerActionClass,
-              "border border-border text-base-content hover:bg-base-content/[0.04]",
+              "w-[150px] shrink-0 font-mono text-[13px] font-semibold leading-5",
+              tool.tone,
             )}
           >
-            Developer docs
-          </a>
-          <a
-            href="https://github.com/isagentready/isagentready"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cx(headerActionClass, "bg-ink text-ink-content hover:bg-ink/90")}
-          >
-            View on GitHub
-          </a>
-        </div>
+            {tool.name}
+          </code>
+          <ToolDescription text={tool.description()} />
+        </li>
+      ))}
+    </ul>
+  </aside>
+);
+
+const HeroDevTools = ({
+  mcpPlatforms,
+  skillPlatforms,
+  scanLabel,
+  fixLabel,
+  headingLevel: Heading = "h2",
+  docsHref = "https://github.com/isagentready/isagentready/tree/main/docs",
+  editorial: _editorial,
+  className,
+  ...rest
+}: DevToolsLayoutProps): ReactElement => (
+  <section data-layout="split" className={cx("relative", className)} {...rest}>
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <Heading className="max-w-[640px] font-display text-[22px] font-extrabold leading-7 tracking-[-0.02em] text-base-content sm:text-[36px] sm:leading-none sm:tracking-[-0.03em] lg:text-[48px]">
+        {m.web_scan_in_chat_fix_in_your_f558a579()}
+      </Heading>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <a
+          href={docsHref}
+          className={cx(
+            headerActionClass,
+            "border-[var(--field-border)] text-base-content hover:bg-base-content/[0.04]",
+          )}
+        >
+          {m.web_developer_docs_272fd686()}
+        </a>
+        <a
+          href="https://github.com/isagentready/isagentready"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cx(
+            headerActionClass,
+            "border-transparent bg-ink text-ink-content hover:bg-ink/90",
+          )}
+        >
+          {m.web_view_on_github_082d5cd6()}
+        </a>
       </div>
-      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_500px] lg:gap-14">
-        <div className="flex min-w-0 flex-col gap-10">
-          <HeroSection
-            id="mcp-platforms-hero"
-            title={scanLabel ?? "Model Context Protocol server"}
-            description="Let Claude Code, Codex or any MCP client scan a domain and explain the score in chat."
-            storageKey="mcp-platform"
-            row="scan"
-            ariaLabel={m.default_choose_your_editor_9a77dc2a()}
-            platforms={mcpPlatforms}
-          />
-          <HeroSection
-            id="skill-platforms-devtools"
-            title={fixLabel ?? "Skills for your coding assistant"}
-            description="SKILL.md packs that turn findings into patches for robots.txt, JSON-LD and markup. Copilot and Codex clone the skills into ~/.agents/skills."
-            storageKey="skill-platform"
-            row="fix"
-            ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
-            platforms={skillPlatforms}
-            footer={
-              <a
-                href={skillsRepository}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={externalLink}
-              >
-                <span className="ph-github-logo-bold size-4" />
-                <span>AI skills on GitHub</span>
-                <span className="ph-arrow-up-right-bold size-3" />
-              </a>
-            }
-          />
-        </div>
-        <aside className="flex min-w-0 flex-col rounded-[20px] border border-border bg-base-200 p-5 sm:p-7">
-          <span className="text-sm font-medium leading-5 text-muted">
-            You ask your coding assistant:
-          </span>
-          <p className="mt-2 font-display text-xl font-bold leading-[120%] tracking-[-0.015em] text-base-content">
-            "Scan example.com and fix what fails."
-          </p>
-          <span className="mt-5 text-sm font-medium leading-5 text-muted">
-            It calls IsAgentReady:
-          </span>
-          <div className="mt-2 flex flex-col border-t border-border">
-            {toolRows.map((tool, index) => (
-              <div
-                key={tool.name}
-                className={cx(
-                  "flex flex-col gap-1 py-[14px] sm:flex-row sm:gap-4",
-                  index < toolRows.length - 1 && "border-b border-border",
-                )}
-              >
-                <div
-                  className={cx(
-                    "w-[150px] shrink-0 font-mono text-[13px] font-semibold leading-5",
-                    tool.tone,
-                  )}
-                >
-                  {tool.name}
-                </div>
-                <p className="text-sm leading-5 text-base-content">{tool.description}</p>
-              </div>
-            ))}
-          </div>
-        </aside>
+    </div>
+    <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_500px] lg:gap-14">
+      <div className="flex min-w-0 flex-col gap-10">
+        <HeroSection
+          id="mcp-platforms-hero"
+          title={
+            <a
+              href="https://npmx.dev/package/isagentready-mcp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            >
+              {scanLabel ?? m.web_model_context_protocol_server_031b9a30()}
+            </a>
+          }
+          description={m.web_let_claude_code_codex_or_any_149abe68()}
+          storageKey="mcp-platform"
+          row="scan"
+          ariaLabel={m.default_choose_your_editor_9a77dc2a()}
+          platforms={mcpPlatforms}
+        />
+        <HeroSection
+          id="skill-platforms-devtools"
+          title={
+            <a
+              href={skillsRepository}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            >
+              {fixLabel ?? m.web_skills_for_your_coding_assistant_704b4b59()}
+            </a>
+          }
+          description={m.web_skill_md_packs_that_turn_findings_ca98a205()}
+          storageKey="skill-platform"
+          row="fix"
+          ariaLabel={m.default_choose_your_ai_coding_agent_a39de04c()}
+          platforms={skillPlatforms}
+        />
       </div>
-    </section>
-  );
-};
+      <ToolExample />
+    </div>
+  </section>
+);
+
+/** The MCP server and the AI agent skills, with their install commands per platform. */
+export const DevToolsCard = ({ variant = "hero", ...props }: DevToolsCardProps): ReactElement =>
+  variant === "compact" ? <CompactDevTools {...props} /> : <HeroDevTools {...props} />;

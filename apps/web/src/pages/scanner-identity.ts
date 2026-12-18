@@ -112,7 +112,7 @@ const copy = {
     changesBody:
       "We announce each change of a user agent or of the JA4 fingerprint in this list before we deploy it. A planned change shows the new values and the date of the deploy, at least 7 days before the deploy. An urgent security update can need less notice. Then the entry shows on the day of the deploy.",
     changesHistory: "Follow the history of this list on GitHub",
-    statusLabel: { planned: "Planned", live: "Live" },
+    statusLabel: { planned: "Planned", live: "In effect" },
     scanLabel: "Scan user agent",
     auditLabel: "Audit user agent",
     ja4Short: "JA4",

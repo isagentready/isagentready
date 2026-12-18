@@ -175,7 +175,6 @@ export const CustomIcons = group(5, (): ReactElement => (
     <Template className="rounded-[1.25rem] bg-base-200 overflow-hidden max-w-2xl">
       <CheckpointRow
         id="checkpoint-row-custom-icons-shield-pass"
-        icon="ph-shield-check-fill"
         label="HTTPS enabled"
         points="3/3"
         status="pass"
@@ -184,7 +183,6 @@ export const CustomIcons = group(5, (): ReactElement => (
     <Template className="rounded-[1.25rem] bg-base-200 overflow-hidden max-w-2xl">
       <CheckpointRow
         id="checkpoint-row-custom-icons-lock-fail"
-        icon="ph-lock-open-fill"
         label="HSTS header"
         points="0/3"
         status="fail"
@@ -194,7 +192,6 @@ export const CustomIcons = group(5, (): ReactElement => (
       <CheckpointRow
         id="checkpoint-row-custom-icons-code-partial"
         detail="Found JSON-LD but missing Organization and WebSite types"
-        icon="ph-code-fill"
         label="JSON-LD markup"
         points="2/5"
         status="partial"

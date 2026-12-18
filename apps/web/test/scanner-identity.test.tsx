@@ -6,6 +6,7 @@
 import { scannerJa4, scannerJa4WithoutSni } from "@isagentready/outbound-transport/tls-profile";
 import { defaultFetcherConfig } from "@isagentready/scanner/fetcher";
 import { auditUserAgent } from "@isagentready/scanner/identity";
+import { formatDayFirst } from "@isagentready/ui/format-date";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
@@ -101,7 +102,8 @@ describe("scanner identity page", () => {
       expect(change).toBeDefined();
       if (change === undefined) return;
       const visible = text(entry);
-      expect(visible).toContain(change.date);
+      expect(entry).toContain(`dateTime="${change.date}"`);
+      expect(visible).toContain(formatDayFirst(change.date, locale));
       expect(visible).toContain(change.summary[locale]);
       for (const value of [
         change.scannerUserAgent,

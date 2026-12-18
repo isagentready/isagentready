@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { CategoryRankingTable } from "../../src/features/category-ranking-table.tsx";
 import {
   RankingTable,
   type RankingTableCategory,
@@ -13,7 +14,7 @@ export default {
     docs: {
       description: {
         component:
-          "The ranked websites as one dense table. Each sortable column header is a link. A phone shows the rank, the website, the score and the grade; a button opens the category scores of a row.",
+          "The ranked websites as one dense table. Each sortable column header is a link. A phone shows the rank, the website, the score and the grade, with the category bars below them.",
       },
     },
   },
@@ -28,15 +29,24 @@ const header = (label: string, active: SortableHeader["active"] = null): Sortabl
 const categories = (active: string | null): ReadonlyArray<RankingTableCategory> =>
   (
     [
-      ["access-discovery", "Access and discovery"],
-      ["readable-content", "Readable content"],
-      ["interaction", "Interaction"],
-      ["agent-interfaces", "Agent interfaces"],
+      ["access-discovery", "Access and discovery", "Access"],
+      ["readable-content", "Readable content", "Content"],
+      ["interaction", "Interaction", "Interact."],
+      ["agent-interfaces", "Agent interfaces", "Interfaces"],
     ] as const
-  ).map(([slug, label]) => ({
+  ).map(([slug, label, shortLabel]) => ({
     slug,
+    shortLabel,
     ...header(label, slug === active ? "descending" : null),
   }));
+
+const gradeLabels: Readonly<Record<string, string>> = {
+  A: "Agent-ready",
+  B: "Strong",
+  C: "Developing",
+  D: "Weak",
+  F: "Not ready",
+};
 
 const rows: ReadonlyArray<RankingTableRow> = [
   ["northwind.example", 100, "A", "green", [100, 100, 100, 100]],
@@ -51,11 +61,12 @@ const rows: ReadonlyArray<RankingTableRow> = [
   href: "#",
   score: Number(score),
   grade: String(grade),
+  gradeLabel: gradeLabels[String(grade)] ?? "",
   band: band === "green" || band === "orange" || band === "red" ? band : undefined,
   categories: Array.isArray(values)
     ? values.map((value) => (typeof value === "number" ? value : null))
     : [],
-  scanned: { text: `${7 - index} Dec 2026`, dateTime: `2026-12-0${7 - index}` },
+  scanned: { text: `${7 - index} Dec`, dateTime: `2026-12-0${7 - index}` },
 }));
 
 const Table = ({
@@ -67,7 +78,7 @@ const Table = ({
 }): ReactElement => (
   <RankingTable
     caption="Ranked websites"
-    website={header("Website")}
+    website={header("Domain")}
     score={header("Score", sort === "score" ? "descending" : null)}
     scanned={header("Scanned")}
     categories={categories(category)}
@@ -99,6 +110,28 @@ export const ByCategory = {
   render: (): ReactElement => (
     <Themes>
       <Table sort="category" category="interaction" />
+    </Themes>
+  ),
+};
+
+const lead: RankingTableCategory = {
+  slug: "agent-interfaces",
+  shortLabel: "Interfaces",
+  ...header("Agent interfaces", "descending"),
+};
+
+/** The table of WebMCP Audit: the agent interfaces next to the overall score. */
+export const OneCategory = {
+  render: (): ReactElement => (
+    <Themes>
+      <CategoryRankingTable
+        caption="Ranked websites"
+        website={header("Domain")}
+        score={header("Overall")}
+        scanned={header("Scanned")}
+        category={lead}
+        rows={rows.map((row) => ({ ...row, categories: row.categories.slice(3) }))}
+      />
     </Themes>
   ),
 };

@@ -1,15 +1,7 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { ReactElement } from "react";
-import {
-  CheckpointHeader,
-  DetailsSection,
-  FixSection,
-  RetiredNote,
-  VerificationScope,
-  VerifySection,
-  WhySection,
-} from "../../../../pages/checkpoint-page.tsx";
+import { CheckpointPage } from "../../../../pages/checkpoint-page.tsx";
 import { checkpointPage } from "../../../../server/methodology.ts";
 import { shellSite } from "../../../../shell/context.ts";
 import { notFoundHead, pageHead } from "../../../../shell/head.ts";
@@ -55,24 +47,14 @@ const Checkpoint = (): ReactElement | null => {
   if (!isFound(loaded)) {
     return null;
   }
-  const { definition, practices } = loaded.data;
   const { locale } = context;
   return (
     <>
-      <div className="content-product px-4 sm:px-6 pb-16">
-        <CheckpointHeader locale={locale} definition={definition} />
-        <VerificationScope practices={practices} />
-        <CheckpointFailRate locale={locale} aggregate={loaded.aggregate} />
-        <RetiredNote
-          locale={locale}
-          retired={definition.lifecycle.retired}
-          replacedBy={definition.lifecycle.replacedBy}
-        />
-        <WhySection why={definition.why} />
-        <FixSection locale={locale} definition={definition} />
-        <VerifySection verify={definition.verify} />
-        <DetailsSection definition={definition} />
-      </div>
+      <CheckpointPage
+        locale={locale}
+        data={loaded.data}
+        failRate={<CheckpointFailRate locale={locale} aggregate={loaded.aggregate} />}
+      />
       <PageFooter context={context} />
     </>
   );

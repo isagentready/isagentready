@@ -5,17 +5,17 @@
  */
 import type { Locale } from "@isagentready/i18n";
 import { useState } from "react";
-import type { FailureNotice } from "./copy.ts";
+import { isInputFailure, type FailureNotice } from "./copy.ts";
 import { useToolRun } from "./use-tool-run.ts";
 import type { RobotsView, StructuredDataView, ToolAction, ToolView, ViewFailure } from "./view.ts";
 
 type Mode = "fetch" | "paste";
 
-type ModeView = RobotsView | StructuredDataView;
+export type ModeView = RobotsView | StructuredDataView;
 
 type Completed<V extends ModeView> = Extract<V["reply"], { readonly _tag: "Completed" }>["result"];
 
-type ModeTool<V extends ModeView> = {
+export type ModeTool<V extends ModeView> = {
   readonly mode: Mode;
   readonly changeMode: (next: string) => void;
   readonly loading: boolean;
@@ -23,6 +23,8 @@ type ModeTool<V extends ModeView> = {
   /** The values of the form that the visitor posted last. */
   readonly input: V["input"] | undefined;
   readonly notice: FailureNotice | null;
+  /** True when the visitor must correct the field of the last submit. */
+  readonly invalid: boolean;
   readonly result: Completed<V> | null;
   /** The values of the form that gave `result`. A refused submit keeps them. */
   readonly resultInput: V["input"] | undefined;
@@ -68,6 +70,7 @@ export const useModeTool = <V extends ModeView>(
     input,
     notice:
       failure === null ? null : noticeOf(failure, view?.input.action ?? "fetch", input?.url ?? ""),
+    invalid: failure !== null && isInputFailure(failure),
     result,
     resultInput: result === null ? undefined : shown?.input,
     fresh: tool.fresh,

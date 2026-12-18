@@ -143,6 +143,57 @@ const StatHeader = ({
   </div>
 );
 
+/** The value, which counts up when the caller gives the end of the count. */
+const StatValue = ({
+  value,
+  valueClassName,
+  animateFrom = 0,
+  animateTo,
+  animateDuration = 800,
+  animateFormat = "comma",
+  animatePrefix,
+  animateSuffix,
+}: Pick<
+  StatCardProps,
+  | "value"
+  | "animateFrom"
+  | "animateTo"
+  | "animateDuration"
+  | "animateFormat"
+  | "animatePrefix"
+  | "animateSuffix"
+> & { readonly valueClassName: string }): ReactElement =>
+  animateTo === undefined ? (
+    <div className={cx("text-score", valueClassName)}>{value}</div>
+  ) : (
+    <AnimatedValue
+      animateFrom={animateFrom}
+      animateTo={animateTo}
+      animateDuration={animateDuration}
+      animateFormat={animateFormat}
+      animatePrefix={animatePrefix}
+      animateSuffix={animateSuffix}
+      valueClassName={valueClassName}
+    />
+  );
+
+const defaultSpacing = { header: "mb-3", footer: "mt-4" };
+const largeSpacing = { header: "mb-0", footer: "mt-[18px]" };
+
+/** The text and the content below the value. */
+const StatFooter = ({
+  secondaryText,
+  className,
+  children,
+}: Pick<StatCardProps, "secondaryText" | "children"> & {
+  readonly className: string;
+}): ReactElement => (
+  <>
+    {secondaryText !== undefined && <p className="mt-2 text-sm text-current/80">{secondaryText}</p>}
+    {children !== undefined && children !== null && <div className={className}>{children}</div>}
+  </>
+);
+
 /** A metric card with a label, a large value and an optional change badge. */
 export const StatCard = ({
   label,
@@ -155,16 +206,16 @@ export const StatCard = ({
   secondaryLabel,
   secondaryValue,
   secondaryText,
-  animateFrom = 0,
+  animateFrom,
   animateTo,
-  animateDuration = 800,
-  animateFormat = "comma",
+  animateDuration,
+  animateFormat,
   animatePrefix,
   animateSuffix,
   children,
   ...rest
 }: StatCardProps): ReactElement => {
-  const valueClassName = valueSizes[valueSize];
+  const spacing = valueSize === "xl" ? largeSpacing : defaultSpacing;
   return (
     <Card {...rest}>
       <StatHeader
@@ -173,28 +224,22 @@ export const StatCard = ({
         meta={meta}
         change={change}
         changeType={changeType}
-        className={valueSize === "xl" ? "mb-0" : "mb-3"}
+        className={spacing.header}
       />
-      {animateTo === undefined ? (
-        <div className={cx("text-score", valueClassName)}>{value}</div>
-      ) : (
-        <AnimatedValue
-          animateFrom={animateFrom}
-          animateTo={animateTo}
-          animateDuration={animateDuration}
-          animateFormat={animateFormat}
-          animatePrefix={animatePrefix}
-          animateSuffix={animateSuffix}
-          valueClassName={valueClassName}
-        />
-      )}
+      <StatValue
+        value={value}
+        valueClassName={valueSizes[valueSize]}
+        animateFrom={animateFrom}
+        animateTo={animateTo}
+        animateDuration={animateDuration}
+        animateFormat={animateFormat}
+        animatePrefix={animatePrefix}
+        animateSuffix={animateSuffix}
+      />
       <Secondary secondaryLabel={secondaryLabel} secondaryValue={secondaryValue} />
-      {secondaryText !== undefined && (
-        <p className="mt-2 text-sm text-current/80">{secondaryText}</p>
-      )}
-      {children !== undefined && children !== null && (
-        <div className={valueSize === "xl" ? "mt-[18px]" : "mt-4"}>{children}</div>
-      )}
+      <StatFooter secondaryText={secondaryText} className={spacing.footer}>
+        {children}
+      </StatFooter>
     </Card>
   );
 };

@@ -4,7 +4,7 @@
  * `scripts/convert-blog.ts` wrote the files from the HEEx templates of Phoenix.
  */
 import type { Locale } from "@isagentready/i18n";
-import type { BlogPost } from "@isagentready/ui/features/blog-card";
+import type { BlogHighlight, BlogPost } from "@isagentready/ui/features/blog-card";
 
 /** The front matter of a post file. */
 type PostFrontMatter = {
@@ -18,6 +18,9 @@ type PostFrontMatter = {
   /** The ISO date of the last editorial update, when the post has one. */
   readonly updatedAt?: string | undefined;
   readonly readingTime: number;
+  /** One measured result of the article. The text of the article must contain it. */
+  readonly highlight?: BlogHighlight | undefined;
+  readonly picture?: "robots" | undefined;
   /** The position in the list of Phoenix. It orders posts with the same date. */
   readonly order: number;
 };
@@ -38,12 +41,23 @@ const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 const field = (value: object, key: string): unknown => Reflect.get(value, key);
 
+const isHighlight = (value: unknown): value is BlogHighlight =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof field(value, "value") === "number" &&
+  typeof field(value, "total") === "number" &&
+  typeof field(value, "label") === "string" &&
+  typeof field(value, "caption") === "string";
+
+const isOptionalDate = (value: unknown): boolean =>
+  value === undefined || (typeof value === "string" && isoDate.test(value));
+
 /** The type guard of the front matter. A file with wrong front matter fails the unit test. */
 export const isPostFrontMatter = (value: unknown): value is PostFrontMatter => {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const updatedAt = field(value, "updatedAt");
+  const highlight = field(value, "highlight");
   return (
     typeof field(value, "slug") === "string" &&
     typeof field(value, "title") === "string" &&
@@ -52,7 +66,9 @@ export const isPostFrontMatter = (value: unknown): value is PostFrontMatter => {
     typeof field(value, "author") === "string" &&
     typeof field(value, "publishedAt") === "string" &&
     isoDate.test(String(field(value, "publishedAt"))) &&
-    (updatedAt === undefined || (typeof updatedAt === "string" && isoDate.test(updatedAt))) &&
+    isOptionalDate(field(value, "updatedAt")) &&
+    (highlight === undefined || isHighlight(highlight)) &&
+    (field(value, "picture") === undefined || field(value, "picture") === "robots") &&
     typeof field(value, "readingTime") === "number" &&
     typeof field(value, "order") === "number"
   );
@@ -84,6 +100,8 @@ const toPost = (path: string, value: unknown): ReadonlyArray<Post> => {
       publishedAt: value.publishedAt,
       updatedAt: value.updatedAt,
       readingTime: value.readingTime,
+      highlight: value.highlight,
+      picture: value.picture,
       order: value.order,
       locale,
       usesItalic: field(value, "usesItalic") === true,

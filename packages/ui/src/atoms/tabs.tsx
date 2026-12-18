@@ -53,7 +53,7 @@ export type TabsProps = Omit<
 const containers: Readonly<Record<Variant, string>> = {
   default: "overflow-x-auto scrollbar-none gap-1 bg-base-content/5 rounded-full p-1",
   pill: "overflow-x-auto scrollbar-none gap-2 p-1 -m-1",
-  underline: "overflow-x-auto scrollbar-none gap-0 border-b border-base-content/10",
+  underline: "overflow-x-auto scrollbar-none gap-[22px] border-b border-border",
   chip: "flex-wrap gap-1.5",
 };
 
@@ -65,6 +65,9 @@ const containerClasses = (variant: Variant, wrap: boolean): string =>
 const sizeClasses = (variant: Variant, size: Size): string => {
   if (variant === "chip") {
     return size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-xs";
+  }
+  if (variant === "underline") {
+    return "py-2.5 text-sm leading-[18px] pointer-coarse:min-h-11";
   }
   return size === "sm" ? "px-3 py-1.5 text-sm" : "px-4 py-2 text-sm";
 };
@@ -94,8 +97,8 @@ const stateStyled: Readonly<
     "text-base-content/65 rounded-full hover:text-base-content hover:bg-base-content/[0.08]",
   ],
   underline: [
-    "text-base-content font-medium border-b-2 border-primary -mb-px px-4 py-2.5",
-    "text-base-content/65 border-b-2 border-transparent hover:text-base-content hover:border-base-content/20 -mb-px px-4 py-2.5",
+    "text-base-content font-semibold border-b-2 border-base-content",
+    "text-muted font-medium border-b-2 border-transparent hover:text-base-content hover:border-base-content/20",
   ],
 };
 

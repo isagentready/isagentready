@@ -18,9 +18,27 @@ import type {
   SortableHeader,
   SortDirection,
 } from "@isagentready/ui/features/ranking-table";
-import { isHeadlineCategory } from "@isagentready/ui/helpers";
+import { type HeadlineCategory, isHeadlineCategory } from "@isagentready/ui/helpers";
 import { rankingBand } from "./ranking-colors.ts";
 import type { SortChoice } from "./rankings-sort.ts";
+
+/** The short text of the narrow category columns. */
+const shortLabels: Readonly<Record<HeadlineCategory, () => string>> = {
+  "access-discovery": m.web_access_94dc3a29,
+  "readable-content": m.web_content_25617934,
+  interaction: m.web_interact_86ec9e85,
+  "agent-interfaces": m.web_interfaces_decba8a3,
+};
+
+const gradeLabels: Readonly<Record<string, () => string>> = {
+  A: m.web_agent_ready_5a428846,
+  B: m.web_strong_c70de34c,
+  C: m.web_developing_9c26a914,
+  D: m.web_weak_922ce3ef,
+  F: m.web_not_ready_b7625e9b,
+};
+
+const gradeLabel = (grade: string): string => gradeLabels[grade.slice(0, 1)]?.() ?? grade;
 
 type TableHeaders = {
   readonly website: SortableHeader;
@@ -73,7 +91,7 @@ export const tableHeaders = (locale: string, view: RankingsView): TableHeaders =
   const sort = activeSort(view);
   return {
     website: {
-      label: m.web_website_b580e100(),
+      label: m.web_domain_24b258a7(),
       href: sortPath(locale, view, "domain"),
       active: sort === "domain" ? "ascending" : null,
     },
@@ -89,6 +107,7 @@ export const tableHeaders = (locale: string, view: RankingsView): TableHeaders =
             {
               slug: category.slug,
               label: category.label,
+              shortLabel: shortLabels[category.slug](),
               href: pathOf(locale, view, withFilter(view.params, { category: category.slug })),
               active: view.params.category === category.slug ? "descending" : null,
             },
@@ -108,7 +127,8 @@ const monthNames: Readonly<Record<string, ReadonlyArray<string>>> = {
 };
 
 /**
- * The scan date of a row: the UTC day, so the server and the browser give the same text.
+ * The scan date of a row: the UTC day, so the server and the browser give the same text. The
+ * column is narrow, so the year is only in the ISO value.
  */
 export const scannedDate = (
   locale: string,
@@ -123,7 +143,7 @@ export const scannedDate = (
   }
   const month = (monthNames[locale] ?? monthNames["en"])?.[date.getUTCMonth()] ?? "";
   return {
-    text: `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`,
+    text: `${date.getUTCDate()} ${month}`,
     dateTime: date.toISOString().slice(0, 10),
   };
 };
@@ -140,9 +160,11 @@ export const tableRows = (
     href: `/${locale}/scan/${encodeURIComponent(row.domain)}`,
     score: row.score,
     grade: row.grade,
+    gradeLabel: gradeLabel(row.grade),
     band: rankingBand(row.score, view.grades),
     categories: categories.map(
       (column) => row.categories.find((category) => category.slug === column.slug)?.score ?? null,
     ),
     scanned: scannedDate(locale, row.completedAt),
+    industry: row.industry ?? null,
   }));

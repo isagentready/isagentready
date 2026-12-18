@@ -323,7 +323,7 @@ describe("Dutch (/nl) UI localization coverage", () => {
       () =>
         renderToStaticMarkup(
           <>
-            <CheckoutUnavailable />
+            <CheckoutUnavailable locale="nl" />
             <NoticeFlash notice="checkout_unavailable" />
           </>,
         ),
@@ -388,7 +388,7 @@ describe("Dutch (/nl) UI localization coverage", () => {
     expect(named(page.querySelector("#about-methodology-link"), "Lees de broncode")).toHaveLength(
       1,
     );
-    expect(named(page.querySelector("footer"), "Broncode")).toHaveLength(1);
+    expect(named(page.querySelector("footer"), "GitHub (AGPL-3.0)")).toHaveLength(1);
   });
 
   it("renders /nl/tools index route without known English UI strings", async () => {

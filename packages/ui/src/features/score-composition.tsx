@@ -371,39 +371,90 @@ export const ScoreComposition = ({
   </div>
 );
 
+/** The points of one category in the headline score, for the bar of the report. */
+export type EarnedCategory = {
+  readonly id: string;
+  readonly label: string;
+  readonly tone: CategoryTone;
+  readonly earned: number;
+  readonly max: number;
+  /** The points as text, for example "24 / 35 pts". */
+  readonly points: string;
+  /** The anchor of the category section. */
+  readonly href: string;
+};
+
+/** The headline score as one bar: a part per category, each with the points that it earned. */
+export const EarnedBar = ({
+  categories,
+  onFollow,
+  className,
+  ...rest
+}: Omit<HTMLAttributes<HTMLDivElement>, "className" | "children"> & {
+  readonly categories: ReadonlyArray<EarnedCategory>;
+  readonly onFollow?: ((href: string) => boolean) | undefined;
+  readonly className?: string | undefined;
+}): ReactElement => (
+  <div data-earned-bar="" className={cx("flex w-full flex-col gap-3.5", className)} {...rest}>
+    <div className="flex w-full gap-1" aria-hidden="true">
+      {categories.map((category) => (
+        <div
+          key={category.id}
+          className="flex h-9 min-w-0 basis-0 overflow-hidden rounded-[8px] bg-base-300"
+          style={{ flexGrow: category.max }}
+        >
+          <div
+            className={cx("flex h-full items-center pl-2.5", categoryBarBg(category.tone))}
+            style={{ width: `${category.max === 0 ? 0 : (category.earned / category.max) * 100}%` }}
+          >
+            <span className="font-mono text-xs font-bold leading-[14px] text-primary-content">
+              {category.earned}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+    <ul className="flex w-full flex-col gap-2 sm:flex-row sm:items-start sm:gap-1">
+      {categories.map((category) => (
+        <li
+          key={category.id}
+          data-composition-category={category.id}
+          className="flex min-w-0 items-baseline justify-between gap-1 sm:basis-0 sm:flex-col sm:items-start"
+          style={{ flexGrow: category.max }}
+        >
+          <a
+            href={category.href}
+            onClick={followHandler(category.href, onFollow)}
+            className="text-[13px] font-semibold leading-4 text-base-content hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring"
+          >
+            {category.label}
+          </a>
+          <span className="shrink-0 font-mono text-[11px] uppercase leading-[14px] tracking-[0.02em] text-muted">
+            {category.points}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 export type CategoryTile = {
   readonly id: string;
   readonly label: string;
-  /** The score from 0 to 100, or `null` for a category without a score. */
-  readonly score: number | null;
-  /** The text in place of a missing score, for example "n/a" or "Unavailable". */
+  readonly tone: CategoryTone;
+  /** The points that the category earned and its maximum, or `null` without a score. */
+  readonly points: { readonly earned: number; readonly max: number } | null;
+  /** The text in place of missing points, for example "n/a" or "Unavailable". */
   readonly stateText: string;
-  readonly band: ScoreBand | null;
   /** The anchor of the category section. */
   readonly href: string;
   /** The accessible name of the link, for example "Readable content: 19 of 100". */
   readonly accessibleLabel: string;
-  /** The points that the category earned, for example 24 of 35. */
-  readonly points?: number | null | undefined;
-  /** The maximum points of the category, for example 35. */
-  readonly maxPoints?: number | null | undefined;
-  /** The journey chip of the category, for example "FIND", "READ" or "ACT". */
-  readonly step?: string | null | undefined;
-  /** A concise summary of the checkpoints, for example "3 failed, 2 partial". */
-  readonly summary?: string | null | undefined;
+  /** The step of the agent, for example "Find". */
+  readonly step: string;
+  /** A concise summary of the checkpoints, for example "3 fail, 2 partial". */
+  readonly summary: string;
 };
-
-const stepByCategory: Readonly<Record<string, string>> = {
-  access_discovery: "FIND",
-  readable_content: "READ",
-  interaction: "ACT",
-  agent_interfaces: "ACT",
-};
-
-const tileStep = (tile: CategoryTile): string =>
-  tile.step !== null && tile.step !== undefined && tile.step !== ""
-    ? tile.step
-    : (stepByCategory[tile.id] ?? "ACT");
 
 export type CategoryTilesProps = Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
   readonly tiles: ReadonlyArray<CategoryTile>;
@@ -417,7 +468,26 @@ export type CategoryTilesProps = Omit<HTMLAttributes<HTMLElement>, "className" |
   readonly className?: string | undefined;
 };
 
-/** One compact row of the category scores, each a link to its section. */
+const TilePoints = ({ tile }: { readonly tile: CategoryTile }): ReactElement => (
+  <span className="flex items-baseline gap-1">
+    {tile.points === null ? (
+      <span className="font-display text-2xl font-extrabold leading-9 text-muted">
+        {tile.stateText}
+      </span>
+    ) : (
+      <>
+        <span className="font-display text-[36px] font-extrabold leading-none tracking-[-0.03em] text-base-content">
+          {tile.points.earned}
+        </span>
+        <span className="font-mono text-[13px] font-medium leading-4 text-muted">
+          {`/ ${tile.points.max}`}
+        </span>
+      </>
+    )}
+  </span>
+);
+
+/** One row with a card for each category of the score, each a link to its section. */
 export const CategoryTiles = ({
   tiles,
   label,
@@ -427,63 +497,49 @@ export const CategoryTiles = ({
 }: CategoryTilesProps): ReactElement => (
   <ul
     aria-label={label}
-    data-paper-section="a4CM"
     data-category-tiles=""
-    className={cx("grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4", className)}
+    className={cx("grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4", className)}
     {...rest}
   >
     {tiles.map((tile, index) => (
-      <li key={tile.id}>
+      <li key={tile.id} className="min-w-0">
         <a
           href={tile.href}
           aria-label={tile.accessibleLabel}
           data-category-tile={tile.id}
           onClick={followHandler(tile.href, onFollow)}
-          className="flex h-full min-h-11 flex-col gap-3.5 rounded-[20px] border border-border bg-base-200 p-5 hover:bg-base-100 focus-visible:outline-2 focus-visible:outline-focus-ring"
+          className="flex h-full flex-col gap-3.5 rounded-[16px] border border-border bg-base-200 p-4 sm:p-[22px] hover:bg-base-300/50 focus-visible:outline-2 focus-visible:outline-focus-ring"
         >
           <span className="flex items-center justify-between gap-3">
             <span
               className={cx(
                 "flex size-[38px] shrink-0 items-center justify-center rounded-[11px] font-display text-base font-extrabold leading-5 tracking-[-0.01em] text-primary-content",
-                categoryBarBg(tile.id),
+                categoryBarBg(tile.tone),
               )}
               aria-hidden="true"
             >
               {String(index + 1).padStart(2, "0")}
             </span>
-            <span className="inline-flex shrink-0 items-center rounded-full bg-base-300 px-2.5 py-1 font-mono text-xs font-medium leading-[14px] tracking-[0.06em] text-base-content">
-              {tileStep(tile)}
+            <span className="shrink-0 rounded-full bg-base-300 px-2.5 py-1 font-mono text-[11px] font-medium uppercase leading-[14px] tracking-[0.08em] text-base-content">
+              {tile.step}
             </span>
           </span>
-          <span className="text-lg font-bold leading-[125%] text-base-content">{tile.label}</span>
-          <span className="flex items-baseline gap-1.5">
-            {tile.score === null ? (
-              <span className="text-base font-semibold text-muted">{tile.stateText}</span>
-            ) : (
-              <>
-                <span className="text-score text-2xl leading-none tracking-[-0.025em] text-base-content">
-                  {tile.points ?? tile.score}
-                </span>
-                <span className="font-mono text-[13px] font-medium leading-[18px] text-muted">
-                  {` / ${tile.maxPoints ?? 100}`}
-                </span>
-              </>
-            )}
+          <span className="text-base font-bold leading-[125%] break-words text-base-content sm:text-lg">
+            {tile.label}
           </span>
+          <TilePoints tile={tile} />
           <span
-            className="flex h-[6px] w-full shrink-0 overflow-hidden rounded-full bg-base-300"
+            className="flex h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-base-300"
             aria-hidden="true"
           >
-            {tile.score !== null && (
+            {tile.points !== null && tile.points.max > 0 && (
               <span
-                className={cx("block h-full rounded-full", categoryBarBg(tile.id))}
-                style={{ width: `${Math.max(tile.score, 2)}%` }}
+                className={cx("h-full rounded-full", categoryBarBg(tile.tone))}
+                style={{ width: `${(tile.points.earned / tile.points.max) * 100}%` }}
               />
             )}
           </span>
-          {tile.summary !== null && tile.summary !== undefined && tile.summary !== "" && (
-            <span className="text-[13px] leading-[18px] text-muted">{tile.summary}</span>
-          )}
+          <span className="text-[13px] leading-[18px] text-muted">{tile.summary}</span>
         </a>
       </li>
     ))}

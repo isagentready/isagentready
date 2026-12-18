@@ -9,7 +9,7 @@ export default {
     docs: {
       description: {
         component:
-          "The steps of an agent from the access gate to the last step. The steps stack on a phone and form one row from the small breakpoint.",
+          "The steps of an agent from the access gate to the last step. The steps stack on a phone and form one row from the large breakpoint.",
       },
     },
   },

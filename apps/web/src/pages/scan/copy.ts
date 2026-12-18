@@ -133,24 +133,35 @@ export const trainingSummary = (exposure: TrainingExposure): string => {
 };
 
 /** `failure_suggestions/1`. */
-export const failureSuggestions = (kind: FailureKind | null): ReadonlyArray<string> => {
+export const failureSuggestions = (
+  kind: FailureKind | null,
+): ReadonlyArray<{ readonly title: string; readonly text: string | null }> => {
   switch (kind) {
     case "blocked":
       return [
-        m.default_this_site_actively_blocks_automated_and_8431c4ac(),
-        m.default_if_you_own_this_site_allow_bcb58648(),
-        m.default_a_site_that_blocks_all_bots_0239d5d8(),
+        { title: m.default_this_site_actively_blocks_automated_and_8431c4ac(), text: null },
+        {
+          title: m.web_allow_our_scanner_287402bc(),
+          text: m.web_let_the_isagentready_scanner_through_your_8f608c93(),
+        },
+        { title: m.default_a_site_that_blocks_all_bots_0239d5d8(), text: null },
       ];
     case "not_found":
       return [
-        m.default_check_if_the_domain_is_spelled_9f6a1dbd(),
-        m.default_make_sure_the_site_is_publicly_2c44cdf5(),
+        { title: m.default_check_if_the_domain_is_spelled_9f6a1dbd(), text: null },
+        { title: m.default_make_sure_the_site_is_publicly_2c44cdf5(), text: null },
       ];
     default:
       return [
-        m.default_check_if_the_domain_is_correct_e64cd621(),
-        m.default_the_site_may_be_temporarily_down_9706b41f(),
-        m.default_try_again_in_a_few_minutes_09fb6943(),
+        { title: m.default_check_if_the_domain_is_correct_e64cd621(), text: null },
+        {
+          title: m.web_allow_our_scanner_287402bc(),
+          text: m.web_let_the_isagentready_scanner_through_your_8f608c93(),
+        },
+        {
+          title: m.default_try_again_in_a_few_minutes_09fb6943(),
+          text: m.web_timeouts_are_often_temporary_a_rescan_feef87d9(),
+        },
       ];
   }
 };

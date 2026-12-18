@@ -1,21 +1,17 @@
 /**
  * The parts that each free tool page shares. A port of `IsagentreadyWeb.ToolPage`:
- * the head with the JSON-LD of a tool, the back link and the title, the
+ * the head with the JSON-LD of a tool, the breadcrumb and the title, the
  * failure notices and the full scan call to action.
  */
-import { PageHeader } from "@isagentready/ui/core/header";
 import { m } from "@isagentready/i18n";
-import { Callout } from "@isagentready/ui/atoms/callout";
-import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Button } from "@isagentready/ui/core/button";
-import { CtaCard } from "@isagentready/ui/features/cta-card";
-import { FormError } from "@isagentready/ui/forms/shared";
 import { useNavigate } from "@tanstack/react-router";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { shellSite, type PageContext } from "../../shell/context.ts";
 import { breadcrumbList, pageHead, type Head } from "../../shell/head.ts";
 import { scanPath } from "../../shell/page-nav.ts";
 import { localeUrl, siteBaseUrl } from "../../shell/site.ts";
+import { PageIntro, type PageIntroProps } from "../page-intro.tsx";
 import { catalogTool, scanCtaDescription, type FailureNotice, type ToolKey } from "./copy.ts";
 
 type HeadMatch = { readonly context: PageContext; readonly pathname: string };
@@ -63,29 +59,41 @@ export const toolHead = (
   });
 };
 
-/** The back link, the title and the introduction of a tool page. */
+/** The surface of a card on a tool page. */
+export const toolCardClass =
+  "rounded-2xl border border-border bg-base-200 p-4 sm:rounded-[20px] sm:p-7";
+
+/** The heading above a result. */
+export const resultHeadingClass =
+  "font-display text-[26px] leading-[30px] font-extrabold tracking-[-0.03em] break-words text-base-content sm:text-4xl sm:leading-10 sm:tracking-[-0.02em]";
+
+/** The breadcrumb, the title and the introduction of a tool page. */
 export const ToolIntro = ({
   locale,
+  tool,
   headingId,
   title,
   intro,
+  leadBeside,
 }: {
   readonly locale: string;
+  readonly tool: ToolKey;
   readonly headingId: string;
   readonly title: string;
   readonly intro: string;
+  readonly leadBeside?: PageIntroProps["leadBeside"];
 }): ReactElement => (
-  <PageHeader
-    id={headingId}
-    kicker={
-      <TextLink href={`/${locale}/tools`} icon="ph-arrow-left">
-        {m.default_all_tools_186e37dd()}
-      </TextLink>
-    }
+  <PageIntro
+    trail={[
+      { label: m.default_home_5f47dfe0(), href: `/${locale}/` },
+      { label: m.default_tools_80ca776a(), href: `/${locale}/tools` },
+    ]}
+    current={catalogTool(tool).title()}
+    headingId={headingId}
+    title={title}
     lead={intro}
-  >
-    {title}
-  </PageHeader>
+    leadBeside={leadBeside}
+  />
 );
 
 /** The form error below the form, as `<.form_error>`. */
@@ -96,9 +104,18 @@ export const ToolFormError = ({
   readonly id: string;
   readonly notice: FailureNotice | null;
 }): ReactElement | null =>
-  notice?.placement === "form" ? <FormError id={id} error={notice.text} className="mt-3" /> : null;
+  notice?.placement === "form" ? (
+    <p
+      id={`${id}-error`}
+      role="alert"
+      className="flex items-start gap-2 text-sm leading-5 font-medium text-score-low-text"
+    >
+      <span className="ph-warning-circle-bold mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{notice.text}</span>
+    </p>
+  ) : null;
 
-/** The warning callout below the card, for a failure of the site. */
+/** The warning callout, for a failure of the site. */
 export const ToolFailureCallout = ({
   id,
   notice,
@@ -107,60 +124,61 @@ export const ToolFailureCallout = ({
   readonly notice: FailureNotice | null;
 }): ReactElement | null =>
   notice?.placement === "callout" ? (
-    <Callout type="warning" className="mt-8">
-      <p id={id}>{notice.text}</p>
-    </Callout>
+    <div
+      role="note"
+      className="flex items-start gap-2.5 rounded-[14px] border border-score-mid bg-score-mid-tint p-3.5 sm:rounded-[12px] sm:border-score-mid/50"
+    >
+      <span
+        className="ph-warning-bold mt-px size-[18px] shrink-0 text-score-mid-text"
+        aria-hidden="true"
+      />
+      <p
+        id={id}
+        className="min-w-0 text-sm leading-5 break-words text-base-content sm:font-medium sm:text-[#5c3a06] sm:dark:text-score-mid-text"
+      >
+        {notice.text}
+      </p>
+    </div>
   ) : null;
 
 /** The count of the items of a bounded list that the page does not show. */
 export const HiddenItems = ({ count }: { readonly count: number }): ReactElement | null =>
   count > 0 ? (
-    <p className="mt-3 text-sm text-base-content/70">
+    <p className="border-t border-border pt-3 text-sm leading-5 text-muted">
       {m.web_count_more_item_is_not_shown_28c4d3cf({ count })}
     </p>
   ) : null;
 
-const sampleButtonClass = [
-  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium",
-  "border border-base-content/12 bg-base-100 text-base-content/80",
-  "hover:border-primary/40 hover:text-base-content transition-colors duration-200 cursor-pointer",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-].join(" ");
+/**
+ * Where the scan card sits. `wide` is a row below the content. `aside` is a narrow card next to
+ * a result. A phone shows both as the same stacked card.
+ */
+type CtaPlacement = "wide" | "aside";
 
-type ToolSample = {
-  readonly id: string;
-  readonly label: string;
-  readonly body: string;
+const ctaClasses: Readonly<
+  Record<
+    CtaPlacement,
+    {
+      readonly card: string;
+      readonly title: string;
+      readonly text: string;
+      readonly button: string;
+    }
+  >
+> = {
+  wide: {
+    card: "sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-9 sm:py-8",
+    title: "sm:text-[28px] sm:leading-8",
+    text: "sm:text-[15px] sm:leading-6",
+    button: "sm:w-auto sm:min-h-[52px] sm:px-6 sm:text-base sm:leading-5",
+  },
+  aside: {
+    card: "sm:p-6",
+    title: "sm:font-body sm:text-lg sm:leading-6 sm:font-bold sm:tracking-normal",
+    text: "sm:leading-[160%]",
+    button: "sm:w-full",
+  },
 };
-
-/** One-click sample preset buttons above a tool paste field. */
-export const ToolSampleBar = ({
-  heading,
-  samples,
-  attribute,
-  onSelect,
-}: {
-  readonly heading: string;
-  readonly samples: ReadonlyArray<ToolSample>;
-  readonly attribute: "data-robots-sample" | "data-schema-sample";
-  readonly onSelect: (body: string) => void;
-}): ReactElement => (
-  <div className="flex flex-wrap items-center gap-2">
-    <span className="text-xs font-medium text-base-content/65">{heading}</span>
-    {samples.map((preset) => (
-      <button
-        key={preset.id}
-        type="button"
-        {...{ [attribute]: preset.id }}
-        className={sampleButtonClass}
-        onClick={() => onSelect(preset.body)}
-      >
-        <span className="ph-sparkle-bold size-3.5 text-primary" aria-hidden="true" />
-        <span>{preset.label}</span>
-      </button>
-    ))}
-  </div>
-);
 
 /**
  * `ToolPage.scan_cta/1`. With a domain, the button starts the full scan of
@@ -175,50 +193,69 @@ export const ToolScanCta = ({
   domain,
   tool,
   checkpointCount,
+  placement = "wide",
 }: {
   readonly id: string;
   readonly locale: string;
   readonly domain: string | null;
   readonly tool: ToolKey;
   readonly checkpointCount: number;
+  readonly placement?: CtaPlacement | undefined;
 }): ReactElement => {
   const navigate = useNavigate();
-  const action: ReactNode =
-    domain === null ? (
-      <Button href={`/${locale}/`} variant="outline" icon="ph-scan-bold">
-        {m.default_scan_a_website_1240d944()}
-      </Button>
-    ) : (
-      <form
-        action={`/${locale}/scan`}
-        method="post"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void navigate({ href: scanPath(locale, domain) });
-        }}
-      >
-        <input type="hidden" name="scan[url]" value={domain} />
-        <Button type="submit" variant="primary" size="lg" icon="ph-scan-bold">
-          {m.default_run_the_full_scan_039d5dbd()}
-        </Button>
-      </form>
-    );
+  const classes = ctaClasses[placement];
+  const buttonClass = `w-full text-sm leading-[18px] font-semibold sm:font-bold ${classes.button}`;
+  const aside = placement === "aside";
+  const domainTitle = domain === null ? null : m.default_check_all_of_domain_74c21488({ domain });
   return (
-    <CtaCard
+    <section
       id={id}
-      editorial
       // Before a result for a domain, the tool form stays the strongest element of the page.
-      layout={domain === null ? "inline" : "split"}
-      className="mt-12"
-      badgeIcon="ph-scan-duotone"
-      badgeText={m.default_full_scan_20f657ef()}
-      title={
-        domain === null
-          ? m.default_see_the_full_ai_readiness_picture_e09c825a()
-          : m.default_check_all_of_domain_74c21488({ domain })
-      }
-      description={scanCtaDescription(tool, checkpointCount)}
-      action={action}
-    />
+      data-layout={domain === null ? "inline" : "split"}
+      className={`flex flex-col gap-3 rounded-[20px] border border-border bg-base-200 p-5 ${classes.card}`}
+    >
+      <div className="flex min-w-0 max-w-[680px] flex-col gap-3 sm:gap-2.5">
+        <h2
+          className={`font-display text-[22px] leading-[26px] font-extrabold tracking-[-0.02em] break-words text-base-content ${classes.title}`}
+        >
+          {aside || domainTitle === null
+            ? m.default_see_the_full_ai_readiness_picture_e09c825a()
+            : domainTitle}
+        </h2>
+        <p className={`text-sm leading-[21px] text-muted ${classes.text}`}>
+          {scanCtaDescription(tool, checkpointCount)}
+        </p>
+      </div>
+      {domain === null ? (
+        <Button
+          href={`/${locale}/`}
+          variant="outline"
+          icon="ph-scan-bold"
+          className={`${buttonClass} shrink-0 border-(--field-border)! sm:border-[1.5px]! sm:border-primary! sm:text-primary sm:hover:bg-primary sm:hover:text-primary-content sm:[&>.ph-scan-bold]:hidden`}
+        >
+          {m.default_scan_a_website_1240d944()}
+        </Button>
+      ) : (
+        <form
+          action={`/${locale}/scan`}
+          method="post"
+          className="shrink-0"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void navigate({ href: scanPath(locale, domain) });
+          }}
+        >
+          <input type="hidden" name="scan[url]" value={domain} />
+          <Button
+            type="submit"
+            variant="primary"
+            icon={aside ? undefined : "ph-scan-bold"}
+            className={`h-auto py-2.5 ${buttonClass}`}
+          >
+            {aside && domainTitle !== null ? domainTitle : m.default_run_the_full_scan_039d5dbd()}
+          </Button>
+        </form>
+      )}
+    </section>
   );
 };

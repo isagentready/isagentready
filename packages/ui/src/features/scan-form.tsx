@@ -1,6 +1,7 @@
 import { m } from "@isagentready/i18n";
 import type { ComponentPropsWithoutRef, ReactElement } from "react";
 import { Button } from "../core/button.tsx";
+import { FaviconPreview, useFaviconPreview } from "../forms/favicon-preview.tsx";
 import { fieldAria, fieldFocusClass, FormError } from "../forms/shared.tsx";
 import { UrlInput } from "../forms/url-input.tsx";
 import { cx } from "../lib/cx.ts";
@@ -39,7 +40,8 @@ export type ScanFormProps = Omit<ComponentPropsWithoutRef<"form">, "className" |
   readonly toolDescription?: string | undefined;
 };
 
-const pillButtonClass = "w-full shrink-0 sm:w-auto sm:px-7";
+const pillButtonClass =
+  "h-14 !min-h-0 w-full shrink-0 gap-2 px-7 text-base font-semibold leading-5 sm:h-[54px] sm:w-auto [&_[class^=ph-]]:size-[17px]";
 
 const PillField = ({
   inputId,
@@ -57,48 +59,55 @@ const PillField = ({
   readonly error: string | undefined;
   readonly toolName: string | null;
   readonly dark: boolean;
-}): ReactElement => (
-  <div
-    className={cx(
-      "flex h-14 min-w-0 flex-1 items-center gap-2.5 rounded-full px-4 sm:h-auto sm:gap-[14px] sm:bg-transparent sm:px-0",
-      dark ? "bg-base-300" : "bg-base-100",
-    )}
-  >
-    <span className="ph-globe shrink-0 text-xl text-muted" aria-hidden="true" />
-    <span
-      className="hidden shrink-0 font-mono text-[15px] leading-5 text-muted sm:inline"
-      aria-hidden="true"
-    >
-      https://
-    </span>
-    <label htmlFor={inputId} className="sr-only">
-      {m.default_website_url_bd3a3811()}
-    </label>
-    <input
-      type="text"
-      id={inputId}
-      name={name}
-      defaultValue={value ?? undefined}
-      placeholder={placeholder}
-      {...fieldAria(inputId, undefined, error)}
-      inputMode="url"
-      autoComplete="url"
-      data-url-input=""
+}): ReactElement => {
+  const ref = useFaviconPreview<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
       className={cx(
-        "min-w-0 w-full flex-1 bg-transparent text-base text-base-content placeholder:text-muted sm:text-[19px]",
-        "rounded-full outline-none",
-        fieldFocusClass,
+        "flex h-14 min-w-0 shrink-0 items-center gap-2.5 rounded-full border border-[var(--field-border)] px-5 sm:h-auto sm:flex-1 sm:shrink sm:gap-[14px] sm:border-0 sm:bg-transparent sm:px-0",
+        dark ? "bg-base-300" : "bg-white dark:bg-base-200",
       )}
-      {...webmcpParamAttributes(toolName)}
-    />
-    <span
-      className="hidden shrink-0 items-center rounded-[6px] border border-[var(--field-border)] px-2 py-1 font-mono text-[11px] font-medium leading-[14px] tracking-[0.04em] text-muted lg:inline-flex"
-      aria-hidden="true"
     >
-      ⌘K
-    </span>
-  </div>
-);
+      <FaviconPreview className="size-5" />
+      <span
+        className="shrink-0 text-base text-muted sm:font-mono sm:text-[15px] sm:leading-5"
+        aria-hidden="true"
+      >
+        https://
+      </span>
+      <label htmlFor={inputId} className="sr-only">
+        {m.default_website_url_bd3a3811()}
+      </label>
+      <input
+        type="text"
+        id={inputId}
+        name={name}
+        defaultValue={value ?? undefined}
+        placeholder={placeholder}
+        {...fieldAria(inputId, undefined, error)}
+        inputMode="url"
+        autoComplete="url"
+        data-url-input=""
+        className={cx(
+          "min-w-0 w-full flex-1 bg-transparent -ml-1.5 sm:-ml-2 text-base text-base-content placeholder:text-muted sm:text-[19px]",
+          "rounded-full outline-none",
+          fieldFocusClass,
+        )}
+        {...webmcpParamAttributes(toolName)}
+      />
+      <span
+        className={cx(
+          "hidden shrink-0 items-center rounded-[6px] border px-2 lg:mr-1 py-1 font-mono text-[11px] font-medium leading-[14px] tracking-[0.04em] text-muted lg:inline-flex",
+          dark ? "border-border" : "border-[var(--field-border)]",
+        )}
+        aria-hidden="true"
+      >
+        ⌘K
+      </span>
+    </div>
+  );
+};
 
 const DefaultForm = ({
   placeholder,
@@ -157,90 +166,103 @@ const DefaultForm = ({
   </form>
 );
 
-/** A URL input with the scan button, for the hero, landing and empty states. */
-export const ScanForm = ({
+const pillTones = {
+  dark: "sm:border-border sm:bg-base-200 sm:shadow-[0_28px_56px_-24px_rgba(0,0,0,0.5)]",
+  light:
+    "sm:border-[var(--field-border)] sm:bg-white sm:shadow-[0_28px_56px_-28px_rgba(22,24,31,0.2),0_2px_6px_rgba(22,24,31,0.05)] sm:dark:bg-base-200",
+};
+
+/** The large pill of the hero: the field and the button share one border from the `sm` width. */
+const PillForm = ({
+  tone,
   placeholder,
   buttonText,
+  leadingIcon,
+  trailingIcon,
+  inputId = "scan-url",
+  name,
+  value,
+  error,
+  submitting,
+  className,
+  id,
+  toolName,
+  toolDescription,
+  ...rest
+}: Omit<ScanFormProps, "variant" | "size" | "buttonIcon" | "buttonTrailingIcon"> & {
+  readonly tone: keyof typeof pillTones;
+  readonly leadingIcon: string | undefined;
+  readonly trailingIcon: string;
+}): ReactElement => (
+  <form
+    id={id}
+    noValidate
+    data-theme={tone === "dark" ? "dark" : undefined}
+    aria-busy={submitting ? "true" : undefined}
+    className={cx("w-full max-w-[760px] bg-transparent", className)}
+    {...webmcpToolAttributes(toolName ?? null, toolDescription ?? "")}
+    {...rest}
+  >
+    <div
+      className={cx(
+        "flex w-full flex-col gap-2.5 text-base-content sm:h-[76px] sm:flex-row sm:items-center sm:gap-[14px] sm:rounded-full sm:border sm:pl-7 sm:pr-2",
+        pillTones[tone],
+      )}
+    >
+      <PillField
+        inputId={inputId}
+        name={name}
+        value={value}
+        placeholder={placeholder}
+        error={error}
+        toolName={toolName ?? null}
+        dark={tone === "dark"}
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        shape="pill"
+        icon={leadingIcon}
+        trailingIcon={trailingIcon}
+        loading={submitting}
+        className={pillButtonClass}
+      >
+        {buttonText}
+      </Button>
+    </div>
+    <FormError id={inputId} error={error} className="mt-2 px-5" />
+  </form>
+);
+
+/** A URL input with the scan button, for the hero, landing and empty states. */
+export const ScanForm = ({
   buttonIcon,
   buttonTrailingIcon,
   size = "md",
   variant = "default",
   inputId,
-  name,
-  value,
-  error,
   submitting = false,
   id = "scan-form",
-  className,
   toolName = "scan_website",
   toolDescription = "Scan a website URL for AI agent readiness across 4 categories",
   ...rest
 }: ScanFormProps): ReactElement => {
-  if (variant === "default") {
-    return (
-      <DefaultForm
-        placeholder={placeholder}
-        buttonText={buttonText}
-        leadingIcon={buttonIcon ?? "ph-scan-bold"}
-        trailingIcon={buttonTrailingIcon}
-        size={size}
-        name={name}
-        value={value}
-        error={error}
-        submitting={submitting}
-        id={id}
-        className={className}
-        toolName={toolName}
-        toolDescription={toolDescription}
-        {...rest}
-      />
-    );
-  }
-  const dark = variant === "dark";
-  const resolvedInputId = inputId ?? "scan-url";
-  const leadingIcon = buttonIcon;
-  const trailingIcon = buttonTrailingIcon ?? "ph-arrow-right-bold";
-  return (
-    <form
-      id={id}
-      noValidate
-      data-theme={dark ? "dark" : undefined}
-      aria-busy={submitting ? "true" : undefined}
-      className={cx("w-full max-w-[760px]", className)}
-      {...webmcpToolAttributes(toolName, toolDescription)}
-      {...rest}
-    >
-      <div
-        className={cx(
-          "flex w-full flex-col gap-3 rounded-[20px] border p-2 sm:h-[76px] sm:flex-row sm:items-center sm:gap-[14px] sm:rounded-full sm:py-0 sm:pl-[28px] sm:pr-1.5",
-          dark
-            ? "border-border bg-base-200 text-base-content shadow-[0_28px_56px_-24px_rgba(0,0,0,0.5)]"
-            : "border-[var(--field-border)] bg-base-200 text-base-content shadow-[0_28px_56px_-28px_rgba(22,24,31,0.22),0_2px_6px_rgba(22,24,31,0.05)]",
-        )}
-      >
-        <PillField
-          inputId={resolvedInputId}
-          name={name}
-          value={value}
-          placeholder={placeholder}
-          error={error}
-          toolName={toolName}
-          dark={dark}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          shape="pill"
-          icon={leadingIcon}
-          trailingIcon={trailingIcon}
-          loading={submitting}
-          className={pillButtonClass}
-        >
-          {buttonText}
-        </Button>
-      </div>
-      <FormError id={resolvedInputId} error={error} className="mt-2 px-5" />
-    </form>
+  const shared = { ...rest, submitting, id, toolName, toolDescription };
+  return variant === "default" ? (
+    <DefaultForm
+      {...shared}
+      size={size}
+      leadingIcon={buttonIcon ?? "ph-scan-bold"}
+      trailingIcon={buttonTrailingIcon}
+    />
+  ) : (
+    <PillForm
+      {...shared}
+      tone={variant === "dark" ? "dark" : "light"}
+      inputId={inputId}
+      leadingIcon={buttonIcon}
+      trailingIcon={buttonTrailingIcon ?? "ph-arrow-right-bold"}
+    />
   );
 };

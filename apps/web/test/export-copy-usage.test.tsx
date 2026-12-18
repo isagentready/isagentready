@@ -42,7 +42,7 @@ describe("the prompt copy of a report", () => {
       root.render(<ExportSection page={model} locale="en" site="isagentready" />);
     });
     const button = [...container.querySelectorAll("button")].find((item) =>
-      item.textContent.includes("Copy the prompt"),
+      item.textContent.includes("Copy prompt"),
     );
     if (button === undefined) {
       expect.unreachable("the copy button is missing");

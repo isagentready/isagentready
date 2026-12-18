@@ -2,17 +2,22 @@
  * The components that a blog post can use. The names are the Phoenix function components in
  * PascalCase, so `scripts/convert-blog.exs` maps `<.prose_text>` to `<ProseText>`.
  */
-import { Callout } from "@isagentready/ui/atoms/callout";
 import { CodeBlock } from "@isagentready/ui/atoms/code-block";
 import { Eyebrow } from "@isagentready/ui/atoms/eyebrow";
-import { InlineCode, ProseHeading, ProseList, ProseText } from "@isagentready/ui/atoms/prose";
+import { InlineCode } from "@isagentready/ui/atoms/prose";
 import { TextLink, type TextLinkProps } from "@isagentready/ui/atoms/text-link";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
 import { Card } from "@isagentready/ui/cards/card";
-import { StatCard } from "@isagentready/ui/cards/stat-card";
 import { BarChart, DonutChart, LineChart, RadarChart, SegmentedBar } from "@isagentready/ui/charts";
 import { Link } from "@isagentready/ui/link";
 import type { ComponentType, ReactElement, ReactNode } from "react";
+import {
+  ArticleAlertCard,
+  ArticleCallout,
+  ArticleHeading,
+  ArticleList,
+  ArticleStat,
+  ArticleText,
+} from "./article-parts.tsx";
 
 const trimEdgeText = (children: ReactNode): ReactNode => {
   if (typeof children === "string") {
@@ -31,7 +36,7 @@ const trimEdgeText = (children: ReactNode): ReactNode => {
 };
 
 const proseInlineLinkClass =
-  "inline font-medium text-primary underline underline-offset-2 decoration-1 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-xs";
+  "inline font-semibold text-primary underline decoration-1 [text-underline-position:from-font] hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-xs";
 
 /**
  * Inline prose link for blog MDX. Uses `display: inline` instead of `inline-flex`
@@ -76,9 +81,9 @@ const ProseTextLink = ({
 export const blogComponents = (
   checkpointCount: number,
 ): Readonly<Record<string, ComponentType<never>>> => ({
-  AlertCard,
+  AlertCard: ArticleAlertCard,
   BarChart,
-  Callout,
+  Callout: ArticleCallout,
   Card,
   CheckpointCount: (): ReactElement => <>{checkpointCount}</>,
   CodeBlock,
@@ -86,11 +91,11 @@ export const blogComponents = (
   Eyebrow,
   InlineCode,
   LineChart,
-  ProseHeading,
-  ProseList,
-  ProseText,
+  ProseHeading: ArticleHeading,
+  ProseList: ArticleList,
+  ProseText: ArticleText,
   RadarChart,
   SegmentedBar,
-  StatCard,
+  StatCard: ArticleStat,
   TextLink: ProseTextLink,
 });

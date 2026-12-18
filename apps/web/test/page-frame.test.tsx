@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { Hero } from "@isagentready/ui/features/hero";
 import { BenchmarkRouteView } from "../src/pages/benchmark-page.tsx";
+import { CheckpointPage } from "../src/pages/checkpoint-page.tsx";
 import { ToolIntro } from "../src/pages/tools/parts.tsx";
 import { BlogIndexView } from "../src/routes/$locale/blog/index.tsx";
 import { ContactView } from "../src/routes/$locale/contact.tsx";
@@ -19,6 +20,7 @@ import { DevelopersView } from "../src/routes/$locale/developers.tsx";
 import { PrivacyView } from "../src/routes/$locale/privacy.tsx";
 import { AnalyticsConsent, AnalyticsSettingsButton } from "../src/shell/analytics.tsx";
 import { NotFoundPage } from "../src/shell/error-pages.tsx";
+import { checkpointPage } from "../src/server/methodology.ts";
 import { defaultShellConfig, type PageContext } from "../src/shell/context.ts";
 import { staticSitemap } from "../src/server/sitemap.ts";
 import { sites } from "../src/shell/site.ts";
@@ -111,47 +113,99 @@ describe("the analytics settings control", () => {
 const headerOf = (html: string): string =>
   /<header data-page-header=""[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
 
-// The error pages keep their own centered status layout, and the rankings keep a compact header
-// above the dense table. The other content pages share one header.
-const contentPages: ReadonlyArray<readonly [string, () => ReactElement]> = [
+// The error pages keep their own centered status layout, and the rankings and the research report
+// share the title of `rankings/frame.tsx`. The other content pages share one header.
+const breadcrumbPages: ReadonlyArray<readonly [string, () => ReactElement]> = [
   ["contact", () => <ContactView context={context} />],
   ["privacy", () => <PrivacyView context={context} />],
-  ["developers", () => <DevelopersView context={context} />],
   ["blog", () => <BlogIndexView context={context} tag={undefined} page={undefined} />],
-  ["research", () => <BenchmarkRouteView context={context} loaded={{ kind: "empty" }} />],
+];
+
+const introOf = (html: string): string =>
+  /<header data-page-intro=""[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+
+const checkpoint = checkpointPage("en", "ia.robots-txt");
+
+// The product pages share one intro: a breadcrumb, the title, and a lead to the right of it.
+const introPages: ReadonlyArray<readonly [string, string, () => ReactElement]> = [
+  ["developers", "/en/", () => <DevelopersView context={context} />],
   [
     "tool",
+    "/en/tools",
     () => (
-      <ToolIntro locale="en" headingId="tool-heading" title="Robots.txt tester" intro="Intro" />
+      <ToolIntro
+        locale="en"
+        tool="robots"
+        headingId="tool-heading"
+        title="Robots.txt tester"
+        intro="Intro"
+      />
     ),
+  ],
+  [
+    "checkpoint",
+    "/en/methodology",
+    () =>
+      checkpoint.kind === "found" ? (
+        <CheckpointPage locale="en" data={checkpoint.data} failRate={null} />
+      ) : (
+        <p>{checkpoint.kind}</p>
+      ),
   ],
 ];
 
-describe("the header of a content page", () => {
-  it.each(contentPages)("%s puts its h1 in the shared page header", (_name, page) => {
+describe("the research page without a report", () => {
+  it("has one h1, in the title style of the rankings pages", () => {
+    const html = renderToStaticMarkup(
+      <BenchmarkRouteView context={context} loaded={{ kind: "empty" }} />,
+    );
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html).toMatch(/<h1[^>]*class="[^"]*font-display[^"]*font-extrabold/);
+  });
+});
+
+describe("the header of a page with a breadcrumb", () => {
+  it.each(breadcrumbPages)("%s puts its only h1 below a link to the home page", (_name, page) => {
     const html = renderToStaticMarkup(page());
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     const header = headerOf(html);
-    expect(header).toContain('class="relative pt-10 sm:pt-16');
-    expect(header).toMatch(/<h1[^>]*class="text-editorial-heading text-4xl sm:text-5xl"/);
+    expect(header).toMatch(/<nav aria-label="Breadcrumb"[\s\S]*<\/nav>[\s\S]*<h1\b/);
+    expect(header).toMatch(/<a[^>]*href="\/en\/"/);
+    expect(header).toContain('aria-current="page"');
   });
 
-  it("puts the back link of a tool page in the top space, so the title keeps the offset", () => {
-    const header = headerOf(
-      renderToStaticMarkup(
-        <ToolIntro locale="en" headingId="tool-heading" title="Robots.txt tester" intro="Intro" />,
-      ),
-    );
-    expect(header).toMatch(/<div class="absolute inset-x-0 top-2[^"]*">[\s\S]*href="\/en\/tools"/);
+  it("gives each title and each lead the same size", () => {
+    const classes = breadcrumbPages.map(([, page]) => {
+      const header = headerOf(renderToStaticMarkup(page()));
+      const lead = /<\/h1>\s*<p class="([^"]*)"/.exec(header)?.[1] ?? "";
+      return [
+        /<h1 class="([^"]*)"/.exec(header)?.[1],
+        lead.includes("text-base"),
+        lead.includes("sm:text-lg"),
+      ];
+    });
+    expect(classes[0]?.[0]).toContain("font-display");
+    expect(classes).toEqual(classes.map(() => [classes[0]?.[0], true, true]));
+  });
+});
+
+describe("the intro of a product page", () => {
+  it.each(introPages)("%s puts its only h1 below a breadcrumb", (_name, parent, page) => {
+    const html = renderToStaticMarkup(page());
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    const intro = introOf(html);
+    expect(intro).toMatch(/<nav aria-label="Breadcrumb"[\s\S]*<\/nav><h1\b/);
+    expect(intro).toContain(`href="${parent}"`);
+    expect(intro).toContain('aria-current="page"');
   });
 
   it("gives each lead the same size", () => {
-    for (const [, page] of contentPages) {
-      const lead = /<\/h1>\s*<p class="([^"]*)"/.exec(headerOf(renderToStaticMarkup(page())));
-      if (lead !== null) {
-        expect(lead[1]).toBe("mt-4 max-w-2xl text-lg leading-relaxed text-base-content/80");
-      }
-    }
+    const leads = introPages.map(
+      ([, , page]) =>
+        /<\/h1>\s*<p class="([^"]*)"/.exec(introOf(renderToStaticMarkup(page())))?.[1],
+    );
+    expect(leads[0]).toContain("sm:text-base");
+    expect(new Set(leads).size).toBe(1);
   });
 });
 

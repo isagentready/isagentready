@@ -20,14 +20,14 @@ afterEach(() => {
 });
 
 describe("contact page UX", () => {
-  it("uses an asymmetric two-column layout and spaced TextLink actions", () => {
+  it("uses two columns, with the channels left, and links to the developer pages", () => {
     const html = renderToStaticMarkup(<ContactView context={context} />);
     expect(html).toMatch(/<h1[^>]*>Contact<\/h1>/);
     expect(html).not.toMatch(/<h1[^>]*>CONTACT<\/h1>/);
-    expect(html).toContain("lg:grid-cols-[1.15fr_1fr]");
+    expect(html).toContain("lg:grid-cols-[614px_minmax(0,1fr)]");
     expect(html).toContain('href="/en/developers"');
     expect(html).toContain('href="/auth.md"');
-    expect(html).not.toContain(">/<");
+    expect(html.slice(html.indexOf("</header>"))).not.toContain(">/<");
   });
 });
 

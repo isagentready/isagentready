@@ -288,6 +288,7 @@ const renderSurfaces = (locale: Locale): ReadonlyArray<readonly [string, string]
           locale={locale}
           load={{
             kind: "view",
+            loadedAt: 0,
             view: {
               stats: { total: 0, average: 0, green: 0, greenMinimum: 75 },
               rows: [],
@@ -319,7 +320,10 @@ const renderSurfaces = (locale: Locale): ReadonlyArray<readonly [string, string]
         `/${locale}/scan/example.com`,
       ),
     ],
-    ["audits-unavailable", renderWithRouter(<CheckoutUnavailable />, `/${locale}/audits`)],
+    [
+      "audits-unavailable",
+      renderWithRouter(<CheckoutUnavailable locale={locale} />, `/${locale}/audits`),
+    ],
     [
       "benchmark-empty",
       renderWithRouter(

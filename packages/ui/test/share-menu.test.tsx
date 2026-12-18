@@ -69,11 +69,13 @@ describe("CategoryTiles", () => {
     const tile = (id: string): CategoryTile => ({
       id,
       label: id,
-      score: null,
+      tone: "discovery",
+      points: null,
       stateText: "Unavailable",
-      band: null,
       href: `#cat-${id}`,
       accessibleLabel: `${id}: unavailable`,
+      step: "Find",
+      summary: "The scanner could not measure enough.",
     });
     act(() =>
       root.render(

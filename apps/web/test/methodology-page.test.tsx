@@ -52,6 +52,15 @@ const renderRoute = async (
   return response.text();
 };
 
+/** The text of each grade tile, for example `A 90 to 100`. */
+const gradeTiles = (html: string): ReadonlyArray<string> =>
+  [...html.matchAll(/<li data-grade-band="[^"]*"[^>]*>([\s\S]*?)<\/li>/g)].map((tile) =>
+    (tile[1] ?? "")
+      .replaceAll(/<[^>]*>/g, " ")
+      .replaceAll(/\s+/g, " ")
+      .trim(),
+  );
+
 describe("methodology and checkpoint pages", () => {
   it("renders the footer and puts a space after the colon in profile checkpoint mappings", async () => {
     const data = methodologyPage("en");
@@ -67,7 +76,7 @@ describe("methodology and checkpoint pages", () => {
     expect(html).not.toContain('<span class="font-semibold">Scored:</span>');
   });
 
-  it("renders the footer on checkpoint pages, meets /65 contrast on the id line and constrains retired notes", async () => {
+  it("renders the footer on checkpoint pages, shows both ids with the category, and renders retired notes", async () => {
     const lookup = checkpointPage("en", "ia.robots-txt");
     expect(lookup.kind).toBe("found");
     if (lookup.kind !== "found") {
@@ -84,12 +93,13 @@ describe("methodology and checkpoint pages", () => {
     const headerHtml = renderToStaticMarkup(
       <CheckpointHeader locale="en" definition={lookup.data.definition} />,
     );
-    expect(headerHtml).toContain(
-      '<p class="mt-3 font-mono text-sm text-base-content/65">ia.robots-txt · 1.1</p>',
-    );
+    expect(headerHtml).toContain(">ia.robots-txt (1.1)</span>");
+    expect(headerHtml).toContain("Access and discovery");
 
     const retiredHtml = renderToStaticMarkup(<RetiredNote retired="2026-09-01" />);
-    expect(retiredHtml).toContain("mt-6 max-w-3xl");
+    expect(retiredHtml).toContain("data-retired-note");
+    expect(retiredHtml).toContain("2026-09-01");
+    expect(retiredHtml).not.toContain("href=");
 
     const fixHtml = renderToStaticMarkup(
       <FixSection locale="en" definition={lookup.data.definition} />,
@@ -100,10 +110,11 @@ describe("methodology and checkpoint pages", () => {
     const detailsHtml = renderToStaticMarkup(
       <DetailsSection definition={lookup.data.definition} />,
     );
-    expect(detailsHtml).toContain("text-xs font-medium text-base-content/65");
+    expect(detailsHtml).toContain("data-checkpoint-details");
+    expect(detailsHtml).toContain('href="/api/v2/checkpoints/ia.robots-txt"');
   });
 
-  it("opens checkpoints and weights by default, adds section jump links and avoids nested disclosures", async () => {
+  it("shows checkpoints and weights by default, adds section jump links and avoids nested disclosures", async () => {
     const data = methodologyPage("en");
     expect(data).not.toBeNull();
     const html = await renderRoute(
@@ -123,13 +134,11 @@ describe("methodology and checkpoint pages", () => {
     expect(html).toMatch(
       /<details[^>]*open=""[^>]*id="methodology-checkpoints"|<details[^>]*id="methodology-checkpoints"[^>]*open=""/,
     );
-    expect(html).toMatch(
-      /<details[^>]*open=""[^>]*id="methodology-weights"|<details[^>]*id="methodology-weights"[^>]*open=""/,
-    );
+    // The weights are a card that is always visible, not a disclosure.
+    expect(html).toContain('<div id="methodology-weights"');
     // Grade B uses the green band and grade D uses the red band.
-    const weights = html.split('id="methodology-weights"')[1]?.split("</details>")[0] ?? "";
-    expect(weights).toMatch(/bg-success\/15[^>]*>B \d+\+</);
-    expect(weights).toMatch(/bg-error\/15[^>]*>D \d+\+</);
+    expect(html).toMatch(/data-grade-band="B" class="[^"]*bg-score-high-tint/);
+    expect(html).toMatch(/data-grade-band="D" class="[^"]*bg-score-low-tint/);
     // Changelog entries render as structured articles rather than nested details disclosures.
     const changelog = html.split('id="changelog-versions"')[1]?.split("</section>")[0] ?? "";
     expect(changelog).toContain("<article");
@@ -170,7 +179,7 @@ describe("methodology and checkpoint pages", () => {
       MethodologyRoute.options.component,
       data,
     );
-    expect(enHtml).toContain('data-methodology-version="">2027-01<');
+    expect(enHtml).toContain('data-methodology-version="">Current version 2027-01<');
     expect(enHtml).toContain("Access and discovery");
     expect(enHtml).toContain("Readable content");
     expect(enHtml).toContain("Interaction");
@@ -180,8 +189,13 @@ describe("methodology and checkpoint pages", () => {
       "When the access gate fails, the scanner cannot read the site and the scan gets no score, no grade and no rank.",
     );
     expect(enHtml).toContain("/en/methodology/checkpoints/ia.bot-accessibility");
-    expect(enHtml).toContain("A 90+");
-    expect(enHtml).not.toContain("A+ 95+");
+    expect(gradeTiles(enHtml)).toEqual([
+      "A 90 to 100",
+      "B 75 to 89",
+      "C 60 to 74",
+      "D 40 to 59",
+      "F 0 to 39",
+    ]);
     expect(enHtml).toContain('href="/api/v2/methodology/2027-01/scoring"');
     expect(enHtml).toContain('href="/en/methodology/2026-10-30"');
     expect(enHtml).toMatch(/aria-current="page"[^>]*>[\s\S]*?2027-01/);
@@ -220,14 +234,14 @@ describe("methodology and checkpoint pages", () => {
       MethodologyVersionRoute.options.component,
       historical,
     );
-    expect(html).toContain('data-methodology-version="">2026-10-30<');
+    expect(html).toContain('data-methodology-version="">Version 2026-10-30<');
     expect(html).toContain('data-historical-version=""');
     expect(html).toContain(
       "This is an earlier methodology version kept for reference. New scans use 2027-01.",
     );
     expect(html).toContain('href="/en/methodology"');
     expect(html).toMatch(/aria-current="page"[^>]*>[\s\S]*?2026-10-30/);
-    expect(html).toContain("A+ 95+");
+    expect(gradeTiles(html)[0]).toBe("A+ 95 to 100");
     expect(html).not.toContain('data-access-gate=""');
 
     const historicalHead = methodologyVersionHead(
@@ -267,6 +281,7 @@ describe("methodology and checkpoint pages", () => {
       expect(active.data.definition.methodologyVersion).toBe("2027-01");
       expect(active.data.definition.lifecycle.retired).toBeNull();
       expect(active.data.definition.scoreRole).toBe("headline");
+      expect(active.data.definition.category).toBe("access_discovery");
       const detailsHtml = renderToStaticMarkup(
         <DetailsSection definition={active.data.definition} />,
       );
@@ -318,8 +333,8 @@ describe("methodology and checkpoint pages", () => {
       const headerHtml = renderToStaticMarkup(
         <CheckpointHeader locale="en" definition={merged.data.definition} />,
       );
-      expect(headerHtml).toContain(">ia.site-identity-schema</p>");
-      expect(headerHtml).not.toContain("ia.site-identity-schema · ia.site-identity-schema");
+      expect(headerHtml).toContain(">ia.site-identity-schema</span>");
+      expect(headerHtml).not.toContain("(ia.site-identity-schema)");
       const fixHtml = renderToStaticMarkup(
         <FixSection locale="en" definition={merged.data.definition} />,
       );
@@ -330,6 +345,7 @@ describe("methodology and checkpoint pages", () => {
     expect(retired.kind).toBe("found");
     if (retired.kind === "found") {
       expect(retired.data.definition.lifecycle.retired).toBe("2027-01");
+      expect(retired.data.definition.category).toBeNull();
       expect(retired.data.definition.lifecycle.replacedBy).toEqual({
         id: "ia.site-identity-schema",
         name: "Site identity in JSON-LD",

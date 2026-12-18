@@ -10,12 +10,12 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   CheckoutUnavailable,
   NoticeFlash,
-  OrderCard,
   orderRequest,
   progressKey,
-  ReportSection,
 } from "../src/pages/site-audit.tsx";
 import { CheckoutCard, PlanCard } from "../src/pages/site-audit-acquisition.tsx";
+import { OrderCard } from "../src/pages/site-audit-order.tsx";
+import { ReportSection } from "../src/pages/site-audit-report.tsx";
 import { internalApi } from "../src/server/internal-api.ts";
 import * as routes from "../src/server/site-audit-routes.ts";
 import {
@@ -232,11 +232,12 @@ const view: OrderView = {
 
 describe("the acquisition page", () => {
   it("shows a calm neutral notice instead of a loud yellow alert when checkout is off", () => {
-    const html = renderToString(<CheckoutUnavailable />);
+    const html = renderToString(<CheckoutUnavailable locale="en" />);
     expect(html).toContain("Checkout is currently unavailable");
     expect(html).toContain("The free homepage scan is still available. No payment has been taken.");
     expect(html).not.toContain("bg-card-gold");
-    expect(html).toContain("ph-info-bold");
+    expect(html).not.toContain("bg-score-low-tint");
+    expect(html).toContain('href="/en/"');
   });
 });
 
@@ -262,7 +263,6 @@ describe("the order page", () => {
     expect(html).toContain('role="status"');
     // The card titles use sentence case, not the capitals of `text-card-title`.
     expect(html).not.toContain("text-card-title");
-    expect(html).toContain("text-editorial-heading");
   });
 
   it("writes the card titles of the audit order page in sentence case", () => {
@@ -287,10 +287,9 @@ describe("the order page", () => {
       </>,
     );
     const headings = [...html.matchAll(/<h[23] class="([^"]*)"/g)].map((match) => match[1]);
-    expect(headings).toHaveLength(4);
+    expect(headings).toHaveLength(2);
     for (const heading of headings) {
-      expect(heading).toContain("text-editorial-heading");
-      expect(heading).not.toMatch(/text-display|text-card-title/);
+      expect(heading).not.toMatch(/text-display|text-card-title|uppercase/);
     }
   });
 
@@ -336,7 +335,10 @@ describe("the order page", () => {
     const html = renderToString(
       <OrderCard view={running} base="/en/audits/x" locale="en" statusRef={createRef()} />,
     );
-    expect(html).toContain("0 pages checked, 1 unavailable, limit 100.");
+    const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("0 of 100 pages checked");
+    expect(text).toContain("1 unavailable");
+    expect(text).toContain("limit 100");
     expect(html).toContain("Checking your website");
   });
 
@@ -345,10 +347,10 @@ describe("the order page", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("This checkout is no longer available.");
     expect(html).not.toContain("toast-top");
-    expect(html).toContain("text-error-strong");
+    expect(html).toContain("border-score-low");
   });
 
-  it("uses h2 headings for top-level order and report cards and styles action links as primary", () => {
+  it("uses h2 headings for top-level order and report cards and shows the action links as buttons", () => {
     const base = `/en/audits/${orderId}`;
     const orderHtml = renderToString(
       <OrderCard
@@ -361,9 +363,9 @@ describe("the order page", () => {
     expect(orderHtml).toMatch(/<h2[^>]*>Your private audit<\/h2>/);
     expect(orderHtml).not.toMatch(/<h3[^>]*>Your private audit<\/h3>/);
     const accessLink = /<a[^>]*href="[^"]*\/access-link"[^>]*>/.exec(orderHtml)?.[0] ?? "";
-    expect(accessLink).toContain("text-primary");
+    expect(accessLink).toContain("bg-ink");
     const newCheckoutLink = /<a[^>]*href="\/en\/audits"[^>]*>/.exec(orderHtml)?.[0] ?? "";
-    expect(newCheckoutLink).toContain("text-primary");
+    expect(newCheckoutLink).toContain("rounded-full");
 
     const reportHtml = renderToString(
       <ReportSection view={view} report={view.report!} base={base} />,
@@ -389,7 +391,8 @@ describe("the order page", () => {
     const findingHtml = renderToString(
       <ReportSection view={noValidRefs} report={noValidRefs.report!} base={base} />,
     );
-    expect(findingHtml.match(/<ul\b/g)?.length).toBe(1);
+    // The list of the fixes and the list of the affected URLs.
+    expect(findingHtml.match(/<ul\b/g)?.length).toBe(2);
 
     const incompleteEmpty: OrderView = {
       ...view,

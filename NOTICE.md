@@ -5,7 +5,7 @@ The code of this repository has the AGPL-3.0 licence (`LICENSE`). The fonts have
 | Font | Licence | Source | In the repository |
 | --- | --- | --- | --- |
 | DM Sans (variable, roman and italic; static TrueType instances of weight 500 and 700) | SIL Open Font License 1.1 | Copyright 2014 The DM Sans Project Authors, <https://github.com/googlefonts/dm-fonts> | Yes: `packages/ui/src/styles/fonts/dm-sans/`, `packages/rendering/fonts/` |
-| JetBrains Mono (variable) | SIL Open Font License 1.1 | Copyright 2020 The JetBrains Mono Project Authors, <https://github.com/JetBrains/JetBrainsMono> | Yes: `packages/ui/src/styles/fonts/jetbrains-mono/` |
+| JetBrains Mono (variable, weight 400 to 600, Latin subset) | SIL Open Font License 1.1 | Copyright 2020 The JetBrains Mono Project Authors, <https://github.com/JetBrains/JetBrainsMono> | Yes: `packages/ui/src/styles/fonts/jetbrains-mono/` |
 | Archivo (variable, weight 700 to 800, Latin subset; static TrueType instances of weight 700 and 800) | SIL Open Font License 1.1 | Copyright 2020 The Archivo Project Authors, <https://github.com/Omnibus-Type/Archivo> | Yes: `packages/ui/src/styles/fonts/archivo/`, `packages/rendering/fonts/` |
 
 The licence text of Archivo is in `packages/ui/src/styles/fonts/archivo/OFL.txt`. `packages/rendering/fonts/README.md` gives the source file and the commands that make the subset and the static instance. The OFL allows a subset and a static instance. The files keep the name "Archivo", which is not a Reserved Font Name of the licence.

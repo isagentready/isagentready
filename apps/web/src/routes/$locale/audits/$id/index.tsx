@@ -1,5 +1,4 @@
 import { m } from "@isagentready/i18n";
-import { PageHeader } from "@isagentready/ui/core/header";
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
@@ -9,11 +8,12 @@ import {
   NoticeFlash,
   noticeOf,
   type Notice,
-  OrderCard,
   orderRequest,
   progressKey,
-  ReportSection,
 } from "../../../../pages/site-audit.tsx";
+import { PageWash } from "../../../../pages/monitoring/parts.tsx";
+import { OrderCard } from "../../../../pages/site-audit-order.tsx";
+import { ReportHeader, ReportSection } from "../../../../pages/site-audit-report.tsx";
 import { workerEnv } from "../../../../server/env.ts";
 import { internalApi } from "../../../../server/internal-api.ts";
 import {
@@ -89,26 +89,51 @@ const OrderPage = (): ReactElement | null => {
   return isFound(loaded) ? <Order view={loaded.view} /> : null;
 };
 
+/** The heading of an order without a report. A report has its own header. */
+const AuditHeading = (): ReactElement => (
+  <h1
+    id="audit-heading"
+    className="pt-5 font-display text-[32px] leading-9 font-extrabold tracking-[-0.035em] text-base-content sm:pt-14 sm:text-[60px] sm:leading-[1.02] sm:tracking-[-0.025em]"
+  >
+    {m.web_site_readiness_audit_3fc9d30f()}
+  </h1>
+);
+
 const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
   const context = Route.useRouteContext();
-  const { notice } = Route.useSearch();
+  const { notice = null } = Route.useSearch();
   const statusRef = useOrderProgress(view);
   const base = `/${context.locale}/audits/${view.id}`;
+  const order = <OrderCard view={view} base={base} locale={context.locale} statusRef={statusRef} />;
   return (
-    <>
+    <PageWash tone="page">
       <section
-        className="content-product px-4 sm:px-6 pb-12 sm:pb-20"
+        className="content-product space-y-5 px-5 pb-12 sm:space-y-8 sm:px-6 sm:pb-16"
         aria-labelledby="audit-heading"
       >
-        <PageHeader id="audit-heading">{m.web_site_readiness_audit_3fc9d30f()}</PageHeader>
-        <NoticeFlash notice={notice ?? null} />
-        <div className="mt-10 space-y-8">
-          <OrderCard view={view} base={base} locale={context.locale} statusRef={statusRef} />
-          {view.report !== null && <ReportSection view={view} report={view.report} base={base} />}
-        </div>
+        {view.report === null ? (
+          <>
+            <AuditHeading />
+            <NoticeFlash notice={notice} />
+            {order}
+          </>
+        ) : (
+          <>
+            <ReportHeader
+              view={view}
+              report={view.report}
+              base={base}
+              headingId="audit-heading"
+              statusRef={statusRef}
+            />
+            <NoticeFlash notice={notice} />
+            {view.state !== "completed" && order}
+            <ReportSection view={view} report={view.report} base={base} />
+          </>
+        )}
       </section>
       <PageFooter context={context} />
-    </>
+    </PageWash>
   );
 };
 

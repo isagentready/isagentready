@@ -1,97 +1,148 @@
 import { m } from "@isagentready/i18n";
-import { PageHeader } from "@isagentready/ui/core/header";
-import { TextLink } from "@isagentready/ui/atoms/text-link";
+import { ArrowText } from "@isagentready/ui/features/blog-arrow";
+import { Link } from "@isagentready/ui/link";
 import { createFileRoute } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { privacyCopy, privacyLastUpdated, privacyMeta } from "../../pages/page-copy.ts";
+import { Breadcrumb, focusRing, inlineLink, pageColumn, pageTitle } from "../../pages/sections.tsx";
 import { shellSite, type PageContext } from "../../shell/context.ts";
 import { breadcrumbList, pageHead } from "../../shell/head.ts";
 import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl, siteBaseUrl } from "../../shell/site.ts";
 
-const tocLabel: Readonly<Record<"en" | "nl", string>> = { en: "Contents", nl: "Inhoud" };
+type Section = { readonly id: string; readonly title: string };
 
-const tocLinkClass =
-  "block rounded-[10px] px-3 py-2 font-body text-sm leading-[145%] text-base-content/70 hover:bg-base-300/60 hover:text-base-content transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+/** The last section that starts in the upper part of the window. The end of the page is the last section. */
+const findCurrentSection = (ids: ReadonlyArray<string>): string | null => {
+  const { scrollHeight } = document.documentElement;
+  if (window.scrollY > 0 && window.scrollY + window.innerHeight >= scrollHeight - 2) {
+    return ids.at(-1) ?? null;
+  }
+  const line = window.innerHeight * 0.3;
+  const started = ids.filter((id) => {
+    const top = document.getElementById(id)?.getBoundingClientRect().top;
+    return top !== undefined && top <= line;
+  });
+  return started.at(-1) ?? null;
+};
+
+/** Follows the scroll position, so the index can mark the section that the visitor reads. */
+const useCurrentSection = (sections: ReadonlyArray<Section>): string | null => {
+  const [current, setCurrent] = useState<string | null>(null);
+  const ids = sections.map((section) => section.id).join(" ");
+  useEffect(() => {
+    const update = (): void => setCurrent(findCurrentSection(ids.split(" ")));
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [ids]);
+  return current;
+};
+
+const tocLinkClass = `block rounded-[8px] px-2.5 py-1.5 text-sm leading-5 transition-colors duration-150 hover:bg-base-content/6 hover:text-base-content pointer-coarse:py-3 ${focusRing}`;
+
+/** The section index. It marks the section that the visitor reads. */
+const Contents = ({ sections }: { readonly sections: ReadonlyArray<Section> }): ReactElement => {
+  const current = useCurrentSection(sections);
+  const label = m.web_contents_1f71eac5();
+  return (
+    <nav
+      id="privacy-toc"
+      aria-label={label}
+      className="flex flex-col gap-3 rounded-[16px] border border-border bg-base-200/70 p-4"
+    >
+      <p className="px-2.5 text-[13px] leading-[14px] font-semibold">{label}</p>
+      <ol className="flex flex-col gap-0.5">
+        {sections.map((section) => {
+          const active = section.id === current;
+          return (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                aria-current={active ? "location" : undefined}
+                className={`${tocLinkClass} ${active ? "bg-base-content/6 font-semibold" : "text-muted"}`}
+              >
+                {section.title}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+};
+
+const sectionTitleClass =
+  "font-display text-[22px] leading-7 font-bold tracking-[-0.01em] sm:text-2xl sm:leading-[30px]";
+
+const sectionBodyClass = "text-base leading-[26px] text-base-content/85 sm:text-base-content/80";
 
 /** The privacy statement view with a sticky section index on desktop. */
 export const PrivacyView = ({ context }: { readonly context: PageContext }): ReactElement => {
   const { locale } = context;
   const copy = privacyCopy(locale);
+  const sections = [
+    ...copy.sections.map((section, index) => ({
+      id: `privacy-section-${index}`,
+      title: section.title,
+    })),
+    { id: "privacy-contact", title: copy.contact_heading },
+  ];
   return (
     <>
-      <div className="paper-hero-wash">
-        <div className="content-product px-4 sm:px-6 pb-12 sm:pb-16">
-          <PageHeader
-            className="max-w-3xl"
-            lead={copy.intro}
-            meta={
-              <p className="font-body text-sm text-muted">
-                {`${copy.updated_label}: `}
-                <time dateTime={privacyLastUpdated}>{privacyLastUpdated}</time>
-              </p>
-            }
+      <div className={`${pageColumn} pb-10`}>
+        <div className="mx-auto max-w-[1024px]">
+          <header
+            data-page-header=""
+            className="flex flex-col gap-4 pt-8 sm:gap-5 sm:pt-[72px] lg:pl-[272px]"
           >
-            {copy.heading}
-          </PageHeader>
-        </div>
-      </div>
-
-      <div className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
-        <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,48rem)] lg:items-start lg:gap-12">
-          <aside className="lg:sticky lg:top-28 lg:self-start">
-            <nav
-              id="privacy-toc"
-              aria-label={tocLabel[locale]}
-              className="rounded-[20px] border border-border bg-base-200 p-4 sm:p-5"
-            >
-              <p className="px-3 font-body text-sm font-semibold text-muted">{tocLabel[locale]}</p>
-              <ol className="mt-3 space-y-1">
-                {copy.sections.map((section, index) => (
-                  <li key={section.title}>
-                    <a href={`#privacy-section-${index}`} className={tocLinkClass}>
-                      {section.title}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <a href="#privacy-contact" className={tocLinkClass}>
-                    {copy.contact_heading}
-                  </a>
-                </li>
-              </ol>
-            </nav>
-          </aside>
-
-          <article className="content-reading min-w-0">
-            {copy.sections.map((section, index) => (
-              <section
-                key={section.title}
-                id={`privacy-section-${index}`}
-                className="mt-8 scroll-mt-28 border-t border-border pt-8 first:mt-0 first:border-t-0 first:pt-0"
+            <Breadcrumb locale={locale} current={copy.heading} />
+            <h1 className={pageTitle}>{copy.heading}</h1>
+            <p className="text-base leading-[26px] text-muted sm:text-lg sm:leading-[29px]">
+              {copy.intro}
+            </p>
+            <p className="text-sm leading-5 text-muted">
+              {`${copy.updated_label}: `}
+              <time
+                dateTime={privacyLastUpdated}
+                className="font-mono text-[13px] text-base-content"
               >
-                <h2 className="text-editorial-heading text-xl">{section.title}</h2>
-                <p className="mt-3 font-body text-base leading-[165%] text-base-content/80">
-                  {section.body}
+                {privacyLastUpdated}
+              </time>
+            </p>
+          </header>
+          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-12">
+            <aside className="lg:sticky lg:top-28">
+              <Contents sections={sections} />
+            </aside>
+            <article className="flex min-w-0 flex-col gap-7 sm:gap-8">
+              {copy.sections.map((section, index) => (
+                <section
+                  key={section.title}
+                  id={`privacy-section-${index}`}
+                  className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-7 first:border-t-0 first:pt-0 sm:pt-8"
+                >
+                  <h2 className={sectionTitleClass}>{section.title}</h2>
+                  <p className={sectionBodyClass}>{section.body}</p>
+                </section>
+              ))}
+              <section
+                id="privacy-contact"
+                className="flex scroll-mt-28 flex-col gap-3 border-t border-border pt-7 target:rounded-[20px] target:border-2 target:border-primary target:bg-base-200 target:p-5 sm:pt-8 sm:target:p-7"
+              >
+                <h2 className={sectionTitleClass}>{copy.contact_heading}</h2>
+                <p className={sectionBodyClass}>{copy.contact_body}</p>
+                <p className="pt-1">
+                  <Link
+                    href={`/${locale}/contact`}
+                    className={`${inlineLink} text-base leading-[22px]`}
+                  >
+                    <ArrowText label={copy.contact_link} />
+                  </Link>
                 </p>
               </section>
-            ))}
-            <section id="privacy-contact" className="mt-8 scroll-mt-28 border-t border-border pt-8">
-              <h2 className="text-editorial-heading text-xl">{copy.contact_heading}</h2>
-              <p className="mt-3 font-body text-base leading-[165%] text-base-content/80">
-                {copy.contact_body}
-              </p>
-              <p className="mt-4">
-                <TextLink
-                  href={`/${locale}/contact`}
-                  variant="primary"
-                  trailingIcon="ph-arrow-right-bold"
-                >
-                  {copy.contact_link}
-                </TextLink>
-              </p>
-            </section>
-          </article>
+            </article>
+          </div>
         </div>
       </div>
       <PageFooter context={context} />

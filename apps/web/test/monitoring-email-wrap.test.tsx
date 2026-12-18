@@ -12,7 +12,7 @@ import { build, type Rolldown } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { Acquisition } from "../src/pages/monitoring/acquisition.tsx";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
-import { ProofSteps } from "../src/pages/monitoring/setup.tsx";
+import { ProofSteps } from "../src/pages/monitoring/proof.tsx";
 
 const webRoot = path.join(import.meta.dirname, "..");
 const stylesheetEntry = path.join(webRoot, "src/styles.css");
@@ -125,7 +125,7 @@ describe("monitoring phone wrapping", () => {
           },
           maskedEmail: longMaskedEmail,
         }}
-        message={null}
+        notice={null}
         recoveryOpen={false}
       />,
     );
@@ -183,6 +183,8 @@ describe("monitoring phone wrapping", () => {
     const result = await page.evaluate(
       ({ expectedDomain, expectedUrl }) => {
         const card = document.querySelector("#developer-handoff");
+        // The lines of the note have a size only while the disclosure is open.
+        card?.querySelector("details")?.setAttribute("open", "");
         const cardRight = card?.getBoundingClientRect().right ?? 0;
         const cardText = card?.textContent ?? "";
         const range = document.createRange();

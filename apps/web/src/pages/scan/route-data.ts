@@ -2,7 +2,8 @@
  * The path forms of `/:locale/scan/*domain_path` and the navigation state of each scan. A port of
  * `parse_domain_path/1` of `ScanLive` and `nav_scan_status/1` of `NavAssigns`.
  */
-import type { ScanPageModel } from "@isagentready/scan-page/model";
+import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
+import { scoreBand, type ScoreBand } from "@isagentready/ui/helpers";
 import type { ApiError, ApiResult } from "../../server/api-client.ts";
 import type { ScanPageSite } from "./paths.ts";
 import type { PageNav } from "../../shell/page-nav.ts";
@@ -50,6 +51,14 @@ const navStatus = (status: string): string => {
   }
 };
 
+/** The color band of a score. A report before contract 4.0 has no grade bands of its own. */
+const headlineBand = (result: ScanPage["result"], score: number | null): ScoreBand | undefined => {
+  if (result === null || score === null) return undefined;
+  return "grade_bands" in result
+    ? reportGradeBand(result.grade_bands.find(({ min_score }) => score >= min_score)?.grade)
+    : scoreBand(score);
+};
+
 /** The navigation state of a scan page: the scan headline and the WebMCP tools of the scan. */
 export const scanNav = (
   model: ScanPageModel | null,
@@ -62,12 +71,7 @@ export const scanNav = (
   return {
     webMcp: "scan",
     scanStatus: navStatus(model.scan.status),
-    scanBand:
-      model.result !== null && "grade_bands" in model.result && score !== null
-        ? reportGradeBand(
-            model.result.grade_bands.find(({ min_score }) => score >= min_score)?.grade,
-          )
-        : undefined,
+    scanBand: headlineBand(model.result, score),
     scanScore: score ?? undefined,
     scanGrade: grade ?? undefined,
     analyticsScanId: model.scan.id,

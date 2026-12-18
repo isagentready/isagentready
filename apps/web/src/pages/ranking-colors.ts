@@ -37,3 +37,12 @@ export const rowCategories = (
           },
     ];
   });
+
+/** The fill of each letter grade in a bar of grades. */
+export const gradeFills: Readonly<Record<string, string>> = {
+  F: "bg-score-low",
+  D: "bg-[#F0A090]",
+  C: "bg-score-mid",
+  B: "bg-[#7FE3C6]",
+  A: "bg-score-high",
+};

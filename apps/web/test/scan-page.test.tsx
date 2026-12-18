@@ -91,9 +91,14 @@ describe("the scan page states", () => {
     expect(html).toContain('id="detailed-report-request"');
     expect(html).toContain('id="report-exports"');
     expect(html).toContain("?export=markdown");
-    expect(html).toContain("Markdown or a prompt for your coding assistant");
+    expect(html).toContain("?export=prompt");
     expect(html).not.toContain("(contract");
     expect(html).toContain('data-reason-code="example_missing"');
+  });
+
+  it("shows the favicon of the website before its name, with the first letter as fallback", () => {
+    const html = render(page(pageInput(currentScan())));
+    expect(html).toMatch(/data-domain="example\.com"[^>]*data-initial="E"/);
   });
 
   it("shows the training exposure as the only supplemental evidence", () => {
@@ -347,6 +352,8 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   const blocked = report.outcome.status === "not_measurable";
   expect(scanNav(model).scanScore).toBeUndefined();
   expect(html).not.toContain('id="readiness-badge"');
+  // Without a badge card, no text sends the visitor to a badge.
+  expect(html).not.toContain("zet de badge in je README");
   expect(head.seo.robots).toBe("noindex, follow");
   expect(JSON.stringify(head.seo.jsonLd)).not.toContain("ratingValue");
   expect(head.seo.ogImage).toBe(
@@ -357,9 +364,8 @@ const expectUnscoredPage = (html: string, model: ScanPage, report: Report4): voi
   expect(html).toContain(blocked ? "geen pagina" : "Niet gemeten");
   if (!blocked) return;
   expect(report.issues).toEqual([]);
-  expect(html).toContain('id="developer-remediation"');
-  expect(html.match(/data-category-state="unavailable"/gu)).toHaveLength(4);
-  expect(html).toContain("Niet gemeten");
+  // No page content was read, so no category shows a result.
+  expect(html).not.toContain("data-category-state=");
   expect(html).toContain("Laat agents binnen en scan opnieuw");
   expect(html).toContain('data-state="not_reached"');
   expect(html).not.toContain("Aandachtspunten");
@@ -453,6 +459,29 @@ describe("contract 4.0", () => {
     });
   };
 
+  it("shows the place of the scan in the rankings, and no place without one", () => {
+    type Position = NonNullable<ScanPageInput["position"]>;
+    const weak = ["1.2", "1.3", "2.1", "3.1", "3.2"];
+    const ranks = (
+      failed: ReadonlyArray<string>,
+      position: Position | null,
+    ): ReadonlyArray<string> =>
+      [
+        ...render(page(pageInput(stored(failed), { position }))).matchAll(
+          /data-rank=""[^>]*>([^<]*)</g,
+        ),
+      ].map((match) => (match[1] ?? "").replaceAll("\u00A0", " "));
+    const first = { rank: 1, total: 5137, median: 46 };
+    // A report with an A or a B starts with the strip. Other reports start with the card.
+    expect(ranks([], first)).toEqual(["Top 1%, rank #1 of 5,137"]);
+    expect(ranks([], { ...first, rank: 900 })).toEqual(["Rank #900 of 5,137"]);
+    expect(ranks(weak, first)).toEqual([
+      "Rank 1 of 5,137. Better than 99% of sites. The median is 46.",
+    ]);
+    expect(ranks([], null)).toEqual([]);
+    expect(ranks(weak, null)).toEqual([]);
+  });
+
   it("keeps the protocol evidence and selected full report on WebMCP Audit", () => {
     const source = stored(["1.2"]);
     const bundle = Result.getOrThrow(dependencies.builder.snapshotBundle(source, "example.com"));
@@ -500,9 +529,9 @@ describe("contract 4.0", () => {
     );
     const html = render(model, null, "en", "webmcpaudit");
     expect(html).toMatch(
-      new RegExp(`data-result-score="">.*?Agent interfaces.*?${category.percentage}<span`),
+      new RegExp(`data-result-score="".*?Agent interfaces.*?>${category.percentage}</span>`),
     );
-    expect(html).toMatch(new RegExp(`data-result-grade=""[^>]*>.*?>${category.grade}</p>`));
+    expect(html).toMatch(new RegExp(`data-result-grade=""[^>]*>.*?${category.grade}</p>`));
     expect(html).toContain(
       `href="https://isagentready.com/en/scan/example.com/snapshots/${source.id}"`,
     );
@@ -562,13 +591,13 @@ describe("contract 4.0", () => {
     };
     expect(
       breadcrumb({ ...model, result: { ...model.result, overall_score: 72, letter_grade: "C" } }),
-    ).toMatch(/text-warning[^"]*">C</);
+    ).toMatch(/text-score-mid-text[^"]*"><span[^>]*>C</);
     const old = page(pageInput(historical));
     if (old.result === null || !("headline" in old.result))
       return expect.unreachable("Expected contract 3.2");
     expect(
       breadcrumb({ ...old, result: { ...old.result, headline: { score: 72, grade: "B" } } }),
-    ).toMatch(/text-success[^"]*">B</);
+    ).toMatch(/bg-score-high [^"]*"><span[^>]*>B</);
   });
 
   it("shows the 2027-01 category steps in both English and Dutch during a running scan", async () => {
@@ -797,7 +826,7 @@ describe("contract 4.0", () => {
   });
 
   it.each([
-    { failed: ["1.2"], incomplete: false, outcome: "scored" },
+    { failed: ["1.2", "1.3", "2.1", "3.1", "3.2"], incomplete: false, outcome: "scored" },
     { failed: ["1.8"], incomplete: false, outcome: "not_measurable" },
     { failed: ["1.2"], incomplete: true, outcome: "incomplete" },
   ])(
@@ -823,11 +852,9 @@ describe("contract 4.0", () => {
       const html = await renderNl(model);
       expect(report.outcome.status).toBe(outcome);
       expect(html).toContain(`data-report-outcome="${outcome}"`);
-      expect(html).toContain("Toegang en vindbaarheid");
       expect(html).toContain('aria-label="Agentreis"');
       const blocked = outcome === "not_measurable";
-      for (const category of report.categories) expect(html).toContain(category.label);
-      // A not-measurable scan read a challenge page, so its checkpoints and panels stay hidden.
+      // A not-measurable scan read a challenge page, so its categories, checkpoints and panels stay hidden.
       for (const section of blocked ? [] : [...report.categories, ...report.panels]) {
         expect(html).toContain(section.label);
         for (const cp of section.checkpoints)
@@ -835,14 +862,12 @@ describe("contract 4.0", () => {
       }
       expect(html.includes('data-checkpoint="')).toBe(!blocked);
       expect(html.includes("Webbeveiligingshygiëne")).toBe(!blocked);
-      expect(html).toContain("Markdown of een prompt voor je codeerassistent");
+      expect(html).toContain("?export=markdown");
       expect(html).toContain("Download het rapport als JSON");
       expect(html).not.toContain("(contract");
       expect(html).toContain('title="Rapportcontract 4.0"');
       expect(html).toContain("/api/v2/scans/example.com/report?locale=nl");
-      expect(html).toMatch(
-        /<p class="px-1 text-sm"><a[^>]*href="\/api\/v2\/scans\/example\.com\/report\?locale=nl"/,
-      );
+      expect(html).toMatch(/<a[^>]*href="\/api\/v2\/scans\/example\.com\/report\?locale=nl"/);
       const pinned = await renderNl(page({ ...input, snapshot: true }));
       expect(pinned).not.toContain("/api/v2/scans/example.com/report");
       expect(pinned).toContain(`data-report-outcome="${outcome}"`);
@@ -887,27 +912,25 @@ describe("contract 4.0", () => {
       )
     ).text();
     expect(html).toContain('data-access-gate="access_challenge"');
-    // The scanner read the challenge page, so no category is "not applicable".
-    expect(html).not.toContain('data-category-state="not_applicable"');
-    expect(html.match(/data-category-state="unavailable"/gu)).toHaveLength(4);
+    // The scanner read the challenge page, so no category shows a result.
+    expect(html).not.toContain("data-category-state=");
     expect(html).toContain("De homepage gaf de scanner een botcontrole.");
     expect(html).toContain("Laat geverifieerde agents je openbare pagina");
     expect(html).not.toContain("bot_access_challenge");
     expect(html).not.toContain("Keep rate limits");
     expect(html).toContain("AI-crawlers: ChatGPT-User");
     expect(html).toContain("User-agent: *");
-    expect(html).toMatch(/>Disallow<\/span><code[^>]*>\/checkout\/<\/code>/);
+    expect(html.replace(/<!-- -->/g, "")).toMatch(/>Disallow:<\/span> \/checkout\//);
     expect(html).toContain("De groep heeft meer regels dan deze lijst toont.");
-    // The policy is one line; a closed disclosure holds the groups, after the remedy.
+    // The policy is one line; the groups come after the remedy.
     expect(html).toMatch(/data-robots-summary=""[\s\S]*?Staat AI-crawlers toe/);
-    expect(html).toMatch(/<details(?![^>]*\sopen)[^>]*data-robots-disclosure=""/);
-    expect(html.indexOf("data-remedy")).toBeLessThan(html.indexOf("data-robots-disclosure"));
+    expect(html.indexOf("data-remedy")).toBeLessThan(html.indexOf('data-robots-group="*"'));
     // The blocker names the bot protection that the scanner detected, and its source.
     expect(html).toMatch(
       /data-bot-protection=""[\s\S]*?Deze site gebruikt DataDome-botbescherming/,
     );
     expect(html).toContain("de headers en cookies van het antwoord van de homepage");
-    expect(html).toMatch(/>robots\.txt-beleid</);
+    expect(html).toMatch(/>robots\.txt</);
     // The footnote about the steps applies only to a page with scored categories.
     expect(html).not.toContain("data-steps-footnote");
     // The gate section names the blocker once; the checkpoint shows no raw reason code.
@@ -1053,10 +1076,11 @@ describe("contract 4.0", () => {
           report={model.result}
           site={site}
           locale="en"
-          domain="example.com"
+          page={model}
           lens={lens}
           onLens={() => undefined}
           rescanAction="/en/scan"
+          notice={null}
         />
       </RouterContextProvider>,
     );
@@ -1071,7 +1095,7 @@ describe("contract 4.0", () => {
     expect(search).toContain('data-journey-group="find"');
     expect(search).not.toContain('data-journey-group="act"');
     expect(search).toContain('data-active-profile-filter="ai_search_visibility"');
-    expect(search).toContain("All applicable checks");
+    expect(search).toContain("Clear profile");
     expect(search).toMatch(/<details[^>]*id="cat-access_discovery"[^>]*open/);
   });
 
@@ -1089,35 +1113,16 @@ describe("contract 4.0", () => {
     expect(html).toMatch(
       /<article[^>]*data-next-fix=""[\s\S]*?ph-arrow-square-out[\s\S]*?<\/article>/,
     );
-    expect(html).toMatch(/<h3[^>]*>Then \d+ more actions?, ordered by potential gain<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*>Then \d+ more fix(es)?, ordered by potential gain<\/h3>/);
   });
 
-  it("shows the AI skills command in the action plan and in each category with a failure", () => {
-    const html = details(page(pageInput(stored(["1.2"]))), null);
-    const plan = html.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
-    expect(plan).toContain("claude plugin install");
-    const find =
-      html.split('data-journey-group="find"')[1]?.split('data-journey-group="read"')[0] ?? "";
-    expect(find).toContain("claude plugin install");
-    const read =
-      html.split('data-journey-group="read"')[1]?.split('data-journey-group="act"')[0] ?? "";
-    expect(read).not.toContain("claude plugin install");
-  });
-
-  it("puts the AI skills command inside the bottom of the action plan card", () => {
-    const single = page(pageInput(stored(["1.2"])));
-    if (single.result === null || !("contract_version" in single.result))
-      return expect.unreachable("Expected contract 4.0");
-    expect(single.result.issues).toHaveLength(1);
-    const card = details(single, null).split("data-next-fix=")[1]?.split("</article>")[0] ?? "";
-    expect(card).toContain("data-next-fix-action");
-    expect(card).toContain("claude plugin install");
-    const many = details(page(pageInput(stored(["1.2", "2.1", "3.1"]))), null);
-    const plan = many.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
-    const fixCard = plan.split("</article>")[0] ?? "";
-    expect(fixCard).not.toContain("claude plugin install");
-    expect(plan.split("</article>")[1]).toContain("claude plugin install");
-    expect(plan.match(/id="skill-inline-quick_wins"/g)?.length).toBe(1);
+  it("shows the AI skills command in the next steps and not in the report above them", () => {
+    const html = render(page(pageInput(stored(["1.2", "2.1", "3.1"]))));
+    const [report = "", nextSteps = ""] = html.split('id="next-steps"');
+    expect(report).toContain('id="report-issues"');
+    expect(report).not.toContain("claude plugin install");
+    expect(nextSteps).toContain("Prefer skills?");
+    expect(nextSteps).toMatch(/<code[^>]*>[^<]*claude plugin install/);
   });
 
   it("shows the score and the first fixes before the action plan, with the gains in order", () => {
@@ -1129,8 +1134,8 @@ describe("contract 4.0", () => {
     // The first fix of the summary is the first fix of the action plan.
     expect(html).toMatch(new RegExp(`<article[^>]*data-next-fix=""[^>]*id="qw-${top[0]}"`));
     expect(summary).toContain("data-category-tiles");
-    // The details of the score are in a closed disclosure.
-    expect(summary).toMatch(/<details[^>]*id="score-build"(?![^>]*\sopen)/);
+    // The details of the score are in an open disclosure.
+    expect(summary).toMatch(/<details[^>]*id="score-build"[^>]*\sopen/);
     expect(summary).toContain("data-steps-footnote");
     // The scan history comes after the summary.
     expect(html.indexOf('id="scan-history"')).toBeGreaterThan(html.indexOf('id="result-summary"'));
@@ -1201,7 +1206,7 @@ describe("contract 4.0", () => {
   });
 
   it("uses the recommendation when the fix summary of a first fix is empty", () => {
-    const model = page(pageInput(stored(["1.2"])));
+    const model = page(pageInput(stored(["1.2", "1.3", "2.1", "3.1", "3.2"])));
     if (model.result === null || !("contract_version" in model.result))
       return expect.unreachable("Expected contract 4.0");
     const report = model.result;
@@ -1292,7 +1297,7 @@ describe("contract 4.0", () => {
   });
 
   it("gives a category tile without a score its state and reason", () => {
-    const model = page(pageInput(stored(["1.2"])));
+    const model = page(pageInput(stored(["1.2", "1.3", "2.1", "3.1", "3.2"])));
     if (model.result === null || !("contract_version" in model.result))
       return expect.unreachable("Expected contract 4.0");
     const report = model.result;
@@ -1323,10 +1328,10 @@ describe("contract 4.0", () => {
   it("shows fix code and the verify command in titled code blocks with the domain bound", () => {
     const html = details(page(pageInput(stored(["1.2"]))), null);
     const plan = html.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
-    expect(plan).toMatch(/class="code-block[^"]*"[\s\S]*?robots\.txt[\s\S]*?User-agent: GPTBot/);
     expect(plan).toMatch(
-      /data-verify=""[\s\S]*?Shell[\s\S]*?curl -sf https:\/\/example\.com\/robots\.txt/,
+      /data-next-fix-code=""[\s\S]*?# [^<]*robots\.txt[\s\S]*?User-agent:<\/span>(<!-- -->)? GPTBot/,
     );
+    expect(plan).toMatch(/data-verify=""[\s\S]*?curl -sf https:\/\/example\.com\/robots\.txt/);
     expect(plan).toContain("Expected: No Disallow: / rule applies to GPTBot");
     expect(html).not.toContain("{domain}");
   });
@@ -1334,7 +1339,7 @@ describe("contract 4.0", () => {
   it("lists every AI usage preference, declared or not", () => {
     const html = details(page(pageInput(stored([]))), null);
     const panel = html.split('id="panel-usage_preferences"')[1] ?? "";
-    expect(panel).toContain("Not declared");
+    expect(panel).toMatch(/>not declared</i);
     expect(panel.match(/data-checkpoint="/g)?.length ?? 0).toBeGreaterThan(1);
   });
 
@@ -1344,7 +1349,7 @@ describe("contract 4.0", () => {
     const html = details(model, null, "webmcpaudit");
     expect(html).not.toContain("weighted mean of the scored categories");
     expect(html).not.toContain("Soft-404 hygiene (in Find)");
-    expect(html).toContain("Methodology 2027-01");
+    expect(html).toContain("methodology 2027-01");
   });
 
   it("explains rescaled weight versus points and formats scores and lost points consistently", () => {
@@ -1372,8 +1377,8 @@ describe("contract 4.0", () => {
     expect(html).toContain("/100");
     // Points lost values carry units ("pts").
     expect(html).toContain("0 pts");
-    // Find has 4/5 passed with Grade B (green), so StageStrip tone matches the grade band (success, not warning).
-    expect(html).toMatch(/data-stage="find"[^>]*data-tone="success"/);
+    // The journey shows the earned points of the step, not a tone.
+    expect(html).toMatch(/data-journey-step="find"[^>]*data-state="scored"/);
   });
 
   it("omits empty fix step lists and empty additional findings sections", () => {
@@ -1432,10 +1437,10 @@ describe("contract 4.0", () => {
     const emptyHtml = render(withEmptyStepsAndNoPanels);
     expect(emptyHtml).toContain("Summary only fix.");
     expect(emptyHtml).not.toContain("data-fix-steps");
-    expect(emptyHtml).not.toContain("Beyond the score");
+    expect(emptyHtml).not.toContain("Signals we track, but never score");
 
     const populatedHtml = render(base);
-    expect(populatedHtml).toContain("Beyond the score");
+    expect(populatedHtml).toContain("Signals we track, but never score");
     expect(populatedHtml).toContain("data-fix-steps");
   });
 
@@ -1446,15 +1451,14 @@ describe("contract 4.0", () => {
     // An implicit grid column has the size `auto`, so the long line of the
     // badge code widens it past a 390 px viewport. `grid-cols-1` is
     // `minmax(0, 1fr)`: the code block then scrolls inside its own box.
-    const grid = nextSteps.match(/<div class="([^"]*)"><section id="developer-remediation"/u);
+    const grid = nextSteps.match(/<div class="([^"]*)"><section id="detailed-report-request"/u);
     expect(grid?.[1]?.split(" ")).toContain("grid-cols-1");
   });
 
-  it("omits the empty developer tools column on a zero-issue scan and groups export links after disclosures", () => {
+  it("omits the agent panel on a zero-issue scan and puts the JSON link after the exports", () => {
     const clean = render(page(pageInput(stored([]))));
     const nextSteps = clean.split('id="next-steps"')[1] ?? "";
     expect(nextSteps).not.toContain('id="developer-remediation"');
-    expect(nextSteps).not.toContain("lg:grid-cols-2");
     expect(nextSteps).not.toContain("<div/>");
     expect(nextSteps).not.toContain("<div></div>");
     expect(nextSteps.indexOf('id="report-exports"')).toBeLessThan(
@@ -1464,7 +1468,7 @@ describe("contract 4.0", () => {
       /href="\/api\/v2\/scans\/example\.com\/report\?locale=en"[^>]*>[\s\S]*?ph-download-simple-bold/,
     );
     expect(nextSteps).toMatch(
-      /class="[^"]*\bmin-h-6\b[^"]*"[^>]*href="\/en\/scan\/example\.com\?export=prompt"/,
+      /href="\/en\/scan\/example\.com\?export=prompt"[^>]*class="[^"]*\bmin-h-6\b/,
     );
   });
 

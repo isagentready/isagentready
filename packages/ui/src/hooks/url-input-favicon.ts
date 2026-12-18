@@ -1,7 +1,7 @@
 /**
  * UrlInputFavicon: a favicon preview inside a URL input. After a pause in typing
- * (`data-debounce-ms`, default 400 ms), the favicon of the typed domain loads. Without a domain,
- * the globe icon shows. When no favicon loads, the first letter of the domain shows.
+ * (`data-debounce-ms`, default 400 ms), the favicon of the typed domain loads and then
+ * replaces the current icon. Without a domain, the globe icon shows. When no favicon loads, the first letter of the domain shows.
  */
 import { extractDomain, loadFavicon } from "./favicon.ts";
 import type { DomHook } from "./use-dom-hook.ts";
@@ -48,9 +48,16 @@ export const urlInputFavicon: DomHook<HTMLElement> = (element) => {
       showOnly(parts, parts.icon);
       return;
     }
-    showOnly(parts, parts.image);
     loadFavicon(parts.image, domain, {
+      onSuccess: () => {
+        if (currentDomain === domain) {
+          showOnly(parts, parts.image);
+        }
+      },
       onError: () => {
+        if (currentDomain !== domain) {
+          return;
+        }
         parts.initial.textContent = domain.charAt(0).toUpperCase();
         showOnly(parts, parts.initial);
       },
