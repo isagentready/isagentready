@@ -26,6 +26,22 @@ export type ProfileFilterProps = Omit<
   readonly className?: string | undefined;
 };
 
+const profileIcons: Readonly<Record<string, string>> = {
+  ai_search_visibility: "ph-magnifying-glass-bold",
+  browser_agent_usability: "ph-globe-bold",
+  api_tool_readiness: "ph-brackets-angle-bold",
+};
+
+/** Splits a profile value such as `80/100 · A` into its leading score and the rest. */
+const scoreParts = (value: string): { readonly score: string; readonly suffix: string | null } => {
+  const match = /^(\d+)(.*)$/.exec(value);
+  const score = match?.[1];
+  const rest = match?.[2]?.trim() ?? "";
+  return score === undefined
+    ? { score: value, suffix: null }
+    : { score, suffix: rest === "" ? null : rest };
+};
+
 /** Toggle buttons that filter a result by profile. A second press of the pressed button removes the filter. */
 export const ProfileFilter = ({
   profiles,
@@ -42,9 +58,10 @@ export const ProfileFilter = ({
       <p id={labelId} className="mb-2 text-xs text-base-content/65">
         {label}
       </p>
-      <div role="group" aria-labelledby={labelId} className="grid gap-2 sm:grid-cols-3">
+      <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-2">
         {profiles.map((profile) => {
           const pressed = active === profile.id;
+          const parts = scoreParts(profile.value);
           return (
             <button
               key={profile.id}
@@ -54,21 +71,47 @@ export const ProfileFilter = ({
               disabled={!profile.available}
               onClick={() => onSelect(pressed ? null : profile.id)}
               className={cx(
-                "flex min-h-11 items-center justify-between gap-3 rounded-xl bg-base-content/[0.03] px-3 py-2.5 text-left text-sm hover:bg-base-content/[0.06] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60",
-                pressed && "bg-primary/[0.08] font-semibold ring-1 ring-primary/30",
+                "inline-flex min-h-11 items-center gap-3 rounded-full border px-3.5 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60",
+                pressed
+                  ? "border-ink bg-ink text-ink-content hover:bg-ink"
+                  : "border-border bg-base-200 text-base-content hover:bg-base-300",
               )}
             >
-              <span className="flex items-center gap-2">
-                <span className="ph-funnel-bold size-3.5 shrink-0 opacity-50" aria-hidden="true" />
-                {profile.label}
-              </span>
               <span
                 className={cx(
-                  "font-display shrink-0 font-bold tabular-nums",
-                  profile.band !== null && bandColor(profile.band),
+                  "flex size-7 shrink-0 items-center justify-center rounded-full",
+                  pressed ? "bg-white/10 text-brand-teal" : "bg-base-300 text-base-content",
                 )}
+                aria-hidden="true"
               >
-                {profile.value}
+                <span className={cx(profileIcons[profile.id] ?? "ph-funnel-bold", "size-4")} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold leading-[18px]">{profile.label}</span>
+              </span>
+              <span className="ml-auto flex shrink-0 items-baseline gap-1.5">
+                <span
+                  className={cx(
+                    "font-display text-[22px] font-extrabold leading-none tabular-nums",
+                    pressed
+                      ? "text-brand-teal"
+                      : profile.band !== null
+                        ? bandColor(profile.band)
+                        : "text-muted",
+                  )}
+                >
+                  {parts.score}
+                </span>
+                {parts.suffix !== null && (
+                  <span
+                    className={cx(
+                      "font-mono text-[10px] font-medium leading-none",
+                      pressed ? "text-ink-content/65" : "text-muted",
+                    )}
+                  >
+                    {parts.suffix}
+                  </span>
+                )}
               </span>
             </button>
           );

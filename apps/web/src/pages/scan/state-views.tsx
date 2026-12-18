@@ -3,13 +3,11 @@
  * canceled, missing, and the scan form after a form post without JavaScript. Ports of
  * `render_scanning/1`, `render_failed/1` and `render_not_found/1` of `ScanLive`.
  */
-import { m } from "@isagentready/i18n";
+import { getLocale, m, type Locale } from "@isagentready/i18n";
 import type { FailureKind, ScanPage } from "@isagentready/scan-page/model";
 import type { ScanPhase } from "@isagentready/scan-progress/client";
-import { CompanyBadge } from "@isagentready/ui/atoms/company-badge";
 import { ScanProgress, stepStatusText } from "@isagentready/ui/atoms/scan-progress";
-import { AlertCard } from "@isagentready/ui/cards/alert-card";
-import { Card } from "@isagentready/ui/cards/card";
+import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Button } from "@isagentready/ui/core/button";
 import { EmptyState } from "@isagentready/ui/features/empty-state";
 import { Hero } from "@isagentready/ui/features/hero";
@@ -239,6 +237,157 @@ const useProgressAnnouncement = (steps: AnnouncedSteps): string => {
   return state.text;
 };
 
+type ScanStateCopy = {
+  readonly scanningSubtitle: string;
+  readonly stepLabel: (step: number, total: number, label: string) => string;
+  readonly stepDetails: ReadonlyArray<string>;
+  readonly statusLabels: Readonly<Record<string, string>>;
+  readonly failedHeading: string;
+  readonly reachTitle: (domain: string) => string;
+  readonly failureLead: (kind: FailureKind | null) => string;
+  readonly tryHeading: string;
+  readonly scanAnotherSite: string;
+  readonly scannerIdentityHint: string;
+  readonly failedNotBlockedHeading: string;
+  readonly failedBadge: string;
+  readonly failedTitle: string;
+  readonly failedBody: string;
+  readonly failedAction: string;
+  readonly notMeasurableBadge: string;
+  readonly notMeasurableTitle: string;
+  readonly notMeasurableBody: string;
+  readonly notMeasurableAction: string;
+};
+
+const scanStateCopy: Readonly<Record<Locale, ScanStateCopy>> = {
+  en: {
+    scanningSubtitle:
+      "We fetch your site the way crawlers do: plain HTTP, no browser, no cookies. Then we score what we find.",
+    stepLabel: (step, total, label) => `Step ${step} of ${total}: ${label}`,
+    stepDetails: [
+      "robots.txt, sitemaps, llms.txt and canonical URLs. Runs last, after the other checks. 35% of the score.",
+      "Fetchable HTML, headings and structured data. 35% of the score.",
+      "Labelled forms, semantic buttons and machine actions. 15% of the score.",
+      "MCP, API catalogs and agent cards. Counts only when it applies. 15% of the score.",
+    ],
+    statusLabels: {
+      pending: "WAITING",
+      active: "RUNNING",
+      done: "DONE",
+      error: "ERROR",
+      skip: "SKIPPED",
+    },
+    failedHeading: "Something got in the way.",
+    reachTitle: (domain) => `We could not reach ${domain}`,
+    failureLead: (kind) =>
+      kind === "blocked"
+        ? "The site blocked the scan. Nothing was scored, so this does not count against the site."
+        : kind === "not_found"
+          ? "We could not find this site. Check the domain and try again."
+          : "The scan did not finish. Nothing was scored, so this does not count against the site.",
+    tryHeading: "What you can try",
+    scanAnotherSite: "Scan another site",
+    scannerIdentityHint:
+      "Scanner identity: user agents and JA4 fingerprint. Outbound IP addresses are not fixed.",
+    failedNotBlockedHeading: "Failed is not blocked",
+    failedBadge: "FAILED",
+    failedTitle: "No answer at all",
+    failedBody: "Timeout, DNS or TLS error. Nothing reached our scanner.",
+    failedAction: "→ Retry the scan",
+    notMeasurableBadge: "NOT MEASURABLE",
+    notMeasurableTitle: "Blocked by a challenge",
+    notMeasurableBody: "A bot challenge or WAF replied. We report the gate, not a score.",
+    notMeasurableAction: "→ Open the gate report",
+  },
+  nl: {
+    scanningSubtitle:
+      "We halen je site op zoals crawlers dat doen: gewone HTTP, geen browser, geen cookies. Daarna scoren we wat we vinden.",
+    stepLabel: (step, total, label) => `Stap ${step} van ${total}: ${label}`,
+    stepDetails: [
+      "robots.txt, sitemaps, llms.txt en canonieke URL's. Draait als laatste, na de andere controles. 35% van de score.",
+      "Ophaalbare HTML, koppen en gestructureerde data. 35% van de score.",
+      "Gelabelde formulieren, semantische knoppen en machine-acties. 15% van de score.",
+      "MCP, API-catalogi en agentkaarten. Telt alleen wanneer het van toepassing is. 15% van de score.",
+    ],
+    statusLabels: {
+      pending: "WACHTEND",
+      active: "BEZIG",
+      done: "KLAAR",
+      error: "FOUT",
+      skip: "OVERGETSLAGEN",
+    },
+    failedHeading: "Er ging iets mis.",
+    reachTitle: (domain) => `We konden ${domain} niet bereiken`,
+    failureLead: (kind) =>
+      kind === "blocked"
+        ? "De site blokkeerde de scan. Er is niets gescoord, dus dit telt niet mee voor de site."
+        : kind === "not_found"
+          ? "We konden deze site niet vinden. Controleer het domein en probeer het opnieuw."
+          : "De scan is niet afgerond. Er is niets gescoord, dus dit telt niet mee voor de site.",
+    tryHeading: "Wat je kunt proberen",
+    scanAnotherSite: "Scan een andere site",
+    scannerIdentityHint:
+      "Scanneridentiteit: user agents en JA4-fingerprint. Uitgaande IP-adressen zijn niet vast.",
+    failedNotBlockedHeading: "Mislukt is niet geblokkeerd",
+    failedBadge: "MISLUKT",
+    failedTitle: "Geen antwoord",
+    failedBody: "Time-out, DNS- of TLS-fout. Niets bereikte onze scanner.",
+    failedAction: "→ Probeer de scan opnieuw",
+    notMeasurableBadge: "NIET MEETBAAR",
+    notMeasurableTitle: "Geblokkeerd door een uitdaging",
+    notMeasurableBody:
+      "Een botuitdaging of WAF antwoordde. We rapporteren de toegangspoort, geen score.",
+    notMeasurableAction: "→ Open het toegangspoortrapport",
+  },
+};
+
+const scanStateCopyFor = (locale: Locale): ScanStateCopy => scanStateCopy[locale];
+
+const statusPillClass = (status: string): string => {
+  switch (status) {
+    case "active":
+      return "bg-ink text-ink-content";
+    case "done":
+      return "bg-score-high-tint text-score-high-text";
+    case "error":
+      return "bg-score-low-tint text-score-low-text";
+    default:
+      return "bg-base-300 text-muted";
+  }
+};
+
+const statusNumberClass = (status: string): string => {
+  switch (status) {
+    case "active":
+      return "border-primary text-base-content";
+    case "done":
+      return "border-score-high/70 text-score-high-text";
+    case "error":
+      return "border-score-low/55 text-score-low-text";
+    default:
+      return "border-base-content/20 text-muted";
+  }
+};
+
+const statusLabelClass = (status: string): string =>
+  status === "active" || status === "done" || status === "error"
+    ? "text-base-content"
+    : "text-muted";
+
+const progressStepLabel = (
+  progress: LiveProgress,
+  steps: ReadonlyArray<{ readonly label: string; readonly status: string }>,
+  reported: boolean,
+  copy: ScanStateCopy,
+): string => {
+  const activeIndex = steps.findIndex((step) => step.status === "active");
+  const activeStep = activeIndex >= 0 ? steps[activeIndex] : undefined;
+  if (activeStep !== undefined) {
+    return copy.stepLabel(activeIndex + 1, steps.length, activeStep.label);
+  }
+  return progressSubtitle(progress, reported);
+};
+
 /** The queue and the start of a container: the states that Phoenix did not have. */
 const WaitNotice = ({ progress }: { readonly progress: LiveProgress }): ReactElement | null => {
   const queued = progress.phase === "queued" && progress.queuePosition >= 1;
@@ -246,19 +395,22 @@ const WaitNotice = ({ progress }: { readonly progress: LiveProgress }): ReactEle
     return null;
   }
   return (
-    <div className="max-w-md mx-auto w-full mb-6" data-scan-wait={progress.phase}>
-      <div className="flex items-center gap-3 rounded-xl bg-base-content/[0.04] border border-base-content/[0.06] px-5 py-4">
+    <div
+      className="mt-6 w-full rounded-[16px] border border-border bg-base-100 px-4 py-3"
+      data-scan-wait={progress.phase}
+    >
+      <div className="flex items-start gap-3">
         <span
-          className="ph-hourglass-bold size-5 shrink-0 text-primary animate-pulse"
+          className="ph-hourglass-bold mt-0.5 size-5 shrink-0 text-primary"
           aria-hidden="true"
         />
-        <div className="flex-1 min-w-0 text-left">
-          <p className="text-sm font-medium">
+        <div className="min-w-0 flex-1 text-left">
+          <p className="text-sm font-semibold leading-5 text-base-content">
             {queued
               ? m.default_you_re_next_in_line_0bbb2620({ count: progress.queuePosition })
               : m.web_the_scanner_is_starting_this_can_316622fe()}
           </p>
-          <p className="text-xs text-base-content/65 mt-0.5">
+          <p className="mt-0.5 text-xs leading-[150%] text-muted">
             {m.default_your_scan_will_start_shortly_2bc35f7e()}
           </p>
         </div>
@@ -275,6 +427,8 @@ export const ScanningView = ({
   readonly page: ScanPage;
   readonly onTerminal: (phase: ScanPhase) => void;
 }): ReactElement => {
+  const locale = getLocale();
+  const copy = scanStateCopyFor(locale);
   const status = page.scan.status === "pending" ? "pending" : "running";
   const progress = useLiveProgress(
     page.scan.id,
@@ -283,58 +437,84 @@ export const ScanningView = ({
   );
   const reported = page.scan.progress_steps === "reported";
   const steps = progressSteps(progress, reported);
-  const subtitle = progressSubtitle(progress, reported);
+  const stepHeading = progressStepLabel(progress, steps, reported, copy);
   const announcement = useProgressAnnouncement(steps);
   return (
-    <Hero size="lg" editorial title={m.default_scanning_e933f5c4()} subtitle={subtitle}>
-      <div className="flex items-center justify-center gap-3 text-2xl md:text-3xl mb-8">
-        <CompanyBadge url={`https://${page.domain}`} name={page.domain} size="md" />
-        <span className="truncate">{page.domain}</span>
-      </div>
-      <WaitNotice progress={progress} />
-      <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
-        {announcement}
-      </p>
-      <noscript>
-        <meta httpEquiv="refresh" content={String(POLL_INTERVAL_MS / 1_000)} />
-        <p className="text-sm text-base-content/65 mb-6">
-          {m.web_this_page_refreshes_every_seconds_seconds_56f9f979({
-            seconds: POLL_INTERVAL_MS / 1_000,
-          })}
+    <section className="content-product px-4 py-12 sm:px-6 sm:py-20" data-paper-section="a3TL">
+      <div className="mx-auto w-full max-w-3xl rounded-[20px] border border-border bg-base-200 p-7 shadow-sm sm:p-9">
+        <h1 className="font-display text-4xl font-extrabold leading-[100%] tracking-[-0.035em] text-base-content sm:text-[52px]">
+          <span>{m.default_scanning_e933f5c4()}</span>{" "}
+          <span className="break-words text-primary">{page.domain}</span>
+        </h1>
+        <p className="mt-3 max-w-[560px] text-base leading-[155%] text-muted">
+          {copy.scanningSubtitle}
         </p>
-      </noscript>
-      {progress.polling && (
-        <p className="text-xs text-base-content/65 mb-4" data-scan-polling="">
-          {m.web_live_updates_are_not_available_the_cef48d22()}
+        <WaitNotice progress={progress} />
+        <p role="status" aria-live="polite" className="sr-only" data-scan-live-region="">
+          {announcement}
         </p>
-      )}
-      <div className="max-w-2xl mx-auto w-full">
-        <Card size="lg">
-          <div className="space-y-6">
-            <div
-              className="w-full bg-base-300/30 rounded-full h-2 overflow-hidden"
-              role="progressbar"
-              aria-label={m.web_scan_progress_eee3a299()}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent > 0 ? progress.percent : undefined}
-            >
-              <div
-                className={
-                  progress.percent > 0
-                    ? "h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-500 ease-out"
-                    : "h-full w-1/3 bg-gradient-to-r from-primary to-secondary rounded-full animate-pulse motion-reduce:animate-none"
-                }
-                style={progress.percent > 0 ? { width: `${progress.percent}%` } : undefined}
-              />
-            </div>
-            {steps.length > 0 && (
+        <noscript>
+          <meta httpEquiv="refresh" content={String(POLL_INTERVAL_MS / 1_000)} />
+          <p className="mt-4 text-sm text-muted">
+            {m.web_this_page_refreshes_every_seconds_seconds_56f9f979({
+              seconds: POLL_INTERVAL_MS / 1_000,
+            })}
+          </p>
+        </noscript>
+        {progress.polling && (
+          <p className="mt-4 text-xs text-muted" data-scan-polling="">
+            {m.web_live_updates_are_not_available_the_cef48d22()}
+          </p>
+        )}
+        <div className="mt-7 w-full">
+          <p
+            className="text-[15px] font-semibold leading-5 text-base-content"
+            data-scan-step-label=""
+          >
+            {stepHeading}
+          </p>
+          {steps.length > 0 && (
+            <div className="mt-4">
               <ScanProgress id="scan-progress" steps={steps} orientation="vertical" />
-            )}
-          </div>
-        </Card>
+            </div>
+          )}
+        </div>
+        {steps.length > 0 && (
+          <ol className="mt-7 divide-y divide-border border-t border-border" data-scan-step-list="">
+            {steps.map((step, index) => {
+              const detail = reported ? copy.stepDetails[index] : undefined;
+              return (
+                <li key={`${index}-${step.label}`} className="flex items-start gap-3.5 py-3.5">
+                  <span
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed font-mono text-xs font-semibold leading-[14px] ${statusNumberClass(step.status)}`}
+                    aria-hidden="true"
+                  >
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <span
+                        className={`min-w-0 break-words text-lg font-bold leading-6 ${statusLabelClass(step.status)}`}
+                      >
+                        {step.label}
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em] ${statusPillClass(step.status)}`}
+                      >
+                        {copy.statusLabels[step.status] ?? step.status.toUpperCase()}
+                      </span>
+                    </div>
+                    {detail !== undefined && (
+                      <p className="mt-1 text-sm leading-[150%] text-muted">{detail}</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
-    </Hero>
+    </section>
   );
 };
 
@@ -348,6 +528,12 @@ const failureText = (page: ScanPage): string => {
     : m.default_an_unexpected_error_occurred_73e9e18a();
 };
 
+const scanRef = (page: ScanPage): string => {
+  const short = `scan_${page.scan.id.slice(0, 6)}`;
+  const completed = page.scan.completed_at;
+  return completed === null ? short : `${short}, ${completed.slice(0, 16).replace("T", " ")} UTC`;
+};
+
 /** `render_failed/1`. "Try Again" posts the domain to the scan form. */
 export const FailedView = ({
   page,
@@ -356,33 +542,129 @@ export const FailedView = ({
   readonly page: ScanPage;
   readonly formAction: string;
 }): ReactElement => {
+  const locale = getLocale();
+  const copy = scanStateCopyFor(locale);
   const kind: FailureKind | null = page.scan.failure_kind;
+  const suggestions = failureSuggestions(kind);
   return (
-    <div className="max-w-2xl mx-auto space-y-8" data-scan-failed={page.scan.status}>
-      <AlertCard
-        icon="ph-warning-bold"
-        iconColor="error"
-        editorial
-        headingLevel="h1"
-        title={m.web_scan_failed_afb22a17()}
-        description={failureText(page)}
-      >
-        <div className="mt-4 space-y-3">
-          <p className="text-sm text-base-content/65">{m.default_suggestions_a0845046()}</p>
-          <ul className="text-sm text-base-content/65 space-y-1 list-disc list-inside">
-            {failureSuggestions(kind).map((suggestion) => (
-              <li key={suggestion}>{suggestion}</li>
-            ))}
-          </ul>
+    <div
+      className="mx-auto w-full max-w-3xl space-y-6"
+      data-paper-section="a3V6"
+      data-scan-failed={page.scan.status}
+    >
+      <section className="rounded-[20px] border border-border bg-base-200 p-7 sm:p-9">
+        <h1 className="sr-only">{m.web_scan_failed_afb22a17()}</h1>
+        <h2 className="font-display text-2xl font-extrabold leading-[104%] tracking-[-0.02em] text-base-content">
+          {copy.failedHeading}
+        </h2>
+        <div className="mt-5 rounded-[16px] border border-score-low/25 bg-score-low-tint p-5">
+          <div className="flex items-start gap-3.5">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-score-low-text text-white">
+              <span className="ph-warning-bold size-5" aria-hidden="true" />
+            </div>
+            <h3 className="min-w-0 break-words text-[20px] font-bold leading-[26px] text-base-content">
+              {copy.reachTitle(page.domain)}
+            </h3>
+          </div>
+          <p className="mt-3.5 text-sm leading-[155%] text-base-content">
+            {copy.failureLead(kind)}
+          </p>
+          <div
+            className="mt-3.5 rounded-[14px] bg-[#14171E] px-4 py-3 font-mono text-xs leading-[1.6] text-[#E8E9EC]"
+            data-scan-error-detail=""
+          >
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 whitespace-pre-wrap">
+              <span className="text-[#F58A7C]">error</span>
+              <span className="min-w-0 break-words">{failureText(page)}</span>
+              <span className="text-[#A3AAB9]">url</span>
+              <span className="min-w-0 break-all">{`https://${page.domain}/`}</span>
+              <span>ref</span>
+              <span className="min-w-0 break-all">{scanRef(page)}</span>
+            </div>
+          </div>
+        </div>
+        <h3 className="mt-6 text-[13px] font-bold leading-[18px] tracking-[0.01em] text-base-content">
+          {copy.tryHeading}
+        </h3>
+        <ol className="mt-3.5 space-y-3">
+          {suggestions.map((suggestion, index) => (
+            <li key={suggestion} className="flex items-start gap-3">
+              <span
+                className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-border bg-base-200 font-mono text-[11px] font-semibold leading-[14px] text-base-content"
+                aria-hidden="true"
+              >
+                {index + 1}
+              </span>
+              <p className="min-w-0 flex-1 text-[15px] font-bold leading-5 text-base-content">
+                {suggestion}
+              </p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-7 flex flex-wrap items-center gap-2.5">
           <form action={formAction} method="post" data-rescan-form="">
             <input type="hidden" name="scan[url]" value={page.domain} />
             <input type="hidden" name="rescan" value="1" />
-            <Button type="submit" variant="primary" icon="ph-arrow-clockwise-bold">
+            <Button
+              type="submit"
+              variant="primary"
+              icon="ph-arrow-clockwise-bold"
+              className="min-h-11"
+            >
               {m.web_try_again_79dded10()}
             </Button>
           </form>
+          <Button href={`/${locale}/`} variant="outline" className="min-h-11">
+            {copy.scanAnotherSite}
+          </Button>
         </div>
-      </AlertCard>
+        <div className="mt-4">
+          <TextLink
+            href={`/${locale}/scanner-identity`}
+            variant="muted"
+            size="sm"
+            icon="ph-info"
+            className="text-[13px] leading-[18px] underline underline-offset-[3px]"
+            data-scanner-identity-link=""
+          >
+            {copy.scannerIdentityHint}
+          </TextLink>
+        </div>
+      </section>
+      <section
+        className="rounded-[20px] border border-border bg-base-200 px-5 py-6 sm:px-7"
+        data-failed-explainer=""
+      >
+        <h2 className="font-display text-lg font-extrabold leading-[120%] tracking-[-0.01em] text-base-content">
+          {copy.failedNotBlockedHeading}
+        </h2>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2 sm:gap-0">
+          <div className="flex flex-col items-start sm:pr-5">
+            <span className="inline-flex items-center rounded-full bg-score-low-tint px-2.5 py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em] text-score-low-text">
+              {copy.failedBadge}
+            </span>
+            <h3 className="mt-3 text-[15px] font-bold leading-5 text-base-content">
+              {copy.failedTitle}
+            </h3>
+            <p className="mt-1 text-[13px] leading-[150%] text-muted">{copy.failedBody}</p>
+            <p className="mt-3 font-mono text-[11px] font-medium leading-[14px] tracking-[0.04em] text-base-content">
+              {copy.failedAction}
+            </p>
+          </div>
+          <div className="flex flex-col items-start border-t border-border pt-5 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+            <span className="inline-flex items-center rounded-full bg-base-300 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase leading-[13px] tracking-[0.06em] text-muted">
+              {copy.notMeasurableBadge}
+            </span>
+            <h3 className="mt-3 text-[15px] font-bold leading-5 text-base-content">
+              {copy.notMeasurableTitle}
+            </h3>
+            <p className="mt-1 text-[13px] leading-[150%] text-muted">{copy.notMeasurableBody}</p>
+            <p className="mt-3 font-mono text-[11px] font-medium leading-[14px] tracking-[0.04em] text-base-content">
+              {copy.notMeasurableAction}
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

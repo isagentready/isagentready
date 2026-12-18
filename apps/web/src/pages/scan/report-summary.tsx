@@ -18,7 +18,7 @@ import { ProfileFilter } from "@isagentready/ui/features/profile-filter";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { RobotsGroupCard } from "@isagentready/ui/features/robots-group-card";
 import { StageStrip, type StageCount } from "@isagentready/ui/features/stage-strip";
-import { bandColor, type ScoreBand } from "@isagentready/ui/helpers";
+import type { ScoreBand } from "@isagentready/ui/helpers";
 import type { ReactElement } from "react";
 import { CompositionTable, type StepCategory } from "./composition.tsx";
 import { profileLabel } from "./copy.ts";
@@ -185,14 +185,49 @@ export type Headline = {
   readonly gains: boolean;
 };
 
-/** The text under the grade scale: the next grade and its lowest score, or the top grade. */
-const nextGradeText = (report: PageReport, score: number): string => {
+type NextGrade = { readonly grade: string; readonly min: number };
+
+const nextGradeBand = (report: PageReport, score: number): NextGrade | null => {
   const next = report.grade_bands
     .toSorted((left, right) => left.min_score - right.min_score)
     .find((band) => band.min_score > score);
-  return next === undefined
+  return next === undefined ? null : { grade: next.grade, min: next.min_score };
+};
+
+/** The text under the grade scale: the next grade and its lowest score, or the top grade. */
+const nextGradeText = (next: NextGrade | null): string =>
+  next === null
     ? m.web_highest_grade_9e62bd26()
-    : m.web_next_grade_grade_at_min_1e9efdf9({ grade: next.grade, min: next.min_score });
+    : m.web_next_grade_grade_at_min_1e9efdf9({ grade: next.grade, min: next.min });
+
+const pointsToGoText = (points: number, locale: string): string =>
+  locale.startsWith("nl") ? `${points} punten te gaan` : `${points} points to go`;
+
+const gradeBadgeStyles: Readonly<Record<ScoreBand, string>> = {
+  green: "border-score-high/65 bg-score-high-tint text-score-high-text",
+  orange: "border-score-mid/65 bg-score-mid-tint text-score-mid-text",
+  red: "border-score-low/55 bg-score-low-tint text-score-low-text",
+};
+
+const gradeTextStyles: Readonly<Record<ScoreBand, string>> = {
+  green: "text-score-high-text",
+  orange: "text-score-mid-text",
+  red: "text-score-low-text",
+};
+
+const bandLabels: Readonly<Record<string, { readonly en: string; readonly nl: string }>> = {
+  A: { en: "Advanced", nl: "Gevorderd" },
+  B: { en: "Strong", nl: "Sterk" },
+  C: { en: "Developing", nl: "In ontwikkeling" },
+  D: { en: "Emerging", nl: "Opkomend" },
+  F: { en: "At risk", nl: "Risico" },
+};
+
+const bandLabelOf = (grade: string | null, locale: string): string => {
+  if (grade === null) return "";
+  const label = bandLabels[grade];
+  if (label === undefined) return "";
+  return locale.startsWith("nl") ? label.nl : label.en;
 };
 
 /** The score, the grade, the grade scale and the next grade. */
@@ -200,44 +235,72 @@ const ScoreCard = ({
   report,
   headline,
   score,
+  locale,
 }: {
   readonly report: PageReport;
   readonly headline: Headline;
   readonly score: number;
+  readonly locale: string;
 }): ReactElement => {
   const band = reportGradeBand(headline.grade) ?? "red";
+  const next = nextGradeBand(report, score);
+  const nextText = nextGradeText(next);
+  const pointsToGo = next === null ? null : next.min - score;
+  const bandLabel = bandLabelOf(headline.grade, locale);
   return (
     <div
-      className="rounded-[1.25rem] border border-base-content/10 bg-base-200/65 p-5 sm:p-6"
+      className="flex flex-col rounded-[20px] border border-border bg-base-200 p-7"
       data-result-score=""
     >
-      <Eyebrow>{headline.label}</Eyebrow>
-      <div className="mt-1 flex items-start gap-4">
-        <p className={cx("text-score text-6xl sm:text-7xl", bandColor(band))}>
-          {score}
-          <span className="ml-1 text-xl text-base-content/65">/100</span>
-        </p>
-        <p
-          data-result-grade=""
-          className={cx(
-            "text-score mt-1 rounded-xl border-2 border-current px-2.5 py-0.5 text-3xl",
-            bandColor(band),
-          )}
-        >
-          <span className="sr-only">{`${m.web_grade_3f78665e()} `}</span>
-          {headline.grade}
-        </p>
+      <p className="sr-only">{headline.label}</p>
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 items-end gap-1.5">
+          <p className="text-score text-[72px] leading-[0.8] tracking-[-0.055em] text-base-content">
+            {score}
+            <span className="ml-1 font-mono text-lg leading-none font-medium tracking-normal text-muted">
+              /100
+            </span>
+          </p>
+          <div className="flex flex-col items-center gap-2.5">
+            <p
+              data-result-grade=""
+              className={cx(
+                "text-score flex size-[88px] shrink-0 items-center justify-center rounded-[22px] border-[3px] text-[56px] leading-none tracking-tight",
+                gradeBadgeStyles[band],
+              )}
+            >
+              <span className="sr-only">{`${m.web_grade_3f78665e()} `}</span>
+              {headline.grade}
+            </p>
+            {bandLabel !== "" && (
+              <span className={cx("text-sm leading-[18px] font-bold", gradeTextStyles[band])}>
+                {bandLabel}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
       <GradeScale
-        className="mt-4"
+        className="mt-8"
         bands={gradeBands(report)}
         score={score}
         label={gradeLabel(report)}
       />
-      <p className="mt-2 text-sm text-base-content/80" data-next-grade="">
-        {nextGradeText(report, score)}
-      </p>
-      <p className="mt-3 text-xs text-base-content/65">{headline.methodology}</p>
+      <div
+        className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-base-100 px-4 py-3.5"
+        data-next-grade=""
+      >
+        <span className="flex items-center gap-2 text-[15px] leading-5 font-bold text-base-content">
+          <span className="ph-trend-up-bold size-4 shrink-0 text-primary" aria-hidden="true" />
+          {nextText}
+        </span>
+        {pointsToGo !== null && (
+          <span className="inline-flex shrink-0 items-center rounded-full border border-score-high/65 bg-score-high-tint px-2.5 py-1 text-[13px] leading-[18px] font-semibold text-score-high-text">
+            {pointsToGoText(pointsToGo, locale)}
+          </span>
+        )}
+      </div>
+      <p className="mt-3.5 text-[13px] leading-[18px] text-muted">{headline.methodology}</p>
     </div>
   );
 };
@@ -270,19 +333,66 @@ const topFixes = (report: PageReport, headline: Headline): ReadonlyArray<TopFix>
       id: issue.checkpoint_id,
       href: `#qw-${issue.checkpoint_id}`,
       title: action ?? issue.name,
-      context:
-        action === null ? (category ?? null) : [issue.name, category].filter(Boolean).join(" · "),
+      description: issue.evidence,
+      context: category ?? null,
+      priority: issue.priority,
       gain: headline.gains ? shownGain(issue) : null,
     };
   });
+
+const topFixEstimate = (report: PageReport, headline: Headline): string | null => {
+  if (!headline.gains) return null;
+  const total = report.issues
+    .slice(0, 3)
+    .reduce((sum, issue) => sum + (issue.score_impact?.score_delta ?? 0), 0);
+  return total > 0 ? `est. ${m.web_points_pts_97190b83({ points: total })}` : null;
+};
+
+const topFixHeading = (count: number, locale: string): string => {
+  if (locale.startsWith("nl")) {
+    return count === 1 ? "Los deze eerst op" : `Los deze ${count} eerst op`;
+  }
+  return count === 1 ? "Fix this first" : `Fix these ${count} first`;
+};
+
+const moreFixesLabel = (count: number, locale: string): string => {
+  if (locale.startsWith("nl")) {
+    return count === 1
+      ? "Bekijk de oplossing in het actieplan"
+      : `Bekijk alle ${count} oplossingen in het actieplan`;
+  }
+  return count === 1
+    ? "See the fix in the action plan"
+    : `See all ${count} fixes in the action plan`;
+};
 
 /** The short state of a category without a score, for its tile. */
 const tileState = (category: PageCategory): string =>
   category.state === "unavailable" ? m.default_unavailable_71d96937() : m.default_n_a_2a62c25b();
 
+const tileStep = (report: PageReport, id: PageCategory["id"]): string => {
+  const step = report.journey.find((item) => item.categories.includes(id));
+  return step === undefined ? "" : stepDesign[step.step].label().toUpperCase();
+};
+
+const tileSummary = (category: PageCategory): string | null => {
+  if (category.state !== "scored") return null;
+  const failed = category.checkpoints.filter((cp) => cp.status === "fail").length;
+  const partial = category.checkpoints.filter((cp) => cp.status === "partial").length;
+  const passed = category.checkpoints.filter((cp) => cp.status === "pass").length;
+  if (failed > 0 && partial > 0) {
+    return m.default_failed_failed_partial_partial_772bc47f({ failed, partial });
+  }
+  if (failed > 0) return m.default_count_failed_checkpoint_b202c8b0({ count: failed });
+  if (partial > 0) return m.default_count_partial_checkpoint_b0def36a({ count: partial });
+  if (passed > 0) return m.default_all_checkpoints_passed_d0ac3523();
+  return null;
+};
+
 const categoryTiles = (report: PageReport): ReadonlyArray<CategoryTile> =>
   report.categories.map((category) => {
     const score = category.state === "scored" ? category.percentage : null;
+    const scored = category.state === "scored";
     return {
       id: category.id,
       label: category.label,
@@ -294,6 +404,10 @@ const categoryTiles = (report: PageReport): ReadonlyArray<CategoryTile> =>
         score === null
           ? `${category.label}: ${categoryNote(category)}`
           : m.web_label_score_of_100_6d505631({ label: category.label, score: String(score) }),
+      points: scored ? category.score : null,
+      maxPoints: scored ? category.max_score : null,
+      step: tileStep(report, category.id),
+      summary: tileSummary(category),
     };
   });
 
@@ -314,6 +428,7 @@ const ScoreBuild = ({
     icon="ph-chart-bar-bold"
     title={m.web_how_the_score_is_built_a7ac4262()}
     subtitle={m.web_journey_weights_and_checkpoints_0761d6fc()}
+    data-paper-section="a4PJ"
     data-score-build=""
   >
     <JourneyStrip label={m.web_agent_journey_1d096d1c()} steps={journeySteps(report)} />
@@ -370,31 +485,41 @@ const ScoredSummary = ({
 }): ReactElement => {
   const fixes = topFixes(report, headline);
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       <div
         className={cx(
-          "grid gap-3",
+          "grid gap-6",
           fixes.length > 0 && "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
         )}
+        data-paper-section="a4TC"
       >
-        <ScoreCard report={report} headline={headline} score={score} />
+        <ScoreCard report={report} headline={headline} score={score} locale={locale} />
         {fixes.length > 0 && (
           <TopFixList
-            eyebrow={m.web_fix_these_first_37fa53a7()}
+            eyebrow={topFixHeading(fixes.length, locale)}
             fixes={fixes}
+            estimate={topFixEstimate(report, headline)}
             more={{
               href: "#report-issues",
-              label: m.web_see_the_action_f702aaa9({ count: report.issues.length }),
+              label: moreFixesLabel(report.issues.length, locale),
             }}
           />
         )}
       </div>
       {headline.steps && (
-        <CategoryTiles
-          label={m.web_category_scores_196989e2()}
-          tiles={categoryTiles(report)}
-          onFollow={onCategory}
-        />
+        <section className="space-y-4" aria-labelledby="headline-categories-heading">
+          <h3
+            id="headline-categories-heading"
+            className="font-display text-xl leading-[30px] font-bold tracking-[-0.01em] text-base-content"
+          >
+            {m.web_category_scores_196989e2()}
+          </h3>
+          <CategoryTiles
+            label={m.web_category_scores_196989e2()}
+            tiles={categoryTiles(report)}
+            onFollow={onCategory}
+          />
+        </section>
       )}
       <ScoreBuild report={report} headline={headline} locale={locale} onCategory={onCategory} />
     </div>

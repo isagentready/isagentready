@@ -19,6 +19,10 @@ export type StatCardProps = Omit<
   readonly change?: string | undefined;
   readonly changeType?: ChangeType | undefined;
   readonly icon?: string | undefined;
+  /** A quiet note on the right of the label, for example a grade or the number of categories. */
+  readonly meta?: string | undefined;
+  /** The display size of the value. `xl` is the Paper tile treatment. */
+  readonly valueSize?: "default" | "xl" | undefined;
   readonly secondaryLabel?: string | undefined;
   readonly secondaryValue?: string | undefined;
   readonly secondaryText?: string | undefined;
@@ -34,10 +38,18 @@ export type StatCardProps = Omit<
 
 const changeVariants = { positive: "green", negative: "red", neutral: "default" } as const;
 
+const valueSizes: Readonly<Record<"default" | "xl", string>> = {
+  default: "text-3xl leading-tight",
+  xl: "mt-7 text-[48px] leading-[0.9] tracking-[-0.04em] sm:text-[56px]",
+};
+
 type CountProps = Required<
   Pick<StatCardProps, "animateFrom" | "animateDuration" | "animateFormat">
 > &
-  Pick<StatCardProps, "animatePrefix" | "animateSuffix"> & { readonly animateTo: number };
+  Pick<StatCardProps, "animatePrefix" | "animateSuffix"> & {
+    readonly animateTo: number;
+    readonly valueClassName: string;
+  };
 
 const AnimatedValue = ({
   animateFrom,
@@ -46,6 +58,7 @@ const AnimatedValue = ({
   animateFormat,
   animatePrefix,
   animateSuffix,
+  valueClassName,
 }: CountProps): ReactElement => {
   const ref = useRef<HTMLDivElement>(null);
   const id = `stat-${useId()}`;
@@ -57,7 +70,7 @@ const AnimatedValue = ({
     <div
       ref={ref}
       id={id}
-      className="text-score text-3xl leading-tight animate-stat-value"
+      className={cx("text-score animate-stat-value", valueClassName)}
       data-from={animateFrom}
       data-to={animateTo}
       data-duration={animateDuration}
@@ -96,12 +109,15 @@ const Secondary = ({
 const StatHeader = ({
   icon,
   label,
+  meta,
   change,
   changeType,
-}: Pick<StatCardProps, "icon" | "label" | "change"> & {
+  className,
+}: Pick<StatCardProps, "icon" | "label" | "meta" | "change"> & {
   readonly changeType: ChangeType;
+  readonly className: string;
 }): ReactElement => (
-  <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1 mb-3">
+  <div className={cx("flex items-baseline flex-wrap gap-x-2 gap-y-1", className)}>
     {icon !== undefined && (
       <span
         className={cx(
@@ -114,6 +130,11 @@ const StatHeader = ({
     <Eyebrow as="span" tone="inherit" className="flex-1">
       {label}
     </Eyebrow>
+    {meta !== undefined && (
+      <span className="shrink-0 font-mono text-[10px] font-medium uppercase leading-[12px] tracking-[0.06em] text-muted">
+        {meta}
+      </span>
+    )}
     {change !== undefined && (
       <Badge className="shrink-0" variant={changeVariants[changeType]}>
         {change}
@@ -129,6 +150,8 @@ export const StatCard = ({
   change,
   changeType = "positive",
   icon,
+  meta,
+  valueSize = "default",
   secondaryLabel,
   secondaryValue,
   secondaryText,
@@ -140,23 +163,38 @@ export const StatCard = ({
   animateSuffix,
   children,
   ...rest
-}: StatCardProps): ReactElement => (
-  <Card {...rest}>
-    <StatHeader icon={icon} label={label} change={change} changeType={changeType} />
-    {animateTo === undefined ? (
-      <div className="text-score text-3xl leading-tight animate-stat-value">{value}</div>
-    ) : (
-      <AnimatedValue
-        animateFrom={animateFrom}
-        animateTo={animateTo}
-        animateDuration={animateDuration}
-        animateFormat={animateFormat}
-        animatePrefix={animatePrefix}
-        animateSuffix={animateSuffix}
+}: StatCardProps): ReactElement => {
+  const valueClassName = valueSizes[valueSize];
+  return (
+    <Card {...rest}>
+      <StatHeader
+        icon={icon}
+        label={label}
+        meta={meta}
+        change={change}
+        changeType={changeType}
+        className={valueSize === "xl" ? "mb-0" : "mb-3"}
       />
-    )}
-    <Secondary secondaryLabel={secondaryLabel} secondaryValue={secondaryValue} />
-    {secondaryText !== undefined && <p className="mt-2 text-sm text-current/80">{secondaryText}</p>}
-    {children !== undefined && children !== null && <div className="mt-4">{children}</div>}
-  </Card>
-);
+      {animateTo === undefined ? (
+        <div className={cx("text-score", valueClassName)}>{value}</div>
+      ) : (
+        <AnimatedValue
+          animateFrom={animateFrom}
+          animateTo={animateTo}
+          animateDuration={animateDuration}
+          animateFormat={animateFormat}
+          animatePrefix={animatePrefix}
+          animateSuffix={animateSuffix}
+          valueClassName={valueClassName}
+        />
+      )}
+      <Secondary secondaryLabel={secondaryLabel} secondaryValue={secondaryValue} />
+      {secondaryText !== undefined && (
+        <p className="mt-2 text-sm text-current/80">{secondaryText}</p>
+      )}
+      {children !== undefined && children !== null && (
+        <div className={valueSize === "xl" ? "mt-[18px]" : "mt-4"}>{children}</div>
+      )}
+    </Card>
+  );
+};

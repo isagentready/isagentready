@@ -60,45 +60,53 @@ export const GradeScale = ({
   ...rest
 }: GradeScaleProps): ReactElement => {
   const segments = segmentsOf(bands, score);
+  const marked = score === null ? null : Math.min(Math.max(score, 0), 100);
   return (
     <div data-grade-scale="" className={className} {...rest}>
       <p className="sr-only">{label}</p>
-      <div className="relative flex h-3 items-center gap-0.5" aria-hidden="true">
-        {segments.map((segment) => (
-          <div
-            key={segment.grade}
-            data-grade-band={segment.grade}
-            className={cx(
-              "first:rounded-l-full last:rounded-r-full",
-              segment.active
-                ? cx("h-2.5 rounded-sm", activeBandBackgrounds[segment.band])
-                : cx("h-1.5", inactiveBandBackgrounds[segment.band]),
-            )}
-            style={{ width: `${widthOf(segment)}%` }}
-          />
-        ))}
-        {score !== null && (
+      <div className="relative pt-8" aria-hidden="true">
+        {marked !== null && (
           <span
             data-grade-marker=""
-            className="absolute -top-0.5 h-4 w-1 -translate-x-1/2 rounded-full bg-base-content ring-2 ring-base-200"
-            style={{ left: `${((Math.min(Math.max(score, 0), 100) + 0.5) * 100) / 101}%` }}
-          />
-        )}
-      </div>
-      <div className="mt-1.5 flex text-xs text-base-content/75 tabular-nums" aria-hidden="true">
-        {segments.map((segment) => (
-          <span
-            key={segment.grade}
-            className={cx(
-              "whitespace-nowrap last:text-right",
-              segment.active && "font-bold text-base-content",
-              compact && !segment.active && "invisible",
-            )}
-            style={{ width: `${widthOf(segment)}%` }}
+            className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+            style={{ left: `${((marked + 0.5) * 100) / 101}%` }}
           >
-            {segment.min > 0 ? `${segment.grade} ${segment.min}+` : segment.grade}
+            <span className="rounded-[6px] bg-ink px-1.5 py-0.5 font-mono text-[11px] leading-[14px] font-semibold text-ink-content tabular-nums">
+              {Math.round(marked)}
+            </span>
+            <span className="h-3 w-0.5 rounded-[2px] bg-ink" />
           </span>
-        ))}
+        )}
+        <div className="flex h-3 items-center gap-0.5">
+          {segments.map((segment) => (
+            <div
+              key={segment.grade}
+              data-grade-band={segment.grade}
+              className={cx(
+                "first:rounded-l-full last:rounded-r-full",
+                segment.active
+                  ? cx("h-2.5 rounded-sm", activeBandBackgrounds[segment.band])
+                  : cx("h-1.5", inactiveBandBackgrounds[segment.band]),
+              )}
+              style={{ width: `${widthOf(segment)}%` }}
+            />
+          ))}
+        </div>
+        <div className="mt-1.5 flex text-xs text-muted tabular-nums">
+          {segments.map((segment) => (
+            <span
+              key={segment.grade}
+              className={cx(
+                "whitespace-nowrap last:text-right",
+                segment.active && "font-bold text-base-content",
+                compact && !segment.active && "invisible",
+              )}
+              style={{ width: `${widthOf(segment)}%` }}
+            >
+              {segment.min > 0 ? `${segment.grade} ${segment.min}+` : segment.grade}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );

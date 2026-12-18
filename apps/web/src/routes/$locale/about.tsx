@@ -1,12 +1,10 @@
 import { m } from "@isagentready/i18n";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { AlertCard } from "@isagentready/ui/cards/alert-card";
-import { Card } from "@isagentready/ui/cards/card";
 import { NavCard } from "@isagentready/ui/cards/nav-card";
 import { StatCard } from "@isagentready/ui/cards/stat-card";
 import { Hero } from "@isagentready/ui/features/hero";
 import { DevToolsCard } from "@isagentready/ui/features/platform-install";
-import { SectionHeading } from "@isagentready/ui/features/section-heading";
 import { sourceCodeUrl } from "@isagentready/ui/layout/footer";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
@@ -20,6 +18,23 @@ import { localeUrl } from "../../shell/site.ts";
 import { ScanEntryForm } from "../../slots/scan-entry.tsx";
 import { FaqList, PostsSection } from "../../pages/sections.tsx";
 import { WebMcpAbout } from "../../pages/webmcp-about.tsx";
+
+const SectionHeader = ({
+  title,
+  subtitle,
+}: {
+  readonly title: string;
+  readonly subtitle: string;
+}): ReactElement => (
+  <div className="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+    <h2 className="max-w-2xl font-display text-3xl font-extrabold leading-[105%] tracking-[-0.02em] text-base-content sm:text-[40px]">
+      {title}
+    </h2>
+    <p className="max-w-md font-body text-[15px] leading-[155%] text-muted sm:text-right">
+      {subtitle}
+    </p>
+  </div>
+);
 
 /** A port of `AboutLive` for isagentready.com. */
 const About = (): ReactElement => {
@@ -39,33 +54,32 @@ const About = (): ReactElement => {
   const path = (rest: string): string => `/${locale}${rest}`;
   return (
     <>
-      <Hero
-        size="lg"
-        editorial
-        title={m.default_can_ai_systems_use_your_website_b70510e9()}
-        subtitle={m.default_crawlers_discover_and_retrieve_content_browser_ddc0682a()}
-      >
-        <ScanEntryForm
-          locale={locale}
-          origin={{ type: "about" }}
+      <div className="paper-hero-wash">
+        <Hero
           size="lg"
-          placeholder={m.default_enter_website_url_ef09c32b()}
-          buttonText={m.web_scan_now_1d74dd36()}
-          id="about-footer-scan-form"
-          toolName={null}
-          className="mx-auto"
-        />
-      </Hero>
-
-      <section className="content-product px-4 sm:px-6 pb-20">
-        <SectionHeading
-          size="sm"
           editorial
-          subtitle={m.default_isagentready_measures_machine_readable_web_signals_f3b4c95d()}
+          title={m.default_can_ai_systems_use_your_website_b70510e9()}
+          subtitle={m.default_crawlers_discover_and_retrieve_content_browser_ddc0682a()}
         >
-          {m.default_the_shift_0ac9df7a()}
-        </SectionHeading>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <ScanEntryForm
+            locale={locale}
+            origin={{ type: "about" }}
+            size="lg"
+            placeholder={m.default_enter_website_url_ef09c32b()}
+            buttonText={m.web_scan_now_1d74dd36()}
+            id="about-footer-scan-form"
+            toolName={null}
+            className="mx-auto"
+          />
+        </Hero>
+      </div>
+
+      <section className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
+        <SectionHeader
+          title={m.default_the_shift_0ac9df7a()}
+          subtitle={m.default_isagentready_measures_machine_readable_web_signals_f3b4c95d()}
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StatCard
             surface="default"
             label={m.default_ai_bot_directives_711bd6a6()}
@@ -89,7 +103,7 @@ const About = (): ReactElement => {
         </div>
         <div
           id="about-methodology-link"
-          className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-center"
+          className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-6"
         >
           <TextLink href={path("/methodology")} trailingIcon="ph-arrow-right-bold">
             {m.default_how_we_check_and_score_the_22def244()}
@@ -108,15 +122,12 @@ const About = (): ReactElement => {
         </div>
       </section>
 
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
+      <section className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
+        <SectionHeader
+          title={m.default_we_test_a_fetchable_html_signal_7ff16e6d()}
           subtitle={m.default_our_scanner_fetches_raw_html_without_ab43a273()}
-        >
-          {m.default_we_test_a_fetchable_html_signal_7ff16e6d()}
-        </SectionHeading>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <AlertCard
             editorial
             surface="default"
@@ -160,63 +171,62 @@ const About = (): ReactElement => {
         </div>
       </section>
 
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
-          subtitle={m.default_isagentready_exists_because_the_standards_are_982700d8()}
-        >
-          {m.default_built_by_a_practitioner_b9a4f32b()}
-        </SectionHeading>
-        <Card size="lg" surface="elevated" className="content-reading">
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center gap-4">
-              <img
-                src="/images/bart-waardenburg.jpeg"
-                alt="Bart Waardenburg"
-                className="shrink-0 size-16 rounded-full object-cover"
-                width="64"
-                height="64"
-                loading="lazy"
-              />
-              <div>
-                <p className="text-editorial-heading text-xl mb-0.5">Bart Waardenburg</p>
-                <p className="text-sm text-base-content/65">
-                  {m.default_ai_agent_readiness_expert_the_hague_23f92c4c()}
-                </p>
+      <section className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
+        <div className="content-reading">
+          <SectionHeader
+            title={m.default_built_by_a_practitioner_b9a4f32b()}
+            subtitle={m.default_isagentready_exists_because_the_standards_are_982700d8()}
+          />
+          <div className="rounded-[20px] border border-border bg-base-200 p-6 sm:p-8">
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center gap-4">
+                <img
+                  src="/images/bart-waardenburg.jpeg"
+                  alt="Bart Waardenburg"
+                  className="shrink-0 size-16 rounded-full object-cover"
+                  width="64"
+                  height="64"
+                  loading="lazy"
+                />
+                <div>
+                  <p className="text-editorial-heading text-xl mb-0.5">Bart Waardenburg</p>
+                  <p className="font-body text-sm text-muted">
+                    {m.default_ai_agent_readiness_expert_the_hague_23f92c4c()}
+                  </p>
+                </div>
+              </div>
+              <p className="border-t border-border pt-5 font-body text-[15px] leading-[165%] text-base-content/80">
+                {m.default_the_web_is_going_through_one_84f68fc7()}
+              </p>
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                <TextLink
+                  href="https://www.linkedin.com/in/bartwaardenburg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon="ph-linkedin-logo-bold"
+                >
+                  LinkedIn
+                </TextLink>
+                <TextLink
+                  href="https://waardenburg.dev"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon="ph-globe-bold"
+                >
+                  waardenburg.dev
+                </TextLink>
+                <TextLink
+                  href="https://github.com/BartWaardenburg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon="ph-github-logo-bold"
+                >
+                  GitHub
+                </TextLink>
               </div>
             </div>
-            <p className="text-sm text-base-content/80 leading-relaxed">
-              {m.default_the_web_is_going_through_one_84f68fc7()}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <TextLink
-                href="https://www.linkedin.com/in/bartwaardenburg"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon="ph-linkedin-logo-bold"
-              >
-                LinkedIn
-              </TextLink>
-              <TextLink
-                href="https://waardenburg.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon="ph-globe-bold"
-              >
-                waardenburg.dev
-              </TextLink>
-              <TextLink
-                href="https://github.com/BartWaardenburg"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon="ph-github-logo-bold"
-              >
-                GitHub
-              </TextLink>
-            </div>
           </div>
-        </Card>
+        </div>
       </section>
 
       <PostsSection
@@ -224,31 +234,25 @@ const About = (): ReactElement => {
         posts={posts}
         title={m.default_dive_deeper_6f900ae6()}
         subtitle={m.default_learn_how_chatgpt_google_and_claude_9c882965()}
-        className="content-product px-4 sm:px-6 py-20"
+        className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20"
       />
 
-      <div className="bg-base-content/[0.03]">
-        <section className="content-product px-4 sm:px-6 py-20">
-          <SectionHeading
-            size="sm"
-            editorial
+      <section className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
+        <div className="content-reading">
+          <SectionHeader
+            title={m.default_frequently_asked_questions_05f7d363()}
             subtitle={m.default_common_questions_about_ai_agent_readiness_a8e4836b()}
-          >
-            {m.default_frequently_asked_questions_05f7d363()}
-          </SectionHeading>
+          />
           <FaqList faqs={faqs} />
-        </section>
-      </div>
+        </div>
+      </section>
 
-      <section className="content-product px-4 sm:px-6 py-20">
-        <SectionHeading
-          size="sm"
-          editorial
+      <section className="content-product border-t border-border px-4 sm:px-6 py-16 sm:py-20">
+        <SectionHeader
+          title={m.default_explore_more_f8edd273()}
           subtitle={m.default_measure_applicable_web_signals_and_get_40f33d15()}
-        >
-          {m.default_explore_more_f8edd273()}
-        </SectionHeading>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <NavCard
             editorial
             label={m.default_test_your_site_1bfe2bdd()}

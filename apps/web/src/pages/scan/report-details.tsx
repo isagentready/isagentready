@@ -6,8 +6,6 @@
  */
 import { getLocale, m } from "@isagentready/i18n";
 import { CodeBlock, type CodeBlockProps } from "@isagentready/ui/atoms/code-block";
-import { DisplayHeading } from "@isagentready/ui/atoms/display-heading";
-import { Button } from "@isagentready/ui/core/button";
 import { FixStepList, type FixStep } from "@isagentready/ui/features/fix-step-list";
 import { CategorySection } from "@isagentready/ui/features/category-section";
 import { CheckpointRow } from "@isagentready/ui/features/checkpoint-row";
@@ -15,13 +13,12 @@ import { NextFixCard, type NextFixScore } from "@isagentready/ui/features/next-f
 import { SkillInstallCard } from "@isagentready/ui/features/platform-install";
 import { CheckpointFix, CheckpointInsight } from "@isagentready/ui/features/recommendation-card";
 import { ReferenceList } from "@isagentready/ui/features/references";
-import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import type { CategoryFigures } from "@isagentready/scan-page/model";
 import { categoryBarBg, type ScoreBand } from "@isagentready/ui/helpers";
 import { useEffect, type ReactElement, type ReactNode } from "react";
 import { skillPlatforms } from "../../shell/dev-tools.ts";
 import { internalDetailHref, localizedReferences, type ScanPageSite } from "./paths.ts";
-import { categorySummary, profileLabel } from "./copy.ts";
+import { categorySummary } from "./copy.ts";
 import {
   categoryDesign,
   outcomeLabel,
@@ -40,6 +37,10 @@ import { Profiles, ReportSummary, type Headline } from "./report-summary.tsx";
 type FixStepView = PageCheckpoint["fix"]["steps"][number];
 type HighlightLanguage = NonNullable<CodeBlockProps["language"]>;
 type CodeKind = NonNullable<FixStepView["code_kind"]>;
+
+/** Joins the class names that are set, as `result-view.tsx` does. */
+const cx = (...names: ReadonlyArray<string | false | null | undefined>): string =>
+  names.filter((name) => typeof name === "string" && name !== "").join(" ");
 
 /** The title of a code block of a kind, and the language of its highlighting. */
 const codeKinds: Readonly<
@@ -425,10 +426,14 @@ const CategoryResult = ({
   report,
   category,
   lens,
+  step,
+  index,
 }: {
   readonly report: PageReport;
   readonly category: PageCategory;
   readonly lens: string | null;
+  readonly step: "FIND" | "READ" | "ACT";
+  readonly index: number;
 }): ReactElement | null => {
   const blocked = report.outcome.status === "not_measurable";
   const checkpoints = byState(visibleCheckpoints(report, category, lens));
@@ -444,6 +449,8 @@ const CategoryResult = ({
       weight={scored ? category.weight : null}
       state={categoryState(category, blocked)}
       failureSummary={categoryMeta(category, checkpoints, blocked)}
+      index={index}
+      step={step}
       open={lens !== null}
       data-category-state={category.state}
     >
@@ -465,6 +472,35 @@ const CategoryResult = ({
   );
 };
 
+const checkpointSummary = (report: PageReport): string => {
+  const checkpoints = report.categories.flatMap((category) => category.checkpoints);
+  const count = (status: PageCheckpoint["status"]): number =>
+    checkpoints.filter((checkpoint) => checkpoint.status === status).length;
+  const parts = [`${count("pass")} pass`, `${count("partial")} partial`, `${count("fail")} fail`];
+  const tail = [
+    count("skip") > 0 ? `${count("skip")} skipped` : null,
+    count("not_measured") > 0 ? `${count("not_measured")} not measured` : null,
+  ].filter((item): item is string => item !== null);
+  const listed =
+    tail.length > 0 ? `${parts.join(", ")} and ${tail.join(" and ")}` : parts.join(", ");
+  return `${checkpoints.length} checkpoints: ${listed}.`;
+};
+
+const stepChip = (step: PageReport["journey"][number]["step"]): "FIND" | "READ" | "ACT" => {
+  switch (step) {
+    case "find":
+      return "FIND";
+    case "read":
+      return "READ";
+    case "act":
+      return "ACT";
+    default: {
+      const exhaustive: never = step;
+      return exhaustive;
+    }
+  }
+};
+
 /** The categories grouped by the step of the agent. */
 const DetailedResults = ({
   report,
@@ -476,60 +512,63 @@ const DetailedResults = ({
   readonly lens: string | null;
   readonly onLens: (lens: string | null) => void;
   readonly showProfiles: boolean;
-}): ReactElement => (
-  <section id="category-results" className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <DisplayHeading level="h2" size="sm" editorial>
-        {m.default_detailed_results_a4a0be61()}
-      </DisplayHeading>
-      {lens !== null && (
+}): ReactElement => {
+  const order = new Map(
+    report.categories.map((category, index): readonly [string, number] => [category.id, index + 1]),
+  );
+  return (
+    <section id="category-results" data-paper-section="a5IO" className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h2 className="font-display text-[28px] font-extrabold leading-[105%] tracking-[-0.02em] text-base-content sm:text-[40px]">
+          {"Every checkpoint, with evidence"}
+        </h2>
+        <p className="text-[13px] leading-[18px] text-muted">{checkpointSummary(report)}</p>
+      </div>
+      {showProfiles && report.outcome.status === "scored" && (
         <div
-          data-active-profile-filter={lens}
-          className="flex flex-wrap items-center gap-2 rounded-full border border-primary/25 bg-primary/[0.06] py-1 pl-3.5 pr-1 text-sm"
+          data-active-profile-filter={lens ?? undefined}
+          className="flex flex-wrap items-end gap-3"
         >
-          <span className="ph-funnel-bold size-3.5 text-primary" aria-hidden="true" />
-          <span className="font-semibold text-base-content">{profileLabel(lens)}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon="ph-x-bold"
-            onClick={() => onLens(null)}
-            className="min-h-9"
-          >
-            {m.default_all_applicable_checks_265e9cac()}
-          </Button>
+          <div className="min-w-0 flex-1">
+            <Profiles report={report} lens={lens} onLens={onLens} />
+          </div>
+          {lens !== null && (
+            <button
+              type="button"
+              onClick={() => onLens(null)}
+              className="min-h-11 shrink-0 text-[13px] font-semibold leading-[18px] text-base-content underline decoration-1 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-focus-ring"
+            >
+              {"Clear profile"}
+              <span className="sr-only">{` ${m.default_all_applicable_checks_265e9cac()}`}</span>
+            </button>
+          )}
         </div>
       )}
-    </div>
-    {showProfiles && report.outcome.status === "scored" && (
-      <Profiles report={report} lens={lens} onLens={onLens} />
-    )}
-    {report.journey.map((step) => {
-      const categories = report.categories.filter(
-        (category) =>
-          step.categories.includes(category.id) &&
-          (lens === null || visibleCheckpoints(report, category, lens).length > 0),
-      );
-      return categories.length === 0 ? null : (
-        <div key={step.step} className="space-y-3" data-journey-group={step.step}>
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-base-content/70">
-            <span className={`${stepDesign[step.step].icon} size-4`} aria-hidden="true" />
-            {stepDesign[step.step].label()}
-          </h3>
-          {categories.map((category) => (
-            <CategoryResult
-              key={`${category.id}-${lens ?? "all"}`}
-              report={report}
-              category={category}
-              lens={lens}
-            />
-          ))}
-        </div>
-      );
-    })}
-  </section>
-);
+      {report.journey.map((journeyStep) => {
+        const categories = report.categories.filter(
+          (category) =>
+            journeyStep.categories.includes(category.id) &&
+            (lens === null || visibleCheckpoints(report, category, lens).length > 0),
+        );
+        return categories.length === 0 ? null : (
+          <div key={journeyStep.step} className="space-y-3" data-journey-group={journeyStep.step}>
+            <h3 className="sr-only">{stepDesign[journeyStep.step].label()}</h3>
+            {categories.map((category) => (
+              <CategoryResult
+                key={`${category.id}-${lens ?? "all"}`}
+                report={report}
+                category={category}
+                lens={lens}
+                step={stepChip(journeyStep.step)}
+                index={order.get(category.id) ?? 1}
+              />
+            ))}
+          </div>
+        );
+      })}
+    </section>
+  );
+};
 
 const panelIcons = {
   bonus: "ph-sparkle-bold",
@@ -541,7 +580,7 @@ const panelIcons = {
 const PanelCounts = ({ panel }: { readonly panel: PageReport["panels"][number] }): ReactElement => {
   const counts = figures(panel.checkpoints);
   return (
-    <div className="flex items-center gap-4 border-b border-base-content/[0.07] px-4 py-3 text-sm">
+    <div className="flex items-center gap-4 border-b border-border px-6 py-4 text-sm">
       {panel.adoption_percentage !== null ? (
         <>
           <span className="text-score text-2xl">{`${panel.adoption_percentage}%`}</span>
@@ -602,34 +641,59 @@ const Panels = ({
   readonly site: ScanPageSite;
 }): ReactElement | null =>
   report.panels.length === 0 ? null : (
-    <section id="report-panels" className="space-y-4">
-      <DisplayHeading level="h2" size="sm" editorial>
-        {m.web_beyond_the_score_48016951()}
-      </DisplayHeading>
-      <p className="-mt-2 text-sm text-base-content/70">
-        {m.web_these_checks_do_not_change_the_2e12a6b0()}
-      </p>
-      <div className="grid items-start gap-3 md:grid-cols-2">
+    <section id="report-panels" data-paper-section="a573" className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <h2 className="font-display text-[28px] font-extrabold leading-[105%] tracking-[-0.02em] text-base-content sm:text-[40px]">
+            {m.web_beyond_the_score_48016951()}
+          </h2>
+          <p className="text-sm leading-[150%] text-muted">
+            {"Signals we track, but never score."}
+          </p>
+        </div>
+        <p className="max-w-[360px] text-[15px] leading-[155%] text-muted">
+          {m.web_these_checks_do_not_change_the_2e12a6b0()}
+        </p>
+      </div>
+      <div className="grid items-start gap-4 md:grid-cols-2">
         {report.panels.map((panel) => (
-          <ResultDisclosure
+          <details
             key={panel.id}
             id={`panel-${panel.id}`}
-            icon={panelIcons[panel.id]}
-            title={panel.label}
-            subtitle={panel.note}
-            className="[&>div]:p-0"
+            open
+            data-panel-disclosure=""
+            className="result-disclosure overflow-hidden rounded-[20px] border border-border bg-base-200"
           >
-            {site !== "webmcpaudit" && <PanelCounts panel={panel} />}
-            {panel.checkpoints
-              .filter((cp) => cp.status !== "skip" || panel.id === "usage_preferences")
-              .map((cp) => (
-                <CheckpointResult
-                  key={cp.checkpoint_id}
-                  checkpoint={cp}
-                  showPoints={panel.id === "bonus"}
-                />
-              ))}
-          </ResultDisclosure>
+            <summary className="flex cursor-pointer items-start gap-3 p-6 pb-4 hover:bg-base-content/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-base-300 text-base-content">
+                <span className={cx(panelIcons[panel.id], "size-[18px]")} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[22px] font-extrabold leading-[115%] tracking-[-0.015em] text-base-content">
+                  {panel.label}
+                </span>
+                <span className="mt-1.5 block text-sm leading-[150%] text-muted">{panel.note}</span>
+              </span>
+              <span
+                className="result-disclosure-caret ph-caret-down mt-1 size-4 shrink-0 text-muted transition-transform duration-200"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="border-t border-border">
+              {site !== "webmcpaudit" && <PanelCounts panel={panel} />}
+              <div className="px-2 pb-1">
+                {panel.checkpoints
+                  .filter((cp) => cp.status !== "skip" || panel.id === "usage_preferences")
+                  .map((cp) => (
+                    <CheckpointResult
+                      key={cp.checkpoint_id}
+                      checkpoint={cp}
+                      showPoints={panel.id === "bonus"}
+                    />
+                  ))}
+              </div>
+            </div>
+          </details>
         ))}
       </div>
     </section>
