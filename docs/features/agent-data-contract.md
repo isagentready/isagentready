@@ -97,7 +97,7 @@ Other parts of the file stay hand-written. `mix isagentready.openapi --check` fa
 | `get_checkpoint_stats` | Aggregate rates per checkpoint. Optional `id` and the list filters. |
 | `resources/templates/list` | `isagentready://methodology/{version}` (`current` is allowed) and `isagentready://checkpoints/{id}`. |
 
-Each tool has an `inputSchema` and an `outputSchema`. The new tools are MCP only. WebMCP does not expose them.
+Each tool has a strict `inputSchema` (`additionalProperties: false`) and omits `outputSchema` to keep `tools/list` compact. Tool responses include `structuredContent` and a bounded, null-stripped text block. The checkpoint tools are MCP only; WebMCP does not expose them. `/mcp` supports `?read_only=true` and `?toolsets=scans,checkpoints,monitoring` scoping, and hides owner monitoring tools when no `Authorization: Bearer` header is present.
 
 The server-side skill `fix-checkpoints` (in `AgentContract.skills/0`) describes the fix workflow: `get_scan_results` with `only_failing`, then `get_checkpoint`, the fix steps, the verify command with consent, and a rescan.
 

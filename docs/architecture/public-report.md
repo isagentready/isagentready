@@ -50,7 +50,7 @@ const builder = makeReportBuilder({
 | Compare page | `buildComparison(builder, left, right)` | `Comparison.build/2` |
 | Monitoring evaluation and history | `compareScans(builder, left, right)` | `Diff.compare/2` |
 | MCP `list_checkpoints`, `get_checkpoint`, `get_methodology`, `get_checkpoint_stats`; A2A `explain_checkpoint` | `listCheckpoints`, `getCheckpoint`, `methodologyDocument`, `checkpointStats` | `CheckpointQuery.*` |
-| `openapi.json`, MCP `outputSchema`, A2A data schema | `jsonSchemaDocument(ReportV3)`, `contractComponents()` | `output_schema_v3/0`, `mix isagentready.openapi` |
+| `openapi.json`, A2A data schema | `jsonSchemaDocument(ReportV3)`, `contractComponents()` | `output_schema_v3/0`, `mix isagentready.openapi` |
 
 The input of every builder function is a `StoredScan`: the R2 scan document, decoded with `decodeStoredScan`. Each builder function returns a `Result`. It fails with `InvalidPublicDomain` only when the domain has no host. A website row always has a valid domain, so the failure is a defect of the caller.
 

@@ -50,9 +50,10 @@ import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
+import type { McpScope } from "./agentContract.ts";
 import { monitoringTool } from "./monitoringTools.ts";
 import { toolError, toolJson } from "./results.ts";
-import type { Fields } from "./protocol.ts";
+import { type Fields, isFields } from "./protocol.ts";
 
 /** What a tool call knows of its request. */
 export interface ToolContext {
@@ -60,6 +61,7 @@ export interface ToolContext {
   readonly clientIp: string;
   /** `bearer_token/1`: the token of `Authorization: Bearer <token>`, or `""`. */
   readonly bearer: string;
+  readonly scope: McpScope;
   readonly settings: InitiationSettings;
 }
 
@@ -325,9 +327,57 @@ const getRankings = (args: Fields) =>
     });
   });
 
+/** Compact projection of one checkpoint definition for list and methodology overview calls. */
+const compactCheckpointSummary = (value: unknown): unknown => {
+  if (!isFields(value)) {
+    return value;
+  }
+  const aggregate = value["aggregate"];
+  const rates = isFields(aggregate) ? aggregate["rates"] : undefined;
+  const lifecycle = value["lifecycle"];
+  const retired = isFields(lifecycle) ? lifecycle["retired"] : undefined;
+  return {
+    id: value["id"],
+    legacy_id: value["legacy_id"],
+    name: value["name"],
+    stage: value["stage"],
+    strength: value["strength"],
+    category: value["category"],
+    ar_practice_ids: value["ar_practice_ids"],
+    ar_mapping: value["ar_mapping"],
+    ...(typeof retired === "string" ? { retired } : {}),
+    ...(rates === undefined ? {} : { rates }),
+  };
+};
+
+const compactCheckpoints = (value: unknown): unknown => {
+  if (!isFields(value) || !Arr.isArray(value["checkpoints"])) {
+    return value;
+  }
+  return {
+    ...value,
+    checkpoints: Arr.map(value["checkpoints"], compactCheckpointSummary),
+    hint: "Call get_checkpoint with a checkpoint id for full fix steps, code examples, and verify commands.",
+  };
+};
+
+/** Compacts inline checkpoints on `get_methodology` only for the `spec` document. */
+const compactMethodology =
+  (args: Fields) =>
+  (value: unknown): unknown => {
+    const doc = args["document"];
+    return doc === undefined || doc === "spec" ? compactCheckpoints(value) : value;
+  };
+
 /** `query_result/1` of a checkpoint query. */
-const queryResult = <A>(result: Result.Result<A, { readonly message: string }>): Fields =>
-  Result.match(result, { onFailure: (error) => toolError(error.message), onSuccess: toolJson });
+const queryResult = <A>(
+  result: Result.Result<A, { readonly message: string }>,
+  project: (value: unknown) => unknown = (value) => value,
+): Fields =>
+  Result.match(result, {
+    onFailure: (error) => toolError(error.message),
+    onSuccess: (value) => toolJson(project(value)),
+  });
 
 /** The tool result of a failed comparison start. */
 const comparisonFailure = (
@@ -421,9 +471,12 @@ const checkpointTool =
       catalog: Effect.Success<typeof checkpointCatalog>,
       args: Fields,
     ) => Result.Result<unknown, { readonly message: string }>,
+    project?: (args: Fields) => (value: unknown) => unknown,
   ): Tool =>
   (args) =>
-    Effect.map(checkpointCatalog, (catalog) => queryResult(query(catalog, args)));
+    Effect.map(checkpointCatalog, (catalog) =>
+      queryResult(query(catalog, args), project === undefined ? undefined : project(args)),
+    );
 
 const ownerTool =
   (name: string): Tool =>
@@ -453,9 +506,9 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   get_scan_results: withReportOptions((args, options) =>
     getScanResults(text(args, "domain"), options),
   ),
-  list_checkpoints: checkpointTool(listCheckpoints),
+  list_checkpoints: checkpointTool(listCheckpoints, () => compactCheckpoints),
   get_checkpoint: checkpointTool(getCheckpoint),
-  get_methodology: checkpointTool(methodologyDocument),
+  get_methodology: checkpointTool(methodologyDocument, compactMethodology),
   get_checkpoint_stats: checkpointTool(checkpointStats),
   get_rankings: (args) => getRankings(args),
   compare_websites: (args, context) =>

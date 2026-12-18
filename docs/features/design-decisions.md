@@ -903,10 +903,10 @@ reset forms or submit them.
 ### Dual-era MCP delivery
 
 The public IsAgentReady MCP endpoint supports stateless `2026-07-28` and session-oriented legacy
-`2025-03-26`. Report tools retain text fallback and add closed `outputSchema` plus
-`structuredContent`. `resources/list` and `resources/read` expose the fixed
-`ui://isagentready/score-report.html` App. The App is dependency-free and contains no remote scripts
-or dynamic network access.
+`2025-03-26`. Report tools return `structuredContent` alongside a bounded, null-stripped text
+block, and omit `outputSchema` from `tools/list` to keep discovery compact. `resources/list` and
+`resources/read` expose the fixed `ui://isagentready/score-report.html` App. The App is
+dependency-free and contains no remote scripts or dynamic network access.
 
 ### Discoverability observations
 

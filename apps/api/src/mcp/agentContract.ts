@@ -2,23 +2,8 @@
  * The agent tools and task skills. Port of `IsagentreadyWeb.AgentContract`:
  * the one source of the MCP tool list, the Agent Skills index, the skill
  * files and the tool section of `AGENTS.md`.
- *
- * The output schemas of the report and checkpoint tools are the JSON
- * Schemas of `packages/report`, as in Phoenix (`PublicReport.output_schema_v3/0`
- * and `ContractSchema`).
  */
-import { jsonSchemaDocument, jsonSchemaOf } from "@isagentready/report/json-schema";
-import { ReportV4 } from "@isagentready/report/next/report-v4";
 import { domainPattern } from "@isagentready/report/routes";
-import {
-  ChangelogDocument,
-  CheckpointDefinition,
-  CheckpointList,
-  CheckpointStats,
-  MethodologyDocument,
-  ReportV3,
-  ScoringDocument,
-} from "@isagentready/report/schema";
 import {
   currentCheckpointCount,
   currentMethodologyVersion,
@@ -26,7 +11,6 @@ import {
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Record from "effect/Record";
 import * as Str from "effect/String";
 import { SCORECARD_URI } from "./scorecard.ts";
 
@@ -45,14 +29,24 @@ type JsonObject = Readonly<Record<string, unknown>>;
 
 type Channel = "mcp" | "webmcp";
 
+type Toolset = "scans" | "checkpoints" | "monitoring";
+
 /** One tool definition. */
 interface ToolDefinition extends JsonObject {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;
-  readonly outputSchema: JsonObject;
-  readonly annotations: JsonObject;
-  readonly _meta: JsonObject & { readonly "io.isagentready/channels": ReadonlyArray<Channel> };
+  readonly annotations: {
+    readonly readOnlyHint: boolean;
+    readonly destructiveHint: boolean;
+    readonly idempotentHint: boolean;
+    readonly openWorldHint: boolean;
+  };
+  readonly _meta: JsonObject & {
+    readonly "io.isagentready/auth": string;
+    readonly "io.isagentready/channels": ReadonlyArray<Channel>;
+    readonly "io.isagentready/toolset": Toolset;
+  };
 }
 
 const CATEGORIES = [
@@ -85,60 +79,48 @@ const objectSchema = (
 });
 
 const uuidSchema: JsonObject = { type: "string", format: "uuid" };
-const nullableUuidSchema: JsonObject = { type: ["string", "null"], format: "uuid" };
-const nullableStringSchema: JsonObject = { type: ["string", "null"] };
-const nullableDateTimeSchema: JsonObject = { type: ["string", "null"], format: "date-time" };
 const urlSchema = (description?: string): JsonObject => ({
   type: "string",
   ...(description === undefined ? {} : { description }),
   pattern: "^https?://.+",
 });
 
-const readAnnotations: JsonObject = {
+/** Closed-world reads against IsAgentReady's own database and checkpoint catalog. */
+const readAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,
-  openWorldHint: true,
-};
+  openWorldHint: false,
+} as const;
 
-const mutationAnnotations: JsonObject = {
+/** Open-world actions that contact external sites or trigger external side effects. */
+const mutationAnnotations = {
   readOnlyHint: false,
   destructiveHint: false,
   idempotentHint: false,
   openWorldHint: true,
-};
+} as const;
 
 const tool = (
   name: string,
   description: string,
   inputSchema: JsonObject,
-  outputSchema: JsonObject,
   auth: string,
+  toolset: Toolset,
   extraMeta: JsonObject = {},
-  annotations: JsonObject = readAnnotations,
+  annotations: ToolDefinition["annotations"] = readAnnotations,
   channels: ReadonlyArray<Channel> = ["mcp", "webmcp"],
 ): ToolDefinition => ({
   name,
   description,
   inputSchema,
-  outputSchema,
   annotations,
-  _meta: { ...extraMeta, "io.isagentready/auth": auth, "io.isagentready/channels": channels },
-});
-
-const scanStateSchema = objectSchema(
-  {
-    state: { type: "string", enum: ["started", "pending", "running", "not_found"] },
-    domain: { type: "string" },
-    message: { type: "string" },
-    report_url: nullableStringSchema,
+  _meta: {
+    ...extraMeta,
+    "io.isagentready/auth": auth,
+    "io.isagentready/channels": channels,
+    "io.isagentready/toolset": toolset,
   },
-  ["state", "domain", "message", "report_url"],
-);
-
-const reportOrStateSchema = (): JsonObject => ({
-  type: "object",
-  oneOf: [jsonSchemaDocument(ReportV3), jsonSchemaDocument(ReportV4), scanStateSchema],
 });
 
 const contractVersionSchema: JsonObject = {
@@ -154,311 +136,13 @@ const localeSchema: JsonObject = {
   description: "Report locale. The default is en.",
 };
 
-const rankingsSchema = objectSchema(
-  {
-    rankings: {
-      type: "array",
-      items: objectSchema(
-        {
-          domain: { type: "string" },
-          overall_score: { type: "integer", minimum: 0, maximum: 100 },
-          letter_grade: { type: "string" },
-          methodology_version: { type: "string" },
-          completed_at: nullableDateTimeSchema,
-        },
-        ["domain", "overall_score", "letter_grade", "methodology_version", "completed_at"],
-      ),
-    },
-    total: { type: "integer", minimum: 0 },
-  },
-  ["rankings", "total"],
-);
-
-const comparisonSchema = (): JsonObject => {
-  const siteSummary = objectSchema(
-    {
-      domain: { type: "string" },
-      overall_score: { type: ["integer", "null"], minimum: 0, maximum: 100 },
-      letter_grade: { type: ["string", "null"] },
-      methodology_version: nullableStringSchema,
-    },
-    ["domain", "overall_score", "letter_grade", "methodology_version"],
-  );
-  const readyProperties = {
-    state: { type: "string", enum: ["ready"] },
-    left: siteSummary,
-    right: siteSummary,
-    comparable: { type: "boolean" },
-  };
-  const comparable = objectSchema(
-    {
-      ...readyProperties,
-      winner: { type: "string", enum: ["left", "right", "tie"] },
-      score_gap: { type: "integer", minimum: 0, maximum: 100 },
-      methodology_version: { type: "string" },
-      category_deltas: {
-        type: "array",
-        items: objectSchema(
-          {
-            id: { type: "string" },
-            left: { type: "integer", minimum: 0, maximum: 100 },
-            right: { type: "integer", minimum: 0, maximum: 100 },
-            delta: { type: "integer", minimum: -100, maximum: 100 },
-          },
-          ["id", "left", "right", "delta"],
-        ),
-      },
-      checkpoint_changes: {
-        type: "array",
-        items: objectSchema(
-          {
-            id: { type: "string" },
-            left: nullableStringSchema,
-            right: nullableStringSchema,
-            score_delta: { type: "integer" },
-          },
-          ["id", "left", "right", "score_delta"],
-        ),
-      },
-    },
-    [
-      "state",
-      "left",
-      "right",
-      "comparable",
-      "winner",
-      "score_gap",
-      "methodology_version",
-      "category_deltas",
-      "checkpoint_changes",
-    ],
-  );
-  const incomparable = objectSchema(
-    {
-      ...readyProperties,
-      reason: {
-        type: "string",
-        enum: [
-          "methodology_changed",
-          "methodology_unavailable",
-          "score_unavailable",
-          "evidence_unavailable",
-        ],
-      },
-    },
-    ["state", "left", "right", "comparable", "reason"],
-  );
-  const scanSide = objectSchema(
-    { domain: { type: "string" }, status: { type: "string" }, scan_id: uuidSchema },
-    ["domain", "status", "scan_id"],
-  );
-  const running = objectSchema(
-    { state: { type: "string", enum: ["running"] }, left: scanSide, right: scanSide },
-    ["state", "left", "right"],
-  );
-  return { type: "object", oneOf: [comparable, incomparable, running] };
-};
-
-const monitoringActionSchema = objectSchema(
-  {
-    state: { type: "string", enum: ["updated", "queued"] },
-    site_id: uuidSchema,
-    message: { type: "string" },
-  },
-  ["state", "site_id", "message"],
-);
-
-const acceptedActionSchema = (state: string): JsonObject =>
-  objectSchema({ state: { type: "string", enum: [state] }, message: { type: "string" } }, [
-    "state",
-    "message",
-  ]);
-
-const monitoringScanProjectionSchema = objectSchema(
-  {
-    scan_id: uuidSchema,
-    methodology_version: { type: "string" },
-    profile_score: { type: ["integer", "null"], minimum: 0, maximum: 100 },
-  },
-  ["scan_id", "methodology_version", "profile_score"],
-);
-
-const statusEnum = ["missing", "skip", "fail", "partial", "pass"];
-
-const standardsUpdateSchema = objectSchema(
-  {
-    action_required: { type: "boolean" },
-    from_version: nullableStringSchema,
-    to_version: { type: "string" },
-    practices: {
-      type: "array",
-      items: objectSchema(
-        {
-          checkpoint_id: { type: "string" },
-          change: { type: "string", enum: ["introduced", "revised"] },
-          name: { type: "string" },
-          status: { type: "string", enum: ["pass", "partial", "fail"] },
-          why: nullableStringSchema,
-          recommendation: nullableStringSchema,
-        },
-        ["checkpoint_id", "change", "name", "status", "why", "recommendation"],
-      ),
-    },
-    retired_checkpoint_ids: { type: "array", items: { type: "string" } },
-  },
-  ["action_required", "from_version", "to_version", "practices", "retired_checkpoint_ids"],
-);
-
-const evaluationProperties: JsonObject = {
-  run_id: uuidSchema,
-  schema_version: { type: "string" },
-  site_id: uuidSchema,
-  policy: objectSchema(
-    {
-      id: uuidSchema,
-      version: { type: "integer", minimum: 1 },
-      profile: { type: "string" },
-    },
-    ["id", "version", "profile"],
-  ),
-  baseline: monitoringScanProjectionSchema,
-  current: monitoringScanProjectionSchema,
-  evaluated_at: { type: "string", format: "date-time" },
-  comparison: { type: "string", enum: ["comparable", "methodology_changed", "scan_failed"] },
-  reason: { type: "string", enum: ["score_unavailable"] },
-  conclusion: { type: "string", enum: ["success", "failure", "neutral", "error"] },
-  severity: { type: "string", enum: ["none", "info", "warning", "critical"] },
-  methodology_changed: { type: "boolean" },
-  profile_delta: { type: ["integer", "null"] },
-  standards_update: standardsUpdateSchema,
-  changes: {
-    type: "array",
-    items: objectSchema(
-      {
-        checkpoint_id: { type: "string" },
-        from: { type: "string", enum: statusEnum },
-        to: { type: "string", enum: statusEnum },
-      },
-      ["checkpoint_id", "from", "to"],
-    ),
-  },
-  violations: {
-    type: "array",
-    items: objectSchema(
-      {
-        checkpoint_id: { type: "string" },
-        minimum_status: { type: "string", enum: ["fail", "partial", "pass"] },
-        current_status: { type: "string", enum: statusEnum },
-        excepted: { type: "boolean" },
-        exception_expires_at: nullableDateTimeSchema,
-      },
-      ["checkpoint_id", "minimum_status", "current_status", "excepted"],
-    ),
-  },
-};
-
-const legacyEvaluationKeys = [
-  "schema_version",
-  "run_id",
-  "conclusion",
-  "severity",
-  "methodology_changed",
-];
-
-const monitoringEvaluationSchema: JsonObject = {
-  type: "object",
-  description: "A current persisted comparison or a known legacy persisted result.",
-  oneOf: [
-    objectSchema(evaluationProperties, [
-      "schema_version",
-      "run_id",
-      "site_id",
-      "policy",
-      "baseline",
-      "current",
-      "evaluated_at",
-      "comparison",
-      "conclusion",
-      "severity",
-      "methodology_changed",
-      "changes",
-      "violations",
-    ]),
-    objectSchema(
-      Record.filter(evaluationProperties, (_value, key) => Arr.contains(legacyEvaluationKeys, key)),
-      legacyEvaluationKeys,
-    ),
-  ],
-};
-
-const monitoringRunSchema = objectSchema(
-  {
-    id: uuidSchema,
-    scan_id: nullableUuidSchema,
-    policy_id: nullableUuidSchema,
-    baseline_scan_id: nullableUuidSchema,
-    scheduled_for: nullableDateTimeSchema,
-    status: { type: "string" },
-    conclusion: nullableStringSchema,
-    severity: nullableStringSchema,
-    methodology_changed: { type: "boolean" },
-    result: { oneOf: [monitoringEvaluationSchema, { type: "null" }] },
-    evaluated_at: nullableDateTimeSchema,
-  },
-  [
-    "id",
-    "scan_id",
-    "policy_id",
-    "baseline_scan_id",
-    "scheduled_for",
-    "status",
-    "conclusion",
-    "severity",
-    "methodology_changed",
-    "result",
-    "evaluated_at",
-  ],
-);
-
-const monitoringPolicySchema = objectSchema(
-  {
-    id: uuidSchema,
-    version: { type: "integer", minimum: 1 },
-    schema_version: { type: "string" },
-    methodology_version: { type: "string" },
-    profile: { type: "string" },
-    baseline_scan_id: uuidSchema,
-    required_checks: { type: "array", items: { type: "object" } },
-    exceptions: { type: "array", items: { type: "object" } },
-    created_at: nullableDateTimeSchema,
-  },
-  [
-    "id",
-    "version",
-    "schema_version",
-    "methodology_version",
-    "profile",
-    "baseline_scan_id",
-    "required_checks",
-    "exceptions",
-    "created_at",
-  ],
-);
-
-const monitoringStatusSchema: JsonObject = {
-  type: "object",
-  description:
-    "The latest evaluation, or a serialized run while no evaluation result is available.",
-  oneOf: [monitoringEvaluationSchema, monitoringRunSchema],
-};
-
 const confirmedMonitoringTool = (name: string, description: string): ToolDefinition =>
   tool(
     name,
     description,
     objectSchema({ site_id: uuidSchema, confirm: { type: "boolean" } }, ["site_id", "confirm"]),
-    monitoringActionSchema,
     "browser_session",
+    "monitoring",
     {},
     mutationAnnotations,
     ["webmcp"],
@@ -484,17 +168,17 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
   return [
     tool(
       "list_checkpoints",
-      "List the checkpoint definitions with stable id, AR mapping, stage, strength, evidence, fix steps, verify command and aggregate rates.",
+      "List compact checkpoint summaries (id, stage, strength, category, AR mapping). Use get_checkpoint for full fix steps and verify commands.",
       objectSchema({ ...idFilters, version, include_retired: { type: "boolean" } }),
-      jsonSchemaOf(CheckpointList),
       "none",
+      "checkpoints",
       {},
       readAnnotations,
       ["mcp"],
     ),
     tool(
       "get_checkpoint",
-      "Get one checkpoint definition by stable id (ia.robots-txt) or legacy id (1.1). Give a domain to fill the verify command.",
+      "Get one full checkpoint definition (fix steps, code example, verify command) by stable id (ia.robots-txt) or legacy id (1.1). Pass domain to fill verify.",
       objectSchema(
         {
           id: { type: "string", description: "Stable id or legacy id." },
@@ -507,15 +191,15 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
         },
         ["id"],
       ),
-      jsonSchemaOf(CheckpointDefinition),
       "none",
+      "checkpoints",
       {},
       readAnnotations,
       ["mcp"],
     ),
     tool(
       "get_methodology",
-      "Get the versioned methodology: the spec document (stages, AR practices, changelog, definitions), the scoring policy or the changelog.",
+      "Get versioned methodology docs: spec (default, compact overview without full checkpoint bodies), scoring (weights and grades), or changelog.",
       objectSchema({
         version,
         document: {
@@ -524,28 +208,21 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
           description: "The default is spec. The spec holds no weights or points.",
         },
       }),
-      {
-        type: "object",
-        oneOf: [
-          jsonSchemaOf(MethodologyDocument),
-          jsonSchemaOf(ScoringDocument),
-          jsonSchemaOf(ChangelogDocument),
-        ],
-      },
       "none",
+      "checkpoints",
       {},
       readAnnotations,
       ["mcp"],
     ),
     tool(
       "get_checkpoint_stats",
-      "Get aggregate scanner data per checkpoint from the latest published benchmark: pass, partial, fail and skip rates.",
+      "Get benchmark pass, partial, fail, and skip rates per checkpoint. Prefer over list_checkpoints when you only need aggregate rates.",
       objectSchema({
         ...idFilters,
         id: { type: "string", description: "Stable id or legacy id." },
       }),
-      jsonSchemaOf(CheckpointStats),
       "none",
+      "checkpoints",
       {},
       readAnnotations,
       ["mcp"],
@@ -556,7 +233,7 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
 const ownerBearerTools = (): ReadonlyArray<ToolDefinition> => [
   tool(
     "get_monitoring_history",
-    "Read authorized monitoring history, including standards updates and readiness changes.",
+    "List past monitoring runs for a site, newest first (requires Bearer token). Defaults to limit=25 (max 100); pass before cursor to paginate.",
     objectSchema(
       {
         site_id: uuidSchema,
@@ -565,29 +242,29 @@ const ownerBearerTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["site_id"],
     ),
-    objectSchema({ runs: { type: "array", items: monitoringRunSchema } }, ["runs"]),
     "owner_bearer",
+    "monitoring",
   ),
   tool(
     "get_monitoring_diff",
-    "Read one authorized monitoring change report, including any standards update.",
+    "Read one monitoring change report and standards update by run_id (requires Bearer token). Use after get_monitoring_status or get_monitoring_history.",
     objectSchema({ site_id: uuidSchema, run_id: uuidSchema }, ["site_id", "run_id"]),
-    monitoringEvaluationSchema,
     "owner_bearer",
+    "monitoring",
   ),
   tool(
     "get_monitoring_policy",
-    "Read the authorized immutable monitoring policy currently applied to a site.",
+    "Read the active immutable monitoring policy (profile, required checks, exceptions) for a site (requires Bearer token).",
     objectSchema({ site_id: uuidSchema }, ["site_id"]),
-    monitoringPolicySchema,
     "owner_bearer",
+    "monitoring",
   ),
   tool(
     "get_monitoring_status",
-    "Read the latest authorized monitoring outcome and see whether content, capabilities, or current standards require action.",
+    "Read the latest monitoring outcome for a site (requires Bearer token). Start here before get_monitoring_diff or get_monitoring_history.",
     objectSchema({ site_id: uuidSchema }, ["site_id"]),
-    monitoringStatusSchema,
     "owner_bearer",
+    "monitoring",
   ),
 ];
 
@@ -602,8 +279,8 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["url", "email"],
     ),
-    acceptedActionSchema("verification_sent"),
     "browser_session",
+    "monitoring",
     {},
     mutationAnnotations,
     ["webmcp"],
@@ -615,8 +292,8 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
       "site_id",
       "schedule",
     ]),
-    monitoringActionSchema,
     "browser_session",
+    "monitoring",
     {},
     mutationAnnotations,
     ["webmcp"],
@@ -644,8 +321,8 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["site_id", "schedule", "confirm"],
     ),
-    monitoringActionSchema,
     "browser_session",
+    "monitoring",
     {},
     mutationAnnotations,
     ["webmcp"],
@@ -661,8 +338,8 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["domain", "email"],
     ),
-    acceptedActionSchema("verification_sent"),
     "browser_session",
+    "scans",
     {},
     mutationAnnotations,
     ["webmcp"],
@@ -673,7 +350,7 @@ const browserSessionTools = (): ReadonlyArray<ToolDefinition> => [
 const allTools = (): ReadonlyArray<ToolDefinition> => [
   tool(
     "scan_website",
-    "Scan a website and return a cached report when cooldown applies (contract 3.2 by default, or 4.0 on opt-in).",
+    "Start a fresh website scan (returns cached report during cooldown). Default contract_version=3.2, locale=en. Use get_scan_results to read without scanning.",
     objectSchema(
       {
         url: urlSchema("Full website URL, including http or https."),
@@ -682,14 +359,14 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["url"],
     ),
-    reportOrStateSchema(),
     "none",
+    "scans",
     { "ui/resourceUri": SCORECARD_URI },
     mutationAnnotations,
   ),
   tool(
     "get_scan_results",
-    "Get the latest scan report without starting a new scan (contract 3.2 by default, or 4.0 on opt-in).",
+    "Read the latest stored scan report without starting a new scan. Default contract_version=3.2, locale=en, only_failing=false. Set only_failing=true for a smaller fix list.",
     objectSchema(
       {
         domain: { type: "string", description: "Bare domain, for example example.com." },
@@ -703,24 +380,24 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["domain"],
     ),
-    reportOrStateSchema(),
     "none",
+    "scans",
     { "ui/resourceUri": SCORECARD_URI },
   ),
   tool(
     "get_rankings",
-    "Get compact public rankings of the scored websites.",
+    "Read compact public rankings of scored websites. Defaults to limit=50 (max 100). Filter by industry slug or grade_range.",
     objectSchema({
       industry: { type: "string" },
       grade_range: { type: "string", enum: ["high", "mid", "low"] },
       limit: { type: "integer", minimum: 1, maximum: 100 },
     }),
-    rankingsSchema,
     "none",
+    "scans",
   ),
   tool(
     "compare_websites",
-    "Compare two websites using complete scans and methodology-safe readiness deltas.",
+    "Compare two websites with methodology-safe deltas. Starts missing scans (uses scan quota) and returns running until both complete.",
     objectSchema(
       {
         url_a: urlSchema("First full public website URL."),
@@ -728,8 +405,8 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
       },
       ["url_a", "url_b"],
     ),
-    comparisonSchema(),
     "none",
+    "scans",
     {},
     mutationAnnotations,
   ),
@@ -740,11 +417,92 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
 
 const TOOLS = allTools();
 
+/** Per-caller scoping options for `/mcp`. */
+export interface McpScope {
+  readonly hasBearer: boolean;
+  readonly readOnly: boolean;
+  readonly toolsets: ReadonlyArray<Toolset> | undefined;
+}
+
+const VALID_TOOLSETS: ReadonlyArray<Toolset> = ["scans", "checkpoints", "monitoring"];
+
+/** Parses a comma-separated `toolsets` query parameter into valid toolset names. */
+export const parseToolsets = (raw: string | null): ReadonlyArray<Toolset> | undefined => {
+  if (raw === null) {
+    return undefined;
+  }
+  const requested = Arr.map(Str.split(raw, ","), (part) => Str.toLowerCase(Str.trim(part)));
+  return Arr.filter(VALID_TOOLSETS, (toolset) => Arr.contains(requested, toolset));
+};
+
+/** Whether a tool is allowed by explicit query filters (`read_only`, `toolsets`). */
+export const isToolInQueryScope = (definition: ToolDefinition, scope: McpScope): boolean => {
+  if (scope.readOnly && !definition.annotations.readOnlyHint) {
+    return false;
+  }
+  if (
+    scope.toolsets !== undefined &&
+    !Arr.contains(scope.toolsets, definition._meta["io.isagentready/toolset"])
+  ) {
+    return false;
+  }
+  return true;
+};
+
 /** `tools/1`: the tools of one delivery channel. */
 export const tools = (channel: Channel): ReadonlyArray<ToolDefinition> =>
   Arr.filter(TOOLS, (definition) =>
     Arr.contains(definition._meta["io.isagentready/channels"], channel),
   );
+
+/** The MCP tools visible to a caller after bearer, `read_only`, and `toolsets` scoping. */
+export const scopedMcpTools = (scope: McpScope): ReadonlyArray<ToolDefinition> =>
+  Arr.filter(tools("mcp"), (definition) => {
+    if (definition._meta["io.isagentready/auth"] === "owner_bearer" && !scope.hasBearer) {
+      return false;
+    }
+    return isToolInQueryScope(definition, scope);
+  });
+
+/** Builds dynamic `initialize` instructions matching only the caller's enabled tools. */
+export const mcpInstructions = (enabled: ReadonlyArray<ToolDefinition>): string => {
+  const names = new Set(Arr.map(enabled, (definition) => definition.name));
+  if (names.size === 0) {
+    return "IsAgentReady measures website AI agent readiness. No tools are enabled for this caller scope.";
+  }
+  const parts: Array<string> = ["IsAgentReady measures website AI agent readiness."];
+  if (names.has("scan_website") && names.has("get_scan_results")) {
+    parts.push(
+      "Start a fresh scan with scan_website, then poll with get_scan_results (set only_failing=true for a compact fix list).",
+    );
+  } else if (names.has("get_scan_results")) {
+    parts.push(
+      "Read stored scan reports with get_scan_results (set only_failing=true for a compact fix list).",
+    );
+  } else if (names.has("scan_website")) {
+    parts.push("Start a fresh scan with scan_website.");
+  }
+  if (names.has("list_checkpoints") && names.has("get_checkpoint")) {
+    parts.push(
+      "Browse checkpoint ids with list_checkpoints and fetch full fix steps with get_checkpoint.",
+    );
+  } else if (names.has("get_checkpoint")) {
+    parts.push("Fetch full checkpoint fix steps and verify commands with get_checkpoint.");
+  } else if (names.has("list_checkpoints")) {
+    parts.push("Browse checkpoint summaries with list_checkpoints.");
+  }
+  if (names.has("get_monitoring_status")) {
+    const followUps = Arr.filter(["get_monitoring_diff", "get_monitoring_history"], (name) =>
+      names.has(name),
+    );
+    parts.push(
+      followUps.length > 0
+        ? `For owner monitoring, start with get_monitoring_status, then use ${Arr.join(followUps, " or ")} for details.`
+        : "For owner monitoring, read the latest outcome with get_monitoring_status.",
+    );
+  }
+  return Arr.join(parts, " ");
+};
 
 /** `tool/2`: one tool of a delivery channel. */
 export const toolOf = (name: string, channel: Channel): Option.Option<ToolDefinition> =>
