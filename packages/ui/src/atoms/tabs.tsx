@@ -74,9 +74,9 @@ const sizeClasses = (variant: Variant, size: Size): string => {
 
 const iconSizes: Readonly<Record<Size, string>> = { sm: "size-3.5", md: "size-4" };
 
-// The default and chip variants style the state from the ARIA attribute, so a client
-// behaviour can change the active item without a new render.
-const ariaStyled: Readonly<Record<"default" | "chip", Readonly<Record<Mode, string>>>> = {
+// These variants style the state from the ARIA attribute, so a client behaviour can change the
+// active item without a new render.
+const ariaStyled: Readonly<Record<Exclude<Variant, "pill">, Readonly<Record<Mode, string>>>> = {
   default: {
     tabs: "relative z-1 rounded-full text-base-content/65 not-aria-selected:hover:text-base-content/85 aria-selected:text-base-content aria-selected:font-medium",
     toggle:
@@ -87,25 +87,20 @@ const ariaStyled: Readonly<Record<"default" | "chip", Readonly<Record<Mode, stri
     toggle:
       "min-h-11 rounded-full font-medium bg-base-content/[0.06] hover:bg-base-content/[0.1] aria-checked:bg-primary/15 aria-checked:text-primary",
   },
+  underline: {
+    tabs: "border-b-2 border-transparent font-medium text-muted not-aria-selected:hover:border-base-content/20 not-aria-selected:hover:text-base-content aria-selected:border-base-content aria-selected:font-semibold aria-selected:text-base-content",
+    toggle:
+      "border-b-2 border-transparent font-medium text-muted not-aria-checked:hover:border-base-content/20 not-aria-checked:hover:text-base-content aria-checked:border-base-content aria-checked:font-semibold aria-checked:text-base-content",
+  },
 };
 
-const stateStyled: Readonly<
-  Record<"pill" | "underline", readonly [active: string, inactive: string]>
-> = {
-  pill: [
-    "bg-primary text-primary-content rounded-full font-medium",
-    "text-base-content/65 rounded-full hover:text-base-content hover:bg-base-content/[0.08]",
-  ],
-  underline: [
-    "text-base-content font-semibold border-b-2 border-base-content",
-    "text-muted font-medium border-b-2 border-transparent hover:text-base-content hover:border-base-content/20",
-  ],
-};
+const pillClasses = (active: boolean): string =>
+  active
+    ? "bg-primary text-primary-content rounded-full font-medium"
+    : "text-base-content/65 rounded-full hover:text-base-content hover:bg-base-content/[0.08]";
 
 const variantClasses = (variant: Variant, mode: Mode, active: boolean): string =>
-  variant === "default" || variant === "chip"
-    ? ariaStyled[variant][mode]
-    : stateStyled[variant][active ? 0 : 1];
+  variant === "pill" ? pillClasses(active) : ariaStyled[variant][mode];
 
 const badgeClasses = (variant: Variant, active: boolean): string => {
   if (!active) {
