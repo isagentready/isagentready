@@ -39,8 +39,11 @@ const highlighted = (page: Page, group: string): Promise<ReadonlyArray<string>> 
   page.locator(`#${group} [role="tab"]`).evaluateAll(async (tabs) => {
     await Promise.all(document.getAnimations().map((animation) => animation.finished));
     return tabs.flatMap((tab) => {
-      const { borderBottomColor, color, fontWeight } = getComputedStyle(tab);
-      return borderBottomColor === color && Number(fontWeight) >= 600 ? [tab.textContent] : [];
+      const { borderBottomColor, borderBottomStyle, borderBottomWidth, color, fontWeight } =
+        getComputedStyle(tab);
+      const underlined =
+        borderBottomColor === color && borderBottomStyle === "solid" && borderBottomWidth === "2px";
+      return underlined && Number(fontWeight) >= 600 ? [tab.textContent] : [];
     });
   });
 
