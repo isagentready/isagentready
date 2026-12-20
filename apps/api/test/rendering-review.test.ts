@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import { ogFontBytes } from "@isagentready/rendering/fonts";
-import { OG_CARD_VERSION, ogObjectKey } from "@isagentready/rendering/keys";
+import { isPng, OG_CARD_VERSION, ogObjectKey } from "@isagentready/rendering/keys";
 import { signDownloadToken } from "@isagentready/rendering/download-token";
 import { initWasm } from "@resvg/resvg-wasm";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm?inline";
@@ -334,6 +334,35 @@ describe("OG lock", () => {
         expect(image._tag === "Image" && image.png).toBe(earlier.bytes);
         expect(recorder.ogLocks.size).toBe(0);
       }).pipe(Effect.provide(baseLayer(recorder, scanRecorder, staleFirstRead)));
+    }),
+  );
+
+  it.effect("serves the rendered image and frees the lock when the store fails", () =>
+    Effect.gen(function* () {
+      const scanRecorder = yield* makeRecorder;
+      const recorder = yield* makeRenderRecorder;
+      const failingStore = Layer.effect(
+        RenderBucket,
+        Effect.map(Effect.service(RenderBucket), (bucket) =>
+          RenderBucket.of({
+            ...bucket,
+            create: (key) => Effect.fail(new RenderStorageFailed({ key, message: "R2 down" })),
+          }),
+        ),
+      ).pipe(Layer.provide(renderTestServices(recorder)));
+      yield* Effect.gen(function* () {
+        yield* completedScan("site.example.com");
+        const image = yield* ogImage({
+          domain: "site.example.com",
+          scanId: undefined,
+          site: "isagentready",
+          clientIp: "192.0.2.9",
+          holder: "h",
+        });
+        expect(image._tag === "Image" && isPng(image.png)).toBe(true);
+        expect(recorder.objects.size).toBe(0);
+        expect(recorder.ogLocks.size).toBe(0);
+      }).pipe(Effect.provide(baseLayer(recorder, scanRecorder, failingStore)));
     }),
   );
 

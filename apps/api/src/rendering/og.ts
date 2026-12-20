@@ -9,6 +9,8 @@
  *   `/og/` to the API bucket (100 requests an hour per client address); a
  *   miss also takes a unit of `og-render:<address>` (20 an hour), and the
  *   global gate `og-daily` bounds the renders of one day.
+ * - When the store of a new image fails, the request still gets the image. The
+ *   next request renders it again.
  * - The fallback is a redirect to the static default image.
  */
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
@@ -113,7 +115,7 @@ const render = (
   site: ReportSite,
 ): Effect.Effect<
   Option.Option<Uint8Array>,
-  QueryError | ScanDocumentError | RenderStorageFailed | OgRenderFailed,
+  QueryError | ScanDocumentError | OgRenderFailed,
   Scanning | ScanDocumentStore | RenderBucket | OgFonts
 > =>
   Effect.gen(function* () {
@@ -123,10 +125,19 @@ const render = (
     }
     const png = yield* ogPng(ogCard(loaded.value.scan, loaded.value.report, site), yield* OgFonts);
     const bucket = yield* RenderBucket;
-    yield* bucket.create(ogObjectKey(scanId, OG_CARD_VERSION, site), png, {
-      contentType: "image/png",
-      sha256: yield* sha256Hex(png),
-    });
+    // The store only saves the next render: a failed store must not lose this image.
+    yield* bucket
+      .create(ogObjectKey(scanId, OG_CARD_VERSION, site), png, {
+        contentType: "image/png",
+        sha256: yield* sha256Hex(png),
+      })
+      .pipe(
+        Effect.catchTag("@isagentready/api/RenderStorageFailed", (error) =>
+          Effect.logWarning("OG image store failed").pipe(
+            Effect.annotateLogs({ scanId, reason: error.message }),
+          ),
+        ),
+      );
     return Option.some(png);
   });
 

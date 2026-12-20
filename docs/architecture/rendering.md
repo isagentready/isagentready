@@ -288,6 +288,8 @@ The idempotency key is the request id, so a second start of one request is the s
 
 Both live in the private R2 bucket of the scan pipeline (`ScanDocuments`), next to `scans/` and `favicons/`. No object is public: the Worker reads each one and sets the headers. A separate bucket would add a binding and no protection.
 
+When the store of an OG image fails, the route logs `OG image store failed` and still serves the image. The next request renders it again.
+
 ### Download by token
 
 - The token: `r1.<report id>.<expiry in Unix seconds>.<HMAC-SHA256, base64url>`, signed with the first secret of `REPORT_DOWNLOAD_SECRETS` (comma separated; each verifies, so a rotation keeps old links valid). A secret under 32 bytes is left out, and the others still work. A token has one spelling: the expiry has no leading zero. Lifetime 7 days, as in Phoenix.
