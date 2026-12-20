@@ -134,7 +134,7 @@ const render = (
       .pipe(
         Effect.catchTag("@isagentready/api/RenderStorageFailed", (error) =>
           Effect.logWarning("OG image store failed").pipe(
-            Effect.annotateLogs({ scanId, reason: error.message }),
+            Effect.annotateLogs({ scanId, reason: error._tag }),
           ),
         ),
       );
