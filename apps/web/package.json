@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:",
-    "@fallow-cli/beacon": "0.15.0",
+    "@fallow-cli/beacon": "0.16.0",
     "@isagentready/api": "workspace:*",
     "@isagentready/i18n": "workspace:*",
     "@isagentready/monitoring-page": "workspace:*",

@@ -96,8 +96,8 @@ importers:
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
       '@fallow-cli/beacon':
-        specifier: 0.15.0
-        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
+        specifier: 0.16.0
+        version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -129,8 +129,8 @@ importers:
         specifier: 'catalog:'
         version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(072d7a2da6c49ad2e761c57fa1b2f608)
       '@fallow-cli/beacon':
-        specifier: 0.15.0
-        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
+        specifier: 0.16.0
+        version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       '@isagentready/benchmarks':
         specifier: workspace:*
         version: link:../../packages/benchmarks
@@ -211,8 +211,8 @@ importers:
         specifier: 'catalog:'
         version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(072d7a2da6c49ad2e761c57fa1b2f608)
       '@fallow-cli/beacon':
-        specifier: 0.15.0
-        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
+        specifier: 0.16.0
+        version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       '@isagentready/outbound-transport':
         specifier: workspace:*
         version: link:../../lib/outbound-transport
@@ -238,8 +238,8 @@ importers:
         specifier: 'catalog:'
         version: 2.0.0-beta.87(patch_hash=b026ecd2781ad1929a2510a54efa7a267b1f391f7b58c4b3b3f12f1007e9a88a)(072d7a2da6c49ad2e761c57fa1b2f608)
       '@fallow-cli/beacon':
-        specifier: 0.15.0
-        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
+        specifier: 0.16.0
+        version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       '@isagentready/api':
         specifier: workspace:*
         version: link:../api
@@ -693,8 +693,8 @@ importers:
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
       '@fallow-cli/beacon':
-        specifier: 0.15.0
-        version: 0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
+        specifier: 0.16.0
+        version: 0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))
       effect:
         specifier: 'catalog:'
         version: 4.2.0
@@ -1586,8 +1586,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fallow-cli/beacon@0.15.0':
-    resolution: {integrity: sha512-7McFo43/As86QFpcUWC8P4ajAj3+ajybnNQh52gnhnvEHFhsKreqTjhIcvFEPzGS3Zp4OXPEckJjdwxxE/ng7A==}
+  '@fallow-cli/beacon@0.16.0':
+    resolution: {integrity: sha512-UtYnSsEOK/b+VSB+j8U8Ab6g9noldqYsW5u+LTi8k3MzRyQsFMFBiK/510tKE1wVw7X7ME0Ub07w30STNOODpQ==}
     hasBin: true
     peerDependencies:
       '@vercel/functions': ^3.10.4
@@ -6716,7 +6716,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fallow-cli/beacon@0.15.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))':
+  '@fallow-cli/beacon@0.16.0(oxc-coverage-instrument@0.22.0(@babel/core@7.29.16(supports-color@10.2.2)))':
     optionalDependencies:
       oxc-coverage-instrument: 0.22.0(@babel/core@7.29.16(supports-color@10.2.2))
 
