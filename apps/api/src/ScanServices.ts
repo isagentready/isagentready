@@ -103,9 +103,22 @@ export const databaseLayer = (
     Layer.provideMerge(SQL.D1Layer(bindings.database)),
   );
 
+/** The R2 options of a write. The content type and encoding are HTTP metadata, the rest is custom. */
+const writeOptions = (metadata: Readonly<Record<string, string>>) => ({
+  httpMetadata: {
+    contentType: metadata["content-type"] ?? "application/json",
+    contentEncoding: metadata["content-encoding"] ?? "gzip",
+  },
+  customMetadata: Record.filter(
+    metadata,
+    (_value, name) => name !== "content-type" && name !== "content-encoding",
+  ),
+});
+
 /**
  * The R2 adapter of `DocumentBucket`. `create` writes only when no object
- * has the key (`onlyIf: { etagDoesNotMatch: "*" }`): R2 then returns `null`.
+ * has the key (`onlyIf: { etagDoesNotMatch: "*" }`), and `replace` only when
+ * the object has the entity tag. When the condition fails, R2 returns `null`.
  */
 export const documentBucketLayer = (
   bindings: ScanBindings,
@@ -127,15 +140,27 @@ export const documentBucketLayer = (
           bindings.bucket
             .put(key, body, {
               onlyIf: { etagDoesNotMatch: "*" },
-              httpMetadata: {
-                contentType: metadata["content-type"] ?? "application/json",
-                contentEncoding: metadata["content-encoding"] ?? "gzip",
-              },
-              customMetadata: Record.filter(
-                metadata,
-                (_value, name) => name !== "content-type" && name !== "content-encoding",
-              ),
+              ...writeOptions(metadata),
             })
+            .pipe(
+              Effect.map((object) => object !== null),
+              Effect.mapError(storageError(key)),
+              Effect.provideContext(context),
+            ),
+        version: (key) =>
+          bindings.bucket.head(key).pipe(
+            Effect.map((object) =>
+              Option.map(Option.fromNullOr(object), ({ etag, customMetadata }) => ({
+                etag,
+                metadata: customMetadata ?? {},
+              })),
+            ),
+            Effect.mapError(storageError(key)),
+            Effect.provideContext(context),
+          ),
+        replace: (key, etag, body, metadata) =>
+          bindings.bucket
+            .put(key, body, { onlyIf: { etagMatches: etag }, ...writeOptions(metadata) })
             .pipe(
               Effect.map((object) => object !== null),
               Effect.mapError(storageError(key)),

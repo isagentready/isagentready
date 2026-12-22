@@ -15,6 +15,7 @@ import { withDatabase } from "../../../db/test/support/layers.ts";
 import { concat, hex, hmacSha256, utf8 } from "../../src/Crypto.ts";
 import { CheckoutUnavailable, DestinationRefused } from "../../src/Errors.ts";
 import { DestinationCheck } from "../../src/Orders.ts";
+import type { ClaimedRun } from "../../src/Runs.ts";
 import {
   defaultPlans,
   SiteAuditSettings,
@@ -98,3 +99,6 @@ export const signature = (
 /** JSON text of a test value. A test value always encodes. */
 export const jsonText = (value: unknown): Effect.Effect<string> =>
   Effect.orDie(Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(value));
+
+/** The claim of the first attempt of a run, for the steps of that attempt. */
+export const firstAttempt = (runId: string): ClaimedRun => ({ runId, generation: 0, attempt: 1 });

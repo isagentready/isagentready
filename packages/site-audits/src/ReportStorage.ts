@@ -1,7 +1,8 @@
 /**
  * The stored audit reports in R2: `site-audits/<run id>/<generation>.json`,
- * gzip. Each generation has its own object, written only when absent, so a
- * retry or two racing last steps keep one report and one digest.
+ * gzip. Each generation has its own object. Two racing last steps of an attempt
+ * keep one report and one digest, and a later attempt replaces the report of an
+ * earlier one (`putReportObject`).
  */
 import { ScanDocumentError } from "@isagentready/db/Errors";
 import { DocumentBucket } from "@isagentready/db/ScanDocumentStore";
@@ -24,8 +25,8 @@ export const reportStoreLayer: Layer.Layer<ReportStore, never, DocumentBucket> =
   ReportStore,
   Effect.map(Effect.service(DocumentBucket), (bucket) =>
     ReportStore.of({
-      putOnce: (runId, generation, report) =>
-        putReportObject(bucket, runId, generation, report).pipe(
+      putOnce: (runId, claim, report) =>
+        putReportObject(bucket, runId, claim, report).pipe(
           Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3 }),
           Effect.orDie,
         ),

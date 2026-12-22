@@ -22,7 +22,7 @@ import {
 import type { CrawlState } from "../src/Crawler.ts";
 import { type PageStep, skipNextPage } from "../src/Engine.ts";
 import { auditStep, claimAuditRun, memoryReportStore, skipAuditPage } from "../src/Runs.ts";
-import { auditLayer } from "./support/layers.ts";
+import { auditLayer, firstAttempt } from "./support/layers.ts";
 import { fakeCheckers, fakeTraining, makeNetwork } from "./support/network.ts";
 
 const scanOptions = { checkers: fakeCheckers, trainingExposure: fakeTraining };
@@ -214,8 +214,10 @@ describe("a page that stops the runner", () => {
     Effect.gen(function* () {
       const id = yield* purchase;
       yield* claimAuditRun(id, 1, 0);
-      expect(yield* auditStep(id)).toEqual({ kind: "continue" });
-      expect(yield* skipAuditPage(id, "runner_stopped")).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "continue" });
+      expect(yield* skipAuditPage(firstAttempt(id), "runner_stopped")).toEqual({
+        kind: "continue",
+      });
       const pages = yield* (yield* SiteAudits).crawlPages(id, 0);
       expect(pages[0]).toMatchObject({
         url: "https://example.com/",
@@ -223,7 +225,7 @@ describe("a page that stops the runner", () => {
         error: "runner_stopped",
       });
       // The skipped page was the only known URL, so the crawl ends without a scanned page.
-      expect(yield* auditStep(id)).toEqual({ kind: "finished", status: "failed" });
+      expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "finished", status: "failed" });
     }).pipe(Effect.provide(layer)),
   );
 
@@ -231,7 +233,7 @@ describe("a page that stops the runner", () => {
     Effect.gen(function* () {
       const id = yield* purchase;
       yield* claimAuditRun(id, 1, 0);
-      expect(yield* skipAuditPage(id, "runner_stopped")).toEqual({
+      expect(yield* skipAuditPage(firstAttempt(id), "runner_stopped")).toEqual({
         kind: "finished",
         status: "failed",
       });

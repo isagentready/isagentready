@@ -128,8 +128,13 @@ const completeRun = (runId: string) =>
       auditedAt: "2026-12-02T00:00:00Z",
       infrastructureProbes: [],
     });
-    const digest = yield* (yield* ReportStore).putOnce(runId, 0, yield* toJson(report));
-    yield* (yield* SiteAudits).finishRun(runId, { status: "completed", reportSha256: digest }, 0);
+    const claim = { generation: 0, attempt: 1 };
+    const digest = yield* (yield* ReportStore).putOnce(runId, claim, yield* toJson(report));
+    yield* (yield* SiteAudits).finishRun(
+      runId,
+      { status: "completed", reportSha256: digest },
+      claim,
+    );
   });
 
 const withServices = <A, E>(body: Effect.Effect<A, E, AuditServices>) =>

@@ -7,6 +7,12 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { ScanDocumentError } from "./Errors.ts";
 
+/** The state of a stored object: its entity tag and the metadata of its write. */
+export interface ObjectVersion {
+  readonly etag: string;
+  readonly metadata: Readonly<Record<string, string>>;
+}
+
 /**
  * The object storage for scan documents. The app adapts the R2 binding to
  * this service. Keys are object keys. Bodies are bytes.
@@ -23,6 +29,20 @@ export class DocumentBucket extends Context.Service<
      */
     readonly create: (
       key: string,
+      body: Uint8Array,
+      metadata: Readonly<Record<string, string>>,
+    ) => Effect.Effect<boolean, ScanDocumentError>;
+    /** Reads the version of the object without its body, or `None` when the key is free. */
+    readonly version: (
+      key: string,
+    ) => Effect.Effect<Option.Option<ObjectVersion>, ScanDocumentError>;
+    /**
+     * Replaces the object only when it still has the entity tag `etag`, in one
+     * operation. Returns `false` when the object changed, and keeps it.
+     */
+    readonly replace: (
+      key: string,
+      etag: string,
       body: Uint8Array,
       metadata: Readonly<Record<string, string>>,
     ) => Effect.Effect<boolean, ScanDocumentError>;
@@ -195,14 +215,29 @@ const makeStore = (bucket: DocumentBucket["Service"]): ScanDocumentStore["Servic
 };
 
 /** A bucket in a map. Tests use it, and the conversion tool uses it for a dry run. */
-export const memoryBucket = (objects: Map<string, Uint8Array>): DocumentBucket["Service"] => ({
-  get: (key) => Effect.sync(() => Option.fromNullishOr(objects.get(key))),
-  create: (key, body) =>
-    Effect.sync(() => {
-      if (objects.has(key)) {
-        return false;
-      }
-      objects.set(key, body);
-      return true;
-    }),
-});
+export const memoryBucket = (objects: Map<string, Uint8Array>): DocumentBucket["Service"] => {
+  const fields = new Map<string, Readonly<Record<string, string>>>();
+  const write = (
+    key: string,
+    body: Uint8Array,
+    metadata: Readonly<Record<string, string>>,
+  ): boolean => {
+    objects.set(key, body);
+    fields.set(key, metadata);
+    return true;
+  };
+  // R2 also derives the entity tag from the body.
+  const etagOf = (key: string): Option.Option<string> =>
+    Option.map(Option.fromNullishOr(objects.get(key)), Hex.encode);
+  return {
+    get: (key) => Effect.sync(() => Option.fromNullishOr(objects.get(key))),
+    create: (key, body, metadata) =>
+      Effect.sync(() => !objects.has(key) && write(key, body, metadata)),
+    version: (key) =>
+      Effect.sync(() =>
+        Option.map(etagOf(key), (etag) => ({ etag, metadata: fields.get(key) ?? {} })),
+      ),
+    replace: (key, etag, body, metadata) =>
+      Effect.sync(() => Option.getOrNull(etagOf(key)) === etag && write(key, body, metadata)),
+  };
+};
