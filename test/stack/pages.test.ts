@@ -18,6 +18,7 @@ import { chromium, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { visibleDomain } from "../../packages/rankings-page/src/params.ts";
 import { startGate } from "./support/gate.ts";
+import { loadThroughNode } from "./support/nodeNetwork.ts";
 import { ordinaryIndustry, ordinaryScore } from "./support/rankingsSeed.ts";
 import {
   HOSTILE_DOMAINS,
@@ -243,6 +244,7 @@ test(
     const tab = yield* Effect.promise(() =>
       browser.newPage({ viewport: { width: 1440, height: 2400 } }),
     );
+    yield* loadThroughNode(tab);
     const problems: Array<string> = [];
     tab.on("pageerror", (error) => problems.push(String(error)));
     const counts = () =>
@@ -430,6 +432,7 @@ const rankingsTab = (viewport: { readonly width: number; readonly height: number
       (opened) => Effect.promise(() => opened.close()),
     );
     const tab = yield* Effect.promise(() => browser.newPage({ viewport }));
+    yield* loadThroughNode(tab);
     // The errors of the page explain a timeout of the steps below.
     const problems: Array<string> = [];
     tab.on("pageerror", (error) => problems.push(String(error)));
@@ -632,6 +635,7 @@ test(
     const tab = yield* Effect.promise(() =>
       browser.newPage({ viewport: PHONE, javaScriptEnabled: false }),
     );
+    yield* loadThroughNode(tab);
     yield* Effect.promise(() => tab.goto(`${websiteUrl}/en/rankings`));
     expect(yield* Effect.promise(() => tab.locator("#rankings-filters-toggle").isVisible())).toBe(
       false,
@@ -851,6 +855,7 @@ test(
       (opened) => Effect.promise(() => opened.close()),
     );
     const tab = yield* Effect.promise(() => browser.newPage());
+    yield* loadThroughNode(tab);
     // The errors of the page explain a timeout of the steps below.
     const problems: Array<string> = [];
     tab.on("pageerror", (error) => problems.push(String(error)));
