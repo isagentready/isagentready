@@ -126,15 +126,15 @@ Every owner action proves the owner: the token gives an owner hash, and the data
 | `StripeCheckout` (`stripe`) | `stripeCheckoutLayer` on an Effect `HttpClient` | A stub. No test calls the Stripe API. |
 | `DestinationCheck` (`orders`) | The DNS check of the pinned outbound transport | A stub |
 | `Fetcher`, `OutboundTransport` (`@isagentready/scanner/fetcher`) | The pinned transport in the scan runner container | A fake network (`test/support/network.ts`) |
-| `ReportStore` (`runs`) | R2, key `site-audits/<run id>/<generation>.json`, written only when absent | `memoryReportStore` |
+| `ReportStore` (`runs`) | R2, key `site-audits/<run id>/<generation>.json`, with the attempt in its metadata. A write replaces only the report of an earlier attempt. It keeps a report without an attempt number, which comes from an earlier version of the Worker. | `memoryReportStore` |
 
 ### Trigger and retry contract
 
 | Function | Trigger | On a retry |
 | --- | --- | --- |
-| `claimAuditRun(runId, attempt, generation)` | The first step of the audit workflow. The Worker starts one instance per attempt with `workflowStart(run)`, id `<run id>-<generation>-<attempt>`: after a paid webhook event, a recheck, a retry or a rescue. | The claim is a compare-and-set on the status, the generation and the attempt limit. A repeated claim of the same attempt returns the run again and counts nothing. |
-| `auditStep(runId)` | Each later workflow step, until `finished` or `stop` | The step reads the stored crawl and writes at its stored position. A repeated or racing step writes nothing and the next step continues. The last step stores the report only when no report of the generation exists, so two racing last steps store one report and one digest. |
-| `failAuditRun(runId, reason, generation)` | The workflow on a fatal error | Only a running run of that generation changes. |
+| `claimAuditRun(runId, attempt, generation)` | The first step of the audit workflow. The Worker starts one instance per attempt with `workflowStart(run)`, id `<run id>-<generation>-<attempt>`: after a paid webhook event, a recheck, a retry or a rescue. | The claim is a compare-and-set on the status, the generation, the attempt number and the attempt limit. A repeated claim of the same attempt returns the running run again and counts nothing. When two instances of one attempt claim at the same time, one can stop. |
+| `auditStep({ runId, generation, attempt })` | Each later workflow step, until `finished` or `stop` | The step reads the stored crawl and writes at its stored position. A step that lost a race writes nothing and the next step continues. A step that runs again after a lost answer of D1 reads the new position and does the next page. A step of a late attempt, after the next attempt claimed the run, changes no row in D1 and stops. The last step stores the report when the generation has no report, or has the report of an earlier attempt. So two racing last steps store one report and one digest, and the report of a later attempt replaces a late report. |
+| `failAuditRun({ runId, generation, attempt }, reason)` | The workflow on a fatal error | Only a running run of that generation and that attempt changes. |
 | `rescueAuditRuns` | A Cron Trigger, every few minutes | A running run without a stored step for 65 minutes fails when its 3 attempts are spent, else it starts again. A queued run without a claim for 5 minutes starts again. |
 
 ### Bounds of the crawl

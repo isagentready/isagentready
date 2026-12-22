@@ -9,14 +9,29 @@ export const fill = (text: string, bindings: Readonly<Record<string, string>> = 
     text,
   );
 
+const dateOf = (value: unknown): Date | null => {
+  const date = new Date(stringOf(value) ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+/** The day of an ISO time as `2027-01-31`, in the time zone of `formatDate`. `null` for another value. */
+export const isoDay = (value: unknown): string | null => {
+  const date = dateOf(value);
+  return date === null
+    ? null
+    : [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map((part) => String(part).padStart(2, "0"))
+        .join("-");
+};
+
 /** The date of an ISO time, or `null` for another value. */
 export const formatDate = (
   language: Language,
   value: unknown,
   timeStyle?: "short",
 ): string | null => {
-  const date = new Date(stringOf(value) ?? Number.NaN);
-  if (Number.isNaN(date.getTime())) {
+  const date = dateOf(value);
+  if (date === null) {
     return null;
   }
   // A fixed locale: a malformed locale of the host would make Intl throw.

@@ -1,12 +1,14 @@
 /**
  * The R2 object of a site audit report: `site-audits/<run id>/<generation>.json`,
- * gzip, written only when the key is free. The Worker writes and reads it
+ * gzip. Its metadata names the attempt that wrote it. A write replaces only the
+ * report of an earlier attempt. The Worker writes and reads it
  * (`ReportStorage.ts`); the conversion of the Elixir reports (`tools/etl`)
  * writes it with the same function, so both give the same key, bytes and
  * digest. This module imports no scanner code, so a plain Node run can load it.
  */
 import { ScanDocumentError } from "@isagentready/db/Errors";
 import type { DocumentBucket } from "@isagentready/db/ScanDocumentStore";
+import type { RunClaim } from "@isagentready/db/SiteAudits";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { sha256 } from "./Crypto.ts";
@@ -44,26 +46,50 @@ export const readReportText = (
     }),
   );
 
+/** True when `attempt` can replace the object: an earlier attempt wrote it, and its metadata says so. */
+const isEarlier = (metadata: Readonly<Record<string, string>>, attempt: number): boolean =>
+  metadata["attempt"] !== undefined && Number.parseInt(metadata["attempt"], 10) < attempt;
+
 /**
- * Writes the report text of a run generation once and gives the SHA-256 of
- * its UTF-8 bytes. When another write stored the key first, the digest is the
- * digest of the stored report.
+ * Writes the report text of an attempt and gives the SHA-256 of the UTF-8
+ * bytes of the stored report. The write takes a free key, or replaces the
+ * report of an earlier attempt of the generation. It keeps the report of the
+ * same attempt or of a later one, and then gives the digest of that report.
+ *
+ * An earlier attempt can leave a report: it can stop before it finishes the
+ * run, and it can write after the next attempt claimed the run. A report
+ * without a number comes from an earlier version of the Worker. That version
+ * can still finish the run with it, so no attempt replaces it.
  */
 export const putReportObject = (
   bucket: DocumentBucket["Service"],
   runId: string,
-  generation: number,
+  { generation, attempt }: RunClaim,
   report: string,
 ): Effect.Effect<Uint8Array, ScanDocumentError> => {
   const key = reportKey(runId, generation);
+  const metadata = {
+    "content-type": "application/json",
+    "content-encoding": "gzip",
+    attempt: `${attempt}`,
+  };
+  /** True when the object is the report of this call. Another write of the object starts it again. */
+  const store = (gzip: Uint8Array): Effect.Effect<boolean, ScanDocumentError> =>
+    Effect.gen(function* () {
+      if (yield* bucket.create(key, gzip, metadata)) {
+        return true;
+      }
+      const stored = yield* bucket.version(key);
+      if (Option.isSome(stored) && !isEarlier(stored.value.metadata, attempt)) {
+        return false;
+      }
+      const replaced =
+        Option.isSome(stored) && (yield* bucket.replace(key, stored.value.etag, gzip, metadata));
+      return replaced || (yield* store(gzip));
+    });
   return Effect.gen(function* () {
     const raw = encoder.encode(report);
-    const gzip = yield* transform(key, raw, new CompressionStream("gzip"));
-    const created = yield* bucket.create(key, gzip, {
-      "content-type": "application/json",
-      "content-encoding": "gzip",
-    });
-    if (created) {
+    if (yield* store(yield* transform(key, raw, new CompressionStream("gzip")))) {
       return yield* sha256(raw);
     }
     const stored = yield* readReportText(bucket, key);

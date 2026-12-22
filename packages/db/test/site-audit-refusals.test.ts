@@ -107,14 +107,29 @@ describe("the refusal of a claim", () => {
     ["a refunded order", queued, refunded, 1, 1, "not_paid"],
     ["a completed run", first, paid, 1, 1, "already_completed"],
     ["a failed run", failed, paid, 1, 1, "already_failed"],
-    ["the last attempt", { ...queued, attempts: MAX_ATTEMPTS }, paid, 1, 1, "retry_limit"],
+    [
+      "the attempt after the last one",
+      { ...queued, attempts: MAX_ATTEMPTS },
+      paid,
+      MAX_ATTEMPTS + 1,
+      1,
+      "retry_limit",
+    ],
     [
       "more than the last attempt",
       { ...queued, attempts: MAX_ATTEMPTS + 1 },
       paid,
-      1,
+      MAX_ATTEMPTS + 2,
       1,
       "retry_limit",
+    ],
+    [
+      "a late claim of an earlier attempt at the limit",
+      { ...running, attempts: MAX_ATTEMPTS },
+      paid,
+      MAX_ATTEMPTS,
+      1,
+      "attempt_replaced",
     ],
   ])("%s", (_case, run, order, jobAttempt, generation, expected) => {
     expect(Option.getOrNull(claimRefusal(run, order, jobAttempt, generation))).toBe(expected);

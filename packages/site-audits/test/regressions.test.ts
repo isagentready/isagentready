@@ -22,7 +22,7 @@ import {
   rescueAuditRuns,
   workflowStart,
 } from "../src/Runs.ts";
-import { auditLayer } from "./support/layers.ts";
+import { auditLayer, firstAttempt } from "./support/layers.ts";
 import { localAuditEngine } from "../src/AuditEngine.ts";
 import { fakeCheckers, fakeTraining, makeNetwork, type Routes } from "./support/network.ts";
 
@@ -65,8 +65,8 @@ const html = (body: string) => ({
 const twoSteps = (id: string) =>
   Effect.gen(function* () {
     yield* claimAuditRun(id, 1, 0);
-    expect(yield* auditStep(id)).toEqual({ kind: "continue" });
-    expect(yield* auditStep(id)).toEqual({ kind: "continue" });
+    expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "continue" });
+    expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "continue" });
   });
 
 describe("storage limits of the crawl", () => {
@@ -106,7 +106,7 @@ describe("storage limits of the crawl", () => {
       const id = yield* purchase("https://example.com/");
       yield* claimAuditRun(id, 1, 0);
       for (let step = 0; step < 3; step += 1) {
-        expect(yield* auditStep(id)).toEqual({ kind: "continue" });
+        expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "continue" });
       }
       // The third step reads the stored rules and blocks the linked page.
       const pages = yield* (yield* SiteAudits).crawlPages(id, 0);
@@ -162,12 +162,12 @@ describe("the claim of an attempt", () => {
 });
 
 describe("the stored report", () => {
-  it.effect("keeps the first report of a generation, so its digest matches D1", () =>
+  it.effect("keeps the first report of an attempt, so its digest matches D1", () =>
     Effect.gen(function* () {
       const store = yield* ReportStore;
-      const first = yield* store.putOnce("run", 0, "first");
-      const second = yield* store.putOnce("run", 0, "second");
-      const retry = yield* store.putOnce("run", 1, "retry");
+      const first = yield* store.putOnce("run", { generation: 0, attempt: 1 }, "first");
+      const second = yield* store.putOnce("run", { generation: 0, attempt: 1 }, "second");
+      const retry = yield* store.putOnce("run", { generation: 1, attempt: 2 }, "retry");
       expect(second).toEqual(first);
       expect(first).toEqual(yield* sha256(utf8("first")));
       expect(retry).toEqual(yield* sha256(utf8("retry")));

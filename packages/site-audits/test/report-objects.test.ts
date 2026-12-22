@@ -33,13 +33,14 @@ describe("putReportObject", () => {
     Effect.gen(function* () {
       const { bucket, objects, metadata } = recordingBucket();
       const report = '{"target_url":"https://example.com/é"}';
-      const digest = yield* putReportObject(bucket, "run_1", 2, report);
+      const digest = yield* putReportObject(bucket, "run_1", { generation: 2, attempt: 1 }, report);
       const key = "site-audits/run_1/2.json";
       expect(reportKey("run_1", 2)).toBe(key);
       expect(hex(digest)).toBe(yield* digestOf(report));
       expect(metadata.get(key)).toEqual({
         "content-type": "application/json",
         "content-encoding": "gzip",
+        attempt: "1",
       });
       expect(Array.from((objects.get(key) ?? new Uint8Array()).slice(0, 2))).toEqual([0x1f, 0x8b]);
       expect(yield* readReportText(bucket, key)).toEqual(Option.some(report));
@@ -54,20 +55,73 @@ describe("putReportObject", () => {
         get: (key) =>
           Effect.fail(new ScanDocumentError({ scanId: key, reason: "storage", message: "down" })),
       };
-      const digest = yield* putReportObject(writeOnly, "run_1", 1, "first");
+      const digest = yield* putReportObject(
+        writeOnly,
+        "run_1",
+        { generation: 1, attempt: 1 },
+        "first",
+      );
       expect(hex(digest)).toBe(yield* digestOf("first"));
     }),
   );
 
-  it.effect("keeps the first report of a generation and gives its digest to a later write", () =>
+  it.effect("keeps the first report of an attempt and gives its digest to a later write", () =>
     Effect.gen(function* () {
       const { bucket } = recordingBucket();
-      yield* putReportObject(bucket, "run_1", 1, "first");
-      const later = yield* putReportObject(bucket, "run_1", 1, "second");
+      yield* putReportObject(bucket, "run_1", { generation: 1, attempt: 1 }, "first");
+      const later = yield* putReportObject(
+        bucket,
+        "run_1",
+        { generation: 1, attempt: 1 },
+        "second",
+      );
       expect(hex(later)).toBe(yield* digestOf("first"));
       expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some("first"));
-      const next = yield* putReportObject(bucket, "run_1", 2, "second");
+      const next = yield* putReportObject(bucket, "run_1", { generation: 2, attempt: 1 }, "second");
       expect(hex(next)).toBe(yield* digestOf("second"));
+    }),
+  );
+
+  const putAttempt = (bucket: DocumentBucket["Service"], attempt: number, report: string) =>
+    Effect.map(putReportObject(bucket, "run_1", { generation: 1, attempt }, report), hex);
+
+  it.effect("replaces only the report of an earlier attempt", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      expect(yield* putAttempt(bucket, 1, "first")).toBe(yield* digestOf("first"));
+      expect(yield* putAttempt(bucket, 2, "second")).toBe(yield* digestOf("second"));
+      expect(yield* putAttempt(bucket, 1, "late")).toBe(yield* digestOf("second"));
+      expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some("second"));
+    }),
+  );
+
+  it.effect("keeps a report without an attempt number, which an earlier Worker can publish", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      const earlier: DocumentBucket["Service"] = {
+        ...bucket,
+        create: (key, body) => bucket.create(key, body, {}),
+      };
+      yield* putAttempt(earlier, 1, "old");
+      expect(yield* putAttempt(bucket, 2, "second")).toBe(yield* digestOf("old"));
+      expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some("old"));
+    }),
+  );
+
+  it.effect.each([
+    { attempt: 2, other: 3, kept: "attempt 3" },
+    { attempt: 3, other: 2, kept: "attempt 3" },
+  ])("keeps $kept when attempt $other writes before attempt $attempt", ({ attempt, other, kept }) =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      yield* putAttempt(bucket, 1, "attempt 1");
+      const raced: DocumentBucket["Service"] = {
+        ...bucket,
+        replace: (...write) =>
+          Effect.andThen(putAttempt(bucket, other, `attempt ${other}`), bucket.replace(...write)),
+      };
+      expect(yield* putAttempt(raced, attempt, `attempt ${attempt}`)).toBe(yield* digestOf(kept));
+      expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some(kept));
     }),
   );
 });

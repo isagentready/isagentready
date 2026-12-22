@@ -19,6 +19,10 @@ export interface Ui {
   readonly openReport: (site: Site) => void;
   /** Starts a scan. Only a button with the word "Scan" calls it. */
   readonly startScan: (site: Site) => void;
+  /** Opens the address fields of a comparison, with the site in the first one. */
+  readonly openPair: (site: Site) => void;
+  /** Compares two sites. It can start two scans, so only a button with the word "Scan" calls it. */
+  readonly compare: (left: string, right: string) => void;
   /** Reads the report of the current screen again. */
   readonly retry: () => void;
 }
@@ -149,3 +153,68 @@ export const message = (
 /** The link to the page of a domain on the site. */
 export const openSiteLink = (ui: Ui, domain: string): Element =>
   siteLink(ui, sitePage(ui, domain), ui.t("openSite"), "button button-quiet");
+
+interface AddressField {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly error: string | null;
+  readonly onEnter: () => void;
+}
+
+/**
+ * An address field with its label and its error. It is in no `form`: a host gives
+ * the iframe no `allow-forms`, and the browser then drops the submit event.
+ */
+export const addressField = (
+  options: AddressField,
+): { readonly box: HTMLElement; readonly input: HTMLInputElement } => {
+  const { id, error } = options;
+  const box = el("div", "address");
+  const label = el("label", "label", options.label);
+  label.htmlFor = id;
+  const input = el("input", "field");
+  input.id = id;
+  input.name = id;
+  // Not `url`: that type refuses an address without a scheme.
+  input.type = "text";
+  input.inputMode = "url";
+  input.autocapitalize = "none";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.placeholder = "example.com";
+  input.value = options.value;
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      options.onEnter();
+    }
+  });
+  add(box, label, input);
+  if (error !== null) {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", `${id}-error`);
+    const line = el("p", "field-error", error);
+    line.id = `${id}-error`;
+    add(box, line);
+  }
+  return { box, input };
+};
+
+/** A site with its score. A click opens its report. */
+export const siteRow = (ui: Ui, domain: string, score: Report["score"]): Element => {
+  const item = el("li");
+  const open = button("site", "", () => ui.openReport({ domain, url: `https://${domain}` }));
+  add(open, favicon(ui, domain), el("span", "site-name", domain));
+  if (score !== null) {
+    const value = el("span", "site-score", `${score.value}`);
+    value.setAttribute("aria-hidden", "true");
+    add(open, value, gradeTile(score.grade));
+  }
+  add(open, el("span", "sr-only", scoreText(ui, score)), icon("chevron"));
+  add(item, open);
+  return item;
+};
+
+export const notice = (title: string, ...lines: ReadonlyArray<Element>): Element =>
+  card("notice", el("h2", "", title), ...lines);

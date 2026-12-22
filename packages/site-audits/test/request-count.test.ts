@@ -16,7 +16,7 @@ import * as Str from "effect/String";
 import { ownerHash } from "../src/Access.ts";
 import { localAuditEngine } from "../src/AuditEngine.ts";
 import { auditStep, claimAuditRun, memoryReportStore, type StepOutcome } from "../src/Runs.ts";
-import { auditLayer } from "./support/layers.ts";
+import { auditLayer, firstAttempt } from "./support/layers.ts";
 import { fakeCheckers, fakeTraining, makeNetwork, type Routes } from "./support/network.ts";
 
 const html = (body: string) => ({
@@ -103,7 +103,7 @@ const auditRequests = (checkers: ReadonlyArray<Checker>) =>
       const runId = yield* purchase;
       yield* claimAuditRun(runId, 1, 0);
       for (let step = 0; step < 20; step += 1) {
-        const result: StepOutcome = yield* auditStep(runId);
+        const result: StepOutcome = yield* auditStep(firstAttempt(runId));
         if (result.kind !== "continue") {
           return result;
         }
