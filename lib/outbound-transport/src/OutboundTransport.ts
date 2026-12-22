@@ -249,22 +249,31 @@ const validHostLabels = (host: string): boolean => {
   return trimmed.length > 0 && Arr.every(trimmed, (label) => label !== "");
 };
 
-/** `validate_uri/1`. The order of the checks decides the error. */
+/** The name resolution of one transport, and its rule for the host name `localhost`. */
+interface Names {
+  readonly resolver: ResolverShape;
+  readonly localhost: "refused" | "resolved";
+}
+
 /** The checks of `validate_uri/1`, in order. The first failed check decides. */
 const uriChecks: ReadonlyArray<
-  readonly [failed: (uri: Uri) => boolean, error: () => DestinationError]
+  readonly [failed: (uri: Uri, names: Names) => boolean, error: () => DestinationError]
 > = [
   [(uri) => uri.scheme !== "http" && uri.scheme !== "https", () => new InvalidScheme()],
   [(uri) => uri.host === null || uri.host === "", () => new MissingHost()],
-  [(uri) => uri.host === "localhost" || uri.host === "localhost.", () => new PrivateAddress()],
+  [
+    (uri, { localhost }) =>
+      localhost === "refused" && (uri.host === "localhost" || uri.host === "localhost."),
+    () => new PrivateAddress(),
+  ],
   [(uri) => uri.userinfo !== null, () => new UrlHasCredentials()],
   [(uri) => uri.port !== null && (uri.port < 1 || uri.port > 65_535), () => new InvalidPort()],
   [(uri) => !validHostLabels(uri.host ?? ""), () => new InvalidUrl()],
 ];
 
 /** `validate_uri/1`: the host of a valid URL. */
-const validateUri = (uri: Uri): Effect.Effect<string, DestinationError> => {
-  const failed = Arr.findFirst(uriChecks, ([check]) => check(uri));
+const validateUri = (uri: Uri, names: Names): Effect.Effect<string, DestinationError> => {
+  const failed = Arr.findFirst(uriChecks, ([check]) => check(uri, names));
   return failed._tag === "Some" ? Effect.fail(failed.value[1]()) : Effect.succeed(uri.host ?? "");
 };
 
@@ -305,15 +314,15 @@ const validateAddresses = (
 
 /** `resolve_destination/2`. Every parse failure of `URI.new/1` is `:invalid_port` in Elixir. */
 const resolveDestination = (
-  resolver: ResolverShape,
+  names: Names,
   url: string,
   trusted: ReadonlyArray<IpAddress>,
 ): Effect.Effect<ResolvedDestination, DestinationError> =>
   Effect.gen(function* () {
     const uri = parseUri(url);
     if (uri === undefined) return yield* new InvalidPort();
-    const host = yield* validateUri(uri);
-    const addresses = yield* resolveAddresses(resolver, host);
+    const host = yield* validateUri(uri, names);
+    const addresses = yield* resolveAddresses(names.resolver, host);
     const address = yield* validateAddresses(addresses, trusted);
     const text = formatUri(uri);
     if (text === undefined) return yield* new InvalidUrl();
@@ -675,7 +684,7 @@ const redirectPolicy = (
 
 interface HopContext {
   readonly client: HttpClientShape;
-  readonly resolver: ResolverShape;
+  readonly names: Names;
   readonly options: Settings;
   readonly exchange: Exchange;
 }
@@ -722,7 +731,7 @@ const nextHop = (
     if (method === "POST") return yield* new PostRedirectNotAllowed();
     yield* redirectPolicy(nextUrl, options.redirectValidator);
     const destinationOfNext = yield* resolveDestination(
-      context.resolver,
+      context.names,
       nextUrl,
       options.trustedAddresses,
     );
@@ -795,86 +804,97 @@ const normalizeError = (error: HopError): RequestError =>
     : error;
 
 /** Builds the transport on the client, the resolver and the TCP probe in the context. */
-export const makeOutboundTransport: Effect.Effect<
-  OutboundTransportShape,
-  never,
-  HttpClient | Resolver | TcpProbe
-> = Effect.gen(function* () {
-  const client = yield* HttpClient;
-  const resolver = yield* Resolver;
-  const tcpProbe = yield* TcpProbe;
-  const requestCounter = yield* Ref.make(0);
+const makeOutboundTransport = (
+  localhost: Names["localhost"],
+): Effect.Effect<OutboundTransportShape, never, HttpClient | Resolver | TcpProbe> =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient;
+    const names: Names = { resolver: yield* Resolver, localhost };
+    const tcpProbe = yield* TcpProbe;
+    const requestCounter = yield* Ref.make(0);
 
-  const request = (
-    url: string,
-    method: Method,
-    options: TransportOptions = {},
-  ): Effect.Effect<TransportResponse, RequestError> =>
-    Effect.gen(function* () {
-      const resolved = settings(options);
-      yield* validateRequestBody(
-        method,
-        resolved,
-        options.maxRequestBodySize ?? defaults.maxRequestBodySize,
-      );
-      const number = yield* Ref.updateAndGet(requestCounter, (count) => count + 1);
-      const attempts = yield* Ref.make(0);
-      const context: HopContext = {
-        client,
-        resolver,
-        options: resolved,
-        exchange: {
-          request: number,
-          nextAttempt: Ref.getAndUpdate(attempts, (count) => count + 1),
-        },
-      };
-      const execute = resolveDestination(resolver, url, resolved.trustedAddresses).pipe(
-        Effect.flatMap((destination) =>
-          requestDestination(context, destination, method, new Set(), 0),
-        ),
-        Effect.mapError(normalizeError),
-      );
-      const timeout = options.totalTimeoutMillis ?? null;
-      if (timeout === null) return yield* execute;
-      if (!Number.isInteger(timeout) || timeout <= 0) return yield* new InvalidTotalTimeout();
-      return yield* Effect.timeoutOrElse(execute, {
-        duration: timeout,
-        orElse: () => Effect.fail(new TransportError({ reason: "timeout" })),
+    const request = (
+      url: string,
+      method: Method,
+      options: TransportOptions = {},
+    ): Effect.Effect<TransportResponse, RequestError> =>
+      Effect.gen(function* () {
+        const resolved = settings(options);
+        yield* validateRequestBody(
+          method,
+          resolved,
+          options.maxRequestBodySize ?? defaults.maxRequestBodySize,
+        );
+        const number = yield* Ref.updateAndGet(requestCounter, (count) => count + 1);
+        const attempts = yield* Ref.make(0);
+        const context: HopContext = {
+          client,
+          names,
+          options: resolved,
+          exchange: {
+            request: number,
+            nextAttempt: Ref.getAndUpdate(attempts, (count) => count + 1),
+          },
+        };
+        const execute = resolveDestination(names, url, resolved.trustedAddresses).pipe(
+          Effect.flatMap((destination) =>
+            requestDestination(context, destination, method, new Set(), 0),
+          ),
+          Effect.mapError(normalizeError),
+        );
+        const timeout = options.totalTimeoutMillis ?? null;
+        if (timeout === null) return yield* execute;
+        if (!Number.isInteger(timeout) || timeout <= 0) return yield* new InvalidTotalTimeout();
+        return yield* Effect.timeoutOrElse(execute, {
+          duration: timeout,
+          orElse: () => Effect.fail(new TransportError({ reason: "timeout" })),
+        });
       });
-    });
 
-  const resolvePublicDestination = (
-    url: string,
-    options: TransportOptions = {},
-  ): Effect.Effect<Destination, DestinationError> =>
-    resolveDestination(resolver, url, options.trustedAddresses ?? []).pipe(
-      Effect.map(({ host, port, address }) => ({ host, port, address })),
-    );
+    const resolvePublicDestination = (
+      url: string,
+      options: TransportOptions = {},
+    ): Effect.Effect<Destination, DestinationError> =>
+      resolveDestination(names, url, options.trustedAddresses ?? []).pipe(
+        Effect.map(({ host, port, address }) => ({ host, port, address })),
+      );
 
-  const validateUrl = (
-    url: string,
-    options: TransportOptions = {},
-  ): Effect.Effect<void, DestinationError> => Effect.asVoid(resolvePublicDestination(url, options));
+    const validateUrl = (
+      url: string,
+      options: TransportOptions = {},
+    ): Effect.Effect<void, DestinationError> =>
+      Effect.asVoid(resolvePublicDestination(url, options));
 
-  const tcpReachable = (url: string, options: TransportOptions = {}): Effect.Effect<boolean> =>
-    resolvePublicDestination(url, options).pipe(
-      Effect.flatMap((destination) =>
-        tcpProbe.probe(
-          destination.address,
-          destination.port,
-          options.connectTimeoutMillis ?? defaults.connectTimeoutMillis,
+    const tcpReachable = (url: string, options: TransportOptions = {}): Effect.Effect<boolean> =>
+      resolvePublicDestination(url, options).pipe(
+        Effect.flatMap((destination) =>
+          tcpProbe.probe(
+            destination.address,
+            destination.port,
+            options.connectTimeoutMillis ?? defaults.connectTimeoutMillis,
+          ),
         ),
-      ),
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
 
-  return OutboundTransport.of({ request, validateUrl, resolvePublicDestination, tcpReachable });
-});
+    return OutboundTransport.of({ request, validateUrl, resolvePublicDestination, tcpReachable });
+  });
 
 /** The transport layer. It needs an `HttpClient`, a `Resolver` and a `TcpProbe`. */
 export const outboundTransportLayer: Layer.Layer<
   OutboundTransport,
   never,
   HttpClient | Resolver | TcpProbe
-> = Layer.effect(OutboundTransport)(makeOutboundTransport);
+> = Layer.effect(OutboundTransport)(makeOutboundTransport("refused"));
+
+/**
+ * The transport layer that resolves the host name `localhost`, for a local
+ * tool only. The address policy does not change: a loopback address passes
+ * only when it is in `trustedAddresses`.
+ */
+export const localOutboundTransportLayer: Layer.Layer<
+  OutboundTransport,
+  never,
+  HttpClient | Resolver | TcpProbe
+> = Layer.effect(OutboundTransport)(makeOutboundTransport("resolved"));

@@ -175,5 +175,6 @@ export const transportLayer = (
   client: Layer.Layer<HttpClient>,
   resolver: Layer.Layer<Resolver>,
   probe: Layer.Layer<TcpProbe> = refusingProbe,
+  transport: typeof outboundTransportLayer = outboundTransportLayer,
 ): Layer.Layer<OutboundTransport> =>
-  outboundTransportLayer.pipe(Layer.provide(Layer.mergeAll(client, resolver, probe)));
+  transport.pipe(Layer.provide(Layer.mergeAll(client, resolver, probe)));

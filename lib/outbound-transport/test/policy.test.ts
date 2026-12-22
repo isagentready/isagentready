@@ -25,6 +25,7 @@ import {
 } from "../src/HttpClient.ts";
 import { format } from "../src/IpAddress.ts";
 import {
+  localOutboundTransportLayer,
   type Method,
   OutboundTransport,
   type TransportOptions,
@@ -252,6 +253,33 @@ describe("validateUrl", () => {
         Effect.map(validate(`https://${host}`), ({ result }) => [host, result]),
       );
       expect(Arr.filter(results, ([, result]) => result !== ":private_ip")).toEqual([]);
+    }),
+  );
+
+  it.effect("resolves localhost in the local transport only, under the same address policy", () =>
+    Effect.gen(function* () {
+      const loopback = address("127.0.0.1");
+      const resolver = tableResolver({ localhost: ["127.0.0.1"], "localhost.": ["127.0.0.1"] });
+      const seams = [scriptedClient(() => respond(200)).layer, resolver.layer] as const;
+      const resultOf = (url: string, options: TransportOptions) =>
+        Effect.gen(function* () {
+          const transport = yield* OutboundTransport;
+          return yield* transport.validateUrl(url, options).pipe(
+            Effect.as(":ok"),
+            Effect.catch((error) => Effect.succeed(elixirTerm(error))),
+          );
+        });
+      const trusted = { trustedAddresses: [loopback] };
+      const local = transportLayer(...seams, undefined, localOutboundTransportLayer);
+      const hosted = transportLayer(...seams);
+      for (const url of ["http://localhost:3000/", "http://localhost.:3000/"]) {
+        expect(yield* resultOf(url, trusted).pipe(Effect.provide(local))).toBe(":ok");
+        expect(yield* resultOf(url, {}).pipe(Effect.provide(local))).toBe(":private_ip");
+        expect(yield* resultOf(url, trusted).pipe(Effect.provide(hosted))).toBe(":private_ip");
+      }
+      expect(yield* resultOf("http://10.0.0.1/", trusted).pipe(Effect.provide(local))).toBe(
+        ":private_ip",
+      );
     }),
   );
 
