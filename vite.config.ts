@@ -300,6 +300,7 @@ export default defineConfig({
       "tooling/config/vite.config.ts",
       "tooling/content-check/vite.config.ts",
       "tooling/patches/vite.config.ts",
+      "test/stack/support/vite.config.ts",
     ],
   },
 });

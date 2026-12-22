@@ -21,16 +21,16 @@ import { buildWebsite } from "./support/webBuild.ts";
  * not run it. Run it with `pnpm test:stack`.
  *
  * Each test file runs in an isolated Vitest project. Each project has its
- * own stage name, working directory (`STACK_LANE_CWD`), gate port and fake
- * Stripe port. Files run in parallel up to `STACK_MAX_WORKERS` (default `4`).
+ * own stage name, working directory (`STACK_LANE_CWD`) and local servers
+ * (`support/laneServers.ts`). Files run in parallel up to `STACK_MAX_WORKERS` (default `4`).
  * `StackSequencer` schedules the slowest files first to limit tail latency.
  *
  * The variables below reach the stack at deploy time:
  * - `SCAN_RUNNER_FIXTURES=1` starts the local fixture sites in the scan
  *   runner container. A scan of a fixture site never leaves the container.
  * - `SCAN_RUNNER_STARTUP_GATE` lets a test hold back each new container
- *   (`support/gate.ts`), as a new deployment does. Each project takes its own
- *   free port (`STACK_GATE_PORT`).
+ *   (`support/gate.ts`), as a new deployment does. The gate of each test
+ *   process picks its own free port.
  * - `ALCHEMY_TEST_STAGE` is the stage of this worktree and file (`lane.ts`),
  *   unless the caller sets a base stage.
  * - `SCAN_DEADLINE_MS`, `SCAN_NOT_READY_DELAY_MS` and `SCAN_QUEUE_POLL_MS`
@@ -97,9 +97,10 @@ class StackSequencer extends BaseSequencer {
 
 /**
  * The folders of other lanes inside `test/stack`. They have their own Vitest config:
- * `ui-properties` runs Bombadil (`pnpm test:ui-properties`).
+ * - `ui-properties` runs Bombadil (`pnpm test:ui-properties`).
+ * - `support` runs the unit tests of the lane support (`pnpm test`).
  */
-const OTHER_LANES: ReadonlySet<string> = new Set(["ui-properties"]);
+const OTHER_LANES: ReadonlySet<string> = new Set(["ui-properties", "support"]);
 
 /** Finds every `*.test.ts` file under `test/stack`, outside `OTHER_LANES`, relative to `root`. */
 const discoverStackTestFiles = (

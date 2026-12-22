@@ -4,8 +4,9 @@
  * modules load and passes them through the environment.
  *
  * Alchemy isolates workerd ports and Docker image tags automatically.
- * Each parallel file gets its own stage name, working directory
- * (`STACK_LANE_CWD`) and host ports (`STACK_GATE_PORT`, `STACK_STRIPE_PORT`).
+ * Each parallel file gets its own stage name and working directory
+ * (`STACK_LANE_CWD`). The local servers of a test process pick their own
+ * free ports (`support/laneServers.ts`).
  * Stage names stay at 20 chars or fewer so Alchemy does not truncate Worker
  * names and break `support/docker.ts`.
  */
@@ -15,9 +16,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Hash from "effect/Hash";
 import * as Option from "effect/Option";
-import type * as Scope from "effect/Scope";
 import * as Str from "effect/String";
-import { createServer, type Server } from "node:net";
+import { fileURLToPath } from "node:url";
 import type { TestSequencerConstructor } from "vite-plus/test/node";
 
 /**
@@ -29,32 +29,11 @@ const laneStage = (seed: string): string =>
   `test_${Str.padStart(8, "0")((Hash.string(seed) >>> 0).toString(16))}`;
 
 /**
- * Reserves one free TCP port on all addresses for the current scope.
- * Sockets stay open until the scope closes, so every port allocated for one
- * run stays distinct across services and parallel files.
+ * The setup file of each lane. It starts the local servers of the test process and publishes
+ * their URLs to the stack (`support/laneServers.ts`). The config does not import it: an import
+ * starts the servers.
  */
-const freePort: Effect.Effect<number, never, Scope.Scope> = Effect.map(
-  Effect.acquireRelease(
-    Effect.callback<{ readonly server: Server; readonly port: number }>((resume) => {
-      const server = createServer();
-      server.once("error", (error) => resume(Effect.die(error)));
-      server.listen(0, "0.0.0.0", () => {
-        const address = server.address();
-        const port = typeof address === "object" && address !== null ? address.port : 0;
-        if (port > 0) {
-          resume(Effect.succeed({ server, port }));
-          return;
-        }
-        server.close(() => resume(Effect.die(new Error("no free port"))));
-      });
-    }),
-    ({ server }) =>
-      Effect.callback<void>((resume) => {
-        server.close(() => resume(Effect.void));
-      }),
-  ),
-  ({ port }) => port,
-);
+const LANE_SERVERS_SETUP = fileURLToPath(new URL("./support/laneServers.ts", import.meta.url));
 
 /**
  * The site audits of the lane: test credentials and short waits. No value
@@ -155,11 +134,8 @@ interface LaneEnvOptions {
 const laneEnv = (
   root: string,
   options: LaneEnvOptions = {},
-): Effect.Effect<Readonly<Record<string, string>>, never, Scope.Scope> =>
+): Effect.Effect<Readonly<Record<string, string>>> =>
   Effect.gen(function* () {
-    const port = yield* freePort;
-    const stripePort = yield* freePort;
-    const monitoringPort = yield* freePort;
     const rawOverride = yield* Config.option(Config.String("ALCHEMY_TEST_STAGE")).pipe(
       Effect.orDie,
     );
@@ -173,15 +149,7 @@ const laneEnv = (
     return {
       ALCHEMY_TEST_STAGE: stage,
       ...(laneCwd === undefined ? {} : { STACK_LANE_CWD: laneCwd }),
-      STACK_GATE_PORT: String(port),
-      SCAN_RUNNER_STARTUP_GATE: `http://host.docker.internal:${port}/`,
-      STACK_STRIPE_PORT: String(stripePort),
-      // The Worker calls the fake Stripe API of the site audit tests (`support/fakeStripe.ts`).
-      SITE_AUDIT_STRIPE_API_BASE: `http://127.0.0.1:${stripePort}`,
       ...siteAuditLaneEnv,
-      STACK_MONITORING_PORT: String(monitoringPort),
-      // The Worker sends the monitoring e-mail and DNS calls to the fake providers.
-      MONITORING_TEST_HTTP_BASE: `http://127.0.0.1:${monitoringPort}`,
       ...monitoringLaneEnv,
       // The shared secret of the internal endpoints, new for each run of the lane.
       INTERNAL_API_SECRET: yield* internalSecret,
@@ -225,12 +193,13 @@ interface LaneConfig {
     readonly fileParallelism: false;
     readonly testTimeout: number;
     readonly hookTimeout: number;
+    readonly setupFiles: Array<string>;
     readonly env: Record<string, string>;
   };
 }
 
 export const laneConfig = (root: string, options: LaneOptions): Effect.Effect<LaneConfig> =>
-  Effect.map(Effect.scoped(laneEnv(root)), (lane) => ({
+  Effect.map(laneEnv(root), (lane) => ({
     test: {
       root,
       include: [...options.include],
@@ -239,6 +208,7 @@ export const laneConfig = (root: string, options: LaneOptions): Effect.Effect<La
       fileParallelism: false as const,
       testTimeout: options.testTimeout,
       hookTimeout: options.hookTimeout,
+      setupFiles: [LANE_SERVERS_SETUP],
       env: { ...options.env(lane) },
     },
   }));
@@ -261,7 +231,8 @@ interface ParallelLaneProject {
     readonly environment: "node";
     readonly testTimeout: number;
     readonly hookTimeout: number;
-    readonly setupFiles?: Array<string>;
+    readonly setupFiles: Array<string>;
+    readonly sequence: { readonly setupFiles: "list" };
     readonly env: Record<string, string>;
   };
 }
@@ -285,20 +256,21 @@ export const parallelLaneConfig = (
 ): Effect.Effect<ParallelLaneConfig> => {
   const laneCwdBase = `${Str.replace(/\/+$/, "")(root)}/.alchemy/lanes`;
   return Effect.map(
-    Effect.scoped(
-      Effect.forEach(options.files, (file) =>
-        Effect.map(laneEnv(root, { file, laneCwdBase }), (lane) => ({
-          test: {
-            name: fileProjectName(file),
-            include: [file],
-            environment: "node" as const,
-            testTimeout: options.testTimeout,
-            hookTimeout: options.hookTimeout,
-            ...(options.setupFiles === undefined ? {} : { setupFiles: [...options.setupFiles] }),
-            env: { ...options.env(lane) },
-          },
-        })),
-      ),
+    Effect.forEach(options.files, (file) =>
+      Effect.map(laneEnv(root, { file, laneCwdBase }), (lane) => ({
+        test: {
+          name: fileProjectName(file),
+          include: [file],
+          environment: "node" as const,
+          testTimeout: options.testTimeout,
+          hookTimeout: options.hookTimeout,
+          // One after the other, the servers first. The default config provider keeps the
+          // environment of its first read, so a setup file must not read before the URLs exist.
+          setupFiles: [LANE_SERVERS_SETUP, ...(options.setupFiles ?? [])],
+          sequence: { setupFiles: "list" as const },
+          env: { ...options.env(lane) },
+        },
+      })),
     ),
     (projects) => ({
       test: {
