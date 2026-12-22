@@ -163,6 +163,7 @@ describe("toolQuotaOnCounters", () => {
         consume: (bucket, request) =>
           consume(store(bucket.key), { ...request, limit: bucket.limit, now: 0 }),
         refund: (key, requestId) => refund(store(key), requestId),
+        refundOnce: (key, requestId) => refund(store(key), requestId),
       });
       const spend = (requestId: string) =>
         spendToolQuota("fetch", { sessionId: null, clientIp: "203.0.113.2" }).pipe(

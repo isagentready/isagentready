@@ -2,7 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Effect from "effect/Effect";
 import { quotaClock } from "./config/quotaClock.ts";
-import { counterStoreOf } from "./counterStore.ts";
+import { atomicCounterStoreOf, counterStoreOf } from "./counterStore.ts";
 import {
   admitOnce,
   expireSpans,
@@ -38,6 +38,11 @@ export class ScanQuotaCounter extends Cloudflare.DurableObject<
       readonly limit: number;
     }) => Effect.Effect<ConsumeResult, never, RuntimeContext>;
     refund: (requestId: string) => Effect.Effect<void, never, RuntimeContext>;
+    /**
+     * `refund` for a caller that repeats a failed call. It has its own name:
+     * during a deploy, an object of the earlier version must fail this call.
+     */
+    refundOnce: (requestId: string) => Effect.Effect<void, never, RuntimeContext>;
     hit: (request: { readonly limit: number }) => Effect.Effect<HitResult, never, RuntimeContext>;
     takeSpan: (request: {
       readonly requestId: string;
@@ -61,6 +66,8 @@ export const ScanQuotaCounterLive = ScanQuotaCounter.make(
   Effect.map(counterContext, ([state, clock]) =>
     Effect.sync(() => {
       const store = counterStoreOf(state.storage);
+      const giveBack = (requestId: string) =>
+        refund(atomicCounterStoreOf(state.storage), requestId);
 
       /** Sets the alarm to `time` when no earlier alarm is set. */
       const scheduleAt = (time: number) =>
@@ -92,7 +99,8 @@ export const ScanQuotaCounterLive = ScanQuotaCounter.make(
             }
             return result;
           }),
-        refund: (requestId: string) => refund(store, requestId),
+        refund: giveBack,
+        refundOnce: giveBack,
         hit: (request: { readonly limit: number }) =>
           Effect.gen(function* () {
             const now = yield* clock.currentTimeMillis;

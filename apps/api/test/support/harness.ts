@@ -51,7 +51,13 @@ import {
 } from "../../src/scans/initiation.ts";
 import { PageScanWorkflows } from "../../src/scans/pageInitiation.ts";
 import { ProgressSink } from "../../src/scans/pipeline.ts";
-import { consume, type CounterStore, refund, ScanQuota } from "../../src/scans/quota.ts";
+import {
+  type AtomicCounterStore,
+  consume,
+  type CounterStore,
+  refund,
+  ScanQuota,
+} from "../../src/scans/quota.ts";
 import { acquireLease, endLease, releaseLease, ToolRunLeases } from "../../src/tools/lease.ts";
 import { ToolRunnerGateway } from "../../src/tools/run.ts";
 
@@ -99,7 +105,7 @@ export const nextTurn: Effect.Effect<void> = Effect.callback<void>((resume) => {
  * storage call does. Without the lock of the counter, two calls then read
  * the same count.
  */
-export const memoryStore = (entries: Map<string, unknown>): CounterStore => ({
+const plainStore = (entries: Map<string, unknown>): CounterStore => ({
   get: (key) =>
     Effect.andThen(
       nextTurn,
@@ -116,6 +122,27 @@ export const memoryStore = (entries: Map<string, unknown>): CounterStore => ({
   keys: (prefix) =>
     Effect.sync(() => Arr.filter(Arr.fromIterable(entries.keys()), Str.startsWith(prefix))),
 });
+
+/** A store with the transactions of a Durable Object: work that fails changes no entry. */
+export const atomicStore = (
+  entries: Map<string, unknown>,
+  store: CounterStore,
+): CounterStore & AtomicCounterStore => ({
+  ...store,
+  atomically: (work) =>
+    Effect.suspend(() => {
+      const before = [...entries];
+      return Effect.onError(work(store), () =>
+        Effect.sync(() => {
+          entries.clear();
+          for (const [key, value] of before) entries.set(key, value);
+        }),
+      );
+    }),
+});
+
+export const memoryStore = (entries: Map<string, unknown>): CounterStore & AtomicCounterStore =>
+  atomicStore(entries, plainStore(entries));
 
 /** One counter per bucket. Each runs one call at a time. */
 export const memoryQuota = (
@@ -139,6 +166,10 @@ export const memoryQuota = (
       recorder.counters.set(key, entries);
       return memoryStore(entries);
     };
+    const giveBack = (bucketKey: string, requestId: string) =>
+      Effect.flatMap(lock(bucketKey), (semaphore) =>
+        semaphore.withPermits(1)(refund(store(bucketKey), requestId)),
+      );
     return ScanQuota.of({
       consume: (bucket, request) =>
         Effect.flatMap(lock(bucket.key), (semaphore) =>
@@ -149,10 +180,8 @@ export const memoryQuota = (
             ),
           ),
         ),
-      refund: (bucketKey, requestId) =>
-        Effect.flatMap(lock(bucketKey), (semaphore) =>
-          semaphore.withPermits(1)(refund(store(bucketKey), requestId)),
-        ),
+      refund: giveBack,
+      refundOnce: giveBack,
     });
   });
 
@@ -250,7 +279,11 @@ const workflowDouble = (
 
 export const testServices = (
   recorder: Recorder,
-  options: { readonly failStart?: boolean; readonly failMail?: boolean } = {},
+  options: {
+    readonly failStart?: boolean;
+    /** The failure of each report e-mail. */
+    readonly failMail?: ReportDeliveryFailed | undefined;
+  } = {},
 ): Layer.Layer<TestServices> =>
   Layer.mergeAll(
     Layer.succeed(ProgressSink, {
@@ -311,8 +344,8 @@ export const testServices = (
     ),
     Layer.succeed(ReportMailer, {
       send: (mail) =>
-        options.failMail === true
-          ? Effect.fail(new ReportDeliveryFailed({ reason: "test" }))
+        options.failMail !== undefined
+          ? Effect.fail(options.failMail)
           : Ref.update(recorder.mails, (all) => [...all, mail]),
     }),
   ).pipe(
