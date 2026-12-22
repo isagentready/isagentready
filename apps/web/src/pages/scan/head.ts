@@ -237,14 +237,25 @@ const pageScanHead = (site: ScanPageSite, locale: string, page: PageScanView): S
   };
 };
 
+/** The scan form with the error of a post: the title is the heading of the form. */
+const formHead = (target: "page" | undefined): ScanHead => {
+  const title =
+    target === "page" ? m.web_scan_a_page_bb259134() : m.default_scan_a_website_1240d944();
+  const { seo } = missingHead();
+  return { pageTitle: title, seo: { ...seo, title } };
+};
+
 /** The head of the route for its model. */
 export const routeHead = (
   site: ScanPageSite,
   locale: string,
-  { model, pageScan = null, failure = null }: HeadInput,
+  { model, pageScan = null, post = null, failure = null }: HeadInput,
 ): ScanHead => {
   if (failure !== null) {
     return failureHead(failure);
+  }
+  if (post?.kind === "form") {
+    return formHead(post.target);
   }
   if (pageScan !== null) {
     return pageScanHead(site, locale, pageScan);

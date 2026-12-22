@@ -11,6 +11,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { arrivalText, useArrival } from "../arrival.ts";
 import { FailedView } from "../failed-view.tsx";
 import { pageScanPath } from "../paths.ts";
+import { scanMoment } from "../report-figures.ts";
 import { RescanForm, type RescanTarget } from "../rescan-form.tsx";
 import { narrowState, RescanFlash, type RescanNotice, type ScanPost } from "../scan-page.tsx";
 import { pollPageScanState } from "../server-functions.ts";
@@ -56,6 +57,19 @@ const ScanningPage = ({
   />
 );
 
+const ScanMoment = ({
+  completedAt,
+}: {
+  readonly completedAt: string | null;
+}): ReactElement | null => {
+  const moment = scanMoment(completedAt);
+  return moment === null ? null : (
+    <p className="text-[13px] leading-[18px] text-muted">
+      {m.web_scanned_date_at_time_19ac3947({ date: moment.day, time: moment.time })}
+    </p>
+  );
+};
+
 /** A completed scan whose stored result does not decode. */
 const UnreadableResult = ({
   page,
@@ -80,6 +94,7 @@ const UnreadableResult = ({
       <p className="max-w-[640px] font-mono text-sm leading-[150%] text-base-content">
         <PathText path={page.target.url_text} />
       </p>
+      <ScanMoment completedAt={page.scan.completed_at} />
     </div>
     {/* A start inside the cooldown gives this same result, so the button waits. */}
     {!page.recent && (
@@ -117,12 +132,26 @@ const FinishedPage = ({
     <div className={narrowState}>
       {notice}
       {page.scan.status === "completed" ? (
-        <UnreadableResult page={page} rescan={rescan} />
+        // The focus of a visitor who watched the scan moves here, as it does to a result.
+        <div id="result-heading" tabIndex={-1} className="outline-none">
+          <UnreadableResult page={page} rescan={rescan} />
+        </div>
       ) : (
         <FailedView page={page} pageUrl={page.target.url_text} rescan={rescan} locale={locale} />
       )}
     </div>
   );
+};
+
+/** The text for a screen reader when the scan ends. The result can turn out to be unreadable. */
+const endText = (page: PageScanView, arrival: Parameters<typeof arrivalText>[0]): string => {
+  if (arrival !== "completed") {
+    return arrivalText(arrival);
+  }
+  if (page.scan.status !== "completed") {
+    return "";
+  }
+  return page.report === null ? m.web_we_cannot_read_this_result_30e5df1b() : arrivalText(arrival);
 };
 
 /** The notice of a post that started no scan. A recent result has it only while it is recent. */
@@ -140,7 +169,7 @@ export const PageScanPageView = (props: PageScanPageProps): ReactElement => {
   return (
     <>
       <p role="status" aria-live="polite" className="sr-only" data-scan-arrival="">
-        {arrivalText(arrival.arrival)}
+        {endText(page, arrival.arrival)}
       </p>
       {scanning ? (
         <ScanningPage key={page.scan.id} page={page} onTerminal={arrival.onTerminal} />

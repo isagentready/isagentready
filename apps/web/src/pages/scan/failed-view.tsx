@@ -172,7 +172,11 @@ export const FailedView = ({
   >
     <section className={cx(card, "p-5 sm:p-8")}>
       {pageUrl !== null && <PageKind className="mb-3 sm:mb-0" />}
-      <h1 className="sr-only">{m.web_scan_failed_afb22a17()}</h1>
+      <h1 className="sr-only">
+        {pageUrl !== null && page.scan.status === "canceled"
+          ? m.default_scan_canceled_8de1a53d()
+          : m.web_scan_failed_afb22a17()}
+      </h1>
       <h2 className="font-display text-[32px] font-extrabold leading-[104%] tracking-[-0.03em] text-base-content sm:mt-3.5 sm:text-[36px]">
         {m.web_something_got_in_the_way_dafe9770()}
       </h2>

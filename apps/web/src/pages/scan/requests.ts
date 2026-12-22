@@ -7,6 +7,7 @@ import { m } from "@isagentready/i18n";
 import {
   createApiClient,
   type ApiClient,
+  type ApiError,
   type PageScanStart,
   type ScanStart,
   type Visitor,
@@ -60,6 +61,28 @@ const download = (text: string, format: ExportFormat): Response =>
     },
   });
 
+/**
+ * The answer to an export of a page scan that the API could not read now, or `null` for a page
+ * scan without a report: its page says why there is none.
+ */
+const failedExport = (error: ApiError): Response | null => {
+  if (error.kind === "not-found") {
+    return null;
+  }
+  const [status, message, headers] =
+    error.kind === "rate-limited"
+      ? ([
+          429,
+          m.default_you_ve_submitted_too_many_requests_70e0562f(),
+          { "retry-after": String(error.retryAfterSeconds) },
+        ] as const)
+      : ([503, m.default_something_went_wrong_please_try_again_d3709005(), {}] as const);
+  return new Response(`${message}\n`, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8", ...headers },
+  });
+};
+
 /** `?export=markdown` and `?export=prompt` of a completed report, as a download. */
 export const scanExportResponse = async <R>(
   request: Request,
@@ -79,20 +102,21 @@ export const scanExportResponse = async <R>(
     // A page scan path on the WebMCP Audit site: the page answers 404.
     return next();
   }
-  const result =
-    query === null
-      ? await api.scanExport(
-          {
-            domain: path.domain,
-            scanId: path.kind === "snapshot" ? path.scanId : null,
-            compareTo: null,
-            locale,
-            site,
-          },
-          format,
-          visitorOf(request),
-        )
-      : await api.pageScanExport(query, format, visitorOf(request));
+  if (query !== null) {
+    const page = await api.pageScanExport(query, format, visitorOf(request));
+    return page.ok ? download(page.data.text, format) : (failedExport(page.error) ?? next());
+  }
+  const result = await api.scanExport(
+    {
+      domain: path.domain,
+      scanId: path.kind === "snapshot" ? path.scanId : null,
+      compareTo: null,
+      locale,
+      site,
+    },
+    format,
+    visitorOf(request),
+  );
   return result.ok ? download(result.data.text, format) : next();
 };
 
@@ -256,7 +280,10 @@ export const postResponse = async <R>(
   if (text(form, "intent", 16) === "report") {
     return reportPost(request, params, form, render, api);
   }
-  const start = text(form, "scan[target]", 16) === "page" ? pageScanPost : scanPost;
+  // A post to the path of a page scan is a page scan too, so the path answers 404 without them.
+  const isPage =
+    text(form, "scan[target]", 16) === "page" || parseScanPath(params._splat).kind === "page";
+  const start = isPage ? pageScanPost : scanPost;
   return start(request, params, form, render, api);
 };
 

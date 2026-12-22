@@ -200,6 +200,7 @@ describe("a page without a result", () => {
     // Inside the cooldown a start gives this same result.
     const recent = await render(pageScanView({ recent: true }));
     expect(textOf(recent)).toContain("one hour after that scan");
+    expect(textOf(recent)).toMatch(/Scanned 10 Jan 2027 at 10:00 UTC/);
     expect(recent).not.toContain("<form");
   });
 
@@ -235,6 +236,7 @@ describe("a page without a result", () => {
     const canceled = await render(pageScanView({ status: "canceled" }));
     expect(canceled).toContain('data-scan-failed="canceled"');
     expect(textOf(canceled)).toContain("The scan of this page stopped");
+    expect(canceled).toMatch(/<h1[^>]*>Scan canceled</);
   });
 });
 

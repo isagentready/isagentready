@@ -33,9 +33,11 @@ import {
 import {
   createApiClient,
   type ApiClient,
+  type ApiError,
   type PageScanStart,
   type ScanStart,
 } from "../src/server/api-client.ts";
+import type { ScanPost } from "../src/pages/scan/scan-page.tsx";
 import { decodeSegment } from "../src/server/scan-markdown.ts";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -399,6 +401,43 @@ describe("the page scan posts", () => {
     ).toBe("next");
   });
 
+  it("answers an export that the API cannot read now with its status, not with the page", async () => {
+    const exportOf = (error: ApiError): Promise<Response | string> =>
+      scanExportResponse(
+        new Request(`${origin}/en/scan/example.com/pages/${id}?export=markdown`),
+        { locale: "en", _splat: `example.com/pages/${id}` },
+        () => "page",
+        fakeApi({ pageScanExport: async () => ({ ok: false, error }) }),
+      );
+    const limited = await exportOf({ kind: "rate-limited", retryAfterSeconds: 90 });
+    const down = await exportOf({ kind: "unavailable", status: 503 });
+    if (!(limited instanceof Response) || !(down instanceof Response)) {
+      return expect.unreachable("expected responses");
+    }
+    expect([limited.status, limited.headers.get("retry-after")]).toEqual([429, "90"]);
+    expect([down.status, down.headers.get("content-disposition")]).toEqual([503, null]);
+    // A page scan without a report shows its page.
+    expect(await exportOf({ kind: "not-found" })).toBe("page");
+  });
+
+  it("starts no site scan from a post to the path of a page scan", async () => {
+    for (const host of [origin, "https://webmcpaudit.com"]) {
+      expect(
+        await postResponse(
+          new Request(`${host}/en/scan/example.com/pages/${id}`, {
+            method: "POST",
+            headers: { origin: host },
+            body: new URLSearchParams({ "scan[url]": "example.com" }),
+          }),
+          { locale: "en", _splat: `example.com/pages/${id}` },
+          rendered,
+          fakeApi({ startPageScan: async () => ({ kind: "not-found" }) }),
+        ),
+        host,
+      ).toEqual({ scanPost: null, scanPostStatus: 404 });
+    }
+  });
+
   it("downloads the exports of a page report", async () => {
     const response = await scanExportResponse(
       new Request(`${origin}/nl/scan/example.com/pages/${id}?export=prompt`),
@@ -552,6 +591,18 @@ describe("the route decisions", () => {
       routeHead("isagentready", "en", { model: { kind: "missing", domain: "none.example" } })
         .pageTitle,
     ).toBe("none.example - AI Readiness");
+  });
+
+  it("names the form of a refused start in the title", () => {
+    const post = {
+      kind: "form",
+      value: "localhost",
+      error: "Please enter a valid domain",
+    } as const;
+    const titleOf = (input: ScanPost): string =>
+      routeHead("isagentready", "en", headInputOf(routeData(null, input))).pageTitle;
+    expect(titleOf(post)).toBe("Scan a website");
+    expect(titleOf({ ...post, target: "page" })).toBe("Scan a page");
   });
 });
 

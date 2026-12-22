@@ -515,7 +515,8 @@ The path can hold a token. The web Worker keeps it in the body of the page:
 - Each response of a page scan path has `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and `Cache-Control: private, no-cache` (`apps/web/src/shell/page-scan-private.ts`). The link to the scanned page has `rel="noopener noreferrer nofollow"`.
 - The usage events get the path `/scan`, without the domain and without the id. The copy buttons send no snippet id that names a page scan.
 - The forms post the URL in the body. A redirect names the id and never the path.
-- A client that prefers `text/markdown` gets the HTML page. The Markdown is at `?export=markdown`.
+- Each post to a page scan path is a page scan, also without `scan[target]`. It never starts a site scan.
+- A client that prefers `text/markdown` gets the HTML page. The Markdown is at `?export=markdown`. When the API cannot read the report now, an export answers 429 or 503 as text.
 
 The web Worker does not read the flag. The internal endpoints of the API Worker answer 404 while the flag is off, and the web Worker then shows "Scan Not Found". The WebMCP Audit site has no page scans, because a page scan has no Agent interfaces category. It answers 404 for each page scan path.
 

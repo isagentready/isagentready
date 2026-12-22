@@ -226,7 +226,7 @@ export const pageQueryOf = (
       };
 };
 
-export type HeadInput = Partial<Pick<ScanRouteData, "pageScan" | "model" | "failure">>;
+export type HeadInput = Partial<Pick<ScanRouteData, "pageScan" | "model" | "post" | "failure">>;
 
 /** The models and the failure of the loader data, for the head. A 404 has none of them. */
 export const headInputOf = (data: ScanRouteData | object | undefined): HeadInput =>

@@ -105,6 +105,30 @@ it("follows the progress, reloads at the end, and moves the focus to the result"
   expect(document.activeElement?.textContent).toBe("/docs/start");
 });
 
+it("says that a completed result is not readable, and moves the focus to that text", async () => {
+  vi.spyOn(router, "invalidate").mockResolvedValue();
+  show(pageScanView({ status: "running" }));
+  const announced = (): string => container.querySelector("[data-scan-arrival]")?.textContent ?? "";
+  act(() =>
+    sockets[0]?.onState({
+      scan_id: scanId,
+      sequence: 1,
+      updated_at: 0,
+      error: null,
+      queue_position: null,
+      message: null,
+      phase: "completed",
+      checker: null,
+      percent: 100,
+      steps: {},
+    }),
+  );
+  expect(announced()).toBe("");
+  show(pageScanView({}));
+  expect(announced()).toBe("We cannot read this result");
+  expect(document.activeElement?.textContent).toContain("We cannot read this result");
+});
+
 it("asks the state of the page scan when the socket does not work", async () => {
   vi.useFakeTimers();
   const invalidate = vi.spyOn(router, "invalidate").mockResolvedValue();
