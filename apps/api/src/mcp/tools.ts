@@ -80,6 +80,13 @@ const internalToolError = (code: "scan_failed" | "comparison_failed"): Fields =>
 
 const BURST_LIMITED = toolError("Rate limit exceeded. Try again in 60 seconds.");
 
+/**
+ * Logs a tool call that a limit refused. The answer to the client is an HTTP 200 with a tool error,
+ * so no status shows it. `hourly` is the scan quota of the client address. The line holds no address.
+ */
+const logRefused = (tool: "scan_website" | "compare_websites", bucket: "burst" | "hourly") =>
+  Effect.logInfo("MCP call refused").pipe(Effect.annotateLogs({ tool, bucket }));
+
 /** The burst limit of the scan endpoints, with the key of `POST /api/v1/scan`. */
 const burstAllowed = (context: ToolContext) =>
   Effect.flatMap(Effect.service(ApiRateLimit), (limiter) =>
@@ -191,6 +198,7 @@ const canonicalReport = (scanId: string, domain: string, options: ReportRequestO
 const scanWebsite = (url: string, options: ReportRequestOptions, context: ToolContext) =>
   Effect.gen(function* () {
     if (!(yield* burstAllowed(context))) {
+      yield* logRefused("scan_website", "burst");
       return BURST_LIMITED;
     }
     const initiated = yield* initiateScans(
@@ -202,6 +210,7 @@ const scanWebsite = (url: string, options: ReportRequestOptions, context: ToolCo
       const failure = initiated.failure;
       switch (failure._tag) {
         case "@isagentready/api/ScanRateLimited":
+          yield* logRefused("scan_website", "hourly");
           return toolError(
             `Rate limit exceeded. Try again in ${failure.retryAfterSeconds} seconds.`,
           );
@@ -387,7 +396,8 @@ const comparisonFailure = (
   }>,
 ) => {
   if (failure._tag === "@isagentready/api/ScanRateLimited") {
-    return Effect.succeed(
+    return Effect.as(
+      logRefused("compare_websites", "hourly"),
       toolError(`Rate limit exceeded. Try again in ${failure.retryAfterSeconds ?? 0} seconds.`),
     );
   }
@@ -428,6 +438,7 @@ const comparisonResult = (outcome: ComparisonOutcome): Fields => {
 const compareWebsites = (urlA: string, urlB: string, context: ToolContext) =>
   Effect.gen(function* () {
     if (!(yield* burstAllowed(context)) || !(yield* burstAllowed(context))) {
+      yield* logRefused("compare_websites", "burst");
       return BURST_LIMITED;
     }
     const outcome = yield* fetchOrStartComparison(
