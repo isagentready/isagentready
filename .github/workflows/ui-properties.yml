@@ -91,15 +91,21 @@ jobs:
           sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
 
       # The runner has no Cloudflare credentials. The lane runs the stack in
-      # local workerd and Docker only. The log of the address changes goes to the traces.
+      # local workerd and Docker only. The log of the address changes goes to the traces. The step
+      # fails when the record does not start: an empty log would then look correct.
       - name: Explore
+        id: explore
         run: |
           mkdir -p "${BOMBADIL_OUTPUT_DIR}"
           ip -timestamp monitor address > "${BOMBADIL_OUTPUT_DIR}/address-changes.log" &
+          monitor=$!
+          trap 'kill "${monitor}" || echo "::warning::The record of the address changes stopped early."' EXIT
+          sleep 1
+          kill -0 "${monitor}"
           pnpm test:ui-properties
 
       - name: Show the address changes
-        if: always()
+        if: always() && steps.explore.outcome != 'skipped'
         run: |
           echo "Changes of the IP addresses of the host (none is correct):"
           cat "${BOMBADIL_OUTPUT_DIR}/address-changes.log"
