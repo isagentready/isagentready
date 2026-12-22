@@ -183,4 +183,23 @@ describe("developers hub UX", () => {
     expect(html).toContain('href="/.well-known/mcp/server-card.json"');
     expect(html).toContain('id="developer-reference"');
   });
+
+  it("names each setup request before the CI workflow, and the headers of a webhook", () => {
+    const html = renderToStaticMarkup(<DevelopersView context={context} />);
+    const positions = [
+      "POST /api/v1/monitoring/sites.",
+      "/verify.",
+      "gives the status verified",
+      "wait until the scan is completed",
+      "with POST to /api/v1/monitoring/sites/{site_id}/policies.",
+      "with PATCH to /api/v1/monitoring/sites/{site_id}",
+      'data-copy-snippet="ci-workflow"',
+    ].map((text) => html.indexOf(text));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    // The API refuses a policy or a webhook without a request id.
+    expect(html.match(/&quot;request_id&quot;: &quot;&lt;UUID&gt;&quot;/g)).toHaveLength(2);
+    expect(html).toContain('id="developer-webhooks"');
+    expect(html).toContain("x-isagentready-signature");
+  });
 });

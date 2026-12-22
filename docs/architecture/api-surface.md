@@ -14,7 +14,6 @@ This document lists each machine-facing endpoint of the API Worker (`apps/api`):
 | The handlers of each group | `apps/api/src/http/handlers/*.ts`, joined in `apiHandlers.ts` |
 | The request frame | `apps/api/src/http/frame/*.ts` |
 | The contract check | `apps/api/contract/` (`pnpm api:contract`) |
-| The replay lane | `test/replay/` (`pnpm test:replay`) |
 
 A new group is one file in `http/groups/`, one `.add` line in `Api.ts`, and one handler layer in `handlers/apiHandlers.ts`.
 
@@ -304,5 +303,3 @@ The discovery documents and the `Link` header follow the `Host` header, as in Ph
 | --- | --- | --- |
 | Contract | `pnpm api:contract` | The produced document equals the contract, except the listed differences. |
 | Frame | `apps/api/test/frame.test.ts`, `frame-parts.test.ts` | The plugs above, through the API in memory. The badge renderer gives the same bytes as Phoenix. |
-| Replay | `pnpm test:replay` | Same status, headers and body as Phoenix for each case of `test/replay/cases.ts`. The lane loads the D1 rows and the R2 scan documents that `tools/etl` exports from the seeded Phoenix database (`apps/api/src/ReplayDocuments.ts`). |
-| Self-scan | `pnpm test:selfscan` | Our own scanner scans `https://isagentready.com/` two times: with each URL from production, and with the API paths from the Worker in memory and the pages from production. No checkpoint of Agent Protocols or Security & Trust may score lower with the Worker. It needs the network, so it is not part of `pnpm test`. Last result (2026-12-02): both scans 96, A+, with the same status for each checkpoint of the two categories. |
