@@ -113,16 +113,17 @@ export const baseAuditServices = (
 /** The audit queue in memory, one call at a time as its Durable Object runs them. */
 export const memoryAuditAdmission = (state: Ref.Ref<AdmissionState>): Layer.Layer<AuditAdmission> =>
   Layer.succeed(AuditAdmission, {
-    acquire: (runId, policy, resume) =>
+    acquire: ({ runId, attempt }, policy, resume) =>
       Effect.flatMap(
         Effect.clockWith((clock) => clock.currentTimeMillis),
         (now) =>
           Ref.modify(state, (current) => {
-            const result = admit(current, { scanId: runId, policy, resume, now });
+            const result = admit(current, { scanId: runId, attempt, policy, resume, now });
             return [result.admission, result.state] as const;
           }),
       ),
-    release: (runId) => Ref.update(state, (current) => release(current, runId)),
+    release: ({ runId, attempt }) =>
+      Ref.update(state, (current) => release(current, runId, attempt)),
     holds: (runId, staleMs) =>
       Effect.zipWith(
         Effect.clockWith((clock) => clock.currentTimeMillis),

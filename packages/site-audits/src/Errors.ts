@@ -83,9 +83,10 @@ export class PaymentMismatch extends Schema.TaggedError<PaymentMismatch>()(
 /**
  * The audit runner did not give a result. `not_ready`: no runner started, so
  * the step can run again later. `page_failed`: the runner stopped on the
- * page of the step (a crash or the hard deadline).
+ * page of the step (a crash or the hard deadline). `replaced`: a later
+ * attempt of the run uses the runner, so this attempt must end.
  */
 export class AuditEngineUnavailable extends Schema.TaggedError<AuditEngineUnavailable>()(
   tag("AuditEngineUnavailable"),
-  { reason: Schema.Literals(["not_ready", "page_failed"]) },
+  { reason: Schema.Literals(["not_ready", "page_failed", "replaced"]) },
 ) {}

@@ -17,7 +17,7 @@ Labels: "measured" is a number from a run that this document names. "Inferred" f
 | Stripe webhook | `apps/api/src/siteAudits/webhook.ts`, answered in `apps/api/src/ApiRuntime.ts` before the request frame | `SiteAuditWebhookController`, `SiteAuditBodyReader` |
 | Audit workflow | `apps/api/src/siteAudits/workflow.ts`, `AuditWorkflowLive.ts` | `Jobs.AuditJob` on the `audits` queue |
 | Audit queue | the object `audits` of `ScanAdmissionQueue` | the Oban `audits` queue with one worker |
-| Runner host | `apps/api/src/AuditRunnerHost.ts` | the job timeout of `AuditJob` |
+| Runner host | `apps/api/src/AuditRunnerHost.ts`, `apps/api/src/siteAudits/host.ts` | the job timeout of `AuditJob` |
 | Audit runner container | `apps/scan-runner/src/AuditRunner.ts`, `auditRuntime.ts`, `audit/runner.ts` | the audit engine in the BEAM |
 | Remote engine and answer checks | `apps/api/src/siteAudits/engine.ts`, `packages/site-audits/src/AuditEngine.ts` | none: the engine ran in the same process |
 | Stale-audit Cron Trigger | `apps/api/src/siteAudits/cron.ts` | `Lifeline` for the `audits` queue |
@@ -97,7 +97,7 @@ The order view bounds each value from the audited site to 2 048 characters, each
 | `not-ready/<n>/<try>` | A sleep when no runner is ready | |
 | `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | Same as a step |
 | `fail/<reason>` | `failAuditRun` | Only a running run of the generation changes. |
-| `end` | Free the slot, stop the container. The stop waits for the function counts of the last step, for at most 15 seconds. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. |
+| `end` | Free the slot, stop the container. The stop waits for the function counts of the last step, for at most 15 seconds. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. A late `end` leaves the slot and the container to a later attempt. |
 
 The audit queue is the object `audits` of the admission Durable Object class of the scan pipeline. It has its own slots (one), so an audit never takes a slot of the free scans, and the audit runner has its own container instances (one), so an audit never takes an instance of the free scans.
 
@@ -129,7 +129,9 @@ A page that stopped the runner (a crash, the step deadline or a refused answer) 
 
 ### Lost workflows
 
-The instance id of an attempt (`<run id>-<generation>-<attempt>`) does not change while a run waits, and the workflow engine does not start a second instance with a known id. The Cron Trigger (`*/5 * * * *`) therefore starts an instance with a new id (`<instance id>-r<time>`) for a run that `rescueAuditRuns` returns, but only when no live workflow holds a slot or a fresh entry in the audit queue for the run. One run so has one live instance. A run that the trigger fails frees its slot and its container at once. A queued run of an order that is not paid (a refund before the claim) is not restarted.
+The instance id of an attempt (`<run id>-<generation>-<attempt>`) does not change while a run waits, and the workflow engine does not start a second instance with a known id. The Cron Trigger (`*/5 * * * *`) therefore starts an instance with a new id (`<instance id>-r<time>`) for a run that `rescueAuditRuns` returns, but only when no live workflow holds a slot or a fresh entry in the audit queue for the run. One run so has one live instance, unless the first instance only starts late. A run that the trigger fails frees its slot and its container at once. A queued run of an order that is not paid (a refund before the claim) is not restarted.
+
+The attempts of a run share one place in the audit queue and one runner host. The next attempt can start before the workflow of the failed attempt ends. So each call for a slot or a container names its attempt. The queue and the host keep the number of the latest attempt, and a release or a stop of an earlier attempt changes nothing. The queue answers a late question of an earlier attempt with `Inactive`. The host refuses its late step and its late answer (`AttemptReplaced`). The workflow of that attempt then ends and does not fail the run. A call without a number comes from an earlier version of the Worker during a deploy. It works as in that version, so its late stop can still end the container of the next attempt. The host keeps the number in memory: after a restart of its object, a late stop can still end the container. The next attempt then runs its step one more time. A restarted instance has the attempt number of the instance that it replaces. When both run, the end of one frees the slot and the container of the other.
 
 Every fetch of an audited page runs in the audit runner container on the pinned outbound transport. The Worker never fetches the audited site. The answer of the container is untrusted: the Worker decodes it with the wire schemas and refuses an answer that changes the page limit, the discovered limit, the robots rules or the target, changes a robots rule, drops a known URL, adds a URL of another origin or of more than 2 048 bytes, or counts more than one page. A refused answer counts as a page that stopped the runner.
 
