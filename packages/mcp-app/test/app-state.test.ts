@@ -53,6 +53,8 @@ describe("addressOf", () => {
       "https:\\\\@isagentready.com/",
       "//user@example.com",
       "@isagentready.com",
+      "https://\t/@isagentready.com",
+      "https://\t/:@isagentready.com",
     ]) {
       expect(addressOf(input), input).toBeNull();
     }

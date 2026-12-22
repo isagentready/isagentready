@@ -9,7 +9,8 @@ interface Address {
 
 /** The address of a text such as `example.com` or a complete URL, or `null` when it names no public host. */
 export const addressOf = (input: string): Address | null => {
-  const text = input.trim();
+  // The parser of a URL drops these characters too. The check of the user information must not see them.
+  const text = input.trim().replace(/[\t\n\r]/gu, "");
   const href = /^[a-z][a-z\d+.-]*:\/\//iu.test(text) ? text : `https://${text}`;
   if (text === "" || !URL.canParse(href)) {
     return null;
