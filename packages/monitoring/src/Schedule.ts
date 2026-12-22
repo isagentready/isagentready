@@ -178,7 +178,8 @@ export const ownershipRecheckAt = (
  * interval. Port of the `unique: [period: 300]` of `OwnershipVerificationJob`.
  *
  * A late slot of an expired ownership gives no alarm: it cannot run, so its
- * alarm would fire again at once. A new proof sets the alarm again.
+ * alarm would fire again at once. After a new proof, the recheck step or
+ * the five-minute Cron Trigger sets the alarm again.
  */
 export const nextAlarmAt = (
   site: ScheduledSite & { readonly ownership_checked_at: number | null },
