@@ -11,12 +11,11 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import * as SqlClient from "effect/sql/SqlClient";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
 import { castUuid, validateArguments } from "../src/mcp/inputValidator.ts";
 import { sessionIdOf } from "../src/mcp/protocol.ts";
-import { defaultScanLimits } from "../src/scans/quota.ts";
+import { ScanQuota } from "../src/scans/quota.ts";
 import { faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, testServices } from "./support/harness.ts";
 import { completedWorkflowScan as completedScan, completeResult } from "./support/results.ts";
@@ -31,6 +30,12 @@ const burstOf = (count: Ref.Ref<number>): Layer.Layer<ApiRateLimit> =>
   Layer.succeed(ApiRateLimit, {
     allow: () => Ref.modify(count, (left) => [left > 0, Math.max(left - 1, 0)] as const),
   });
+
+/** A scan quota with no unit left. */
+const deniedQuota = Layer.succeed(ScanQuota, {
+  consume: () => Effect.succeed({ _tag: "Denied", retryAfterSeconds: 60 } as const),
+  refund: () => Effect.void,
+});
 
 const services = (recorder: Parameters<typeof testServices>[0], count: Ref.Ref<number>) =>
   Layer.mergeAll(
@@ -78,18 +83,13 @@ const call = (
     };
   });
 
-const tool = (name: string, args: unknown, address?: string) =>
-  call(
-    "POST",
-    "/mcp",
-    {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name, arguments: args },
-    },
-    address === undefined ? {} : { "cf-connecting-ip": address },
-  );
+const tool = (name: string, args: unknown) =>
+  call("POST", "/mcp", {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name, arguments: args },
+  });
 
 const modern = (method: string, params: Fields, headers: Readonly<Record<string, string>> = {}) =>
   call(
@@ -163,39 +163,39 @@ describe("the MCP endpoint and the A2A interface (review findings)", () => {
     ),
   );
 
-  it.live("logs a call that a limit refused: the tool and the bucket, not the address", () =>
+  it.live("logs one line for a refused call: the tool and the bucket, nothing else", () =>
     Effect.gen(function* () {
-      const lines: Array<string> = [];
+      const lines: Array<Fields> = [];
       const capture = Logger.layer([
         Logger.map(Logger.formatJson, (line) => {
-          lines.push(line);
+          lines.push(fieldsOf(Option.getOrNull(decode(line))));
         }),
       ]);
-      const address = "203.0.113.77";
-      const calls = (count: number) =>
-        Effect.forEach(Arr.range(1, count), (n) =>
-          Effect.all([
-            tool("scan_website", { url: `https://s${n}.example.com` }, address),
-            tool(
-              "compare_websites",
-              { url_a: `https://a${n}.example.com`, url_b: `https://b${n}.example.com` },
-              address,
-            ),
-          ]),
-        );
-      const refused = () => Arr.filter(lines, (line) => Str.includes("MCP call refused")(line));
-      yield* run(calls(1), 0).pipe(Effect.provide(capture));
-      expect(refused()).toHaveLength(2);
-      expect(refused()[0]).toMatch(/"tool":"scan_website".*"bucket":"burst"/);
-      expect(refused()[1]).toMatch(/"tool":"compare_websites".*"bucket":"burst"/);
-      lines.length = 0;
-      // Each round needs three units of the hourly quota.
-      yield* run(calls(Math.ceil(defaultScanLimits.scansPerIpPerHour / 3) + 1), 1000).pipe(
-        Effect.provide(capture),
-      );
-      expect(Arr.some(refused(), (line) => /"scan_website".*"hourly"/.test(line))).toBe(true);
-      expect(Arr.some(refused(), (line) => /"compare_websites".*"hourly"/.test(line))).toBe(true);
-      expect(Arr.some(refused(), (line) => Str.includes(address)(line))).toBe(false);
+      const refusals = (burst: number) =>
+        Effect.gen(function* () {
+          lines.length = 0;
+          const answers = yield* Effect.all([
+            tool("scan_website", { url: "https://one.example.com" }),
+            tool("compare_websites", {
+              url_a: "https://two.example.com",
+              url_b: "https://three.example.com",
+            }),
+          ]);
+          expect(Arr.map(answers, (answer) => fieldsOf(answer.body["result"])["isError"])).toEqual([
+            true,
+            true,
+          ]);
+          return Arr.map(
+            Arr.filter(lines, (line) => line["message"] === "MCP call refused"),
+            (line) => line["annotations"],
+          );
+        }).pipe(Effect.provide(deniedQuota), (body) => run(body, burst), Effect.provide(capture));
+      const lineOf = (bucket: string) => [
+        { tool: "scan_website", bucket },
+        { tool: "compare_websites", bucket },
+      ];
+      expect(yield* refusals(0)).toEqual(lineOf("burst"));
+      expect(yield* refusals(100)).toEqual(lineOf("hourly"));
     }),
   );
 
