@@ -45,41 +45,29 @@ const weightIcons = ([suffix, folder, fileSuffix]: readonly [
 /** The SVG file of each icon class name. */
 const icons = (): ReadonlyMap<string, string> => new Map(weights.flatMap(weightIcons));
 
+/** The characters that a double quoted `url()` with an SVG cannot hold as they are. */
+const urlEscapes: ReadonlyArray<readonly [string, string]> = [
+  ["%", "%25"],
+  ["#", "%23"],
+  ["<", "%3C"],
+  [">", "%3E"],
+  ['"', "'"],
+];
+
+/** The data URI of an SVG file. Each other character stays as it is, so the stylesheet stays small. */
+const dataUri = (file: string): string => {
+  const svg = readFileSync(file, "utf8").replaceAll(/\r?\n|\r/g, "");
+  return `data:image/svg+xml,${urlEscapes.reduce(
+    (text, [character, escaped]) => text.replaceAll(character, escaped),
+    svg,
+  )}`;
+};
+
+/** Each class only names its icon. The shared icon rule in `app.css` paints `--ph-icon`. */
 export default plugin((api) => {
   const files = icons();
   api.matchComponents(
-    {
-      ph: (name) => {
-        const content = encodeURIComponent(
-          readFileSync(files.get(name) ?? "", "utf8").replaceAll(/\r?\n|\r/g, ""),
-        );
-        return {
-          [`--ph-${name}`]: `url('data:image/svg+xml;utf8,${content}')`,
-          "-webkit-mask": `var(--ph-${name})`,
-          mask: `var(--ph-${name})`,
-          "mask-repeat": "no-repeat",
-          "background-color": "currentColor",
-          "vertical-align": "middle",
-          display: "inline-block",
-          width: String(api.theme("spacing.6")),
-          height: String(api.theme("spacing.6")),
-          // A forced colors mode resets the background to the page color, and the mask then
-          // shows nothing. The icon keeps its own paint in the system color that the browser
-          // gives the text around it: `CanvasText` in text, `LinkText` in a link or a summary,
-          // `ButtonText` in a form control and `GrayText` in a disabled control or next to it
-          // (the caret of a disabled select is a sibling of the select). The author color
-          // does not apply, because it can match the forced background. A class such as `.btn`
-          // does not change the system color of the text, so no rule uses a class.
-          "@media (forced-colors: active)": {
-            "forced-color-adjust": "none",
-            color: "CanvasText !important",
-            ":where(:any-link, summary) &": { color: "LinkText !important" },
-            ":where(button, input, select, textarea) &": { color: "ButtonText !important" },
-            ":where(:disabled, :disabled ~ *) &": { color: "GrayText !important" },
-          },
-        };
-      },
-    },
+    { ph: (name) => ({ "--ph-icon": `url("${dataUri(files.get(name) ?? "")}")` }) },
     { values: Object.fromEntries([...files.keys()].map((name) => [name, name])) },
   );
 });

@@ -7,6 +7,7 @@ import * as Rec from "effect/Record";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
+import type { ScanTarget } from "../../checker.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { byteSize, downcase, trim } from "../../elixir.ts";
 import type { Fetcher, Headers, TextResult } from "../../fetcher.ts";
@@ -48,7 +49,7 @@ const maxLinkEntries = 64;
 const maxDiscoveryResources = 3;
 const discoveryFiles = ["llms.txt", "llms-full.txt", "agents.md", "openapi.json"];
 
-const linkHeadersCodeExample = (domain: string): string => `# Nginx
+const linkHeadersCodeExample = (exampleUrl: string): string => `# Nginx
 add_header Link '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc", </sitemap.xml>; rel="sitemap"' always;
 
 # Phoenix / Plug
@@ -64,7 +65,7 @@ defp put_link_headers(conn, _opts) do
   )
 end
 
-# Test: curl -I https://${domain}/ | grep -i '^link:'`;
+# Test: curl -I ${exampleUrl} | grep -i '^link:'`;
 
 /** `Path.basename/1`: the last segment, without trailing slashes. */
 const basename = (path: string): string => {
@@ -221,6 +222,7 @@ const discoveryLinkEvidence = (
   url: string,
   html: string,
   headers: Headers,
+  scanTarget: ScanTarget,
 ): Effect.Effect<
   {
     readonly status: "pass" | "fail";
@@ -233,7 +235,7 @@ const discoveryLinkEvidence = (
 > =>
   Effect.gen(function* () {
     const advertised = Arr.dedupe(
-      Arr.flatMap(resourceLinks(html, headers), (link) => {
+      Arr.flatMap(resourceLinks(html, headers, scanTarget === "page" ? url : undefined), (link) => {
         const resolved = resolveResourceLink(url, link);
         return resolved !== undefined && isDiscoveryResourceUrl(resolved) ? [resolved] : [];
       }),
@@ -316,7 +318,7 @@ const checkApiLinkHeaders = (
   url: string,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const candidates = Arr.flatMap(
@@ -360,22 +362,23 @@ const checkApiLinkHeaders = (
         "An API surface is present, but no api-catalog, service-desc, or service-doc Link target could be verified.",
       recommendation:
         "Advertise a reachable API catalog, service description, or service documentation resource with an RFC 8288 Link header.",
-      code_example: linkHeadersCodeExample(domain),
+      code_example: linkHeadersCodeExample(exampleUrl),
     };
   });
 
-/** `check_link_headers/6`: checkpoint 1.9. */
+/** `check_link_headers/6`: checkpoint 1.9. `exampleUrl` is the URL argument of the example command. */
 export const checkLinkHeaders = (
   url: string,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
   apiSurface: boolean,
+  target: ScanTarget = "site",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
-    const evidence = yield* discoveryLinkEvidence(url, html, headers);
+    const evidence = yield* discoveryLinkEvidence(url, html, headers, target);
     if (apiSurface) {
-      const checkpoint = yield* checkApiLinkHeaders(url, html, headers, domain);
+      const checkpoint = yield* checkApiLinkHeaders(url, html, headers, exampleUrl);
       const observed = checkpoint.observed;
       return {
         ...checkpoint,

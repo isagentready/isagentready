@@ -112,6 +112,7 @@ describe("the audit runner", () => {
             Order.String,
           ),
         ).toEqual(["Busy", "Done"]);
+        yield* runner.finish;
         expect(trace).toEqual(["start", "finish"]);
       }).pipe(Effect.provide(network)),
     60_000,

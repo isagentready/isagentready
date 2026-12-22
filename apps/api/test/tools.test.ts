@@ -12,7 +12,8 @@ import * as Ref from "effect/Ref";
 import * as Str from "effect/String";
 import { consume, refund, ScanQuota } from "../src/scans/quota.ts";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
-import { ToolRunLeases } from "../src/tools/lease.ts";
+import * as TestClock from "effect/testing/TestClock";
+import { releaseWhenGone, ToolRunLeases } from "../src/tools/lease.ts";
 import {
   ToolRunDeadlineExceeded,
   ToolRunnerCrashed,
@@ -63,12 +64,14 @@ const robotsResult = {
 const gateway = (
   calls: Ref.Ref<ReadonlyArray<ToolRunRequest>>,
   answer: Effect.Effect<ToolRunOutcome, ToolRunnerError>,
+  // The host of the container, which frees the lease after the destroy.
+  onAnswer: (address: string, leaseId: string) => Effect.Effect<void> = () => Effect.void,
 ) =>
   Layer.succeed(ToolRunnerGateway, {
-    run: (request) =>
+    run: (request, leaseId) =>
       Effect.andThen(
         Ref.update(calls, (all) => [...all, request]),
-        answer,
+        Effect.tap(answer, () => onAnswer(request.caller.clientIp, leaseId)),
       ),
   });
 
@@ -408,11 +411,11 @@ describe("review findings", () => {
       const { recorder, calls, services } = yield* setup;
       const release = yield* Deferred.make<void>();
       // One lease store for all runs of the test, as one Durable Object per address.
-      const leases = Layer.succeed(ToolRunLeases, yield* makeMemoryToolRunLeases);
+      const leases = yield* makeMemoryToolRunLeases;
       const layer = Layer.mergeAll(
         services,
         openBurst,
-        leases,
+        Layer.succeed(ToolRunLeases, leases),
         gateway(
           calls,
           Effect.as(Deferred.await(release), {
@@ -420,6 +423,7 @@ describe("review findings", () => {
             result: robotsResult,
             stats,
           }),
+          leases.release,
         ),
       );
       const run = (clientIp: string) =>
@@ -442,6 +446,127 @@ describe("review findings", () => {
       // The lease ends with the run.
       expect((yield* run("203.0.113.40"))._tag).toBe("Completed");
       expect(yield* Ref.get(calls)).toHaveLength(3);
+    }),
+  );
+
+  it.effect("S2: a next run of the address waits until the container of the last run is gone", () =>
+    Effect.gen(function* () {
+      const { calls, recorder, services } = yield* setup;
+      const leases = yield* makeMemoryToolRunLeases;
+      const lastLease = yield* Ref.make("");
+      const layer = Layer.mergeAll(
+        services,
+        openBurst,
+        Layer.succeed(ToolRunLeases, leases),
+        gateway(
+          calls,
+          Effect.succeed({ _tag: "Robots", result: robotsResult, stats }),
+          // The container still runs after the answer.
+          (_address, leaseId) => Ref.set(lastLease, leaseId),
+        ),
+      );
+      const address = "203.0.113.42";
+      const run = robotsFetch(
+        { sessionId: null, clientIp: address },
+        { url: "example.com", path: null },
+      ).pipe(Effect.provide(layer));
+      expect((yield* run)._tag).toBe("Completed");
+
+      const next = yield* Effect.forkChild(run);
+      yield* TestClock.adjust("2 seconds");
+      expect(next.pollUnsafe()).toBeUndefined();
+      expect(yield* Ref.get(calls)).toHaveLength(1);
+      yield* leases.release(address, yield* Ref.get(lastLease));
+      yield* TestClock.adjust("250 millis");
+      expect((yield* Fiber.join(next))._tag).toBe("Completed");
+      expect(yield* Ref.get(calls)).toHaveLength(2);
+
+      // A container that does not end gives "busy" after about 6 seconds, without a unit.
+      const refused = yield* Effect.forkChild(run);
+      yield* TestClock.adjust("7 seconds");
+      expect(yield* Fiber.join(refused)).toEqual({
+        _tag: "Failed",
+        failure: { _tag: "ToolsBusy" },
+      });
+      expect(unitsTaken(recorder, `tools:${address}`)).toBe(2);
+
+      // The lease of a host that stopped ends by its time limit.
+      yield* TestClock.adjust("40 seconds");
+      expect((yield* run)._tag).toBe("Completed");
+    }),
+  );
+
+  it.effect("S2: a failed lease call keeps the answer, and the lease stays with the host", () =>
+    Effect.gen(function* () {
+      const { calls, services } = yield* setup;
+      const leases = yield* makeMemoryToolRunLeases;
+      const address = "203.0.113.43";
+      const run = (answer: Effect.Effect<ToolRunOutcome, ToolRunnerError>) =>
+        robotsFetch(
+          { sessionId: null, clientIp: address },
+          { url: "example.com", path: null },
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              services,
+              openBurst,
+              Layer.succeed(ToolRunLeases, {
+                acquire: leases.acquire,
+                end: () => Effect.die("no connection"),
+                release: () => Effect.die("no connection"),
+              }),
+              gateway(calls, answer),
+            ),
+          ),
+        );
+      const outcome = { _tag: "Robots" as const, result: robotsResult, stats };
+      expect((yield* run(Effect.succeed(outcome)))._tag).toBe("Completed");
+      // The container can still run, so the address does not get a second one.
+      expect(yield* leases.acquire(address, "next")).toBe("held");
+      yield* TestClock.adjust("70 seconds");
+      expect(yield* run(Effect.fail(new ToolRunnerCrashed({ reason: "exit" })))).toEqual({
+        _tag: "Failed",
+        failure: { _tag: "RunFailed" },
+      });
+    }),
+  );
+});
+
+describe("releaseWhenGone", () => {
+  /** The number of releases and destroy checks for a container that is gone at check `goneAt`. */
+  const counted = (goneAt: number, failures: number) =>
+    Effect.gen(function* () {
+      let checks = 0;
+      let releases = 0;
+      const fiber = yield* Effect.forkChild(
+        releaseWhenGone(
+          Effect.sync(() => {
+            checks += 1;
+            return checks >= goneAt;
+          }),
+          Effect.suspend(() => {
+            releases += 1;
+            return releases <= failures ? Effect.die("no connection") : Effect.void;
+          }),
+        ),
+      );
+      yield* TestClock.adjust("10 seconds");
+      yield* Fiber.join(fiber);
+      return { checks, releases };
+    });
+
+  it.effect("frees the lease only when the container is gone", () =>
+    Effect.gen(function* () {
+      expect(yield* counted(1, 0)).toEqual({ checks: 1, releases: 1 });
+      expect(yield* counted(2, 0)).toEqual({ checks: 2, releases: 1 });
+      expect(yield* counted(9, 0)).toEqual({ checks: 2, releases: 0 });
+    }),
+  );
+
+  it.effect("releases again after a failure", () =>
+    Effect.gen(function* () {
+      expect(yield* counted(1, 1)).toEqual({ checks: 1, releases: 2 });
+      expect(yield* counted(1, 99)).toEqual({ checks: 1, releases: 5 });
     }),
   );
 });
