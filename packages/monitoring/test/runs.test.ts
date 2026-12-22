@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -11,23 +10,12 @@ import { Scanning } from "@isagentready/db/Scanning";
 import type { TransportOptions } from "@isagentready/outbound-transport";
 import { deliverEmail, deliverWebhook } from "../src/Deliveries.ts";
 import { DnsLookupFailed } from "../src/DnsOwnership.ts";
-import { type EvaluationOutcome, evaluateRun } from "../src/Evaluation.ts";
+import { evaluateRun } from "../src/Evaluation.ts";
 import { runSiteAlarm, waitingRunMessages } from "../src/Jobs.ts";
 import { recheckOwnership } from "../src/OwnershipChecks.ts";
-import { DAY, completedScan, verifiedSite, type VerifiedSite } from "./fixtures.ts";
+import { channels, deliveryId, runWithScan } from "./delivery-helpers.ts";
+import { DAY, completedScan, verifiedSite } from "./fixtures.ts";
 import { flowLayer, Harness } from "./support.ts";
-
-/** The id of the new delivery of a kind, or an empty id. */
-const deliveryId = (outcome: EvaluationOutcome, kind: "email" | "webhook"): string =>
-  outcome.kind === "evaluated"
-    ? Option.getOrElse(
-        Option.map(
-          Arr.findFirst(outcome.deliveries, (row) => row.kind === kind),
-          (row) => row.id,
-        ),
-        () => "",
-      )
-    : "";
 
 /** The header names of the first request. */
 const headerNames = (requests: ReadonlyArray<{ readonly options: TransportOptions | undefined }>) =>
@@ -38,40 +26,6 @@ const headerNames = (requests: ReadonlyArray<{ readonly options: TransportOption
     ),
     ([name]) => name,
   );
-
-/** Adds a verified e-mail channel and a verified webhook channel. */
-const channels = (siteId: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`INSERT INTO monitoring_channels (id, monitored_site_id, request_id, kind, target, target_key, status,
-        secret_version, access_managed, verified_at, inserted_at, updated_at)
-      VALUES (${uuidV4Unsafe()}, ${siteId}, ${uuidV4Unsafe()}, 'email', 'owner@example.com',
-        'owner@example.com', 'verified', 1, 0, 1, 1, 1),
-        (${uuidV4Unsafe()}, ${siteId}, ${uuidV4Unsafe()}, 'webhook', 'https://receiver.example/hook',
-        'https://receiver.example/hook', 'verified', 1, 0, 1, 1, 1)`;
-  });
-
-/** Schedules the due slot of a site at 2 days and completes its scan with the checkpoints. */
-const runWithScan = (
-  setup: VerifiedSite,
-  at: number,
-  checkpoints: ReadonlyArray<readonly [string, "pass" | "partial" | "fail" | "skip"]>,
-  score = 80,
-) =>
-  Effect.gen(function* () {
-    const monitoring = yield* Monitoring;
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE monitored_sites SET next_run_at = ${at}, schedule = 'daily' WHERE id = ${setup.site.id}`;
-    const scan = yield* completedScan(setup.website, { at, score, checkpoints });
-    const site = Option.getOrThrow(yield* monitoring.getSite(setup.site.id));
-    const { run } = yield* monitoring.scheduleSite({
-      site,
-      methodologyVersion: "2026-10-30",
-      nextRunAt: at + DAY,
-      reuseScanId: scan.id,
-    });
-    return run;
-  });
 
 describe("Evaluation", () => {
   // Port of notifications_test.exs "evaluation creates one edge alert and one delivery per verified channel"
