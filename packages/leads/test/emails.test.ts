@@ -47,8 +47,13 @@ it("adds the one-click URL and reports only complete score evidence", () => {
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   });
   expect(mail.html).toContain(">85/100</p>");
-  expect(mail.html).toMatch(/<title>[^<]*85[^<]*<\/title>/);
-  expect(incomplete.html).toMatch(/<title>[^<\d]*<\/title>/);
+  for (const [sample, preheader] of [
+    [mail, "Your report for sample.example is ready - Measured stable-core coverage: 85/100"],
+    [incomplete, "Your report for sample.example is ready - Score unavailable"],
+  ] as const) {
+    expect(sample.html).toContain(`<title>${preheader}</title>`);
+    expect(sample.html).toContain(`color:transparent;">${preheader}</div>`);
+  }
   expect(incomplete.html).toMatch(
     /<p style="[^"]*">\s*<\/p>\s*<p style="[^"]*">Score unavailable<\/p>/,
   );

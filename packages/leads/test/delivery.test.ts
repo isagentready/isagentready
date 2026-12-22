@@ -301,6 +301,7 @@ it.effect("refuses a malformed job and a download path outside the report locale
       "/nl/reports/example",
       "/en/reports/example?next=https://other.example",
       "/en/reports/example/../../other",
+      "/en/reports/part/en/reports/example",
     ]) {
       const refused = yield* prepareLeadMail(input).pipe(
         Effect.provideService(LeadMailContent, {
