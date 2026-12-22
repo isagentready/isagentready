@@ -94,6 +94,15 @@ describe("the built stylesheet", () => {
     }
   });
 
+  it("leaves out the daisyUI components that the site does not use", () => {
+    for (const component of ["menu", "steps", "timeline", "tooltip", "status"]) {
+      expect(css, component).not.toMatch(new RegExp(`\\.${component}\\b[^{]*\\{`));
+    }
+    for (const component of ["btn", "input", "select", "table", "alert"]) {
+      expect(css, component).toContain(`.${component} {`);
+    }
+  });
+
   it("collapses every transition and animation with reduced motion", () => {
     const universal = reducedMotionBlocks(css)
       .map((block) => ruleOf(block, /\*, \*?::?before, \*?::?after/))

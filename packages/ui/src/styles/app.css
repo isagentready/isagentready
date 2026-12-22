@@ -59,8 +59,14 @@
 /* daisyUI Tailwind Plugin. You can update this file by fetching the latest version with:
    curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui.js
    Make sure to look at the daisyUI changelog: https://daisyui.com/docs/changelog/ */
+/* `exclude` holds the components that no class of the site uses. Tailwind finds a class by its
+   word, so without this list a text or a value such as "steps" or "status" adds the component.
+   Remove a component from the list before you use its classes. */
 @plugin "daisyui" {
   themes: false;
+  exclude:
+    badge, breadcrumbs, chat, collapse, diff, filter, footer, hero, indicator, mask, menu, progress,
+    range, skeleton, stack, stat, status, steps, swap, tab, timeline, toggle, tooltip;
 }
 
 /* ============================================
