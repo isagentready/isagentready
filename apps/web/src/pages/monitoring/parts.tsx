@@ -14,14 +14,15 @@ const washBase =
 /**
  * - `page`: two glows on the plain page color (audits).
  * - `hero`: the glows on a fade from the darker page tone (monitoring entry and setup).
- * - `bar`: the fade ends directly below the navigation (dashboards).
+ * - `bar`: the fade ends directly below the navigation (dashboards). The band follows the height of
+ *   the header, so it never cuts through the page title on a tablet.
  */
 const washes = {
   page: { backgroundImage: washGlows(616) },
   hero: { backgroundImage: `${washGlows(600)}, ${washBase}` },
   bar: {
     backgroundImage: `${washGlows(442)}, ${washBase}`,
-    backgroundSize: "100% 108px",
+    backgroundSize: "100% calc(var(--app-header-height) + var(--wash-bar-gap, 0px))",
     backgroundRepeat: "no-repeat",
   },
 } as const satisfies Readonly<Record<string, CSSProperties>>;
@@ -35,7 +36,7 @@ export const PageWash = ({
   readonly children: ReactNode;
 }): ReactElement => (
   <div
-    className="-mt-[var(--app-header-height)] pt-[var(--app-header-height)] max-sm:bg-none!"
+    className="-mt-[var(--app-header-height)] pt-[var(--app-header-height)] max-sm:bg-none! lg:[--wash-bar-gap:20px]"
     style={washes[tone]}
   >
     {children}

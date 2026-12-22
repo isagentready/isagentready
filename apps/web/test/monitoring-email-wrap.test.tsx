@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { renderToStaticMarkup } from "react-dom/server";
 import { build, type Rolldown } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { Acquisition } from "../src/pages/monitoring/acquisition.tsx";
+import { Acquisition, WorkspaceSignInForm } from "../src/pages/monitoring/acquisition.tsx";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
 import { ProofSteps } from "../src/pages/monitoring/proof.tsx";
 
@@ -110,6 +110,26 @@ describe("monitoring phone wrapping", () => {
     expect(browser).not.toBeNull();
     return browser === null ? null : browser.newPage({ viewport: { width: 375, height: 812 } });
   };
+
+  it.each([640, 768, 1024, 1280, 1440])(
+    "gives the Dutch workspace e-mail field room for an address at %i px",
+    async (width) => {
+      const markup = renderToStaticMarkup(
+        <WorkspaceSignInForm locale="nl" form={null} notice={null} />,
+      );
+      expect(browser).not.toBeNull();
+      if (browser === null) return;
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.setContent(
+        `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body><main>${markup}</main></body></html>`,
+      );
+      const fieldWidth = await page.evaluate(
+        () => document.querySelector("#workspace-email")?.getBoundingClientRect().width ?? 0,
+      );
+      await page.close();
+      expect(fieldWidth).toBeGreaterThanOrEqual(240);
+    },
+  );
 
   it("wraps a long masked e-mail address inside a 375 px phone viewport", async () => {
     const markup = renderToStaticMarkup(
