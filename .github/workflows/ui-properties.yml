@@ -82,10 +82,27 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
+      # Docker adds and removes a network interface for each scan. When the IP addresses of the
+      # host change, Chromium stops each request that waits for a connection. Without IPv6, these
+      # interfaces get no address. See "Network changes" in docs/development/ui-properties.md.
+      - name: Keep the IP addresses of the host
+        run: |
+          sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+          sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
+
       # The runner has no Cloudflare credentials. The lane runs the stack in
-      # local workerd and Docker only.
+      # local workerd and Docker only. The log of the address changes goes to the traces.
       - name: Explore
-        run: pnpm test:ui-properties
+        run: |
+          mkdir -p "${BOMBADIL_OUTPUT_DIR}"
+          ip -timestamp monitor address > "${BOMBADIL_OUTPUT_DIR}/address-changes.log" &
+          pnpm test:ui-properties
+
+      - name: Show the address changes
+        if: always()
+        run: |
+          echo "Changes of the IP addresses of the host (none is correct):"
+          cat "${BOMBADIL_OUTPUT_DIR}/address-changes.log"
 
       # The trace has a screenshot of each state. Open it with
       # `pnpm exec bombadil browser inspect <file>`.
