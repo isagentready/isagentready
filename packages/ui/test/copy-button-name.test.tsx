@@ -8,12 +8,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { CopyButton } from "../src/atoms/copy-button.tsx";
 
-/** The names that the site gives to a copy button. `undefined` is the default name. */
+/** The names of the copy buttons that show a word. `undefined` is the default name. */
 const names: Readonly<Record<string, () => string | undefined>> = {
   default: () => undefined,
   command: m.default_copy_command_191b6e3f,
   code: m.default_copy_code_a9f41d53,
-  link: m.default_copy_link_8a79ef66,
 };
 
 const cases = Object.keys(names).flatMap((name) => [
