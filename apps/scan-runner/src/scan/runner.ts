@@ -15,7 +15,10 @@ import { OutboundTransport as PinnedTransport } from "@isagentready/outbound-tra
 import type { IpAddress } from "@isagentready/outbound-transport/ip-address";
 import type { Checker, TrainingExposureChecker } from "@isagentready/scanner/checker";
 import { Fetcher } from "@isagentready/scanner/fetcher";
-import { methodologyRegistry } from "@isagentready/scanner/methodology-registry";
+import {
+  methodologyRegistry,
+  validatePageVersion,
+} from "@isagentready/scanner/methodology-registry";
 import { runScan, ScanProgress, type ScanRun } from "@isagentready/scanner/scanner";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -23,7 +26,13 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import type { FailureReason, RunnerEvent, ScanRequest, ScanResult } from "../rpc/protocol.ts";
+import type {
+  FailureReason,
+  PageScanResult,
+  RunnerEvent,
+  ScanRequest,
+  ScanResult,
+} from "../rpc/protocol.ts";
 import { ScanScoring } from "./scoring.ts";
 
 interface ScanRunnerOptions {
@@ -54,6 +63,19 @@ const toResult = (
     waf_info: run.waf_info,
     methodology_version: run.methodology_version,
     page_status: run.page.status,
+    final_url: run.page.final_url,
+    scores,
+  }));
+
+const toPageResult = (
+  run: ScanRun,
+  scoring: ScanScoring["Service"],
+): Effect.Effect<PageScanResult> =>
+  Effect.map(scoring.scorePage(run), (scores) => ({
+    categories: run.categories,
+    training_exposure: run.training_exposure,
+    waf_info: run.waf_info,
+    methodology_version: run.methodology_version,
     final_url: run.page.final_url,
     scores,
   }));
@@ -113,16 +135,26 @@ export const makeScanRunner = (
         const startedAt = yield* Clock.currentTimeMillis;
         // `Scanner.scan/2` rejects an unsupported methodology before the fetch.
         // The Worker and the container deploy together, so this is a defect.
-        yield* Effect.orDie(
-          Effect.fromResult(methodologyRegistry.validate(request.methodologyVersion)),
-        );
-        const refusal = yield* urlRefusal(transport, request.url, trusted);
+        const isPage = request.pageUrl !== undefined;
+        const url = request.pageUrl ?? request.url;
+        const failed = (reason: FailureReason): RunnerEvent => ({
+          _tag: "Failed",
+          reason,
+          ...(isPage ? { target: "page" } : {}),
+        });
+        yield* isPage
+          ? Effect.orDie(Effect.fromResult(validatePageVersion(request.methodologyVersion)))
+          : Effect.orDie(
+              Effect.fromResult(methodologyRegistry.validate(request.methodologyVersion)),
+            );
+        const refusal = yield* urlRefusal(transport, url, trusted);
         if (Option.isSome(refusal)) {
-          return { _tag: "Failed", reason: refusal.value };
+          return failed(refusal.value);
         }
-        const run = yield* runScan(request.url, {
+        const run = yield* runScan(url, {
           scanId: request.scanId,
           methodologyVersion: request.methodologyVersion,
+          target: isPage ? "page" : "site",
           ...(options.checkers === undefined ? {} : { checkers: options.checkers }),
           ...(options.trainingExposure === undefined
             ? {}
@@ -143,18 +175,22 @@ export const makeScanRunner = (
           Effect.result,
         );
         if (run._tag === "Failure") {
-          return { _tag: "Failed", reason: run.failure.reason };
+          return failed(run.failure.reason);
         }
-        const memory = process.memoryUsage();
-        return {
-          _tag: "Completed",
-          result: yield* toResult(run.success, request.url, scoring),
-          stats: {
+        const stats = Effect.map(Clock.currentTimeMillis, (now) => {
+          const memory = process.memoryUsage();
+          return {
             rss_bytes: memory.rss,
             heap_used_bytes: memory.heapUsed,
-            scan_ms: (yield* Clock.currentTimeMillis) - startedAt,
-          },
-        };
+            scan_ms: now - startedAt,
+          };
+        });
+        if (isPage) {
+          const result = yield* toPageResult(run.success, scoring);
+          return { _tag: "PageCompleted", result, stats: yield* stats };
+        }
+        const result = yield* toResult(run.success, url, scoring);
+        return { _tag: "Completed", result, stats: yield* stats };
       });
 
     const scan = (request: ScanRequest): Stream.Stream<RunnerEvent> =>

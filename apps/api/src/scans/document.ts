@@ -11,7 +11,12 @@
 import type { ScanCompletion, RankingProjection } from "@isagentready/db/Scanning";
 import type { ScanRow, WebsiteRow } from "@isagentready/db/Rows";
 import type { CheckpointRole, ScanResult } from "@isagentready/scan-runner/protocol";
-import { CategoryId, type Checkpoint, categoryWeights } from "@isagentready/scanner/checkpoint";
+import {
+  CategoryId,
+  type CategoryResult,
+  type Checkpoint,
+  categoryWeights,
+} from "@isagentready/scanner/checkpoint";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Order from "effect/Order";
@@ -144,6 +149,30 @@ const documentCheckpoint = (
   observed: orNull(checkpoint.observed),
 });
 
+/** The evidence categories of a document in a fixed order, each with its checkpoints by id. */
+export const documentCategories = (
+  results: ReadonlyArray<CategoryResult>,
+  roles: Readonly<Record<string, CheckpointRole>>,
+  weightOf: (category: CategoryId) => number,
+): ReadonlyArray<typeof DocumentCategory.Type> =>
+  Arr.sort(
+    Arr.map(results, (category) => ({
+      category: category.category,
+      score: category.score,
+      max_score: category.max_score,
+      weight: weightOf(category.category),
+      checkpoints: Arr.sort(
+        uniqueCheckpoints(
+          Arr.map(category.checkpoints, (checkpoint) =>
+            documentCheckpoint(checkpoint, roles[checkpoint.id]),
+          ),
+        ),
+        byCheckpoint,
+      ),
+    })),
+    byCategory,
+  );
+
 /** Builds the document of a completed scan from the runner result. */
 export const buildScanDocument = (input: {
   readonly scan: ScanRow;
@@ -152,25 +181,6 @@ export const buildScanDocument = (input: {
   readonly completedAt: number;
 }): ScanDocument => {
   const { scan, website, result, completedAt } = input;
-  const roles = result.scores.checkpoint_roles;
-  const categories = Arr.map(result.categories, (category) => ({
-    category: category.category,
-    score: category.score,
-    max_score: category.max_score,
-    // Elixir stores `round(weight * 100)` of the scored category.
-    weight: Math.round(
-      (result.scores.category_weights[category.category] ?? categoryWeights[category.category]) *
-        100,
-    ),
-    checkpoints: Arr.sort(
-      uniqueCheckpoints(
-        Arr.map(category.checkpoints, (checkpoint) =>
-          documentCheckpoint(checkpoint, roles[checkpoint.id]),
-        ),
-      ),
-      byCheckpoint,
-    ),
-  }));
   return {
     schema: SCAN_DOCUMENT_SCHEMA,
     scan: {
@@ -193,7 +203,13 @@ export const buildScanDocument = (input: {
       surface_classification: { surfaces: result.surfaces },
       score_components: result.scores.score_components,
     },
-    categories: Arr.sort(categories, byCategory),
+    categories: documentCategories(
+      result.categories,
+      result.scores.checkpoint_roles,
+      // Elixir stores `round(weight * 100)` of the scored category.
+      (category) =>
+        Math.round((result.scores.category_weights[category] ?? categoryWeights[category]) * 100),
+    ),
     public_snapshot: null,
   };
 };

@@ -4,6 +4,7 @@
  * the runtime, for example "Container exited with unexpected exit code: 139".
  */
 import { RunnerCrashed, RunnerNotReady, RunnerOutOfMemory } from "./errors.ts";
+import type { ScanKind } from "./kind.ts";
 
 /**
  * The exit codes of a runner that ran out of memory:
@@ -36,6 +37,14 @@ export const exitCodeOf = (text: string): number | undefined => {
       : undefined
     : Number(match[1]);
 };
+
+/**
+ * The reason of a broken runner stream. It goes to the log and to the scan row.
+ * The text of the failure can hold the scanned URL, and the path of a page can
+ * hold a token. A page scan thus gets a fixed text.
+ */
+export const streamFailureReason = (kind: ScanKind, text: string): string =>
+  kind === "page" ? "the runner stream failed" : text;
 
 /**
  * The error of a runner that stopped after the scan started. `exit` is the

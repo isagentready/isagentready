@@ -137,6 +137,7 @@ const scriptedGateway = (
 
 const settings: PipelineSettings = {
   deadlineMs: 1_000,
+  pageDeadlineMs: 400,
   maxAttempts: 3,
   notReadyDelayMs: 5,
   maxNotReadyTries: 4,
@@ -742,7 +743,7 @@ describe("scan workflow with the scanner queue", () => {
         const admission = yield* ScanAdmission;
         const scanning = yield* Scanning;
         // Another scan holds the only slot.
-        expect(yield* admission.acquire("other", admissionPolicy(single), false)).toEqual({
+        expect(yield* admission.acquire("other", admissionPolicy(single), false, "site")).toEqual({
           _tag: "Granted",
         });
         const fiber = yield* Effect.forkChild(
@@ -787,7 +788,7 @@ describe("scan workflow with the scanner queue", () => {
       Effect.gen(function* () {
         const admission = yield* ScanAdmission;
         const short: PipelineSettings = { ...single, maxQueueWaitMs: 50 };
-        yield* admission.acquire("other", admissionPolicy(short), false);
+        yield* admission.acquire("other", admissionPolicy(short), false, "site");
         const { scan, calls } = yield* runScan(
           recorder,
           [Effect.succeed({ _tag: "Completed", result: result(10) })],
@@ -833,7 +834,7 @@ describe("scan workflow with the scanner queue", () => {
           const answers = yield* Ref.make<ReadonlyArray<string>>([]);
           const run = Effect.gen(function* () {
             yield* Effect.sleep(config.deadlineMs - 1_000);
-            const other = yield* admission.acquire("other", admissionPolicy(config), false);
+            const other = yield* admission.acquire("other", admissionPolicy(config), false, "site");
             yield* Ref.update(answers, Arr.append(other._tag));
             yield* admission.release("other");
             return { _tag: "Completed", result: result(10) } as const;
@@ -908,13 +909,13 @@ describe("scan workflow with the scanner queue", () => {
         const scanning = yield* Scanning;
         const canceling = Layer.succeed(ScanAdmission, {
           ...admission,
-          acquire: (scanId, policy, resume) =>
+          acquire: (scanId, policy, resume, kind) =>
             Effect.gen(function* () {
               if (resume) {
                 yield* Effect.orDie(scanning.cancelScan(scanId));
                 yield* admission.release(scanId);
               }
-              return yield* admission.acquire(scanId, policy, resume);
+              return yield* admission.acquire(scanId, policy, resume, kind);
             }),
         });
         // The release step asks for the end of the container before it frees the slot.
@@ -948,13 +949,13 @@ describe("scan workflow with the scanner queue", () => {
       const stubs: Array<number> = [];
       const layer = Layer.succeed(ScanAdmission, {
         ...admission,
-        acquire: (scanId, policy, resume) => {
+        acquire: (scanId, policy, resume, kind) => {
           const question = stubs.push(stubs.length);
           return Effect.andThen(
             Ref.update(asked, (n) => n + 1),
             breaks(question)
               ? Effect.die("the object was reset")
-              : admission.acquire(scanId, policy, resume),
+              : admission.acquire(scanId, policy, resume, kind),
           );
         },
       });
@@ -1064,10 +1065,10 @@ describe("scan workflow with the scanner queue", () => {
         const admission = yield* ScanAdmission;
         const slow = Layer.succeed(ScanAdmission, {
           ...admission,
-          acquire: (scanId, policy, resume) =>
+          acquire: (scanId, policy, resume, kind) =>
             Effect.andThen(
               resume ? Effect.void : Effect.sleep("35 seconds"),
-              admission.acquire(scanId, policy, resume),
+              admission.acquire(scanId, policy, resume, kind),
             ),
         });
         const { scan, calls } = yield* runOnTestClock(
@@ -1091,13 +1092,13 @@ describe("scan workflow with the scanner queue", () => {
         const asked = yield* Ref.make(0);
         const broken = Layer.succeed(ScanAdmission, {
           ...admission,
-          acquire: (scanId, policy, resume) =>
+          acquire: (scanId, policy, resume, kind) =>
             resume
               ? Effect.andThen(
                   Ref.update(asked, (n) => n + 1),
                   Effect.die("the object was reset"),
                 )
-              : admission.acquire(scanId, policy, resume),
+              : admission.acquire(scanId, policy, resume, kind),
         });
         const { scan, calls } = yield* runScan(
           recorder,
@@ -1119,8 +1120,8 @@ describe("scan workflow with the scanner queue", () => {
         const admission = yield* ScanAdmission;
         const hanging = Layer.succeed(ScanAdmission, {
           ...admission,
-          acquire: (scanId, policy, resume) =>
-            resume ? Effect.never : admission.acquire(scanId, policy, resume),
+          acquire: (scanId, policy, resume, kind) =>
+            resume ? Effect.never : admission.acquire(scanId, policy, resume, kind),
         });
         const start = yield* Clock.currentTimeMillis;
         const startedAt = yield* Ref.make<number | undefined>(undefined);
@@ -1148,13 +1149,13 @@ describe("scan workflow with the scanner queue", () => {
         // The third question with `resume` is the renewal of the second attempt.
         const losing = Layer.succeed(ScanAdmission, {
           ...admission,
-          acquire: (scanId, policy, resume) =>
+          acquire: (scanId, policy, resume, kind) =>
             Effect.flatMap(
               resume ? Ref.updateAndGet(renewals, (n) => n + 1) : Effect.succeed(0),
               (n) =>
                 n === 3
                   ? Effect.succeed({ _tag: "Queued", position: 1, waitedMs: 0 } as const)
-                  : admission.acquire(scanId, policy, resume),
+                  : admission.acquire(scanId, policy, resume, kind),
             ),
         });
         // One more answer "not ready" would be the last try.

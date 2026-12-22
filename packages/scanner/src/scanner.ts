@@ -215,6 +215,22 @@ const logUrl = (url: string): string => {
   return parsed === null ? "invalid URL" : `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
 };
 
+/**
+ * The scanned target for a log line. A person gives the path of a page scan,
+ * and it can hold a token. The line of a page scan thus holds the scan id and
+ * the domain, not the path.
+ */
+const logTarget = (
+  url: string,
+  options: Pick<ScanOptions, "scanId" | "target">,
+): Readonly<Record<string, string>> =>
+  options.target === "page"
+    ? {
+        domain: URL.parse(url)?.hostname ?? "invalid URL",
+        ...(options.scanId === undefined ? {} : { scanId: options.scanId }),
+      }
+    : { url: logUrl(url) };
+
 /** `fatal_fetch_error?/1`. */
 const fatalReason = (error: FetchError): FatalFetchReason | undefined => {
   if (error._tag === "@isagentready/scanner/TransportError") {
@@ -395,7 +411,7 @@ const withoutRetired = (result: CategoryResult, rules: CheckerRules): CategoryRe
 const checkerOutcome = (
   checker: Checker,
   outcome: Isolated<CategoryResult>,
-  url: string,
+  target: Readonly<Record<string, string>>,
   timeoutMillis: number,
   progress: (message: string) => Effect.Effect<void>,
 ): Effect.Effect<CategoryResult> => {
@@ -407,7 +423,7 @@ const checkerOutcome = (
       return Effect.logWarning("Checker timed out").pipe(
         Effect.annotateLogs({
           category: checker.category,
-          url: logUrl(url),
+          ...target,
           timeout_ms: timeoutMillis,
         }),
         Effect.andThen(progress(`${label} timed out`)),
@@ -417,7 +433,7 @@ const checkerOutcome = (
       return Effect.logError("Checker crashed").pipe(
         Effect.annotateLogs({
           category: checker.category,
-          url: logUrl(url),
+          ...target,
           reason: outcome.reason,
         }),
         Effect.andThen(progress(`${label} failed`)),
@@ -465,7 +481,7 @@ const runTrainingExposure = (
       return { ...exposure.value, checks: Arr.map(checks, limitCheckpoint) };
     }
     yield* Effect.logWarning("Training exposure checker timed out").pipe(
-      Effect.annotateLogs({ url: logUrl(url) }),
+      Effect.annotateLogs(logTarget(url, options)),
     );
     yield* publish(options.scanId, "training_exposure", "AI Training Exposure timed out", 98);
     return null;
@@ -520,7 +536,7 @@ const runCheckers = (
         timeoutMillis,
       );
       const result = withoutRetired(
-        yield* checkerOutcome(checker, outcome, url, timeoutMillis, (message) =>
+        yield* checkerOutcome(checker, outcome, logTarget(url, options), timeoutMillis, (message) =>
           publish(scanId, checker.category, message, percentDone),
         ),
         rules,
@@ -622,12 +638,12 @@ export const runScan = (
       const reason: FatalFetchReason =
         fatal === "timeout" && (yield* probe(url)) ? "blocked_access" : fatal;
       yield* Effect.logWarning("Page fetch failed with fatal error, aborting scan").pipe(
-        Effect.annotateLogs({ url: logUrl(url), reason }),
+        Effect.annotateLogs({ ...logTarget(url, options), reason }),
       );
       return yield* new ScanFetchFailed({ reason });
     }
     yield* Effect.logWarning("Page fetch failed, running checkers with empty page").pipe(
-      Effect.annotateLogs({ url: logUrl(url), reason: error._tag }),
+      Effect.annotateLogs({ ...logTarget(url, options), reason: error._tag }),
     );
     yield* publish(options.scanId, null, "Page blocked, checking endpoints...", 5);
     const emptyPage: PageResult = { body: "", headers: {}, status: 0, final_url: url };
@@ -735,8 +751,8 @@ export interface PageScanResult {
 
 /**
  * Scans one page and scores it: the page counterpart of `scan`. It rejects a
- * version without a page score before it fetches the page. The page score is
- * a proposal, so only the local tools call this function.
+ * version without a page score before it fetches the page. The local tools call
+ * this function. The scan runner calls `runScan` and scores the run itself.
  */
 export const scanPage = (
   url: string,
