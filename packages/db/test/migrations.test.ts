@@ -34,6 +34,7 @@ describe("migrations", () => {
       "0017_report_request_site.sql",
       "0018_page_scans.sql",
       "0019_ownership_failed_at.sql",
+      "0020_drop_scans_updated_at_index.sql",
     ]);
   });
 });

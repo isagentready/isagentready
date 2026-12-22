@@ -716,7 +716,6 @@ describe("Scanning query plans", () => {
         );
         const details = Arr.map(plan, (step) => step.detail);
         expect(details).toContainEqual(expect.stringContaining("scans_active_index"));
-        expect(details).not.toContainEqual(expect.stringContaining("scans_updated_at_index"));
       }
     }).pipe(Effect.provide(recordingLayer)),
   );
