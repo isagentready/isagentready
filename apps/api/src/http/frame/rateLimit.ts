@@ -78,7 +78,8 @@ export const rateRule = (path: string): RateRule | undefined => {
   if (
     underPrefix("/api", canonical) ||
     underPrefix("/a2a", canonical) ||
-    canonical === "/internal/web/scans"
+    canonical === "/internal/web/scans" ||
+    canonical === "/internal/web/page-scans"
   ) {
     return { bucket: "api", advertise: true };
   }
