@@ -61,14 +61,15 @@ export const MonitoringPolicyInput = open(
     schema_version: Schema.Literal("1"),
     profile: Schema.Literals(["stable_core", ...ProfileApplicabilityShape2.literals]).annotate({
       description:
-        "The score that the policy follows. stable_core is the overall score. Each other profile must be applicable in the baseline scan.",
+        "The score that the result compares. stable_core is the overall score, and the baseline scan must have it. Each other profile must be applicable in the baseline scan.",
     }),
     baseline_scan_id: Schema.String.annotate({ format: "uuid" }),
     required_checks: Schema.Array(
       open(
         Schema.Struct({
           id: Schema.String.annotate({
-            description: "The legacy id of a core checkpoint, for example 1.1.",
+            description:
+              "The legacy id of a checkpoint, for example 1.1. With stable_core, a core checkpoint. With another profile, a checkpoint of that profile.",
           }),
           minimum_status: Schema.Literals(["fail", "partial", "pass"]),
         }),

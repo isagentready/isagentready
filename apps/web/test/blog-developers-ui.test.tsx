@@ -175,12 +175,14 @@ describe("developers hub UX", () => {
     const positions = [
       "POST /api/v1/monitoring/sites.",
       "/verify.",
-      "/policies, with stable_core",
+      "with POST to /api/v1/monitoring/sites/{site_id}/policies.",
       "with PATCH to /api/v1/monitoring/sites/{site_id}",
       'data-copy-snippet="ci-workflow"',
     ].map((text) => html.indexOf(text));
     expect(positions).not.toContain(-1);
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    // The API refuses a policy or a webhook without a request id.
+    expect(html.match(/&quot;request_id&quot;: &quot;&lt;UUID&gt;&quot;/g)).toHaveLength(2);
     expect(html).toContain('id="developer-webhooks"');
     expect(html).toContain("x-isagentready-signature");
   });

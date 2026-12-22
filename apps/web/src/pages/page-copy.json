@@ -63,10 +63,10 @@
           "errors_heading": "Rate limits and errors",
           "errors_body": "Responses limited by quota include RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, and Retry-After. Reuse cached results before requesting another scan.",
           "mcp_heading": "Install MCP",
-          "ci_body": "Stop a deploy when the readiness of your site drops. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
+          "ci_body": "Stop a deploy when your site fails a check that you require. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
           "cli_body": "Install the CLI and start a scan from the command line. Use the API to start scans, poll the returned URL, and read the completed canonical report.",
           "sdk_registry": "SDK on npm (isagentready)",
-          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return identical JSON in the text fallback and structuredContent. A fixed ui:// resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations. An A2A request holds a data part with a skillId and arguments, for example {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
+          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return the full JSON in structuredContent and a compact version as text. A fixed ui:// resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations. An A2A request holds a data part with a skillId and arguments, for example {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
           "auth_body": "Monitoring APIs require verified ownership and a management bearer token. Public scan, rankings, MCP, and A2A reads remain credential-free.",
           "quick_start_body": "Choose your editor to add the MCP server, then install Agent Skills to fix the issues it finds.",
           "ci_title": "Jobs for your deploy workflow",
@@ -82,11 +82,11 @@
           "fields": [
             [
               "id",
-              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id."
+              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id. A newer checkpoint has no old id and gives its stable id here."
             ],
             [
               "checkpoint_id",
-              "The stable id in a scan result."
+              "The stable id in a scan result. A checkpoint without an old id does not have this field."
             ],
             [
               "legacy_id",
@@ -128,11 +128,11 @@
           "ci_steps": [
             "Create a monitored site with POST /api/v1/monitoring/sites. Store the management token and the site ID from the response as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID.",
             "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan the site. Send the scan ID as baseline_scan_id to POST /api/v1/monitoring/sites/{site_id}/policies, with stable_core as the profile.",
+            "Scan the site. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
             "Send {\"schedule\": \"daily\"} with PATCH to /api/v1/monitoring/sites/{site_id}. The first monitoring scan then starts."
           ],
           "webhooks_heading": "Monitoring webhooks",
-          "webhooks_body": "Create a webhook with POST /api/v1/monitoring/sites/{site_id}/channels, kind webhook and your HTTPS URL as the target. Your endpoint first gets a verification event, before the API returns the signing secret. Answer it with a 2xx status, or the webhook gets no alerts.",
+          "webhooks_body": "Create a webhook: send {\"request_id\": \"<UUID>\", \"kind\": \"webhook\", \"target\": \"https://hooks.example.com/isagentready\"} with POST to /api/v1/monitoring/sites/{site_id}/channels. Your endpoint first gets a verification event, before the API returns the signing secret. Answer it with a 2xx status, or the webhook gets no alerts.",
           "webhooks_signature": "Each request has the headers x-isagentready-event-id, x-isagentready-timestamp and x-isagentready-signature. The signature is v1= and the hex HMAC-SHA-256 of the timestamp, a dot and the raw body. The key is webhook_secret, decoded from base64url to bytes."
         },
         "probeCommands": [
@@ -164,10 +164,10 @@
           "errors_heading": "Snelheidslimieten en fouten",
           "errors_body": "Gelimiteerde responses bevatten RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset en Retry-After. Hergebruik gecachte resultaten voordat je opnieuw scant.",
           "mcp_heading": "MCP installeren",
-          "ci_body": "Stop een deploy als de gereedheid van je site daalt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
+          "ci_body": "Stop een deploy als je site zakt voor een check die jij verplicht stelt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
           "cli_body": "Installeer de CLI en start een scan vanaf de opdrachtregel. Gebruik de API om scans te starten, de teruggegeven URL te pollen en het voltooide canonieke rapport op te halen.",
           "sdk_registry": "SDK op npm (isagentready)",
-          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools leveren dezelfde JSON als tekstfallback en structuredContent. Een vaste ui://-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties. Een A2A-verzoek bevat een data-part met een skillId en arguments, bijvoorbeeld {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
+          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools geven de volledige JSON in structuredContent en een compacte versie als tekst. Een vaste ui://-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties. Een A2A-verzoek bevat een data-part met een skillId en arguments, bijvoorbeeld {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
           "auth_body": "Monitoring-API's vereisen geverifieerd eigenaarschap en een beheer-bearertoken. Publieke scan-, ranking-, MCP- en A2A-reads blijven zonder credentials beschikbaar.",
           "quick_start_body": "Kies je editor om de MCP-server toe te voegen en installeer daarna Agent Skills om gevonden problemen op te lossen.",
           "ci_title": "Jobs voor je deploy-workflow",
@@ -183,11 +183,11 @@
           "fields": [
             [
               "id",
-              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id."
+              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id. Een nieuwere checkpoint heeft geen oude id en geeft hier de vaste id."
             ],
             [
               "checkpoint_id",
-              "De vaste id in een scanresultaat."
+              "De vaste id in een scanresultaat. Een checkpoint zonder oude id heeft dit veld niet."
             ],
             [
               "legacy_id",
@@ -229,11 +229,11 @@
           "ci_steps": [
             "Maak een gemonitorde site aan met POST /api/v1/monitoring/sites. Zet het beheertoken en de site-ID uit het antwoord als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID.",
             "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan de site. Stuur de scan-ID als baseline_scan_id naar POST /api/v1/monitoring/sites/{site_id}/policies, met stable_core als profiel.",
+            "Scan de site. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
             "Stuur {\"schedule\": \"daily\"} met PATCH naar /api/v1/monitoring/sites/{site_id}. Daarna start de eerste monitoringscan."
           ],
           "webhooks_heading": "Monitoringwebhooks",
-          "webhooks_body": "Maak een webhook aan met POST /api/v1/monitoring/sites/{site_id}/channels, met webhook als kind en je HTTPS-URL als target. Je endpoint krijgt eerst een verification-event, nog voordat de API het geheim voor de handtekening teruggeeft. Beantwoord dit met een 2xx-status, anders krijgt de webhook geen meldingen.",
+          "webhooks_body": "Maak een webhook aan: stuur {\"request_id\": \"<UUID>\", \"kind\": \"webhook\", \"target\": \"https://hooks.example.com/isagentready\"} met POST naar /api/v1/monitoring/sites/{site_id}/channels. Je endpoint krijgt eerst een verification-event, nog voordat de API het geheim voor de handtekening teruggeeft. Beantwoord dit met een 2xx-status, anders krijgt de webhook geen meldingen.",
           "webhooks_signature": "Elk verzoek heeft de headers x-isagentready-event-id, x-isagentready-timestamp en x-isagentready-signature. De handtekening is v1= met daarachter de hexadecimale HMAC-SHA-256 van de timestamp, een punt en de onbewerkte body. De sleutel is webhook_secret, van base64url naar bytes gedecodeerd."
         },
         "probeCommands": [
@@ -267,10 +267,10 @@
           "errors_heading": "Rate limits and errors",
           "errors_body": "Responses limited by quota include RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, and Retry-After. Reuse cached results before requesting another scan.",
           "mcp_heading": "Install MCP",
-          "ci_body": "Stop a deploy when the readiness of your site drops. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
+          "ci_body": "Stop a deploy when your site fails a check that you require. Paste the readiness job into the workflow that deploys your site, next to the deploy job. GitHub Actions connects needs only to jobs in the same workflow file. The job reads the status of your monitoring policy and fails on HTTP 412 or any other error.",
           "cli_body": "Install the CLI and start a scan from the command line. Use the API to start scans, poll the returned URL, and read the completed canonical report.",
           "sdk_registry": "SDK on npm (isagentready)",
-          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return identical JSON in the text fallback and structuredContent. A fixed ui:// resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations. An A2A request holds a data part with a skillId and arguments, for example {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
+          "protocol_body": "Connect Streamable HTTP MCP clients to /mcp. The endpoint supports stateless MCP 2026-07-28 and the existing handshake. Report tools return the full JSON in structuredContent and a compact version as text. A fixed ui:// resource renders the scorecard without external assets. Discover capabilities through /.well-known/mcp.json and use the A2A Agent Card for task-based integrations. An A2A request holds a data part with a skillId and arguments, for example {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
           "auth_body": "Monitoring APIs require verified ownership and a management bearer token. Public scan, rankings, MCP, and A2A reads remain credential-free.",
           "quick_start_body": "Choose your editor to add the MCP server, then install Agent Skills to fix the issues it finds.",
           "ci_title": "Jobs for your deploy workflow",
@@ -286,11 +286,11 @@
           "fields": [
             [
               "id",
-              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id."
+              "The stable id in a checkpoint definition, for example ia.robots-txt. In a scan result of API v1 and MCP, the old id. A newer checkpoint has no old id and gives its stable id here."
             ],
             [
               "checkpoint_id",
-              "The stable id in a scan result."
+              "The stable id in a scan result. A checkpoint without an old id does not have this field."
             ],
             [
               "legacy_id",
@@ -332,11 +332,11 @@
           "ci_steps": [
             "Create a monitored site with POST /api/v1/monitoring/sites. Store the management token and the site ID from the response as the repository secrets ISAGENTREADY_TOKEN and ISAGENTREADY_SITE_ID.",
             "Publish the challenge from the response at its proof URL. Then send POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan the site. Send the scan ID as baseline_scan_id to POST /api/v1/monitoring/sites/{site_id}/policies, with stable_core as the profile.",
+            "Scan the site. Then send {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} with POST to /api/v1/monitoring/sites/{site_id}/policies. The job fails when a required check is below its minimum status. A lower score alone does not fail the job.",
             "Send {\"schedule\": \"daily\"} with PATCH to /api/v1/monitoring/sites/{site_id}. The first monitoring scan then starts."
           ],
           "webhooks_heading": "Monitoring webhooks",
-          "webhooks_body": "Create a webhook with POST /api/v1/monitoring/sites/{site_id}/channels, kind webhook and your HTTPS URL as the target. Your endpoint first gets a verification event, before the API returns the signing secret. Answer it with a 2xx status, or the webhook gets no alerts.",
+          "webhooks_body": "Create a webhook: send {\"request_id\": \"<UUID>\", \"kind\": \"webhook\", \"target\": \"https://hooks.example.com/isagentready\"} with POST to /api/v1/monitoring/sites/{site_id}/channels. Your endpoint first gets a verification event, before the API returns the signing secret. Answer it with a 2xx status, or the webhook gets no alerts.",
           "webhooks_signature": "Each request has the headers x-isagentready-event-id, x-isagentready-timestamp and x-isagentready-signature. The signature is v1= and the hex HMAC-SHA-256 of the timestamp, a dot and the raw body. The key is webhook_secret, decoded from base64url to bytes."
         },
         "probeCommands": [
@@ -368,10 +368,10 @@
           "errors_heading": "Snelheidslimieten en fouten",
           "errors_body": "Gelimiteerde responses bevatten RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset en Retry-After. Hergebruik gecachte resultaten voordat je opnieuw scant.",
           "mcp_heading": "MCP installeren",
-          "ci_body": "Stop een deploy als de gereedheid van je site daalt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
+          "ci_body": "Stop een deploy als je site zakt voor een check die jij verplicht stelt. Plak de readiness-job in de workflow die je site deployt, naast de deploy-job. GitHub Actions koppelt needs alleen aan jobs in hetzelfde workflowbestand. De job leest de status van je monitoringbeleid en faalt bij HTTP 412 of een andere fout.",
           "cli_body": "Installeer de CLI en start een scan vanaf de opdrachtregel. Gebruik de API om scans te starten, de teruggegeven URL te pollen en het voltooide canonieke rapport op te halen.",
           "sdk_registry": "SDK op npm (isagentready)",
-          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools leveren dezelfde JSON als tekstfallback en structuredContent. Een vaste ui://-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties. Een A2A-verzoek bevat een data-part met een skillId en arguments, bijvoorbeeld {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
+          "protocol_body": "Verbind Streamable HTTP MCP-clients met /mcp. De endpoint ondersteunt stateless MCP 2026-07-28 en de bestaande handshake. Rapporttools geven de volledige JSON in structuredContent en een compacte versie als tekst. Een vaste ui://-resource toont het scoreoverzicht zonder externe assets. Ontdek mogelijkheden via /.well-known/mcp.json en gebruik de A2A Agent Card voor taakgerichte integraties. Een A2A-verzoek bevat een data-part met een skillId en arguments, bijvoorbeeld {\"skillId\": \"explain_checkpoint\", \"arguments\": {\"id\": \"ia.robots-txt\"}}.",
           "auth_body": "Monitoring-API's vereisen geverifieerd eigenaarschap en een beheer-bearertoken. Publieke scan-, ranking-, MCP- en A2A-reads blijven zonder credentials beschikbaar.",
           "quick_start_body": "Kies je editor om de MCP-server toe te voegen en installeer daarna Agent Skills om gevonden problemen op te lossen.",
           "ci_title": "Jobs voor je deploy-workflow",
@@ -387,11 +387,11 @@
           "fields": [
             [
               "id",
-              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id."
+              "De vaste id in een checkpointdefinitie, bijvoorbeeld ia.robots-txt. In een scanresultaat van API v1 en MCP is dit de oude id. Een nieuwere checkpoint heeft geen oude id en geeft hier de vaste id."
             ],
             [
               "checkpoint_id",
-              "De vaste id in een scanresultaat."
+              "De vaste id in een scanresultaat. Een checkpoint zonder oude id heeft dit veld niet."
             ],
             [
               "legacy_id",
@@ -433,11 +433,11 @@
           "ci_steps": [
             "Maak een gemonitorde site aan met POST /api/v1/monitoring/sites. Zet het beheertoken en de site-ID uit het antwoord als repository-secrets ISAGENTREADY_TOKEN en ISAGENTREADY_SITE_ID.",
             "Publiceer de challenge uit het antwoord op de bijbehorende proof-URL. Stuur daarna POST /api/v1/monitoring/sites/{site_id}/verify.",
-            "Scan de site. Stuur de scan-ID als baseline_scan_id naar POST /api/v1/monitoring/sites/{site_id}/policies, met stable_core als profiel.",
+            "Scan de site. Stuur daarna {\"request_id\": \"<UUID>\", \"schema_version\": \"1\", \"profile\": \"stable_core\", \"baseline_scan_id\": \"<scan-ID>\", \"required_checks\": [{\"id\": \"1.1\", \"minimum_status\": \"pass\"}]} met POST naar /api/v1/monitoring/sites/{site_id}/policies. De job faalt als een verplichte check onder de minimale status komt. Alleen een lagere score laat de job niet falen.",
             "Stuur {\"schedule\": \"daily\"} met PATCH naar /api/v1/monitoring/sites/{site_id}. Daarna start de eerste monitoringscan."
           ],
           "webhooks_heading": "Monitoringwebhooks",
-          "webhooks_body": "Maak een webhook aan met POST /api/v1/monitoring/sites/{site_id}/channels, met webhook als kind en je HTTPS-URL als target. Je endpoint krijgt eerst een verification-event, nog voordat de API het geheim voor de handtekening teruggeeft. Beantwoord dit met een 2xx-status, anders krijgt de webhook geen meldingen.",
+          "webhooks_body": "Maak een webhook aan: stuur {\"request_id\": \"<UUID>\", \"kind\": \"webhook\", \"target\": \"https://hooks.example.com/isagentready\"} met POST naar /api/v1/monitoring/sites/{site_id}/channels. Je endpoint krijgt eerst een verification-event, nog voordat de API het geheim voor de handtekening teruggeeft. Beantwoord dit met een 2xx-status, anders krijgt de webhook geen meldingen.",
           "webhooks_signature": "Elk verzoek heeft de headers x-isagentready-event-id, x-isagentready-timestamp en x-isagentready-signature. De handtekening is v1= met daarachter de hexadecimale HMAC-SHA-256 van de timestamp, een punt en de onbewerkte body. De sleutel is webhook_secret, van base64url naar bytes gedecodeerd."
         },
         "probeCommands": [

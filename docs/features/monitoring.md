@@ -158,7 +158,7 @@ jq -n --arg request "$(uuidgen)" '{
 
 The `verification` event arrives before the caller has the secret. The receiver cannot check that signature. It must answer this event with a 2xx status and do nothing else.
 
-After another answer, the channel stays `pending` and gets no alerts. `POST .../channels/{channel_id}/rotate-secret` gives a new secret and sends a new `verification` event.
+After a 410, the channel is `disabled`. After another answer or no answer, the channel stays `pending`. The API does not send the `verification` event again by itself. A `pending` or `disabled` channel gets no alerts. `POST .../channels/{channel_id}/rotate-secret` gives a new secret and sends a new `verification` event.
 
 ### Events
 
@@ -167,10 +167,10 @@ The body is JSON. `event` holds the kind and `event_id` holds the ID of the even
 | `event` | Cause |
 |---|---|
 | `verification` | A new channel or a new secret. |
-| `regression` | The first run fails the policy, a run fails after a run that passed, or the severity of a failure increases. |
+| `regression` | The first run fails the policy, a run fails after a run that did not fail, or the severity of a failure increases. |
 | `recovery` | A run passes the policy after a run that failed. |
-| `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. |
-| `ownership_lost` | The ownership proof failed. The schedule stops. |
+| `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. The event comes one time, not for each run that follows. |
+| `ownership_lost` | The ownership proof failed in three checks. The schedule stops. |
 
 The events of a run also hold the result of the run, with the fields of `GET /sites/{site_id}/status`: `run_id`, `conclusion`, `severity`, `baseline`, `current`, `changes` and `violations`.
 
@@ -200,12 +200,17 @@ Use the raw bytes of the body. A body that the receiver parsed and wrote again c
 
 ### Answers of the receiver
 
+This table applies to alerts. A `verification` event is sent one time.
+
 | Status | Result |
 |---|---|
 | 2xx | Delivered. |
 | 410 | The channel is disabled. |
-| 408, 425, 429, 5xx, a redirect or no answer | The delivery runs again later. `retry-after` in seconds sets the delay. |
+| 408, 425, 429 or 5xx | The delivery runs again later. `retry-after` in seconds sets the delay, up to 3600. |
+| A redirect or no answer | The delivery runs again later. |
 | Another 4xx | The delivery failed. It does not run again. |
+
+A delivery stops after 8 attempts.
 
 A delivery can arrive more than one time. Use `event_id` to find a duplicate.
 

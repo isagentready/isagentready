@@ -71,13 +71,14 @@ The commands need `curl`, `jq` and `uuidgen`.
 
    Before the check passes, `GET /monitoring/sites/{site_id}` gives HTTP 404. After that, it gives the site with the status `verified`.
 
-4. Scan the site. Wait until the scan is complete, then read its ID.
+4. Scan the site. The second command sets `SCAN_ID` only after the scan is complete.
+   Before that, it fails. Run it again until it passes.
 
    ```bash
    curl --fail-with-body --header "Content-Type: application/json" \
      --data '{"url": "https://example.com"}' "$API/scan"
-   curl --fail-with-body --silent "$API/scan/example.com" | jq '{id, status, overall_score}'
-   export SCAN_ID=<scan-id>
+   SCAN_ID=$(curl --fail-with-body --silent "$API/scan/example.com" |
+     jq -er 'select(.status == "completed") | .id') && export SCAN_ID
    ```
 
 5. Create a policy with this scan as the baseline.
@@ -95,9 +96,11 @@ The commands need `curl`, `jq` and `uuidgen`.
      "$API/monitoring/sites/$ISAGENTREADY_SITE_ID/policies"
    ```
 
-   - `stable_core` follows the overall score.
+   - The policy fails only when a required check is below its `minimum_status`. A lower score alone does not fail it. A policy with an empty `required_checks` list never fails.
+   - `profile` selects the score that the result compares. `stable_core` is the overall score. The baseline scan must have this score.
    - Each other profile must be applicable in the baseline scan. If it is not, the API answers with HTTP 422.
-   - `required_checks` can be an empty list. Each `id` is the legacy ID of a core checkpoint, for example `1.1`. The API does not accept a stable ID, for example `ia.robots-txt`.
+   - Each `id` in `required_checks` is the legacy ID of a checkpoint, for example `1.1`. The API does not accept a stable ID, for example `ia.robots-txt`.
+   - With `stable_core`, a required check must be a core checkpoint that the baseline scan did not skip. With another profile, it must be a checkpoint of that profile.
 
 6. Set the schedule. This step needs a policy. The first monitoring scan then starts.
 
@@ -116,9 +119,9 @@ The commands need `curl`, `jq` and `uuidgen`.
    The job goes next to the existing deploy job.
 4. The job calls `GET /api/v1/monitoring/sites/:site_id/status` with a bearer token.
 5. The job maps the HTTP status:
-   - 200: the policy passed, and the job passes.
+   - 200: no required check failed, and the job passes. This is also the status after a new methodology version, because the two scans are not comparable.
    - 202: the next scan is pending, and the job passes with a notice.
-   - 412: the policy failed, and the job fails.
+   - 412: a required check is below its minimum status, and the job fails.
    - Any other status: the job fails. The status is 404 before the first monitoring scan, and 503 when the latest scan failed.
 6. The deploy job gets `needs: readiness`, so it does not start when the check fails.
    GitHub Actions resolves `needs` only between jobs in one workflow file.
