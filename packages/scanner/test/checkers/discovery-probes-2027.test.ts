@@ -224,6 +224,8 @@ describe("1.3: the sitemap candidates", () => {
     expect(isWebPage({ body: "" })).toBe(true);
     expect(isWebPage({ body: "<!-- a --> <!-- b -->\n<!DOCTYPE html>" })).toBe(true);
     expect(isWebPage({ body: `<!-- <html> -->${urlset()}` })).toBe(false);
+    expect(isWebPage({ body: "<!-- a --!><!DOCTYPE html>" })).toBe(true);
+    expect(isWebPage({ body: "<!--><!DOCTYPE html>" })).toBe(true);
     expect(isWebPage({ body: "<!-- <html>" })).toBe(false);
     expect(isWebPage({ body: `${doctype}${urlset()}` })).toBe(false);
     expect(isWebPage({ body: urlset() })).toBe(false);

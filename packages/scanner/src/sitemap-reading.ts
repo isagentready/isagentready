@@ -93,19 +93,26 @@ export const readSitemapSource = (
 const nonSpace = /[^\uFEFF\s]/g;
 const htmlStart = /^(?:<!doctype\s+html|<html[\s>])/i;
 
+/** The index after the first match of a global pattern at or after `from`, or -1. */
+const indexAfter = (pattern: RegExp, body: string, from: number): number => {
+  pattern.lastIndex = from;
+  return pattern.test(body) ? pattern.lastIndex : -1;
+};
+
 /** The index of the first content after white space, comments and an XML declaration. */
 const contentStart = (body: string): number => {
   let index = indexFrom(nonSpace, body, 0);
   while (index !== -1) {
+    // An HTML parser also ends a comment at `--!>`.
     const end = Str.startsWith(body, "<!--", index)
-      ? indexFrom(/-->/g, body, index)
+      ? indexAfter(/--!?>/g, body, index)
       : Str.startsWith(body, "<?", index)
-        ? indexFrom(/\?>/g, body, index)
+        ? indexAfter(/\?>/g, body, index)
         : -1;
     if (end === -1) {
       return index;
     }
-    index = indexFrom(nonSpace, body, body[end] === "-" ? end + 3 : end + 2);
+    index = indexFrom(nonSpace, body, end);
   }
   return body.length;
 };
