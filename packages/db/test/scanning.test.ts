@@ -374,6 +374,30 @@ describe("Scanning lifecycle", () => {
       expect(yield* scanning.queuePosition(second.id)).toBe(2);
       yield* scanning.markRunning(first.id);
       expect(yield* scanning.queuePosition(first.id)).toBe(0);
+      expect(yield* scanning.queuePosition(second.id)).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives position 0 for an unknown scan and an empty queue", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      expect(yield* scanning.queuePosition("unknown")).toBe(0);
+      const scan = yield* completedScan((yield* website("a.example")).id, { score: 50, at: 1 });
+      expect(yield* scanning.queuePosition(scan.id)).toBe(0);
+      yield* pendingScan((yield* website("b.example")).id);
+      expect(yield* scanning.queuePosition("unknown")).toBe(0);
+      expect(yield* scanning.queuePosition(scan.id)).toBe(0);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives pending scans with the same insert time the same queue position", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const first = yield* pendingScan((yield* website("a.example")).id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(1);
+      const second = yield* pendingScan((yield* website("b.example")).id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(2);
+      expect(yield* scanning.queuePosition(second.id)).toBe(2);
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -717,6 +741,25 @@ describe("Scanning query plans", () => {
         const details = Arr.map(plan, (step) => step.detail);
         expect(details).toContainEqual(expect.stringContaining("scans_active_index"));
       }
+    }).pipe(Effect.provide(recordingLayer)),
+  );
+
+  // Each read of a pending scan asks for the queue position.
+  it.effect("reads the queue position from the partial index of active scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      yield* scanning.queuePosition("scan");
+      const count = Option.getOrThrow(
+        Arr.findLast(log, (entry) => Str.startsWith("SELECT count(*) AS n FROM scans")(entry.sql)),
+      );
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${count.sql}`,
+        count.params,
+      );
+      const details = Arr.map(plan, (step) => step.detail);
+      expect(details).toContainEqual(expect.stringContaining("scans_active_index (status=?)"));
+      expect(Arr.filter(details, Str.startsWith("SCAN"))).toEqual([]);
     }).pipe(Effect.provide(recordingLayer)),
   );
 });
