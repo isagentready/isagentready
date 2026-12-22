@@ -466,7 +466,11 @@ const readEvidence = (spec: HeadlineVersion, input: EvidenceInput): ReadEvidence
   };
 };
 
-const requirementsHold = (rule: VersionCheckpoint, surfaces: ReadonlyArray<string>): boolean =>
+/** True when the site has the surfaces that the checkpoint needs. */
+export const requirementsHold = (
+  rule: VersionCheckpoint,
+  surfaces: ReadonlyArray<string>,
+): boolean =>
   Arr.every(rule.requires, (anyOf) =>
     Arr.some(anyOf, (surface) => Arr.contains(surfaces, surface)),
   );

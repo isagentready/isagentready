@@ -22,7 +22,7 @@ import { round, trim } from "@isagentready/scanner/elixir";
 import type { MessageDomain } from "@isagentready/scanner/messages";
 import { translate } from "@isagentready/scanner/messages";
 import { blockerAccessTitle, failedGate, isVisibleBehindFailedGate } from "./access-gate.ts";
-import { headlineProjection, isContractV4Scan } from "./generation.ts";
+import { checkpointsWithoutSurface, headlineProjection, isContractV4Scan } from "./generation.ts";
 import { buildV4 } from "./v4.ts";
 import {
   checkpointMetadata,
@@ -378,6 +378,9 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
       return (
         metadata !== undefined && isApplicable(metadata, detectedSurfaces(scan), checkpoint.status)
       );
+    }
+    if (isContractV4Scan(scan) && checkpointsWithoutSurface(scan).has(checkpoint.checkpoint_id)) {
+      return false;
     }
     return checkpoint.status !== "skip" && checkpoint.max_score > 0;
   };
@@ -1466,6 +1469,40 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
     return sanitizeUnavailable(withDiagnostics, unavailable);
   };
 
+  /**
+   * Corrects the stored report of a scan under 2027-01. Older code stored a
+   * check of an interface as applicable, also for a site without that interface.
+   */
+  const withoutMissingSurfaces = (report: ReportV3, scan: StoredScan, locale: Locale): ReportV3 => {
+    const missing = checkpointsWithoutSurface(scan);
+    const applicability = applicabilityOf(scan);
+    const categories = Arr.map(report.categories, (category) => {
+      const own = category.available ? applicability.categories.get(category.id) : undefined;
+      return {
+        ...category,
+        ...(own === undefined
+          ? {}
+          : {
+              applicable: own.applicable,
+              applicable_score: own.score,
+              applicable_max_score: own.maxScore,
+            }),
+        checkpoints: Arr.map(category.checkpoints, (checkpoint) =>
+          missing.has(checkpoint.id) ? { ...checkpoint, applicable: false } : checkpoint,
+        ),
+      };
+    });
+    // The impact of the other issues counted the points of the removed ones.
+    const stored = new Set(Arr.map(report.issues, (issue) => issue.id));
+    return {
+      ...report,
+      categories,
+      issues: Arr.filter(prioritizedIssues(locale, scan, applicability, categories), (issue) =>
+        stored.has(issue.id),
+      ),
+    };
+  };
+
   /** `persisted_or_build/5` for v3. */
   const persistedOrBuildV3 = (scan: StoredScan, domain: string, locale: Locale): ReportV3 => {
     const stored = persistedReport(scan, locale, "3") ?? persistedReport(scan, locale, "2");
@@ -1477,7 +1514,9 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
           stored["methodology_version"] === scan.methodology_version))
     ) {
       const upgraded = upgradeToV3(stored, scan);
-      if (upgraded !== null) return upgraded;
+      if (upgraded !== null) {
+        return isContractV4Scan(scan) ? withoutMissingSurfaces(upgraded, scan, locale) : upgraded;
+      }
     }
     return buildFreshV3(scan, domain, locale);
   };

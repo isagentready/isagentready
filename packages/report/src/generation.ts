@@ -6,7 +6,8 @@
 import * as Order from "effect/Order";
 import * as Arr from "effect/Array";
 import type { ReportV4 } from "./next/report-v4.ts";
-import { methodology202701 } from "@isagentready/scanner/methodology-2027-01";
+import { requirementsHold } from "@isagentready/scanner/headline-scoring";
+import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import type { StoredCheckpoint, StoredScan } from "./stored-scan.ts";
 
 /** True for a stored scan whose methodology has contract 4.0. */
@@ -23,6 +24,16 @@ export const storedSurfaces = (scan: StoredScan): ReadonlyArray<string> => {
   return Arr.isArray(list)
     ? Arr.filter(list, (item): item is string => typeof item === "string")
     : ["website"];
+};
+
+/** The checkpoints of `2027-01` that need a surface that the scan did not detect. */
+export const checkpointsWithoutSurface = (scan: StoredScan): ReadonlySet<string> => {
+  const surfaces = storedSurfaces(scan);
+  return new Set(
+    Arr.flatMap(version202701.checkpoints, (rule) =>
+      requirementsHold(rule, surfaces) ? [] : [rule.id],
+    ),
+  );
 };
 
 /** The checkpoints of a stored scan by id, across all categories; the last row wins. */
