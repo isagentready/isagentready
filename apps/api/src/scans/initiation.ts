@@ -52,13 +52,16 @@ class ScanRateLimited extends Schema.TaggedError<ScanRateLimited>()(
   { retryAfterSeconds: Schema.Int, unitsRequired: Schema.Int },
 ) {}
 
-/** The scans could not be created. Nothing was counted. */
+/**
+ * The request has no scan to give. Units go back when a plan lost a race. They
+ * stay taken when a scan of this request ended before the request could read it.
+ */
 export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()(
   "@isagentready/api/ScanCreationFailed",
   { reason: Schema.String },
 ) {}
 
-/** A quota or workflow status call failed before the scan existed. */
+/** A quota or workflow status call failed. After a late read, a scan can exist. */
 export class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
   "@isagentready/api/ScanServiceUnavailable",
   { reason: Schema.String },
@@ -138,6 +141,8 @@ export interface InitiatedScan {
 interface InitiationResult {
   readonly scans: ReadonlyArray<InitiatedScan>;
   readonly unitsConsumed: number;
+  /** The scans that this request created. After a late read, one can have ended already. */
+  readonly createdIds: ReadonlyArray<string>;
 }
 
 type Prepared =
@@ -194,9 +199,10 @@ export const startWorkflow = (workflows: WorkflowControl, scanId: string): Effec
 /**
  * Runs a creation batch that took units. `None` means that a plan lost a
  * race. Units go back only when the batch created nothing. D1 can commit a
- * batch and still report an error, so `stored` reads the rows by id. When
- * that read fails too, the units stay taken: the error costs the client its
- * units, never a free scan. A scan from that read can have ended already.
+ * batch and still report a `DatabaseError`, so `stored` reads the rows by id.
+ * When that read fails too, the units stay taken: the error costs the client
+ * its units, never a free scan. A scan from that read can have ended already.
+ * Each other error means that the batch did not run or that it rolled back.
  */
 export const createPaid = <A, RC, RS, RF>(batch: {
   readonly create: Effect.Effect<A, BatchError, RC>;
@@ -209,16 +215,14 @@ export const createPaid = <A, RC, RS, RF>(batch: {
       return Option.some(created.success);
     }
     const error = created.failure;
-    if (error._tag === "@isagentready/db/BatchConflict") {
-      yield* batch.refund;
-      return Option.none<A>();
-    }
-    const stored = yield* batch.stored.pipe(Effect.mapError(() => error));
-    if (Option.isSome(stored)) {
-      return stored;
+    if (error._tag === "@isagentready/db/DatabaseError") {
+      const stored = yield* batch.stored.pipe(Effect.mapError(() => error));
+      if (Option.isSome(stored)) {
+        return stored;
+      }
     }
     yield* batch.refund;
-    return yield* error;
+    return error._tag === "@isagentready/db/BatchConflict" ? Option.none<A>() : yield* error;
   });
 
 /**
@@ -349,7 +353,7 @@ const attempt = (
     if (units === 0) {
       return {
         _tag: "Done",
-        result: { scans: resultsOf(prepared, []), unitsConsumed: 0 },
+        result: { scans: resultsOf(prepared, []), unitsConsumed: 0, createdIds: [] },
       } satisfies Attempt;
     }
     const buckets = scanBuckets(actor, settings.limits);
@@ -370,8 +374,11 @@ const attempt = (
         Arr.zipWith(planned, ids, (item, id) => ({ ...planOf(item), id })),
         { methodologyVersion },
       ),
-      // One batch creates all scans or none.
-      stored: Effect.map(Effect.forEach(ids, scanning.getScan), Option.all),
+      // One batch creates all scans or none, and one read sees all of them or none.
+      stored: Effect.map(
+        scanning.getScans(ids),
+        Option.liftPredicate((scans) => scans.length === ids.length),
+      ),
       refund: refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund")),
     });
     if (Option.isNone(created)) {
@@ -394,7 +401,7 @@ const attempt = (
     const paid = yield* Effect.forEach(settled, Effect.fromResult);
     return {
       _tag: "Done",
-      result: { scans: resultsOf(prepared, paid), unitsConsumed: units },
+      result: { scans: resultsOf(prepared, paid), unitsConsumed: units, createdIds: ids },
     } satisfies Attempt;
   });
 

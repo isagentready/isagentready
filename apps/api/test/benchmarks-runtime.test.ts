@@ -168,6 +168,63 @@ describe("benchmarkScanStarterLayer", () => {
     }),
   );
 
+  // The cron repair started the scan, and the scan completed before the read by id.
+  it.effect("links its own scan when a lost D1 answer comes back after the scan completed", () =>
+    Effect.gen(function* () {
+      const recorder = yield* makeRecorder;
+      const base = testServices(recorder);
+      const lateScanning = Layer.effect(
+        Scanning,
+        Effect.map(Effect.service(Scanning), (real) =>
+          Scanning.of({
+            ...real,
+            createScans: (plans, options) =>
+              Effect.andThen(
+                real.createScans(plans, options),
+                Effect.fail(new DatabaseError({ operation: "test", message: "connection lost" })),
+              ),
+            getScans: (scanIds) =>
+              Effect.andThen(
+                Effect.forEach(scanIds, (scanId) =>
+                  Effect.andThen(
+                    real.markRunning(scanId),
+                    real.completeScan({
+                      scanId,
+                      overallScore: 70,
+                      letterGrade: "C",
+                      stableCoreScore: 70,
+                      categories: [],
+                      ranking: {
+                        overallScore: 70,
+                        letterGrade: "C",
+                        profileResults: null,
+                        v1ProfileResults: null,
+                        projectionVersion: 2,
+                      },
+                      documentSha256: new Uint8Array(32),
+                    }),
+                  ),
+                ),
+                real.getScans(scanIds),
+              ),
+          }),
+        ),
+      ).pipe(Layer.provide(base));
+      const starter = benchmarkScanStarterLayer(initiationSettings(25)).pipe(
+        Layer.provide(Layer.merge(base, lateScanning)),
+      );
+      yield* Effect.gen(function* () {
+        const start = yield* (yield* ScanStarter).start("https://late.example/", "report-1");
+        const scanning = yield* Scanning;
+        const site = Option.getOrThrow(yield* scanning.getWebsiteByDomain("late.example"));
+        const scan = Option.getOrThrow(yield* scanning.activeOrRecentScan(site.id));
+        expect(scan.status).toBe("completed");
+        expect(start).toEqual({ kind: "created", scanId: scan.id, websiteId: site.id });
+        expect(yield* Ref.get(recorder.started)).toEqual([]);
+      }).pipe(Effect.provide(Layer.merge(base, starter)));
+    }),
+  );
+
   it.effect("propagates DatabaseError as QueryError so the queue retries and dead-letters", () =>
     Effect.gen(function* () {
       const recorder = yield* makeRecorder;

@@ -184,6 +184,11 @@ export interface A2aTaskOptions {
 const PUBLIC_HISTORY_DEFAULT_LIMIT = 20;
 const PUBLIC_HISTORY_MAX_LIMIT = 100;
 
+const inIdOrder = (
+  ids: ReadonlyArray<string>,
+  scans: ReadonlyArray<ScanRow>,
+): ReadonlyArray<ScanRow> => Arr.flatMap(ids, (id) => Arr.filter(scans, (scan) => scan.id === id));
+
 const make = Effect.gen(function* () {
   const db = yield* makeDatabase;
   const random = yield* SecureRandom.SecureRandom;
@@ -280,6 +285,20 @@ const make = Effect.gen(function* () {
   const getScan = (scanId: string): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     db.first("scanning.getScan", ScanRow, sql`SELECT * FROM scans WHERE id = ${scanId}`);
 
+  /** The existing scans of a list of ids, in the order of the ids, from one read. */
+  const getScans = (
+    scanIds: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyArray<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const list = yield* db.json(scanIds);
+      const scans = yield* db.all(
+        "scanning.getScans",
+        ScanRow,
+        sql`SELECT * FROM scans WHERE id IN (SELECT value FROM json_each(${list}))`,
+      );
+      return inIdOrder(scanIds, scans);
+    });
+
   /** The scan with its website, categories and checkpoints. Port of `get_scan/1`. */
   const getScanDetail = (scanId: string): Effect.Effect<Option.Option<ScanDetail>, QueryError> =>
     Effect.gen(function* () {
@@ -370,8 +389,8 @@ const make = Effect.gen(function* () {
    * Port of the scan writes of `initiation_multi/4` and `atomic_scan_multi/4`.
    *
    * D1 can commit the batch and still report a `DatabaseError`. A caller that
-   * must know the result gives each plan an `id` and reads the scan with
-   * `getScan`.
+   * must know the result gives each plan an `id` and reads the scans with
+   * `getScans`.
    */
   const createScans = (
     plans: ReadonlyArray<ScanPlan>,
@@ -409,7 +428,7 @@ const make = Effect.gen(function* () {
         ScanRow,
         Arr.last(results).pipe(Option.getOrUndefined),
       );
-      return Arr.flatMap(ids, (id) => Arr.filter(created, (scan) => scan.id === id));
+      return inIdOrder(ids, created);
     });
 
   /** Port of `mark_scan_running/1`. `None` means the scan is not startable. */
@@ -1087,6 +1106,7 @@ const make = Effect.gen(function* () {
     touchWebsite,
     updateWebsiteCategory,
     getScan,
+    getScans,
     getScanDetail,
     activeOrRecentScan,
     activeOrRecentStartingScan,

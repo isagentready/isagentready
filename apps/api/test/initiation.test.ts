@@ -3,7 +3,7 @@
  * and the active scan cases of `job_lifecycle_test.exs`.
  */
 import { describe, expect, it } from "@effect/vitest";
-import { DatabaseError } from "@isagentready/db/Errors";
+import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
@@ -358,7 +358,8 @@ describe("active scan integrity", () => {
 });
 
 describe("scan creation faults", () => {
-  const lost = new DatabaseError({ operation: "test", message: "Network connection lost" });
+  const lost = new DatabaseError({ operation: "batch", message: "Network connection lost" });
+  const readFailed = new DatabaseError({ operation: "read", message: "Network connection lost" });
   const other: ScanActor = { kind: "ip", ip: "203.0.113.9" };
   const A = "a.example.com";
   const B = "b.example.com";
@@ -386,6 +387,10 @@ describe("scan creation faults", () => {
           ["created", A],
           ["created", B],
         ]);
+        expect(Arr.map(result.scans, ({ scan }) => scan.website_id)).toEqual(
+          Arr.map(result.scans, ({ website }) => website.id),
+        );
+        expect(result.createdIds).toEqual(Arr.map(result.scans, ({ scan }) => scan.id));
         expect(yield* Ref.get(recorder.started)).toEqual(
           Arr.map(result.scans, ({ scan }) => scan.id),
         );
@@ -398,7 +403,9 @@ describe("scan creation faults", () => {
   it.effect("the units stay taken when the result of the batch stays unknown", () =>
     withRecorder((recorder) =>
       Effect.gen(function* () {
-        const error = yield* Effect.flip(lostAnswer([A], { getScan: () => Effect.fail(lost) }));
+        const error = yield* Effect.flip(
+          lostAnswer([A], { getScans: () => Effect.fail(readFailed) }),
+        );
         expect(error).toEqual(lost);
         expect(yield* scanCount).toBe(1);
         expect(unitsTaken(recorder, ipBucket)).toBe(1);
@@ -419,45 +426,59 @@ describe("scan creation faults", () => {
     ),
   );
 
+  // The limit check runs before the batch, so the read is not necessary.
+  it.effect("a batch over a D1 limit gives the units back without a read", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const limit = new LimitExceeded({ operation: "batch", limit: "value_bytes", actual: 1 });
+        const error = yield* Effect.flip(
+          lostAnswer([A], {
+            createScans: () => Effect.fail(limit),
+            getScans: () => Effect.fail(readFailed),
+          }),
+        );
+        expect(error).toEqual(limit);
+        expect(unitsTaken(recorder, ipBucket)).toBe(0);
+      }),
+    ),
+  );
+
   /** Another client replaces the scan of `A` before the read of the lost answer. */
   const replacedBeforeRead = (urls: ReadonlyArray<string>, cancelReplacement: boolean) =>
     Effect.gen(function* () {
       const services = yield* Effect.context<TestServices>();
       const scanning = yield* Scanning;
-      const replacement = yield* Ref.make(Option.none<string>());
+      const replacement = yield* Ref.make("");
       const replace = Effect.gen(function* () {
         yield* TestClock.adjust("61 seconds");
         const next = yield* initiateScans([A], other, settings());
         const id = next.scans[0]?.scan.id ?? "";
-        yield* Ref.set(replacement, Option.some(id));
+        yield* Ref.set(replacement, id);
         if (cancelReplacement) {
           yield* scanning.cancelScan(id);
         }
       }).pipe(Effect.provide(services), Effect.orDie);
       const result = yield* Effect.result(
         lostAnswer(urls, {
-          getScan: (scanId) =>
-            Effect.gen(function* () {
-              if (Option.isNone(yield* Ref.get(replacement))) {
-                yield* replace;
-              }
-              return yield* scanning.getScan(scanId);
-            }),
+          getScans: (scanIds) => Effect.andThen(replace, scanning.getScans(scanIds)),
         }),
       );
-      return { result, replacementId: Option.getOrThrow(yield* Ref.get(replacement)) };
+      return { result, replacementId: yield* Ref.get(replacement) };
     });
 
   it.effect("a scan that another request replaced before the read is not started", () =>
     withRecorder((recorder) =>
       Effect.gen(function* () {
         const { result, replacementId } = yield* replacedBeforeRead([A, B], false);
-        const { scans } = yield* Effect.fromResult(result);
+        const { createdIds, scans } = yield* Effect.fromResult(result);
         expect(Arr.map(scans, ({ state, website }) => [state, website.domain])).toEqual([
           ["active", A],
           ["created", B],
         ]);
         expect(scans[0]?.scan.id).toBe(replacementId);
+        expect(scans[1]?.scan.website_id).toBe(scans[1]?.website.id);
+        expect(createdIds).toContain(scans[1]?.scan.id);
+        expect(createdIds).not.toContain(replacementId);
         expect(yield* Ref.get(recorder.started)).toEqual([replacementId, scans[1]?.scan.id]);
         // The replaced scan, its replacement and the scan of the other website.
         expect(yield* scanCount).toBe(3);
@@ -476,9 +497,10 @@ describe("scan creation faults", () => {
         });
         // The replaced scan, its replacement and the scan of the other website, which starts.
         expect(yield* scanCount).toBe(3);
-        const started = yield* Ref.get(recorder.started);
-        expect(started).toHaveLength(2);
-        expect(started[0]).toBe(replacementId);
+        const scanning = yield* Scanning;
+        const siteB = Option.getOrThrow(yield* scanning.getWebsiteByDomain(B));
+        const scanB = Option.getOrThrow(yield* scanning.activeOrRecentScan(siteB.id));
+        expect(yield* Ref.get(recorder.started)).toEqual([replacementId, scanB.id]);
         expect(unitsTaken(recorder, ipBucket)).toBe(2);
       }),
     ),

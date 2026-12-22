@@ -106,7 +106,8 @@ export const benchmarkScanStarterLayer = (
               if (initiated === undefined) {
                 return { kind: "failed" };
               }
-              return initiated.state === "created"
+              // Its own scan can have completed before the answer of D1 came.
+              return Arr.contains(result.createdIds, initiated.scan.id)
                 ? {
                     kind: "created",
                     scanId: initiated.scan.id,
