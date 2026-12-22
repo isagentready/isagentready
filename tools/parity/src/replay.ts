@@ -85,7 +85,7 @@ const recordedNondeterminism = (raw: JsonObject): NondeterminismShape => {
 };
 
 /** The settings of a replay that the recording does not hold. */
-interface ReplayOptions {
+export interface ReplayOptions {
   /** Addresses that pass the address policy: only for a local fixture site. */
   readonly trustedAddresses?: ReadonlyArray<IpAddress>;
   /** The body limit of the fetcher, when the recorded scan used another limit. */
