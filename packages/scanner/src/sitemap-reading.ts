@@ -10,7 +10,8 @@ import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import { unpackGzip } from "./gzip.ts";
 import { maxXmlBytes, parseSitemap, type SitemapParse } from "./sitemap-xml.ts";
-import { sanitizeUtf8 } from "./utf8.ts";
+import { indexFrom } from "./text-scan.ts";
+import { encodeUtf8, sanitizeUtf8 } from "./utf8.ts";
 
 export type SitemapReading = "elixir" | "protocol";
 
@@ -20,11 +21,16 @@ export interface SitemapSource {
   readonly gzip?: Uint8Array;
 }
 
-const outsideAscii = /[\u{80}-\u{10FFFF}]/u;
+const encodedByte = (byte: number): string =>
+  byte < 0x80 ? String.fromCharCode(byte) : `%${Str.toUpperCase(byte.toString(16))}`;
 
-/** The URL with percent-encoded characters and an ASCII host name, as a browser requests it. */
+/**
+ * The URL with each character outside ASCII percent-encoded. Every other
+ * character stays, so the origin check still refuses a malformed URL. A host
+ * name must be in its ASCII form.
+ */
 const encodedLoc = (loc: string): string =>
-  outsideAscii.test(loc) ? (URL.parse(loc)?.href ?? loc) : loc;
+  Arr.join(Arr.map(Arr.fromIterable(encodeUtf8(loc)), encodedByte), "");
 
 const encodedLocs = (parsed: SitemapParse): SitemapParse => {
   if (!parsed.ok) {
@@ -84,9 +90,32 @@ export const readSitemapSource = (
   }
 };
 
-// Anchored: optional white space, an optional XML declaration, then the end or an HTML start.
-const htmlOrEmpty = /^[\uFEFF\s]*(?:<\?xml[^>]*>\s*)?(?:$|<!doctype\s+html|<html[\s>])/i;
+const nonSpace = /[^\uFEFF\s]/g;
+const htmlStart = /^(?:<!doctype\s+html|<html[\s>])/i;
+
+/** The index of the first content after white space, comments and an XML declaration. */
+const contentStart = (body: string): number => {
+  let index = indexFrom(nonSpace, body, 0);
+  while (index !== -1) {
+    const end = Str.startsWith(body, "<!--", index)
+      ? indexFrom(/-->/g, body, index)
+      : Str.startsWith(body, "<?", index)
+        ? indexFrom(/\?>/g, body, index)
+        : -1;
+    if (end === -1) {
+      return index;
+    }
+    index = indexFrom(nonSpace, body, body[end] === "-" ? end + 3 : end + 2);
+  }
+  return body.length;
+};
 
 /** An HTML page or an empty body: the answer of a site without a file at the path. */
-export const isWebPage = (source: SitemapSource): boolean =>
-  source.gzip === undefined && htmlOrEmpty.test(Str.slice(source.body ?? "", 0, 4_096));
+export const isWebPage = (source: SitemapSource): boolean => {
+  const body = source.body ?? "";
+  const start = contentStart(body);
+  return (
+    source.gzip === undefined &&
+    (start === body.length || htmlStart.test(Str.slice(body, start, start + 1_000)))
+  );
+};

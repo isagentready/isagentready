@@ -91,6 +91,10 @@ const isSuccess = (status: number): boolean =>
 const isChallenge = (response: PageResult): boolean =>
   detectWaf({ status: response.status, body: response.body, headers: response.headers }).detected;
 
+/** The title or the main heading says that the page does not exist. */
+const namesMissingPage = (response: PageResult): boolean =>
+  tagTextContains(response.body, ["title", "h1"], ["404", "not found"], "");
+
 /** `genuine_page?/4`: authentic, not a bot challenge, and no 404 title or heading. */
 const genuinePage = (
   baseUrl: string,
@@ -100,7 +104,7 @@ const genuinePage = (
 ): boolean =>
   authenticResource(baseUrl, url, baseline, response) &&
   !isChallenge(response) &&
-  !tagTextContains(response.body, ["title", "h1"], ["404", "not found"], "");
+  !namesMissingPage(response);
 
 const rootPath = (url: string): boolean => {
   const path = parseUri(url).path;
@@ -170,7 +174,7 @@ const classifySuccess = (
   response: PageResult,
   rule: CheckerRules["soft404"],
 ): Effect.Effect<Soft404Result> =>
-  rule === "retry" && isChallenge(response)
+  rule === "retry" && isChallenge(response) && !namesMissingPage(response)
     ? Effect.succeed({ _tag: "UnexpectedStatus", status: response.status })
     : Effect.map(validRedirect(fetcher, baseUrl, url, baseline, response), (valid): Soft404Result =>
         valid

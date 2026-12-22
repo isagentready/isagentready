@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import * as Str from "effect/String";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import { type FetchError, StubFailure } from "../../src/fetch-errors.ts";
@@ -70,6 +71,7 @@ describe("the origin of the discovery probes", () => {
       );
       expect(checkpoint(next.result, "1.1").status).toBe("pass");
       expect(checkpoint(next.result, "1.2").status).toBe("pass");
+      expect(checkpoint(next.result, "1.1").code_example ?? "").not.toContain(`${site}/`);
       expect(checkpoint(next.result, "1.13")).toMatchObject({
         status: "pass",
         details_bindings: { url: `${www}${missing}` },
@@ -173,12 +175,42 @@ describe("1.3: the sitemap candidates", () => {
     }),
   );
 
-  it.effect("still refuses another host with characters outside ASCII", () =>
+  it.effect.each([
+    "https://exämple.com/",
+    "https://@example.com/é",
+    "https://exam\nple.com/é",
+    "https://example.com\\@other.example/é",
+    "https://example.com．other.example/",
+  ])("still refuses the malformed or foreign URL %j", (loc) =>
     Effect.gen(function* () {
       const { next } = yield* both({
         [`${site}/robots.txt`]: robotsWith(`${site}/sitemap.xml`),
-        [`${site}/sitemap.xml`]: xml(urlset("https://exämple.com/")),
+        [`${site}/sitemap.xml`]: xml(urlset(loc)),
       });
+      expect(checkpoint(next.result, "1.3").observed).toMatchObject({
+        reasons: ["cross_origin_url"],
+      });
+    }),
+  );
+
+  it.effect("reads the Sitemap line of a robots.txt with a wrong media type", () =>
+    Effect.gen(function* () {
+      const { next, old } = yield* both({
+        [`${site}/robots.txt`]: text(
+          `User-agent: *\nAllow: /\nSitemap: ${site}/custom.xml`,
+          "application/octet-stream",
+        ),
+        [`${site}/custom.xml`]: xml(urlset(`${site}/`)),
+      });
+      expect(checkpoint(next.result, "1.3").status).toBe("pass");
+      expect(checkpoint(old.result, "1.3").reason_code).toBe("sitemap_missing");
+    }),
+  );
+
+  it.effect("reads a guessed sitemap after much white space", () =>
+    Effect.gen(function* () {
+      const body = `${Str.repeat(" ", 5_000)}${urlset("https://other.example/")}`;
+      const { next } = yield* both({ [`${site}/sitemap.xml`]: xml(body) });
       expect(checkpoint(next.result, "1.3").observed).toMatchObject({
         reasons: ["cross_origin_url"],
       });
@@ -190,10 +222,32 @@ describe("1.3: the sitemap candidates", () => {
     expect(isWebPage({ body: '\uFEFF <?xml version="1.0"?>\n<!doctype HTML>' })).toBe(true);
     expect(isWebPage({ body: "<html lang='en'>" })).toBe(true);
     expect(isWebPage({ body: "" })).toBe(true);
+    expect(isWebPage({ body: "<!-- a --> <!-- b -->\n<!DOCTYPE html>" })).toBe(true);
+    expect(isWebPage({ body: `<!-- <html> -->${urlset()}` })).toBe(false);
+    expect(isWebPage({ body: "<!-- <html>" })).toBe(false);
     expect(isWebPage({ body: `${doctype}${urlset()}` })).toBe(false);
     expect(isWebPage({ body: urlset() })).toBe(false);
     expect(isWebPage({ body: "", gzip: encoder.encode("x") })).toBe(false);
   });
+});
+
+describe("the time to find the content of a sitemap response", () => {
+  it.each([
+    ["white space", " "],
+    ["comments", "<!-- -->"],
+    ["open comments", "<!--"],
+    ["declarations", "<?a?>"],
+  ])(
+    "is linear for many %s",
+    (_name, unit) => {
+      expectLinearTime(
+        20_000,
+        (size) => Str.repeat(unit, size),
+        (body) => isWebPage({ body }),
+      );
+    },
+    heavyTestTimeout,
+  );
 });
 
 describe("1.3: gzip sitemaps", () => {
@@ -269,6 +323,19 @@ describe("1.13: a bot challenge on the missing path", () => {
         observed: { http_status: 202 },
       });
       expect(checkpoint(old.result, "1.13").reason_code).toBe("soft_404_detected");
+    }),
+  );
+
+  it.effect("is a soft 404 when the page says that it does not exist", () =>
+    Effect.gen(function* () {
+      const { next } = yield* both({
+        [`${site}${missing}`]: text(
+          '<h1>404</h1><script src="https://www.google.com/recaptcha/api.js"></script>',
+          "text/html",
+          202,
+        ),
+      });
+      expect(checkpoint(next.result, "1.13").reason_code).toBe("soft_404_detected");
     }),
   );
 

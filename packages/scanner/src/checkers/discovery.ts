@@ -34,7 +34,7 @@ import {
   checkMetaRobots,
 } from "./discovery/page-signals.ts";
 import { checkPricingPage } from "./discovery/pricing-page.ts";
-import { checkAiCrawlerDirectives, checkRobotsTxt, robotsBody } from "./discovery/robots.ts";
+import { checkAiCrawlerDirectives, checkRobotsTxt, robotsBodyUnder } from "./discovery/robots.ts";
 import { checkLlmsTxt, checkSitemap } from "./discovery/sitemap-llms.ts";
 import { soft404Checkpoint, type Soft404Result, verifySoft404 } from "./discovery/soft-404.ts";
 import { linkedPaths } from "./discovery/linked-paths.ts";
@@ -171,11 +171,12 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
     const probedUrl = discoveryUrl(input);
     const baseUrl = extractBaseUrl(probedUrl);
     const domain = extractDomain(url);
-    const probedDomain = extractDomain(probedUrl);
     const sitemapDomain = parseUri(homepageBaseUrl).host ?? domain;
+    // An example for the owner names the host that the probes use, also `www`.
+    const probedDomain = input.rules.discoveryOrigin === "homepage" ? sitemapDomain : domain;
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
-    const body = robotsBody(robots);
+    const body = robotsBodyUnder(robots, input.rules.robotsTxt);
     const robotsCheckpoint = checkRobotsTxt(
       robots,
       baseUrl,
