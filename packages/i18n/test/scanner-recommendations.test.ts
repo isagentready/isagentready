@@ -41,6 +41,12 @@ const scannerRecommendations: ReadonlyArray<string> = [
   "Publish a valid ISO 8601 dateModified or datePublished value for this editorial page.",
   "Remove sensitive data, align names with descriptions, add explicit readOnlyHint and untrustedContentHint values to imperative tools, use an AbortSignal for registration lifecycle, and keep tool exposure on trustworthy origins.",
   "This checker could not complete. Try scanning again later.",
+  "Make the HTML of the homepage smaller than %{limit} bytes, for example with inline data, styles and scripts in separate files.",
+  "Redirect HTTPS requests to an HTTPS URL.",
+  "Make the homepage answer after at most a few redirects, without a loop.",
+  "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+  "Check that the server, CDN or firewall does not close connections from automated clients.",
+  "Send a valid Content-Length, and follow the Accept-Encoding header of the request: send the body without a content encoding or with gzip.",
 ];
 
 describe("scanner recommendation translations", () => {

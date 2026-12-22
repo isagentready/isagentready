@@ -5936,6 +5936,174 @@
           "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
         ]
       }
+    },
+    {
+      "id": "scanner_the_homepage_is_larger_than_the_5efc8718",
+      "context": null,
+      "msgid": "The homepage is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft de pagina niet gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_html_of_the_homepage_dab47bb9",
+      "context": null,
+      "msgid": "Make the HTML of the homepage smaller than %{limit} bytes, for example with inline data, styles and scripts in separate files.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak de HTML van de homepage kleiner dan %{limit} bytes, bijvoorbeeld door inline data, stijlen en scripts in aparte bestanden te zetten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_from_https_to_d9e72537",
+      "context": null,
+      "msgid": "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage stuurt door van HTTPS naar HTTP. De scanner volgt geen doorverwijzing naar een onveilige URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_redirect_https_requests_to_an_https_dba399fa",
+      "context": null,
+      "msgid": "Redirect HTTPS requests to an HTTPS URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur HTTPS-verzoeken door naar een HTTPS-URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_in_a_loop_33356225",
+      "context": null,
+      "msgid": "The homepage redirects in a loop or too many times, so the scanner did not reach a page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage stuurt in een lus of te vaak door, dus de scanner heeft geen pagina bereikt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_homepage_answer_after_at_3db8ee91",
+      "context": null,
+      "msgid": "Make the homepage answer after at most a few redirects, without a loop.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat de homepage na hooguit een paar doorverwijzingen antwoorden, zonder lus."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_tls_connection_to_the_site_fe5b33c3",
+      "context": null,
+      "msgid": "The TLS connection to the site failed, so the scanner did not receive the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De TLS-verbinding met de site is mislukt, dus de scanner heeft de pagina niet ontvangen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_2c14daff",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) en de TLS-configuratie van de server."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_closed_the_connection_before_18a37db6",
+      "context": null,
+      "msgid": "The server closed the connection before it sent the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server heeft de verbinding gesloten voordat hij de pagina stuurde."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_cdn_or_528350dd",
+      "context": null,
+      "msgid": "Check that the server, CDN or firewall does not close connections from automated clients.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat de server, het CDN of de firewall verbindingen van geautomatiseerde clients niet sluit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_sent_a_response_that_93e7556b",
+      "context": null,
+      "msgid": "The server sent a response that the scanner cannot read: an invalid length or an unsupported content encoding.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server stuurde een antwoord dat de scanner niet kan lezen: een ongeldige lengte of een niet-ondersteunde contentcodering."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_a_valid_content_length_and_11fb52f2",
+      "context": null,
+      "msgid": "Send a valid Content-Length, and follow the Accept-Encoding header of the request: send the body without a content encoding or with gzip.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length en volg de Accept-Encoding-header van het verzoek: stuur de body zonder contentcodering of met gzip."
+        ]
+      }
     }
   ]
 }
