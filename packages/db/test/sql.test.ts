@@ -13,6 +13,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { DatabaseError } from "../src/Errors.ts";
 import {
+  chunkRows,
   databaseFailureKind,
   makeDatabase,
   MAX_STATEMENT_BYTES,
@@ -61,6 +62,33 @@ describe("the D1 limits of a statement", () => {
       );
       expect(tooLarge).toMatchObject({ limit: "value_bytes", actual: 2_000_001 });
     }).pipe(Effect.provide(databaseLayer)),
+  );
+
+  it.effect("accepts 100 bound parameters and a text or a blob of 2 MB", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase("", 0);
+      const db = yield* database;
+      yield* db.run("test.limit", db.sql`SELECT 1 WHERE 1 IN ${db.sql.in(Arr.range(1, 100))}`);
+      yield* db.run("test.limit", db.sql`SELECT ${Str.repeat("x", 2_000_000)}`);
+      yield* db.run("test.limit", db.sql`SELECT ${new Uint8Array(2_000_000)}`);
+      expect(state.calls).toBe(3);
+    }),
+  );
+
+  it.effect("counts the bytes of a blob and of a text outside ASCII", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase("", 0);
+      const db = yield* database;
+      const blob = yield* Effect.flip(
+        db.run("test.limit", db.sql`SELECT ${new Uint8Array(2_000_001)}`),
+      );
+      expect(blob).toMatchObject({ limit: "value_bytes", actual: 2_000_001 });
+      const text = yield* Effect.flip(
+        db.run("test.limit", db.sql`SELECT ${Str.repeat("é", 1_000_001)}`),
+      );
+      expect(text).toMatchObject({ limit: "value_bytes", actual: 2_000_002 });
+      expect(state.calls).toBe(0);
+    }),
   );
 });
 
@@ -247,6 +275,21 @@ describe("a transient D1 failure of a read", () => {
     }),
   );
 
+  it.effect("never retries a write that reads its rows with a SELECT", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase(overloaded, 1);
+      const db = yield* database;
+      const fiber = yield* Effect.forkChild(
+        Effect.result(
+          db.run("test.write", db.sql`INSERT INTO batch_assertions (id, ok) SELECT 2, 1`),
+        ),
+      );
+      yield* TestClock.adjust("5 seconds");
+      expect((yield* Fiber.join(fiber))._tag).toBe("Failure");
+      expect(state.calls).toBe(1);
+    }),
+  );
+
   it.effect("runs the statements of a batch as they were when the batch was made", () =>
     Effect.gen(function* () {
       const { state, database } = faultyDatabase(overloaded, 1);
@@ -285,5 +328,37 @@ describe("the kind of a database failure", () => {
     expect(kind("D1 DB reset because its code was updated.")).toBe("reset");
     expect(kind("UNIQUE constraint failed: websites.domain")).toBe("other");
     expect(kind(SCHEMA_MISMATCH_MESSAGE)).toBe("other");
+  });
+});
+
+describe("the rows of a batch result", () => {
+  it.effect("without a row are a database error for one expected row", () =>
+    Effect.gen(function* () {
+      const db = yield* makeDatabase;
+      for (const rows of [[], undefined]) {
+        expect(yield* Effect.flip(db.decodeOne("test.decode", Count, rows))).toMatchObject({
+          _tag: "@isagentready/db/DatabaseError",
+          operation: "test.decode",
+          message: "no row",
+        });
+      }
+    }).pipe(Effect.provide(databaseLayer)),
+  );
+});
+
+describe("the chunks of rows for one JSON parameter", () => {
+  // Each row counts one byte more than its text, for the comma. The brackets count two.
+  const chunks = (sizes: ReadonlyArray<number>, maxBytes: number) =>
+    chunkRows(sizes, (size) => size, maxBytes);
+
+  it("fill a chunk up to the limit and start the next one after it", () => {
+    expect(chunks([3, 3], 10)).toEqual([[3, 3]]);
+    expect(chunks([3, 3], 9)).toEqual([[3], [3]]);
+    expect(chunks([3, 3, 3, 3, 3], 10)).toEqual([[3, 3], [3, 3], [3]]);
+  });
+
+  it("keep a row over the limit alone, and are empty without rows", () => {
+    expect(chunks([20, 1, 1], 10)).toEqual([[20], [1, 1]]);
+    expect(chunks([], 10)).toEqual([]);
   });
 });

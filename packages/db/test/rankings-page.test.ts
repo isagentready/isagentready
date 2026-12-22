@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -13,8 +14,25 @@ import { latestResultsStatement, type PageQuery, trigrams } from "../src/Ranking
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, defaultCategories, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { sqliteTestLayer } from "./support/sqlite-client.ts";
 
 const layer = withDatabase(Layer.merge(Rankings.layer, Scanning.layer));
+
+/** The same layer with descending identifiers: each new row has a lower one than the row before. */
+const descendingLayer = Layer.merge(Rankings.layer, Scanning.layer).pipe(
+  Layer.provideMerge(
+    Layer.merge(
+      sqliteTestLayer,
+      Layer.sync(SecureRandom.SecureRandom, () => {
+        const state = { next: 255 };
+        return SecureRandom.make((size) => {
+          state.next -= 1;
+          return new Uint8Array(size).fill(state.next);
+        });
+      }),
+    ),
+  ),
+);
 
 const query = (fields: Partial<PageQuery> = {}): PageQuery => ({
   page: 1,
@@ -200,6 +218,64 @@ describe("Rankings.pageView", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  // Without a last key, two pages can show one website twice and hide another one.
+  it.effect("orders equal results by descending scan identifier in each sort", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      // The scans start in another order than the websites, so only the scan key gives this order.
+      const [a, b, c, d] = yield* Effect.all([
+        website("a.example"),
+        website("b.example"),
+        website("c.example"),
+        website("d.example"),
+      ]);
+      const expected = yield* Effect.forEach([b, d, a, c], (site) =>
+        Effect.map(
+          completedScan(site.id, { score: 50, at: 1_000, methodologyVersion: "2027-01" }),
+          (scan) => [site.domain, scan.id],
+        ),
+      );
+      for (const fields of [
+        { sort: "score_desc" },
+        { sort: "score_asc" },
+        { sort: "newest" },
+        { category: "access_discovery" },
+      ] satisfies ReadonlyArray<Partial<PageQuery>>) {
+        const { rows } = yield* rankings.pageView(query(fields));
+        expect([fields, Arr.map(rows, (row) => [row.domain, row.scanId])]).toEqual([
+          fields,
+          expected,
+        ]);
+      }
+    }).pipe(Effect.provide(descendingLayer)),
+  );
+
+  it.effect("puts the newest of two equal results first in the category sort", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      // The older scan has the higher identifier and the first domain.
+      yield* rankedWebsite("a-old.example", 50, 1_000);
+      yield* rankedWebsite("b-new.example", 50, 2_000);
+      const view = yield* rankings.pageView(query({ category: "access_discovery" }));
+      expect(domains(view.rows)).toEqual(["b-new.example", "a-old.example"]);
+    }).pipe(Effect.provide(descendingLayer)),
+  );
+
+  it.effect("adds the first domains of the default list, with and without a search", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("low.example", 30, 1_000);
+      yield* rankedWebsite("high.example", 90, 1_000);
+      yield* rankedWebsite("middle.example", 60, 1_000);
+      const top = ["high.example", "middle.example"];
+      const lowest = query({ sort: "score_asc" });
+      expect((yield* rankings.pageView(lowest, 2)).topDomains).toEqual(top);
+      const search = yield* rankings.pageView(query({ search: "low.example" }), 2);
+      expect([search.searchTotal, search.topDomains]).toEqual([1, top]);
+      expect((yield* rankings.pageView(lowest)).topDomains).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("finds a substring with the trigram index and a short text as a prefix", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
@@ -355,6 +431,19 @@ describe("Rankings.listSizes", () => {
       expect(yield* rankings.listSizes).toEqual({
         industries: [{ industry: "Finance", websites: 2 }],
         unranked: { "not-measurable": 1, incomplete: 0, historical: 0 },
+      });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE unranked_results SET result_group = 'incomplete'`;
+      expect((yield* rankings.listSizes).unranked).toEqual({
+        "not-measurable": 0,
+        incomplete: 1,
+        historical: 0,
+      });
+      yield* sql`UPDATE unranked_results SET result_group = 'historical'`;
+      expect((yield* rankings.listSizes).unranked).toEqual({
+        "not-measurable": 0,
+        incomplete: 0,
+        historical: 1,
       });
     }).pipe(Effect.provide(layer)),
   );
