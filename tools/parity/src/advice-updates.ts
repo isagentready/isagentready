@@ -189,6 +189,67 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     from: "for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve.",
     to: "that points to the registry of your agents, for example your AI Catalog.",
   },
+  // Commerce: current protocol names and links of MPP, UCP, ACP and AP2.
+  {
+    id: "4.13",
+    field: "why",
+    from: "The Merchant Payments Protocol (MPP)",
+    to: "The Machine Payments Protocol (MPP)",
+  },
+  {
+    id: "4.13",
+    field: "recommendation",
+    from: "per the Merchant Payments Protocol.",
+    to: "per the Machine Payments Protocol.",
+  },
+  {
+    id: "4.13",
+    field: "references",
+    from: "Merchant Payments Protocol",
+    to: "Machine Payments Protocol",
+  },
+  {
+    id: "4.13",
+    field: "references",
+    from: "https://merchantpaymentsprotocol.org",
+    to: "https://mpp.dev",
+  },
+  {
+    id: "4.14",
+    field: "why",
+    from: "Universal Commerce Profile (UCP) at /.well-known/ucp",
+    to: "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp",
+  },
+  {
+    id: "4.14",
+    field: "recommendation",
+    from: "Serve a Universal Commerce Profile at",
+    to: "Serve a Universal Commerce Protocol profile at",
+  },
+  {
+    id: "4.14",
+    field: "references",
+    from: "Universal Commerce Profile",
+    to: "Universal Commerce Protocol",
+  },
+  {
+    id: "4.14",
+    field: "references",
+    from: "https://universalcommerce.org",
+    to: "https://ucp.dev",
+  },
+  {
+    id: "4.15",
+    field: "references",
+    from: "https://agenticcommerce.org",
+    to: "https://www.agenticcommerce.dev",
+  },
+  {
+    id: "4.16",
+    field: "references",
+    from: "https://github.com/google/A2A/blob/main/docs/payments.md",
+    to: "https://ap2-protocol.org",
+  },
 ];
 
 const updatedText = (updates: ReadonlyArray<AdviceUpdate>, text: string): string =>

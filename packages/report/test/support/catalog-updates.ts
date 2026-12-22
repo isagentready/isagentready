@@ -107,7 +107,7 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       ],
       [
         "Add an extensions entry with a uri that points to the AP2 specification.",
-        "Add an entry with the AP2 extension URI to capabilities.extensions. Methodology 2026-10-30 and older read only the legacy top-level extensions entry.",
+        "Add an entry with the AP2 extension URI to capabilities.extensions. Methodology 2026-10-30 and older do not read capabilities.extensions. They read the legacy top-level extensions entry, or capabilities.payments or capabilities.ap2 set to true.",
       ],
       [
         '"extensions": [{"uri": "https://google.github.io/A2A/extensions/ap2", "required": false}]',
@@ -253,11 +253,11 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       ],
       [
         "Add an x-payment-info object to each paid operation in the OpenAPI document.",
-        "Add an x-payment-info object with offers to each paid operation in the OpenAPI document, and describe its 402 response. Give each amount in base units.",
+        "Add an x-payment-info object with offers to each paid operation in the OpenAPI document. Keep the existing responses of the operation and add a 402 response. Give each amount in base units.",
       ],
       [
         '"x-payment-info": {"price": "0.01", "currency": "USD", "protocols": ["x402"]}',
-        '"x-payment-info": {\n  "offers": [\n    {"amount": "100", "currency": "usd", "description": "Generate a report", "intent": "charge", "method": "stripe"}\n  ]\n},\n"responses": {\n  "200": {"description": "Successful response"},\n  "402": {"description": "Payment Required"}\n}',
+        '"x-payment-info": {\n  "offers": [\n    {"amount": "100", "currency": "usd", "description": "Generate a report", "intent": "charge", "method": "stripe"}\n  ]\n},\n"responses": {\n  "200": {"description": "The report", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Report"}}}},\n  "402": {"description": "Payment Required"}\n}',
       ],
       ["Merchant Payments Protocol", "Machine Payments Protocol"],
       ["https://merchantpaymentsprotocol.org", "https://mpp.dev"],

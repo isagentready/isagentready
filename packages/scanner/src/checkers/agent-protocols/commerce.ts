@@ -143,7 +143,8 @@ const hasValidOffers = (accepts: JsonValue | undefined): boolean =>
 
 /**
  * `decode_payment_required/1`: a Base64 JSON challenge with `x402Version` 2,
- * a resource with a valid HTTP URL and at least one complete offer.
+ * a resource with a valid HTTP URL and a non-empty `accepts` list in which
+ * each offer is complete.
  */
 const isValidPaymentRequired = (value: string | undefined): boolean => {
   const challenge = decodeChallenge(value);
