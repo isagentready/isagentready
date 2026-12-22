@@ -4,6 +4,7 @@
  * cookies of the access grants, the post check, and the rendering of
  * hostile values from an audited site.
  */
+import { m } from "@isagentready/i18n";
 import { createRef } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
@@ -229,6 +230,17 @@ const view: OrderView = {
     pagesTotal: 1,
   },
 };
+
+describe("the readiness column of the audit report", () => {
+  it.each(["en", "nl"] as const)(
+    "uses the same word on a phone as on a wide screen in %s",
+    (locale) => {
+      const phone = m.default_readiness_fd514081({}, { locale });
+      const wide = m.web_readiness_0_100_68440eaf({}, { locale });
+      expect(wide.startsWith(`${phone} `)).toBe(true);
+    },
+  );
+});
 
 describe("the acquisition page", () => {
   it("shows a calm neutral notice instead of a loud yellow alert when checkout is off", () => {
