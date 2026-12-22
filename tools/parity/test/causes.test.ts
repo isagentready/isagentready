@@ -254,6 +254,49 @@ describe("advice updates", () => {
     ).toEqual(["1.2 references -> deliberate correction"]);
   });
 
+  it("reads the changed DNS-AID, Skills and MCP texts as deliberate corrections", () => {
+    const dnsAid = (text: string): string =>
+      `Publish an SVCB record under \`_index._agents.%{zone}\` ${text} An index TXT fallback may coexist with a direct SVCB record.`;
+    const skills = (schema: string): string =>
+      `Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (${schema}) for full credit.`;
+    expect(
+      causes(
+        result([
+          checkpoint("1.14", {
+            recommendation: dnsAid(
+              "for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve.",
+            ),
+          }),
+          checkpoint("4.11", {
+            details: skills("cloudflare/agent-skills-discovery-rfc index.schema.json"),
+          }),
+          checkpoint("4.18", {
+            recommendation:
+              "Publish a SEP-1649 style server card with serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth metadata, and a short description or usage instructions.",
+          }),
+        ]),
+        result([
+          checkpoint("1.14", {
+            recommendation: dnsAid(
+              "that points to the registry of your agents, for example your AI Catalog.",
+            ),
+          }),
+          checkpoint("4.11", {
+            details: skills("https://schemas.agentskills.io/discovery/0.2.0/schema.json"),
+          }),
+          checkpoint("4.18", {
+            recommendation:
+              "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
+          }),
+        ]),
+      ),
+    ).toEqual([
+      "1.14 recommendation -> deliberate correction",
+      "4.11 details -> deliberate correction",
+      "4.18 recommendation -> deliberate correction",
+    ]);
+  });
+
   it("leaves another change of the same field unclassified", () => {
     expect(
       causes(
