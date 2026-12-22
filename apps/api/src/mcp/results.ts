@@ -68,6 +68,7 @@ const SUMMARY_KEYS: ReadonlyArray<string> = [
   "schema_version",
   "state",
   "status",
+  "target",
   "total",
   "version",
 ];

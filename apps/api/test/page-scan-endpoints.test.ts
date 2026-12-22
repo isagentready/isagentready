@@ -4,14 +4,12 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { PageScanning } from "@isagentready/db/PageScanning";
-import { PageScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { jsonSchemaOf } from "@isagentready/report/json-schema";
 import { PageReport } from "@isagentready/report/page/page-report";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
-import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -26,11 +24,10 @@ import {
   PageScanPending,
 } from "../src/http/contract/schemas/PageScans.ts";
 import { PageScansEnabled } from "../src/scans/kind.ts";
-import { pageCompletionOf, readablePageDocument } from "../src/scans/pageDocument.ts";
 import { ScanQuota } from "../src/scans/quota.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
-import { pageResult } from "./support/pageResult.ts";
+import { completePageScan, completeWithoutDocument } from "./support/pageScans.ts";
 
 const BASE = "https://api.example";
 const SECRET = "token-7f3a";
@@ -102,35 +99,6 @@ const decode = <S extends Schema.Decoder<unknown>>(schema: S, body: unknown) =>
 const started = (url: string) =>
   Effect.flatMap(start(url), ({ body }) => decode(PageScanAccepted, body));
 
-/** Completes a page scan with the result of a real scan of a page in memory. */
-const complete = (scanId: string) =>
-  Effect.gen(function* () {
-    const pageScanning = yield* PageScanning;
-    yield* pageScanning.markRunning(scanId);
-    const detail = Option.getOrThrow(yield* pageScanning.getScanDetail(scanId));
-    const url = `${detail.target.origin}${detail.target.path}`;
-    const document = Option.getOrThrow(
-      readablePageDocument({
-        detail,
-        result: yield* pageResult(url),
-        completedAt: yield* Effect.clockWith((clock) => clock.currentTimeMillis),
-      }),
-    );
-    const { sha256 } = yield* (yield* PageScanDocumentStore).put(scanId, document);
-    const { completedAt, result } = Option.getOrThrow(pageCompletionOf(document));
-    yield* pageScanning.completeScan({ scanId, result, completedAt, documentSha256: sha256 });
-  });
-
-/** Completes a page scan whose document is not in the store. */
-const completeWithoutDocument = (scanId: string) =>
-  Effect.flatMap(PageScanning, (pageScanning) =>
-    pageScanning.completeScan({
-      scanId,
-      result: { outcome: "scored", pageScore: 80 },
-      documentSha256: new Uint8Array(32),
-    }),
-  );
-
 const expectUnavailable = (response: { readonly status: number; readonly headers: Headers }) => {
   expect(response.status).toBe(503);
   expect(response.headers.get("retry-after")).toBe("5");
@@ -181,7 +149,7 @@ describe("POST /api/v2/page-scans", () => {
     run(() =>
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
-        yield* complete(id);
+        yield* completePageScan(id);
         const cooldown = yield* start(DOCS);
         expect(cooldown.status).toBe(200);
         expect((yield* decode(PageReport, cooldown.body)).id).toBe(id);
@@ -332,7 +300,7 @@ describe("GET /api/v2/page-scans/{id}", () => {
     run(() =>
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
-        yield* complete(id);
+        yield* completePageScan(id);
         const english = yield* send(`/api/v2/page-scans/${Str.toUpperCase(id)}`);
         expect(english.status).toBe(200);
         const report = yield* decode(PageReport, english.body);
@@ -437,13 +405,13 @@ describe("GET /api/v2/page-scans/latest", () => {
     run(() =>
       Effect.gen(function* () {
         const first = yield* started(DOCS);
-        yield* complete(first.id);
+        yield* completePageScan(first.id);
         yield* TestClock.adjust("2 hours");
         const second = yield* started(DOCS);
         // A page scan that did not complete does not hide the last result.
         const during = yield* latest(DOCS);
         expect((yield* decode(PageReport, during.body)).id).toBe(first.id);
-        yield* complete(second.id);
+        yield* completePageScan(second.id);
         const after = yield* latest(`${Str.replace("https://", "")(DOCS)}?x=1`, "&locale=nl");
         expect(after.status).toBe(200);
         const report = yield* decode(PageReport, after.body);
@@ -458,7 +426,7 @@ describe("GET /api/v2/page-scans/latest", () => {
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
         expect((yield* latest(DOCS)).status).toBe(404);
-        yield* complete(id);
+        yield* completePageScan(id);
         expect((yield* latest(DOCS)).status).toBe(200);
         expect((yield* latest(Str.replace("https:", "http:")(DOCS))).status).toBe(404);
         expect((yield* latest(`${DOCS}/`)).status).toBe(404);
@@ -483,7 +451,7 @@ describe("page scans and the other endpoints", () => {
     run(() =>
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
-        yield* complete(id);
+        yield* completePageScan(id);
         const sql = yield* SqlClient.SqlClient;
         yield* sql`DROP TABLE benchmark_reports`;
         const lines: Array<unknown> = [];
@@ -525,7 +493,7 @@ describe("page scans and the other endpoints", () => {
             "url",
             "format",
           ]);
-          yield* complete(id);
+          yield* completePageScan(id);
           const report = yield* decode(PageReport, (yield* latest(target.url)).body);
           expect(report.id).toBe(id);
         }),
@@ -535,7 +503,7 @@ describe("page scans and the other endpoints", () => {
   it.effect("a domain with only page scans has no site result", () =>
     run(() =>
       Effect.gen(function* () {
-        yield* complete((yield* started(DOCS)).id);
+        yield* completePageScan((yield* started(DOCS)).id);
         expect((yield* send("/api/v1/scan/example.com")).status).toBe(404);
         expect((yield* send("/api/v2/scans/example.com/report")).status).toBe(404);
       }),
@@ -557,7 +525,7 @@ describe("page scans and the other endpoints", () => {
     run(({ recorder }) =>
       Effect.gen(function* () {
         const { id } = yield* started(DOCS);
-        yield* complete(id);
+        yield* completePageScan(id);
         const units = recorder.counters.size;
         const query = `?url=${encodeURIComponent(DOCS)}`;
         const answers = [

@@ -72,7 +72,7 @@ const markdown = (path: HttpRouter.PathInput, render: (site: Site) => string) =>
   );
 
 /** `skills_index/1` of the site: JSON clients only, as the `:well_known` scope. */
-const skillsIndexRoute = (path: HttpRouter.PathInput) =>
+const skillsIndexRoute = (path: HttpRouter.PathInput, features: ServerFeatures) =>
   HttpRouter.add(
     "GET",
     path,
@@ -82,35 +82,36 @@ const skillsIndexRoute = (path: HttpRouter.PathInput) =>
         return notAcceptable();
       }
       const site = siteForHost(request.headers["host"]);
-      return json(yield* skillsIndex(baseUrlOf(site)), "application/json");
+      return json(yield* skillsIndex(baseUrlOf(site), features), "application/json");
     }),
   );
 
 /** `skill/2`: one skill file, or `404` with a plain text body. */
-const skillRoute = HttpRouter.add(
-  "GET",
-  "/.well-known/agent-skills/:name/SKILL.md",
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    if (!requestAcceptsJson(request)) {
-      return notAcceptable();
-    }
-    const params = yield* HttpRouter.params;
-    return Option.match(skillMarkdown(params["name"] ?? ""), {
-      onNone: () =>
-        HttpServerResponse.text("Skill not found", {
-          status: 404,
-          contentType: "text/plain; charset=utf-8",
-          headers: WELL_KNOWN_HEADERS,
-        }),
-      onSome: (text) =>
-        HttpServerResponse.text(text, {
-          contentType: "text/markdown; charset=utf-8",
-          headers: WELL_KNOWN_HEADERS,
-        }),
-    });
-  }),
-);
+const skillRoute = (features: ServerFeatures) =>
+  HttpRouter.add(
+    "GET",
+    "/.well-known/agent-skills/:name/SKILL.md",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (!requestAcceptsJson(request)) {
+        return notAcceptable();
+      }
+      const params = yield* HttpRouter.params;
+      return Option.match(skillMarkdown(params["name"] ?? "", features), {
+        onNone: () =>
+          HttpServerResponse.text("Skill not found", {
+            status: 404,
+            contentType: "text/plain; charset=utf-8",
+            headers: WELL_KNOWN_HEADERS,
+          }),
+        onSome: (text) =>
+          HttpServerResponse.text(text, {
+            contentType: "text/markdown; charset=utf-8",
+            headers: WELL_KNOWN_HEADERS,
+          }),
+      });
+    }),
+  );
 
 /**
  * The text of the contract, built on the first request for it. The build takes about 13 ms of
@@ -178,9 +179,9 @@ export const discoveryRoutes = (
     wellKnown("/.well-known/mcp.json", (site) =>
       json(mcpDocument(site, features), "application/json"),
     ),
-    skillsIndexRoute("/.well-known/agent-skills/index.json"),
-    skillsIndexRoute("/.well-known/skills/index.json"),
-    skillRoute,
+    skillsIndexRoute("/.well-known/agent-skills/index.json", features),
+    skillsIndexRoute("/.well-known/skills/index.json", features),
+    skillRoute(features),
     markdown("/auth.md", authMarkdown),
     markdown("/AGENTS.md", (site) => agentsMarkdown(site, features)),
     openApi(features.pageScans),

@@ -13,7 +13,8 @@
 import { Rankings, GRADE_RANGES, type GradeRange } from "@isagentready/db/Rankings";
 import type { Benchmarks } from "@isagentready/db/Benchmarks";
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
-import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import type { PageScanning } from "@isagentready/db/PageScanning";
+import type { PageScanDocumentStore, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import type { McpEvents } from "@isagentready/db/McpEvents";
 import type { Monitoring } from "@isagentready/db/Monitoring";
 import { Scanning } from "@isagentready/db/Scanning";
@@ -46,12 +47,14 @@ import {
 } from "../reports/builder.ts";
 import { type ComparisonOutcome, fetchOrStartComparison } from "../scans/comparison.ts";
 import { initiateScans, type ScanWorkflows } from "../scans/initiation.ts";
+import type { PageScanWorkflows } from "../scans/pageInitiation.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { APP_ENTRIES } from "./agentContract.ts";
 import { monitoringTool } from "./monitoringTools.ts";
+import { getPageResults, scanPage } from "./pageTools.ts";
 import { rateLimited, reasonedToolError, toolError, toolJson } from "./results.ts";
 import { type Fields, isFields } from "./protocol.ts";
 import {
@@ -435,6 +438,9 @@ export type ToolServices =
   | ApiRateLimit
   | ScanQuota
   | ScanWorkflows
+  | PageScanning
+  | PageScanDocumentStore
+  | PageScanWorkflows
   | ProgressSink
   | Monitoring
   | McpEvents
@@ -507,6 +513,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   get_scan_results: withReportOptions((args, options) =>
     getScanResults(text(args, "domain"), options),
   ),
+  scan_page: (args, context) => scanPage(text(args, "url"), args, context),
+  get_page_results: (args, context) => getPageResults(text(args, "url"), args, context),
   list_checkpoints: checkpointTool(listCheckpoints, () => compactCheckpoints),
   get_checkpoint: checkpointTool(getCheckpoint),
   get_methodology: checkpointTool(methodologyDocument, compactMethodology),

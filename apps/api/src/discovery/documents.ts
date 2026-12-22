@@ -379,7 +379,11 @@ a bearer management token.
 ## What you can do here
 
 - Scan any public website for AI agent readiness (0-100 score and letter grade)
-- Retrieve cached scan results for a domain
+- Retrieve cached scan results for a domain${
+    features.pageScans
+      ? "\n- Scan one page of a website, without a change of the website result"
+      : ""
+  }
 - Read the public rankings of scanned sites
 - Review owner-authorized readiness regressions and standards updates
 
