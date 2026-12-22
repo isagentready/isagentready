@@ -1,7 +1,9 @@
 /**
  * The data of the UI property lane. The lane harness (`../bombadil.test.ts`) and the
- * Bombadil specification both import this module, so it imports nothing.
+ * Bombadil specification both import this module, so it imports only the list of the seeded
+ * domains, which imports nothing.
  */
+import { SEEDED_REPORT_DOMAINS } from "./seededDomains.ts";
 
 /** The fixture sites that the lane scans before Bombadil starts. */
 export const SCANNED_DOMAINS = ["site-41.fixture.test", "site-42.fixture.test"] as const;
@@ -53,23 +55,10 @@ export const URL_FIELD_VALUES: ReadonlyArray<string> = [
   "a".repeat(300),
 ];
 
-/** The four hostile domains of `HOSTILE_DOMAINS` in `../../support/rankingsSeed.ts`. */
-const HOSTILE_SEED_DOMAINS: ReadonlyArray<string> = [
-  '<script>alert("x")</script>.example',
-  "evil\u202Emoc.example",
-  "100%_off.example",
-  `${"a".repeat(230)}.example`,
-];
-
-/**
- * True for a path segment that names a seeded rankings row (`../../support/rankingsSeed.ts`):
- * `site-00.example` to `site-59.example`, or a hostile domain as text or URL-encoded.
- */
-const isSeededSegment = (segment: string): boolean =>
-  /^site-\d{2}\.example$/.test(segment) ||
-  HOSTILE_SEED_DOMAINS.some(
-    (domain) => segment === domain || segment === encodeURIComponent(domain),
-  );
+/** The path segments that name a seeded website without a stored report: as text or URL-encoded. */
+const SEEDED_SEGMENTS: ReadonlySet<string> = new Set(
+  SEEDED_REPORT_DOMAINS.flatMap((domain) => [domain, encodeURIComponent(domain)]),
+);
 
 /**
  * True for a link to the report or the comparison of a seeded rankings row. The seed writes the
@@ -78,5 +67,7 @@ const isSeededSegment = (segment: string): boolean =>
  */
 export const isSeededRankingLink = (href: string | null): boolean => {
   const match = href === null ? null : /^\/(?:en|nl)\/(?:scan|compare)\/([^?#]*)/.exec(href);
-  return match !== null && (match[1] ?? "").split("/").some(isSeededSegment);
+  return (
+    match !== null && (match[1] ?? "").split("/").some((segment) => SEEDED_SEGMENTS.has(segment))
+  );
 };

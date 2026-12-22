@@ -16,16 +16,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import * as Str from "effect/String";
-
-/** The number of ordinary ranked websites: three pages of 25. */
-export const ORDINARY_SITES = 60;
-
-export const HOSTILE_DOMAINS = [
-  '<script>alert("x")</script>.example',
-  "evil\u202Emoc.example",
-  "100%_off.example",
-  `${Str.repeat(230)("a")}.example`,
-] as const;
+import {
+  BLOCKED_DOMAIN,
+  HISTORICAL_DOMAIN,
+  HOSTILE_DOMAINS,
+  ORDINARY_DOMAINS,
+} from "../ui-properties/spec/seededDomains.ts";
 
 /** The categories with two checkpoints each, by the legacy checkpoint ids of the catalog. */
 const categories: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
@@ -40,9 +36,6 @@ const quote = (value: string): string => `'${Str.replaceAll("'", "''")(value)}'`
 
 const uuid = (kind: number, index: number): string =>
   `0000000${kind}-0000-4000-8000-${Str.padStart(12, "0")(index.toString(16))}`;
-
-export const ordinaryDomain = (index: number): string =>
-  `site-${Str.padStart(2, "0")(String(index))}.example`;
 
 /** The score of an ordinary site: a spread over 0 to 100 without a tie. */
 export const ordinaryScore = (index: number): number => (index * 37) % 101;
@@ -113,13 +106,13 @@ const rankingsSeedSql = (): string =>
   Arr.join(
     [
       "-- Synthetic ranked websites of the stack lane. Not a migration of the product.",
-      ...Arr.flatMap(Arr.range(1, ORDINARY_SITES), (index) =>
-        siteStatements(index, ordinaryDomain(index), ordinaryScore(index), ordinaryIndustry(index)),
+      ...Arr.flatMap(ORDINARY_DOMAINS, (domain, offset) =>
+        siteStatements(offset + 1, domain, ordinaryScore(offset + 1), ordinaryIndustry(offset + 1)),
       ),
       ...Arr.flatMap(HOSTILE_DOMAINS, (domain, offset) =>
         siteStatements(100 + offset, domain, 55 + offset, null),
       ),
-      ...Arr.flatMap(["blocked-list.example", "historical-list.example"], (domain, position) => {
+      ...Arr.flatMap([BLOCKED_DOMAIN, HISTORICAL_DOMAIN], (domain, position) => {
         const website = quote(uuid(1, 301 + position));
         const scan = quote(uuid(2, 301 + position));
         const result =

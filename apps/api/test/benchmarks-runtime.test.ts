@@ -623,9 +623,10 @@ describe("benchmarksOutcomesTestRoutes", () => {
         );
         const seedParams = {
           domain: "cooldown-check.example",
+          industry: "retail",
           cohortVersion: "cohort-cooldown",
           waveVersion: "wave-cooldown",
-          dueForFinalize: true,
+          dueFor: "hook",
         };
         const app = HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(hookServices, true), {
           disableLogger: true,
@@ -659,6 +660,87 @@ describe("benchmarksOutcomesTestRoutes", () => {
           benchmarks.getObservation(observationId),
         ).pipe(Effect.provide(env));
         expect(Option.isSome(linked) && linked.value.scan_id === started[0]).toBe(true);
+      }),
+    ),
+  );
+
+  it.live("leaves a seeded wave to the hook sweep when the cron sweep runs before each step", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const recorder = yield* makeRecorder;
+        const sent = yield* Ref.make<ReadonlyArray<BenchmarkSend>>([]);
+        const base = Layer.succeedContext(yield* Layer.build(testServices(recorder)));
+        const benchmarksLayer = Benchmarks.layer.pipe(Layer.provide(base));
+        const hookServices = Layer.mergeAll(
+          base,
+          benchmarksLayer,
+          Outcomes.layer.pipe(Layer.provide(base)),
+          recordingQueue(sent),
+          Layer.succeed(CrawlerSourceFetcher, { fetch: () => Effect.die("unused") }),
+        );
+        const app = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(hookServices, true), {
+              disableLogger: true,
+            }),
+          ),
+          (handler) => Effect.promise(handler.dispose),
+        );
+        const post = (path: string, params: Readonly<Record<string, unknown>>) =>
+          Effect.promise(() =>
+            app.handler(
+              new Request(`https://api.example/internal/test/runtime/benchmarks/${path}`, {
+                method: "POST",
+              }),
+              Context.make(ParsedBody, { params }),
+            ),
+          ).pipe(
+            Effect.flatMap((response) => Effect.promise((): Promise<unknown> => response.json())),
+          );
+
+        yield* post("seed", {
+          domain: "cron-order.example",
+          industry: "retail",
+          cohortVersion: "cohort-cron-order",
+          waveVersion: "wave-cron-order",
+          dueFor: "hook",
+        });
+
+        yield* Effect.gen(function* () {
+          const idle = { rescansEnqueued: 0, finalized: 0, waiting: 0, failed: 0 };
+          const benchmarks = yield* Benchmarks;
+          const waveStatus = Effect.map(
+            benchmarks.getReportByVersion("wave-cron-order"),
+            Option.map((report) => report.status),
+          );
+
+          // The cron sweep before the first hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* post("sweep", {})).toEqual({ ...idle, rescansEnqueued: 1, waiting: 1 });
+
+          const observationId = (yield* Ref.get(sent))[0]?.message.observationId ?? "";
+          const rescan = yield* seedCompletedScan("cron-order.example");
+          yield* benchmarks.linkObservationScan(observationId, {
+            id: rescan.scanId,
+            websiteId: rescan.website.id,
+          });
+
+          // The cron sweep between the end of the scan and the last hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* waveStatus).toEqual(Option.some("collecting"));
+          expect(yield* post("sweep", {})).toEqual({ ...idle, finalized: 1 });
+          expect(yield* waveStatus).toEqual(Option.some("ready"));
+
+          // A wave that is due for the cron is work of the cron sweep.
+          yield* post("seed", {
+            domain: "cron-wave.example",
+            industry: "news",
+            cohortVersion: "cohort-cron-wave",
+            waveVersion: "wave-cron-wave",
+            dueFor: "cron",
+          });
+          expect(yield* sweepBenchmarks()).toEqual({ ...idle, rescansEnqueued: 1, waiting: 1 });
+        }).pipe(Effect.provide(hookServices));
       }),
     ),
   );
