@@ -252,7 +252,11 @@ export const ownershipEpisodeKey = (
   );
 };
 
-const verifiedChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
+/** The writes of a passed proof: the ownership holds for 30 days from `now`, without failures. */
+export const verifiedChange = (
+  site: RecheckSite,
+  now: number,
+): Effect.Effect<Extract<RecheckChange, { readonly kind: "update" }>> =>
   Effect.gen(function* () {
     const expiry = now + OWNERSHIP_LIFETIME_MS;
     const status = site.status === "paused" ? "paused" : "verified";
@@ -281,6 +285,35 @@ const verifiedChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCh
       events,
     };
   });
+
+/**
+ * True when a proof that passed for the row `checked` also counts for the
+ * later row `current` of the same site. The site id fixes the domain. The
+ * other fields that the proof depends on are:
+ *
+ * - `ownership_token_version`: each claim, recovery and new challenge raises it.
+ * - `ownership_method`: a proof by file says nothing about DNS, and the reverse.
+ * - `ownership_challenge`: the exact value that the check compared. `null`
+ *   means the challenge that the id and the token version give.
+ * - `challenge_expires_at`: an expired challenge proves nothing.
+ * - `status`: an ownership that is lost needs a new check.
+ * - `ownership_verified_at`: another proof passed after the read. The site
+ *   then needs no renewal, or it lost and regained its ownership. A loss
+ *   changes no other field of this list after the site regains it.
+ */
+export const proofStillCounts = (
+  checked: MonitoredSiteRow,
+  current: MonitoredSiteRow,
+  now: number,
+): boolean =>
+  current.id === checked.id &&
+  current.ownership_token_version === checked.ownership_token_version &&
+  current.ownership_method === checked.ownership_method &&
+  current.ownership_challenge === checked.ownership_challenge &&
+  current.challenge_expires_at !== null &&
+  current.challenge_expires_at > now &&
+  current.status !== "ownership_lost" &&
+  current.ownership_verified_at === checked.ownership_verified_at;
 
 /** True less than `RECHECK_INTERVAL_MS` after `time`. */
 export const inRecheckPause = (time: number | null, now: number): boolean =>
