@@ -37,12 +37,16 @@ export const startScorecard = (
   const openaiGlobals = (): Fields => fieldsOf(Reflect.get(window, "openai"));
 
   const openLink = (event: Event, link: HTMLAnchorElement): void => {
+    // After the teardown the card does nothing. The browser follows the link.
+    if (bridge.status() === "closed") {
+      return;
+    }
     const openai = openaiGlobals();
     const openExternal = openai["openExternal"];
     if (bridge.canOpenLinks()) {
       event.preventDefault();
       void bridge.openLink(link.href).then((reply) => {
-        if (!reply.ok) {
+        if (!reply.ok && reply.failure.kind !== "closed") {
           showAddress(link);
         }
       });
@@ -99,7 +103,7 @@ export const startScorecard = (
    * last one. Without this rule, the two could loop.
    */
   const reportSize = (): void => {
-    if (!bridge.isConnected()) {
+    if (bridge.status() !== "connected") {
       return;
     }
     const box = document.body.getBoundingClientRect();
@@ -164,8 +168,11 @@ export const startScorecard = (
   });
 
   const readOpenAiGlobals = (): void => {
+    if (bridge.status() === "closed") {
+      return;
+    }
     const openai = openaiGlobals();
-    if (!bridge.isConnected()) {
+    if (bridge.status() === "connecting") {
       const theme = openai["theme"];
       applyContext({
         ...context,

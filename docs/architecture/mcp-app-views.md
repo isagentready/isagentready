@@ -26,7 +26,8 @@ The HTML has one slot for a JSON config. The Worker fills the slot for each requ
 - The client sends `ui/initialize`. `ui/notifications/initialized` is the first message after the answer. This step has no timeout, so a slow host can still connect.
 - `callTool`, `openLink` and `updateModelContext` give a `BridgeReply`: a value, or a failure with a `kind`. They never reject.
 - A tool call ends after 30 seconds, or after the time that the caller gives. A model context update ends after 10 seconds. `openLink` has no timeout, because the host can ask the user first.
-- The client ignores an answer that arrives after the timeout.
+- The client ignores an answer that arrives after the timeout. An answer of another shape gives the failure `malformed`.
+- The client does not compare the protocol version of the host with its own version. A host with a newer version can still show the view.
 - `ui/resource-teardown` ends the connection. Each open request gives the failure `closed`, and later notifications do nothing. The client still answers a `ping` and a second teardown.
 - `openLink` checks the capability `openLinks`. The other two requests check no capability: the stable protocol has none for the model context, and a host can support a method that it does not announce. A host without support answers with an error, and the client gives the failure `refused`.
 

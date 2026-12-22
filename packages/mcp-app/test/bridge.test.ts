@@ -81,9 +81,9 @@ describe("the handshake", () => {
         },
       },
     ]);
-    expect(host.bridge.isConnected()).toBe(false);
+    expect(host.bridge.status()).toBe("connecting");
     host.connect({ hostContext: { theme: "dark" } });
-    expect(host.bridge.isConnected()).toBe(true);
+    expect(host.bridge.status()).toBe("connected");
     expect(host.events).toEqual([
       "sent ui/initialize",
       "sent ui/notifications/initialized",
@@ -96,13 +96,13 @@ describe("the handshake", () => {
     expect(host.timers.size).toBe(0);
     host.elapse();
     host.connect();
-    expect(host.bridge.isConnected()).toBe(true);
+    expect(host.bridge.status()).toBe("connected");
   });
 
   it("stays unconnected after an error answer, and sends no request to the host", async () => {
     const host = scriptedHost();
     host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_601, message: "Method not found" } });
-    expect(host.bridge.isConnected()).toBe(false);
+    expect(host.bridge.status()).toBe("connecting");
     host.bridge.notifySize({ width: 1, height: 1 });
     const failure = { ok: false, failure: { kind: "not_connected" } };
     expect(await host.bridge.callTool("scan_website", {})).toEqual(failure);
@@ -181,9 +181,17 @@ describe("tools/call", () => {
   it("gives a failure for an answer that is no tool result", async () => {
     const host = scriptedHost();
     host.connect();
-    const call = host.bridge.callTool("scan_website", {});
-    host.say({ id: 2, result: "started" });
-    expect(await call).toEqual({ ok: false, failure: { kind: "malformed" } });
+    const malformed = [
+      "started",
+      null,
+      { isError: "true", content: "failed" },
+      { content: [], structuredContent: "text" },
+    ];
+    for (const [index, result] of malformed.entries()) {
+      const call = host.bridge.callTool("scan_website", {});
+      host.say({ id: index + 2, result });
+      expect(await call).toEqual({ ok: false, failure: { kind: "malformed" } });
+    }
   });
 
   it("ends at the timeout, and ignores the late answer", async () => {
@@ -232,6 +240,20 @@ describe("ui/open-link", () => {
       ok: false,
       failure: { kind: "refused", code: null, message: "" },
     });
+  });
+});
+
+describe("a request with an empty result", () => {
+  it("gives a failure for an answer that is no result", async () => {
+    const host = scriptedHost();
+    host.connect();
+    const malformed = { ok: false, failure: { kind: "malformed" } };
+    const opened = host.bridge.openLink("https://isagentready.com/");
+    host.say({ id: 2, result: null });
+    expect(await opened).toEqual(malformed);
+    const update = host.bridge.updateModelContext([]);
+    host.say({ id: 3, result: "failure" });
+    expect(await update).toEqual(malformed);
   });
 });
 
@@ -296,7 +318,7 @@ describe("ui/resource-teardown", () => {
     const host = scriptedHost();
     host.say({ id: "host-1", method: "ui/resource-teardown" });
     host.connect();
-    expect(host.bridge.isConnected()).toBe(false);
+    expect(host.bridge.status()).toBe("closed");
     expect(host.events).toEqual(["sent ui/initialize", "sent answer"]);
   });
 });
@@ -336,8 +358,12 @@ describe("messages of the host", () => {
     for (const value of [null, "text", 3, ["a"]]) {
       host.say(value);
     }
-    host.say({ structuredContent: { a: 1 } });
-    expect(unknown).toEqual([{ structuredContent: { a: 1 } }]);
+    // Version 1 took a result without an id, also with other fields beside it.
+    const messages = [{ structuredContent: { a: 1 } }, { error: null, structuredContent: {} }];
+    for (const message of messages) {
+      host.say(message);
+    }
+    expect(unknown).toEqual(messages);
   });
 });
 

@@ -70,10 +70,13 @@ describe("the scorecard in the fake host", () => {
           await page.getByLabel("State").selectOption(name);
           await cardState(page, state);
           await card.locator(`html[data-theme="${theme}"]`).waitFor({ timeout: 5000 });
-          const overflow = await card
-            .locator("html")
-            .evaluate((html) => html.scrollWidth - html.clientWidth);
-          expect(overflow, `${name} at ${width} px`).toBe(0);
+          const shown = await card.locator("html").evaluate((html) => ({
+            lang: html.getAttribute("lang"),
+            width: html.clientWidth,
+            overflow: html.scrollWidth - html.clientWidth,
+          }));
+          const lang = name === "v4Dutch" ? "nl" : "en";
+          expect(shown, name).toEqual({ lang, width: Number(width), overflow: 0 });
         }
       }
     }
@@ -159,6 +162,37 @@ describe("the bridge client in the fake host", () => {
       { ok: true, value: null },
     ]);
   });
+
+  it("sends no late answer of one state to the view of the next state", async () => {
+    const setup = (replies: NonNullable<FakeHostSetup["replies"]>): FakeHostSetup => ({
+      view: probe,
+      protocol: { mode: "strict", toolInput: {}, toolResult: null },
+      hostContext: {},
+      hostCapabilities: {},
+      replies,
+    });
+    const late = setup({
+      "tools/call x": { kind: "result", result: { structuredContent: {} }, afterMs: 1000 },
+    });
+    const silent = setup({ "tools/call x": { kind: "silent" } });
+    const page = await open(fakeHostGallery({ late, silent }));
+    const view = page.frameLocator("iframe").locator('body[data-state="connected"]');
+    await view.waitFor({ state: "attached", timeout: 5000 });
+    await view.evaluate(() => {
+      const bridge: Bridge = Reflect.get(window, "bridge");
+      void bridge.callTool("x", {});
+    });
+    await page.waitForFunction(() => Reflect.get(window, "hostLog").length > 2);
+    await page.getByLabel("State").selectOption("silent");
+    // The log is empty after the change, so a second message is of the new view.
+    await page.waitForFunction(() => Reflect.get(window, "hostLog").length > 1);
+    await view.waitFor({ state: "attached", timeout: 5000 });
+    const reply = await view.evaluate(() => {
+      const bridge: Bridge = Reflect.get(window, "bridge");
+      return bridge.callTool("x", {}, 1500);
+    });
+    expect(reply).toEqual({ ok: false, failure: { kind: "timeout" } });
+  }, 20_000);
 
   it("applies the default policy of the specification to the view", async () => {
     const view = await openProbe({});

@@ -19,15 +19,18 @@ const FILE = fileURLToPath(
   new URL("../../../packages/mcp-app/test/fixtures/tool-results.json", import.meta.url),
 );
 
-/** Each path of `value` with its type. The items of a list share one path. */
+/** Each path of `value` with its type, also of an empty list or object. Items share one path. */
 const shapeOf = (value: unknown, path = ""): ReadonlyArray<string> => {
   if (Arr.isArray(value)) {
-    return Arr.flatMap(value, (item: unknown) => shapeOf(item, `${path}[]`));
+    return [`${path}: list`, ...Arr.flatMap(value, (item: unknown) => shapeOf(item, `${path}[]`))];
   }
   return typeof value === "object" && value !== null
-    ? Arr.flatMap(Record.toEntries(fieldsOf(value)), ([key, item]) =>
-        shapeOf(item, `${path}.${key}`),
-      )
+    ? [
+        `${path}: object`,
+        ...Arr.flatMap(Record.toEntries(fieldsOf(value)), ([key, item]) =>
+          shapeOf(item, `${path}.${key}`),
+        ),
+      ]
     : [`${path}: ${value === null ? "null" : typeof value}`];
 };
 
@@ -37,6 +40,11 @@ const shape = (value: unknown): ReadonlyArray<string> =>
 /** The text of a structured result is the same JSON, so the recording leaves it out. */
 const withoutCopy = (result: Fields): Fields =>
   "structuredContent" in result ? { ...result, content: [] } : result;
+
+it("the shape shows a removed field that held an empty list or object", () => {
+  expect(shape({ a: 1, issues: [], gate: {} })).not.toEqual(shape({ a: 1, gate: {} }));
+  expect(shape({ a: 1, issues: [], gate: {} })).not.toEqual(shape({ a: 1, issues: [] }));
+});
 
 it.live("the recorded tool results of the views have the fields of the current results", () =>
   Effect.gen(function* () {

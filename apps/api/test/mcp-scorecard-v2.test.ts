@@ -420,7 +420,11 @@ describe("version 2 of the MCP App scorecard", () => {
         Effect.gen(function* () {
           yield* rendered(card, "report");
           yield* promise(() => card.locator("a.button").click());
-          yield* sentMessage(page, (message) => message["method"] === "ui/open-link");
+          const opened = yield* sentMessage(
+            page,
+            (message) => message["method"] === "ui/open-link",
+          );
+          expect(opened["method"]).toBe("ui/open-link");
           yield* Effect.sleep("200 millis");
           expect(yield* countIn(card, ".link-text")).toBe(0);
         }),

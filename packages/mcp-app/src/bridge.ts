@@ -59,6 +59,15 @@ interface ContextBlock {
   readonly title?: string;
 }
 
+/** A value that `postMessage` can copy, so a request cannot fail before it leaves. */
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | ReadonlyArray<Json>
+  | { readonly [key: string]: Json };
+
 /** The two directions of the message channel to the host. */
 export interface HostPort {
   readonly send: (message: Fields) => void;
@@ -112,13 +121,13 @@ interface BridgeOptions {
 }
 
 export interface Bridge {
-  readonly isConnected: () => boolean;
+  readonly status: () => State["kind"];
   /** Whether the host announces `openLinks`. Synchronous, for use in a click handler. */
   readonly canOpenLinks: () => boolean;
   /** Calls a tool of the MCP server through the host. The default timeout is 30 s. */
   readonly callTool: (
     name: string,
-    args: Fields,
+    args: Readonly<Record<string, Json>>,
     timeoutMs?: number,
   ) => Promise<BridgeReply<ToolResult>>;
   /** Asks the host to open a URL. No timeout: the host can ask the user first. */
@@ -149,7 +158,23 @@ const contentText = (content: unknown): string =>
     )
     .join(" ");
 
-/** Reads a tool result. `null`: the value is no object. */
+const isOptionalFlag = (value: unknown): boolean =>
+  value === undefined || typeof value === "boolean";
+
+/**
+ * Whether an answer to `tools/call` has the shape of a tool result. A field of
+ * another type is no success: the view could show it as an empty result.
+ */
+const isToolAnswer = (value: unknown): value is Fields =>
+  isFields(value) &&
+  isOptionalFlag(value["isError"]) &&
+  (value["content"] === undefined || Array.isArray(value["content"])) &&
+  (value["structuredContent"] === undefined || isFields(value["structuredContent"]));
+
+/**
+ * Reads a tool result. `null`: the value is no object. It accepts a field of
+ * another type as absent, because a host without the bridge sends only a part.
+ */
 export const parseToolResult = (value: unknown): ToolResult | null => {
   if (!isFields(value)) {
     return null;
@@ -191,13 +216,19 @@ const emptyReply = (reply: BridgeReply<unknown>): BridgeReply<null> => {
   if (!reply.ok) {
     return reply;
   }
-  return fieldsOf(reply.value)["isError"] === true
+  if (!isFields(reply.value) || !isOptionalFlag(reply.value["isError"])) {
+    return failed({ kind: "malformed" });
+  }
+  return reply.value["isError"] === true
     ? failed({ kind: "refused", code: null, message: "" })
     : { ok: true, value: null };
 };
 
+/** An answer has an id. A message of a host without the bridge has none. */
 const isAnswer = (message: Fields): boolean =>
-  message["method"] === undefined && ("result" in message || "error" in message);
+  message["method"] === undefined &&
+  message["id"] !== undefined &&
+  ("result" in message || "error" in message);
 
 /** Connects the view to its host. See the module comment. */
 export const connectBridge = (options: BridgeOptions): Bridge => {
@@ -344,14 +375,14 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
   );
 
   return {
-    isConnected: () => state.kind === "connected",
+    status: () => state.kind,
     canOpenLinks,
     callTool: (name, args, timeoutMs = TOOL_TIMEOUT_MS) =>
       ask("tools/call", { name, arguments: args }, timeoutMs).then((reply) => {
         if (!reply.ok) {
           return reply;
         }
-        const result = parseToolResult(reply.value);
+        const result = isToolAnswer(reply.value) ? parseToolResult(reply.value) : null;
         return result === null ? failed({ kind: "malformed" }) : { ok: true, value: result };
       }),
     openLink: (url) =>

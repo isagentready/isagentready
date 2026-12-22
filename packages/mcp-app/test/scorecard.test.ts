@@ -113,6 +113,34 @@ describe("the scorecard", () => {
     expect(opened).toEqual([{ href: "https://isagentready.com/en/scan/isagentready.com" }]);
   });
 
+  it("does nothing after the teardown", async () => {
+    const opened: Array<unknown> = [];
+    const openExternal = (target: unknown): number => opened.push(target);
+    const card = start();
+    card.connect();
+    card.result(results["v4"]);
+    Reflect.set(window, "openai", { openExternal });
+    const link = card.root.querySelector<HTMLAnchorElement>("a.button");
+    link?.click();
+    expect(card.sent.at(-1)).toMatchObject({ method: "ui/open-link" });
+    card.say({ id: 77, method: "ui/resource-teardown" });
+    const count = card.sent.length;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(card.root.querySelector(".link-text")).toBeNull();
+    link?.addEventListener("click", (event) => event.preventDefault());
+    link?.click();
+    expect(opened).toEqual([]);
+    expect(card.sent).toHaveLength(count);
+
+    const waiting = start();
+    waiting.connect();
+    waiting.say({ id: 78, method: "ui/resource-teardown" });
+    const toolOutput = fieldsOf(results["started"])["structuredContent"];
+    Reflect.set(window, "openai", { toolOutput });
+    window.dispatchEvent(new Event("openai:set_globals"));
+    expect(waiting.root.dataset["state"]).toBe("waiting");
+  });
+
   it("links only the site of the config", () => {
     const report = fieldsOf(fieldsOf(results["v4"])["structuredContent"]);
     for (const url of ["//evil.isagentready.com/x", "https://isagentready.com.evil/x", "x"]) {

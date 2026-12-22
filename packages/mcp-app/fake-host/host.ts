@@ -13,6 +13,7 @@ const THEMES: ReadonlyArray<string> = ["light", "dark"];
 /** Connects the host to `frame`. The result loads a setup into the frame. */
 const startHost = (frame: HTMLIFrameElement): ((setup: FakeHostSetup) => void) => {
   const log: Array<Fields> = [];
+  const timers = new Set<ReturnType<typeof setTimeout>>();
   let setup: FakeHostSetup | undefined;
 
   const send = (message: Fields): void =>
@@ -24,7 +25,7 @@ const startHost = (frame: HTMLIFrameElement): ((setup: FakeHostSetup) => void) =
       if (afterMs === undefined) {
         send(next);
       } else {
-        setTimeout(() => send(next), afterMs);
+        timers.add(setTimeout(() => send(next), afterMs));
       }
     }
   };
@@ -43,6 +44,9 @@ const startHost = (frame: HTMLIFrameElement): ((setup: FakeHostSetup) => void) =
   Reflect.set(window, "sendToView", send);
 
   return (next) => {
+    // A late answer to the old view must not reach the new view.
+    timers.forEach(clearTimeout);
+    timers.clear();
     log.length = 0;
     setup = next;
     frame.srcdoc = next.view;
