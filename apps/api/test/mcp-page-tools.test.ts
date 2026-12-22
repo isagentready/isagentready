@@ -191,6 +191,7 @@ describe("the texts of the page scan tools", () => {
         expect(pageSkill).toContain("## Contract");
         expect(pageSkill).toContain('schema_version: "page-1"');
         expect(pageSkill).not.toContain('contract_version: "');
+        expect(pageSkill).toContain("A checkpoint of a panel that failed is not in the issues.");
         const siteSkill = yield* read("/.well-known/agent-skills/scan-website/SKILL.md", true);
         expect(siteSkill).toContain('contract_version: "4.0"');
       }),
@@ -316,11 +317,21 @@ describe("scan_page and get_page_results with the SDK client", () => {
         expectNoScore(report);
         // The text is shorter than the report. It names the source of the steps for this page.
         const text = answerText(yield* call("get_page_results", { url: DOCS }));
-        expect(text).toContain("issues in structuredContent");
+        expect(text).toContain("Read structuredContent");
+        // The issues leave out the panels, so each failed checkpoint has its own steps.
+        const failed = Arr.filter(checkpointsOf(report), ({ status }) =>
+          /^(?:fail|partial)$/u.test(textOf(status)),
+        );
+        expect(failed.length).toBeGreaterThan(listOf(report["issues"]).length);
+        for (const checkpoint of failed) {
+          expect(checkpoint["fix"], textOf(checkpoint["checkpoint_id"])).toBeTruthy();
+          expect(checkpoint["verify"], textOf(checkpoint["checkpoint_id"])).toBeTruthy();
+        }
         expect(text).not.toContain("get_checkpoint");
         expect(contentOf(yield* call("scan_page", { url: DOCS }))).toEqual(report);
         const dutch = contentOf(yield* call("scan_page", { url: DOCS, locale: "nl" }));
         expect(dutch["report_url"]).toContain("/nl/");
+        expectNoScore(dutch);
         expect(yield* Ref.get(recorder.startedPages)).toEqual([id]);
 
         const failing = contentOf(
@@ -331,6 +342,7 @@ describe("scan_page and get_page_results with the SDK client", () => {
         expect(statuses.length).toBeLessThan(checkpointsOf(report).length);
         expect(Arr.filter(statuses, (status) => !/^(?:fail|partial)$/u.test(status))).toEqual([]);
         expect(failing["issues"]).toEqual(report["issues"]);
+        expectNoScore(failing);
       }),
     ),
   );

@@ -735,12 +735,13 @@ const PAGE_SKILL: Skill = {
 2. If the response state is \`started\`, wait briefly and call \`get_page_results\` with the same URL.
 3. Explain the outcome first. When \`access_gate\` is not null, fix that problem first.
 4. Then explain the issues. They are in priority order. Each issue has \`checkpoint_id\`, \`fix\` and \`verify\`.
+5. Then read the panels. A checkpoint of a panel that failed is not in the issues. It has its own \`fix\` and \`verify\`.
 
 A page report has no letter grade. \`page_score\` is null when the report does not show a score. A page scan runs only the checkpoints that judge a page, so do not compare it with the score of a website. \`site\` holds the newest result of the website, or null.
 `,
   contract: `The report has its own contract, \`schema_version: "page-1"\`. The page tools take no \`contract_version\`.
 
-Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.https\`). Its fix steps and its verify command are in the issues of the page report. They name the page. \`get_checkpoint\` gives the steps for the website, not for the page.`,
+Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.https\`). The page report has the fix steps and the verify command of each failed checkpoint, in the issues, the categories and the panels. \`get_checkpoint\` gives the steps for the website, not for the page.`,
 };
 
 const skillsOf = (features: ServerFeatures): ReadonlyArray<Skill> =>

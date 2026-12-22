@@ -13,8 +13,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { baseUrlOf } from "../discovery/sites.ts";
-import { defectLogFields } from "../http/frame/defect.ts";
 import { loadPageReport } from "../reports/builder.ts";
+import { failureLogFields } from "../scans/failureLog.ts";
 import { initiatePageScan, type PageInitiationError } from "../scans/pageInitiation.ts";
 import { findPageTarget, pageOf } from "../scans/pageTargets.ts";
 import type { Fields } from "./protocol.ts";
@@ -34,9 +34,12 @@ const targetOf = ({ domain, origin, path }: Page) => ({ url: `${origin}${path}`,
 const invalidUrl = (message: string): Fields =>
   reasonedToolError(`Invalid URL: ${message}`, { code: "invalid_url" });
 
-/** `get_checkpoint` has the steps for the website, so the compact text does not name it. */
-const PAGE_HINT =
-  "Compacted for MCP context limits. The issues in structuredContent have the full fix steps and verify commands for this page.";
+/** `get_checkpoint` has the steps for the website, so a shorter text does not name it. */
+const PAGE_HINTS = {
+  compacted:
+    "Compacted for MCP context limits. Read structuredContent: each issue, and each failed checkpoint in the categories and the panels, has the full fix steps and the verify command for this page.",
+  capped: "Response exceeded the MCP text cap. Read structuredContent for the report of this page.",
+};
 
 const UNREADABLE = toolError("The page scan result is not readable. Try again later.");
 
@@ -62,14 +65,14 @@ const reportResult = (
     loadPageReport(scan, locale),
     Option.match({
       onNone: () => UNREADABLE,
-      onSome: (report) => toolJson(project(report), PAGE_HINT),
+      onSome: (report) => toolJson(project(report), PAGE_HINTS),
     }),
   );
 
 /** Logs the kind of an error, never its message, and gives the text to the client. */
 const unavailable = (text: string) => (error: unknown) =>
   Effect.as(
-    Effect.logError("MCP page scan call failed").pipe(Effect.annotateLogs(defectLogFields(error))),
+    Effect.logError("MCP page scan call failed").pipe(Effect.annotateLogs(failureLogFields(error))),
     toolError(text),
   );
 

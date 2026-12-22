@@ -5,12 +5,12 @@
  * lists them, for the same reason.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { PageReport } from "@isagentready/report/page/page-report";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { vi } from "vite-plus/test";
 
 type DocumentModule = typeof import("../src/http/contract/document.ts");
-type PageToolSchemasModule = typeof import("../src/mcp/pageToolSchemas.ts");
 type ReportOpenApiModule = typeof import("@isagentready/report/openapi");
 type ReportJsonSchemaModule = typeof import("@isagentready/report/json-schema");
 
@@ -20,7 +20,7 @@ const calls = vi.hoisted(() => ({
   reportV4OpenApi: 0,
   contractComponents: 0,
   toOpenApi: 0,
-  pageOutputSchemas: 0,
+  pageReportSchema: 0,
 }));
 
 vi.mock("../src/http/contract/document.ts", (importOriginal) =>
@@ -29,16 +29,6 @@ vi.mock("../src/http/contract/document.ts", (importOriginal) =>
     contractDocument: (pageScans: boolean): Record<string, unknown> => {
       calls.contractDocument += 1;
       return original.contractDocument(pageScans);
-    },
-  })),
-);
-
-vi.mock("../src/mcp/pageToolSchemas.ts", (importOriginal) =>
-  importOriginal<PageToolSchemasModule>().then((original) => ({
-    ...original,
-    pageOutputSchemas: () => {
-      calls.pageOutputSchemas += 1;
-      return original.pageOutputSchemas();
     },
   })),
 );
@@ -64,6 +54,10 @@ vi.mock("@isagentready/report/openapi", (importOriginal) =>
 vi.mock("@isagentready/report/json-schema", (importOriginal) =>
   importOriginal<ReportJsonSchemaModule>().then((original) => ({
     ...original,
+    jsonSchemaOf: (schema: Parameters<ReportJsonSchemaModule["jsonSchemaOf"]>[0]) => {
+      calls.pageReportSchema += schema === PageReport ? 1 : 0;
+      return original.jsonSchemaOf(schema);
+    },
     toOpenApi: (value: Parameters<ReportJsonSchemaModule["toOpenApi"]>[0]) => {
       calls.toOpenApi += 1;
       return original.toOpenApi(value);
@@ -88,7 +82,7 @@ describe("the OpenAPI route", () => {
         reportV4OpenApi: 0,
         contractComponents: 0,
         toOpenApi: 0,
-        pageOutputSchemas: 0,
+        pageReportSchema: 0,
       });
 
       const app = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
@@ -106,7 +100,7 @@ describe("the OpenAPI route", () => {
         reportV4OpenApi: 0,
         contractComponents: 0,
         toOpenApi: 0,
-        pageOutputSchemas: 0,
+        pageReportSchema: 0,
       });
 
       const openApiApp = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
@@ -119,7 +113,7 @@ describe("the OpenAPI route", () => {
       expect(calls.reportV4OpenApi).toBe(1);
       expect(calls.contractComponents).toBe(1);
       expect(calls.toOpenApi).toBeGreaterThan(0);
-      expect(calls.pageOutputSchemas).toBe(0);
+      expect(calls.pageReportSchema).toBe(0);
 
       const pagesApp = HttpRouter.toWebHandler(discoveryRoutes({ ...off, pageScans: true }), {
         disableLogger: true,
@@ -129,7 +123,7 @@ describe("the OpenAPI route", () => {
         Effect.andThen(Effect.promise(() => pagesApp.handler(new Request(document)))),
         Effect.ensuring(Effect.promise(pagesApp.dispose)),
       );
-      expect(calls.pageOutputSchemas).toBe(1);
+      expect(calls.pageReportSchema).toBe(1);
     }),
   );
 });
