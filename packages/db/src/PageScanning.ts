@@ -27,11 +27,17 @@ const HISTORY_MAX_LIMIT = 100;
  *
  * - `new`: the target has no active page scan and no page scan completed
  *   inside the cooldown.
- * - `replace`: fail the orphan active page scan first, then start.
+ * - `replace`: fail the orphan active page scan first, then start. `orphan`
+ *   is the row that the caller read. The plan fails when the orphan changed
+ *   after the read, for example when its workflow marked it running.
  */
 export type PageScanPlan =
   | { readonly kind: "new"; readonly targetId: string }
-  | { readonly kind: "replace"; readonly targetId: string; readonly orphanScanId: string };
+  | {
+      readonly kind: "replace";
+      readonly targetId: string;
+      readonly orphan: Pick<PageScanRow, "id" | "status" | "updated_at">;
+    };
 
 /**
  * The result of a completed page scan. Only a scored page scan has a page
@@ -193,7 +199,8 @@ const make = Effect.gen(function* () {
           ? [
               sql`UPDATE page_scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
                     error_message = ${REPLACED_MESSAGE}
-                  WHERE id = ${plan.orphanScanId} AND target_id = ${plan.targetId} AND ${isActive}`,
+                  WHERE id = ${plan.orphan.id} AND target_id = ${plan.targetId} AND ${isActive}
+                    AND status = ${plan.orphan.status} AND updated_at = ${plan.orphan.updated_at}`,
               db.assertChanged,
             ]
           : []),
@@ -296,8 +303,10 @@ const make = Effect.gen(function* () {
   const cancelScan = (scanId: string): Effect.Effect<Option.Option<PageScanRow>, QueryError> =>
     finishActive("pageScanning.cancelScan", scanId, "canceled", null);
 
+  // The status condition first lets the planner use the partial index
+  // `page_scans_active_index`, so a sweep does not read the finished page scans.
   const staleCondition = (cutoff: number) =>
-    sql`((status = 'pending' AND inserted_at < ${cutoff})
+    sql`${isActive} AND ((status = 'pending' AND inserted_at < ${cutoff})
       OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))`;
 
   /**

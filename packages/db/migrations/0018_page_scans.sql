@@ -42,13 +42,17 @@ CREATE TABLE page_scans (
   document_sha256 BLOB CHECK (document_sha256 IS NULL OR length(document_sha256) = 32),
   CONSTRAINT page_scans_completed_document
     CHECK (status <> 'completed' OR (document_sha256 IS NOT NULL AND outcome IS NOT NULL)),
-  CONSTRAINT page_scans_score_needs_outcome CHECK (page_score IS NULL OR outcome = 'scored')
+  -- `IS` and not `=`: a NULL outcome must fail the check, not pass it.
+  CONSTRAINT page_scans_score_needs_outcome CHECK (page_score IS NULL OR outcome IS 'scored')
 ) STRICT;
 
 CREATE UNIQUE INDEX page_scans_target_active_unique
   ON page_scans (target_id) WHERE status IN ('pending', 'running');
 CREATE INDEX page_scans_target_inserted_at_index
   ON page_scans (target_id, inserted_at DESC, id DESC);
+-- The history of a target: its completed page scans, newest completion first.
+CREATE INDEX page_scans_target_completed_index
+  ON page_scans (target_id, completed_at DESC, id DESC) WHERE status = 'completed';
 CREATE INDEX page_scans_active_index
   ON page_scans (status, updated_at) WHERE status IN ('pending', 'running');
 

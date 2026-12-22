@@ -403,6 +403,8 @@ expect_error "a completed page scan without a document fails" "
   WHERE id = '$ps1' AND status IN ('pending', 'running')" "CHECK"
 expect_error "a page score without the scored outcome fails" "
   UPDATE page_scans SET outcome = 'incomplete', page_score = 60 WHERE id = '$ps1'" "CHECK"
+expect_error "a page score without an outcome fails" "
+  UPDATE page_scans SET outcome = NULL, page_score = 60 WHERE id = '$ps1'" "CHECK"
 
 # The completion request: the target time and the status change in one batch.
 # Both statements read the page scan status, so a second batch changes no row.

@@ -813,7 +813,7 @@ Rules:
 - At most one `pending` or `running` page scan per target (partial unique index). A site scan and a page scan of one website do not block each other.
 - The cooldown key is the target: 1 hour after `completed_at`, the value of the site cooldown. A failed or canceled page scan starts no cooldown.
 - No category rows and no checkpoint rows in D1. The rankings, the benchmarks, monitoring and the outcome timeline read those rows in SQL, and none of them reads a page scan. The page report reads the R2 document.
-- `PageScanning.ts` follows the write rules of `Scanning.ts`. A new page scan is an INSERT with a plan guard and a batch assertion. Each status change is a conditional write on `status IN ('pending', 'running')`, so a terminal state never changes. The completion batch writes `page_targets.last_scanned_at` and the page scan row, and both statements check that the page scan is still active.
+- `PageScanning.ts` follows the write rules of `Scanning.ts`. A new page scan is an INSERT with a plan guard and a batch assertion. A `replace` plan fails the orphan only when its status and `updated_at` are still the values that the caller read, so an orphan that resumed stays as it is. Each status change is a conditional write on `status IN ('pending', 'running')`, so a terminal state never changes. The completion batch writes `page_targets.last_scanned_at` and the page scan row, and both statements check that the page scan is still active.
 
 The conversion creates no rows in these tables: Elixir has no page scans.
 
@@ -1157,7 +1157,8 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_website_path_index` (unique) | One target per website and path, `findOrCreateTarget`, the target of a domain and a path; foreign key to `websites` |
 | `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |
-| `page_scans_target_inserted_at_index` | Active or recent page scan of a target, history of a target; foreign key to `page_targets` |
+| `page_scans_target_inserted_at_index` | Active or recent page scan of a target; foreign key to `page_targets` |
+| `page_scans_target_completed_index` (partial) | History of a target, newest completion first, without a sort |
 | `page_scans_active_index` (partial) | Stale page scan cleanup |
 | `scan_categories` primary key `(scan_id, category)` | Scan page, rankings rows, category sort, compare; foreign key to `scans` |
 | `scan_checkpoints` primary key `(scan_id, category, checkpoint_id)` | Scan page, rankings rows, benchmark rate build; foreign key to `scan_categories` |

@@ -11,6 +11,8 @@ import type { PageScanRow } from "../src/Rows.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { pendingScan, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { type RecordedStatement, recordingSqliteTestLayer } from "./support/sqlite-client.ts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 
 const layer = withDatabase(Layer.merge(PageScanning.layer, Scanning.layer));
 const version = { methodologyVersion: "2027-01" };
@@ -223,7 +225,7 @@ describe("PageScanning.createScans", () => {
         const row = yield* target("a.example");
         const orphan = yield* pendingPageScan(row.id);
         const [replacement] = yield* pageScanning.createScans(
-          [{ kind: "replace", targetId: row.id, orphanScanId: orphan.id }],
+          [{ kind: "replace", targetId: row.id, orphan }],
           version,
         );
         expect(replacement?.status).toBe("pending");
@@ -232,16 +234,32 @@ describe("PageScanning.createScans", () => {
         expect(old.error_message).toBe("Scan had no executable background job and was replaced.");
 
         const again = yield* Effect.flip(
-          pageScanning.createScans(
-            [{ kind: "replace", targetId: row.id, orphanScanId: orphan.id }],
-            version,
-          ),
+          pageScanning.createScans([{ kind: "replace", targetId: row.id, orphan }], version),
         );
         expect(again._tag).toBe("@isagentready/db/BatchConflict");
         expect(Option.getOrThrow(yield* pageScanning.getScan(replacement?.id ?? "")).status).toBe(
           "pending",
         );
       }).pipe(Effect.provide(layer)),
+  );
+
+  // The sweep read the orphan as pending, then its workflow marked it running.
+  it.effect("does not replace an orphan that changed after the read", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const row = yield* target("a.example");
+      yield* TestClock.setTime(1_000);
+      const orphan = yield* pendingPageScan(row.id);
+      yield* TestClock.setTime(90_000);
+      const resumed = Option.getOrThrow(yield* pageScanning.markRunning(orphan.id));
+      yield* TestClock.setTime(90_001);
+      const error = yield* Effect.flip(
+        pageScanning.createScans([{ kind: "replace", targetId: row.id, orphan }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* pageScanning.getScan(orphan.id))).toEqual(resumed);
+      expect(yield* count("page_scans")).toBe(1);
+    }).pipe(Effect.provide(layer)),
   );
 
   it.effect("rolls back every page scan of a batch when one plan fails", () =>
@@ -330,6 +348,10 @@ describe("PageScanning lifecycle", () => {
         sql`UPDATE page_scans SET outcome = 'incomplete', page_score = 10 WHERE id = ${scan.id}`,
       );
       expect(scoreWithoutScored.message).toMatch(/CHECK/u);
+      const scoreWithoutOutcome = yield* Effect.flip(
+        sql`UPDATE page_scans SET outcome = NULL, page_score = 70 WHERE id = ${scan.id}`,
+      );
+      expect(scoreWithoutOutcome.message).toMatch(/CHECK/u);
       const badScore = yield* Effect.flip(
         sql`UPDATE page_scans SET outcome = 'scored', page_score = 101 WHERE id = ${scan.id}`,
       );
@@ -486,5 +508,48 @@ describe("PageScanning deletes", () => {
       expect(yield* count("page_targets")).toBe(0);
       expect(yield* count("page_scans")).toBe(0);
     }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("PageScanning query plans", () => {
+  const log: Array<RecordedStatement> = [];
+  const recordingLayer = Layer.merge(PageScanning.layer, Scanning.layer).pipe(
+    Layer.provideMerge(Layer.merge(recordingSqliteTestLayer(log), SecureRandom.layerWebCrypto)),
+  );
+
+  /** The query plan of the newest recorded statement that starts with `prefix`. */
+  const planOf = (prefix: string) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const statement = Option.getOrThrow(
+        Arr.findLast(log, (entry) => Str.startsWith(prefix)(Str.trim(entry.sql))),
+      );
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${statement.sql}`,
+        statement.params,
+      );
+      return Arr.map(plan, (step) => step.detail);
+    });
+
+  it.effect("reads stale page scans from the partial index of active page scans", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      yield* pageScanning.staleScans();
+      const details = yield* planOf("SELECT * FROM page_scans WHERE");
+      expect(Arr.filter(details, (detail) => Str.startsWith("SCAN page_scans")(detail))).toEqual(
+        [],
+      );
+      expect(details).toContainEqual(expect.stringContaining("page_scans_active_index"));
+    }).pipe(Effect.provide(recordingLayer)),
+  );
+
+  it.effect("reads the history of a target in index order, without a sort", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      yield* pageScanning.history("target");
+      const details = yield* planOf("SELECT * FROM page_scans WHERE target_id");
+      expect(details).toContainEqual(expect.stringContaining("page_scans_target_completed_index"));
+      expect(Arr.filter(details, (detail) => /TEMP B-TREE/u.test(detail))).toEqual([]);
+    }).pipe(Effect.provide(recordingLayer)),
   );
 });
