@@ -3,7 +3,7 @@
  * so markup stays inert. These rules also keep a value from hiding or
  * reordering the text around it.
  */
-import { isUnsafeCodePoint, unsafeRanges } from "@isagentready/report/text";
+import { escapeOf, isUnsafeCodePoint, rangePattern, unsafeRanges } from "@isagentready/report/text";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -33,24 +33,12 @@ const deriveTransformRanges = (
   return out;
 };
 
-const hex = (codePoint: number): string =>
-  Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)));
-
 /** Compiled pattern matching any character that `visibleText` must escape or normalize. */
-const needsTransformPattern = new RegExp(
-  `[${Arr.join(
-    Arr.map(deriveTransformRanges(unsafeRanges), ([low, high]) =>
-      low === high ? `\\u${hex(low)}` : `\\u${hex(low)}-\\u${hex(high)}`,
-    ),
-    "",
-  )}]`,
-);
+const needsTransformPattern = rangePattern(deriveTransformRanges(unsafeRanges));
 
 /** The unsafe characters of the exports of `packages/report`, without line feed and tab. */
 const isUnsafe = (codePoint: number): boolean =>
   codePoint !== 0x09 && codePoint !== 0x0a && isUnsafeCodePoint(codePoint);
-
-const escapeOf = (codePoint: number): string => `\\u${hex(codePoint)}`;
 
 /**
  * Writes each control, bidi or invisible format character as a visible

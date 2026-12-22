@@ -8,6 +8,7 @@ import { SiteAudits } from "@isagentready/db/SiteAudits";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { ownerHash, signAccessLink } from "../src/Access.ts";
@@ -33,12 +34,14 @@ import {
   createCheckout,
   getOrder,
   handleWebhook,
+  plans,
   redeemAccessToken,
   requestRecheck,
   resumeCheckout,
   retryRun,
 } from "../src/Orders.ts";
 import { SiteAuditSettings } from "../src/Settings.ts";
+import { StripeCheckout } from "../src/Stripe.ts";
 import {
   accessKeys,
   auditLayer,
@@ -53,7 +56,10 @@ const owner = Str.repeat("c", 48);
 const now = 1_790_000_000_000;
 
 /** A pending order of `owner` with a checkout session. */
-const pendingOrder = (checkoutId = "cs_fixture") =>
+const pendingOrder = (
+  checkoutId = "cs_fixture",
+  checkoutUrl = `https://checkout.stripe.com/c/pay/${checkoutId}`,
+) =>
   Effect.gen(function* () {
     const audits = yield* SiteAudits;
     const order = yield* audits.createOrder({
@@ -64,11 +70,7 @@ const pendingOrder = (checkoutId = "cs_fixture") =>
       currency: "eur",
       maxPages: 100,
     });
-    yield* audits.attachCheckout(
-      order.id,
-      checkoutId,
-      `https://checkout.stripe.com/c/pay/${checkoutId}`,
-    );
+    yield* audits.attachCheckout(order.id, checkoutId, checkoutUrl);
     return order;
   });
 
@@ -189,6 +191,58 @@ describe("the webhook", () => {
         expect((yield* deliver("evt_bad", "checkout.session.completed", object)).duplicate).toBe(
           false,
         );
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("refuses a paid session that differs from its order in any checked field", () =>
+    atNow(
+      Effect.gen(function* () {
+        const order = yield* pendingOrder();
+        const object = session(order.id);
+        const other = "00000000-0000-4000-8000-000000000000";
+        const mismatches = [
+          { client_reference_id: other },
+          { metadata: { order_id: other } },
+          { metadata: null },
+          { amount_total: 9900 },
+          { currency: "usd" },
+          { status: "open" },
+          { payment_intent: 1 },
+          { payment_intent: "" },
+        ];
+        yield* Effect.forEach(mismatches, (changed, index) =>
+          Effect.gen(function* () {
+            const refused = deliver(`evt_${index}`, "checkout.session.completed", {
+              ...object,
+              ...changed,
+            });
+            expect([changed, yield* Effect.flip(refused)]).toEqual([
+              changed,
+              new PaymentMismatch(),
+            ]);
+          }),
+        );
+        expect((yield* getOrder(order.id, owner)).order.status).toBe("pending");
+        expect((yield* deliver("evt_paid", "checkout.session.completed", object)).orderId).toBe(
+          order.id,
+        );
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("is unavailable when each webhook secret is empty", () =>
+    atNow(
+      Effect.gen(function* () {
+        const body = utf8(yield* jsonText({ id: "evt", type: "charge.refunded" }));
+        const header = yield* signature(body, Math.floor(now / 1000));
+        const unavailable = handleWebhook(body, header).pipe(
+          Effect.provideService(SiteAuditSettings, {
+            ...settings,
+            webhookSecrets: [Redacted.make(""), Redacted.make("")],
+          }),
+        );
+        expect(yield* Effect.flip(unavailable)).toEqual(new AuditsUnavailable());
       }),
     ).pipe(Effect.provide(auditLayer())),
   );
@@ -362,9 +416,78 @@ describe("retries and rechecks", () => {
       }),
     ).pipe(Effect.provide(auditLayer())),
   );
+
+  it.effect("names a reason when the first run completes during a refused recheck", () =>
+    atNow(
+      Effect.gen(function* () {
+        const order = yield* pendingOrder();
+        const paid = yield* deliver("evt_paid", "checkout.session.completed", session(order.id));
+        const runId = paid.startRun?.id ?? "";
+        const audits = yield* SiteAudits;
+        yield* audits.claimRun(runId, 1, 0);
+        const complete = audits.finishRun(runId, {
+          status: "completed",
+          reportSha256: new Uint8Array(32),
+        });
+        const refused = requestRecheck(order.id, owner).pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              requestRecheck: (orderId, hash) =>
+                Effect.tapError(audits.requestRecheck(orderId, hash), () => complete),
+            }),
+          ),
+        );
+        expect(yield* Effect.flip(refused)).toEqual(new RecheckRefused({ reason: "recheck_used" }));
+        expect((yield* requestRecheck(order.id, owner)).sequence).toBe(2);
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("names a reason when the run fails during a refused retry", () =>
+    atNow(
+      Effect.gen(function* () {
+        const order = yield* pendingOrder();
+        const paid = yield* deliver("evt_paid", "checkout.session.completed", session(order.id));
+        const runId = paid.startRun?.id ?? "";
+        const audits = yield* SiteAudits;
+        yield* audits.claimRun(runId, 1, 0);
+        const fail = audits.finishRun(runId, { status: "failed", error: "x", reportSha256: null });
+        const refused = retryRun(order.id, owner).pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              retryRun: (orderId, hash) =>
+                Effect.tap(audits.retryRun(orderId, hash), () => Effect.orDie(fail)),
+            }),
+          ),
+        );
+        expect(yield* Effect.flip(refused)).toEqual(new RetryRefused({ reason: "not_retryable" }));
+        expect((yield* retryRun(order.id, owner)).status).toBe("queued");
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
 });
 
 describe("checkout", () => {
+  it.effect("never resumes a stored checkout URL outside the hosted Stripe page", () =>
+    atNow(
+      Effect.gen(function* () {
+        for (const url of [
+          "https://pay.evil.example/c/pay/cs_stored",
+          "http://checkout.stripe.com/c",
+        ]) {
+          const order = yield* pendingOrder(`cs_${url.length}`, url);
+          expect(yield* Effect.flip(resumeCheckout(order.id, owner))).toEqual(
+            new CheckoutUnavailable(),
+          );
+        }
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
+
   it.effect("only the owner resumes a pending checkout, and a paid order cannot resume", () =>
     atNow(
       Effect.gen(function* () {
@@ -379,6 +502,38 @@ describe("checkout", () => {
         expect(yield* Effect.flip(resumeCheckout(order.id, owner))).toEqual(new OrderNotPending());
       }),
     ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("gives the created order when its checkout is already attached", () =>
+    atNow(
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const stub = yield* StripeCheckout;
+        const started = yield* createCheckout({
+          url: "https://1.1.1.1/",
+          plan: "standard",
+          ownerToken: owner,
+          locale: "en",
+        }).pipe(
+          Effect.provideService(StripeCheckout, {
+            create: (order, locale) =>
+              Effect.tap(stub.create(order, locale), (created) =>
+                Effect.orDie(audits.attachCheckout(order.id, created.id, created.url)),
+              ),
+          }),
+        );
+        expect(started.order.status).toBe("pending");
+        expect((yield* getOrder(started.order.id, owner)).order.checkout_url).toBe(
+          started.checkoutUrl,
+        );
+      }),
+    ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("offers the plans of the settings", () =>
+    Effect.gen(function* () {
+      expect(yield* plans).toEqual(settings.plans);
+    }).pipe(Effect.provide(auditLayer())),
   );
 
   it.effect("refuses excluded audit targets before payment and keeps an accepted page path", () =>
@@ -406,6 +561,22 @@ describe("checkout", () => {
         expect(started.checkoutUrl).toBe(
           `https://checkout.stripe.com/c/pay/cs_${started.order.id}`,
         );
+        expect([
+          started.order.amount_cents,
+          started.order.currency,
+          started.order.max_pages,
+        ]).toEqual([3900, "eur", 100]);
+        const large = yield* createCheckout({
+          url: "https://1.1.1.1/",
+          plan: "large",
+          ownerToken: owner,
+          locale: "en",
+        });
+        expect([large.order.amount_cents, large.order.currency, large.order.max_pages]).toEqual([
+          9900,
+          "eur",
+          500,
+        ]);
         const stored = yield* getOrder(started.order.id, owner);
         expect([stored.order.status, stored.order.checkout_id, stored.runs]).toEqual([
           "pending",
@@ -427,6 +598,16 @@ describe("checkout", () => {
             ),
           ),
         ).toEqual(new AuditsUnavailable());
+        for (const missing of [
+          { stripeSecretKey: null },
+          { stripeSecretKey: Redacted.make("") },
+          { webhookSecrets: [Redacted.make("")] },
+        ]) {
+          const closed = createCheckout(input).pipe(
+            Effect.provideService(SiteAuditSettings, { ...settings, ...missing }),
+          );
+          expect(yield* Effect.flip(closed)).toEqual(new AuditsUnavailable());
+        }
         expect(yield* Effect.flip(createCheckout({ ...input, ownerToken: "short" }))).toEqual(
           new InvalidOwnerToken(),
         );

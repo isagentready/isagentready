@@ -13,6 +13,7 @@ import {
   nextUrl,
   normalizeCandidate,
   recordPage,
+  robotsSitemaps,
   startCrawl,
   type TextFetch,
 } from "../src/Crawler.ts";
@@ -233,4 +234,72 @@ describe("coverage", () => {
       ).toEqual(["html_discovery_failed"]);
     }),
   );
+});
+
+describe("robotsSitemaps", () => {
+  /** The earlier multiline pattern, as the reference for short inputs. */
+  const reference = /^[\t\n\v\f\r ]*Sitemap:[\t\n\v\f\r ]*([^\t\n\v\f\r ]+)[\t\n\v\f\r ]*$/gim;
+  const pieces = [
+    "Sitemap:",
+    "sitemap:",
+    " ",
+    "\t",
+    "\v",
+    "\f",
+    "\n",
+    "\r",
+    "\r\n",
+    "\u2028",
+    "a",
+    "/x",
+    "#",
+  ];
+
+  const referenceValues = (body: string): ReadonlyArray<string> =>
+    Arr.map([...Str.matchAll(body, reference)], (match) => match[1] ?? "");
+
+  it("reads the same values as the multiline pattern", () => {
+    let seed = 7;
+    // A 32-bit linear congruential generator; the upper bits pick the pieces.
+    const next = (): number => {
+      seed = (Math.imul(seed, 1_103_515_245) + 12_345) >>> 0;
+      return seed >>> 16;
+    };
+    for (let round = 0; round < 20_000; round += 1) {
+      const body = Arr.join(
+        Arr.makeBy(1 + (next() % 24), () => pieces[next() % pieces.length] ?? ""),
+        "",
+      );
+      expect(robotsSitemaps(body, 1_000)).toEqual(referenceValues(body));
+    }
+  });
+
+  it.each([
+    "x\rSitemap: y",
+    "Sitemap:\n\n\ny",
+    "Sitemap:   \r\n  \r\n /a",
+    "a\r\n\r\nSITEMAP: /b \f\r\n",
+    "Sitemap: /c\u2028Sitemap: /d",
+    " \t\v\f \n Sitemap:\t/e\v\n\n",
+  ])("reads %j as the multiline pattern does", (body) => {
+    expect(robotsSitemaps(body, 1_000)).toEqual(referenceValues(body));
+  });
+
+  it("stops at the limit", () => {
+    expect(robotsSitemaps("Sitemap: /a\nSitemap: /b\nSitemap: /c\n", 2)).toEqual(["/a", "/b"]);
+  });
+
+  it("reads a large body of short words in linear time", () => {
+    const body = `# ${Str.repeat("a ", 999_999)}`;
+    const started = performance.now();
+    expect(robotsSitemaps(body, 1_000)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
+  it.each(["\n", "\r", " \r\n"])("reads a large body of %j runs in linear time", (run) => {
+    const body = `${Str.repeat(run, 2_000_000 / run.length)}x`;
+    const started = performance.now();
+    expect(robotsSitemaps(body, 1_000)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
 });

@@ -7,9 +7,12 @@ import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { defaultTreeAdapter } from "parse5";
 import {
   type HtmlElement,
   type HtmlNode,
+  maxParsedElements,
+  maxParsedUnits,
   maxTreeDepth,
   maxTreeNodes,
   parseDocument,
@@ -68,9 +71,80 @@ describe("parseDocument", () => {
   }, 60_000);
 
   it("keeps the first nodes up to the node limit", () => {
-    const doc = parseDocument(repeat("<br>", maxTreeNodes + 10));
+    // Comments are nodes, not elements, so the element budget of the parser does not apply.
+    const doc = parseDocument(`<body>${repeat("<!---->", maxTreeNodes + 10)}`);
     // html, head and body count too.
-    expect(find(doc, "br")).toHaveLength(maxTreeNodes - 3);
+    expect(Arr.head(find(doc, "body")).pipe(Option.map((body) => body.children.length))).toEqual(
+      Option.some(maxTreeNodes - 3),
+    );
+  }, 60_000);
+
+  // Each `p` closes the open `b` elements, and the text of the next `p` opens a copy of each
+  // again: the parser creates about `formatting` squared elements.
+  const reopened = (formatting: number): string =>
+    `<p>${Arr.join(
+      Arr.makeBy(formatting, (index) => `<b id=${index}>`),
+      "",
+    )}${repeat("<p>x", formatting)}`;
+
+  it.each([
+    ["document", parseDocument],
+    ["fragment", parseFragment],
+  ] as const)(
+    "stops the parser of a %s after the token that reaches the element budget",
+    (_, parseText) => {
+      const created = vi.spyOn(defaultTreeAdapter, "createElement");
+      // The comment makes the text new for the cache of parsed documents.
+      parseText(`${reopened(600)}<!-- creation count -->`);
+      const count = created.mock.calls.length;
+      created.mockRestore();
+      // One token can copy each of the 600 open formatting elements one more time.
+      expect(count).toBeGreaterThanOrEqual(maxParsedElements);
+      expect(count).toBeLessThanOrEqual(maxParsedElements + 600);
+    },
+    60_000,
+  );
+
+  it("stops the parser after the token that reaches the budget of elements plus attributes", () => {
+    const created = vi.spyOn(defaultTreeAdapter, "createElement");
+    const attributes = Arr.join(
+      Arr.makeBy(999, (index) => ` c${index}`),
+      "",
+    );
+    parseDocument(`<p><b${attributes}>${repeat("<p>x", 2_000)}`);
+    const units = Arr.reduce(
+      created.mock.calls,
+      0,
+      (total, [, , attrs]) => total + 1 + attrs.length,
+    );
+    created.mockRestore();
+    expect(units).toBeGreaterThanOrEqual(maxParsedUnits);
+    expect(units).toBeLessThanOrEqual(maxParsedUnits + 2 * 1_000);
+  }, 60_000);
+
+  it("stops the parser of a document at the element budget", () => {
+    const copies = find(parseDocument(reopened(600)), "b").length;
+    expect(copies).toBeLessThanOrEqual(maxParsedElements);
+    expect(copies).toBeGreaterThan(maxParsedElements - 2 * 600);
+  }, 60_000);
+
+  it("stops the parser at the budget of elements plus attributes, and shares the attributes", () => {
+    const attributes = Arr.join(
+      Arr.makeBy(999, (index) => ` a${index}`),
+      "",
+    );
+    const copies = find(parseDocument(`<p><b${attributes}>${repeat("<p>x", 2_000)}`), "b");
+    expect(copies.length * 1_000).toBeLessThanOrEqual(maxParsedUnits);
+    expect(copies.length * 1_000).toBeGreaterThan(maxParsedUnits - 2 * 1_000);
+    const [first, second] = copies;
+    expect(first?.attributes).toHaveLength(999);
+    expect(first?.attributes).toBe(second?.attributes);
+  }, 60_000);
+
+  it("stops the parser of a fragment at the element budget", () => {
+    const copies = find(parseFragment(reopened(600)), "b").length;
+    expect(copies).toBeLessThanOrEqual(maxParsedElements);
+    expect(copies).toBeGreaterThan(maxParsedElements - 2 * 600);
   }, 60_000);
 });
 

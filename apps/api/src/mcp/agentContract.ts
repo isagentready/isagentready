@@ -12,7 +12,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { SCORECARD_URI } from "./scorecard.ts";
+import { SCORECARD_TOOL_URI } from "./scorecard.ts";
 
 /** The scoring policy of every new scan (methodology 2027-01), in the words of the documents. */
 export const scoringPolicy =
@@ -121,6 +121,20 @@ const tool = (
     "io.isagentready/channels": channels,
     "io.isagentready/toolset": toolset,
   },
+});
+
+/**
+ * The metadata of a tool that a host can show while it runs: the status texts
+ * of ChatGPT (64 characters at most) and, for a scan report tool, the
+ * scorecard view. `ui.resourceUri` is the current key of MCP Apps. The flat
+ * `ui/resourceUri` key is deprecated, but hosts still read it.
+ */
+const hostMeta = (invoking: string, invoked: string, view: boolean): JsonObject => ({
+  ...(view
+    ? { ui: { resourceUri: SCORECARD_TOOL_URI }, "ui/resourceUri": SCORECARD_TOOL_URI }
+    : {}),
+  "openai/toolInvocation/invoking": invoking,
+  "openai/toolInvocation/invoked": invoked,
 });
 
 const contractVersionSchema: JsonObject = {
@@ -361,7 +375,7 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
     ),
     "none",
     "scans",
-    { "ui/resourceUri": SCORECARD_URI },
+    hostMeta("Scanning the site", "Scan requested", true),
     mutationAnnotations,
   ),
   tool(
@@ -382,7 +396,7 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
     ),
     "none",
     "scans",
-    { "ui/resourceUri": SCORECARD_URI },
+    hostMeta("Reading the report", "Report ready", true),
   ),
   tool(
     "get_rankings",
@@ -407,7 +421,7 @@ const allTools = (): ReadonlyArray<ToolDefinition> => [
     ),
     "none",
     "scans",
-    {},
+    hostMeta("Comparing the sites", "Comparison ready", false),
     mutationAnnotations,
   ),
   ...checkpointTools(),

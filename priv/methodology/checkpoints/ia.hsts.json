@@ -12,7 +12,7 @@
     "title": "MDN: Strict-Transport-Security",
     "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security"
   },
-  "why": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+  "why": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
   "references": [
     {
       "title": "MDN: Strict-Transport-Security",
@@ -30,7 +30,7 @@
     "steps": [
       {
         "order": 1,
-        "action": "Add the Strict-Transport-Security header to all HTTPS responses.",
+        "action": "Add the Strict-Transport-Security header to all HTTPS responses. If your domain is on the HSTS preload list, also keep the preload directive.",
         "code_example": "add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;",
         "language": "nginx"
       }
@@ -53,10 +53,10 @@
   "i18n": {
     "nl": {
       "name": "HSTS",
-      "why": "HSTS voorkomt downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. AI-agents die redirects volgen, hebben er baat bij omdat de eerste onveilige verbinding verdwijnt.",
+      "why": "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. Na de eerste HTTPS-response slaan clients met HSTS-ondersteuning onveilige verbindingen naar de site over. Alleen de HSTS-preloadlijst beschermt ook het eerste bezoek.",
       "fix_summary": "Stuur Strict-Transport-Security met een max-age van minimaal een jaar.",
       "steps": [
-        "Voeg de Strict-Transport-Security-header toe aan alle HTTPS-responses."
+        "Voeg de Strict-Transport-Security-header toe aan alle HTTPS-responses. Als je domein op de HSTS-preloadlijst staat, behoud dan ook de preload-directive."
       ],
       "verify_expect": "Een Strict-Transport-Security-header met max-age=31536000 of hoger"
     }

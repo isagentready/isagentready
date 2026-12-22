@@ -3,42 +3,14 @@
  * setup views display a typed domain and proof URL. A domain label has up to 63 characters without
  * a break opportunity, so the text must wrap inside a 375 px phone viewport.
  */
-import path from "node:path";
 import type { MonitoringView } from "@isagentready/monitoring-page/model";
-import tailwindcss from "@tailwindcss/vite";
 import { chromium, type Browser, type Page } from "playwright";
 import { renderToStaticMarkup } from "react-dom/server";
-import { build, type Rolldown } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { Acquisition } from "../src/pages/monitoring/acquisition.tsx";
+import { Acquisition, WorkspaceSignInForm } from "../src/pages/monitoring/acquisition.tsx";
 import { MonitoringPage } from "../src/pages/monitoring/page.tsx";
 import { ProofSteps } from "../src/pages/monitoring/proof.tsx";
-
-const webRoot = path.join(import.meta.dirname, "..");
-const stylesheetEntry = path.join(webRoot, "src/styles.css");
-
-const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
-  typeof value === "object" && value !== null && "output" in value;
-
-const buildCss = async (): Promise<string> => {
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    root: webRoot,
-    plugins: [tailwindcss()],
-    build: {
-      write: false,
-      minify: false,
-      cssMinify: false,
-      rollupOptions: { input: stylesheetEntry },
-    },
-  });
-  return (Array.isArray(result) ? result : [result])
-    .filter(isOutput)
-    .flatMap((output) => output.output)
-    .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
-    .join("\n");
-};
+import { buildCss, siteStylesheetEntry } from "../../../packages/ui/test/build-css.ts";
 
 /** A masked e-mail address whose domain has no break opportunity and exceeds a phone column. */
 const longMaskedEmail = `m***@${"x".repeat(48)}.example`;
@@ -98,7 +70,7 @@ describe("monitoring phone wrapping", () => {
   let browser: Browser | null = null;
 
   beforeAll(async () => {
-    css = await buildCss();
+    css = await buildCss(siteStylesheetEntry);
     browser = await chromium.launch();
   }, 120_000);
 
@@ -110,6 +82,26 @@ describe("monitoring phone wrapping", () => {
     expect(browser).not.toBeNull();
     return browser === null ? null : browser.newPage({ viewport: { width: 375, height: 812 } });
   };
+
+  it.each([640, 768, 1024, 1280, 1440])(
+    "gives the Dutch workspace e-mail field room for an address at %i px",
+    async (width) => {
+      const markup = renderToStaticMarkup(
+        <WorkspaceSignInForm locale="nl" form={null} notice={null} />,
+      );
+      expect(browser).not.toBeNull();
+      if (browser === null) return;
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.setContent(
+        `<!doctype html><html data-theme="light"><head><style>${css}</style></head><body><main>${markup}</main></body></html>`,
+      );
+      const fieldWidth = await page.evaluate(
+        () => document.querySelector("#workspace-email")?.getBoundingClientRect().width ?? 0,
+      );
+      await page.close();
+      expect(fieldWidth).toBeGreaterThanOrEqual(240);
+    },
+  );
 
   it("wraps a long masked e-mail address inside a 375 px phone viewport", async () => {
     const markup = renderToStaticMarkup(

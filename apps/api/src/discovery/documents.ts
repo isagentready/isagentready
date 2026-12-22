@@ -18,7 +18,7 @@ import {
   toolsMarkdown,
 } from "../mcp/agentContract.ts";
 import { capabilities, supportedVersions } from "../mcp/protocol.ts";
-import { scorecardResource } from "../mcp/scorecard.ts";
+import { scorecardResources } from "../mcp/scorecard.ts";
 import { catalogEntries } from "./agentResources.ts";
 import { baseUrlOf, type Site } from "./sites.ts";
 
@@ -347,7 +347,7 @@ export const mcpDocument = (site: Site): Record<string, unknown> => {
     endpoints: [{ url: `${baseUrl}/mcp`, transport: "streamable-http" }],
     capabilities,
     tools: tools("mcp"),
-    resources: [scorecardResource],
+    resources: scorecardResources,
     documentation: `${baseUrl}/openapi.json`,
     homepage: baseUrl,
     mcpServers: {

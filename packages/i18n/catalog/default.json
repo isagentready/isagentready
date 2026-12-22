@@ -3065,7 +3065,7 @@
           ""
         ],
         "nl": [
-          "Code kopiëren"
+          "Kopieer code"
         ]
       }
     },
@@ -3079,7 +3079,7 @@
           ""
         ],
         "nl": [
-          "Opdracht kopiëren"
+          "Kopieer opdracht"
         ]
       }
     },
@@ -3093,7 +3093,7 @@
           ""
         ],
         "nl": [
-          "Link kopiëren"
+          "Kopieer link"
         ]
       }
     },
@@ -3135,7 +3135,7 @@
           ""
         ],
         "nl": [
-          "Naar klembord kopiëren"
+          "Kopieer naar klembord"
         ]
       }
     },
@@ -9831,7 +9831,7 @@
           "Readiness"
         ],
         "nl": [
-          "Readiness"
+          "Gereedheid"
         ]
       }
     },
@@ -15166,6 +15166,20 @@
         ],
         "nl": [
           "We gebruiken dit adres om updates over het rapport te sturen."
+        ]
+      }
+    },
+    {
+      "id": "default_we_parse_your_robots_txt_for_3e22154c",
+      "context": null,
+      "msgid": "We parse your robots.txt for all 13 major AI user agents, both training crawlers (GPTBot, ClaudeBot, Bytespider) and search and user agents (OAI-SearchBot, ChatGPT-User, PerplexityBot). Each has different crawling behavior and purpose.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "We analyseren je robots.txt voor alle 13 belangrijke AI-user-agents, zowel trainingscrawlers (GPTBot, ClaudeBot, Bytespider) als bots die voor zoekresultaten of op verzoek van gebruikers pagina's ophalen (OAI-SearchBot, ChatGPT-User, PerplexityBot). Elk heeft ander crawlgedrag en een ander doel."
         ]
       }
     },

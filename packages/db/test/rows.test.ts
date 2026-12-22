@@ -17,6 +17,8 @@ const tables: ReadonlyArray<
   ["scans", Rows.ScanRow],
   ["scan_categories", Rows.ScanCategoryRow],
   ["scan_checkpoints", Rows.ScanCheckpointRow],
+  ["page_targets", Rows.PageTargetRow],
+  ["page_scans", Rows.PageScanRow],
   ["report_requests", Rows.ReportRequestRow],
   ["reports", Rows.ReportRow],
   ["benchmark_cohorts", Rows.BenchmarkCohortRow],

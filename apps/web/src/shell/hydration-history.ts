@@ -24,10 +24,23 @@
  *   blocker refuses it, the history goes back to the entry of the loaded document. Otherwise the
  *   history reads the URL again, and the router renders the page of the new URL. The entry keeps
  *   its key, so the router finds its scroll position (issue 197).
+ * - The blockers decide a traversal of the hydration only at its end, with the URL of the browser.
+ *   During the hydration, the history of the router allows each traversal: it knows only the
+ *   rendered location. Until the blockers decide, the history keeps the rendered location and
+ *   drops each navigation of the router: a blocker can wait for one. After each traversal of the
+ *   visitor during a question, the blockers get a new question about the entry that the browser
+ *   shows. A refusal goes back from that entry to the entry that the blockers allowed last. After
+ *   that traversal, the history checks the entry again: a traversal of the visitor can come
+ *   before it (issue 234).
  * - Without a traversal, the router starts each held navigation in order, one task after the
  *   other: each push then makes its own history entry. The history does not wait for the load of
  *   a navigation, because a redirect or a refused blocker can keep it open. A traversal during
  *   this release drops the navigations that did not start.
+ *
+ * A link to a fragment, or a page script, makes an entry without a state. The history of the router
+ * gives such an entry the index 0, and a new key at each read. The router then does not find the
+ * scroll position of the entry, and a blocker gets a wrong distance. So this history writes a key
+ * and the index of its position into the entry at the first read (issue 281).
  *
  * React hydrates the route below the root route after the root: the `Outlet` of the root route
  * puts it in a Suspense boundary. Each page of the router renders the page layout or an error
@@ -55,14 +68,22 @@ type HeldNavigation = {
   readonly drop: () => void;
 };
 
+/** The phases that report the rendered location and hold the navigations of the router. */
+type Rendering = {
+  /**
+   * `hydrating` until the end of the hydration. `deciding` after the end of a hydration with a
+   * traversal, until the blockers decide the traversal. The `deciding` phase drops each
+   * navigation of the router at once.
+   */
+  readonly kind: "hydrating" | "deciding";
+  readonly rendered: PathAndQuery;
+  /** The navigations of the router, in the order of the calls. */
+  readonly held: Array<HeldNavigation>;
+};
+
 /** The state of the history: the rendered location until the end of the hydration. */
 type Phase =
-  | {
-      readonly kind: "hydrating";
-      readonly rendered: PathAndQuery;
-      /** The navigations of the router, in the order of the calls. */
-      readonly held: Array<HeldNavigation>;
-    }
+  | Rendering
   /** The router starts the held navigations, and a new navigation waits behind them. */
   | { readonly kind: "releasing"; readonly held: Array<HeldNavigation> }
   | { readonly kind: "hydrated" };
@@ -131,7 +152,7 @@ const loadedLocation = (win: Window, rendered: PathAndQuery): PathAndQuery => {
   return { pathname: url.pathname, search: url.search };
 };
 
-/** The key of a history entry state. A state that a page script or a fragment link wrote has none. */
+/** The key of a history entry state. The state of a page script has none. */
 const entryKey = (state: unknown): string | undefined => {
   if (typeof state !== "object" || state === null) {
     return undefined;
@@ -147,9 +168,65 @@ const entryIndex = (state: unknown): number => {
   return typeof index === "number" ? index : 0;
 };
 
+/** True when the history reports the rendered location and holds the navigations of the router. */
+const isRendering = (phase: Phase): phase is Rendering =>
+  phase.kind === "hydrating" || phase.kind === "deciding";
+
+/** The result of the blocker questions about the traversals of the hydration. */
+type Decision =
+  /** The browser shows the loaded entry: the router shows its page already. */
+  | { readonly kind: "stay" }
+  /** The router shows the location of the browser. */
+  | { readonly kind: "show" };
+
+/** An entry that the router shows, or that the blockers allowed. */
+type Accepted = {
+  readonly location: HistoryLocation;
+  readonly page: PathAndQuery;
+  readonly index: number;
+  /** True for the entry of the loaded document. */
+  readonly loaded: boolean;
+};
+
+/**
+ * The decision about a traversal from the accepted entry over `delta` entries, when the blockers
+ * do not get it. `undefined` when the blockers decide.
+ * - The visitor came back to the accepted entry.
+ * - A change of the fragment only stays on the page: the blockers do not get it.
+ * - An entry of another page can have the same index: a fragment link after a Back takes the place
+ *   of the accepted entry. The history cannot go back then: `go(0)` reloads. So the blockers do
+ *   not get it either.
+ */
+const decisionWithoutBlockers = (
+  accepted: Accepted,
+  delta: number,
+  samePage: boolean,
+): Decision | undefined => {
+  if (delta === 0 && samePage) {
+    return { kind: accepted.loaded ? "stay" : "show" };
+  }
+  return samePage || delta === 0 ? { kind: "show" } : undefined;
+};
+
+/** True for the action of a Back, a Forward or a `go` of the browser. */
+const isTraversal = (action: BlockerFnArgs["action"]): boolean =>
+  action === "BACK" || action === "FORWARD" || action === "GO";
+
 /** The action of a traversal over `delta` history entries, as the blockers get it. */
 const traversalAction = (delta: number): BlockerFnArgs["action"] =>
   delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
+
+/**
+ * The longest wait for the `popstate` event of a traversal back, in milliseconds. A traversal
+ * past the first or the last entry sends no event.
+ */
+const returnTimeout = 3000;
+
+/**
+ * The time without a `popstate` event after which the traversals stop, in milliseconds. A
+ * traversal that the visitor started before a return sends its event within this time.
+ */
+const settleTime = 100;
 
 /** Waits for the next task of the browser: the history then has written the entry of a push. */
 const nextTask = (win: Window): Promise<void> =>
@@ -174,16 +251,46 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
    * the browser: the router computes the distance of a traversal from the index.
    */
   let renderedEntry: { readonly hash: string; readonly key: string | undefined } | undefined;
+  // The history of the router replaces `replaceState` with a function that tells the router.
+  const replaceState = win.history.replaceState.bind(win.history);
+  /** Writes a key and an index into the entry that the browser shows, when it has no state. */
+  const completeEntry = (index: () => number): void => {
+    if (win.history.state !== null) {
+      return;
+    }
+    const key = Math.random().toString(36).slice(2);
+    replaceState({ key, __TSR_key: key, __TSR_index: index() }, "");
+  };
+  /** The position of the entry in the browser. `undefined` without the Navigation API. */
+  const position = (): number | undefined => win.navigation?.currentEntry?.index;
+  completeEntry(() => position() ?? 0);
+  /**
+   * The distance between the index and the position of an entry. It changes when the browser
+   * removes the oldest entry of a long history. Only the distance for a blocker is wrong then.
+   */
+  const offset = entryIndex(win.history.state) - (position() ?? 0);
+  /**
+   * The index of an entry without a state. When the browser does not give its position, an entry
+   * of the same page is a new entry after the last location. Another entry keeps the index 0 of
+   * the history of the router.
+   */
+  const missingIndex = (): number => {
+    const current = position();
+    if (current !== undefined) {
+      return current + offset;
+    }
+    const { location } = history;
+    return samePathAndQuery(location, win.location) ? location.state.__TSR_index + 1 : 0;
+  };
   const history = createBrowserHistory({
     window: win,
     parseLocation: () => {
+      completeEntry(missingIndex);
       const state: unknown = win.history.state;
-      if (phase.kind === "hydrating") {
+      if (isRendering(phase)) {
         renderedEntry ??= { hash: win.location.hash, key: entryKey(state) };
         const { pathname, search } = phase.rendered;
         const { hash, key } = renderedEntry;
-        // An entry of a fragment link has no state. The history of the router gives such an
-        // entry the index 0.
         return parseHref(`${pathname}${search}${hash}`, {
           ...(typeof state === "object" ? state : {}),
           __TSR_index: entryIndex(state),
@@ -195,23 +302,49 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     },
   });
   // The router loads the route again at each notification of the history. At the end of the
-  // hydration, `followTraversal` or `showEntry` tells the router about each change.
+  // hydration, `endHydration` or `showEntry` tells the router about each change.
   /**
    * True when the history held back the notification of a push or a replace during the hydration.
-   * `followTraversal` handles a Back or a Forward: it tells the router only about a new location.
+   * `endHydration` handles a Back or a Forward: it tells the router only about a new location.
    */
   let missed = false;
   const { subscribe } = history;
   history.subscribe = (subscriber) =>
     subscribe((change) => {
-      if (phase.kind === "hydrating") {
+      if (isRendering(phase)) {
         missed ||= change.action.type === "PUSH" || change.action.type === "REPLACE";
         return;
       }
       subscriber(change);
     });
+  // The history of the router asks the blockers about each `popstate` event. During the
+  // hydration, it knows only the rendered location, so the blockers allow each traversal there.
+  // `decideTraversals` asks them at the end of the hydration, with the URL of the browser.
+  const { block } = history;
+  /** The blocker of the caller for each blocker that the history of the router holds. */
+  const callerBlockers = new WeakMap<NavigationBlocker, NavigationBlocker>();
+  history.block = (blocker) => {
+    const held: NavigationBlocker = {
+      // The caller can change the field after the registration. Without the field, the history of
+      // the router blocks the unload.
+      get enableBeforeUnload() {
+        return blocker.enableBeforeUnload ?? true;
+      },
+      blockerFn: (navigation) =>
+        isRendering(phase) && isTraversal(navigation.action)
+          ? false
+          : blocker.blockerFn(navigation),
+    };
+    callerBlockers.set(held, blocker);
+    return block(held);
+  };
+  const blockers = (): ReadonlyArray<NavigationBlocker> =>
+    history._getBlockers().map((blocker) => callerBlockers.get(blocker) ?? blocker);
   const loaded = rendered === undefined ? undefined : loadedLocation(win, rendered);
+  /** The count of `popstate` events: a new value shows a new traversal of the visitor. */
+  let traversals = 0;
   win.addEventListener("popstate", () => {
+    traversals += 1;
     traversed ||= phase.kind !== "hydrated";
   });
   const loadedIndex = history.location.state.__TSR_index;
@@ -220,6 +353,9 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   const afterHydration = (navigate: () => Promise<void>): Promise<void> => {
     if (phase.kind === "hydrated") {
       return navigate();
+    }
+    if (phase.kind === "deciding") {
+      return Promise.resolve();
     }
     const { held } = phase;
     return new Promise((resolve, reject) => {
@@ -245,31 +381,105 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     }
   };
 
-  /** Shows the entry of the traversal, or goes back when a blocker refuses it. */
-  const followTraversal = async (currentLocation: HistoryLocation): Promise<void> => {
-    const nextLocation = parseHref(
-      `${win.location.pathname}${win.location.search}${win.location.hash}`,
-      win.history.state,
-    );
-    const delta = nextLocation.state.__TSR_index - loadedIndex;
-    const samePage = samePathAndQuery(loaded ?? currentLocation, win.location);
-    // The visitor came back to the loaded entry: the router shows its page already.
-    if (delta === 0 && samePage) {
-      showEntry();
-      return;
+  /**
+   * Waits until the traversals stop: `first` milliseconds without a `popstate` event, then
+   * `settleTime` milliseconds after each event.
+   */
+  const settle = (first: number): Promise<void> =>
+    new Promise((resolve) => {
+      const done = (): void => {
+        win.removeEventListener("popstate", wait);
+        resolve();
+      };
+      let timer = win.setTimeout(done, first);
+      const wait = (): void => {
+        win.clearTimeout(timer);
+        timer = win.setTimeout(done, settleTime);
+      };
+      win.addEventListener("popstate", wait);
+    });
+
+  /**
+   * Goes back over a refused traversal of `delta` entries. A traversal of the visitor can come
+   * before or after the return: the history waits until the traversals stop. Returns true when
+   * the browser left the entry, so the blockers get a question about the entry that it shows.
+   */
+  const returnFrom = async (delta: number, asked: number): Promise<boolean> => {
+    await settle(settleTime);
+    if (traversals !== asked) {
+      return true;
     }
-    // A change of the fragment only stays on the page: the blockers do not get it. Without a
-    // known distance, the history cannot go back to the loaded entry: `go(0)` reloads.
-    if (
-      !samePage &&
-      delta !== 0 &&
-      (await refused(history._getBlockers(), {
-        currentLocation,
+    const returned = settle(returnTimeout);
+    win.history.go(-delta);
+    await returned;
+    return traversals !== asked;
+  };
+
+  /**
+   * Asks the blockers about the entry that the browser shows, until the browser shows an entry
+   * that the blockers allowed. A traversal of the visitor during a question gives a new question.
+   * After a refusal, the history goes back and checks the entry again.
+   */
+  const decideTraversals = async (shown: HistoryLocation): Promise<Decision> => {
+    let accepted: Accepted = {
+      // The blockers get the index of the loaded entry. The history location has the index of
+      // the browser entry until the end of the hydration.
+      location: parseHref(shown.href, { ...shown.state, __TSR_index: loadedIndex }),
+      page: loaded ?? shown,
+      index: loadedIndex,
+      loaded: true,
+    };
+    for (;;) {
+      const asked = traversals;
+      const nextLocation = parseHref(
+        `${win.location.pathname}${win.location.search}${win.location.hash}`,
+        win.history.state,
+      );
+      const delta = nextLocation.state.__TSR_index - accepted.index;
+      const decided = decisionWithoutBlockers(
+        accepted,
+        delta,
+        samePathAndQuery(accepted.page, win.location),
+      );
+      if (decided !== undefined) {
+        return decided;
+      }
+      const refuse = await refused(blockers(), {
+        currentLocation: accepted.location,
         nextLocation,
         action: traversalAction(delta),
-      }))
-    ) {
-      history.go(-delta, { ignoreBlocker: true });
+      });
+      // The history shows the entry when it stays: after an allowed traversal, or when the
+      // return does not traverse because the history has no entry at that distance.
+      if (traversals === asked && (!refuse || !(await returnFrom(delta, asked)))) {
+        return { kind: "show" };
+      }
+      // The visitor left the entry during the question, or the history went back. An allowed
+      // entry is the start of the next traversal.
+      accepted = refuse
+        ? accepted
+        : {
+            location: nextLocation,
+            page: nextLocation,
+            index: nextLocation.state.__TSR_index,
+            loaded: false,
+          };
+    }
+  };
+
+  /**
+   * Ends a hydration with a traversal of the visitor. The visitor acted last: the history drops
+   * each navigation that it held before the questions, so a blocker can wait for one.
+   */
+  const followTraversals = async (deciding: Rendering, shown: HistoryLocation): Promise<void> => {
+    phase = { ...deciding, held: [] };
+    for (const navigation of deciding.held) {
+      navigation.drop();
+    }
+    const decision = await decideTraversals(shown);
+    phase = { kind: "hydrated" };
+    if (decision.kind === "stay") {
+      showEntry();
       return;
     }
     // The history reads the URL only at its own changes. It wraps `replaceState`: this call makes
@@ -285,11 +495,7 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     // The location of the page that shows: the rendered location with the entry of the first read.
     const currentLocation = history.location;
     if (traversed || (loaded !== undefined && !samePathAndQuery(loaded, win.location))) {
-      phase = { kind: "hydrated" };
-      for (const navigation of held) {
-        navigation.drop();
-      }
-      await followTraversal(currentLocation);
+      await followTraversals({ ...phase, kind: "deciding" }, currentLocation);
       return;
     }
     phase = { kind: "releasing", held };

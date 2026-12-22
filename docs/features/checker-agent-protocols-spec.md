@@ -75,8 +75,9 @@ The public `/mcp` endpoint supports both stateless `2026-07-28` and session-orie
 `PublicReport.output_schema/0` plus matching `structuredContent`. Modern `server/discover`,
 `tools/list`, `resources/list` and `resources/read` return current result and cache metadata.
 
-The fixed `ui://isagentready/score-report.html` resource is exposed through `resources/list` and
-`resources/read`. It is a dependency-free MCP App with no remote scripts, stylesheets, fetch calls
+The fixed `ui://isagentready/score-report-v2.html` and `ui://isagentready/score-report.html`
+resources are exposed through `resources/list` and `resources/read`. The report tools link
+version 2. Each is a dependency-free MCP App with no remote scripts, stylesheets, fetch calls
 or dynamic HTML injection. Unsupported versions fail explicitly and never silently fall back to a
 different protocol era.
 

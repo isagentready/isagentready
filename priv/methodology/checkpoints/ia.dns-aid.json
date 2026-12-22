@@ -9,14 +9,14 @@
   "strength": "MAY",
   "evidence_type": "recommendation",
   "evidence_source": {
-    "title": "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
-    "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/"
+    "title": "draft-mozleywilliams-dawn-dnsaid: DNS for AI Discovery",
+    "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dawn-dnsaid/"
   },
   "why": "DNS-AID publishes agent discovery pointers under the _agents DNS names. This checkpoint detects SVCB or HTTPS answers and accepts an index TXT fallback; it does not verify the advertised service.",
   "references": [
     {
-      "title": "draft-mozleywilliams-dnsop-dnsaid: DNS for AI Discovery",
-      "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/",
+      "title": "draft-mozleywilliams-dawn-dnsaid: DNS for AI Discovery",
+      "url": "https://datatracker.ietf.org/doc/draft-mozleywilliams-dawn-dnsaid/",
       "kind": "spec"
     },
     {
@@ -36,7 +36,7 @@
       },
       {
         "order": 2,
-        "action": "Add _mcp._agents and _a2a._agents records only for protocols that you serve.",
+        "action": "Let the index point to the registry of your agents, for example your AI Catalog.",
         "code_example": null,
         "language": null
       }
@@ -63,7 +63,7 @@
       "fix_summary": "Publiceer een SVCB-record voor je agentindex onder _index._agents.",
       "steps": [
         "Voeg een SVCB-record toe op _index._agents.<zone> dat naar je agentindex verwijst.",
-        "Voeg _mcp._agents- en _a2a._agents-records alleen toe voor protocollen die je aanbiedt."
+        "Laat de index verwijzen naar het register van je agents, bijvoorbeeld je AI Catalog."
       ],
       "verify_expect": "exitcode 0"
     }

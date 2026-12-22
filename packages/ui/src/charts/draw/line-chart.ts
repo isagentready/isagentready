@@ -26,7 +26,7 @@ import type { ChartRender } from "./chart-host.ts";
 import { definitionIds, definitionUrl } from "./definition-ids.ts";
 import { createTickFormatter } from "./formatters.ts";
 import { createAreaGradient, createGlowFilter, type Defs } from "./gradients.ts";
-import { computeExtent, linearScale } from "./scales.ts";
+import { computeExtent, linearScale, ticksOf } from "./scales.ts";
 import { getColor, getThemeColors, sequenceColor, type ThemeColors } from "./theme.ts";
 import { hideTooltip, showTooltip, type TooltipItem } from "./tooltip.ts";
 
@@ -101,7 +101,7 @@ const label = (g: Group, theme: ThemeColors): Selection<SVGTextElement, unknown,
 
 const drawAxes = (layout: Layout, categories: ReadonlyArray<string>): void => {
   const { g, y, innerWidth, innerHeight, theme, config, x } = layout;
-  const ticks = y.ticks(5);
+  const ticks = ticksOf(y, 5);
   if (config.showGrid) {
     for (const tick of ticks) {
       g.append("line")

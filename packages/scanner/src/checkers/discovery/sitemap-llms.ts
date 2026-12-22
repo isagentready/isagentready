@@ -4,6 +4,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
+import type { CheckerRules } from "../../checker-rules.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { downcase, trim } from "../../elixir.ts";
 import type { Fetcher, TextResult } from "../../fetcher.ts";
@@ -15,6 +16,7 @@ import {
   verifySitemapResponse,
 } from "../../response-authenticity.ts";
 import { type Fetched, guardedText } from "./fetch.ts";
+import { type PlainText, sitemapEntryTexts, sitemapReasonTexts } from "./plain-texts.ts";
 import { robotsBody, robotsSitemapUrls, sitemapUrls } from "./robots.ts";
 import { hasMarkdownLink } from "./text.ts";
 import { discoveryPoints } from "./points.ts";
@@ -92,10 +94,27 @@ const foundSitemap = (url: string, evidence: SitemapEvidence, referenced: boolea
   code_example: null,
 });
 
+/** The texts of an invalid sitemap: per reason, or with the reason codes as Elixir prints them. */
+const invalidSitemapTexts = (
+  reasons: ReadonlyArray<SitemapReason>,
+  texts: CheckerRules["evidenceTexts"],
+): PlainText => {
+  const [first] = reasons;
+  if (texts === "elixir" || first === undefined) {
+    return {
+      details: "Sitemap found at %{url}, but bounded integrity checks failed: %{reason}.",
+      recommendation:
+        "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
+    };
+  }
+  return reasons.length === 1 ? sitemapReasonTexts[first] : sitemapEntryTexts;
+};
+
 const invalidSitemap = (
   url: string,
   reasons: ReadonlyArray<SitemapReason>,
   domain: string,
+  texts: CheckerRules["evidenceTexts"],
 ): Checkpoint => {
   const structural = Arr.some(reasons, (reason) => Arr.contains(structuralReasons, reason));
   return {
@@ -104,10 +123,8 @@ const invalidSitemap = (
     score: structural ? 0 : discoveryPoints["1.3"].partial,
     reason_code: structural ? "sitemap_invalid" : "sitemap_integrity_failed",
     observed: { url, reasons },
-    details: "Sitemap found at %{url}, but bounded integrity checks failed: %{reason}.",
+    ...invalidSitemapTexts(reasons, texts),
     details_bindings: { url, reason: Arr.join(reasons, ", ") },
-    recommendation:
-      "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
     code_example: sitemapCodeExample(domain),
   };
 };
@@ -154,6 +171,7 @@ export const checkSitemap = (
   requestedBaseUrl: string,
   requestedRobotsBody: string | null,
   domain: string,
+  texts: CheckerRules["evidenceTexts"] = "elixir",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const body = sameOrigin(baseUrl, requestedBaseUrl)
@@ -169,7 +187,7 @@ export const checkSitemap = (
           Arr.contains(robotsSitemapUrls(baseUrl, body), result.url),
         );
       case "invalid":
-        return invalidSitemap(result.url, result.reasons, domain);
+        return invalidSitemap(result.url, result.reasons, domain, texts);
       case "not_found":
         return missingSitemap(urls, domain);
       default: {
@@ -192,8 +210,7 @@ const llmsRefs = [
   },
 ];
 
-const llmsCodeExample = (domain: string): string => `# /llms.txt
-# ${domain}
+const llmsCodeExample = (domain: string): string => `# ${domain}
 
 > ${domain} - your site description here.
 
@@ -201,7 +218,7 @@ const llmsCodeExample = (domain: string): string => `# /llms.txt
 - [Getting Started](https://${domain}/docs/getting-started)
 - [API Reference](https://${domain}/docs/api)
 
-## Optional
+## Updates
 - [Blog](https://${domain}/blog)
 - [Changelog](https://${domain}/changelog)`;
 

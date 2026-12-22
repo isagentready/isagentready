@@ -370,5 +370,6 @@ export const checkerRules202701: CheckerRules = {
   taskAccessWithoutSurface: "skip",
   webMcpScope: "webmcp_signal",
   authMetadata: "merged",
+  evidenceTexts: "plain",
   usagePreferences: "usage_preferences",
 };

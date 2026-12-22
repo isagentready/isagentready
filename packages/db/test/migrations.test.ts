@@ -32,6 +32,7 @@ describe("migrations", () => {
       "0015_ranking_headlines.sql",
       "0016_drop_browser_probe.sql",
       "0017_report_request_site.sql",
+      "0018_page_scans.sql",
     ]);
   });
 });

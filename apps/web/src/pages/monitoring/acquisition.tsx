@@ -244,7 +244,7 @@ export const WorkspaceSignInForm = ({
         noValidate
       >
         <input type="hidden" name="_action" value="request_workspace" />
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end md:flex-col md:items-stretch xl:flex-row xl:items-end">
           <div className="min-w-0 flex-1">
             <TextField
               id="workspace-email"

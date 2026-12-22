@@ -115,6 +115,19 @@ describe("blog content", () => {
     expect(invalid).toEqual([]);
   });
 
+  it("gives each element of a post body its own id", () => {
+    // A heading and a chart with the same id break the fragment link to the heading, and the
+    // labels that refer to an id.
+    const duplicates: Array<string> = [];
+    for (const [path, body] of Object.entries(postBodies)) {
+      const html = renderToString(createElement(body.default, { components: blogComponents(1) }));
+      const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id = ""]) => id);
+      const repeated = new Set(ids.filter((id, index) => ids.indexOf(id) !== index));
+      duplicates.push(...[...repeated].map((id) => `${path}: ${id}`));
+    }
+    expect(duplicates).toEqual([]);
+  });
+
   it("orders the posts newest first, with the Phoenix order for equal dates", () => {
     const dates = listPosts("en").map((post) => post.publishedAt);
     expect(dates).toEqual(dates.toSorted().toReversed());

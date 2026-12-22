@@ -22,3 +22,15 @@ export const truncateBytes = (value: string, maxBytes: number): string => {
   }
   return Str.slice(value, 0, end);
 };
+
+/**
+ * `String.trim_trailing(value, "/")`. A loop, because the regex `/\/+$/`
+ * takes quadratic time on a long run of slashes that does not end the value.
+ */
+export const trimTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") {
+    end -= 1;
+  }
+  return Str.slice(value, 0, end);
+};

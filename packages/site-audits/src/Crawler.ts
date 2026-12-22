@@ -308,6 +308,62 @@ export const coverage = (state: CrawlState): Coverage => {
 
 const sitemapDirective = /^[\t\n\v\f\r ]*Sitemap:[\t\n\v\f\r ]*([^\t\n\v\f\r ]+)[\t\n\v\f\r ]*$/gim;
 
+const whiteSpace = new Set(["\t", "\n", "\v", "\f", "\r", " "]);
+
+const isWhiteAt = (text: string, index: number): boolean => whiteSpace.has(text[index] ?? "");
+
+/** The end of the run of white space at `start`, and whether the run holds a line break. */
+const whiteRun = (
+  text: string,
+  start: number,
+): { readonly end: number; readonly lineBreak: boolean } => {
+  let end = start;
+  let lineBreak = false;
+  while (isWhiteAt(text, end)) {
+    lineBreak ||= text[end] === "\n" || text[end] === "\r";
+    end += 1;
+  }
+  return { end, lineBreak };
+};
+
+/**
+ * The body with each run of white space that holds a line break and is longer
+ * than 2 characters as one line feed. The pattern gives the same values on
+ * that text, and no run holds many line starts, at each of which
+ * `^[\t\n\v\f\r ]*` would read to the end of the run (quadratic time). The
+ * result shares the text of the body where nothing changes.
+ */
+const collapseLineRuns = (body: string): string => {
+  let collapsed = "";
+  let copied = 0;
+  let index = 0;
+  while (index < body.length) {
+    if (!isWhiteAt(body, index)) {
+      index += 1;
+      continue;
+    }
+    const run = whiteRun(body, index);
+    if (run.lineBreak && run.end - index > 2) {
+      collapsed += `${Str.slice(body, copied, index)}\n`;
+      copied = run.end;
+    }
+    index = run.end;
+  }
+  return copied === 0 ? body : collapsed + Str.slice(body, copied);
+};
+
+/** The first `limit` `Sitemap:` values of a robots.txt body, in order. */
+export const robotsSitemaps = (body: string, limit: number): ReadonlyArray<string> => {
+  const values: Array<string> = [];
+  for (const match of Str.matchAll(collapseLineRuns(body), sitemapDirective)) {
+    if (values.length >= limit) {
+      break;
+    }
+    values.push(match[1] ?? "");
+  }
+  return values;
+};
+
 interface Robots {
   readonly rules: ReadonlyArray<RobotRule>;
   readonly state: RobotsState;
@@ -338,10 +394,7 @@ const readRobots = (origin: string, fetchText: TextFetch): Effect.Effect<Robots>
       return { rules: [], state: "unavailable", reasons: ["robots_invalid"], sitemaps: [] };
     }
     const [, rules] = robotGroupForAgent(parseRobotsBlocks(body), auditAgent);
-    const sitemaps = Arr.take(
-      Arr.map([...Str.matchAll(body, sitemapDirective)], (match) => match[1] ?? ""),
-      maxSitemaps,
-    );
+    const sitemaps = robotsSitemaps(body, maxSitemaps);
     return { rules, state: "available", reasons: [], sitemaps };
   });
 
