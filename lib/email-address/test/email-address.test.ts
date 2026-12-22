@@ -26,6 +26,7 @@ describe("emailKey", () => {
     ["info@1.2.3.4.example", "info@1.2.3.4.example"],
     // The longest local part (64 octets) and the longest address (254 octets).
     [`${Str.repeat("a", 64)}@example.com`, `${Str.repeat("a", 64)}@example.com`],
+    [`${Str.repeat("é", 32)}@example.com`, `${Str.repeat("é", 32)}@example.com`],
     [
       `${Str.repeat("a", 60)}@${Arr.join(Arr.replicate("abcdefghij", 17), ".")}.abcdef`,
       `${Str.repeat("a", 60)}@${Arr.join(Arr.replicate("abcdefghij", 17), ".")}.abcdef`,
@@ -55,6 +56,8 @@ describe("emailKey", () => {
     ["a..b@example.com", "local_part"],
     ["@example.com", "local_part"],
     [`${Str.repeat("a", 65)}@example.com`, "local_part_too_long"],
+    // The limit counts UTF-8 octets: 33 characters of 2 octets each.
+    [`${Str.repeat("é", 33)}@example.com`, "local_part_too_long"],
     ["a@localhost", "domain"],
     ["a@exa_mple.com", "domain"],
     ["a@-example.com", "domain"],

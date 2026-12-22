@@ -80,7 +80,7 @@ it("adds a button and a fallback link only for an http or https action", () => {
   ).toContain("Werkt de knop niet? Kopieer en plak dan deze link:");
 });
 
-it("shows the report score in the color of its band and links to the results", () => {
+it("shows the report score in the color of the tone, gray for a neutral band, and the links", () => {
   const html = actionEmail({ ...base, tone: "success", report });
   expect(html).toContain('data-score-band="success"');
   expect(html).toContain("border-left:4px solid #167D64;");
@@ -92,8 +92,12 @@ it("shows the report score in the color of its band and links to the results", (
   expect(html).toContain(
     '<a href="https://isagentready.example/unsubscribe/token">Unsubscribe</a> from future e-mails',
   );
-  expect(html).not.toContain(">Body\n</p>");
-  const neutral = actionEmail({ ...base, tone: "neutral", report: { ...report, band: "neutral" } });
+  expect(html).not.toContain(base.body);
+  // The tone gives the color. Only a neutral band changes it to gray.
+  const danger = actionEmail({ ...base, tone: "danger", report });
+  expect(danger).toContain("border-left:4px solid #B13A2A;");
+  expect(danger).toContain('data-score-band="success"');
+  const neutral = actionEmail({ ...base, tone: "success", report: { ...report, band: "neutral" } });
   expect(neutral).toContain("border-left:4px solid #475569;");
   expect(neutral).toContain('font-size:42px;color:#475569;">85/100</p>');
   const plain = actionEmail(base);
