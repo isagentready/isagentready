@@ -295,10 +295,17 @@ describe("POST /api/v2/page-scans", () => {
     run(() =>
       Effect.gen(function* () {
         const quota = yield* ScanQuota;
+        const lines: Array<unknown> = [];
+        const logger = Logger.layer([
+          Logger.map(Logger.formatJson, (line) => void lines.push(line)),
+        ]);
         const response = yield* start(DOCS).pipe(
           Effect.provideService(ScanQuota, { ...quota, consume: () => Effect.die("no answer") }),
+          Effect.provide(logger),
         );
         expectUnavailable(response);
+        // The line names the service that failed.
+        expect(Arr.join(Arr.map(lines, String), "\n")).toContain('"reason":"quota_consume:');
       }),
     ),
   );

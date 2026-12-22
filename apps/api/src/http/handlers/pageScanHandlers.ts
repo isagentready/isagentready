@@ -15,13 +15,13 @@ import * as Predicate from "effect/Predicate";
 import * as Str from "effect/String";
 import { loadPageReport } from "../../reports/builder.ts";
 import { issueCancelToken } from "../../scans/cancel.ts";
+import { failureLogFields } from "../../scans/failureLog.ts";
 import type { InitiationSettings } from "../../scans/initiation.ts";
 import { initiatePageScan, type PageInitiationError } from "../../scans/pageInitiation.ts";
 import { POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
 import { pageTarget } from "../../scans/target.ts";
 import { PageScansApi } from "../Api.ts";
 import { ParsedBody } from "../frame/body.ts";
-import { defectLogFields } from "../frame/defect.ts";
 import { clientIp } from "../frame/frame.ts";
 import { queryParams } from "../frame/params.ts";
 import { jsonResponse } from "../frame/problem.ts";
@@ -64,7 +64,7 @@ const unavailable = (error: unknown) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     yield* Effect.logError("Page scan request failed").pipe(
-      Effect.annotateLogs(defectLogFields(error)),
+      Effect.annotateLogs(failureLogFields(error)),
     );
     return serviceUnavailable(
       request,

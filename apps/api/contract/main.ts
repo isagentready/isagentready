@@ -37,6 +37,9 @@ const decodeAccepted = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(AcceptedDifference)),
 );
 const decodeAdditions = Schema.decodeUnknownEffect(Schema.fromJsonString(FlagAdditions));
+const decodeDocument = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
@@ -105,11 +108,16 @@ const writeProduced = (file: string, value: unknown) =>
     yield* fs.writeFileString(file, `${text}\n`);
   });
 
+const copyOf = (document: Readonly<Record<string, unknown>>) =>
+  Effect.flatMap(encodeJson(document), decodeDocument);
+
 /** The document with page scans is the document without them plus the committed additions. */
 const checkPageScans = (committedFile: string, producedFile: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const [without, withFlag] = [contractDocument(false), contractDocument(true)];
+    // Copies: the two documents share objects, so a change of the flag in one shows in both.
+    const without = yield* copyOf(contractDocument(false));
+    const withFlag = yield* copyOf(contractDocument(true));
     yield* writeProduced(producedFile, flagAdditions(without, withFlag));
     const committed = yield* Effect.flatMap(fs.readFileString(committedFile), decodeAdditions);
     const differences = flagDifferences(without, withFlag, committed);
