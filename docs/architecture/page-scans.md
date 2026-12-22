@@ -1,0 +1,455 @@
+# Page scans
+
+Status: planned. Page scans are not available yet. Date: 2026-12-22. Issue: #34.
+
+This document describes the design of a page scan: a scan of one URL with a path, such as a documentation section of a site. The feature is built behind the flag `PAGE_SCANS_ENABLED`. The flag stays off in production until the design is final. Two parts are proposals and are not final until the maintainer agrees: the scope of each checkpoint (section "Checkpoint scopes") and the page score rule (section "The page score"). Both are statements of the methodology.
+
+Labels: "Checked" means that the statement was read in the source of the commit that this document names. "Inferred" follows from checked facts. "Guess" has no measurement. "Proposal" is a design choice of this document.
+
+## Summary
+
+Page scans are a second, separate scan stream. They do not use the `scans` table.
+
+- A page scan reads one URL with a path. It runs only the checkpoints that judge that page. It gives a page score from 0 to 100, without a letter grade.
+- A site scan does not change. The site grade, the rankings, the badge, monitoring and the benchmarks read only `scans`. A page scan writes nothing there, so it cannot change those results. This is a property of the structure, not of a filter.
+- A preview deployment gets its full result from the local scan tool (`pnpm scan`) in a CI job. The hosted service also accepts a page scan of a preview host. It does not rank it.
+
+## Facts about the current code
+
+Checked on `main` at commit `c8fdae1`.
+
+| # | Fact | Source |
+| --- | --- | --- |
+| 1 | `scanTarget` keeps only the scheme and the host. It also drops the port, the query and leading `www.` labels. | `apps/api/src/scans/target.ts` |
+| 2 | The `websites` table keeps one row for each domain (unique `domain`, unique `url`). | `packages/db/migrations/0001_initial.sql` |
+| 3 | The cooldown key is the website. The cooldown is 1 hour (`SCAN_COOLDOWN_MS`). | `packages/db/src/Scanning.ts` |
+| 4 | A website has at most one active scan (`scans_website_id_active_unique`). | `packages/db/migrations/0001_initial.sql` |
+| 5 | The workflow scans the URL of the website row, not a URL of the scan. | `apps/api/src/scans/pipeline.ts` |
+| 6 | The scanner can score the URL that it gets. Nothing in `packages/scanner` or `apps/scan-runner` removes a path. | `apps/scan-runner/src/scan/runner.ts`, `packages/scanner/src/scanner.ts` |
+| 7 | Each probe URL of an origin checkpoint starts from the origin (`extractBaseUrl`). Some checkpoints assume that the scanned page is the home page. See "What the scanner changes for a page". | `packages/scanner/src/helpers.ts` |
+| 8 | `pnpm scan <url>` already scans one URL with its path, and it has `--min-grade`. | `tools/scan/src/command.ts`, [scan-tool.md](../development/scan-tool.md) |
+| 9 | The methodology uses the word "surface" for `api`, `mcp`, `auth` and `content`. | `packages/scanner/src/methodology-2027-01.ts`, [methodology-2027-01.md](methodology-2027-01.md) |
+| 10 | The ranking view takes the newest completed scan of a website. When that scan does not qualify, the site leaves the rankings. An older scan that qualifies is not used. | `packages/db/migrations/0015_ranking_headlines.sql` (`latest_completed_ranking_scans`) |
+| 11 | The badge reads the newest completed scan of the website from `scans`. | `packages/db/src/Rankings.ts` |
+| 12 | The sitemap takes the newest scan of any status for each website. | `packages/db/src/Scanning.ts` |
+| 13 | The v1 and v2 report endpoints, the MCP tool, A2A, the compare page and the scan page read the newest scan of a domain, of any status. | `packages/db/src/Scanning.ts` (`latestScanByDomain`) and its callers |
+| 14 | Monitoring attaches a run to any active scan of the website, and it reuses any completed scan in the cooldown. | `packages/db/src/Monitoring.ts` |
+| 15 | Report contracts 3 and 4 have no field for the scanned URL. The identity of a report is its domain. | `packages/report/src/schema.ts`, `packages/report/src/next/report-v4.ts` |
+| 16 | Each Durable Object, the workflow and the R2 document of a scan use the scan id, not the domain. | `apps/api/src/ScanServices.ts`, `packages/db/src/ScanDocumentStore.ts` |
+| 17 | The scan route of the web app accepts `<domain>` and `<domain>/snapshots/<uuid>`. Another segment gives 404. | `apps/web/src/pages/scan/route-data.ts` |
+| 18 | Checkpoint 2.9 already skips a URL that is not a site root or a locale root (`not_site_root`). | `packages/scanner/src/checkers/structured-data/trust-pages.ts` |
+
+Facts 10 to 14 decide the design. Many statements read `scans` by website. A page scan row in `scans` would need a new filter in each of them. One missed filter changes a grade or removes a site from the rankings.
+
+## Decisions
+
+| # | Decision | Alternative | Reason |
+| --- | --- | --- | --- |
+| D1 | Page scans get their own tables (`page_targets`, `page_scans`) and their own R2 prefix. | Columns `target_url` and `surface` on `scans`. | Facts 10 to 14. With own tables, no existing statement changes. |
+| D2 | A page scan runs only the checkpoints with scope `page`. Origin facts come from the site scan of the same domain. | Run the full scan for each page and label each checkpoint. | A full scan sends many requests to the origin. A page scan would then cost a third party as much as a site scan, for each path. |
+| D3 | Three scopes: `page`, `origin`, `site`. | Two scopes (`page`, `origin`). | Nine checkpoints judge a fact of the site but read the home page (site identity, trust pages, pricing page). They are not origin probes and not page facts. |
+| D4 | The result of a page scan is one page score, without a letter grade. | A page score and an origin score. | One number for one thing. The site grade is the number for the site. A second site number from a part of the checkpoints would differ from the grade. |
+| D5 | The target key is the website and the normalized path. | Website, path and a surface type. | A later docs profile is another way to score the same stored evidence. It needs no second scan and no second key. |
+| D6 | New endpoints under `/api/v2/page-scans`. `POST /api/v1/scan` keeps its behavior: it drops the path and scans the site. | A `surface` field on `POST /api/v1/scan`. | Clients send deep URLs today and get the site result. A new meaning of the same request breaks them. |
+| D7 | The public name is "page scan". "Surface" stays a term of the methodology. | `surface: docs`. | Fact 9. |
+| D8 | The query and the fragment of a target are removed. The response shows the URL that was scanned. | Keep the query. | A query can hold a token. A log line must hold no query string. Each query value would also be a new key. |
+| D9 | No public list of the page targets of a domain. | `GET /api/v2/scans/{domain}/pages`. | A path that a person submitted can be private, for example a share link. |
+| D10 | No docs page type in the first version. | Docs weights now. | New weights need measured data. |
+| D11 | A hosted page scan accepts the path `/`, also on a host without a site scan. Such a scan is not ranked and gets no grade. | A hosted unlisted site scan with a grade. | An unlisted grade lets a site keep a low score out of the rankings. The local tool already gives the full grade for a preview. |
+
+## Data model
+
+### Tables
+
+A new migration adds two tables, three indexes and one trigger. It changes no existing table, index, trigger or view.
+
+```sql
+-- One row per scanned path of a website. The website row gives the scheme and the host.
+CREATE TABLE page_targets (
+  id TEXT PRIMARY KEY NOT NULL,
+  website_id TEXT NOT NULL REFERENCES websites (id) ON DELETE CASCADE,
+  -- The normalized path, from "/" on. No query and no fragment.
+  path TEXT NOT NULL
+    CHECK (substr(path, 1, 1) = '/' AND length(CAST(path AS BLOB)) BETWEEN 1 AND 1024),
+  inserted_at INTEGER NOT NULL,
+  last_scanned_at INTEGER
+) STRICT;
+
+CREATE UNIQUE INDEX page_targets_website_path_index ON page_targets (website_id, path);
+
+CREATE TABLE page_scans (
+  id TEXT PRIMARY KEY NOT NULL,
+  target_id TEXT NOT NULL REFERENCES page_targets (id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'running', 'completed', 'failed', 'canceled')),
+  methodology_version TEXT NOT NULL,
+  outcome TEXT CHECK (outcome IS NULL OR outcome IN ('scored', 'not_measurable', 'incomplete')),
+  page_score INTEGER CHECK (page_score IS NULL OR page_score BETWEEN 0 AND 100),
+  scan_duration_ms INTEGER,
+  error_message TEXT,
+  started_at INTEGER,
+  completed_at INTEGER,
+  inserted_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  -- SHA-256 of the R2 object `page-scans/<id>.json`. Set once, at completion.
+  document_sha256 BLOB CHECK (document_sha256 IS NULL OR length(document_sha256) = 32),
+  CONSTRAINT page_scans_completed_document
+    CHECK (status <> 'completed' OR (document_sha256 IS NOT NULL AND outcome IS NOT NULL)),
+  CONSTRAINT page_scans_score_needs_outcome CHECK (page_score IS NULL OR outcome = 'scored')
+) STRICT;
+
+CREATE UNIQUE INDEX page_scans_target_active_unique
+  ON page_scans (target_id) WHERE status IN ('pending', 'running');
+CREATE INDEX page_scans_target_inserted_at_index
+  ON page_scans (target_id, inserted_at DESC, id DESC);
+CREATE INDEX page_scans_active_index
+  ON page_scans (status, updated_at) WHERE status IN ('pending', 'running');
+
+CREATE TRIGGER page_scans_document_immutable BEFORE UPDATE OF document_sha256 ON page_scans
+WHEN OLD.document_sha256 IS NOT NULL AND NEW.document_sha256 IS NOT OLD.document_sha256
+BEGIN
+  SELECT RAISE(ABORT, 'page scan documents are immutable');
+END;
+```
+
+Rules:
+
+- The tables follow the type rules of [d1-data-model.md](d1-data-model.md): TEXT UUID, INTEGER milliseconds, `STRICT`.
+- No category rows and no checkpoint rows go to D1. Only the rankings, the benchmarks, monitoring and the outcome timeline read those rows in SQL, and none of them applies to a page scan. The report reads the R2 document.
+- `page_score` and `outcome` stay in D1 for the history of a target and for operations.
+- A page scan of a new host creates its website row. A website row without a scan already exists today: a monitoring claim creates one. Such a row is in no ranking, no sitemap and no home page count, because each of those needs a completed row in `scans`.
+- The target URL is the origin of `websites.url` plus `page_targets.path`, joined as text.
+
+### Expand, then contract
+
+The design needs no contract step in D1.
+
+| Step | Change | Old code during the step | Rollback |
+| --- | --- | --- | --- |
+| E1 (expand) | The migration: two tables, three indexes, one trigger | Ignores the tables | Leave the empty tables |
+| E2 | Code that reads and writes the tables, behind `PAGE_SCANS_ENABLED` (off) | No route reaches the code | Keep the flag off |
+| E3 | The flag on, first on a test stage, then in production | | Flag off. Stored page scans stay readable by id when the flag returns. |
+| C1 (contract) | Remove the flag and the code paths of "off" | | Revert the removal |
+
+The migration deploys before the first code that reads the tables.
+
+### R2 document
+
+- Key: `page-scans/<page scan id>.json`. The prefix is separate, so the reader of site documents (`scans/<id>.json`) can never open a page document.
+- Format: as `scan-document/1` (compact JSON, gzip, SHA-256 in the custom metadata, create-only put), with the schema name `page-scan-document/1`.
+- Content: the scan (id, target id, domain, target URL, final URL, path, status, methodology version, outcome, page score, the category percentages, times, WAF facts), the evidence categories with their page checkpoints in the checkpoint shape of the site document, and the usage preferences of the page.
+- The report builder reads the stored numbers and builds the texts for the locale of the request. The numbers never change after completion.
+
+Size (guess): a page document holds 36 of the 74 checkpoints of the version, so it is about half of a site document.
+
+### Retention
+
+The first version deletes no page scan. The quota bounds the growth. A later sweep can delete old page scans. A sweep deletes data, so it needs its own decision.
+
+## Target rule, cooldown and keys
+
+### The target of a submitted URL
+
+`pageTarget` in `apps/api/src/scans/target.ts` gives the website target, the normalized path and the page URL:
+
+1. Each rule of `scanTarget` applies first (length, scheme, host, credentials, port, private address), with the same refusal texts.
+2. The path of the parsed URL is the raw path. An empty path is `/`.
+3. The query and the fragment are removed (D8).
+4. The path gets the normal form of RFC 3986 section 6.2.2: each escape in upper case, an escape of an unreserved character decoded, each other character outside `pchar` escaped as UTF-8, and no dot segment. The letter case, a final slash and a repeated slash stay.
+5. Refused: a control character, a backslash, a bad escape, and escaped bytes that are not well-formed UTF-8 ("URL has an invalid path"). A normalized path over 1024 bytes ("Path is too long (max 1024 characters)").
+
+A second run of the function on its own page URL gives the same target. A property test proves it.
+
+### Keys
+
+| Thing | Key | Value |
+| --- | --- | --- |
+| Target | `(website_id, path)` | Unique index |
+| Active page scan | `target_id` | At most one `pending` or `running` row (partial unique index) |
+| Cooldown | `target_id` | 1 hour after `completed_at`, the value of a site scan. A request in the cooldown gets the stored report and takes no quota unit. |
+| Site cooldown | `website_id` | No change. A page scan does not start, block or reuse a site scan, and the reverse. |
+| Workflow | page scan id | Idempotency key, as for a site scan |
+| Runner host, progress hub | page scan id | Durable Object name, as for a site scan |
+| R2 document | `page-scans/<id>.json` | Create-only |
+| HTML of the result page | none | `private, no-cache`, as each scan page |
+| API answers | none | The default of the frame |
+
+A page scan id and a site scan id are both random UUIDs. The workflow payload carries the kind, so a lookup never depends on which table holds an id.
+
+## Checkpoint scopes
+
+Proposal. Not final until the maintainer agrees.
+
+- `page`: the checkpoint judges the scanned page. Its evidence is the HTML, the headers or the status of that page. It can read an origin file to judge the page (robots.txt for 1.2).
+- `origin`: the checkpoint probes a fixed location of the origin or DNS. The result is the same for each page of the origin.
+- `site`: the checkpoint judges a fact about the site and reads it from the home page or from links on the home page. A page scan cannot measure it.
+
+| Scope | Role | Checkpoints |
+| --- | --- | --- |
+| `page` | gate | 1.8 |
+| `page` | headline, Access and discovery | 1.2, 1.5 |
+| `page` | headline, Readable content | 3.1, 3.2, 3.12, 3.6, `ia.semantic-structure`, 3.5, 3.7, 2.3, 2.4, 2.6, 2.7, 2.8 |
+| `page` | headline, Interaction | 3.13, 3.14, 3.9, 3.10, 3.11, 3.15 |
+| `page` | bonus | 1.7, 1.9, 1.6 |
+| `page` | informational | 4.1, 4.7, 4.9, 5.10, 5.11 |
+| `page` | hygiene | 5.1, 5.3, 5.4, 5.5, 5.6, 5.9 |
+| `page` | usage preference | te.6 |
+| `origin` | headline, Access and discovery | 1.1, 1.3, 1.13 |
+| `origin` | headline, Agent interfaces | 4.5, 4.17, 4.19, 4.22, 4.20, `ia.agent-auth-metadata` |
+| `origin` | bonus | 1.4, 4.3, 4.4, 4.18, 4.10, 4.11, 4.23, 4.25, 5.7 |
+| `origin` | informational | 4.12, 4.13, 4.14, 4.15, 4.16, 4.26, 1.14 |
+| `origin` | usage preference | te.2, te.3, te.4, te.7 |
+| `site` | headline, Readable content | `ia.site-identity-schema`, 2.9 |
+| `site` | bonus | 1.15, 4.21, 4.24, 4.28, 4.29, 4.30 |
+| `site` | informational | 4.27 |
+
+The table holds each of the 74 checkpoints of `2027-01` one time: 36 `page`, 29 `origin` and 9 `site`.
+
+Notes on the choices that are not obvious:
+
+- `ia.site-identity-schema` reads the page HTML, but it asks for an `Organization` or `WebSite` node of the site. An inner page without that node is correct. So the scope is `site`.
+- 1.13 probes a root path, but it compares the answer with the scanned page as the home page. The fact is a fact of the origin. A page scan does not run it.
+- 4.4 and 4.18 are mostly origin probes. A catalog link on the page can also give the card. The site scan covers both sources, so the scope is `origin`.
+- 1.9 is `page`: the advertisement is in the headers and the head of the page.
+
+The catalog gives the scope for each version. A later version can change it.
+
+## The page score
+
+Proposal. Not final until the maintainer agrees.
+
+- The gate is 1.8 on the scanned page. A fail gives `not_measurable` with the reasons of the version (`access_challenge`, `access_blocked`, `access_error`). A 404 of the path is `access_error`.
+- Each headline category keeps its weight: Access and discovery 35, Readable content 35, Interaction 15. Agent interfaces has no page checkpoint, so its weight leaves the sum.
+- A category percentage is the earned points over the applicable points of its page checkpoints. The points are the points of the version.
+- The rules R1 to R5, R7 and R10 of [methodology-2027-01.md](methodology-2027-01.md) apply without change: the points of the version, contract errors, the rounding rule, "not measured" with its 25 percent limit, categories without an applicable checkpoint, and score impacts. The Interaction rule of section 1.5 of that document also applies.
+- The page score is the weighted mean of the scored categories. A scan without a page score has no category percentage.
+- No letter grade. The colour of the number uses the grade bands of the version.
+- The bonus, hygiene, informational and usage preference panels show their page checkpoints. They never change the page score.
+
+Known weakness: Access and discovery has only two page checkpoints (1.2 and 1.5), and most pages pass both. The category then gives 35 percent of the score to most pages (inferred). The rule is measured on the home pages of recorded scans before the number is public: the distribution, the rank correlation with the site score, and the number of pages with 100 percent in the category. The alternative: the page score uses Readable content and Interaction only, and the access checkpoints are a pass or fail list above the score.
+
+## What the scanner changes for a page
+
+The scanner gets the target kind (`site` or `page`) as an input. The default is `site`, and each new code path runs only for `page`. A replay of the recorded scans proves that the site results stay equal.
+
+| Checkpoint | Today | For a page target |
+| --- | --- | --- |
+| 1.2 | "Disallowed" tests the root path `/` | Test the path of the target. With `Disallow: /` and `Allow: /docs/`, a page under `/docs/` is allowed. |
+| 1.8 | The texts say "home page" | Page texts in English and Dutch |
+| 1.5, 1.7, 1.9 | Code examples show `https://<domain>/` | Show the target URL |
+| Each `origin` and `site` checkpoint | Runs | Does not run. The page document does not hold it. |
+| The authenticity probe of 1.8 | One request to a missing path of the origin | Not sent |
+| Industry classifier | Reads the scanned page | Does not run. Only a site scan sets the category of a website. |
+
+Requests of one page scan to the scanned origin (inferred, to measure): the page (one more after 2 s when the gate fails), robots.txt, the Markdown request of 1.7, at most 3 link targets of 1.9 and at most 5 script files of 4.1. That is at most 12 requests. A test with the fixture transport asserts the bound.
+
+## Pipeline
+
+The pipeline of a page scan is the pipeline of a site scan (see [scan-pipeline.md](scan-pipeline.md)) with these differences:
+
+- **Workflow.** `ScanWorkflow` gets an optional payload field `kind: "page"`. A payload without the field is a site scan, so a workflow that runs during a deploy keeps its meaning. Each step takes its D1 functions from a lifecycle value of the kind: get, mark running, is running, complete, fail. The site value wraps the current `Scanning` functions without a change.
+- **Runner request.** The runner protocol gets an optional `target: "page"`. The runner passes it to the scanner. An old Worker with a new container, and the reverse, keep the site behavior.
+- **Completion.** The run step stores the page document under the new prefix and returns the checksum. The complete step writes one row update and `page_targets.last_scanned_at`. It writes no category row, no checkpoint row, no ranking projection and no website category.
+- **Deadline.** A page scan has its own deadline. Target: 60 s or less (guess, to measure).
+- **Scanner queue.** At most 2 of the 4 slots run a page scan at the same time. A site scan of a visitor then never waits behind 4 page scans.
+- **Cron sweep.** The sweep applies the same table of actions to `page_scans`.
+- **Cancel and progress.** `POST /api/v1/scans/{id}/cancel` and `GET /api/v1/scans/{id}/progress` look up the id in `scans` first, then in `page_scans`. Both objects already use the id as their name (fact 16).
+- **Log lines.** A log line of a page scan holds the scan id and the domain, not the path. A path can hold a token. A test reads the log lines of one page scan.
+
+## API and MCP shapes
+
+Each change is additive. `pnpm api:contract` must report no breaking change.
+
+### REST
+
+| Endpoint | Answer |
+| --- | --- |
+| `POST /api/v2/page-scans` with `{ "url": "https://example.com/docs/" }` | `202 PageScanAccepted` for a new or active scan. `200 PageReport` in the cooldown. `400` for a body that does not parse. `422` for a refused URL. `429` with `Retry-After` and `reason` (`scan_quota` or `page_scan_budget`). `503` when the quota or the workflow is not available. |
+| `GET /api/v2/page-scans/{id}?locale=en` | `200 PageReport` for a completed scan. `202 PageScanPending` for a pending or running scan. `200 PageScanEnded` for a failed or canceled scan. `404` for an unknown id. |
+| `GET /api/v2/scans/{domain}/pages/report?path=/docs/&locale=en` | `200 PageReport` of the newest completed page scan of the target. `404` without one. `422` for a bad path. |
+| `POST /api/v1/scans/{id}/cancel`, `GET /api/v1/scans/{id}/progress` | Also accept a page scan id |
+| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
+
+Each endpoint is in the `api` request bucket. `POST` also takes the burst limit and the scan quota (see "Abuse limits"). No endpoint lists the targets of a domain (D9). With the flag off, each new route gives 404.
+
+`PageScanAccepted`:
+
+```json
+{
+  "id": "0b0f...",
+  "status": "pending",
+  "methodology_version": "2027-01",
+  "target": { "url": "https://example.com/docs/", "domain": "example.com", "path": "/docs/" },
+  "poll_url": "/api/v2/page-scans/0b0f...",
+  "retry_after": 5,
+  "message": "Page scan started.",
+  "cancel_token": "..."
+}
+```
+
+`PageReport`:
+
+```json
+{
+  "schema_version": "page-1",
+  "id": "0b0f...",
+  "status": "completed",
+  "methodology_version": "2027-01",
+  "target": {
+    "url": "https://example.com/docs/",
+    "final_url": "https://example.com/docs/",
+    "domain": "example.com",
+    "path": "/docs/"
+  },
+  "outcome": { "status": "scored", "reason": null },
+  "page_score": 82,
+  "score_bands": [[75, "good"], [60, "fair"], [0, "poor"]],
+  "access_gate": null,
+  "categories": [
+    {
+      "id": "readable_content",
+      "label": "Readable content",
+      "weight": 35,
+      "state": "scored",
+      "percentage": 78,
+      "checkpoints": [{ "checkpoint_id": "3.1", "scope": "page", "status": "pass" }]
+    }
+  ],
+  "panels": [],
+  "issues": [],
+  "site": {
+    "domain": "example.com",
+    "overall_score": 88,
+    "letter_grade": "B",
+    "methodology_version": "2027-01",
+    "scanned_at": "2026-12-20T10:00:00.000000Z",
+    "report_url": "https://isagentready.com/en/scan/example.com"
+  },
+  "scanned_at": "2026-12-22T10:00:11.000000Z",
+  "report_url": "https://isagentready.com/en/scan/example.com/pages/0b0f..."
+}
+```
+
+- A checkpoint has the fields of a contract 4.0 checkpoint plus `scope`.
+- `site` is the newest completed site scan of the domain at the time of the request, or `null`. It is context, not a part of the stored result.
+- `access_gate` has the shape of contract 4.0 when the gate fails.
+- `issues` are sorted by their effect on the page score. `score_impact` is `null` without a page score (rule R10).
+
+### MCP
+
+| Tool | Input | Output |
+| --- | --- | --- |
+| `scan_page` | `url` (required), `locale` | A started state with the id, the target and the report URL, or the `PageReport` in the cooldown |
+| `get_page_results` | `url` (required), `locale`, `only_failing` | The `PageReport`, a pending state, or `not_found` |
+
+- `scan_page` takes the burst limit and the quota, as `scan_website` does. It has the annotations of `scan_website`.
+- `scan_website`, `get_scan_results` and `compare_websites` do not change.
+- The server card and the tool lists of the discovery documents get the two tools only when the flag is on.
+
+### A2A
+
+No change. A task is a site scan.
+
+## UI states
+
+The funnel of a site scan does not change. A URL with a path still starts a site scan by default.
+
+### Entry
+
+| State | What the visitor sees |
+| --- | --- |
+| A URL without a path | As today |
+| A URL with a path, while the visitor types | One line under the field: "We scan the whole site example.com." and a text button "Scan only this page" |
+| A posted URL with a path, without JavaScript | A site scan starts, as today. The scan page shows a notice card: "You entered a page URL. This is the result for the whole site." and a button to scan only that page. |
+| The page scan button | A same-site form post that starts the page scan |
+
+### The page scan route
+
+`/:locale/scan/<domain>/pages/<page scan id>`. The head always has `noindex, follow`. The page is not in the sitemap and has no Open Graph score image.
+
+| State | What the visitor sees |
+| --- | --- |
+| Queued, starting, running | The progress view of a site scan, with the label "Page scan" and the target path |
+| Completed, scored | The domain, the path and the label "Page scan". The page score with its colour band and without a letter. The three category tiles. The site card. The checkpoints, the signal panels, the history of this page and the next steps. |
+| Completed, redirected | A line under the header: "Redirected to <final URL>" |
+| Completed, not measurable | "Not measurable" in place of the score, the gate facts and the remedy. A 404 has its own text. |
+| Completed, incomplete | The reason, no score, and the checkpoints that were measured |
+| Failed, canceled, stale | The failed view of a site scan, with "Try again" |
+| Cooldown | The stored result and "This page was scanned recently." |
+| Scan limit or page scan budget of the site | A text with the minutes to wait (429) |
+| Refused URL or path | The form with the message (422) |
+| Unknown id, or an id of another domain | "Scan Not Found" with status 404 |
+| Flag off | The same 404 |
+
+A page scan has no badge card, no PDF report form, no share menu, no compare action, no rank and no industry.
+
+The site card shows the site grade, the score, the date and a link to the site report. Without a site scan, it shows "No site scan yet" and a button that starts one.
+
+The path is text of the visitor. The page bounds it and shows control and bidi characters as escapes.
+
+## Abuse limits
+
+A page scan lets a stranger name a path on a third-party origin. The limits bound the load on that origin, the load on the scanner and the stored data.
+
+| Limit | Value | Store | New |
+| --- | --- | --- | --- |
+| URL rules of a site scan (scheme, host, port, credentials, private address) | As today | `scanTarget` | No |
+| Path rules, query and fragment removed | 1024 bytes | `pageTarget` | Yes |
+| Private address at connect time, each redirect checked | As today | The runner and the pinned transport | No |
+| Starts per address | 20 per minute, shared with site scans | Rate Limiting binding | No |
+| New scans per address | 100 per hour, shared with site scans (`scan:<ip>`) | `ScanQuotaCounter` | No |
+| New page scans per website | 60 per hour | `ScanQuotaCounter` | Yes |
+| New page scans per address and website | 10 per hour | `ScanQuotaCounter` | Yes |
+| Active page scans per target | 1 | D1 partial unique index | Yes |
+| Cooldown per target | 1 hour | D1 | Yes |
+| Page scans in the scanner queue | 2 of 4 slots | `admission.ts` | Yes |
+| Requests of one page scan to its origin | At most 12 (to measure) | Scanner test | Yes |
+| Deadline of one page scan | 60 s (to measure) | Runner host | Yes |
+| Request bucket of the API | 100 per hour per address (`api`), 1000 for `mcp` | Frame | No |
+
+- The values are design values. They can change before the feature is available.
+- The buckets use the existing quota Durable Object class.
+- The Worker takes the units of all buckets in key order. A denial gives the units back, as today.
+- 60 page scans of 12 requests are at most 720 requests per hour to one origin, 0.2 requests per second (inferred).
+
+Known limits that stay:
+
+| Limit | Effect | Why it stays |
+| --- | --- | --- |
+| A person can use the hourly page budget of a domain | Six addresses can block new page scans of one domain for the hour. Stored results stay readable. | A site scan has the same property through its cooldown. A budget for a verified owner needs an ownership proof for a path. |
+| A path can be a link with a side effect on GET | The scanner sends one GET to a path that a stranger names | Each link preview service does the same. The query is removed, and the scanner identity is public. |
+| A page report is public for a person who has its id, or who knows the domain and the exact path | A scan of a private path makes its report readable by that path | No list endpoint, `noindex`, and no path in a log line. The page says that results are public. |
+
+## What stays root only
+
+| Feature | Why |
+| --- | --- |
+| The site grade and the v1, v3 and v4 site reports | They read `scans` (fact 13) |
+| Rankings, the rank of a site, the industry | Fact 10 |
+| The badge | Fact 11 |
+| The sitemap, the Open Graph score image, the indexed scan page | Fact 12. A page scan is `noindex`. |
+| Monitoring: baseline, policy, runs, alerts | Fact 14. A page needs an ownership proof for a path. |
+| Benchmarks and the checkpoint rates | They read the checkpoint rows of `scans` |
+| The outcome timeline | It reads scans by website |
+| The PDF report and the lead form | `report_requests.scan_id` refers to `scans` |
+| Compare pages, `compare_websites` | They compare two site scans |
+| A2A tasks | A task is a site scan |
+| The `origin` and `site` checkpoints | A page scan does not run them |
+| Site audits | A crawl of a site with its own tables (`site_audit_*`) |
+
+## Proof that the site grade and the rankings do not change
+
+Each change of shared code runs these checks. The first four are the gate for a merge.
+
+| # | Invariant | Check |
+| --- | --- | --- |
+| I1 | A page scan writes no row in `scans`, `scan_categories` or `scan_checkpoints`, and changes no ranking column of `websites`, no row of `unranked_results` and no ranking count | Stack lane: a checksum of each of those tables before and after a page scan to each end state (completed, not measurable, failed, canceled) |
+| I2 | The scanner gives the same site result | A replay of the recorded scans before and after the change: the same outcome, score, grade, surfaces and status of each checkpoint |
+| I3 | The public contract has no breaking change | `pnpm api:contract` |
+| I4 | The answers of the existing endpoints stay equal | The tests of the existing endpoints in `apps/api/test` |
+| I5 | A website row that a page scan created is in no ranking, no sitemap, no rankings search result and no home page count | Stack lane: a page scan of a new fixture host, then a read of the rankings, the sitemap and the rankings search |
+| I6 | A site scan and a page scan of one website run at the same time without an effect on each other | Stack lane with two requests |
+| I7 | A workflow payload without `kind` runs as a site scan | Unit test of the pipeline with an old payload |
+| I8 | `GET /api/v1/scan/{domain}` of a domain with only page scans answers 404, as today for a domain without a scan | API test |
+
+When I2 finds a difference, the change alters a score. It then needs a decision of the maintainer before the merge.

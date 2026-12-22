@@ -2,7 +2,7 @@
 
 Status: phase 6 of the migration plan. Date: 2026-12-03.
 
-This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth.
+This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth. [Page scans](page-scans.md) describes the planned page scan endpoints. They are not available yet.
 
 ## Layout
 
