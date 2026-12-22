@@ -34,6 +34,7 @@ beforeAll(async () => {
       lib: { entry, formats: ["iife"], name: "page", fileName: () => "page.js" },
     },
   });
+  browser = await chromium.launch();
 }, 120_000);
 
 afterAll(async () => {
@@ -71,35 +72,49 @@ const traverse = (page: Page, delta: number): Promise<void> =>
     delta,
   );
 
-/** The path of the browser after the history had time for each traversal that it started. */
-const settledPath = async (page: Page): Promise<string> => {
+/**
+ * The path of the browser and the path of the router history, after the history had time for
+ * each traversal that it started.
+ */
+const settled = async (
+  page: Page,
+): Promise<{ readonly browser: string; readonly router: string }> => {
   await page.waitForTimeout(300);
-  return page.evaluate(() => window.location.pathname);
+  return page.evaluate(() => ({
+    browser: window.location.pathname,
+    router: Reflect.get(window, "hydration").history.location.pathname,
+  }));
 };
 
 /**
- * Makes the history entries Privacy, About and Contact with pushes of the router, goes Back to
- * About, and reloads About. The hydration of the new document does not end before the test ends
+ * Makes one history entry for each path with pushes of the router, goes to the entry at
+ * `current`, and reloads it. The hydration of the new document does not end before the test ends
  * it.
  */
-const reloadAboutBetweenPrivacyAndContact = async (page: Page): Promise<void> => {
-  await page.goto(`${origin}/en/privacy`);
-  await page.evaluate(async () => {
+const reloadEntry = async (
+  page: Page,
+  paths: ReadonlyArray<string>,
+  current: number,
+): Promise<void> => {
+  await page.goto(`${origin}${paths[0] ?? "/"}`);
+  await page.evaluate(async (later) => {
     const hydration = Reflect.get(window, "hydration");
     await hydration.endHydration();
-    hydration.history.push("/en/about");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    hydration.history.push("/en/contact");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  await traverse(page, -1);
-  expect(await page.evaluate(() => window.location.pathname)).toBe("/en/about");
+    for (const next of later) {
+      hydration.history.push(next);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }, paths.slice(1));
+  if (current !== paths.length - 1) {
+    await traverse(page, current - (paths.length - 1));
+  }
+  expect(await page.evaluate(() => window.location.pathname)).toBe(paths[current]);
   await page.reload();
 };
 
 /**
- * Registers a blocker that waits until the test calls `window.answer()`. It then refuses the first
- * question and allows the others. `window.asked` lists the questions.
+ * Registers a blocker that waits with each traversal question until the test answers it with
+ * `answer`. It allows each push and each replace at once. `window.asked` lists the questions.
  */
 const registerWaitingBlocker = (page: Page): Promise<void> =>
   page.evaluate(() => {
@@ -107,40 +122,51 @@ const registerWaitingBlocker = (page: Page): Promise<void> =>
     const answers: Array<(refuse: boolean) => void> = [];
     const asked: Array<string> = [];
     Reflect.set(window, "asked", asked);
-    Reflect.set(window, "answer", () => {
-      answers.forEach((answer, index) => answer(index === 0));
-    });
+    Reflect.set(window, "answers", answers);
     hydration.history.block({
       enableBeforeUnload: false,
       blockerFn: ({ action, nextLocation }: { action: string; nextLocation: Location }) => {
+        if (action === "PUSH" || action === "REPLACE") {
+          return false;
+        }
         asked.push(`${action} ${nextLocation.pathname}`);
         return new Promise<boolean>((resolve) => answers.push(resolve));
       },
     });
   });
 
+/** Waits for the question with the number `index`, and answers it. */
+const answer = async (page: Page, index: number, refuse: boolean): Promise<void> => {
+  await page.waitForFunction((count) => Reflect.get(window, "answers").length > count, index);
+  await page.evaluate(([number, value]) => Reflect.get(window, "answers")[number](value), [
+    index,
+    refuse,
+  ] as const);
+};
+
 const endHydration = (page: Page): Promise<void> =>
   page.evaluate(() => {
     void Reflect.get(window, "hydration").endHydration();
   });
 
-const answer = (page: Page): Promise<void> => page.evaluate(() => Reflect.get(window, "answer")());
-
 const asked = (page: Page): Promise<ReadonlyArray<string>> =>
   page.evaluate(() => Reflect.get(window, "asked"));
 
-describe("hydrationHistory in Chromium", () => {
+const privacyAboutContact = ["/en/privacy", "/en/about", "/en/contact"];
+
+// Each test waits for several traversals of the browser. A loaded machine needs more time than the
+// default of 5 seconds.
+describe("hydrationHistory in Chromium", { timeout: 30_000 }, () => {
   it("returns to the loaded entry when a blocker refuses a Back of the hydration", async () => {
     const page = await openTab();
-    await reloadAboutBetweenPrivacyAndContact(page);
+    await reloadEntry(page, privacyAboutContact, 1);
     await registerWaitingBlocker(page);
 
     await traverse(page, -1);
     await endHydration(page);
-    await page.waitForFunction(() => Reflect.get(window, "asked").length > 0);
-    await answer(page);
+    await answer(page, 0, true);
 
-    expect(await settledPath(page)).toBe("/en/about");
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
     expect(await asked(page)).toEqual(["BACK /en/privacy"]);
     await page.close();
   });
@@ -149,19 +175,82 @@ describe("hydrationHistory in Chromium", () => {
     // Issue 234: the history applied the distance of the refused Back to the entry of the Forward,
     // and the browser went to Contact.
     const page = await openTab();
-    await reloadAboutBetweenPrivacyAndContact(page);
+    await reloadEntry(page, privacyAboutContact, 1);
     await registerWaitingBlocker(page);
 
     // A Back to Privacy during the hydration, and a Forward to About while the blocker waits.
     await traverse(page, -1);
     await endHydration(page);
     await traverse(page, 1);
-    await answer(page);
+    await answer(page, 0, true);
 
-    expect(await settledPath(page)).toBe("/en/about");
-    // The blockers get the URL of the browser, not the rendered URL, and one question for each
-    // traversal.
-    expect(await asked(page)).toEqual(["BACK /en/privacy", "FORWARD /en/about"]);
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    // The blockers get the URL of the browser, not the rendered URL. The visitor came back to the
+    // loaded entry, so no other question follows.
+    expect(await asked(page)).toEqual(["BACK /en/privacy"]);
+    await page.close();
+  });
+
+  it("asks again about the entry that shows after a traversal during a question", async () => {
+    // The visitor goes Back to Terms, Back to Privacy and Forward to Terms. The browser then
+    // shows the entry of the first question again. Before the fix, the browser stayed on Terms
+    // while the router reported About.
+    const page = await openTab();
+    await reloadEntry(page, ["/en/privacy", "/en/terms", "/en/about"], 2);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await traverse(page, -1);
+    await traverse(page, 1);
+    await answer(page, 0, true);
+    await answer(page, 1, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await asked(page)).toEqual(["BACK /en/terms", "BACK /en/terms"]);
+    await page.close();
+  });
+
+  it("goes back to the last allowed entry when a blocker refuses a later traversal", async () => {
+    // The blocker allows the Back to Privacy after the visitor went on to Contact. It then refuses
+    // Contact. Before the fix, the router reported Contact while the browser showed Privacy.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await traverse(page, 2);
+    await answer(page, 0, false);
+    await answer(page, 1, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/privacy", router: "/en/privacy" });
+    expect(await asked(page)).toEqual(["BACK /en/privacy", "GO /en/contact"]);
+    await page.close();
+  });
+
+  it("drops a navigation of the router during a question, and asks about the next Back", async () => {
+    // Before the fix, the push cleared the Forward entries. The `go(1)` of the refusal then did
+    // nothing, and the next Back went to Privacy without a question.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await page.waitForFunction(() => Reflect.get(window, "asked").length > 0);
+    await page.evaluate(() => {
+      const hydration = Reflect.get(window, "hydration");
+      void hydration.afterHydration(async () => hydration.history.push("/en/audits"));
+    });
+    await answer(page, 0, true);
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+
+    void page.evaluate(() => window.history.back());
+    await answer(page, 1, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await asked(page)).toEqual(["BACK /en/privacy", "BACK /en/privacy"]);
     await page.close();
   });
 });

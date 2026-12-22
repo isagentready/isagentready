@@ -211,6 +211,24 @@ describe("hydrationHistory", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
+  it("reads the beforeunload setting of a blocker at each unload", () => {
+    // The caller can change the field after the registration. A copy of the blocker kept the old
+    // value.
+    loadDocument("/en/about");
+    const hydration = startHistory();
+    const blocker: { enableBeforeUnload: boolean; blockerFn: () => boolean } = {
+      enableBeforeUnload: false,
+      blockerFn: () => false,
+    };
+    hydration.history.block(blocker);
+    blocker.enableBeforeUnload = true;
+
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+
+    expect(unload.defaultPrevented).toBe(true);
+  });
+
   it("tells the router about a change of its own history during the hydration", async () => {
     // The router replaces the entry, for example to write the canonical form of a fragment. The
     // history then shows the change already, but the router waits for its notification.
