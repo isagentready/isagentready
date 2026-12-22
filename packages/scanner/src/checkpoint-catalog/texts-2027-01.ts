@@ -60,9 +60,9 @@ const agentAuthMetadata: OwnTexts = {
   // The command prints the server URL and does not request it: the URL comes from
   // the site, and a value such as `-o/path` would be an option of curl.
   verify: {
-    command: `curl -sf https://{domain}/.well-known/oauth-protected-resource | jq -e 'select((.resource | startswith("https://")) and (.authorization_servers[0] | startswith("https://"))) | .authorization_servers[0]'`,
+    command: `curl -sf https://{domain}/.well-known/oauth-protected-resource | jq -e 'select(.resource | test("^https://{domain}(/|$)")) | first(.authorization_servers[] | select(startswith("https://")))'`,
     expect:
-      "the URL of the authorization server. Then check that its metadata has the same issuer and S256",
+      "the URL of the authorization server. Then check that its metadata has the same issuer, an https token or authorization endpoint and S256. One of the two documents must have scopes_supported",
   },
   nl: {
     fix_summary:
@@ -73,7 +73,7 @@ const agentAuthMetadata: OwnTexts = {
       "Geef WWW-Authenticate met resource_metadata terug op 401-responses.",
     ],
     verify_expect:
-      "de URL van de autorisatieserver. Controleer daarna of de metadata ervan dezelfde issuer en S256 heeft",
+      "de URL van de autorisatieserver. Controleer daarna of de metadata ervan dezelfde issuer, een https token- of autorisatie-endpoint en S256 heeft. Een van de twee documenten moet scopes_supported hebben",
   },
 };
 
@@ -138,7 +138,7 @@ const trainingToken: OwnTexts = {
     ],
   },
   verify: {
-    command: "curl -sf https://{domain}/robots.txt | grep -iE '^user-agent: *__usage_ai-training'",
+    command: `curl -sf https://{domain}/robots.txt | grep -iE '^[[:space:]]*user-agent[[:space:]]*:[[:space:]]*__usage_ai-training[[:space:]]*(#.*)?$'`,
     expect: "a User-agent line with __usage_ai-training",
   },
   nl: {

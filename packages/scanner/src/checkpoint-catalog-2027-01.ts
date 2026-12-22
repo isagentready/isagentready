@@ -129,7 +129,10 @@ const lifecycleOf = (
 });
 
 /** The source with the names, the texts and the links of the checkpoint itself. */
-const withOwnTexts = (source: Definition, rule: VersionCheckpoint): Definition => {
+export const withOwnTexts = <Source extends Definition>(
+  source: Source,
+  rule: VersionCheckpoint,
+): Source => {
   const { fix, verify, nl, ...texts }: OwnTexts = texts202701.get(rule.stableId) ?? {};
   const [name, nameNl] = names.get(rule.id) ?? [source.name, source.i18n.nl.name];
   return {
