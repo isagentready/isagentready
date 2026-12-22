@@ -186,6 +186,61 @@ describe("MonitoringAccessFlows consume", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  // A second link of the same setup must not take the visitor back before the proof.
+  it.effect("keeps the state of a setup that already waits for its proof", () =>
+    Effect.gen(function* () {
+      const { access, flows, sql, newSession, one } = yield* services;
+      const web = yield* website("a.example");
+      const issued = yield* access.issueSetupRequest({
+        websiteId: web.id,
+        email: "owner@example.com",
+        emailDigest: keyed(1),
+        locale: "en",
+        purpose: "setup",
+        setupExpiresAt: 100_000,
+        tokenDigest: digest(10),
+        requestExpiresAt: 50_000,
+      });
+      yield* access.activateRequest(issued.request.id);
+      yield* sql`UPDATE monitoring_pending_setups SET state = 'proof_pending', proof_method = 'file',
+        challenge_expires_at = 90_000 WHERE id = ${issued.setup.id}`;
+      const setup = Option.getOrThrow(yield* access.pendingSetup(issued.setup.id));
+      yield* flows.consume({
+        requestId: issued.request.id,
+        email: "owner@example.com",
+        emailDigest: keyed(1),
+        digests: [keyed(1)],
+        session: yield* newSession(30),
+        clause: { kind: "pending_setup", setup },
+      });
+      expect(
+        one(yield* sql`SELECT state FROM monitoring_pending_setups WHERE id = ${setup.id}`),
+      ).toEqual({ state: "proof_pending" });
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("moves the access digest of a site to the newest key on a sign-in", () =>
+    Effect.gen(function* () {
+      const { flows, sql, newSession, siteRequest, siteWithEmail, one } = yield* services;
+      const { siteId } = yield* siteWithEmail("a.example", "owner@example.com", 1);
+      const newest = { keyId: "k2", digest: digest(2) };
+      yield* flows.consume({
+        requestId: yield* siteRequest(siteId, "access", "owner@example.com", 1),
+        email: "owner@example.com",
+        emailDigest: newest,
+        digests: [newest, keyed(1)],
+        session: yield* newSession(30),
+        clause: { kind: "site_access", siteId, legacy: null, account: null },
+      });
+      expect(
+        one(
+          yield* sql`SELECT access_email_digest_key_id AS key_id, hex(access_email_digest) AS digest
+            FROM monitored_sites WHERE id = ${siteId}`,
+        ),
+      ).toEqual({ key_id: "k2", digest: Str.repeat(32)("02") });
+    }).pipe(Effect.provide(layer)),
+  );
+
   // Port of the `:change_email` clause: the new address gets the site, the
   // access-managed channel and an account session. The old sessions end.
   it.effect("moves a site to the account of a new access e-mail", () =>
@@ -1066,6 +1121,11 @@ describe("MonitoringAccessFlows removal of the former access", () => {
       const { siteA, siteB, oldAccount, oldSession, reauth, recovery, finalize } =
         yield* recoveredSetup;
       yield* finalize(yield* recovery("new@example.com", 1), 1);
+      // The event has the new token version. An event with an older version can exist already.
+      expect(
+        yield* sql`SELECT event_key FROM monitoring_events
+          WHERE monitored_site_id = ${siteA} AND kind = 'ownership_verified'`,
+      ).toEqual([{ event_key: "ownership:2:verified" }]);
       // The authority of the new address, so only the membership decides.
       const authorize = (siteId: string, requirement: "owner" | "manage" | "fresh_manage") =>
         access.statements.authorizeOwnedSite(
