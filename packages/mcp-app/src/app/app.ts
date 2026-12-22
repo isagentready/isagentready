@@ -10,6 +10,7 @@
  * - A text of a scanned site goes into the page as a text, never as HTML.
  */
 import {
+  type BridgeFailure,
   connectBridge,
   emptyContext,
   type HostContext,
@@ -51,6 +52,9 @@ const PRODUCT = "IsAgentReady";
 const REPORT_TOOL = "get_scan_results";
 /** A request waits this time for the connection. A slow host can still connect later. */
 const CONNECTION_MS = 30_000;
+/** The repeats of a text for the assistant that the host did not accept. */
+const CONTEXT_RETRIES = 3;
+const CONTEXT_RETRY_MS = 2000;
 
 /** The page of the view: the bar, the screen and the text for a screen reader. */
 interface Frame {
@@ -102,6 +106,10 @@ const needsRead = (result: ReportScreen["result"], language: Ui["language"]): bo
 const reportIn = (result: ReportScreen["result"]): Report | null =>
   result.kind === "report" ? result.report : null;
 
+/** A host without the model context answers `Method not found`. A repeat does not help then. */
+const canRepeat = (failure: BridgeFailure): boolean =>
+  failure.kind === "timeout" || (failure.kind === "refused" && failure.code !== -32_601);
+
 /** Whether the person waits for a scan. */
 const isWaiting = (screen: Screen): boolean =>
   (screen.kind === "scan" || screen.kind === "compare") && screen.phase.kind === "running";
@@ -120,8 +128,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   let context: HostContext = emptyContext;
   /** `openai/locale` of the call that opened the view, for a host that gives no locale in its context. */
   let callLocale: string | null = null;
-  /** The last text for the assistant. */
+  /** The last text for the assistant that the view sent. `null`: the host has not accepted the last one. */
   let told: string | null = null;
+  let stopRetry: () => void = () => undefined;
   /** Stops each timer of the current screen. */
   let stops: ReadonlyArray<() => void> = [];
   let connected: () => void = () => undefined;
@@ -256,8 +265,31 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     const text = JSON.stringify(blocks);
     if (bridge.status() === "connected" && text !== told) {
       told = text;
-      void bridge.updateModelContext(blocks);
+      void sendContext(blocks, text, CONTEXT_RETRIES);
     }
+  };
+
+  /**
+   * Sends the text again after a failure, because the host can still have an older
+   * one. A newer text ends the retries, so an old text never comes back.
+   */
+  const sendContext = async (
+    blocks: ReturnType<typeof contextOf>,
+    text: string,
+    retries: number,
+  ): Promise<void> => {
+    stopRetry();
+    const reply = await bridge.updateModelContext(blocks);
+    if (reply.ok || told !== text || !canRepeat(reply.failure)) {
+      return;
+    }
+    if (retries === 0) {
+      // The next change of the screen tries again.
+      told = null;
+      return;
+    }
+    const timer = setTimeout(() => void sendContext(blocks, text, retries - 1), CONTEXT_RETRY_MS);
+    stopRetry = () => clearTimeout(timer);
   };
 
   /** Shows a new screen. The focus goes to its heading. */
@@ -543,6 +575,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       onRefused: () => connected(),
       onTeardown: () => {
         stopTimers();
+        stopRetry();
         // Without the host, a control can do nothing.
         root.inert = true;
         window.removeEventListener("keydown", onKeyDown);

@@ -61,6 +61,8 @@ type ComparePhase =
   | { readonly kind: "running"; readonly slow: boolean; readonly sides: Sides }
   /** The view reads no more. The scans can still finish. */
   | { readonly kind: "stopped"; readonly sides: Sides }
+  /** Both sites have a report. The comparison needs a click, because its tool can start a scan. */
+  | { readonly kind: "scanned"; readonly sides: Sides }
   /** The scan of at least one site ended without a report. */
   | { readonly kind: "unfinished"; readonly sides: Sides }
   | { readonly kind: "limit"; readonly minutes: number }

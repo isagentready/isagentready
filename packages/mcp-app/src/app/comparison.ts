@@ -4,7 +4,7 @@
  * computes no gap and no difference.
  */
 import type { ToolResult } from "../bridge.ts";
-import { type Fields, fieldsOf, integerOf, isFields, listOf, stringOf } from "../values.ts";
+import { type Fields, fieldsOf, integerOf, listOf, stringOf } from "../values.ts";
 import { isSameSite } from "./address.ts";
 import { type Failure, failureOf, noAnswer, type Report } from "./report.ts";
 import type { Site } from "./state.ts";
@@ -25,7 +25,7 @@ interface AreaDelta {
 }
 
 /** Why the server compares no numbers. */
-type Obstacle = "methodology" | "score" | "checks";
+type Obstacle = "methodology" | "version" | "score" | "checks";
 
 export type Comparison = {
   readonly left: ComparedSite;
@@ -64,7 +64,8 @@ const siteOf = (value: unknown): ComparedSite | null => {
       };
 };
 
-const areaOf = (value: Fields): ReadonlyArray<AreaDelta> => {
+const areaOf = (item: unknown): ReadonlyArray<AreaDelta> => {
+  const value = fieldsOf(item);
   const id = stringOf(value["id"]);
   const left = integerOf(value["left"]);
   const right = integerOf(value["right"]);
@@ -74,12 +75,39 @@ const areaOf = (value: Fields): ReadonlyArray<AreaDelta> => {
     : [{ id, left, right, delta }];
 };
 
+/** The reasons of the server. An unknown reason is no usable answer. */
 const OBSTACLES: Readonly<Record<string, Obstacle>> = {
+  methodology_changed: "methodology",
+  methodology_unavailable: "version",
   score_unavailable: "score",
   evidence_unavailable: "checks",
 };
 
 const WINNERS = ["left", "right", "tie"] as const;
+
+type Pair = { readonly left: ComparedSite; readonly right: ComparedSite };
+
+/** The numbers of a comparison. `null`: the answer lacks a part of them, or has no usable part. */
+const numbersOf = (pair: Pair, content: Fields): Comparison | null => {
+  const winner = WINNERS.find((side) => side === content["winner"]);
+  const gap = integerOf(content["score_gap"]);
+  const deltas = listOf(content["category_deltas"]);
+  const areas = deltas.flatMap(areaOf);
+  const isComplete =
+    pair.left.score !== null &&
+    pair.right.score !== null &&
+    areas.length > 0 &&
+    areas.length === deltas.length;
+  return winner === undefined || gap === null || !isComplete
+    ? null
+    : {
+        ...pair,
+        comparable: true,
+        winner,
+        gap,
+        areas: areas.toSorted((before, after) => Math.abs(after.delta) - Math.abs(before.delta)),
+      };
+};
 
 /** `null`: the answer lacks a part of a comparison. */
 const comparisonOf = (content: Fields): Comparison | null => {
@@ -88,25 +116,11 @@ const comparisonOf = (content: Fields): Comparison | null => {
   if (left === null || right === null) {
     return null;
   }
-  if (content["comparable"] === false) {
-    const obstacle = OBSTACLES[stringOf(content["reason"]) ?? ""] ?? "methodology";
-    return { left, right, comparable: false, obstacle };
+  if (content["comparable"] === true) {
+    return numbersOf({ left, right }, content);
   }
-  const winner = WINNERS.find((side) => side === content["winner"]);
-  const gap = integerOf(content["score_gap"]);
-  return content["comparable"] !== true || winner === undefined || gap === null
-    ? null
-    : {
-        left,
-        right,
-        comparable: true,
-        winner,
-        gap,
-        areas: listOf(content["category_deltas"])
-          .filter(isFields)
-          .flatMap(areaOf)
-          .toSorted((before, after) => Math.abs(after.delta) - Math.abs(before.delta)),
-      };
+  const obstacle = OBSTACLES[stringOf(content["reason"]) ?? ""];
+  return obstacle === undefined ? null : { left, right, comparable: false, obstacle };
 };
 
 const sideOf = (value: unknown): SideState => {

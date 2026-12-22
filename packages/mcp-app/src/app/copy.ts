@@ -75,6 +75,8 @@ export const appCopy = (locale: Locale): AppConfig["copy"]["en"] => ({
   sameSite: m.web_enter_two_different_websites_26e77078({}, { locale }),
   refusedPair: m.web_the_scanner_cannot_compare_these_addresses_ad8682fb({}, { locale }),
   comparison: m.web_comparison_ab0aaa52({}, { locale }),
+  bothReady: m.web_both_scans_are_ready_57062417({}, { locale }),
+  noMethodology: m.web_the_methodology_of_at_least_one_f112a77d({}, { locale }),
   sideReady: m.web_scan_ready_865760f5({}, { locale }),
   scoreGap: m.web_score_gap_587e41f7({}, { locale }),
   higherScore: m.web_domain_has_the_higher_score_156102b4({ domain: "{domain}" }, { locale }),

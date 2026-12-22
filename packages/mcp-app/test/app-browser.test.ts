@@ -50,6 +50,18 @@ interface Scenario {
   readonly other?: string;
 }
 
+/** Both scans are complete, so the view asks for a click after its first poll. */
+const comparing = fieldsOf(fieldsOf(results["comparing"])["structuredContent"]);
+const bothCompleted: HostReply = {
+  kind: "result",
+  result: {
+    structuredContent: {
+      ...comparing,
+      right: { ...fieldsOf(comparing["right"]), status: "completed" },
+    },
+  },
+};
+
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
   report: { reply: result("v4"), state: "report" },
   older: {
@@ -92,6 +104,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     reply: result("v4"),
     state: "running",
     compare: result("comparing"),
+    other: "docs.isagentready.com",
+  },
+  "comparison with two reports": {
+    reply: result("v4"),
+    state: "scanned",
+    compare: bothCompleted,
     other: "docs.isagentready.com",
   },
   "comparison that fails": {

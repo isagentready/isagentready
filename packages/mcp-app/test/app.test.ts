@@ -658,8 +658,6 @@ describe("a host that does not answer the connection", () => {
     host.root.querySelector<HTMLElement>(".message-actions .button")?.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(host.calls()).toHaveLength(1);
-    // The text for the assistant has a timeout of 10 seconds. The call has one of 30 seconds.
-    await vi.advanceTimersByTimeAsync(10_000);
     expect(vi.getTimerCount()).toBe(1);
   });
 });

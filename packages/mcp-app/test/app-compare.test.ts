@@ -30,6 +30,11 @@ const reportOf = (domain: string, minutes: number): Fields => ({
   },
 });
 
+const speakDutch = (host: Host): Promise<void> =>
+  host.say({ method: "ui/notifications/host-context-changed", params: { locale: "nl" } });
+
+const comparesOf = (host: Host): number => names(host).filter((name) => name === COMPARE).length;
+
 const names = (host: Host): ReadonlyArray<unknown> => host.calls().map((call) => call.name);
 
 const clickButton = async (host: Host, label: string): Promise<void> => {
@@ -123,7 +128,12 @@ describe("the address fields", () => {
 
   it("come back when the scanner refuses an address, and keep the input", async () => {
     const host = await withComparison(toolError("Invalid", { code: "invalid_url" }), "10.0.0.1");
-    expect(host.text(".field-error")).toBe(en.refusedPair);
+    expect(host.all(".field-error")).toEqual([en.refusedPair]);
+    // The server does not tell which address it refuses, so neither field is marked.
+    expect(host.root.querySelector("[aria-invalid]")).toBeNull();
+    expect(document.activeElement?.id).toBe("left");
+    expect(document.activeElement?.getAttribute("aria-describedby")).toBe("pair-error");
+    expect(host.text("#pair-error")).toBe(en.refusedPair);
     const inputs = [...host.root.querySelectorAll("input")].map((input) => input.value);
     expect(inputs).toEqual(["isagentready.com", "10.0.0.1"]);
     await host.press("Escape");
@@ -160,18 +170,54 @@ describe("a comparison", () => {
     expect(document.activeElement?.textContent).toBe(en.comparison);
   });
 
-  it("puts the difference at the site with the lead, and names a tie", async () => {
+  it("puts the difference at the site with the lead, and the largest one first", async () => {
     const content = contentOf("compared");
+    const deltas = [
+      { id: "ai_content", left: 50, right: 60, delta: 10 },
+      { id: "semantics", left: 100, right: 60, delta: -40 },
+      { id: "security", left: 40, right: 60, delta: 20 },
+    ];
     const host = await withComparison({
-      structuredContent: {
-        ...content,
-        winner: "tie",
-        score_gap: 0,
-        category_deltas: [{ id: "semantics", left: 100, right: 60, delta: -40 }],
-      },
+      structuredContent: { ...content, winner: "left", score_gap: 33, category_deltas: deltas },
     });
-    expect(host.all(".lead")).toEqual(["+40", ""]);
-    expect(host.text(".gap p:last-child")).toBe(en.sameScore);
+    expect(host.all(".lead")).toEqual(["+40", "", "", "+20", "", "+10"]);
+    expect(host.text(".gap .score-value")).toBe("33");
+    expect(host.text(".gap p:last-child")).toContain("isagentready.com");
+
+    const tie = await withComparison({
+      structuredContent: { ...content, winner: "tie", score_gap: 0 },
+    });
+    expect(tie.text(".gap .score-value")).toBe("0");
+    expect(tie.text(".gap p:last-child")).toBe(en.sameScore);
+  });
+
+  it("shows no comparison and tells the assistant nothing when a part is missing", async () => {
+    const content = contentOf("compared");
+    const { category_deltas: areas, ...withoutAreas } = content;
+    const [area] = listOf(areas).map(fieldsOf);
+    for (const part of [
+      withoutAreas,
+      { ...content, category_deltas: [] },
+      { ...content, category_deltas: [area, { ...area, left: null }] },
+      { ...content, left: { domain: "isagentready.com" } },
+      { ...content, right: { ...fieldsOf(content["right"]), letter_grade: null } },
+      { ...content, winner: "both" },
+      { ...content, comparable: false, reason: "new_reason" },
+    ]) {
+      const host = await withComparison({ structuredContent: part });
+      expect([host.state(), host.text(".message p")]).toEqual(["compare failed", en.noAnswer]);
+      expect(contexts(host).at(-1)).toEqual([]);
+    }
+  });
+
+  it("tells that a methodology is not known", async () => {
+    const answer = { ...contentOf("compared"), comparable: false };
+    const host = await withComparison({
+      structuredContent: { ...answer, reason: "methodology_unavailable" },
+    });
+    expect(host.text(".notice p")).toBe(en.noMethodology);
+    await speakDutch(host);
+    expect(host.text(".notice p")).toBe(nl.noMethodology);
   });
 
   it("shows no numbers for results that cannot be compared", async () => {
@@ -190,7 +236,7 @@ describe("a comparison", () => {
     expect(blocked.all(".notice button")).toEqual([]);
   });
 
-  it("reads only the site that still runs, and compares when both are ready", async () => {
+  it("reads only the site that still runs, and compares after a click", async () => {
     const host = await withComparison(results["comparing"], "docs.isagentready.com");
     expect(host.all(".side-state")).toEqual([en.sideReady, en.scanning]);
     await vi.advanceTimersByTimeAsync(4000);
@@ -202,14 +248,41 @@ describe("a comparison", () => {
     await vi.advanceTimersByTimeAsync(4000);
     expect(host.text(".elapsed")).toBe("0:08");
     await host.answer(reportOf("docs.isagentready.com", 0));
+    expect([host.state(), host.text(".message h2")]).toEqual(["compare scanned", en.bothReady]);
     expect(host.all(".side-state")).toEqual([en.sideReady, en.sideReady]);
-    expect(names(host)).toEqual([READ, COMPARE, READ, READ, COMPARE]);
+    // The tool can start a scan when the hour of the first scan is over. So the view does not call it.
+    await vi.advanceTimersByTimeAsync(7_200_000);
+    expect(names(host)).toEqual([READ, COMPARE, READ, READ]);
+    await clickButton(host, en.scanCompare);
+    expect(comparesOf(host)).toBe(2);
     const content = contentOf("compared");
     const docs = { ...fieldsOf(content["right"]), domain: "docs.isagentready.com" };
     await host.answer({ structuredContent: { ...content, right: docs } });
     expect(host.state()).toBe("compare ready");
-    await vi.advanceTimersByTimeAsync(400_000);
-    expect(host.calls()).toHaveLength(5);
+    await host.press("Escape");
+    expect(host.state()).toBe("pair");
+  });
+
+  it("tells a screen reader the state of each site", async () => {
+    const host = await withComparison(undefined, "docs.isagentready.com");
+    await speakDutch(host);
+    await host.answer(results["comparing"]);
+    expect(host.status()).toBe(
+      `isagentready.com: ${nl.sideReady}, docs.isagentready.com: ${nl.scanning}`,
+    );
+    await vi.advanceTimersByTimeAsync(4000);
+    await host.answer(resultFor("notFound", "docs.isagentready.com"));
+    expect(host.status()).toContain(
+      `isagentready.com: ${nl.sideReady}, docs.isagentready.com: ${nl.scanUnfinished}`,
+    );
+  });
+
+  it("ignores the answer for a comparison that the person left", async () => {
+    const host = await withComparison();
+    await host.press("Escape");
+    await host.answer(results["compared"]);
+    expect(host.state()).toBe("pair");
+    expect(contexts(host).at(-1)).toEqual([]);
   });
 
   it("names the site whose scan did not finish, and scans again after a click only", async () => {
@@ -234,16 +307,15 @@ describe("a comparison", () => {
     expect(names(host)).toEqual([READ, COMPARE, READ, READ]);
   });
 
-  it("starts no scan for a report that is older than the scan of this comparison", async () => {
-    // The first call gave no answer. A second call would start a scan without a click.
+  it("shows both reports as ready after a timeout, also when one is old", async () => {
     const host = await withComparison();
     await vi.advanceTimersByTimeAsync(34_000);
-    await host.answer(reportOf("isagentready.com", 2), 2);
+    await host.answer(reportOf("isagentready.com", 1), 2);
     await host.answer(reportOf("fallow.tools", 90), 3);
-    expect(host.state()).toBe("compare unfinished");
-    expect(host.all(".side-state")).toEqual([en.sideReady, en.scanUnfinished]);
+    expect(host.state()).toBe("compare scanned");
+    expect(host.all(".side-state")).toEqual([en.sideReady, en.sideReady]);
     await vi.advanceTimersByTimeAsync(400_000);
-    expect(names(host).filter((name) => name === COMPARE)).toHaveLength(1);
+    expect(comparesOf(host)).toBe(1);
   });
 
   it("shows no comparison of other sites", async () => {
@@ -270,21 +342,19 @@ describe("a comparison", () => {
 
   it("tells after 120 seconds that it is slow, and stops after 5 minutes", async () => {
     const host = await withComparison(results["comparing"], "docs.isagentready.com");
-    for (let read = 0; read < 80 && host.state() === "compare running"; read += 1) {
-      if (host.text(".slow") === en.scanSlow) {
-        expect(read).toBeGreaterThanOrEqual(29);
-      }
+    for (let read = 1; read < 75; read += 1) {
       await vi.advanceTimersByTimeAsync(4000);
-      if (host.state() === "compare running") {
-        await host.answer(running);
-      }
+      // The line comes at 120 seconds: read 30.
+      expect(host.text(".slow"), `read ${read}`).toBe(read < 30 ? "" : en.scanSlow);
+      await host.answer(running);
     }
+    expect(host.state()).toBe("compare running");
+    await vi.advanceTimersByTimeAsync(4000);
     expect(host.state()).toBe("compare stopped");
     expect(host.text(".message p")).toBe(en.compareStoppedBody);
     const count = host.calls().length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(host.calls()).toHaveLength(count);
-    expect(count).toBeLessThan(80);
     // "Check again" only reads, and only the site without a report.
     await clickButton(host, en.checkAgain);
     await vi.advanceTimersByTimeAsync(4000);
@@ -394,6 +464,71 @@ describe("the text for the assistant", () => {
     const blocked = await withComparison(results["notComparable"], "webmcpaudit.com");
     expect(lastText(blocked)).toContain("Comparable: no.");
     expect(lastText(blocked)).toContain("webmcpaudit.com: No score");
+  });
+
+  it("follows the language of the report", async () => {
+    const host = await withPair();
+    await host.press("Escape");
+    await speakDutch(host);
+    await host.answer(results["v4Dutch"]);
+    expect(lastText(host)).toContain("https://isagentready.com/nl/scan/isagentready.com");
+    expect(lastText(host)).toContain("Toegang en vindbaarheid");
+  });
+
+  it("sends the newest text again until the host accepts it", async () => {
+    const host = startHost({ acceptsContext: false });
+    await host.connect();
+    const answerContext = async (message: Fields): Promise<void> => {
+      const request = host.sent.findLast((item) => item["method"] === "ui/update-model-context");
+      await host.say({ id: request?.["id"], ...message });
+    };
+    const refused = { error: { code: -32_000, message: "Busy" } };
+    await answerContext({ result: {} });
+    await host.openSite("isagentready.com");
+    await host.answer(results["v4"]);
+    await answerContext({ result: {} });
+    await host.press("Escape");
+    expect(contexts(host)).toHaveLength(3);
+    // The host still has the report. The empty list goes again, and not the report.
+    await answerContext(refused);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(contexts(host)).toHaveLength(4);
+    expect(contexts(host).at(-1)).toEqual([]);
+    // A newer text ends the repeats of the older one.
+    await answerContext(refused);
+    await host.click(".site");
+    await host.answer(results["v4"]);
+    expect(lastText(host)).toContain("report in view: isagentready.com");
+    await answerContext({ result: {} });
+    const count = contexts(host).length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contexts(host)).toHaveLength(count);
+  });
+
+  it("does not repeat an older text when its refusal comes late", async () => {
+    const host = startHost({ acceptsContext: false });
+    await host.connect();
+    const first = host.sent.at(-1);
+    await host.openSite("isagentready.com");
+    await host.answer(results["v4"]);
+    expect(contexts(host)).toHaveLength(2);
+    await host.say({ id: host.sent.at(-1)?.["id"], result: {} });
+    await host.say({ id: first?.["id"], error: { code: -32_000, message: "Busy" } });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(contexts(host)).toHaveLength(2);
+  });
+
+  it("sends a text one time to a host that has no model context, and four times to a silent one", async () => {
+    const without = startHost({ acceptsContext: false });
+    await without.connect();
+    const request = without.sent.at(-1);
+    await without.say({ id: request?.["id"], error: { code: -32_601, message: "Not found" } });
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(contexts(without)).toHaveLength(1);
+    const silent = startHost({ acceptsContext: false });
+    await silent.connect();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(contexts(silent)).toHaveLength(4);
   });
 
   it("has at most 1200 characters, also with long names", async () => {

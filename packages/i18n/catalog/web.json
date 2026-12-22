@@ -11906,6 +11906,34 @@
           "De scans kunnen nog worden afgerond. Controleer de status opnieuw."
         ]
       }
+    },
+    {
+      "id": "web_both_scans_are_ready_57062417",
+      "context": null,
+      "msgid": "Both scans are ready.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Both scans are ready."
+        ],
+        "nl": [
+          "Beide scans zijn klaar."
+        ]
+      }
+    },
+    {
+      "id": "web_the_methodology_of_at_least_one_f112a77d",
+      "context": null,
+      "msgid": "The methodology of at least one scan is not known, so the results cannot be compared.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The methodology of at least one scan is not known, so the results cannot be compared."
+        ],
+        "nl": [
+          "De methodologie van minstens een scan is niet bekend. De resultaten kunnen daarom niet worden vergeleken."
+        ]
+      }
     }
   ]
 }

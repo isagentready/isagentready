@@ -1,12 +1,13 @@
 /**
  * The flow of a comparison. `compare_websites` starts a scan for each site
- * without a recent one, so it runs only after a click on a button with the word
- * "Scan". While a scan runs, the flow reads the reports, which starts nothing.
+ * without a recent one. So each call of it follows a click on a button with the
+ * word "Scan", also the call after the scans. While a scan runs, the flow reads
+ * the reports, which starts nothing.
  */
 import { addressOf, isSameSite } from "./address.ts";
 import { compareResultFor, type SideState, type Sides } from "./comparison.ts";
-import { compareEnd, obstacleText, winnerText } from "./compare-view.ts";
-import { type Failure, noAnswer, type Report, type SiteResult } from "./report.ts";
+import { compareEnd, obstacleText, sidesText, winnerText } from "./compare-view.ts";
+import { type Failure, noAnswer, type SiteResult } from "./report.ts";
 import { isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
 import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
@@ -35,13 +36,6 @@ const problemOf = (left: Site | null, right: Site | null): PairScreen["problem"]
   return isSameSite(left.domain, right.domain) ? "same" : null;
 };
 
-/** A scan of the last hour starts no new scan. The rest of the hour is for the call. */
-const RECENT_MS = 50 * 60_000;
-
-/** The server started no scan for a site whose report is older. A new comparison would then start one. */
-const isRecent = ({ scannedAt }: Report): boolean =>
-  scannedAt !== null && Date.now() - Date.parse(scannedAt) < RECENT_MS;
-
 interface SideRead {
   readonly state: SideState;
   /** `false`: no usable answer. The state is then the one before. */
@@ -51,7 +45,7 @@ interface SideRead {
 const sideAfter = (before: SideState, result: SiteResult): SideRead => {
   switch (result.kind) {
     case "report":
-      return { state: isRecent(result.report) ? "ready" : "failed", isAnswered: true };
+      return { state: "ready", isAnswered: true };
     case "not_found":
       return { state: "failed", isAnswered: true };
     case "running":
@@ -88,8 +82,9 @@ export const compareFlow = (shell: Shell): CompareFlow => {
     const ui = shell.ui();
     const { phase } = screen;
     const end = compareEnd(ui, phase);
+    const sides = "sides" in phase ? sidesText(ui, screen, phase.sides) : "";
     if (end !== null) {
-      shell.say(`${end.title} ${end.body}`);
+      shell.say([end.title, sides, end.body].filter(Boolean).join(" "));
     } else if (phase.kind === "ready") {
       const { comparison } = phase;
       const text = comparison.comparable
@@ -97,7 +92,7 @@ export const compareFlow = (shell: Shell): CompareFlow => {
         : obstacleText(ui, comparison);
       shell.say(`${ui.t("comparisonReady")} ${text}`);
     } else {
-      shell.say(`${ui.t("scanning")}: ${screen.left.domain}, ${screen.right.domain}`);
+      shell.say(sides);
     }
   };
 
@@ -113,13 +108,14 @@ export const compareFlow = (shell: Shell): CompareFlow => {
     return screen.kind === "compare" && screen.phase.kind === "running" ? screen.phase.sides : null;
   };
 
-  /** Shows the sides of a running comparison in their place. The focus stays. */
+  /** Shows the sides of a running comparison in their place, and tells them. The focus stays. */
   const setSides = (sides: Sides): void => {
     const { screen } = current(shell.state());
     if (screen.kind === "compare" && screen.phase.kind === "running") {
-      const phase = { ...screen.phase, sides };
-      shell.update(update(shell.state(), { ...screen, phase }));
+      const next = { ...screen, phase: { ...screen.phase, sides } };
+      shell.update(update(shell.state(), next));
       shell.redraw();
+      say(next);
     }
   };
 
@@ -157,7 +153,7 @@ export const compareFlow = (shell: Shell): CompareFlow => {
     return stepOf(left, right);
   };
 
-  /** Waits until both scans end, and then asks for the comparison one more time. */
+  /** Waits until both scans end. It does not call the tool again, because that can start a scan. */
   const wait = (screen: CompareScreen): void => {
     const { id } = current(shell.state());
     const isShown = (): boolean => current(shell.state()).id === id;
@@ -165,9 +161,10 @@ export const compareFlow = (shell: Shell): CompareFlow => {
       watchScan({
         read: () => readSides(screen, isShown),
         onEnd: (end) =>
-          end.left === "failed" || end.right === "failed"
-            ? setPhase(screen, { kind: "unfinished", sides: end })
-            : void call(screen),
+          setPhase(screen, {
+            kind: end.left === "failed" || end.right === "failed" ? "unfinished" : "scanned",
+            sides: end,
+          }),
         onNoAnswer: () => stopWait(screen),
       }),
     );
@@ -189,7 +186,7 @@ export const compareFlow = (shell: Shell): CompareFlow => {
     const { screen: previous } = current(before);
     if (cause.kind === "address" && previous.kind === "pair") {
       shell.show(replace(before, { ...previous, problem: "refused" }));
-      shell.focus('[aria-invalid="true"]');
+      shell.focus("[aria-describedby]");
       return;
     }
     setPhase(screen, cause.kind === "limit" ? cause : { kind: "failed", text });
@@ -266,7 +263,7 @@ export const compareFlow = (shell: Shell): CompareFlow => {
       return;
     }
     shell.redraw();
-    shell.focus('[aria-invalid="true"]');
+    shell.focus("[aria-describedby]");
   };
 
   return {

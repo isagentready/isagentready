@@ -1,6 +1,6 @@
 /** The two screens of a comparison: the address fields, and the result or its state. */
 import { add, el } from "../dom.ts";
-import type { ComparedSite, Comparison, SideState } from "./comparison.ts";
+import type { ComparedSite, Comparison, SideState, Sides } from "./comparison.ts";
 import type { AppText } from "./config.ts";
 import { progress } from "./scan-view.ts";
 import type { CompareScreen, PairScreen } from "./state.ts";
@@ -23,7 +23,16 @@ const PROBLEM_TEXT: Readonly<
   invalid_left: { left: "badAddress" },
   invalid_right: { right: "badAddress" },
   same: { right: "sameSite" },
-  refused: { right: "refusedPair" },
+  // The server does not tell which address it refuses, so the text is for both fields.
+  refused: {},
+};
+
+/** The text for two addresses of which the scanner refuses at least one. */
+const refusedLine = (ui: Ui, inputs: ReadonlyArray<HTMLElement>): Element => {
+  const line = el("p", "field-error", ui.t("refusedPair"));
+  line.id = "pair-error";
+  inputs.forEach((input) => input.setAttribute("aria-describedby", line.id));
+  return line;
 };
 
 export const pairView = (ui: Ui, screen: PairScreen): Element => {
@@ -53,7 +62,8 @@ export const pairView = (ui: Ui, screen: PairScreen): Element => {
   add(intro, heading(ui.t("compareTitle")), el("p", "muted", ui.t("compareBody")));
   const fields = el("div", "pair");
   add(fields, left.box, right.box);
-  add(view, intro, card("pair-card", fields, start));
+  const refusal = screen.problem === "refused" ? [refusedLine(ui, [left.input, right.input])] : [];
+  add(view, intro, card("pair-card", fields, ...refusal, start));
   return view;
 };
 
@@ -62,6 +72,17 @@ const SIDE_TEXT: Readonly<Record<SideState, AppText>> = {
   ready: "sideReady",
   failed: "scanUnfinished",
 };
+
+/** The state of both scans as one text, for a screen reader. */
+export const sidesText = (
+  ui: Ui,
+  { left, right }: Pick<CompareScreen, "left" | "right">,
+  sides: Sides,
+): string =>
+  [
+    `${left.domain}: ${ui.t(SIDE_TEXT[sides.left])}`,
+    `${right.domain}: ${ui.t(SIDE_TEXT[sides.right])}`,
+  ].join(", ");
 
 /** A site with the state of its scan. */
 const sideState = (ui: Ui, domain: string, state: SideState): Element => {
@@ -155,6 +176,7 @@ const comparable = (ui: Ui, comparison: Comparable): ReadonlyArray<Element> => [
 
 const OBSTACLE_TEXT = {
   methodology: "otherMethodology",
+  version: "noMethodology",
   score: "sideWithoutScore",
   checks: "otherChecks",
 } as const;
@@ -165,8 +187,23 @@ export const obstacleText = (
   { obstacle }: Extract<Comparison, { comparable: false }>,
 ): string => ui.t(OBSTACLE_TEXT[obstacle]);
 
-const scanBoth = (ui: Ui, { left, right }: CompareScreen): Element =>
-  button("button", ui.t("scanBoth"), () => ui.compare(left.url, right.url));
+/** Each of these texts has the word "Scan", because the tool can start a scan. */
+const compareButton = (
+  ui: Ui,
+  { left, right }: CompareScreen,
+  text: "scanBoth" | "scanCompare",
+): Element => button("button", ui.t(text), () => ui.compare(left.url, right.url));
+
+const endAction = (ui: Ui, screen: CompareScreen): Element => {
+  switch (screen.phase.kind) {
+    case "stopped":
+      return button("button", ui.t("checkAgain"), ui.retry);
+    case "scanned":
+      return compareButton(ui, screen, "scanCompare");
+    default:
+      return compareButton(ui, screen, "scanBoth");
+  }
+};
 
 const result = (ui: Ui, screen: CompareScreen, comparison: Comparison): ReadonlyArray<Element> => {
   const sites = [comparison.left, comparison.right];
@@ -185,7 +222,7 @@ const result = (ui: Ui, screen: CompareScreen, comparison: Comparison): Readonly
             ui.t("notComparable"),
             el("p", "", obstacleText(ui, comparison)),
             // A new scan gives a site without a score no score. Its report tells the reason.
-            ...(comparison.obstacle === "score" ? [] : [scanBoth(ui, screen)]),
+            ...(comparison.obstacle === "score" ? [] : [compareButton(ui, screen, "scanBoth")]),
           ),
         ]),
   ];
@@ -202,6 +239,8 @@ export const compareEnd = (
       return null;
     case "stopped":
       return { title: ui.t("scanStopped"), body: ui.t("compareStoppedBody") };
+    case "scanned":
+      return { title: ui.t("bothReady"), body: ui.t("compareBody") };
     case "unfinished":
       return { title: ui.t("scanUnfinished"), body: ui.t("pairUnfinished") };
     case "limit":
@@ -231,12 +270,8 @@ const body = (ui: Ui, screen: CompareScreen): ReadonlyArray<Element> => {
       ];
     default: {
       const end = compareEnd(ui, phase);
-      const action =
-        phase.kind === "stopped"
-          ? button("button", ui.t("checkAgain"), ui.retry)
-          : scanBoth(ui, screen);
       return [
-        ...(end === null ? [] : [message(end.title, end.body, action)]),
+        ...(end === null ? [] : [message(end.title, end.body, endAction(ui, screen))]),
         ...("sides" in phase ? [card("sides-card", states(phase.sides))] : []),
       ];
     }

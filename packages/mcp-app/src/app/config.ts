@@ -74,6 +74,8 @@ export type AppText =
   | "sameSite"
   | "refusedPair"
   | "comparison"
+  | "bothReady"
+  | "noMethodology"
   | "sideReady"
   | "scoreGap"
   | "higherScore"

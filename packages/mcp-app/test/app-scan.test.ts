@@ -212,10 +212,8 @@ describe("a running scan", () => {
     await host.press("Escape");
     expect(host.state()).toBe("home");
     // The test starts no other view before this: that would end this view.
-    const count = host.sent.length;
-    // The text for the assistant has a timeout of 10 seconds.
-    await vi.advanceTimersByTimeAsync(10_000);
     expect(vi.getTimerCount()).toBe(0);
+    const count = host.sent.length;
     await vi.advanceTimersByTimeAsync(400_000);
     expect(host.sent).toHaveLength(count);
   });
