@@ -114,7 +114,8 @@ Browser routes, under `/:locale` (`en` or `nl`):
 - `/monitoring/access`: confirm an access link.
 - `/monitoring/email/verify` and `/monitoring/recovery`: email and recovery
   forms, also with a `/:token` suffix.
-- `POST /monitoring/ownership/check`: queue an ownership check.
+- `POST /monitoring/ownership/check`: check the proof of a pending setup and answer
+  with the result. The queue does the later ownership checks.
 - `POST /monitoring/workspace`: save a site into the workspace.
 - `/monitoring/:site_id/legacy-access`: move a management-token holder to email
   access.
@@ -258,8 +259,9 @@ importers with a management token.
 4. For a crawler log, the owner selects one CSV file and clicks "Import".
 5. The page loads again. A status message confirms the import, and the batch appears
    in "Your imports".
-6. To delete a batch, the owner clicks "Delete import" and confirms the dialog. The
-   delete removes the batch and all of its daily totals.
+6. To delete a batch, the owner clicks "Delete import" and confirms the dialog. Without
+   JavaScript, the button deletes the batch without a dialog. The delete removes the
+   batch and all of its daily totals.
 
 The dashboard lists the imports. `GET /sites/:site_id/outcomes` gives the timeline
 with the daily totals.
@@ -277,7 +279,7 @@ with the daily totals.
 
 - Accepted file type: `.csv`.
 - One file for each upload field.
-- Search Console files: up to 2 MB each, 2,000 rows and 550 days.
+- Search Console files: up to 2 MB each. `Dates.csv` has at most 2,000 rows and 550 days.
 - Crawler log: up to 25 MB, 250,000 rows and 90 days.
 - Rate limit of the dashboard: 10 imports per site per hour and 30 imports per IP
   address per hour. Deletes do not count.
@@ -348,5 +350,7 @@ functions and the retry rules.
   counted failure is 5 minutes old or more.
 - When the proof is expired or lost, token routes that need a current proof
   return `404` until the owner proves ownership again.
-- A write to a site succeeds only when the site did not change after the read.
-  Tests in `packages/monitoring/test/` cover concurrent requests.
+- A write checks the values that it depends on again. For example, a new policy needs
+  the policy version that the request read and a current ownership. A change of
+  another setting does not stop that write. Tests in `packages/monitoring/test/` cover
+  concurrent requests.
