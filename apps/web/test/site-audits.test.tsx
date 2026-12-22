@@ -4,10 +4,10 @@
  * cookies of the access grants, the post check, and the rendering of
  * hostile values from an audited site.
  */
-import { m } from "@isagentready/i18n";
+import { overwriteGetLocale } from "@isagentready/i18n";
 import { createRef } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   CheckoutUnavailable,
   NoticeFlash,
@@ -232,11 +232,27 @@ const view: OrderView = {
 };
 
 describe("the readiness column of the audit report", () => {
+  afterEach(() => {
+    overwriteGetLocale(() => "en");
+  });
+
   it.each(["en", "nl"] as const)(
     "uses the same word on a phone as on a wide screen in %s",
     (locale) => {
-      const phone = m.default_readiness_fd514081({}, { locale });
-      const wide = m.web_readiness_0_100_68440eaf({}, { locale });
+      overwriteGetLocale(() => locale);
+      const html = renderToString(
+        <ReportSection view={view} report={view.report!} base={`/${locale}/audits/${orderId}`} />,
+      );
+      // Each column heading with a short phone label and a long label for a wider screen.
+      const labels = [
+        ...html.matchAll(
+          /<th[^>]*><span class="md:hidden">([^<]*)<\/span><span class="max-md:hidden">([^<]*)<\/span><\/th>/gu,
+        ),
+      ];
+      const readiness = labels.find((match) => (match[2] ?? "").endsWith("0-100"));
+      const phone = readiness?.[1] ?? "";
+      const wide = readiness?.[2] ?? "";
+      expect(phone).toBe(locale === "nl" ? "Gereedheid" : "Readiness");
       expect(wide.startsWith(`${phone} `)).toBe(true);
     },
   );
