@@ -4,6 +4,7 @@
  * the visitor comes back after the step. A move to a new domain does not.
  */
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 
 /**
@@ -39,7 +40,10 @@ const returnParameters: ReadonlySet<string> = new Set([
 /** The host without `www.` and without the dot of the DNS root. */
 const bareHost = (host: string): string => Str.replace(/^www\.|\.$/gu, "")(host);
 
-/** The names of a step that a visitor takes before a site: a login or a question for consent. */
+/**
+ * The names of a step that a visitor takes before a site: a login or a
+ * question for consent. In lower case and without separators.
+ */
 const stepNames: ReadonlySet<string> = new Set([
   "auth",
   "authenticate",
@@ -58,26 +62,30 @@ const stepNames: ReadonlySet<string> = new Set([
   "saml2",
   "signin",
   "sso",
+  "ssoapi",
+  "wplogin",
 ]);
 
-/** The complete words of a name, and the name without separators: `sign-in` also gives `signin`. */
-const wordsOf = (name: string): ReadonlyArray<string> => [
-  ...Str.split(name, /[^a-z0-9]+/u),
-  Str.replace(/[-_]/gu, "")(name),
-];
+const decodeSegment = Option.liftThrowable(decodeURIComponent);
+
+/** The last part of a path as a step name: `/en/Sign-In.html` gives `signin`. */
+const lastName = (pathname: string): string =>
+  Arr.findLast(Str.split(pathname, "/"), (segment) => segment !== "").pipe(
+    Option.flatMap(decodeSegment),
+    Option.map((segment) => Str.replace(/\.[a-z0-9]+$|[-_]/gu, "")(Str.toLowerCase(segment))),
+    Option.getOrElse(() => ""),
+  );
 
 /**
- * The URL names a login or a consent step, in its path or in a subdomain.
- * Only complete words count: `/accessories` holds `sso` and is a shop. The
- * domain itself does not count, because it can be a brand name.
+ * The path of the URL ends at a login or a consent step. Only the complete
+ * name counts: `/informed-consent` is an article, and `/accessories` a shop.
  */
-const isStep = (url: URL): boolean =>
-  Arr.some(
-    [
-      ...Str.split(Str.toLowerCase(url.pathname), "/"),
-      ...Arr.dropRight(Str.split(bareHost(url.hostname), "."), 2),
-    ],
-    (name) => Arr.some(wordsOf(name), (word) => stepNames.has(word)),
+const isStepPath = (url: URL): boolean => stepNames.has(lastName(url.pathname));
+
+/** A subdomain is a step. The domain itself does not count, because it can be a brand name. */
+const isStepHost = (url: URL): boolean =>
+  Arr.some(Arr.dropRight(Str.split(bareHost(url.hostname), "."), 2), (label) =>
+    stepNames.has(Str.replace(/-/gu, "")(label)),
   );
 
 /**
@@ -112,14 +120,14 @@ const returnsTo = (page: URL, host: string, names: ReadonlySet<string>, steps: n
       bareHost(target.hostname) === host ||
       (steps > 0 &&
         target.hostname === page.hostname &&
-        returnsTo(target, host, isStep(target) ? stepParameters : returnParameters, steps - 1))
+        returnsTo(target, host, isStepPath(target) ? stepParameters : returnParameters, steps - 1))
     );
   });
 
 /**
  * The host of the page that stands before the scanned site, or `undefined`
  * when the final URL is the site or its new address. All must hold: the page
- * is on another site, its URL names a login or a consent step, and a return
+ * is on another site, its URL is a login or a consent step, and a return
  * parameter leads to the scanned host.
  */
 export const interstitialHost = (requestedUrl: string, finalUrl: string): string | undefined => {
@@ -128,7 +136,7 @@ export const interstitialHost = (requestedUrl: string, finalUrl: string): string
   return requested !== null &&
     final !== null &&
     siteLabels(requested.hostname) !== siteLabels(final.hostname) &&
-    isStep(final) &&
+    (isStepPath(final) || isStepHost(final)) &&
     returnsTo(final, bareHost(requested.hostname), returnParameters, stepLimit)
     ? final.hostname
     : undefined;
