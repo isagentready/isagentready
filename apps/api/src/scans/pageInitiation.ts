@@ -34,6 +34,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import {
+  createPaid,
   hasLiveWorkflow,
   type InitiationSettings,
   type InitiationState,
@@ -42,7 +43,7 @@ import {
   ScanCreationFailed,
   type ScanServiceUnavailable,
   ScanValidationFailed,
-  startWorkflow,
+  startCreated,
   type WorkflowControl,
 } from "./initiation.ts";
 import type { ProgressSink } from "./pipeline.ts";
@@ -144,35 +145,18 @@ const planOf = (
     ? { kind: "replace", targetId: prepared.target.id, orphan: prepared.orphan }
     : { kind: "new", page };
 
-/**
- * Creates the page scan of a plan. `None` means that the plan lost a race.
- * Units go back only when no page scan exists. D1 can commit a batch and
- * still report an error, so a read of the page scan id decides. When that
- * read fails too, the units stay taken: the error costs the client one unit,
- * never a free scan. A page scan from that read can have ended already.
- */
+/** Creates the page scan of a plan. `None` means that the plan lost a race. */
 const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUnavailable, R>) =>
   Effect.gen(function* () {
     const pageScanning = yield* PageScanning;
     const random = yield* SecureRandom.SecureRandom;
     const scanId = yield* random.uuidV4();
-    const created = yield* pageScanning
-      .createScans([{ ...plan, id: scanId }], { methodologyVersion })
-      .pipe(Effect.result);
-    if (created._tag === "Success") {
-      return Arr.head(created.success);
-    }
-    const error = created.failure;
-    if (error._tag === "@isagentready/db/BatchConflict") {
-      yield* refund;
-      return Option.none<PageScanDetail>();
-    }
-    const stored = yield* pageScanning.getScanDetail(scanId).pipe(Effect.mapError(() => error));
-    if (Option.isSome(stored)) {
-      return stored;
-    }
-    yield* refund;
-    return yield* error;
+    const created = yield* createPaid({
+      create: pageScanning.createScans([{ ...plan, id: scanId }], { methodologyVersion }),
+      stored: Effect.map(pageScanning.getScanDetail(scanId), Option.map(Arr.of)),
+      refund,
+    });
+    return Option.flatMap(created, Arr.head);
   });
 
 /** One plan, one quota decision, one page scan. */
@@ -212,19 +196,18 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
     if (prepared.kind === "replace") {
       yield* publishReplaced(prepared.orphan.id);
     }
-    const { scan } = created.value;
-    if (scan.status !== "pending" && scan.status !== "running") {
-      // The read came late: another request replaced this page scan. This request already
-      // paid for one page scan, so it reuses the current one and never creates a second one.
-      const current = yield* prepare(page, settings);
-      return current.kind === "reuse"
-        ? ({ _tag: "Done", result: current.result } satisfies Attempt)
-        : yield* new ScanCreationFailed({ reason: "active_page_scan_changed" });
-    }
-    // A page scan can still end before this start. Its workflow then finds a row that is not
-    // active and does nothing, as for a site scan.
-    yield* startWorkflow(workflows, scan.id);
-    return { _tag: "Done", result: { ...created.value, state: "created" } } satisfies Attempt;
+    const paid: InitiatedPageScan = { ...created.value, state: "created" };
+    const result = yield* startCreated(
+      workflows,
+      paid,
+      Effect.gen(function* () {
+        const current = yield* prepare(page, settings);
+        return current.kind === "reuse"
+          ? current.result
+          : yield* new ScanCreationFailed({ reason: "active_page_scan_changed" });
+      }),
+    );
+    return { _tag: "Done", result } satisfies Attempt;
   });
 
 /**
