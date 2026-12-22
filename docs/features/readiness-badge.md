@@ -7,30 +7,26 @@ Developers can also stop a deploy when the readiness of their site drops.
 
 ## Modules
 
-```text
-lib/isagentready/scanning.ex                         # get_ranked_badge/1
-lib/isagentready_web/badge_svg.ex                    # SVG rendering
-lib/isagentready_web/controllers/badge_controller.ex # GET /badge/:domain.svg
-lib/isagentready/rate_limit.ex                       # check_badge/1 bucket
-lib/isagentready_web/plugs/rate_limiter.ex           # badge bucket for /badge/
-lib/isagentready_web/live/scan_live.ex               # readiness_badge/1 disclosure
-lib/isagentready_web/live/developer_live.ex          # CI workflow snippet
-lib/isagentready_web/components/design_system/features.ex # result_disclosure/1
-```
+| Path | Role |
+|---|---|
+| `packages/db/src/Rankings.ts` | `badge`: the ranked result of a domain. |
+| `apps/api/src/badge/badgeRoute.ts` | `GET /badge/:domain.svg`: status, cache headers and ETag. |
+| `apps/api/src/badge/badgeSvg.ts` | The SVG. |
+| `apps/api/src/http/frame/rateLimit.ts` | The badge bucket for `/badge/`. |
+| `apps/web/src/routes/badge/$domain.ts` | The website route that forwards to the API Worker. |
+| `apps/web/src/pages/scan/next-steps.tsx` | The badge snippets on the scan page. |
+| `apps/web/src/routes/$locale/developers.tsx` | The CI setup steps and the workflow on the developer page. |
 
 ## Badge flow
 
 1. A README embeds `https://isagentready.com/badge/example.com.svg`.
 2. The rate limiter checks the badge bucket for the client IP.
-3. The controller removes the `.svg` extension.
-4. `Scanning.get_ranked_badge/1` normalizes the domain like the scan routes.
+3. The route removes the `.svg` extension.
+4. The route normalizes the domain like the scan routes.
    It removes the scheme, the `www.` prefix and the letter case.
-5. The context reads only `websites.latest_ranked_overall_score`.
-   The letter grade comes from `Scoring.letter_grade/1`.
-6. `BadgeSVG.render/3` draws a dark "AI-ready" label and a colored value, for example "A+ 99".
-   The label color comes from `ReportHTML.ink_hex/0`.
-7. The value color comes from `ReportHTML.score_text_hex/1`.
-   That helper uses the same bands as `score_color/1`: 70 and up, 40 and up, below 40.
+5. The route reads the ranked score and the grade of the website.
+6. `rankedBadge` draws a dark "AI-ready" label and a colored value, for example "D 52".
+7. The value color uses the color bands of the methodology: 75 and up, 60 to 74, and below 60.
 
 ## Embed flow
 
@@ -44,20 +40,94 @@ lib/isagentready_web/components/design_system/features.ex # result_disclosure/1
 
 ## CI flow
 
-1. The developer creates a monitored site and a policy through the monitoring API.
-2. The developer stores the management token as the secret `ISAGENTREADY_TOKEN`.
-3. The developer stores the site ID as the secret `ISAGENTREADY_SITE_ID`.
-4. The developer pastes the `readiness` job into the workflow that deploys the site.
+The developer sets up monitoring one time. After that, the CI job reads only the status.
+
+### Set up monitoring
+
+The commands need `curl`, `jq` and `uuidgen`.
+
+1. Create a monitored site. The API shows the management token one time only.
+
+   ```bash
+   export API=https://isagentready.com/api/v1
+   curl --fail-with-body --silent --show-error --output site.json \
+     --header "Content-Type: application/json" \
+     --data '{"url": "https://example.com"}' \
+     "$API/monitoring/sites"
+   export ISAGENTREADY_TOKEN=$(jq -r .management_token site.json)
+   export ISAGENTREADY_SITE_ID=$(jq -r .site.id site.json)
+   jq -r '.proof_url, .challenge' site.json
+   ```
+
+2. Publish the challenge as the full content of the file at the proof URL.
+   Serve the file as `text/plain`, without a redirect.
+3. Ask for the ownership check. The API answers with HTTP 202 and does the check in the background.
+
+   ```bash
+   curl --fail-with-body --request POST \
+     --header "Authorization: Bearer $ISAGENTREADY_TOKEN" \
+     "$API/monitoring/sites/$ISAGENTREADY_SITE_ID/verify"
+   ```
+
+   Before the check passes, `GET /monitoring/sites/{site_id}` gives HTTP 404. After that, it gives the site with the status `verified`.
+
+4. Scan the site. The second command sets `SCAN_ID` only after the scan is complete.
+   Before that, it fails. Run it again until it passes.
+
+   ```bash
+   curl --fail-with-body --header "Content-Type: application/json" \
+     --data '{"url": "https://example.com"}' "$API/scan"
+   SCAN_ID=$(curl --fail-with-body --silent "$API/scan/example.com" |
+     jq -er 'select(.status == "completed") | .id') && export SCAN_ID
+   ```
+
+5. Create a policy with this scan as the baseline.
+
+   ```bash
+   jq -n --arg request "$(uuidgen)" --arg scan "$SCAN_ID" '{
+     request_id: $request,
+     schema_version: "1",
+     profile: "stable_core",
+     baseline_scan_id: $scan,
+     required_checks: [{id: "1.1", minimum_status: "pass"}]
+   }' | curl --fail-with-body --data @- \
+     --header "Content-Type: application/json" \
+     --header "Authorization: Bearer $ISAGENTREADY_TOKEN" \
+     "$API/monitoring/sites/$ISAGENTREADY_SITE_ID/policies"
+   ```
+
+   - The policy fails only when a required check is below its `minimum_status`. A lower score alone does not fail it. A policy with an empty `required_checks` list never fails.
+   - `profile` selects the score that the result compares. `stable_core` is the overall score. The baseline scan must have this score.
+   - Each other profile must be applicable in the baseline scan. If it is not, the API answers with HTTP 422.
+   - Each `id` in `required_checks` is the legacy ID of a checkpoint, for example `1.1`. The API does not accept a stable ID, for example `ia.robots-txt`.
+   - With `stable_core`, a required check must be a core checkpoint that the baseline scan did not skip. With another profile, it must be a checkpoint of that profile.
+
+6. Set the schedule. This step needs a policy. The first monitoring scan then starts.
+
+   ```bash
+   curl --fail-with-body --request PATCH --data '{"schedule": "daily"}' \
+     --header "Content-Type: application/json" \
+     --header "Authorization: Bearer $ISAGENTREADY_TOKEN" \
+     "$API/monitoring/sites/$ISAGENTREADY_SITE_ID"
+   ```
+
+### Add the job
+
+1. The developer stores the management token as the secret `ISAGENTREADY_TOKEN`.
+2. The developer stores the site ID as the secret `ISAGENTREADY_SITE_ID`.
+3. The developer pastes the `readiness` job into the workflow that deploys the site.
    The job goes next to the existing deploy job.
-5. The job calls `GET /api/v1/monitoring/sites/:site_id/status` with a bearer token.
-6. The job maps the HTTP status:
-   - 200: the policy passed, and the job passes.
+4. The job calls `GET /api/v1/monitoring/sites/:site_id/status` with a bearer token.
+5. The job maps the HTTP status:
+   - 200: no required check failed, and the job passes. A scan with a score and a new methodology version also gives 200, because the two scans are not comparable.
    - 202: the next scan is pending, and the job passes with a notice.
-   - 412: the policy failed, and the job fails.
-   - Any other status: the job fails.
-7. The deploy job gets `needs: readiness`, so it does not start when the check fails.
+   - 412: a required check is below its minimum status, and the job fails.
+   - Any other status: the job fails. The status is 404 before the first monitoring scan, and 503 when the latest scan failed or has no score.
+6. The deploy job gets `needs: readiness`, so it does not start when the check fails.
    GitHub Actions resolves `needs` only between jobs in one workflow file.
    A separate workflow file cannot stop a deploy job in another file.
+
+[Monitoring](monitoring.md#webhook-channels) describes how to get an alert at a webhook.
 
 ## Decisions
 
@@ -75,8 +145,6 @@ lib/isagentready_web/components/design_system/features.ex # result_disclosure/1
   The badge query is one indexed lookup, so the larger limit is cheap.
 - The badge route is outside the locale scope, like `/og/scan/:domain`.
 - The SVG escapes all text and has a `<title>` and an `aria-label`.
-- The repository has no `ranking_letter_grade` column.
-  The grade is derived from the materialized score, which is the same rule the scorer uses.
 - The CI snippet lives on the developer page.
   The monitoring UI does not show the management token, so the page refers to the secret only.
 - The badge embed is not offered on immutable snapshots or on the WebMCP audit site.
@@ -90,4 +158,5 @@ lib/isagentready_web/components/design_system/features.ex # result_disclosure/1
 - A new ranked scan can take up to one hour to show, because of the cache lifetime.
 - Too many requests from one IP: 429 with `retry-after` and a grey "rate limited" SVG.
   An image consumer gets an image, not JSON. The response has `cache-control: no-store`.
+- A website whose latest result has no score: the badge shows "not measurable", "incomplete" or "score unavailable" in grey.
 - A completed scan without a ranked headline, such as a blocked scan: the scan page does not offer the badge.

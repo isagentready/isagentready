@@ -17,6 +17,8 @@
  *   scan is the number of scans that start before it, plus 1.
  * - A running scan that lost its lease (`resume`) goes to the front of the
  *   queue, not to the end: it already waited its turn.
+ * - The attempts of one audit run share a place. The place keeps the number of
+ *   the latest attempt, and a release of an earlier attempt changes nothing.
  * - The queue holds at most `maxQueued` scans. A new scan over that limit
  *   gets `Full` and fails at once. The limit also bounds the stored value.
  *
@@ -26,6 +28,7 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 export interface AdmissionPolicy {
@@ -39,12 +42,20 @@ export interface AdmissionPolicy {
   readonly maxQueued: number;
 }
 
-const Slot = Schema.Struct({ scanId: Schema.String, leaseUntil: Schema.Finite });
+/** The latest attempt that asked for the place. Only the audits give one. */
+const attemptField = { attempt: Schema.optionalKey(Schema.Finite) };
+
+const Slot = Schema.Struct({
+  scanId: Schema.String,
+  leaseUntil: Schema.Finite,
+  ...attemptField,
+});
 
 const QueueEntry = Schema.Struct({
   scanId: Schema.String,
   enqueuedAt: Schema.Finite,
   seenAt: Schema.Finite,
+  ...attemptField,
 });
 type QueueEntry = typeof QueueEntry.Type;
 
@@ -61,6 +72,8 @@ export type Admission =
   | { readonly _tag: "Granted" }
   /** The queue is full. The scan did not enter it. */
   | { readonly _tag: "Full" }
+  /** A later attempt asked for the place. This attempt must end. */
+  | { readonly _tag: "Inactive" }
   | {
       readonly _tag: "Queued";
       /** 1 is next. */
@@ -69,6 +82,18 @@ export type Admission =
       readonly waitedMs: number;
     };
 
+/** The latest attempt that asked for a place, with the request. */
+const latestAttempt = (
+  places: ReadonlyArray<{ readonly scanId: string; readonly attempt?: number }>,
+  request: { readonly scanId: string; readonly attempt?: number },
+): { readonly attempt?: number } => {
+  const attempts = Arr.filterMap(
+    [request, ...Arr.filter(places, (place) => place.scanId === request.scanId)],
+    ({ attempt }) => (attempt === undefined ? Result.failVoid : Result.succeed(attempt)),
+  );
+  return Arr.isReadonlyArrayNonEmpty(attempts) ? { attempt: Math.max(...attempts) } : {};
+};
+
 interface AdmitResult {
   readonly state: AdmissionState;
   readonly admission: Admission;
@@ -76,12 +101,15 @@ interface AdmitResult {
 
 /**
  * Gives a slot to a scan, renews the slot that it has, or keeps it in the
- * queue. A call for a scan that is not in the queue puts it at the end.
+ * queue. A call for a scan that is not in the queue puts it at the end. A late
+ * call of an earlier attempt changes nothing.
  */
 export const admit = (
   state: AdmissionState,
   request: {
     readonly scanId: string;
+    /** The attempt that asks, when more than one attempt can share the place. */
+    readonly attempt?: number;
     readonly now: number;
     readonly policy: AdmissionPolicy;
     /** The scan already runs and asks for its slot again. */
@@ -92,7 +120,11 @@ export const admit = (
   const resume = request.resume === true;
   const live = Arr.filter(state.slots, (slot) => slot.leaseUntil > now);
   const others = Arr.filter(live, (slot) => slot.scanId !== scanId);
-  const lease = { scanId, leaseUntil: now + policy.leaseMs };
+  const attempt = latestAttempt([...live, ...state.queue], request);
+  if (request.attempt !== undefined && request.attempt !== attempt.attempt) {
+    return { state, admission: { _tag: "Inactive" } };
+  }
+  const lease = { scanId, leaseUntil: now + policy.leaseMs, ...attempt };
   const waiting = Arr.filter(
     state.queue,
     (entry) => entry.scanId === scanId || now - entry.seenAt < policy.staleMs,
@@ -112,8 +144,8 @@ export const admit = (
   }
   const entry: QueueEntry =
     index._tag === "Some"
-      ? { ...(waiting[index.value] ?? { scanId, enqueuedAt: now }), seenAt: now }
-      : { scanId, enqueuedAt: now, seenAt: now };
+      ? { ...(waiting[index.value] ?? { scanId, enqueuedAt: now }), seenAt: now, ...attempt }
+      : { scanId, enqueuedAt: now, seenAt: now, ...attempt };
   const queue: ReadonlyArray<QueueEntry> =
     index._tag === "Some"
       ? Arr.map(waiting, (item, at) => (at === index.value ? entry : item))
@@ -169,11 +201,21 @@ export const queuePlace = (
   return index._tag === "Some" ? index.value + 1 : null;
 };
 
-/** Frees the slot of a scan and takes the scan out of the queue. */
-export const release = (state: AdmissionState, scanId: string): AdmissionState => ({
-  slots: Arr.filter(state.slots, (slot) => slot.scanId !== scanId),
-  queue: Arr.filter(state.queue, (entry) => entry.scanId !== scanId),
-});
+/**
+ * Frees the slot of a scan and takes the scan out of the queue. A place that a
+ * later attempt asked for stays. A release without an attempt frees every place
+ * of the scan: a public scan has no attempts, and a Worker of an earlier version
+ * sends none during a deploy.
+ */
+export const release = (
+  state: AdmissionState,
+  scanId: string,
+  attempt = Number.POSITIVE_INFINITY,
+): AdmissionState => {
+  const stays = (place: { readonly scanId: string; readonly attempt?: number }): boolean =>
+    place.scanId !== scanId || (place.attempt ?? 0) > attempt;
+  return { slots: Arr.filter(state.slots, stays), queue: Arr.filter(state.queue, stays) };
+};
 
 /** The scanner queue as the workflow and the cancel see it. */
 export class ScanAdmission extends Context.Service<

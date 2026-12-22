@@ -172,6 +172,8 @@ describe("Evaluator", () => {
         exception_expires_at: "2026-08-14T12:00:00Z",
       },
     ]);
+    expect(evaluated(NOW + 86_400_000 - 1).conclusion).toBe("success");
+    expect(evaluated(NOW + 86_400_000).conclusion).toBe("failure");
     const after = evaluated(NOW + 86_401_000);
     expect([after.conclusion, after.severity]).toEqual(["failure", "critical"]);
   });
@@ -271,6 +273,23 @@ describe("Evaluator", () => {
     expect(result.result["evaluated_at"]).toBe("2026-08-13T12:00:00.123000Z");
   });
 
+  it("rates a required check by its status and accepts one above its minimum", () => {
+    const verdict = (minimum: string, status: string) => {
+      const { conclusion, severity } = evaluate(
+        policy({ requiredChecks: [{ id: "1.1", minimum_status: minimum }] }),
+        scan("baseline", "completed", 80, [["1.1", minimum]]),
+        scan("current", "completed", 80, [["1.1", status]]),
+        NOW,
+      );
+      return [conclusion, severity];
+    };
+    expect(verdict("pass", "partial")).toEqual(["failure", "warning"]);
+    expect(verdict("pass", "fail")).toEqual(["failure", "critical"]);
+    expect(verdict("pass", "skip")).toEqual(["failure", "critical"]);
+    expect(verdict("partial", "pass")).toEqual(["success", "none"]);
+    expect(verdict("fail", "partial")).toEqual(["success", "none"]);
+  });
+
   it("rates drops of 10 and 20 points and a worse optional check", () => {
     const severity = (baseline: number, current: number, from = "pass", to = "pass") =>
       evaluate(
@@ -338,12 +357,22 @@ describe("Alert rules", () => {
     expect(alertKind(run("neutral", "info", true), run("failure", "critical"))).toBe("regression");
   });
 
+  it("stays silent after a repeated success and after a neutral run", () => {
+    expect(alertKind(null, run("neutral", "info", true))).toBe("methodology_changed");
+    expect(alertKind(run("success"), run("success"))).toBeNull();
+    expect(alertKind(run("neutral", "info"), run("success"))).toBeNull();
+    expect(alertKind(run("failure", "info"), run("neutral", "warning"))).toBeNull();
+    // A success can have a severity. The next failure is still the first one.
+    expect(alertKind(run("success", "warning"), run("failure", "warning"))).toBe("regression");
+  });
+
   it("names the MCP event and the idempotency key", () => {
     expect([
       mcpEventName("regression"),
       mcpEventName("recovery"),
       mcpEventName("ownership_lost"),
-    ]).toEqual(["monitoring.regression", "monitoring.recovery", null]);
+      mcpEventName("methodology_changed"),
+    ]).toEqual(["monitoring.regression", "monitoring.recovery", null, null]);
     expect(runAlertKey("r1", "recovery")).toBe("run:r1:recovery");
   });
 });

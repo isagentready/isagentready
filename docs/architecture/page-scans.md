@@ -153,9 +153,10 @@ The migration deploys before the first code that reads the tables.
 
 - Key: `page-scans/<page scan id>.json`. The prefix is separate, so the reader of site documents (`scans/<id>.json`) can never open a page document.
 - Format: as `scan-document/1` (compact JSON, gzip, SHA-256 in the custom metadata, create-only put), with the schema name `page-scan-document/1`.
-- Content, part 1: the scan. It holds the id, the target id, the domain, the target URL, the final URL, the path, the status and the methodology version. It also holds the outcome, the page score, the category percentages, the times and the WAF facts.
+- Content, part 1: the scan. It holds the id, the target id, the domain, the target URL, the final URL, the path, the status and the methodology version. It also holds the outcome, the page score, the detected surfaces, the times and the WAF facts. `category_scores` holds the state, the percentage and the reason of each headline category.
 - Content, part 2: the evidence categories with their page checkpoints, in the checkpoint shape of the site document.
 - Content, part 3: the usage preferences of the page.
+- `StoredPageScan` in `packages/report/src/page/stored-page-scan.ts` is the schema of the fields that the report reads. It refuses a document whose domain, path or target URL is not the form that `pageTarget` gives. Both use the rules of `packages/report/src/page/path.ts` and `packages/report/src/dns-host.ts`. It also refuses an id that is no UUID, a time that is not UTC, a final URL that is not HTTP or HTTPS, and an outcome that disagrees with the access gate.
 - The report builder reads the stored numbers and builds the texts for the locale of the request. The numbers never change after completion.
 
 Size (guess): a page document holds 36 of the 74 checkpoints of the version, so it is about half of a site document.
@@ -366,7 +367,11 @@ Each endpoint is in the `api` request bucket. `POST` also takes the burst limit.
   },
   "outcome": { "status": "scored", "reason": null },
   "page_score": 82,
-  "score_bands": [[75, "good"], [60, "fair"], [0, "poor"]],
+  "score_bands": [
+    { "band": "good", "min_score": 75 },
+    { "band": "fair", "min_score": 60 },
+    { "band": "poor", "min_score": 0 }
+  ],
   "access_gate": null,
   "categories": [
     {
@@ -375,6 +380,7 @@ Each endpoint is in the `api` request bucket. `POST` also takes the burst limit.
       "weight": 35,
       "state": "scored",
       "percentage": 78,
+      "unavailable_reason": null,
       "checkpoints": [
         {
           "checkpoint_id": "ia.server-rendered-content",
@@ -403,8 +409,14 @@ Each endpoint is in the `api` request bucket. `POST` also takes the burst limit.
 
 - A checkpoint has each field of a contract 4.0 checkpoint (`CheckpointV4` in `packages/report/src/next/report-v4.ts`) plus `scope`. `checkpoint_id` is the stable id, and `legacy_ids` holds the number.
 - `site` is the newest completed site scan of the domain at the time of the request, or `null`. It is context, not a part of the stored result. `site.url` is the URL that the site scan scanned. Its scheme can differ from the scheme of the page.
-- `access_gate` has the shape of contract 4.0 when the gate fails.
-- `issues` are sorted by their effect on the page score. `score_impact` is `null` without a page score (rule R10).
+- `target.final_url` is the URL after the redirects, without credentials, query and fragment.
+- `access_gate` is `null` unless the gate fails. It then has the shape of contract 4.0, with texts about the page. The remedies are `allow_verified_agents`, `allow_ai_user_agents`, `check_url` (404 and 410) and `serve_page`. The report then has no other checkpoint, panel or issue. One failed row of 1.8 is enough, also when its points are invalid, when a second row passes, or when the outcome is `incomplete`.
+- `issues` are sorted by their effect on the page score, then by their points. `score_impact` is `null` without a page score (rule R10). It is also `null` when a pass lowers the page score. A pass of 3.1 can do that, because it can bring Interaction into the score. Such an issue sorts as an issue without an effect.
+- The `verify` commands of a checkpoint request the page, with its URL as one shell argument. The `rescan` command starts a new page scan. 1.2 and 5.1 have their own expected results: the path of the page, and the scheme after the redirects.
+- `adoption_percentage` of the bonus panel is `null`: a page scan runs only a part of the bonus checkpoints.
+- Text of the scanned site is bounded. Control and bidi characters, tabs and line breaks are visible escapes. Only a code example of the catalog in a recommendation keeps its line breaks.
+
+The report works without the page score. While the page score is not public, `page_score`, `score_bands`, each `percentage` and each `score_impact` are `null`, and `outcome` stays `scored`. The issues then have the order of their points. The points of each checkpoint stay in the report. The rule is public, so a reader can calculate the score from them. The report withholds the number, it does not keep it secret.
 
 ### MCP
 

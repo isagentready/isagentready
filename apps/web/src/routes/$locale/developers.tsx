@@ -270,6 +270,10 @@ const ReferenceList = ({ page }: { readonly page: DeveloperPage }): ReactElement
       <Disclosure id="developer-protocols" task="protocols" title={copy.protocol_heading}>
         <p>{copy.protocol_body}</p>
       </Disclosure>
+      <Disclosure id="developer-webhooks" task="webhooks" title={copy.webhooks_heading}>
+        <p>{copy.webhooks_body}</p>
+        <p>{copy.webhooks_signature}</p>
+      </Disclosure>
       <Disclosure id="developer-errors" task="reliability" title={copy.errors_heading}>
         <p>{copy.errors_body}</p>
         <p>{copy.problem_body}</p>
@@ -305,6 +309,11 @@ const CiCard = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
     >
       <h3 className={cardHeadingClass}>{copy.ci_heading}</h3>
       <p className="text-sm leading-[22px] text-[#c3c7d0]">{copy.ci_body}</p>
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 break-words">
+        {copy.ci_steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
       <InkCode
         code={page.ciWorkflow}
         language="yaml"

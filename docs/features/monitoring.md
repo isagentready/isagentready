@@ -12,19 +12,17 @@ external discoverability evidence for the same site.
 
 ## Main modules
 
-| Module | Role |
+[Monitoring domain](../architecture/monitoring-domain.md) describes the modules of the domain. [Monitoring pages](../architecture/monitoring-pages.md) describes the dashboard.
+
+| Path | Role |
 |---|---|
-| `Isagentready.Monitoring` | Context: claims, ownership checks, policies, runs, channels, alerts. |
-| `Isagentready.Monitoring.Access` | Context for passwordless browser access: access requests, sessions, workspace accounts. |
-| `Isagentready.Monitoring.Auth` | Management tokens for the API. Stores only a SHA-256 digest and compares in constant time. |
-| `Isagentready.Monitoring.Capabilities` | Literal contract values for the browser flow and the API. Documentation tests read it. |
-| `Isagentready.Monitoring.Ownership`, `DNSOwnership` | Proof challenges and strict validation of the file proof and the DNS TXT proof. |
-| `Isagentready.Monitoring.Evaluator` | Pure comparison of the current scan with the policy baseline. |
-| `Isagentready.Monitoring.Webhook` | Webhook payloads, per-channel derived secrets and signatures. |
-| `Isagentready.Outcomes` | Owner imports of Search Console and crawler-log data. Stores daily aggregates only. |
-| `Isagentready.Discoverability` | Owner imports of external discoverability observations. |
-| `IsagentreadyWeb.MonitoringLive` | The private dashboard. |
-| `IsagentreadyWeb.Plugs.MonitoringAuth` | Bearer authorization for the private API routes. |
+| `packages/monitoring/src/Sites.ts`, `PolicyInput.ts`, `Channels.ts` | Claims, schedules, policies and channels. |
+| `packages/monitoring/src/Ownership.ts`, `DnsOwnership.ts` | The proof challenges, the file proof and the DNS TXT proof. |
+| `packages/monitoring/src/Access.ts` | Browser access: access requests, sessions and workspace accounts. |
+| `packages/monitoring/src/Evaluator.ts` | The comparison of the current scan with the policy baseline. |
+| `packages/monitoring/src/Alerts.ts`, `Webhook.ts` | The alerts, the webhook payloads and the signatures. |
+| `packages/discoverability` | Owner imports of external discoverability observations. |
+| `apps/api/src/http/groups/MonitoringApi.ts` | The API routes. |
 
 ## Data model
 
@@ -136,6 +134,85 @@ API routes, under `/api/v1/monitoring`:
 | `DELETE /sites/:site_id/discoverability-observations/:batch_id` | Verified site |
 
 The Worker serves the API contract at `/openapi.json`. `pnpm api:contract` checks it against the Phoenix baseline `apps/api/contract/openapi.json`.
+
+## Webhook channels
+
+[Readiness badge and CI check](readiness-badge.md#set-up-monitoring) gives the commands that create a site and a policy.
+
+### Create a webhook
+
+```bash
+jq -n --arg request "$(uuidgen)" '{
+  request_id: $request,
+  kind: "webhook",
+  target: "https://hooks.example.com/isagentready"
+}' | curl --fail-with-body --data @- \
+  --header "Content-Type: application/json" \
+  --header "Authorization: Bearer $ISAGENTREADY_TOKEN" \
+  "https://isagentready.com/api/v1/monitoring/sites/$ISAGENTREADY_SITE_ID/channels"
+```
+
+1. The API sends a `verification` event to the target.
+2. The target answers with a 2xx status. The channel is then `verified`.
+3. The API answers with the channel and `webhook_secret`. It shows the secret one time only.
+
+The `verification` event arrives before the caller has the secret. The receiver cannot check that signature. It must answer this event with a 2xx status and do nothing else.
+
+After a 410, the channel is `disabled`. After another answer or no answer, the channel stays `pending`. The API does not send the `verification` event again by itself. A `pending` or `disabled` channel gets no alerts. `POST .../channels/{channel_id}/rotate-secret` gives a new secret and sends a new `verification` event.
+
+### Events
+
+The body is JSON. `event` holds the kind and `event_id` holds the ID of the event.
+
+| `event` | Cause |
+|---|---|
+| `verification` | A new channel or a new secret. |
+| `regression` | The first run fails the policy, a run fails after a run that did not fail, or the severity of a failure increases. |
+| `recovery` | A run passes the policy after a run that failed. |
+| `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. The next run gives no event when it has the same cause. After a run with another result, the event can come again. |
+| `ownership_lost` | The ownership proof failed in three checks. The schedule stops. |
+
+The events of a run also hold the result of the run, with the fields of `GET /sites/{site_id}/status`: `run_id`, `conclusion`, `severity`, `baseline`, `current`, `changes` and `violations`.
+
+### Signature
+
+| Header | Content |
+|---|---|
+| `x-isagentready-event-id` | The value of `event_id`. |
+| `x-isagentready-timestamp` | The time of the request in Unix seconds. |
+| `x-isagentready-signature` | `v1=` and the HMAC-SHA-256 in lowercase hex. |
+
+The signed text is the timestamp, a dot and the raw body. The key is `webhook_secret`, decoded from base64url to bytes. The text of the secret is not the key.
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export const isValid = (rawBody, headers, webhookSecret) => {
+  const key = Buffer.from(webhookSecret, "base64url");
+  const signed = `${headers["x-isagentready-timestamp"]}.${rawBody}`;
+  const expected = Buffer.from(`v1=${createHmac("sha256", key).update(signed).digest("hex")}`);
+  const received = Buffer.from(headers["x-isagentready-signature"] ?? "");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+};
+```
+
+Use the raw bytes of the body. A body that the receiver parsed and wrote again can have other bytes.
+
+### Answers of the receiver
+
+This table applies to alerts. A `verification` event is sent one time.
+
+| Status | Result |
+|---|---|
+| 2xx | Delivered. |
+| 410 | The channel is disabled. |
+| 408, 425, 429 or 5xx | The delivery runs again later. `retry-after` in seconds sets the delay, up to 3600. |
+| A redirect or no answer | The delivery runs again later. |
+| Another 4xx | The delivery failed. It does not run again. |
+
+A delivery stops after 8 attempts.
+
+A delivery can arrive more than one time. Use `event_id` to find a duplicate.
 
 ## Outcome and discoverability imports
 

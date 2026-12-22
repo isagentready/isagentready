@@ -161,7 +161,7 @@ A scan that needs more heap than the limit ends the process with a V8 heap abort
 | V8 heap abort | exit 134 | "Container exited with unexpected exit code: 139" (SIGSEGV after "Reached heap limit") |
 | Kill at the instance memory | exit 137 | "Process ran out of memory, configure higher memory limits or check the process telemetry for issues" (no exit code) |
 
-The workflow tries again like after a crash. After 3 attempts the scan fails with one message: "The page needs more memory than a scan may use, so it cannot be scanned." See shadow-period.md for the measured time to that failure.
+The workflow tries again like after a crash. After 3 attempts the scan fails with one message: "The page needs more memory than a scan may use, so it cannot be scanned."
 
 - `apps/api/test/runner-exit.test.ts`: the memory exits of both platforms give `RunnerOutOfMemory`, another exit a crash, and a broken stream without an exit and without progress "not ready".
 - `apps/api/test/pipeline.test.ts`: a scan that runs out of memory on each attempt fails with the memory message.

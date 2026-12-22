@@ -2172,6 +2172,20 @@
       }
     },
     {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "context": null,
+      "msgid": "the API answers an unknown path with a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_key_scheme_does_not_cb53bc24",
       "context": null,
       "msgid": "The API key scheme does not name its scopes.",
@@ -3250,6 +3264,34 @@
       }
     },
     {
+      "id": "scanner_the_scanner_could_not_read_the_4db4d822",
+      "context": null,
+      "msgid": "The scanner could not read the UI resource of the MCP server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon de UI-resource van de MCP-server niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_ui_resource_of_the_mcp_f74c5c35",
+      "context": null,
+      "msgid": "The UI resource of the MCP server is not a valid MCP App view.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De UI-resource van de MCP-server is geen geldige MCP App-weergave."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_media_type_is_wrong_288f462f",
       "context": null,
       "msgid": "the media type is wrong",
@@ -3726,6 +3768,20 @@
       }
     },
     {
+      "id": "scanner_the_pricing_link_does_not_lead_2a4041c2",
+      "context": null,
+      "msgid": "The pricing link does not lead to a working pricing page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De prijslink leidt niet naar een werkende prijspagina."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_probe_response_is_not_valid_633b1f66",
       "context": null,
       "msgid": "the probe response is not valid",
@@ -4184,6 +4240,20 @@
         ],
         "nl": [
           "de server antwoordde met een eventstream"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_event_stream_of_the_server_48b39242",
+      "context": null,
+      "msgid": "the event stream of the server is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de eventstream van de server is ongeldig"
         ]
       }
     },
@@ -8034,6 +8104,216 @@
         ],
         "nl": [
           "robots.txt kan AI-crawlers blokkeren voor deze pagina of voor een pagina waar deze pagina naar linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_answered_the_scanner_with_43f7d892",
+      "context": null,
+      "msgid": "This page answered the scanner with a bot challenge. The scanner could not read the page, so the page has no result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf de scanner een botcontrole. De scanner kon de pagina niet lezen, dus de pagina heeft geen resultaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_answered_the_scanner_with_229ccaa8",
+      "context": null,
+      "msgid": "This page answered the scanner with HTTP %{status}. The site blocks automated access to the page, so the page has no result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf de scanner HTTP %{status}. De site blokkeert geautomatiseerde toegang tot de pagina, dus de pagina heeft geen resultaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_returned_http_status_check_0bbfbe8c",
+      "context": null,
+      "msgid": "This page returned HTTP %{status}. Check the URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf HTTP %{status}. Controleer de URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_answered_the_scanner_with_3eadab9c",
+      "context": null,
+      "msgid": "This page answered the scanner with HTTP %{status}. The scanner could not read the page, so the page has no result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf de scanner HTTP %{status}. De scanner kon de pagina niet lezen, dus de pagina heeft geen resultaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_this_bfde49fc",
+      "context": null,
+      "msgid": "The scanner did not receive this page, so the page has no result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft deze pagina niet ontvangen, dus de pagina heeft geen resultaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_let_verified_agents_fetch_this_page_618a37ab",
+      "context": null,
+      "msgid": "Let verified agents fetch this page without a CAPTCHA or JavaScript challenge. Keep your rate limits. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat geverifieerde agents deze pagina ophalen zonder CAPTCHA of JavaScript-controle. Houd je rate limits. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_allow_known_ai_user_agents_in_5548a47c",
+      "context": null,
+      "msgid": "Allow known AI user agents in your WAF or CDN rules, so that this page answers with HTTP 200. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sta bekende AI-user-agents toe in je WAF- of CDN-regels, zodat deze pagina met HTTP 200 antwoordt. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_correct_the_path_of_the_url_7c1a07bb",
+      "context": null,
+      "msgid": "Correct the path of the URL. If the page must exist, make it answer bot requests with HTTP 200. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Corrigeer het pad van de URL. Laat de pagina botverzoeken met HTTP 200 beantwoorden als die moet bestaan. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_this_page_answer_bot_requests_b961cd63",
+      "context": null,
+      "msgid": "Make this page answer bot requests with HTTP 200. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat deze pagina botverzoeken met HTTP 200 beantwoorden. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_each_response_for_this_page_970ffe1b",
+      "context": null,
+      "msgid": "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor deze pagina, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_redirect_https_requests_to_an_https_4ff82102",
+      "context": null,
+      "msgid": "Redirect HTTPS requests to an HTTPS URL. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur HTTPS-verzoeken door naar een HTTPS-URL. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_this_page_answer_after_at_66e51111",
+      "context": null,
+      "msgid": "Make this page answer after at most a few redirects, without a loop. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat deze pagina na hooguit een paar doorverwijzingen antwoorden, zonder lus. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_140770a3",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) en de TLS-configuratie van de server. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_sends_the_ae2d93db",
+      "context": null,
+      "msgid": "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat de server de volledige pagina verstuurt, en dat de server, het CDN of de firewall geen verbindingen van geautomatiseerde clients sluit. Scan de pagina daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_a_valid_content_length_the_4fe89e54",
+      "context": null,
+      "msgid": "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the page again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de pagina daarna opnieuw."
         ]
       }
     }

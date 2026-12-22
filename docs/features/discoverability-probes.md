@@ -13,11 +13,10 @@ The import itself is described in `scanner-specification.md` (External discovera
 
 - `GET /api/v1/discoverability/probe-set` is a public, read-only endpoint.
   It returns the probe set version, the SHA-256 hash, the probes, the site prompt template, the allowed statuses and evidence sources, the import limits and the import path.
-  `Isagentready.Discoverability.probe_set_manifest/0` builds the body.
+  `packages/discoverability` builds the body.
   The `/api` rate limit applies.
 - `/tools/discoverability-probe.mjs` is a static Node.js 20+ ES module without dependencies.
-  The source is `priv/static/tools/discoverability-probe.mjs`.
-  `tools` is in `IsagentreadyWeb.static_paths/0`.
+  The source is `apps/web/public/tools/discoverability-probe.mjs`.
 - The developer page (`/:locale/developers`) has a "Run discoverability probes" section with the commands in English and Dutch.
 
 ## Flow
@@ -74,13 +73,7 @@ All observations use `evidence_source: "provider_response"`, because the URLs co
 - The script asks the provider without web search tools.
   The result shows what the model knows, not a live search.
 - `buildObservationPayload` is a pure exported function.
-  `assets/scripts/discoverability-probe.test.mjs` checks it against `assets/scripts/fixtures/discoverability_probe_runner_payload.json`.
-  `test/isagentready/discoverability/probe_runner_payload_test.exs` imports the same fixture.
-  Run the Node test with `UPDATE_FIXTURES=1` to write the fixture again after a deliberate format change.
-- The Node test reads the probe set from `assets/scripts/fixtures/discoverability_probe_set.json` (inside `assets/`, because the release image runs the asset tests and has no `test/` directory).
-  The controller test checks that fixture against the live probe set response.
-  A change to a probe flag without a fixture update fails that test.
-  Run the controller test with `UPDATE_FIXTURES=1` to write the fixture again.
+  `apps/web/test/discoverability-probe.test.ts` checks the classification, and `packages/discoverability/test/imports.test.ts` imports a payload.
 
 ## Edge cases
 

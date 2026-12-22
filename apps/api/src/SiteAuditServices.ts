@@ -85,10 +85,10 @@ const runnerGatewayLayer = (bindings: SiteAuditBindings) =>
             .getByName(request.runId)
             .runStep(request)
             .pipe(Effect.provideContext(context)),
-        stop: (runId) =>
+        stop: ({ runId, attempt }) =>
           bindings.hosts
             .getByName(runId)
-            .stop()
+            .stop(attempt)
             .pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Audit runner stop failed").pipe(
@@ -107,9 +107,12 @@ const admissionLayer = (scan: ScanBindings) =>
     Effect.map(Effect.context<RuntimeContext>(), (context) => {
       const queue = () => scan.admissions.getByName(AUDIT_ADMISSION_QUEUE_NAME);
       return AuditAdmission.of({
-        acquire: (runId, policy, resume) =>
-          queue().acquire({ scanId: runId, policy, resume }).pipe(Effect.provideContext(context)),
-        release: (runId) => queue().release(runId).pipe(Effect.provideContext(context)),
+        acquire: ({ runId, attempt }, policy, resume) =>
+          queue()
+            .acquire({ scanId: runId, attempt, policy, resume })
+            .pipe(Effect.provideContext(context)),
+        release: ({ runId, attempt }) =>
+          queue().release(runId, attempt).pipe(Effect.provideContext(context)),
         place: (runId, staleMs) =>
           queue()
             .place({ scanId: runId, staleMs })
