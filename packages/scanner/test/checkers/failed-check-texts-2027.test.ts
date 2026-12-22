@@ -15,8 +15,10 @@ import { checkAgentProtocols } from "../../src/checkers/agent-protocols.ts";
 import { checkSemantics } from "../../src/checkers/semantics.ts";
 import { trustPagesCheckpoint } from "../../src/checkers/structured-data/trust-pages.ts";
 import {
+  BodyTooLarge,
   type FetchError,
   InvalidJson,
+  InvalidResponse,
   RequestRefused,
   TransportError,
 } from "../../src/fetch-errors.ts";
@@ -99,7 +101,11 @@ describe("4.20 for an advertised MCP server", () => {
       "a redirect of a POST request is not allowed",
       "without a redirect",
     ],
-    [answer({}, 500), "the server returned an unexpected HTTP status", "HTTP 200"],
+    [
+      answer({}, 500),
+      "the server returned an unexpected HTTP status",
+      "For an unknown method, the stateless protocol uses HTTP 404",
+    ],
     [answer({}, 403), "refused the request without credentials (HTTP 403)", "firewall"],
     [
       answer({}, 401, { "www-authenticate": "Bearer" }),
@@ -127,6 +133,41 @@ describe("4.20 for an advertised MCP server", () => {
       expect(next?.recommendation).toContain(advice);
       expect(verdict(next)).toEqual(verdict(old));
       expect(next?.evidence).toEqual(old?.evidence);
+    }),
+  );
+
+  it.effect("gives no protocol advice for a failure of the connection or the response", () =>
+    Effect.gen(function* () {
+      // The fetcher of a site audit has these reasons. It sends no MCP request.
+      const auditReasons = new Set<string>([
+        "robots_excluded",
+        "robots_unavailable",
+        "excluded_crawl_redirect",
+        "cross_origin_or_missing_audit_scope",
+        "invalid_or_oversized_body",
+      ]);
+      const errors: ReadonlyArray<FetchError> = [
+        ...Arr.map(
+          ["eaddrnotavail", "enotconn", "epipe"] as const,
+          (reason) => new TransportError({ reason }),
+        ),
+        ...Arr.map(
+          Arr.filter(RequestRefused.fields.reason.literals, (reason) => !auditReasons.has(reason)),
+          (reason) => new RequestRefused({ reason }),
+        ),
+        ...Arr.map(
+          InvalidResponse.fields.reason.literals,
+          (reason) => new InvalidResponse({ reason }),
+        ),
+        new BodyTooLarge({ limit: 2_000_000 }),
+      ];
+      for (const error of errors) {
+        const item = yield* live(error, plain);
+        expect(item?.status).toBe("fail");
+        expect(item?.recommendation).not.toContain("stateless discovery");
+      }
+      const large = yield* live(new BodyTooLarge({ limit: 2_000_000 }), plain);
+      expect(large?.recommendation).toContain("smaller");
     }),
   );
 
@@ -195,6 +236,30 @@ describe("2.9 with pages that the scanner cannot read", () => {
     }),
   );
 
+  it.effect("has its own text when no page is verified", () =>
+    Effect.gen(function* () {
+      const blocked = yield* trust(closed, closed, closed, plain);
+      expect(shown(blocked)).toBe(
+        "No page is verified. No usable response: about, contact, privacy. The scanner could not read these pages.",
+      );
+      const absent = status("/about", 404);
+      expect(shown(yield* trust(absent, absent, absent, plain))).toBe(
+        "No page is verified. Missing or thin: about, contact, privacy.",
+      );
+      expect(shown(yield* trust(absent, absent, closed, plain))).toBe(
+        "No page is verified. Missing or thin: about, contact; no usable response: privacy.",
+      );
+    }),
+  );
+
+  it.effect("names the page size for a page that is too large", () =>
+    Effect.gen(function* () {
+      const large = new BodyTooLarge({ limit: 2_000_000 });
+      const item = yield* trust(large, good("/contact"), good("/privacy"), plain);
+      expect(item.recommendation).toContain("page size");
+    }),
+  );
+
   it.effect("keeps the text when the pages are absent or thin", () =>
     Effect.gen(function* () {
       const pages = [status("/about", 404), status("/contact", 410), good("/privacy")] as const;
@@ -250,18 +315,18 @@ describe("3.15 without full marks", () => {
   const region = '<div role="status"></div>';
 
   const cases: ReadonlyArray<readonly [string, string, string, string]> = [
-    ["no live region", button, "but it has no live region", 'role="status"'],
+    ["no live region", button, "but no live region (aria-live,", 'role="status"'],
     [
       "no state",
       bareTab + region,
-      "fewer ARIA state attributes (0) than dynamic widgets (1).",
+      "fewer ARIA state attributes (0) than dynamic widgets (1) in the server HTML. It counts",
       "Give each",
     ],
     [
       "neither",
       bareTab,
-      "fewer ARIA state attributes (0) than dynamic widgets (1), and it has no live region",
-      "Expose",
+      "fewer ARIA state attributes (0) than dynamic widgets (1) in the server HTML, and no live region",
+      'Native details, summary and dialog elements expose their own state. Add an element with role="status"',
     ],
   ];
 

@@ -190,7 +190,8 @@ const fixedMessages: Readonly<Record<string, string>> = {
   webmcp_missing: "No WebMCP tools were found.",
   webmcp_surface_coverage_low: "WebMCP covers few of the interactive elements.",
   webmcp_tool_definition_invalid: "A WebMCP tool definition is not valid.",
-  widget_state_missing: "Some widgets do not expose their state, or the page has no live region.",
+  widget_state_missing:
+    "Some widgets do not expose their state, or the scanner found no live region.",
   x_content_type_options_invalid: "The X-Content-Type-Options header is not valid.",
   x_content_type_options_missing: "No X-Content-Type-Options header was found.",
   x402_challenge_missing: "No x402 payment challenge was found.",
@@ -257,7 +258,7 @@ const causeMessages: Readonly<Record<string, string>> = {
   invalid_scheme: "the URL scheme is not allowed",
   invalid_server_url: "the server URL is not valid",
   invalid_spec_version: "the specification version is not valid",
-  invalid_tool_schema: "a tool schema is not valid",
+  invalid_tool_schema: "a tool or the metadata of the tools list is not valid",
   invalid_tools_list: "the server answered, but its tools list is not valid",
   invalid_url: "the URL is not valid",
   json_without_error_fields_or_wrong_status:

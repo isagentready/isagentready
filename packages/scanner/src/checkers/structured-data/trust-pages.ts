@@ -313,32 +313,50 @@ type PageTexts = Pick<Checkpoint, "details" | "details_bindings" | "recommendati
 
 const publishAdvice = `Publish real /about, /contact and /privacy pages (or localized equivalents linked from the home page) with at least ${minChars} characters of content each, and link them from the footer so agents and crawlers can find them.`;
 
-/** The texts of 2.9 under `evidenceTexts: "plain"` when a page gave no usable response. */
-const unreadTexts = (
-  verified: ReadonlyArray<Kind>,
-  unread: ReadonlyArray<Kind>,
-  missing: ReadonlyArray<Kind>,
-  checked: string,
-): PageTexts =>
-  missing.length === 0
-    ? {
-        details:
-          "Verified %{verified}; no usable response: %{unread}. The scanner could not read these pages.",
-        details_bindings: { verified: label(verified), unread: label(unread), checked },
-        recommendation:
-          "Make sure that the about, contact and privacy pages answer automated clients with HTTP 200 on the same origin. Check the firewall or CDN, the TLS certificate and the redirects.",
-      }
-    : {
-        details:
-          "Verified %{verified}; missing or thin: %{missing}; no usable response: %{unread}.",
-        details_bindings: {
-          verified: label(verified),
-          unread: label(unread),
-          missing: label(missing),
-          checked,
-        },
-        recommendation: `Publish about, contact and privacy pages with at least ${minChars} characters of content each, and link them from the home page. Make sure that a firewall or CDN lets automated clients read them.`,
-      };
+/** The pages of a result by what the scanner found. */
+interface PageGroups {
+  readonly verified: ReadonlyArray<Kind>;
+  readonly unread: ReadonlyArray<Kind>;
+  readonly missing: ReadonlyArray<Kind>;
+}
+
+const plainDetails = ({ verified, unread, missing }: PageGroups): string => {
+  const some = verified.length > 0;
+  if (unread.length === 0) {
+    return some
+      ? "Verified %{verified}; missing or thin: %{missing}."
+      : "No page is verified. Missing or thin: %{missing}.";
+  }
+  if (missing.length === 0) {
+    return some
+      ? "Verified %{verified}; no usable response: %{unread}. The scanner could not read these pages."
+      : "No page is verified. No usable response: %{unread}. The scanner could not read these pages.";
+  }
+  return some
+    ? "Verified %{verified}; missing or thin: %{missing}; no usable response: %{unread}."
+    : "No page is verified. Missing or thin: %{missing}; no usable response: %{unread}.";
+};
+
+const plainAdvice = ({ unread, missing }: PageGroups): string => {
+  if (unread.length === 0) {
+    return publishAdvice;
+  }
+  return missing.length === 0
+    ? "Make sure that the about, contact and privacy pages answer automated clients with HTTP 200 on the same origin. Check the firewall or CDN, the TLS certificate, the redirects and the page size."
+    : `Publish about, contact and privacy pages with at least ${minChars} characters of content each, and link them from the home page. For a page without a usable response, check the firewall or CDN, the TLS certificate, the redirects and the page size.`;
+};
+
+/** The texts of 2.9 under `evidenceTexts: "plain"` when not every page is verified. */
+const plainTexts = (groups: PageGroups, checked: string): PageTexts => ({
+  details: plainDetails(groups),
+  details_bindings: {
+    verified: label(groups.verified),
+    missing: label(groups.missing),
+    ...(groups.unread.length > 0 ? { unread: label(groups.unread) } : {}),
+    checked,
+  },
+  recommendation: plainAdvice(groups),
+});
 
 /** `build/1`. */
 const build = (
@@ -382,8 +400,8 @@ const build = (
       checked,
     },
     recommendation: count === 3 ? null : publishAdvice,
-    ...(texts === "plain" && unread.length > 0
-      ? unreadTexts(verified, unread, absent, checked)
+    ...(texts === "plain" && count < 3
+      ? plainTexts({ verified, unread, missing: absent }, checked)
       : {}),
     why,
     code_example: null,

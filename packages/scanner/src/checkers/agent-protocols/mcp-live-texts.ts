@@ -3,6 +3,7 @@
  * cause without the internal term of the failure, and the advice fits the
  * cause. The status, the score and the reason code stay the same.
  */
+import * as Arr from "effect/Array";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { reasonTermCause } from "../../reason-codes.ts";
 
@@ -17,36 +18,82 @@ const connectionAdvice =
 const redirectAdvice =
   "Answer POST requests at the published MCP endpoint without a redirect. When the endpoint moved, publish its new URL in the server card.";
 const statusAdvice =
-  "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body.";
+  "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body. For an unknown method, the stateless protocol uses HTTP 404 with the JSON-RPC error code -32601.";
 const toolsAdvice =
-  "Return at most 100 tools. Give each tool a name, a description and an inputSchema of type object, and use true or false for readOnlyHint. In the stateless protocol, also return resultType, ttlMs and cacheScope.";
+  "Return at most 100 tools. Give each tool a name, a description and an inputSchema of type object, and use true or false for readOnlyHint. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.";
 const resourcesAdvice =
-  "Return at most 100 resources. Give each resource a uri, a name and a description. In the stateless protocol, also return resultType, ttlMs and cacheScope.";
+  "Return at most 100 resources. Give each resource a uri, a name and a description. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.";
+const sizeAdvice =
+  "Make the responses of the MCP endpoint smaller, for example with fewer tools or shorter descriptions.";
+const encodingAdvice =
+  "Send the responses of the MCP endpoint with a valid Content-Length and without a content encoding.";
+const urlAdvice =
+  "Publish the public HTTPS URL of the MCP endpoint in the server card, without credentials in the URL.";
 const errorAdvice =
   "Answer an unknown method with the JSON-RPC error code -32601 and without a result. The stateless protocol uses HTTP 404 for this answer, and the legacy handshake uses HTTP 200.";
 
-/** The advice of each cause. Any other cause is a protocol error of the server. */
-const adviceByCause: ReadonlyMap<string, string> = new Map([
-  ["closed", connectionAdvice],
-  ["econnaborted", connectionAdvice],
-  ["econnrefused", connectionAdvice],
-  ["econnreset", connectionAdvice],
-  ["ehostunreach", connectionAdvice],
-  ["enetunreach", connectionAdvice],
-  ["etimedout", connectionAdvice],
-  ["nxdomain", connectionAdvice],
-  ["timeout", connectionAdvice],
-  ["tls_error", connectionAdvice],
-  ["transport_error", connectionAdvice],
-  ["cross_origin_redirect", redirectAdvice],
-  ["post_redirect_not_allowed", redirectAdvice],
-  ["redirect_downgrade", redirectAdvice],
-  ["unexpected_http_status", statusAdvice],
-  ["invalid_tool_schema", toolsAdvice],
-  ["invalid_tools_list", toolsAdvice],
-  ["invalid_resources_list", resourcesAdvice],
-  ["invalid_error_behavior", errorAdvice],
-]);
+/** The causes of each advice. Any other cause is a protocol error of the server. */
+const causesByAdvice: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+  [
+    connectionAdvice,
+    [
+      "closed",
+      "eaddrnotavail",
+      "econnaborted",
+      "econnrefused",
+      "econnreset",
+      "ehostunreach",
+      "enetunreach",
+      "enotconn",
+      "epipe",
+      "etimedout",
+      "nxdomain",
+      "timeout",
+      "tls_error",
+      "transport_error",
+    ],
+  ],
+  [
+    redirectAdvice,
+    [
+      "cross_origin_redirect",
+      "cross_site_redirect",
+      "cross_site_request",
+      "invalid_redirect",
+      "post_redirect_not_allowed",
+      "redirect_downgrade",
+      "redirect_loop",
+      "redirect_policy_failed",
+      "too_many_redirects",
+    ],
+  ],
+  [
+    urlAdvice,
+    [
+      "invalid_port",
+      "invalid_scheme",
+      "invalid_url",
+      "missing_host",
+      "private_ip",
+      "url_has_credentials",
+    ],
+  ],
+  [sizeAdvice, ["body_too_large"]],
+  [
+    encodingAdvice,
+    ["invalid_content_encoding", "invalid_content_length", "unsupported_content_encoding"],
+  ],
+  [statusAdvice, ["unexpected_http_status"]],
+  [toolsAdvice, ["invalid_tool_schema", "invalid_tools_list"]],
+  [resourcesAdvice, ["invalid_resources_list"]],
+  [errorAdvice, ["invalid_error_behavior"]],
+];
+
+const adviceByCause: ReadonlyMap<string, string> = new Map(
+  Arr.flatMap(causesByAdvice, ([advice, causes]) =>
+    Arr.map(causes, (cause): readonly [string, string] => [cause, advice]),
+  ),
+);
 
 const failureTexts = (checkpoint: Checkpoint, term: string): Checkpoint => {
   const cause = reasonTermCause(term) ?? "unknown";

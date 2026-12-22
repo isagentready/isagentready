@@ -551,14 +551,19 @@ interface WidgetTexts {
   readonly recommendation: string;
 }
 
-const widgetStateAdvice =
+const elixirWidgetAdvice =
   'Expose dynamic widget state with aria-expanded, aria-selected, aria-checked, aria-current, aria-pressed, aria-controls, and aria-live or role="status" for async updates.';
 
 const elixirWidgetTexts: WidgetTexts = {
   details:
     "Detected %{widgets} dynamic widget(s), %{states} ARIA state attribute(s), and %{live_regions} live region(s).",
-  recommendation: widgetStateAdvice,
+  recommendation: elixirWidgetAdvice,
 };
+
+const customWidgetAdvice =
+  "Give each custom widget, such as a tab, a menu or a switch, the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed. Native details, summary and dialog elements expose their own state.";
+const liveRegionAdvice =
+  'Add an element with role="status" or aria-live="polite" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.';
 
 /** The texts of 3.15 under `evidenceTexts: "plain"`: each text names what is missing. */
 const plainWidgetTexts = (inputs: WidgetStateInputs): WidgetTexts => {
@@ -567,23 +572,21 @@ const plainWidgetTexts = (inputs: WidgetStateInputs): WidgetTexts => {
     return statesMissing
       ? {
           details:
-            "The server HTML has fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}).",
-          recommendation:
-            "Give each widget the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed.",
+            "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML. It counts details, summary and dialog elements as widgets too.",
+          recommendation: customWidgetAdvice,
         }
       : elixirWidgetTexts;
   }
   return statesMissing
     ? {
         details:
-          "The server HTML has fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}), and it has no live region.",
-        recommendation: widgetStateAdvice,
+          "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert). It counts details, summary and dialog elements as widgets too.",
+        recommendation: `${customWidgetAdvice} ${liveRegionAdvice}`,
       }
     : {
         details:
-          "The server HTML has enough ARIA state attributes (%{states}) for its dynamic widgets (%{widgets}), but it has no live region. Without a live region, agents and assistive technology get no signal when content changes.",
-        recommendation:
-          'Add an element with role="status" or aria-live="polite" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.',
+          "The scanner found enough ARIA state attributes (%{states}) for the dynamic widgets (%{widgets}) in the server HTML, but no live region (aria-live, or a role such as status or alert). A live region tells agents and assistive technology that content changed.",
+        recommendation: liveRegionAdvice,
       };
 };
 
