@@ -40,28 +40,21 @@ import { IsAgentReadyApi } from "../Api.ts";
 import { readParams } from "../frame/body.ts";
 import { queryParams } from "../frame/params.ts";
 import { clientIp } from "../frame/frame.ts";
-import { jsonResponse, problem as problemResponse, requestPath } from "../frame/problem.ts";
-import { quotaHeaders } from "../frame/rateLimit.ts";
+import { jsonResponse } from "../frame/problem.ts";
 import type { GroupLayer } from "../services.ts";
+import {
+  pollHeaders,
+  scanProblem,
+  reportLocale,
+  serviceUnavailable,
+  tooManyRequests,
+} from "./scanResponses.ts";
 
 /** A short burst limit per client address. The Rate Limiting binding implements it. */
 export class ApiRateLimit extends Context.Service<
   ApiRateLimit,
   { readonly allow: (key: string) => Effect.Effect<boolean> }
 >()("@isagentready/api/ApiRateLimit") {}
-
-const problem = (
-  request: HttpServerRequest.HttpServerRequest,
-  status: number,
-  code: string,
-  detail: string,
-  extra: Readonly<Record<string, number>> = {},
-  headers: Readonly<Record<string, string>> = {},
-): HttpServerResponse.HttpServerResponse =>
-  problemResponse(requestPath(request.url), status, code, { detail, extra, headers });
-
-const pollHeaders = { "retry-after": String(POLL_INTERVAL_SECONDS) };
-const UNAVAILABLE_RETRY_AFTER_SECONDS = POLL_INTERVAL_SECONDS;
 
 const UrlPayload = Schema.Struct({ url: Schema.String });
 
@@ -93,38 +86,6 @@ const acceptedBody = (initiated: InitiatedScan, cancelToken: string | undefined)
   ...(cancelToken === undefined ? {} : { cancel_token: cancelToken }),
 });
 
-const tooManyRequests = (
-  request: HttpServerRequest.HttpServerRequest,
-  detail: string,
-  seconds: number,
-  limit?: number,
-) =>
-  problem(
-    request,
-    429,
-    "rate_limited",
-    detail,
-    { retry_after: seconds },
-    // `RateLimiter.put_rate_limit_headers/3` with the bucket of the limit.
-    {
-      "retry-after": String(seconds),
-      ...(limit === undefined ? {} : quotaHeaders(limit, 0, seconds)),
-    },
-  );
-
-const serviceUnavailable = (
-  request: HttpServerRequest.HttpServerRequest,
-  detail: string,
-): HttpServerResponse.HttpServerResponse =>
-  problem(
-    request,
-    503,
-    "unavailable",
-    detail,
-    { retry_after: UNAVAILABLE_RETRY_AFTER_SECONDS },
-    { "retry-after": String(UNAVAILABLE_RETRY_AFTER_SECONDS) },
-  );
-
 /** The response of a failed initiation. */
 const initiationProblem = (
   request: HttpServerRequest.HttpServerRequest,
@@ -133,7 +94,7 @@ const initiationProblem = (
 ) => {
   switch (error._tag) {
     case "@isagentready/api/ScanValidationFailed":
-      return Effect.succeed(problem(request, 422, "validation_error", error.message));
+      return Effect.succeed(scanProblem(request, 422, "validation_error", error.message));
     case "@isagentready/api/ScanRateLimited":
       return Effect.succeed(
         tooManyRequests(
@@ -156,7 +117,7 @@ const initiationProblem = (
     default:
       return Effect.as(
         Effect.logError("Scan creation failed").pipe(Effect.annotateLogs({ error: error._tag })),
-        problem(request, 422, "validation_error", "The scan could not be started."),
+        scanProblem(request, 422, "validation_error", "The scan could not be started."),
       );
   }
 };
@@ -201,7 +162,7 @@ const createScan = (
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     if (payload.url === undefined) {
-      return problem(request, 400, "bad_request", "Missing required parameter: url");
+      return scanProblem(request, 400, "bad_request", "Missing required parameter: url");
     }
     const ip = clientIp(request);
     const limiter = yield* ApiRateLimit;
@@ -215,7 +176,7 @@ const createScan = (
     }
     const [first] = initiated.success.scans;
     return first === undefined
-      ? problem(request, 422, "validation_error", "The scan could not be started.")
+      ? scanProblem(request, 422, "validation_error", "The scan could not be started.")
       : yield* initiatedResponse(request, first, audience);
   });
 
@@ -255,7 +216,7 @@ export const getScan = (
         });
       }
     }
-    return problem(
+    return scanProblem(
       request,
       404,
       "not_found",
@@ -284,11 +245,11 @@ const getScanReportV4 = (
       ? yield* loadStoredScan(completed.value.id)
       : Option.none();
     if (Option.isNone(loaded)) {
-      return problem(request, 404, "not_found", `No completed scan found for ${domain}.`);
+      return scanProblem(request, 404, "not_found", `No completed scan found for ${domain}.`);
     }
     const scan = loaded.value.scan;
     if (!isContractV4Scan(scan)) {
-      return problem(
+      return scanProblem(
         request,
         409,
         "report_contract_v3",
@@ -311,7 +272,7 @@ const cancel = (scanId: string) =>
     const request = yield* HttpServerRequest.HttpServerRequest;
     const limiter = yield* ApiRateLimit;
     if (!(yield* limiter.allow(`cancel:${clientIp(request)}`))) {
-      return problem(
+      return scanProblem(
         request,
         429,
         "rate_limited",
@@ -328,14 +289,14 @@ const cancel = (scanId: string) =>
     }
     switch (result.failure._tag) {
       case "@isagentready/api/CancelNotAuthorized":
-        return problem(request, 401, "unauthorized", "A valid cancel token is required.");
+        return scanProblem(request, 401, "unauthorized", "A valid cancel token is required.");
       case "@isagentready/api/ScanNotCancelable":
-        return problem(request, 409, "not_cancelable", "The scan is not pending or running.");
+        return scanProblem(request, 409, "not_cancelable", "The scan is not pending or running.");
       default:
         yield* Effect.logError("Scan cancel failed").pipe(
           Effect.annotateLogs({ error: result.failure }),
         );
-        return problem(request, 503, "unavailable", "The scan could not be canceled.");
+        return scanProblem(request, 503, "unavailable", "The scan could not be canceled.");
     }
   });
 
@@ -357,17 +318,6 @@ const scanQuery = Effect.map(
       includeContract: params.text("include") === "contract",
     };
   },
-);
-
-/** The `locale` query of the 4.0 report: `nl`, else `en`. */
-const reportLocale = Effect.map(
-  Effect.service(HttpServerRequest.HttpServerRequest),
-  (request): "en" | "nl" =>
-    queryParams(
-      Option.getOrElse(HttpServerRequest.toURL(request), () => new URL("http://localhost/")),
-    ).text("locale") === "nl"
-      ? "nl"
-      : "en",
 );
 
 /** The handlers of the scan group. */
