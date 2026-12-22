@@ -5,9 +5,11 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { BatchConflict, DatabaseError } from "@isagentready/db/Errors";
+import { DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -15,17 +17,21 @@ import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { ownerHash } from "../src/Access.ts";
 import { AuditEngine, localAuditEngine } from "../src/AuditEngine.ts";
+import { hex, sha256, utf8 } from "../src/Crypto.ts";
 import { AuditEngineUnavailable } from "../src/Errors.ts";
+import { toJson } from "../src/Report.ts";
+import { AuditReports, auditReportsLayer, reportStoreLayer } from "../src/ReportStorage.ts";
 import {
   auditStep,
   claimAuditRun,
   failureMessage,
   memoryReportStore,
+  ReportStore,
   rescueAuditRuns,
   skipAuditPage,
   type StepOutcome,
 } from "../src/Runs.ts";
-import { auditLayer } from "./support/layers.ts";
+import { auditLayer, firstAttempt } from "./support/layers.ts";
 import { fakeCheckers, fakeTraining, makeNetwork, type Routes } from "./support/network.ts";
 
 const scanOptions = { checkers: fakeCheckers, trainingExposure: fakeTraining };
@@ -66,11 +72,11 @@ const runOf = (runId: string) =>
   );
 
 /** The outcomes of the steps of a claimed run, up to the first outcome that is not `continue`. */
-const stepsToEnd = (runId: string) =>
+const stepsToEnd = (runId: string, attempt = 1) =>
   Effect.gen(function* () {
     const outcomes: Array<StepOutcome> = [];
     for (let index = 0; index < 20; index += 1) {
-      const outcome = yield* auditStep(runId);
+      const outcome = yield* auditStep({ ...firstAttempt(runId), attempt });
       outcomes.push(outcome);
       if (outcome.kind !== "continue") {
         return outcomes;
@@ -104,9 +110,9 @@ const faultyLayer = (faults: Faults, routes: Routes) =>
             faults.saveCrawlStep === null
               ? audits.saveCrawlStep(input)
               : Effect.fail(faults.saveCrawlStep),
-          finishRun: (runId, outcome, generation) =>
+          finishRun: (runId, outcome, claim) =>
             faults.finishRun === null
-              ? audits.finishRun(runId, outcome, generation)
+              ? audits.finishRun(runId, outcome, claim)
               : Effect.fail(faults.finishRun),
         }),
       ),
@@ -172,6 +178,28 @@ describe("the claim of an attempt", () => {
     }).pipe(Effect.provide(layerWith({}))),
   );
 
+  it.effect("counts one attempt when two instances of the attempt claim at the same time", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const audits = yield* SiteAudits;
+      yield* claimAuditRun(runId, 1, 0);
+      const second = claimAuditRun(runId, 2, 0).pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({
+            ...audits,
+            // The other instance claims the run between the read and the claim of this one.
+            claimRun: (...claim) =>
+              Effect.andThen(audits.claimRun(...claim), audits.claimRun(...claim)),
+          }),
+        ),
+      );
+      // The other instance runs the attempt. This one stops, so its queue timeout cannot fail the run.
+      expect(yield* second).toEqual({ kind: "stop", reason: "attempt_replaced" });
+      expect((yield* runOf(runId)).attempts).toBe(2);
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
   it.effect("fails the run when a claim passes the attempt limit", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
@@ -185,12 +213,103 @@ describe("the claim of an attempt", () => {
   );
 });
 
+describe("the report of an attempt that loses the run after its last read", () => {
+  /** The data layer, a site that answers, and the report store of the Worker on a memory bucket. */
+  const layer = Layer.mergeAll(
+    auditLayer(),
+    Layer.mergeAll(reportStoreLayer, auditReportsLayer).pipe(
+      Layer.provide(Layer.succeed(DocumentBucket, memoryBucket(new Map()))),
+    ),
+    localAuditEngine(scanOptions).pipe(
+      Layer.provideMerge(makeNetwork({ "https://example.com/": html("<p>home</p>") }).layer),
+    ),
+  );
+  const unreachable = localAuditEngine(scanOptions).pipe(
+    Layer.provideMerge(makeNetwork({ "https://example.com/": "down" }).layer),
+  );
+  type Put = ReturnType<(typeof ReportStore)["Service"]["putOnce"]>;
+
+  /** Attempt 1 finds no site and stores the report of a failed start through `put`. */
+  const failedStart = (runId: string, put: (store: Put) => Put) =>
+    Effect.gen(function* () {
+      const store = yield* ReportStore;
+      yield* claimAuditRun(runId, 1, 0);
+      return yield* auditStep(firstAttempt(runId)).pipe(
+        Effect.provideService(ReportStore, {
+          putOnce: (...report) => put(store.putOnce(...report)),
+        }),
+        Effect.provide(unreachable),
+        Effect.exit,
+      );
+    });
+
+  /** The run is completed with the report of attempt 2, and D1 has the digest of that report. */
+  const expectSecondReport = (runId: string) =>
+    Effect.gen(function* () {
+      const run = yield* runOf(runId);
+      const report = Option.getOrThrow(yield* (yield* AuditReports).read(runId, 0));
+      expect([run.status, run.attempts, report.coverage.scanned]).toEqual(["completed", 2, 1]);
+      const digest = hex(yield* sha256(utf8(yield* toJson(report))));
+      expect(Option.map(Option.fromNullishOr(run.report_sha256), hex)).toEqual(Option.some(digest));
+    });
+
+  it.effect("is replaced when it comes before the report of the next attempt", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const services = yield* Effect.context<SiteAudits>();
+      const late = yield* failedStart(runId, (put) =>
+        Effect.andThen(
+          claimAuditRun(runId, 2, 0).pipe(Effect.provideContext(services), Effect.orDie),
+          put,
+        ),
+      );
+      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "failed" }));
+      expect((yield* stepsToEnd(runId, 2)).at(-1)).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
+      yield* expectSecondReport(runId);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("is replaced when the attempt stopped before it finished the run", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* failedStart(runId, (put) => Effect.andThen(put, Effect.die("the Worker stopped")));
+      expect((yield* runOf(runId)).status).toBe("running");
+      const left = yield* (yield* AuditReports).read(runId, 0);
+      expect(Option.map(left, (report) => report.coverage.scanned)).toEqual(Option.some(0));
+      yield* claimAuditRun(runId, 2, 0);
+      yield* stepsToEnd(runId, 2);
+      yield* expectSecondReport(runId);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("does not replace the report of the next attempt", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const services = yield* Effect.context<SiteAudits | ReportStore | AuditEngine>();
+      const late = yield* failedStart(runId, (put) =>
+        Effect.andThen(
+          Effect.andThen(claimAuditRun(runId, 2, 0), stepsToEnd(runId, 2)).pipe(
+            Effect.provideContext(services),
+            Effect.orDie,
+          ),
+          put,
+        ),
+      );
+      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "failed" }));
+      yield* expectSecondReport(runId);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
 describe("the first step of a run", () => {
   it.effect("fails the run of an order whose URL is not an audit page", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase("https://example.com/logout");
       yield* claimAuditRun(runId, 1, 0);
-      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "failed" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "finished", status: "failed" });
       expect((yield* runOf(runId)).status).toBe("failed");
     }).pipe(Effect.provide(layerWith({}))),
   );
@@ -199,7 +318,7 @@ describe("the first step of a run", () => {
     Effect.gen(function* () {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
-      expect(yield* Effect.flip(auditStep(runId))).toEqual(
+      expect(yield* Effect.flip(auditStep(firstAttempt(runId)))).toEqual(
         new AuditEngineUnavailable({ reason: "not_ready" }),
       );
       const run = yield* runOf(runId);
@@ -292,8 +411,8 @@ describe("the stored crawl between steps", () => {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
       const engine = yield* AuditEngine;
-      const outcome = yield* auditStep(runId).pipe(
-        Effect.andThen(auditStep(runId)),
+      const outcome = yield* auditStep(firstAttempt(runId)).pipe(
+        Effect.andThen(auditStep(firstAttempt(runId))),
         Effect.provideService(
           AuditEngine,
           AuditEngine.of({
@@ -313,21 +432,20 @@ describe("the stored crawl between steps", () => {
       const audits = yield* SiteAudits;
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
-      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
       // The first step stored the crawl. The test stores it again with robots.txt unavailable.
       const stored = yield* Schema.decodeUnknownEffect(StoredState)(
         (yield* runOf(runId)).crawl_state,
       );
       yield* audits.saveCrawlStep({
-        runId,
-        generation: 0,
+        ...firstAttempt(runId),
         position: 1,
         state: { ...stored, crawl: { ...stored.crawl, robotsState: "unavailable" } },
         progress: {},
         page: null,
         newUrls: [],
       });
-      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
       const pages = yield* audits.crawlPages(runId, 0);
       expect(pages[0]).toMatchObject({ url: "https://example.com/", status: "blocked" });
     }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
@@ -338,15 +456,14 @@ describe("the stored crawl between steps", () => {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
       yield* (yield* SiteAudits).saveCrawlStep({
-        runId,
-        generation: 0,
+        ...firstAttempt(runId),
         position: 0,
         state: { context: "broken" },
         progress: {},
         page: null,
         newUrls: [],
       });
-      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "failed" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "finished", status: "failed" });
       expect((yield* runOf(runId)).status).toBe("failed");
     }).pipe(Effect.provide(layerWith({}))),
   );
@@ -361,9 +478,9 @@ describe("a failed write of a step", () => {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
       faults.saveCrawlStep = databaseError;
-      expect(yield* Effect.flip(auditStep(runId))).toEqual(databaseError);
+      expect(yield* Effect.flip(auditStep(firstAttempt(runId)))).toEqual(databaseError);
       faults.saveCrawlStep = conflict;
-      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
     }).pipe(Effect.provide(faultyLayer(faults, routes)));
   });
 
@@ -372,12 +489,15 @@ describe("a failed write of a step", () => {
     return Effect.gen(function* () {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
-      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
-      expect(yield* auditStep(runId)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({ kind: "continue" });
       faults.finishRun = databaseError;
-      expect(yield* Effect.flip(auditStep(runId))).toEqual(databaseError);
+      expect(yield* Effect.flip(auditStep(firstAttempt(runId)))).toEqual(databaseError);
       faults.finishRun = conflict;
-      expect(yield* auditStep(runId)).toEqual({ kind: "finished", status: "completed" });
+      expect(yield* auditStep(firstAttempt(runId))).toEqual({
+        kind: "finished",
+        status: "completed",
+      });
     }).pipe(Effect.provide(faultyLayer(faults, routes)));
   });
 });
@@ -390,7 +510,7 @@ describe("the skip of a page", () => {
       yield* stepsToEnd(runId);
       const pagesBefore = yield* (yield* SiteAudits).crawlPages(runId, 0);
       for (const id of [runId, "00000000-0000-4000-8000-000000000000"]) {
-        expect(yield* skipAuditPage(id, "runner_stopped")).toEqual({
+        expect(yield* skipAuditPage(firstAttempt(id), "runner_stopped")).toEqual({
           kind: "stop",
           reason: "not_running",
         });
@@ -403,7 +523,7 @@ describe("the skip of a page", () => {
     Effect.gen(function* () {
       const { runId } = yield* purchase();
       yield* claimAuditRun(runId, 1, 0);
-      expect(yield* skipAuditPage(runId, "timeout")).toEqual({
+      expect(yield* skipAuditPage(firstAttempt(runId), "timeout")).toEqual({
         kind: "finished",
         status: "failed",
       });
