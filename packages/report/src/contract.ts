@@ -20,6 +20,7 @@ import { methodology202701, version202701 } from "@isagentready/scanner/methodol
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { withInterstitialFix } from "./access-gate.ts";
 import { fillVerify, verifyDomain } from "./routes.ts";
 import {
   type Aggregate,
@@ -224,7 +225,11 @@ const enrichCheckpoint = (
   if (found === null) {
     return checkpoint;
   }
-  const result = ownTexts(found, context.scanVersion);
+  const result = withInterstitialFix(
+    ownTexts(found, context.scanVersion),
+    outcome.reason_code,
+    checkpoint.recommendation,
+  );
   const filled: CatalogResult = { ...result, verify: fillVerify(result.verify, context.domain) };
   return { ...checkpoint, ...contractFields(filled, context.full) };
 };

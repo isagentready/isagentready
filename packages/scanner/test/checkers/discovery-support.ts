@@ -11,7 +11,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
-import type { CheckerInput } from "../../src/checker.ts";
+import type { CheckerInput, ScanTarget } from "../../src/checker.ts";
 import type { CategoryResult, Checkpoint } from "../../src/checkpoint.ts";
 import { type FetchError, StubFailure } from "../../src/fetch-errors.ts";
 import { Fetcher, type FetcherShape, normalizeHeaders } from "../../src/fetcher.ts";
@@ -26,6 +26,8 @@ interface MockResponse {
   readonly headers?: Readonly<Record<string, string>>;
   readonly final_url?: string;
   readonly vary?: string;
+  /** The bytes of a gzip file, as the fetcher gives them. */
+  readonly gzip?: Uint8Array;
   /** The value that `fetchJson` gives for this URL. */
   readonly json?: Schema.Json;
 }
@@ -72,6 +74,7 @@ const mockFetcher = (
       content_type: response.content_type ?? "",
       headers: normalizeHeaders(response.headers ?? {}),
       final_url: response.final_url ?? url,
+      ...(response.gzip === undefined ? {} : { gzip: response.gzip }),
     }));
   const fetcher: FetcherShape = {
     supports: (operation) => !unsupported.includes(operation),
@@ -116,6 +119,8 @@ interface RunOptions {
   readonly unsupported?: ReadonlyArray<string>;
   /** The checker rules. Default: the rules of `2026-10-30`. */
   readonly rules?: CheckerRules;
+  /** Default: the site. */
+  readonly target?: ScanTarget;
 }
 
 /** The input that the scanner gives the discovery checker. */
@@ -136,6 +141,7 @@ const discoveryInput = (
   fetchResult: { final_url: url, original_url: url, redirect_chain: [], ssl_valid: true },
   completed: [],
   rules: options.rules ?? elixirCheckerRules("2026-10-30"),
+  ...(options.target === undefined ? {} : { target: options.target }),
 });
 
 /** Runs the checker with the mock fetcher, and gives the mock for its call log. */

@@ -66,6 +66,7 @@ import { classifyWebsite } from "./website-classifier.ts";
 import { type FetchError, type PageFailure, pageFailure } from "./fetch-errors.ts";
 import { Fetcher, FetcherConfigOverride, type FetcherShape, type PageResult } from "./fetcher.ts";
 import { sameOrigin } from "./origin.ts";
+import { interstitialHost } from "./interstitial.ts";
 import { detectWaf, wafFromFetchError } from "./waf.ts";
 import { limitCheckpoint } from "./site-values.ts";
 
@@ -564,15 +565,20 @@ const runCheckers = (
 /** The wait before the second homepage fetch of the gate rule. */
 export const homepageRetryDelayMillis = 2_000;
 
-/** The homepage fetch would fail the gate: a recoverable error, an error status or a bot challenge. */
-const failsGate = (fetched: Result.Result<PageResult, FetchError>): boolean =>
+/**
+ * The homepage fetch would fail the gate: a recoverable error, an error
+ * status, a bot challenge, or a page of another site that sends visitors back.
+ */
+const failsGate = (url: string, fetched: Result.Result<PageResult, FetchError>): boolean =>
   Result.isFailure(fetched)
     ? fatalReason(fetched.failure) === undefined
-    : fetched.success.status >= 400 || detectWaf(fetched.success).detected;
+    : fetched.success.status >= 400 ||
+      detectWaf(fetched.success).detected ||
+      interstitialHost(url, fetched.success.final_url) !== undefined;
 
 /** Whether the fetch gave a page that passes the gate. */
-const passesGate = (fetched: Result.Result<PageResult, FetchError>): boolean =>
-  Result.isSuccess(fetched) && !failsGate(fetched);
+const passesGate = (url: string, fetched: Result.Result<PageResult, FetchError>): boolean =>
+  Result.isSuccess(fetched) && !failsGate(url, fetched);
 
 /**
  * The homepage fetch. Under the gate rule (`botAccess: "gate"`) a fetch that
@@ -596,10 +602,10 @@ const fetchHomepage = (
       // error of the retry does not end a scan that has a first answer.
       return Effect.filterOrElse(
         once,
-        (first) => !failsGate(first),
+        (first) => !failsGate(url, first),
         (first) =>
           Effect.map(Effect.andThen(Effect.sleep(delayMillis), once), (second) =>
-            passesGate(second) ? second : first,
+            passesGate(url, second) ? second : first,
           ),
       );
     default: {

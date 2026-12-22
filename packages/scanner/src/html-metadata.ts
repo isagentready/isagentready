@@ -2,6 +2,7 @@
  * Port of `Isagentready.Scanning.HtmlMetadata`: shared extraction of JSON-LD
  * metadata.
  */
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -103,6 +104,31 @@ const applyContext = (context: JsonValue | undefined, inherited: boolean): boole
 /** `HtmlMetadata.schema_context?/1`: a local JSON-LD context explicitly selects Schema.org. */
 export const isSchemaContext = (context: JsonValue | undefined): boolean =>
   applyContext(context, false);
+
+/** Whether a context defines a term of its own, such as `{"Hotel": "https://other.example/Hotel"}`. */
+const definesTerms = (context: JsonValue): boolean => {
+  const stack: Array<JsonValue> = [context];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (isJsonArray(current)) {
+      pushReversed(stack, current);
+    } else if (
+      isJsonObject(current) &&
+      Arr.some(Rec.keys<string, JsonValue>(current), (key) => key[0] !== "@")
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Whether a node inside a Schema.org node keeps the Schema.org vocabulary with
+ * its own context. A context that defines terms can change the meaning of a
+ * type or a property, so it does not count.
+ */
+export const keepsSchemaContext = (context: JsonValue): boolean =>
+  applyContext(context, true) && !definesTerms(context);
 
 interface ScopedValue {
   readonly value: JsonValue;

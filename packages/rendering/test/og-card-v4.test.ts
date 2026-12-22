@@ -164,7 +164,7 @@ const dutchCardTexts: RenderTexts = {
     accessShort: {
       access_challenge: "Botcontrole",
       access_blocked: "Toegang geweigerd",
-      access_error: "Foutpagina",
+      access_error: "Niet leesbaar",
       passed: "Toegankelijk",
     },
   },

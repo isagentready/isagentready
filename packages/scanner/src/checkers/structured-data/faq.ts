@@ -3,9 +3,11 @@
  * visible FAQ detection of `StructuredDataChecker`.
  */
 import * as Arr from "effect/Array";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type { Checkpoint, CheckpointReference } from "../../checkpoint.ts";
-import { downcase } from "../../elixir.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
+import { downcase, trim } from "../../elixir.ts";
 import type { HtmlElement, HtmlNode } from "../../html/parser.ts";
 import { parseFragment } from "../../html/parser.ts";
 import { attribute, isElement } from "../../html/query.ts";
@@ -13,10 +15,12 @@ import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { asciiSpace, unicodeSpace } from "../../regex.ts";
 import { getTypes, type JsonObject, prop } from "./json-ld.ts";
 import { faqSchema } from "./definitions.ts";
+import { sameDocumentUrl } from "./page-surface.ts";
 import { foundSubstrings } from "./substrings.ts";
 import {
   buildTextTree,
   postOrder,
+  preOrder,
   type DropElement,
   endsWithQuestionMark,
   isFaqHeadingText,
@@ -119,26 +123,78 @@ const isVisibleQuestion = (
   !isFaqHeadingText(summary) &&
   !below.questionTagInside;
 
+/** How checkpoint 2.7 reads the page. `pageUrl` tells a link to this page from a link to another page. */
+interface FaqReading {
+  readonly rule: CheckerRules["faqMatch"];
+  readonly pageUrl: string;
+}
+
+const exactReading: FaqReading = { rule: "exact", pageUrl: "" };
+
+/** The element that holds all content of `element`. */
+const onlyChild = (element: HtmlElement): HtmlElement | undefined => {
+  const [only, ...rest] = Arr.filter(element.children, (child) =>
+    typeof child === "string" ? trim(child) !== "" : isElement(child),
+  );
+  return only !== undefined && rest.length === 0 && isElement(only) ? only : undefined;
+};
+
+// The heading, some wrappers and the link. The limit keeps nested headings linear.
+const maxLinkDepth = 8;
+
+/** The link that holds all content of a heading. */
+const headingLink = (heading: HtmlElement): HtmlElement | undefined => {
+  let current = onlyChild(heading);
+  for (let depth = 1; depth < maxLinkDepth && current !== undefined; depth += 1) {
+    if (current.tag === "a") {
+      return current;
+    }
+    current = onlyChild(current);
+  }
+  return current?.tag === "a" ? current : undefined;
+};
+
+/** A heading that only links to another page, for example a teaser of the FAQ page. */
+const isPageLink = (heading: HtmlElement, pageUrl: string): boolean => {
+  const link = headingLink(heading);
+  const href = link === undefined ? "" : trim(attribute(link, "href")[0] ?? "");
+  return (
+    href !== "" &&
+    !Str.startsWith(href, "#") &&
+    !Str.startsWith(href, "javascript:") &&
+    !sameDocumentUrl(href, pageUrl)
+  );
+};
+
+const isFaqHeading = (element: HtmlElement, summary: TextSummary, reading: FaqReading): boolean =>
+  headingTags.has(element.tag) &&
+  isFaqHeadingText(summary) &&
+  !(reading.rule === "items" && isPageLink(element, reading.pageUrl));
+
 /** The facts of one element, from the facts of its children. */
 const factsOf = (
   element: HtmlElement,
   tree: TextTree,
   facts: ReadonlyMap<HtmlElement, RegionFacts>,
+  reading: FaqReading,
 ): RegionFacts => {
   const below = factsBelow(element, facts);
   const summary = tree.summaryOf(element);
   return {
     questionTagInside: below.questionTagInside,
     questions: below.questions + (isVisibleQuestion(element, summary, below) ? 1 : 0),
-    faqHeading: below.faqHeading || (headingTags.has(element.tag) && isFaqHeadingText(summary)),
+    faqHeading: below.faqHeading || isFaqHeading(element, summary, reading),
   };
 };
 
 /** The facts of each element, computed bottom-up. */
-const regionFacts = (tree: TextTree): ReadonlyMap<HtmlElement, RegionFacts> => {
+const regionFacts = (
+  tree: TextTree,
+  reading: FaqReading,
+): ReadonlyMap<HtmlElement, RegionFacts> => {
   const facts = new Map<HtmlElement, RegionFacts>();
   for (const element of postOrder(tree.nodes)) {
-    facts.set(element, factsOf(element, tree, facts));
+    facts.set(element, factsOf(element, tree, facts, reading));
   }
   return facts;
 };
@@ -152,9 +208,17 @@ const isFaqMarker = (element: HtmlElement): boolean =>
     Arr.join([...attribute(element, "id"), ...attribute(element, "class")], " "),
   ) || attribute(element, "data-faq").length > 0;
 
+interface VisibleQuestion {
+  readonly tag: string;
+  /** The match text of the question. */
+  readonly text: string;
+}
+
 export interface VisibleFaq {
   readonly present: boolean;
   readonly questionCount: number;
+  /** The questions of the region. The rule `exact` does not read them. */
+  readonly questions: ReadonlyArray<VisibleQuestion>;
   readonly text: string;
 }
 
@@ -165,6 +229,21 @@ const whitespace = new RegExp(`${unicodeSpace}+`, "gu");
  * valid UTF-16, so `String.replace_invalid/2` changes nothing.
  */
 const faqMatchText = (value: string): string => downcase(Str.replace(value, whitespace, ""));
+
+const invisible = /\p{Default_Ignorable_Code_Point}/gu;
+const singleQuotes = /[\u2018-\u201B\u2032\u2039\u203A\u0060\u00B4]/g;
+const doubleQuotes = /[\u201C-\u201F\u2033\u00AB\u00BB]/g;
+
+/** The match text with one form for each kind of quote and without invisible characters. */
+const foldedMatchText = (value: string): string =>
+  Str.replace(
+    Str.replace(Str.replace(faqMatchText(value), invisible, ""), singleQuotes, "'"),
+    doubleQuotes,
+    '"',
+  );
+
+const matchTextOf = (rule: CheckerRules["faqMatch"]): ((value: string) => string) =>
+  rule === "items" ? foldedMatchText : faqMatchText;
 
 /**
  * `Floki.text/1` of the document after `drop_hidden_faq_node/2` with
@@ -198,10 +277,28 @@ const strictText = (document: ReadonlyArray<HtmlNode>): string => {
   return Arr.join(parts, "");
 };
 
+/** The questions of a region, in document order. A question holds no other question. */
+const questionsOf = (
+  region: HtmlElement,
+  tree: TextTree,
+  facts: ReadonlyMap<HtmlElement, RegionFacts>,
+): ReadonlyArray<VisibleQuestion> =>
+  Arr.flatMap(preOrder([region]), (element) => {
+    const elementFacts = facts.get(element);
+    const summary = tree.summaryOf(element);
+    return elementFacts !== undefined && isVisibleQuestion(element, summary, elementFacts)
+      ? [{ tag: element.tag, text: foldedMatchText(summary.text) }]
+      : [];
+  });
+
 /** `visible_faq/1`. */
-export const visibleFaq = (document: ReadonlyArray<HtmlNode>): VisibleFaq => {
+export const visibleFaq = (
+  document: ReadonlyArray<HtmlNode>,
+  reading: FaqReading = exactReading,
+): VisibleFaq => {
+  const matchText = matchTextOf(reading.rule);
   const visible = visibleTree(document);
-  const facts = regionFacts(visible);
+  const facts = regionFacts(visible, reading);
   const regions = Arr.filter(visible.elements, (element) => {
     const elementFacts = facts.get(element);
     return (
@@ -225,13 +322,15 @@ export const visibleFaq = (document: ReadonlyArray<HtmlNode>): VisibleFaq => {
     return {
       present: false,
       questionCount: 0,
-      text: faqMatchText(strictText(document)),
+      questions: [],
+      text: matchText(strictText(document)),
     };
   }
   return {
     present: true,
     questionCount: facts.get(region)?.questions ?? 0,
-    text: faqMatchText(visible.summaryOf(region).text),
+    questions: reading.rule === "items" ? questionsOf(region, visible, facts) : [],
+    text: matchText(visible.summaryOf(region).text),
   };
 };
 
@@ -247,8 +346,8 @@ const schemaTextContent = (value: string): string =>
   buildTextTree(parseFragment(Str.replaceAll(Str.replace(value, htmlTag, ""), "<", "&lt;"))).text;
 
 /** The two match texts of `visible_faq_text?/2`: the schema text and its text content. */
-const matchTexts = (schemaText: string): ReadonlyArray<string> =>
-  Arr.map([schemaText, schemaTextContent(schemaText)], faqMatchText);
+const matchTexts = (schemaText: string, rule: CheckerRules["faqMatch"]): ReadonlyArray<string> =>
+  Arr.map([schemaText, schemaTextContent(schemaText)], matchTextOf(rule));
 
 interface FaqPair {
   readonly question: string;
@@ -274,18 +373,60 @@ const validFaqPairs = (questions: ReadonlyArray<JsonValue>): ReadonlyArray<FaqPa
       : [];
   });
 
+// The number of an item in front of its question, for example `1.` or `02)`.
+const itemNumber = /^\d+[.:)]?/;
+
+/**
+ * The schema leaves out no question of the page. It has as many different
+ * questions as the page, or each question that it leaves out is a heading
+ * around the FAQ items, on a level that no item has: the title above the
+ * first item, or a few headings such as "Still have questions?".
+ */
+const coversQuestions = (
+  pairs: ReadonlyArray<FaqPair>,
+  questions: ReadonlyArray<VisibleQuestion>,
+): boolean => {
+  const declared = new Set(Arr.flatMap(pairs, (pair) => matchTexts(pair.question, "items")));
+  const different = new Set(
+    Arr.map(pairs, (pair) => foldedMatchText(schemaTextContent(pair.question))),
+  );
+  if (different.size >= new Set(Arr.map(questions, (question) => question.text)).size) {
+    return true;
+  }
+  const [covered, missing] = Arr.partition(questions, (question) =>
+    declared.has(question.text) || declared.has(Str.replace(question.text, itemNumber, ""))
+      ? Result.succeed(question)
+      : Result.fail(question),
+  );
+  const itemTags = new Set(Arr.map(covered, (question) => question.tag));
+  const few = missing.length < covered.length;
+  const onlyTitle = covered.length > 0 && missing.length === 1 && missing[0] === questions[0];
+  return (
+    (few || onlyTitle) &&
+    Arr.every(missing, (question) => headingTags.has(question.tag) && !itemTags.has(question.tag))
+  );
+};
+
 /**
  * `faq_pairs_match_visible?/2`. `visible_faq_text?/2` holds for a schema
  * text when one of its non-empty match texts occurs in the visible text.
  * All match texts are searched in one pass (see `substrings.ts`).
  */
-const pairsMatchVisible = (pairs: ReadonlyArray<FaqPair>, visible: VisibleFaq): boolean => {
-  if (visible.present && pairs.length !== visible.questionCount) {
+const pairsMatchVisible = (
+  pairs: ReadonlyArray<FaqPair>,
+  visible: VisibleFaq,
+  rule: CheckerRules["faqMatch"],
+): boolean => {
+  const complete =
+    rule === "items"
+      ? coversQuestions(pairs, visible.questions)
+      : pairs.length === visible.questionCount;
+  if (visible.present && !complete) {
     return false;
   }
   const texts = Arr.map(pairs, (pair) => ({
-    question: matchTexts(pair.question),
-    answer: matchTexts(pair.answer),
+    question: matchTexts(pair.question, rule),
+    answer: matchTexts(pair.answer, rule),
   }));
   const found = foundSubstrings(
     visible.text,
@@ -347,9 +488,10 @@ const mainEntities = (faq: JsonObject): ReadonlyArray<JsonValue> => {
 export const faqCheckpoint = (
   entities: ReadonlyArray<JsonObject>,
   document: ReadonlyArray<HtmlNode>,
+  reading: FaqReading = exactReading,
 ): Checkpoint => {
   const faq = Arr.findFirst(entities, (entity) => Arr.contains(getTypes(entity), "FAQPage"));
-  const visible = visibleFaq(document);
+  const visible = visibleFaq(document, reading);
   if (faq._tag === "None") {
     return visible.present
       ? {
@@ -391,7 +533,7 @@ export const faqCheckpoint = (
       code_example: codeExample,
     };
   }
-  if (!pairsMatchVisible(pairs, visible)) {
+  if (!pairsMatchVisible(pairs, visible, reading.rule)) {
     return {
       ...base,
       status: "fail",

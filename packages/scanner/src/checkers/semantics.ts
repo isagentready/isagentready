@@ -52,7 +52,7 @@ export const checkSemantics = (
   html: string,
   rules: CheckerRules = elixirCheckerRules("2026-10-30"),
 ): CategoryResult => {
-  const page = readPage(html);
+  const page = readPage(html, rules.semanticsReading);
   const checkpoints: ReadonlyArray<Checkpoint> = [
     checkSsrContent(page),
     checkHeadingHierarchy(page),

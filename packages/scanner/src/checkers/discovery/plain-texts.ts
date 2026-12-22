@@ -74,15 +74,14 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   sitemap_too_large: {
     details:
-      "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner.",
+      "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner. For a .gz file, the limit applies to the unpacked XML.",
     recommendation:
       "The sitemap protocol allows 50 MB for one file, but this scanner reads at most 1,000,000 bytes. To pass this check, use a sitemap index with smaller sitemaps.",
   },
   invalid_xml: {
-    details:
-      "The scanner cannot read the response at %{url} as XML. It does not unpack a .gz sitemap file.",
+    details: "The scanner cannot read the response at %{url} as XML.",
     recommendation:
-      "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
+      "Check the file with an XML validator. For a .gz file, check that it is a complete gzip file with XML in it.",
   },
   empty_sitemap: {
     details: "The sitemap or sitemap index at %{url} has no entries with a URL.",
@@ -112,7 +111,7 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
     details:
       "The scanner reads up to two sitemaps of this origin from the index at %{url}. At least one is not reachable or fails a sitemap check.",
     recommendation:
-      "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
   },
   sitemap_depth_exceeded: {
     details: "The sitemap index at %{url} lists another sitemap index.",

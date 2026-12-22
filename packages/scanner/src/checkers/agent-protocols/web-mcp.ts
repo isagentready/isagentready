@@ -37,6 +37,7 @@ import {
   type HtmlDocument,
   isValidToolName,
 } from "../../html-analyzer.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { documentBaseUrl, resolveUrlAttribute } from "../../html/document-url.ts";
 import type { HtmlElement } from "../../html/parser.ts";
 import { filterOut, find, getAttribute } from "../../html/query.ts";
@@ -122,11 +123,14 @@ const hasLegacyImperativeApi = (html: string): boolean =>
 type ImperativeStatus = "valid" | "invalid" | "none";
 
 /** `imperative_status/1`. */
-const imperativeStatus = (html: string): ImperativeStatus => {
+const imperativeStatus = (
+  html: string,
+  executeRule: CheckerRules["webMcpExecute"],
+): ImperativeStatus => {
   if (knownAdapter(html) !== undefined) {
     return "valid";
   }
-  const found = registrations(html);
+  const found = registrations(html, executeRule);
   const valid = Arr.filter(found, (registration) => registration.valid);
   const names = Arr.map(valid, (registration) => registration.name);
   const uniqueNames = new Set(names).size === names.length;
@@ -235,12 +239,13 @@ const inspectSource = (
   html: string,
   doc: HtmlDocument | undefined,
   explainer: boolean,
+  executeRule: CheckerRules["webMcpExecute"],
 ): Checkpoint => {
   const copy = explainer ? guidance.explainer : guidance.legacy;
   if (isCurrentDeclarative(doc)) {
     return declarativeForm(doc, explainer);
   }
-  const status = imperativeStatus(html);
+  const status = imperativeStatus(html, executeRule);
   if (status === "valid") {
     return imperativeTool(html, explainer);
   }
@@ -302,8 +307,9 @@ export const webMcpDeclarative = (
   html: string,
   doc: HtmlDocument | undefined,
   explainer = false,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
 ): Checkpoint => ({
-  ...inspectSource(html, doc, explainer),
+  ...inspectSource(html, doc, explainer, executeRule),
   evidence: {
     verification_scope: "static_source_inspection",
     tools_executed: false,
@@ -544,20 +550,47 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
   );
 
 /**
+ * The script types that hold data and not a program: JSON, an import map,
+ * speculation rules, a template or plain text (a script that waits for
+ * consent). An unknown type stays: a loader such as Rocket Loader changes the
+ * type and runs the script later.
+ */
+const dataBlockType =
+  /^(?:[a-z]+\/(?:[a-z.-]+\+)?json|importmap|speculationrules|text\/(?:plain|html|template|(?:x|ng)-[a-z-]*))$/iu;
+
+/** A browser does not fetch the source of a data block, or of a classic `nomodule` script. */
+const isFetchedScript = (script: HtmlElement): boolean => {
+  const type = trim(getAttribute(script, "type") ?? "");
+  return (
+    !dataBlockType.test(type) &&
+    (getAttribute(script, "nomodule") === undefined || /^module$/iu.test(type))
+  );
+};
+
+/**
  * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
  * at most five. Each source resolves against the base URL of the page, as a
  * browser resolves it. Scripts and base elements inside a `<template>` do not
  * run, so they do not count. An empty source, a source that does not
- * resolve, and a repeated URL are left out.
+ * resolve, a data block and a repeated URL are left out. A browser fetches a
+ * script when it reads the element, so a base element changes only the
+ * scripts after it.
  */
 export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
   const pageOrigin = URL.parse(pageUrl)?.origin;
   const live = filterOut(doc, "template");
-  const baseUrl = documentBaseUrl(live, pageUrl);
+  let base: string | undefined;
   const seen = new Set<string>();
   const urls: Array<string> = [];
-  for (const script of find(live, "script[src]")) {
-    const url = resolveUrlAttribute(getAttribute(script, "src") ?? "", baseUrl);
+  for (const element of find(live, "base[href], script[src]")) {
+    if (element.tag === "base") {
+      base ??= documentBaseUrl([element], pageUrl);
+      continue;
+    }
+    if (!isFetchedScript(element)) {
+      continue;
+    }
+    const url = resolveUrlAttribute(getAttribute(element, "src") ?? "", base ?? pageUrl);
     const key = url === undefined ? undefined : `${url.origin}${url.pathname}${url.search}`;
     if (url !== undefined && key !== undefined && url.origin === pageOrigin && !seen.has(key)) {
       seen.add(key);
@@ -568,8 +601,13 @@ export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): Readonly
 };
 
 /** The classification after one more script: `current` ends the scan. */
-const classifyScript = (content: string, previous: ExternalJs, explainer: boolean): ExternalJs => {
-  const imperative = imperativeStatus(content);
+const classifyScript = (
+  content: string,
+  previous: ExternalJs,
+  explainer: boolean,
+  executeRule: CheckerRules["webMcpExecute"],
+): ExternalJs => {
+  const imperative = imperativeStatus(content, executeRule);
   if (imperative === "valid") {
     return explainer && knownAdapter(content) !== undefined ? "adapter" : "current";
   }
@@ -600,12 +638,17 @@ const scriptContent = (url: string): Probe<string | undefined> =>
   });
 
 /** `external_js/2`: fetches the scripts and classifies current or legacy WebMCP syntax. */
-export const externalJs = (urls: ReadonlyArray<string>, explainer = false): Probe<ExternalJs> =>
+export const externalJs = (
+  urls: ReadonlyArray<string>,
+  explainer = false,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
+): Probe<ExternalJs> =>
   Effect.gen(function* () {
     let result: ExternalJs = "none";
     for (const url of urls) {
       const content = yield* scriptContent(url);
-      result = content === undefined ? result : classifyScript(content, result, explainer);
+      result =
+        content === undefined ? result : classifyScript(content, result, explainer, executeRule);
       if (result === "current" || result === "adapter") {
         return result;
       }

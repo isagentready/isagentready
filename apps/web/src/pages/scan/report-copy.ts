@@ -79,7 +79,7 @@ export const reportOutcome = (report: PageReport, site: ScanPageSite): string =>
 const reasons = {
   access_challenge: m.web_the_homepage_requires_a_verification_step_4bb0b64c,
   access_blocked: m.web_the_homepage_blocks_access_92128c68,
-  access_error: m.web_the_scanner_could_not_load_the_2d8ba521,
+  access_error: m.web_the_scanner_could_not_read_the_48daede9,
   checker_failed: m.web_a_check_could_not_finish_c008f9d5,
   contract_violation: m.web_the_scan_evidence_is_inconsistent_6f778fc3,
   not_measured: m.web_the_scanner_could_not_measure_enough_ef4ff5a7,
@@ -97,7 +97,7 @@ export const gateFailure = (reason: PageReport["outcome"]["reason"]): string => 
     case "access_blocked":
       return m.web_access_refused_682b6c81();
     default:
-      return m.web_no_page_09bd1713();
+      return m.web_not_readable_3281d508();
   }
 };
 

@@ -138,21 +138,47 @@ const commonPrefix = (lists: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArra
   return prefix;
 };
 
+// The last segment of a web file, such as `llms.txt` or `search.json`.
+const webFile =
+  /^[^{}]*\.(?:atom|css|csv|gif|html?|ico|jpe?g|js|json|md|pdf|png|rss|svg|txt|webmanifest|webp|xml|ya?ml)$/i;
+
+/**
+ * The directories of the API paths. A file counts with its directory. On a
+ * server at the root of the site, the root and `/.well-known` hold the files
+ * of a website, not of an API.
+ */
+const apiDirectories = (
+  paths: ReadonlyArray<ReadonlyArray<string>>,
+  serverPath: string,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const directories = Arr.map(paths, (segments) =>
+    webFile.test(segments.at(-1) ?? "") ? segments.slice(0, -1) : segments,
+  );
+  return serverPath === ""
+    ? Arr.filter(directories, (segments) => segments.length > 0 && segments[0] !== ".well-known")
+    : directories;
+};
+
+/**
+ * The segments of each documented path. `undefined` stands for the raise of
+ * `Map.keys/1` on a `paths` value that is not a map.
+ */
+const documentedPaths = (spec: JsonObject): ReadonlyArray<ReadonlyArray<string>> | undefined => {
+  const paths = Rec.has<string, JsonValue>(spec, "paths") ? field(spec, "paths") : {};
+  // A map of up to 32 keys iterates in key order: the `nil` key first, then the strings.
+  return isJsonObject(paths)
+    ? Arr.map(elixirMapEntries(Rec.toEntries(paths)), ([path]) =>
+        Arr.filter(Str.split(path, "/"), (segment) => segment !== ""),
+      )
+    : undefined;
+};
+
 /**
  * `common_path_prefix/1`: the longest common directory prefix of the
  * largest group of documented paths that share a first segment, shortened
- * until no route has a path parameter right after it. `undefined` stands
- * for the raise of `Map.keys/1` on a `paths` value that is not a map.
+ * until no route has a path parameter right after it.
  */
-const commonPathPrefix = (spec: JsonObject): string | undefined => {
-  const paths = Rec.has<string, JsonValue>(spec, "paths") ? field(spec, "paths") : {};
-  if (!isJsonObject(paths)) {
-    return undefined;
-  }
-  // A map of up to 32 keys iterates in key order: the `nil` key first, then the strings.
-  const segmentLists = Arr.map(elixirMapEntries(Rec.toEntries(paths)), ([path]) =>
-    Arr.filter(Str.split(path, "/"), (segment) => segment !== ""),
-  );
+const commonPathPrefix = (segmentLists: ReadonlyArray<ReadonlyArray<string>>): string => {
   const groups = new Map<string | undefined, Array<ReadonlyArray<string>>>();
   for (const segments of segmentLists) {
     const key = segments[0];
@@ -193,10 +219,14 @@ const commonPathPrefix = (spec: JsonObject): string | undefined => {
 type ApiBase =
   | { readonly ok: true; readonly url: string }
   | { readonly ok: false; readonly reason: "cross_origin_api_server" | "invalid_server_url" }
-  | { readonly ok: false; readonly reason: "paths_not_a_map" };
+  | { readonly ok: false; readonly reason: "paths_not_a_map" | "no_api_path" };
 
 /** `api_base/2`: the same-origin server URL with the common path prefix. */
-export const apiBase = (baseUrl: string, spec: JsonObject): ApiBase => {
+export const apiBase = (
+  baseUrl: string,
+  spec: JsonObject,
+  probeBase: CheckerRules["errorProbeBase"] = "any_path",
+): ApiBase => {
   const servers = field(spec, "servers");
   const firstUrl = isJsonArray(servers) ? field(servers[0], "url") : undefined;
   const server = typeof firstUrl === "string" ? firstUrl : "";
@@ -211,11 +241,17 @@ export const apiBase = (baseUrl: string, spec: JsonObject): ApiBase => {
   if (!sameOrigin(baseUrl, resolvedUrl)) {
     return { ok: false, reason: "cross_origin_api_server" };
   }
-  const prefix = commonPathPrefix(spec);
-  if (prefix === undefined) {
+  const documented = documentedPaths(spec);
+  if (documented === undefined) {
     return { ok: false, reason: "paths_not_a_map" };
   }
-  const path = `${trimTrailingSlashes(resolved.path ?? "")}${prefix}`;
+  const serverPath = trimTrailingSlashes(resolved.path ?? "");
+  const paths = probeBase === "api_paths" ? apiDirectories(documented, serverPath) : documented;
+  if (probeBase === "api_paths" && serverPath === "" && paths.length === 0) {
+    return { ok: false, reason: "no_api_path" };
+  }
+  const prefix = commonPathPrefix(paths);
+  const path = `${serverPath}${prefix}`;
   const url = uriToString({ ...resolved, path, query: undefined, fragment: undefined });
   return url === undefined ? { ok: false, reason: "invalid_server_url" } : { ok: true, url };
 };
@@ -333,14 +369,15 @@ export const errorResponses = (
   baseUrl: string,
   openapi: JsonObject | null,
   texts: CheckerRules["evidenceTexts"] = "elixir",
+  probeBase: CheckerRules["errorProbeBase"] = "any_path",
 ): Probe<Checkpoint> =>
   Effect.gen(function* () {
     if (openapi === null) {
       return skip(errorId, errorName, "openapi_not_discovered");
     }
-    const target = apiBase(baseUrl, openapi);
+    const target = apiBase(baseUrl, openapi, probeBase);
     if (!target.ok) {
-      return target.reason === "paths_not_a_map"
+      return target.reason === "paths_not_a_map" && probeBase === "any_path"
         ? yield* Effect.die(new ApiPathsNotAMap({}))
         : skip(errorId, errorName, target.reason);
     }

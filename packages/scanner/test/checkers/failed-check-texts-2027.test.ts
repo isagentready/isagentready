@@ -319,7 +319,7 @@ describe("3.15 without full marks", () => {
     [
       "no state",
       bareTab + region,
-      "fewer ARIA state attributes (0) than dynamic widgets (1) in the server HTML. It counts",
+      "fewer ARIA state attributes (0) than dynamic widgets (1) in the server HTML.",
       "Give each",
     ],
     [

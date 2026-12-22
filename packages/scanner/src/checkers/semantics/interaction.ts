@@ -11,9 +11,10 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { trim } from "../../elixir.ts";
 import type { CheckerRules } from "../../checker-rules.ts";
+import { downcase, trim } from "../../elixir.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
+import { getAttribute } from "../../html/query.ts";
 import { asciiSpace } from "../../regex.ts";
 import { replaceTags, elementBlocks } from "../../text-scan.ts";
 import {
@@ -27,6 +28,7 @@ import {
   openTags,
   roleButtonElements,
 } from "./markup.ts";
+import { attributeText, type ElementInfo, isAriaHidden } from "./document.ts";
 import { withoutInertSubtrees } from "./inert.ts";
 import type { SemanticsPage } from "./page.ts";
 import { type Award, type CoverageInputs, coverageAward, rules, skipped } from "./rules.ts";
@@ -337,6 +339,97 @@ const focusableCount = (fragment: string): number =>
   countMatches(pattern(`<textarea[\\t\\n\\v\\f\\r >]`), fragment) +
   countMatches(pattern(`\\btabindex${ws}*=${ws}*["']\\d+["']`), fragment);
 
+const disableableTags = new Set(["button", "input", "select", "textarea"]);
+
+const hasAttribute = (info: ElementInfo, name: string): boolean =>
+  getAttribute(info.element, name) !== undefined;
+
+const editableValues = new Set(["", "true", "plaintext-only"]);
+
+/** An element that takes focus without a `tabindex`: a control, a link or an editable element. */
+const isNativeTabStop = (info: ElementInfo): boolean =>
+  disableableTags.has(info.tag) ||
+  ((info.tag === "a" || info.tag === "area") && hasAttribute(info, "href")) ||
+  editableValues.has(downcase(getAttribute(info.element, "contenteditable") ?? "false"));
+
+/** Whether the keyboard reaches an enabled element, from its type and `tabindex`. */
+const isTabStop = (info: ElementInfo): boolean => {
+  if (info.tag === "input" && downcase(attributeText(info.element, "type")) === "hidden") {
+    return false;
+  }
+  const tabindex = Number.parseInt(attributeText(info.element, "tabindex"), 10);
+  if (!Number.isNaN(tabindex)) {
+    return tabindex >= 0;
+  }
+  return isNativeTabStop(info);
+};
+
+/** The state of an element for 3.14, from its ancestors and itself. */
+interface HiddenState {
+  /** An ancestor has `aria-hidden="true"`. */
+  readonly below: boolean;
+  /** The element or an ancestor has `aria-hidden="true"`. */
+  readonly ariaHidden: boolean;
+  /** The element or an ancestor is `inert`: no key reaches it. */
+  readonly inert: boolean;
+  /** An ancestor is a disabled `fieldset`, which disables its controls. */
+  readonly inDisabledFieldset: boolean;
+  /** The value of `inDisabledFieldset` for the children. */
+  readonly disablesChildren: boolean;
+}
+
+const rootState: HiddenState = {
+  below: false,
+  ariaHidden: false,
+  inert: false,
+  inDisabledFieldset: false,
+  disablesChildren: false,
+};
+
+const hiddenState = (
+  info: ElementInfo,
+  states: ReadonlyMap<ElementInfo, HiddenState>,
+): HiddenState => {
+  const { parent } = info;
+  const outer = parent === undefined ? rootState : (states.get(parent) ?? rootState);
+  // The controls in the legend at the start of a disabled fieldset stay enabled.
+  const inLegend = info.tag === "legend" && parent?.children[0] === info;
+  const inDisabledFieldset = inLegend ? outer.inDisabledFieldset : outer.disablesChildren;
+  return {
+    below: outer.ariaHidden,
+    ariaHidden: outer.ariaHidden || isAriaHidden(info),
+    inert: outer.inert || hasAttribute(info, "inert"),
+    inDisabledFieldset,
+    disablesChildren:
+      inDisabledFieldset || (info.tag === "fieldset" && hasAttribute(info, "disabled")),
+  };
+};
+
+/** Whether the element or a fieldset around it disables the control. */
+const isDisabled = (info: ElementInfo, state: HiddenState): boolean =>
+  disableableTags.has(info.tag) && (state.inDisabledFieldset || hasAttribute(info, "disabled"));
+
+/**
+ * The tab stops inside `aria-hidden="true"` elements (3.14 under the
+ * `document` rule). It confirms what the source pattern found, and adds no
+ * new page. The pattern stops at the first end tag, so it misses larger
+ * containers. Those are mostly closed menus and dialogs that a style sheet
+ * hides, and the scanner reads no style sheet.
+ */
+const hiddenFocusableCount = (page: SemanticsPage): number => {
+  const states = new Map<ElementInfo, HiddenState>();
+  // A parent comes before its children in document order, so its state is ready.
+  for (const info of page.tree.elements) {
+    states.set(info, hiddenState(info, states));
+  }
+  return Arr.filter(page.tree.elements, (info) => {
+    const state = states.get(info) ?? rootState;
+    return (
+      state.below && !state.inert && !info.notShown && !isDisabled(info, state) && isTabStop(info)
+    );
+  }).length;
+};
+
 const ariaHiddenWhy =
   'aria-hidden="true" removes elements from the accessibility tree. When applied to the <body> or to focusable elements, it corrupts the tree that AI agents navigate, causing them to miss content or encounter invisible controls.';
 const ariaHiddenReferences = [
@@ -362,14 +455,15 @@ export const measureAriaHidden = (page: SemanticsPage): AriaHiddenInputs => {
   if (!ariaHiddenUsed.test(page.html)) {
     return { used: false, bodyHidden: false, focusableHidden: 0 };
   }
+  const found = Arr.reduce(
+    ariaHiddenContents(withoutInertSubtrees(page.markup)),
+    0,
+    (sum, content) => sum + focusableCount(content),
+  );
   return {
     used: true,
     bodyHidden: openTagContains(page.markup, bodyOpen, ariaHiddenOnBody),
-    focusableHidden: Arr.reduce(
-      ariaHiddenContents(withoutInertSubtrees(page.markup)),
-      0,
-      (sum, content) => sum + focusableCount(content),
-    ),
+    focusableHidden: page.reading === "document" && found > 0 ? hiddenFocusableCount(page) : found,
   };
 };
 
@@ -480,12 +574,31 @@ const widgetRole = (flags: string): RegExp =>
 const stateAttributes =
   "aria-expanded|aria-selected|aria-checked|aria-current|aria-pressed|aria-controls|aria-activedescendant|aria-modal";
 
+/** A native dialog with its own role as attribute: the pattern counts it as a custom widget. */
+const isDialogWithRole = (info: ElementInfo): boolean =>
+  info.tag === "dialog" && dialogRoles.has(downcase(trim(attributeText(info.element, "role"))));
+const dialogRoles = new Set(["dialog", "alertdialog"]);
+
+/**
+ * An `output` element has the role `status` without an attribute. The patterns
+ * already count an `output` with a `role` or `aria-live` attribute.
+ */
+const isOutputRegion = (info: ElementInfo): boolean =>
+  info.tag === "output" &&
+  !info.hidden &&
+  !hasAttribute(info, "role") &&
+  !hasAttribute(info, "aria-live");
+
 /** `count_dynamic_widgets/1`: widget roles, native disclosure elements and disclosure triggers. */
 const widgetCount = (page: SemanticsPage): number => {
   const inTag = widgetRole("i");
+  // A browser exposes the state of `details`, `summary` and `dialog` itself.
+  const native =
+    page.reading === "document"
+      ? -Arr.filter(page.tree.elements, isDialogWithRole).length
+      : countMatches(/<(?:details|dialog|summary)\b/gi, page.html);
   return (
-    countMatches(widgetRole("gi"), page.html) +
-    countMatches(/<(?:details|dialog|summary)\b/gi, page.html) +
+    Math.max(countMatches(widgetRole("gi"), page.html) + native, 0) +
     Arr.filter(ariaExpandedTags(page.markup), (tag) => !inTag.test(tag)).length
   );
 };
@@ -520,7 +633,8 @@ export const measureWidgetState = (page: SemanticsPage): WidgetStateInputs => {
     ),
     liveRegions:
       countMatches(pattern(`\\baria-live${ws}*=${ws}*["'](?:polite|assertive)["']`), html) +
-      countMatches(pattern(`\\brole${ws}*=${ws}*["'](?:status|alert|log|progressbar)["']`), html),
+      countMatches(pattern(`\\brole${ws}*=${ws}*["'](?:status|alert|log|progressbar)["']`), html) +
+      (page.reading === "document" ? Arr.filter(page.tree.elements, isOutputRegion).length : 0),
   };
 };
 
@@ -572,7 +686,7 @@ const plainWidgetTexts = (inputs: WidgetStateInputs): WidgetTexts => {
     return statesMissing
       ? {
           details:
-            "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML. It counts details, summary and dialog elements as widgets too.",
+            "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML.",
           recommendation: customWidgetAdvice,
         }
       : elixirWidgetTexts;
@@ -580,7 +694,7 @@ const plainWidgetTexts = (inputs: WidgetStateInputs): WidgetTexts => {
   return statesMissing
     ? {
         details:
-          "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert). It counts details, summary and dialog elements as widgets too.",
+          "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert).",
         recommendation: `${customWidgetAdvice} ${liveRegionAdvice}`,
       }
     : {

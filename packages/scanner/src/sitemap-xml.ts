@@ -54,7 +54,8 @@ export type SitemapParse =
   | { readonly ok: true; readonly sitemap: ParsedSitemap }
   | { readonly ok: false; readonly reasons: ReadonlyArray<SitemapError> };
 
-const maxXmlBytes = 1_000_000;
+/** The size limit of a sitemap body, also after the scanner unpacks it. */
+export const maxXmlBytes = 1_000_000;
 const maxSitemapEntries = 1_000;
 
 interface XmlElement {

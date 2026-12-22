@@ -387,6 +387,96 @@ describe("the report of a page without a score", () => {
     }),
   );
 
+  it.effect("names the host of a page that comes before the scanned page", () =>
+    Effect.gen(function* () {
+      const stored = yield* storedPage({ html, status: 500 });
+      const wall = (host: unknown, others: object = {}, locale: "en" | "nl" = "en") =>
+        build(
+          withResults(stored, {
+            "1.8": {
+              reason_code: "homepage_interstitial",
+              observed: { http_status: 200, page_failure: "interstitial" },
+              details: "This page redirects to %{host}.",
+              recommendation: "Serve this page without a redirect to %{host}.",
+              details_bindings: { host },
+              recommendation_bindings: { host },
+              ...others,
+            },
+          }),
+          { locale },
+        );
+      const report = wall("login.host.test");
+      const gate = report.access_gate;
+      expect(report.outcome).toMatchObject({ status: "not_measurable", reason: "access_error" });
+      expect(gate?.blocker.message.text).toContain("redirects to a page on login.host.test");
+      expect(gate?.remedy.message.text).toContain("without a redirect to login.host.test");
+      expect(gate?.remedy.message.text).toContain("Then scan the page again.");
+      expect(gate?.checkpoint.fix).toMatchObject({
+        summary: gate?.remedy.message.text,
+        steps: [],
+      });
+      expect(gate?.checkpoint.failure?.expected).toBe(
+        "This page, without a redirect to another site",
+      );
+      const dutch = wall("login.host.test", {}, "nl").access_gate;
+      expect(dutch?.remedy.message.text).toContain("Scan de pagina daarna opnieuw.");
+      expect(dutch?.checkpoint.failure?.expected).toBe(
+        "Deze pagina, zonder doorverwijzing naar een andere site",
+      );
+      // One valid host is enough, and the scan can miss the cause.
+      for (const others of [
+        { details_bindings: { host: "a b" } },
+        { observed: { http_status: 200 } },
+      ]) {
+        const named = wall("login.host.test", others).access_gate;
+        expect(named?.blocker.message.text).toContain("login.host.test");
+        expect(Arr.filter(stringsIn(named), Str.includes("a b"))).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("names no host when the stored host is not valid", () =>
+    Effect.gen(function* () {
+      const stored = yield* storedPage({ html, status: 500 });
+      const values = [
+        undefined,
+        5,
+        "",
+        "..",
+        "a b",
+        `\u202e${hostileText.long}`,
+        Str.repeat(5_000)("z"),
+      ];
+      for (const host of values) {
+        const gate = build(
+          withResults(stored, {
+            "1.8": {
+              reason_code: "homepage_interstitial",
+              observed: { http_status: 200 },
+              details: "This page redirects to %{host}.",
+              recommendation: "Serve this page without a redirect to %{host}.",
+              details_bindings: { host },
+              recommendation_bindings: { host },
+            },
+          }),
+        ).access_gate;
+        const blocker = "This page redirects to a page that comes before it.";
+        const remedy =
+          "Serve this page at its own address without a redirect to another site. Then scan the page again.";
+        expect(gate?.blocker.message).toMatchObject({ text: blocker, bindings: {} });
+        expect(gate?.remedy.message).toMatchObject({ text: remedy, bindings: {} });
+        expect(gate?.checkpoint).toMatchObject({
+          details: blocker,
+          recommendation: remedy,
+          fix: { summary: remedy },
+        });
+        expect(
+          Arr.filter(stringsIn(gate), (value) => /%\{host\}|\.\.|a b|zzz|\u202e/u.test(value)),
+        ).toEqual([]);
+      }
+    }),
+  );
+
   it.effect("keeps the measured checkpoints of an incomplete scan", () =>
     Effect.gen(function* () {
       const stored = yield* storedPage({ html });

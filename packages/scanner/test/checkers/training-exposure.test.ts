@@ -13,6 +13,7 @@ import { limitCheckpoint, siteValueLimits, truncationMarker } from "../../src/si
 import { makeStubFetcher } from "../support/stub-fetcher.ts";
 import { expectLinearTimeEffect, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
+import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 
 type Answer<A> = { readonly ok: A } | FetchError | "raise";
 type Route<A> = readonly [match: (url: string) => boolean, answer: Answer<A>];
@@ -613,6 +614,40 @@ describe("site value limits", () => {
       expect(limitCheckpoint(item).details_bindings).toEqual({
         content_type: `${Str.slice(contentType, 0, siteValueLimits.url)}${truncationMarker}`,
       });
+    }),
+  );
+});
+
+describe("the origin of the usage checks", () => {
+  const wall = "https://host.test/login?next=https://example.com/";
+
+  it.effect.each([
+    ["a homepage on www", "2027-01", "https://www.example.com/", "www.example.com"],
+    ["a page of another site", "2027-01", wall, "example.com"],
+    ["the older methodology", "2026-10-30", "https://www.example.com/", "example.com"],
+  ] as const)("is the site for %s", ([_name, version, finalUrl, expected]) =>
+    Effect.gen(function* () {
+      const asked = new Set<string>();
+      const base = makeStubFetcher().fetcher;
+      const fetcher: FetcherShape = {
+        ...base,
+        fetchText: (url) =>
+          Effect.suspend(() => {
+            asked.add(new URL(url).host);
+            return Effect.fail(notFound);
+          }),
+      };
+      yield* trainingExposureChecker
+        .check({
+          url: "https://example.com",
+          finalUrl,
+          html: "",
+          headers: {},
+          includeCommonCrawl: false,
+          rules: version === "2027-01" ? checkerRules202701 : elixirCheckerRules(version),
+        })
+        .pipe(Effect.provideService(Fetcher, fetcher));
+      expect([...asked]).toEqual([expected]);
     }),
   );
 });

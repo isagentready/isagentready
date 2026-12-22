@@ -69,6 +69,18 @@ describe("the homepage retry of the gate", () => {
     }),
   );
 
+  it.effect("fetches again after a page before the site, and does not accept one as answer", () =>
+    Effect.gen(function* () {
+      const wall = page("<title>Consent</title>", {
+        status: 203,
+        final_url: "https://host.test/consent?next=https://example.com/",
+      });
+      expect(yield* statusUnder("2027-01", [wall, ok])).toEqual({ status: 200, fetches: 2 });
+      expect(yield* statusUnder("2027-01", [challenge, wall])).toMatchObject({ status: 403 });
+      expect(yield* statusUnder("2026-10-30", [wall, ok])).toEqual({ status: 203, fetches: 1 });
+    }),
+  );
+
   it.effect("keeps the first answer when the second fails the gate too", () =>
     Effect.gen(function* () {
       const result = yield* statusUnder("2027-01", [

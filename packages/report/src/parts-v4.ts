@@ -21,7 +21,7 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import type { GateMessage } from "./access-gate.ts";
+import { type GateMessage, withInterstitialFix } from "./access-gate.ts";
 import type { ReportDependencies } from "./build.ts";
 import type {
   CheckpointV4 as CheckpointV4Schema,
@@ -394,11 +394,14 @@ export const checkpointV4 = (context: Context, rule: VersionCheckpoint): Checkpo
     { ...stored, id: catalogId, checkpoint_id: catalogId },
     "2026-10-30",
   );
-  const result = localizedResult(
-    source === null ? null : withOwnTexts(source, rule),
-    context.locale,
-  );
   const reason = stored.reason_code ?? null;
+  const recommendation = textOf(context, stored.recommendation, stored.recommendation_bindings);
+  const result = withInterstitialFix(
+    localizedResult(source === null ? null : withOwnTexts(source, rule), context.locale),
+    reason,
+    recommendation,
+    context.target,
+  );
   return {
     checkpoint_id: rule.stableId,
     legacy_ids: [...rule.legacyIds],
@@ -411,7 +414,7 @@ export const checkpointV4 = (context: Context, rule: VersionCheckpoint): Checkpo
     applicable: score.value.applicable,
     reason_code: safeReason(reason),
     details: textOf(context, stored.details, stored.details_bindings),
-    recommendation: textOf(context, stored.recommendation, stored.recommendation_bindings),
+    recommendation,
     why: textOf(context, stored.why, null),
     ...catalogParts(context, result, rule.stableId),
     failure: failureOf(context, stored, result),

@@ -104,6 +104,7 @@ export const fixedReasonCodes: ReadonlyArray<string> = [
   "headings_missing",
   "high_value_schema_incomplete",
   "high_value_schema_missing",
+  "homepage_interstitial",
   "hsts_max_age_invalid",
   "hsts_max_age_short",
   "hsts_missing",
@@ -291,6 +292,7 @@ export const reasonCodeFamilies: ReadonlyArray<ReasonCodeFamily> = [
       "cross_origin_api_server",
       "invalid_server_url",
       "json_without_error_fields_or_wrong_status",
+      "no_api_path",
       "non_json_error",
       "paths_not_a_map",
       // The code is `api_error_soft_in_api`: `reasonSlug` removes the digits.

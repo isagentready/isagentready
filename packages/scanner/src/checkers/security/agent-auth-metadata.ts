@@ -54,6 +54,10 @@ const nonEmptyStrings = (value: JsonValue | undefined): ReadonlyArray<string> =>
     ? Arr.filter(value, (item): item is string => typeof item === "string" && item !== "")
     : [];
 
+/** Protected resource metadata that names a server. Without one, the resource asks for no token. */
+export const namesAuthorizationServer = (resource: JsonObject | undefined): boolean =>
+  nonEmptyStrings(field(resource, "authorization_servers")).length > 0;
+
 /** The authorization servers of valid protected resource metadata of the site, else `[]`. */
 const protectedResourceServers = (
   origins: ReadonlyArray<string>,
@@ -99,17 +103,19 @@ const metadataUrls = (issuer: string): ReadonlyArray<string> => {
 const asObject = (value: Result.Result<JsonValue, unknown>): JsonObject | undefined =>
   Result.isSuccess(value) && isJsonObject(value.success) ? value.success : undefined;
 
-/** The metadata of the authorization server, from the first URL that answers with an object. */
+/** The first valid metadata of the authorization server, else the first object. */
 const serverMetadata = (issuer: string): Effect.Effect<JsonObject | undefined, never, Fetcher> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
+    let first: JsonObject | undefined;
     for (const url of metadataUrls(issuer)) {
       const doc = asObject(yield* Effect.result(fetcher.fetchJson(url)));
-      if (doc !== undefined) {
+      if (isValidServerMetadata(doc, issuer)) {
         return doc;
       }
+      first ??= doc;
     }
-    return undefined;
+    return first;
   });
 
 export interface AuthMetadataInput {
