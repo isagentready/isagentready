@@ -263,7 +263,7 @@ const scanWorkflowsLayer = (workflow: WorkflowClient) =>
         start: (scanId) =>
           workflow.start({ scanId }).pipe(
             Effect.asVoid,
-            Effect.catchCause((cause) => Effect.fail(workflowStartFailed(cause))),
+            Effect.catchCause((cause) => workflowStartFailed(scanId, cause)),
             Effect.provideContext(context),
           ),
       }),

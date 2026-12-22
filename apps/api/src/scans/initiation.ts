@@ -80,12 +80,19 @@ const causeKind = (cause: Cause.Cause<unknown>): string => {
 };
 
 /**
- * The failure of a workflow start. The reason is a code with the tag of the
- * cause, not its text: a log line shows the reason, and the text of a
- * dependency can hold a URL.
+ * Logs and gives the failure of a workflow start. The reason is a code with
+ * the tag of the cause, not its text: the text of a dependency can hold a URL.
  */
-export const workflowStartFailed = (cause: Cause.Cause<unknown>): ScanCreationFailed =>
-  new ScanCreationFailed({ reason: `workflow_start:${causeKind(cause)}` });
+export const workflowStartFailed = (
+  scanId: string,
+  cause: Cause.Cause<unknown>,
+): Effect.Effect<never, ScanCreationFailed> => {
+  const reason = `workflow_start:${causeKind(cause)}`;
+  return Effect.logWarning("Scan workflow start failed").pipe(
+    Effect.annotateLogs({ scanId, reason }),
+    Effect.andThen(Effect.fail(new ScanCreationFailed({ reason }))),
+  );
+};
 
 /** Maps any non-interrupt failure or defect to `ScanServiceUnavailable`. */
 export const mapUnavailable =
@@ -173,15 +180,14 @@ export const publishReplaced = (scanId: string): Effect.Effect<void, never, Prog
 
 /** Starts the workflow of a created scan. A failed start stays for the cron repair. */
 export const startWorkflow = (workflows: WorkflowControl, scanId: string): Effect.Effect<void> =>
-  workflows
-    .start(scanId)
-    .pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
-          Effect.annotateLogs({ scanId, reason: error.reason }),
-        ),
+  workflows.start(scanId).pipe(
+    // A fixed reason: the text of the error can come from a dependency.
+    Effect.catch(() =>
+      Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
+        Effect.annotateLogs({ scanId, reason: "workflow_start" }),
       ),
-    );
+    ),
+  );
 
 /** `prepare_website_initiation/3`. */
 const prepareWebsite = (website: WebsiteRow, settings: InitiationSettings) =>
