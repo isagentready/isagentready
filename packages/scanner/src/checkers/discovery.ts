@@ -191,7 +191,14 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
     const [links, sitemap, llms, negotiation, agentsMd, contracts, soft404, dnsAid, pricing] =
       probed;
     const botAccess = attachAuthenticity(
-      checkBotAccess(input.pageStatus, html, headers, domain, input.rules.botAccess),
+      checkBotAccess(
+        input.pageStatus,
+        html,
+        headers,
+        domain,
+        input.rules.botAccess,
+        input.pageFailure,
+      ),
       authenticity[0],
       authenticity[1],
     );

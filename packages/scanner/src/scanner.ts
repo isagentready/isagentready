@@ -55,7 +55,7 @@ import { methodologyRegistry, scoreScanWithMethodology } from "./methodology-reg
 import type { HeadlineScore } from "./headline-scoring.ts";
 import type { MethodologyScore } from "./scoring.ts";
 import { classifyWebsite } from "./website-classifier.ts";
-import type { FetchError } from "./fetch-errors.ts";
+import { type FetchError, type PageFailure, pageFailure } from "./fetch-errors.ts";
 import { Fetcher, FetcherConfigOverride, type FetcherShape, type PageResult } from "./fetcher.ts";
 import { sameOrigin } from "./origin.ts";
 import { detectWaf, wafFromFetchError } from "./waf.ts";
@@ -321,6 +321,7 @@ const checkerInput = (
   page: PageResult,
   completed: ReadonlyArray<CategoryResult>,
   rules: CheckerRules,
+  failure: PageFailure | undefined,
 ): CheckerInput => ({
   url: checker.category === "agent_protocols" ? page.final_url : url,
   requestedUrl: url,
@@ -328,6 +329,7 @@ const checkerInput = (
   html: page.body,
   headers: page.headers,
   pageStatus: page.status,
+  ...(failure === undefined ? {} : { pageFailure: failure }),
   surfaces: surfaceClassifier.classify(page.body, completed, rules.surfaces),
   apiEndpoint:
     checker.category === "security" ? verifiedApiEndpoint(completed, page.final_url) : null,
@@ -458,6 +460,7 @@ const runCheckers = (
   waf: WafInfo,
   fetcher: FetcherShape,
   options: ScanOptions,
+  failure?: PageFailure,
 ): Effect.Effect<ScanRun> =>
   Effect.gen(function* () {
     const scanId = options.scanId;
@@ -483,7 +486,9 @@ const runCheckers = (
           ),
           // A checker can throw before it returns an Effect. The suspend makes that a defect of this run.
           withCache(
-            Effect.suspend(() => checker.check(checkerInput(checker, url, page, completed, rules))),
+            Effect.suspend(() =>
+              checker.check(checkerInput(checker, url, page, completed, rules, failure)),
+            ),
           ),
         ),
         timeoutMillis,
@@ -596,7 +601,14 @@ export const runScan = (
     yield* publish(options.scanId, null, "Page blocked, checking endpoints...", 5);
     const emptyPage: PageResult = { body: "", headers: {}, status: 0, final_url: url };
     // The site likely blocks automated access, so retries only waste time.
-    return yield* runCheckers(url, emptyPage, wafFromFetchError(error), fetcher, options).pipe(
+    return yield* runCheckers(
+      url,
+      emptyPage,
+      wafFromFetchError(error),
+      fetcher,
+      options,
+      pageFailure(error),
+    ).pipe(
       Effect.provideService(FetcherConfigOverride, { maxRetries: 0, receiveTimeoutMillis: 5_000 }),
     );
   });

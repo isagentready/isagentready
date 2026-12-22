@@ -8,6 +8,7 @@ import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import type { Bindings, Checkpoint } from "../../checkpoint.ts";
 import { downcase, trim } from "../../elixir.ts";
+import type { PageFailure, PageFetchFailure } from "../../fetch-errors.ts";
 import type { Headers } from "../../fetcher.ts";
 import { flattenEntities, parseJsonLd } from "../../html-metadata.ts";
 import { parseDocument } from "../../html/parser.ts";
@@ -401,25 +402,96 @@ const botBase = {
   references: botRefs,
 };
 
+/** The texts of an unreachable homepage per cause. `code_example` null: the advice of a WAF does not fit. */
+const unreachableTexts: Readonly<
+  Record<
+    PageFetchFailure,
+    {
+      readonly details: string;
+      readonly recommendation: string;
+      readonly blocked: boolean;
+    }
+  >
+> = {
+  body_too_large: {
+    details:
+      "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+    recommendation:
+      "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+    blocked: false,
+  },
+  redirect_downgrade: {
+    details:
+      "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+    recommendation: "Redirect HTTPS requests to an HTTPS URL.",
+    blocked: false,
+  },
+  redirect_limit: {
+    details:
+      "The homepage redirects in a loop or too many times, so the scanner did not reach a page.",
+    recommendation: "Make the homepage answer after at most a few redirects, without a loop.",
+    blocked: false,
+  },
+  tls_error: {
+    details: "The TLS connection to the site failed, so the scanner did not receive the page.",
+    recommendation:
+      "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+    blocked: false,
+  },
+  connection_closed: {
+    details: "The server closed the connection before the scanner received the complete page.",
+    recommendation:
+      "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+    blocked: true,
+  },
+  unreadable_response: {
+    details:
+      "The server sent a response that the scanner cannot read: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+    recommendation:
+      "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
+    blocked: false,
+  },
+  other: {
+    details:
+      "The scanner did not receive the page, so the content-based checks have no page to read.",
+    recommendation: "Ensure your page returns a successful HTTP status (200) for bot requests.",
+    blocked: true,
+  },
+};
+
+/** 1.8 under the gate rule for a homepage that the scanner did not receive. */
+const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
+  const cause = failure?.cause ?? "other";
+  const texts = unreachableTexts[cause];
+  const limit = failure?.bodyLimit ?? null;
+  return {
+    ...botBase,
+    status: "fail",
+    score: 0,
+    reason_code: "page_unreachable",
+    observed: failure === undefined ? { http_status: 0 } : { http_status: 0, page_failure: cause },
+    details: texts.details,
+    ...(cause === "body_too_large" && limit !== null
+      ? {
+          details_bindings: { limit: String(limit) },
+          recommendation_bindings: { limit: String(limit) },
+        }
+      : {}),
+    recommendation: texts.recommendation,
+    code_example: texts.blocked ? blockedExample : null,
+  };
+};
+
 /** `check_bot_http_access/2`. */
 const botHttpAccess = (
   status: number,
   domain: string,
   rule: CheckerRules["botAccess"],
+  failure: PageFailure | undefined,
 ): Checkpoint => {
   const bindings = { status: String(status) };
   if (rule === "gate" && status === 0) {
-    return {
-      ...botBase,
-      status: "fail",
-      score: 0,
-      reason_code: "page_unreachable",
-      observed: { http_status: 0 },
-      details:
-        "The scanner did not receive the page, so the content-based checks have no page to read.",
-      recommendation: "Ensure your page returns a successful HTTP status (200) for bot requests.",
-      code_example: blockedExample,
-    };
+    return unreachablePage(failure);
   }
   if (Number.isInteger(status) && status >= 200 && status <= 299) {
     return {
@@ -495,8 +567,13 @@ export const checkBotAccess = (
   headers: Headers,
   domain: string,
   rule: CheckerRules["botAccess"] = "elixir",
+  failure?: PageFailure,
 ): Checkpoint => {
-  const checkpoint = attachThrottling(botHttpAccess(status, domain, rule), status, headers);
+  const checkpoint = attachThrottling(
+    botHttpAccess(status, domain, rule, failure),
+    status,
+    headers,
+  );
   const waf = detectWaf({ status, body: html, headers });
   if (!waf.detected) {
     return checkpoint;
