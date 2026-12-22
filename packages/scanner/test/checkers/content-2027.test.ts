@@ -8,9 +8,11 @@ import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
+import type { Checkpoint } from "../../src/checkpoint.ts";
 import { checkSemantics } from "../../src/checkers/semantics.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
 import { trustPagesCheckpoint } from "../../src/checkers/structured-data/trust-pages.ts";
@@ -70,6 +72,80 @@ describe("ia.site-identity-schema", () => {
       expect(
         found._tag === "Some" && [found.value.status, found.value.score, found.value.max_score],
       ).toEqual(["partial", 1, 2]);
+    }),
+  );
+
+  const statusOf = (found: Option.Option<Checkpoint>): ReadonlyArray<unknown> =>
+    Option.match(found, {
+      onNone: () => [],
+      onSome: (value) => [value.status, value.score],
+    });
+
+  it.effect("passes a schema.org subtype of Organization", () =>
+    Effect.gen(function* () {
+      const corporation = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Corporation","name":"Example","url":"https://example.com"}',
+        ),
+      );
+      const hotel = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":["Hotel"],"name":"Example","url":"https://example.com"}',
+        ),
+      );
+      expect(statusOf(corporation)).toEqual(["pass", 2]);
+      expect(statusOf(hotel)).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("does not pass a type that is not an Organization", () =>
+    Effect.gen(function* () {
+      const museum = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Museum","name":"Example","url":"https://example.com"}',
+        ),
+      );
+      expect(statusOf(museum)).toEqual(["partial", 1]);
+    }),
+  );
+
+  it.effect("passes an identity node inside another node", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"WebPage","name":"Home","publisher":{"@type":"Organization","name":"Example","url":"https://example.com/"}}',
+        ),
+      );
+      expect(statusOf(found)).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("resolves a relative url against the page", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Organization","name":"Example","url":"/"}',
+        ),
+      );
+      expect(statusOf(found)).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("keeps checkpoint 2.2 of the old rule as it was", () =>
+    Effect.gen(function* () {
+      const old = yield* checkStructuredData(
+        {
+          url,
+          finalUrl: url,
+          html: withJsonLd(
+            '{"@context":"https://schema.org","@type":"Corporation","name":"Example","url":"https://example.com"}',
+          ),
+        },
+        undefined,
+        elixir,
+      );
+      const found = Arr.findFirst(old.checkpoints, (entry) => entry.id === "2.2");
+      expect(Option.map(found, (value) => value.status)).toEqual(Option.some("fail"));
     }),
   );
 
