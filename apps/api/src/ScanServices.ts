@@ -25,7 +25,7 @@ import { fetchFavicon } from "./favicon/faviconFetch.ts";
 import { RequestQuota } from "./http/frame/rateLimit.ts";
 import { ScanAdmission } from "./scans/admission.ts";
 import { ScanControl, stopEach } from "./scans/cancel.ts";
-import { ScanCreationFailed, ScanWorkflows } from "./scans/initiation.ts";
+import { ScanWorkflows, workflowStartFailed } from "./scans/initiation.ts";
 import { ProgressSink, RunnerGateway, ScanWorkflow } from "./scans/pipeline.ts";
 import { ScanQuota } from "./scans/quota.ts";
 import { SCAN_ADMISSION_QUEUE_NAME, ScanAdmissionQueue } from "./ScanAdmissionQueue.ts";
@@ -265,11 +265,7 @@ const scanWorkflowsLayer = (workflow: WorkflowClient) =>
         start: (scanId) =>
           workflow.start({ scanId }).pipe(
             Effect.asVoid,
-            Effect.catchCause((cause) =>
-              Effect.fail(
-                new ScanCreationFailed({ reason: `workflow start failed: ${String(cause)}` }),
-              ),
-            ),
+            Effect.catchCause((cause) => workflowStartFailed(scanId, cause)),
             Effect.provideContext(context),
           ),
       }),

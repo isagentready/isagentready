@@ -149,6 +149,9 @@ importers:
       '@isagentready/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@isagentready/mcp-app':
+        specifier: workspace:*
+        version: link:../../packages/mcp-app
       '@isagentready/monitoring':
         specifier: workspace:*
         version: link:../../packages/monitoring
@@ -455,6 +458,22 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.0
+
+  packages/mcp-app:
+    dependencies:
+      '@isagentready/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
+      playwright:
+        specifier: 1.65.2
+        version: 1.65.2
 
   packages/monitoring:
     dependencies:

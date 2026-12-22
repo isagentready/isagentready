@@ -39,9 +39,11 @@ coverage/
 /apps/*/.output/
 /apps/*/.alchemy/
 
-# Local caches, and the font data that `tooling/rendering/embed-fonts.ts` writes.
+# Local caches, the font data that `tooling/rendering/embed-fonts.ts` writes, and the views that
+# `packages/mcp-app/scripts/build.ts` writes.
 /.cache/
 /packages/rendering/src/font-data.ts
+/packages/mcp-app/src/views.json
 
 # Local test and comparison output
 .scan-compare/

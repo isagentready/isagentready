@@ -4,10 +4,10 @@
  * request. No test of the lane reaches Stripe. Like the start gate, it is
  * a small TCP server that reads one HTTP/1.1 request per connection.
  */
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 import { serveFixture } from "./fixtureHttp.ts";
+import { laneServers } from "./laneServers.ts";
 
 interface StripeRequest {
   readonly path: string;
@@ -20,12 +20,11 @@ export interface FakeStripe {
   readonly requests: ReadonlyArray<StripeRequest>;
 }
 
-/** Starts the fake API on `STACK_STRIPE_PORT` for the scope. */
+/** Starts the fake API at `SITE_AUDIT_STRIPE_API_BASE` for the scope. */
 export const startFakeStripe: Effect.Effect<FakeStripe, never, Scope.Scope> = Effect.gen(
   function* () {
-    const port = yield* Effect.orDie(Config.Int("STACK_STRIPE_PORT"));
     const requests: Array<StripeRequest> = [];
-    yield* serveFixture(port, ({ path, authorization, idempotencyKey, body }) => {
+    yield* serveFixture(laneServers.stripe, ({ path, authorization, idempotencyKey, body }) => {
       const form = new URLSearchParams(body);
       requests.push({ path, authorization, idempotencyKey, form });
       const id = `cs_test_${form.get("client_reference_id") ?? "none"}`;
