@@ -44,7 +44,7 @@ order: 20
 
 <ProseHeading level="h2" id="three-crawlers">Three crawlers, three purposes</ProseHeading>
 
-<ProseText>Anthropic runs <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">three separate crawlers</TextLink>, each with one job. Anthropic updated the documentation on February 20, 2026, when it added the newest bot.</ProseText>
+<ProseText>Anthropic runs <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">three separate crawlers</TextLink>, each with one job. Anthropic updated the documentation on February 20, 2026.</ProseText>
 
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
 
@@ -52,7 +52,7 @@ order: 20
 
   <AlertCard icon="ph-brain-bold" iconColor="gold" title="CLAUDEBOT" description="Crawls pages for AI model training data. You can block it independently from search without affecting visibility." />
 
-  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Fetches pages when a user asks Claude to read a specific URL. Unlike OpenAI's equivalent, it still honors robots.txt." />
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Fetches pages when a user asks Claude to read a specific URL. It honors robots.txt, while OpenAI says robots.txt may not apply to its equivalent." />
 
 </div>
 
@@ -224,7 +224,7 @@ order: 20
 
         <td>Honors robots.txt</td>
 
-        <td>Ignores robots.txt (since Dec 2025)</td>
+        <td>robots.txt may not apply (user-initiated)</td>
 
         <td>N/A</td>
 

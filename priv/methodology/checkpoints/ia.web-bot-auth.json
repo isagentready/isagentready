@@ -54,7 +54,7 @@
   "i18n": {
     "nl": {
       "name": "Web Bot Auth",
-      "why": "Met Web Bot Auth ondertekent een bot zijn HTTP-requests, zodat sites hem kunnen verifieren. Een key directory op een well-known-pad publiceert de publieke sleutels. Deze check meldt of die directory bestaat.",
+      "why": "Met Web Bot Auth ondertekent een bot zijn HTTP-requests, zodat sites hem kunnen verifiëren. Een key directory op een well-known-pad publiceert de publieke sleutels. Deze check meldt of die directory bestaat.",
       "fix_summary": "Publiceer /.well-known/http-message-signatures-directory als je site een ondertekenende bot heeft.",
       "steps": [
         "Genereer een Ed25519-sleutelpaar voor je bot.",

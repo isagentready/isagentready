@@ -15179,7 +15179,7 @@
           ""
         ],
         "nl": [
-          "We analyseren je robots.txt voor alle 13 belangrijke AI user agents, zowel trainingscrawlers (GPTBot, ClaudeBot, Bytespider) als zoek- en gebruikersagents (OAI-SearchBot, ChatGPT-User, PerplexityBot). Elk heeft ander crawlgedrag en een ander doel."
+          "We analyseren je robots.txt voor alle 13 belangrijke AI-user-agents, zowel trainingscrawlers (GPTBot, ClaudeBot, Bytespider) als bots die voor zoekresultaten of op verzoek van gebruikers pagina's ophalen (OAI-SearchBot, ChatGPT-User, PerplexityBot). Elk heeft ander crawlgedrag en een ander doel."
         ]
       }
     },

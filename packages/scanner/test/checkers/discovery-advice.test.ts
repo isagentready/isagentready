@@ -1,6 +1,7 @@
 /**
  * The advice of a discovery checkpoint must agree with its rule: each user
- * agent that the 1.2 fix names must count in 1.2, and the llms.txt example
+ * agent that the 1.2 fix names must count in 1.2, the verify text must name
+ * each user agent that counts, and the llms.txt example
  * must follow the llms.txt format (one H1 that names the site).
  */
 import { describe, expect, it } from "@effect/vitest";
@@ -8,6 +9,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import crawlerDirectives from "../../../../priv/methodology/checkpoints/ia.ai-crawler-directives.json" with { type: "json" };
+import { aiUserAgents } from "../../src/checkers/discovery/robots.ts";
 import { checkpoint, robots, robotsOnly, runCheck } from "./discovery-support.ts";
 
 const userAgentsIn = (text: string): ReadonlyArray<string> =>
@@ -15,6 +17,9 @@ const userAgentsIn = (text: string): ReadonlyArray<string> =>
     const match = /^User-agent:\s*(\S+)/i.exec(line);
     return match?.[1] === undefined ? [] : [match[1]];
   });
+
+const blockOnly = (agent: string): string =>
+  `User-agent: *\nAllow: /\n\nUser-agent: ${agent}\nDisallow: /\n`;
 
 const crawlerStatus = (body: string): Effect.Effect<string> =>
   Effect.map(
@@ -35,24 +40,28 @@ describe("1.2 advice", () => {
 
   it.effect("names only user agents whose block fails the checkpoint", () =>
     Effect.gen(function* () {
-      const ignored: Array<string> = [];
+      const statuses: Array<readonly [string, string]> = [];
       for (const agent of named) {
-        const status = yield* crawlerStatus(
-          `User-agent: *\nAllow: /\n\nUser-agent: ${agent}\nDisallow: /\n`,
-        );
-        if (status === "pass") {
-          ignored.push(agent);
-        }
+        statuses.push([agent, yield* crawlerStatus(blockOnly(agent))]);
       }
-      expect(ignored).toEqual([]);
+      expect(statuses).toEqual(Arr.map(named, (agent) => [agent, "fail"] as const));
     }),
   );
 
-  it("names the same user agents in its verify text", () => {
-    expect(
-      Arr.filter(named, (agent) => Str.includes(crawlerDirectives.verify.expect, agent)),
-    ).toEqual(named);
-  });
+  it.effect("names in its verify text each user agent whose block fails the checkpoint", () =>
+    Effect.gen(function* () {
+      const counted: Array<string> = [];
+      for (const agent of [...aiUserAgents, "Perplexity-User"]) {
+        if ((yield* crawlerStatus(blockOnly(agent))) === "fail") {
+          counted.push(agent);
+        }
+      }
+      expect(counted.length).toBeGreaterThan(0);
+      expect(
+        Arr.filter(counted, (agent) => !Str.includes(crawlerDirectives.verify.expect, agent)),
+      ).toEqual([]);
+    }),
+  );
 
   it.effect("keeps a training opt-out for GPTBot or ClaudeBot a pass, as step 1 says", () =>
     Effect.gen(function* () {

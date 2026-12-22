@@ -62,7 +62,7 @@ De impact hangt sterk af van **het type vraag** en **hoe bekend je merk is**:
 ### Achtergrond: het WAF-landschap in 2025-2026
 
 - Cloudflare blokkeert sinds 1 juli 2025 alle AI crawlers **standaard** op nieuwe domeinen (~20% van het web)
-- OpenAI's ChatGPT-User respecteert sinds 2025 **geen robots.txt meer**: maar kan JS challenges nog steeds niet oplossen
+- Volgens OpenAI geldt robots.txt mogelijk niet voor ChatGPT-User, omdat een gebruiker elk verzoek start. ChatGPT-User kan JS challenges nog steeds niet oplossen
 - Vercel biedt een "AI Bots Managed Ruleset" waarmee sites specifiek AI crawlers kunnen blokkeren of toelaten
 - 60% van ChatGPT-queries wordt beantwoord uit trainingsdata zonder live search; bij productaanbevelingen wordt wél live gezocht
 
