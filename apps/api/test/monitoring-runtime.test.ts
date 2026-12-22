@@ -649,6 +649,51 @@ describe("the monitoring queue consumer", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("counts one failure when the site pauses before its queued rechecks run", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("paused.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      const before = yield* siteNow;
+      yield* TestClock.setTime((before.ownership_expires_at ?? 0) - 6 * DAY);
+      yield* Ref.set(harness.dns, new Map());
+      const alarm: MonitoringMessage = { _tag: "SiteAlarm", siteId: setup.site.id };
+      yield* Effect.forEach([alarm, alarm, alarm], (message) => run(message, layer));
+      const queued = Arr.map(yield* Ref.get(ports.sent), (send) => send.message);
+      yield* monitoring.changeSite(yield* siteNow, { status: "paused" }, []);
+      yield* Effect.forEach(queued, (message) => run(message, layer));
+      expect(yield* siteNow).toMatchObject({ status: "paused", ownership_failure_count: 1 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("runs a recheck again that the queue delivers again", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const dead = Layer.succeed(DeadLetters, { send: () => Effect.void });
+      const setup = yield* verifiedSite("redelivered.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      yield* TestClock.setTime(((yield* siteNow).ownership_expires_at ?? 0) - 6 * DAY);
+      yield* Ref.set(harness.dns, new Map());
+      const body = { _tag: "Recheck", siteId: setup.site.id, attempt: 1, ifDue: true };
+      const deliver = (attempts: number) => {
+        const stream = Stream.make({ body, attempts, ack: () => {}, retry: () => {} });
+        return consumeBatch(stream, handleBody).pipe(Effect.provide(Layer.merge(layer, dead)));
+      };
+      yield* deliver(1);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 1 });
+      // Another message of the same pause does nothing. A redelivery follows a failure, so it runs.
+      yield* deliver(1);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 1 });
+      yield* deliver(2);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 2 });
+      expect(yield* Ref.get(ports.sent)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect(
     "re-enqueues stranded ownership_lost deliveries on Recheck retry and fiveMinuteSweep",
     () =>
@@ -721,6 +766,7 @@ describe("the monitoring queue consumer", () => {
       const seen: Array<string> = [];
       const makeItem = (id: string) => ({
         body: { _tag: id },
+        attempts: 1,
         ack: () => outcomes.push(`ack:${id}`),
         retry: () => outcomes.push(`retry:${id}`),
       });

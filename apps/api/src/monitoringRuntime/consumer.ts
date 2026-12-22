@@ -302,6 +302,8 @@ export const fiveMinuteSweep = Effect.gen(function* () {
 /** One message of a queue batch with per-message ack and retry controls. */
 interface QueueItem {
   readonly body: unknown;
+  /** The deliveries of this message, this one included. */
+  readonly attempts: number;
   readonly ack: () => void;
   readonly retry: () => void;
 }
@@ -313,10 +315,10 @@ interface QueueItem {
  */
 export const consumeBatch = <E, R>(
   stream: Stream.Stream<QueueItem>,
-  run: (body: unknown) => Effect.Effect<void, E, R>,
+  run: (body: unknown, redelivered: boolean) => Effect.Effect<void, E, R>,
 ): Effect.Effect<void, never, R> =>
   Stream.runForEach(stream, (message) =>
-    run(message.body).pipe(
+    run(message.body, message.attempts > 1).pipe(
       Effect.tap(() => Effect.sync(() => message.ack())),
       Effect.catchCause(() =>
         Effect.logError("Monitoring message failed").pipe(
@@ -338,10 +340,13 @@ export class DeadLetters extends Context.Service<
 
 /**
  * Runs one queue body. A body that does not decode goes to the dead-letter
- * queue with a log line of its tag; it never runs and never loops.
+ * queue with a log line of its tag; it never runs and never loops. A
+ * redelivery follows a failure, for example a lost retry message. A
+ * redelivered recheck therefore runs, also when the last check is recent.
  */
 export const handleBody = (
   body: unknown,
+  redelivered = false,
 ): Effect.Effect<void, RuntimeError, RuntimeServices | DeadLetters> =>
   Effect.gen(function* () {
     const message = yield* decodeMessage(body);
@@ -351,7 +356,9 @@ export const handleBody = (
       );
       return yield* (yield* DeadLetters).send(body);
     }
-    return yield* handleMessage(message);
+    return yield* handleMessage(
+      message._tag === "Recheck" && redelivered ? { ...message, ifDue: false } : message,
+    );
   });
 
 /** The ids of a message for a log line: never an address, a token or site text. */

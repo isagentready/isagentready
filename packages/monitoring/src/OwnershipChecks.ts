@@ -49,7 +49,7 @@ import {
   siteChallenge,
   transportProofFailure,
 } from "./Ownership.ts";
-import { ownershipRecheckAt } from "./Schedule.ts";
+import { RECHECK_INTERVAL_MS } from "./Schedule.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { issueToken } from "./Tokens.ts";
 import { newBrowserSession } from "./SessionPolicy.ts";
@@ -205,14 +205,15 @@ const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError,
   });
 
 /**
- * True for a verified site whose next recheck is later than `now`. A site
- * that lost its ownership is never early: its repeated message must give the
- * unsent deliveries of the alert.
+ * True less than `RECHECK_INTERVAL_MS` after the last check of a site. The
+ * site can pause or expire while its message waits, so the status does not
+ * count. Only a site that lost its ownership is never early: its repeated
+ * message must give the unsent deliveries of the alert.
  */
-const isEarly = (site: MonitoredSiteRow, now: number): boolean => {
-  const recheckAt = ownershipRecheckAt(site, now);
-  return recheckAt !== null && recheckAt > now;
-};
+const isEarly = (site: MonitoredSiteRow, now: number): boolean =>
+  site.status !== "ownership_lost" &&
+  site.ownership_checked_at !== null &&
+  now < site.ownership_checked_at + RECHECK_INTERVAL_MS;
 
 export const recheckOwnership = (
   siteId: string,
