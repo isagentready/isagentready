@@ -31,6 +31,7 @@ import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as Yaml from "effect/encoding/Yaml";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { round, trim } from "../../elixir.ts";
 import { Fetcher } from "../../fetcher.ts";
@@ -39,6 +40,7 @@ import { sameOrigin } from "../../origin.ts";
 import { pushReversed } from "../../stack.ts";
 import { emptyRecord, setOwn } from "../../record.ts";
 import { asciiSpace, endAnchor } from "../../regex.ts";
+import { catalogApiDescriptions } from "./discovery.ts";
 import type { JsonObject, Probe } from "./module.ts";
 import { jsonField, parseJson, skipCheckpoint, sortedEntries } from "./support.ts";
 
@@ -557,34 +559,94 @@ const classifyDocument = (body: string, url: string): OpenApiDiscovery => {
   };
 };
 
+const readDocument = (
+  baseUrl: string,
+  endpoint: string,
+): Probe<OpenApiDiscovery | "other_origin" | "no_document"> =>
+  Effect.gen(function* () {
+    const fetcher = yield* Fetcher;
+    const result = yield* Effect.result(fetcher.fetchTextSameOrigin(endpoint));
+    if (Result.isFailure(result)) {
+      return "no_document";
+    }
+    const response = result.success;
+    if (!sameOrigin(baseUrl, response.final_url)) {
+      return "other_origin";
+    }
+    const success =
+      Number.isInteger(response.status) && response.status >= 200 && response.status <= 299;
+    return success && !isHtmlResponse(response.body, response.content_type)
+      ? classifyDocument(response.body, endpoint)
+      : "no_document";
+  });
+
+/** 4.5 on the fixed paths. The first document ends the search. */
+const fixedPathCheck = (baseUrl: string): Probe<OpenApiDiscovery> =>
+  Effect.gen(function* () {
+    for (const path of openapiPaths) {
+      const found = yield* readDocument(baseUrl, baseUrl + path);
+      if (found === "other_origin") {
+        return notFound;
+      }
+      if (found !== "no_document") {
+        return found;
+      }
+    }
+    return notFound;
+  });
+
+/** At most this number of catalog descriptions cause a request. */
+const maxCatalogDocuments = 3;
+
+/** 4.5 for a catalog that names API descriptions on other origins only. */
+const elsewhere: OpenApiDiscovery = {
+  ...notFound,
+  checkpoint: {
+    ...notFound.checkpoint,
+    status: "skip",
+    max_score: 0,
+    reason_code: "not_measured_unsupported",
+    details:
+      "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+    recommendation: null,
+    code_example: null,
+  },
+};
+
+/** 4.5 from the API descriptions in the API catalog, or `undefined` without a usable one. */
+const catalogCheck = (baseUrl: string): Probe<OpenApiDiscovery | undefined> =>
+  Effect.gen(function* () {
+    const urls = Arr.map(yield* catalogApiDescriptions(baseUrl), (href) =>
+      Str.startsWith(href, "/") ? baseUrl + href : href,
+    );
+    const local = Arr.filter(urls, (url) => sameOrigin(baseUrl, url));
+    for (const url of Arr.take(local, maxCatalogDocuments)) {
+      const found = yield* readDocument(baseUrl, url);
+      if (typeof found !== "string" && found.json !== null) {
+        return found;
+      }
+    }
+    return urls.length > 0 && local.length === 0 ? elsewhere : undefined;
+  });
+
 /**
  * `check/2`: 4.5. Each path is fetched on the scanned origin only. A
  * response from another origin ends the search without a result. An HTML
  * page is not a document, so the search goes on.
  */
-export const openApiCheck = (baseUrl: string): Probe<OpenApiDiscovery> =>
+export const openApiCheck = (
+  baseUrl: string,
+  discovery: CheckerRules["openApiDiscovery"] = "fixed_paths",
+): Probe<OpenApiDiscovery> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
     if (!fetcher.supports("fetchTextSameOrigin")) {
       return notFound;
     }
-    for (const path of openapiPaths) {
-      const endpoint = baseUrl + path;
-      const result = yield* Effect.result(fetcher.fetchTextSameOrigin(endpoint));
-      if (Result.isFailure(result)) {
-        continue;
-      }
-      const response = result.success;
-      if (!sameOrigin(baseUrl, response.final_url)) {
-        return notFound;
-      }
-      const success =
-        Number.isInteger(response.status) && response.status >= 200 && response.status <= 299;
-      if (success && !isHtmlResponse(response.body, response.content_type)) {
-        return classifyDocument(response.body, endpoint);
-      }
-    }
-    return notFound;
+    const fixed = yield* fixedPathCheck(baseUrl);
+    return fixed.json !== null || discovery === "fixed_paths"
+      ? fixed
+      : ((yield* catalogCheck(baseUrl)) ?? fixed);
   });
 
 // ── 4.17 OpenAPI actionability quality (15 points) ──────────────────────────

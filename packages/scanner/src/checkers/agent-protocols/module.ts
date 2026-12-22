@@ -79,6 +79,7 @@ export interface ApiHygieneModule {
     baseUrl: string,
     openapi: JsonObject | null,
     texts?: CheckerRules["evidenceTexts"],
+    probeBase?: CheckerRules["errorProbeBase"],
   ) => Probe<Checkpoint>;
   /** `rate_limit_headers/1`: 4.23 from the checkpoints of 4.19 and 4.22, in that order. */
   readonly rateLimitHeaders: (probes: ReadonlyArray<Checkpoint>) => Checkpoint;

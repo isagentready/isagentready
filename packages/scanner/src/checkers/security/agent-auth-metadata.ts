@@ -54,6 +54,10 @@ const nonEmptyStrings = (value: JsonValue | undefined): ReadonlyArray<string> =>
     ? Arr.filter(value, (item): item is string => typeof item === "string" && item !== "")
     : [];
 
+/** Protected resource metadata that names a server. Without one, the resource asks for no token. */
+export const namesAuthorizationServer = (resource: JsonObject | undefined): boolean =>
+  nonEmptyStrings(field(resource, "authorization_servers")).length > 0;
+
 /** The authorization servers of valid protected resource metadata of the site, else `[]`. */
 const protectedResourceServers = (
   origins: ReadonlyArray<string>,

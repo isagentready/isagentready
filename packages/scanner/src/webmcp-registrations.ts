@@ -20,6 +20,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
+import type { CheckerRules } from "./checker-rules.ts";
 import { trim } from "./elixir.ts";
 import { isValidToolName } from "./html-analyzer.ts";
 import { asciiSpace, endAnchor } from "./regex.ts";
@@ -596,15 +597,37 @@ const invalidRegistration: Registration = {
   registration_signal: false,
 };
 
+/**
+ * An entry that is a method with the name: `NAME(`, `async NAME(`, `*NAME(`,
+ * also with a quoted name. A getter or a setter is no method.
+ */
+const isMethod = (entry: string, name: string): boolean => {
+  const start = methodNameStart(entry);
+  const end = keyEnd(Str.slice(entry, start), name);
+  return end !== -1 && entry[skipSpacesForward(entry, start + end)] === "(";
+};
+
+// Anchored; `async` and `*` each match at most one time: linear.
+const methodPrefix = new RegExp(
+  `^${asciiSpace}*(?:async(?=${asciiSpace}|["'*])${asciiSpace}*)?(?:\\*${asciiSpace}*)?`,
+);
+
+const methodNameStart = (entry: string): number => methodPrefix.exec(entry)?.[0].length ?? 0;
+
 const analyzeDefinition = (
   body: string,
   options: string | undefined,
   budget: Budget,
+  executeRule: CheckerRules["webMcpExecute"],
 ): Registration => {
   const entries = splitTopLevel(body, budget);
   const name = stringValue(propertyValue(entries, "name"));
   const description = stringValue(propertyValue(entries, "description"));
   const execute = propertyValue(entries, "execute");
+  const executable =
+    isExecutable(execute) ||
+    (executeRule === "property_or_method" &&
+      Arr.some(entries, (entry) => isMethod(entry, "execute")));
   const inputSchema = inputSchemaStatus(propertyValue(entries, "inputSchema"));
   const annotations = nestedProperties(propertyValue(entries, "annotations"), budget);
   const optionProperties = nestedProperties(options, budget);
@@ -612,7 +635,7 @@ const analyzeDefinition = (
     ...(name === null ? ["name" as const] : []),
     ...(name !== null && !isValidToolName(name) ? ["name_format" as const] : []),
     ...(description === null ? ["description" as const] : []),
-    ...(isExecutable(execute) ? [] : ["execute" as const]),
+    ...(executable ? [] : ["execute" as const]),
     ...(inputSchema === "invalid" ? ["input_schema" as const] : []),
   ];
   return {
@@ -628,10 +651,16 @@ const analyzeDefinition = (
   };
 };
 
-const analyzeArguments = (argumentsText: string, budget: Budget): Registration => {
+const analyzeArguments = (
+  argumentsText: string,
+  budget: Budget,
+  executeRule: CheckerRules["webMcpExecute"],
+): Registration => {
   const [definition, options] = splitTopLevel(argumentsText, budget);
   const body = objectBody(definition, budget);
-  return body === undefined ? invalidRegistration : analyzeDefinition(body, options, budget);
+  return body === undefined
+    ? invalidRegistration
+    : analyzeDefinition(body, options, budget, executeRule);
 };
 
 /**
@@ -706,7 +735,10 @@ const callArguments = (
 };
 
 /** `JavaScriptAnalyzer.registrations/1`: each statically visible WebMCP tool registration. */
-export const registrations = (source: string): ReadonlyArray<Registration> => {
+export const registrations = (
+  source: string,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
+): ReadonlyArray<Registration> => {
   const budget: Budget = { remaining: budgetFactor * source.length + budgetFloor };
   const ends: GroupEnds = new Map();
   const found: Array<Registration> = [];
@@ -717,7 +749,7 @@ export const registrations = (source: string): ReadonlyArray<Registration> => {
         return found;
       }
       if (argumentsText.kind === "closed") {
-        const registration = analyzeArguments(argumentsText.text, budget);
+        const registration = analyzeArguments(argumentsText.text, budget, executeRule);
         if (budget.remaining < 0) {
           return found;
         }

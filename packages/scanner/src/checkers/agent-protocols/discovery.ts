@@ -5,9 +5,12 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import type { Checkpoint, CheckpointReference } from "../../checkpoint.ts";
+import { downcase, trim } from "../../elixir.ts";
 import { Fetcher } from "../../fetcher.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
+import { parseUri } from "../../uri.ts";
 import type { JsonObject, Probe } from "./module.ts";
 import {
   atEndpoint,
@@ -169,17 +172,62 @@ const apiCatalogFromJson = (json: JsonValue, endpoint: string): Checkpoint | und
   return undefined;
 };
 
-/** A linkset entry names an API description (`service-desc`): the catalog advertises a REST API. */
-const hasServiceDesc = (json: JsonValue): boolean => {
-  const linkset = isJsonObject(json) ? jsonField(json, "linkset") : undefined;
+const apiFormat = /openapi|swagger|raml|wsdl/;
+const dataMediaTypes: ReadonlySet<string> = new Set([
+  "",
+  "application/json",
+  "application/x-yaml",
+  "application/yaml",
+  "text/x-yaml",
+  "text/yaml",
+]);
+
+/**
+ * A `service-desc` link that can describe a REST API. A catalog can also name
+ * an MCP server card, an agent card, a feed or a docs page in this relation.
+ * A link with an API format in its media type or URL counts. A link with a
+ * JSON or YAML type, or with no type, counts outside `/.well-known/`.
+ */
+const isApiDescription = (link: JsonObject): boolean => {
+  const type = jsonField(link, "type");
+  const href = jsonField(link, "href");
+  const media = typeof type === "string" ? downcase(trim(Str.split(type, ";")[0])) : "";
+  const path = typeof href === "string" ? downcase(parseUri(trim(href)).path ?? "") : "";
+  if (apiFormat.test(media) || apiFormat.test(path)) {
+    return true;
+  }
   return (
-    isJsonArray(linkset) &&
-    Arr.some(
-      linkset,
-      (entry) => isJsonObject(entry) && isValidRelationLinks(jsonField(entry, "service-desc")),
-    )
+    dataMediaTypes.has(media) &&
+    !Str.startsWith(path, "/.well-known/") &&
+    !/\/(?:server|agent)-card(?:\.json)?$/.test(path)
   );
 };
+
+/** The URLs of the REST API descriptions that a catalog names, at most 100. */
+const apiDescriptions = (json: JsonValue): ReadonlyArray<string> => {
+  const linkset = isJsonObject(json) ? jsonField(json, "linkset") : undefined;
+  const links = Arr.flatMap(isJsonArray(linkset) ? linkset.slice(0, 100) : [], (entry) => {
+    const relation = isJsonObject(entry) ? jsonField(entry, "service-desc") : undefined;
+    return isJsonArray(relation) ? relation.slice(0, 100) : [];
+  });
+  return Arr.take(
+    Arr.dedupe(
+      Arr.flatMap(links, (link) => {
+        const href = isJsonObject(link) && isApiDescription(link) ? jsonField(link, "href") : null;
+        return typeof href === "string" && isValidHttpEndpoint(href) ? [trim(href)] : [];
+      }),
+    ),
+    100,
+  );
+};
+
+/** The REST API descriptions in the API catalog of the site. The scan cache holds the catalog. */
+export const catalogApiDescriptions = (baseUrl: string): Probe<ReadonlyArray<string>> =>
+  Effect.gen(function* () {
+    const fetcher = yield* Fetcher;
+    const result = yield* Effect.result(fetcher.fetchJson(baseUrl + apiCatalogPath));
+    return Result.isSuccess(result) ? apiDescriptions(result.success) : [];
+  });
 
 /**
  * `api_catalog/2`: 4.10. With `markServiceDesc` (methodology 2027-01) a
@@ -196,7 +244,7 @@ export const apiCatalog = (baseUrl: string, markServiceDesc = false): Probe<Chec
       : undefined;
     const found =
       markServiceDesc && catalog !== undefined && Result.isSuccess(result)
-        ? { ...catalog, evidence: { service_desc: hasServiceDesc(result.success) } }
+        ? { ...catalog, evidence: { service_desc: apiDescriptions(result.success).length > 0 } }
         : catalog;
     return (
       found ?? {

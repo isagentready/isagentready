@@ -17,10 +17,13 @@ import type { Fetcher } from "../fetcher.ts";
 import { isJsonArray } from "../json.ts";
 import { labelExplainer, isCurrentDeclarative } from "./agent-protocols/web-mcp.ts";
 import { hasWebMcpSignal } from "./agent-protocols.ts";
-import { checkAgentAuthMetadata } from "./security/agent-auth-metadata.ts";
+import {
+  checkAgentAuthMetadata,
+  namesAuthorizationServer,
+} from "./security/agent-auth-metadata.ts";
 import { extractBaseUrl, extractDomain } from "../helpers.ts";
 import { extractForms, parseHtml } from "../html-analyzer.ts";
-import { checkAuth, fetchAuthDocuments } from "./security/auth.ts";
+import { checkAuth, fetchAuthDocuments, standardAuthDocument } from "./security/auth.ts";
 import { detectAuthSignals } from "./security/auth-signals.ts";
 import { checkCors } from "./security/cors.ts";
 import {
@@ -80,7 +83,7 @@ const authCheckpoints = (
       return checkAuth(baseUrl, input.headers, authSignals);
     case "merged":
       return Effect.gen(function* () {
-        const documents = yield* fetchAuthDocuments(baseUrl);
+        const documents = yield* fetchAuthDocuments(baseUrl, standardAuthDocument);
         const checkpoint = yield* checkAgentAuthMetadata({
           baseUrl,
           oauth: documents.oauth?.doc,
@@ -91,7 +94,7 @@ const authCheckpoints = (
         const protectedSite =
           asksForCredentials(input) ||
           documents.oauth !== undefined ||
-          documents.resource !== undefined;
+          namesAuthorizationServer(documents.resource);
         return [protectedSite ? advertise(input.rules, checkpoint, ["auth"]) : checkpoint];
       });
     default: {
@@ -150,7 +153,10 @@ export const securityChecker: Checker = {
         checkFrameProtection(input.headers),
         cors,
         checkReferrerPolicy(input.headers),
-        labelExplainer(checkToolDefinitionSecurity(forms, input.html, input.headers), declarative),
+        labelExplainer(
+          checkToolDefinitionSecurity(forms, input.html, input.headers, input.rules.webMcpExecute),
+          declarative,
+        ),
         labelExplainer(autosubmitRisk(input, checkAutosubmitRisk(forms)), declarative),
         ...auth,
       ];

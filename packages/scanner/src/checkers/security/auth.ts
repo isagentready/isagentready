@@ -36,6 +36,28 @@ const nonEmptyObject = (value: Result.Result<JsonValue, unknown>): JsonObject | 
     ? value.success
     : undefined;
 
+/**
+ * The JSON objects that count as an auth document: any object that is not
+ * empty, or only an object with a field of the standard. A site can answer an
+ * unknown path with other JSON, for example the data of its homepage.
+ */
+export interface AuthDocumentRule {
+  readonly oauth: (doc: JsonObject) => boolean;
+  readonly resource: (doc: JsonObject) => boolean;
+}
+
+export const anyAuthDocument: AuthDocumentRule = { oauth: () => true, resource: () => true };
+
+export const standardAuthDocument: AuthDocumentRule = {
+  oauth: (doc) => Arr.some(oauthRequiredKeys, (key) => typeof jsonGet(doc, key) === "string"),
+  resource: (doc) => typeof jsonGet(doc, "resource") === "string",
+};
+
+const acceptedBy =
+  (accepts: (doc: JsonObject) => boolean) =>
+  (doc: JsonObject | undefined): JsonObject | undefined =>
+    doc !== undefined && accepts(doc) ? doc : undefined;
+
 interface OauthDocument {
   readonly doc: JsonObject;
   readonly endpoint: string;
@@ -45,11 +67,14 @@ interface OauthDocument {
 const fetchFirstOauthJson = (
   fetcher: FetcherShape,
   baseUrl: string,
+  rule: AuthDocumentRule,
 ): Effect.Effect<OauthDocument | undefined> =>
   Effect.gen(function* () {
     for (const path of oauthPaths) {
       const endpoint = `${baseUrl}${path}`;
-      const doc = nonEmptyObject(yield* Effect.result(fetcher.fetchJson(endpoint)));
+      const doc = acceptedBy(rule.oauth)(
+        nonEmptyObject(yield* Effect.result(fetcher.fetchJson(endpoint))),
+      );
       if (doc !== undefined) {
         return { doc, endpoint };
       }
@@ -60,10 +85,11 @@ const fetchFirstOauthJson = (
 const fetchProtectedResource = (
   fetcher: FetcherShape,
   baseUrl: string,
+  rule: AuthDocumentRule,
 ): Effect.Effect<JsonObject | undefined> =>
   Effect.map(
     Effect.result(fetcher.fetchJson(`${baseUrl}/.well-known/oauth-protected-resource`)),
-    nonEmptyObject,
+    (result) => acceptedBy(rule.resource)(nonEmptyObject(result)),
   );
 
 const authSkip = (id: string, name: string): Checkpoint => ({
@@ -548,6 +574,7 @@ export const withAuthMetadataEvidence = (checkpoint: Checkpoint): Checkpoint => 
 /** The three auth documents of the site, fetched at the same time. */
 export const fetchAuthDocuments = (
   baseUrl: string,
+  rule: AuthDocumentRule = anyAuthDocument,
 ): Effect.Effect<
   {
     readonly oauth: OauthDocument | undefined;
@@ -561,8 +588,8 @@ export const fetchAuthDocuments = (
     const fetcher = yield* Fetcher;
     const [oauth, resource, authMd] = yield* Effect.all(
       [
-        fetchFirstOauthJson(fetcher, baseUrl),
-        fetchProtectedResource(fetcher, baseUrl),
+        fetchFirstOauthJson(fetcher, baseUrl, rule),
+        fetchProtectedResource(fetcher, baseUrl, rule),
         Effect.map(Effect.result(fetcher.fetchText(`${baseUrl}/auth.md`)), Result.getOrUndefined),
       ],
       { concurrency: "unbounded" },

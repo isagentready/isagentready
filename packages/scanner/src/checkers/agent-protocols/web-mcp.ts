@@ -37,6 +37,7 @@ import {
   type HtmlDocument,
   isValidToolName,
 } from "../../html-analyzer.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import type { HtmlElement } from "../../html/parser.ts";
 import { filterOut, find } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
@@ -121,11 +122,14 @@ const hasLegacyImperativeApi = (html: string): boolean =>
 type ImperativeStatus = "valid" | "invalid" | "none";
 
 /** `imperative_status/1`. */
-const imperativeStatus = (html: string): ImperativeStatus => {
+const imperativeStatus = (
+  html: string,
+  executeRule: CheckerRules["webMcpExecute"],
+): ImperativeStatus => {
   if (knownAdapter(html) !== undefined) {
     return "valid";
   }
-  const found = registrations(html);
+  const found = registrations(html, executeRule);
   const valid = Arr.filter(found, (registration) => registration.valid);
   const names = Arr.map(valid, (registration) => registration.name);
   const uniqueNames = new Set(names).size === names.length;
@@ -234,12 +238,13 @@ const inspectSource = (
   html: string,
   doc: HtmlDocument | undefined,
   explainer: boolean,
+  executeRule: CheckerRules["webMcpExecute"],
 ): Checkpoint => {
   const copy = explainer ? guidance.explainer : guidance.legacy;
   if (isCurrentDeclarative(doc)) {
     return declarativeForm(doc, explainer);
   }
-  const status = imperativeStatus(html);
+  const status = imperativeStatus(html, executeRule);
   if (status === "valid") {
     return imperativeTool(html, explainer);
   }
@@ -301,8 +306,9 @@ export const webMcpDeclarative = (
   html: string,
   doc: HtmlDocument | undefined,
   explainer = false,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
 ): Checkpoint => ({
-  ...inspectSource(html, doc, explainer),
+  ...inspectSource(html, doc, explainer, executeRule),
   evidence: {
     verification_scope: "static_source_inspection",
     tools_executed: false,
@@ -541,8 +547,13 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
 };
 
 /** The classification after one more script: `current` ends the scan. */
-const classifyScript = (content: string, previous: ExternalJs, explainer: boolean): ExternalJs => {
-  const imperative = imperativeStatus(content);
+const classifyScript = (
+  content: string,
+  previous: ExternalJs,
+  explainer: boolean,
+  executeRule: CheckerRules["webMcpExecute"],
+): ExternalJs => {
+  const imperative = imperativeStatus(content, executeRule);
   if (imperative === "valid") {
     return explainer && knownAdapter(content) !== undefined ? "adapter" : "current";
   }
@@ -567,12 +578,17 @@ const scriptContent = (url: string): Probe<string | undefined> =>
   });
 
 /** `external_js/2`: fetches the scripts and classifies current or legacy WebMCP syntax. */
-export const externalJs = (urls: ReadonlyArray<string>, explainer = false): Probe<ExternalJs> =>
+export const externalJs = (
+  urls: ReadonlyArray<string>,
+  explainer = false,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
+): Probe<ExternalJs> =>
   Effect.gen(function* () {
     let result: ExternalJs = "none";
     for (const url of urls) {
       const content = yield* scriptContent(url);
-      result = content === undefined ? result : classifyScript(content, result, explainer);
+      result =
+        content === undefined ? result : classifyScript(content, result, explainer, executeRule);
       if (result === "current" || result === "adapter") {
         return result;
       }

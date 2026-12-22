@@ -392,6 +392,48 @@ const cardForProbe = (baseUrl: string, card: JsonObject): JsonObject => {
     : { ...card, transport: { type: remote["type"] ?? null, endpoint: remote["url"] ?? null } };
 };
 
+const probeTarget = (item: JsonObject): JsonObject => ({
+  type: item["type"] ?? item["transport"] ?? null,
+  endpoint: item["url"] ?? item["endpoint"] ?? null,
+});
+
+/** The servers of a card in an `endpoints` list or an `mcpServers` map, at most 100. */
+const listedServers = (card: JsonObject): ReadonlyArray<JsonObject> => {
+  const endpoints = card["endpoints"];
+  const servers = card["mcpServers"];
+  if (isJsonArray(endpoints)) return Arr.filter(endpoints.slice(0, 100), isJsonObject);
+  return isJsonObject(servers) ? Arr.filter(Arr.take(Rec.values(servers), 100), isJsonObject) : [];
+};
+
+const namesTransport = (card: JsonObject): boolean => {
+  const transport = card["transport"];
+  return (
+    isJsonObject(transport) &&
+    (isNonEmptyString(transport["endpoint"]) || isNonEmptyString(transport["url"]))
+  );
+};
+
+/** An absolute URL on the scanned origin, or an absolute path. */
+const isLocalEndpoint = (baseUrl: string, value: JsonValue | undefined): boolean =>
+  sameOrigin(baseUrl, value) ||
+  (typeof value === "string" && Str.startsWith(value, "/") && !Str.startsWith(value, "//"));
+
+/**
+ * The card with the server for the live check in `transport`. A card can name
+ * its servers in `remotes`, `transport`, `endpoints` or `mcpServers`. The live
+ * check prefers a server on the scanned origin, because it probes no other.
+ */
+export const liveProbeCard = (baseUrl: string, card: JsonObject): JsonObject => {
+  const mapped = cardForProbe(baseUrl, card);
+  if (namesTransport(mapped)) return mapped;
+  const targets = Arr.map(listedServers(card), probeTarget);
+  const target =
+    Option.getOrUndefined(
+      Arr.findFirst(targets, (item) => isLocalEndpoint(baseUrl, item["endpoint"])),
+    ) ?? targets[0];
+  return target === undefined ? mapped : { ...mapped, transport: target };
+};
+
 const cardMediaTypes = new Set(["", "application/json", mcpCardMediaType]);
 
 const cardBody = (baseUrl: string, response: JsonResponse): JsonObject | null => {
@@ -526,7 +568,10 @@ export const discoverCatalogCard = (
     const { found: partial, seen } = yield* findCatalogCard(baseUrl, domain, refs);
     if (partial?.checkpoint.status === "pass") return partial;
     const legacy = yield* mcpDiscovery(baseUrl, domain);
-    const reserved = legacy.json === null ? undefined : reservedCardUrl(baseUrl, legacy.json);
+    const reserved =
+      legacy.json === null
+        ? undefined
+        : reservedCardUrl(baseUrl, liveProbeCard(baseUrl, legacy.json));
     if (reserved !== undefined && !seen.has(reserved)) {
       const found = yield* readClassifiedCard(
         baseUrl,
