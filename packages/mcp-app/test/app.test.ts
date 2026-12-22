@@ -234,8 +234,6 @@ describe("Report", () => {
     const host = await withReport(resultFor("notFound"));
     expect([host.state(), host.text("h2")]).toEqual(["report not_found", en.noScan]);
     expect(host.status()).toBe(en.noScan);
-    const running = await withReport(resultFor("started"));
-    expect([running.state(), running.text("h2")]).toEqual(["report running", en.running]);
     const other = await withReport({ structuredContent: { some: "value" } });
     expect([other.state(), other.text(".message p")]).toEqual(["report failed", en.noAnswer]);
   });

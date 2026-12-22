@@ -10,17 +10,44 @@ const SITE_LIMIT = 10;
 type HomeScreen = {
   readonly kind: "home";
   readonly input: string;
-  /** Whether the last address was refused. */
-  readonly refused: boolean;
+  /** Why the last address did not work. `invalid`: it is no address. `refused`: the scanner refuses it. */
+  readonly problem: "invalid" | "refused" | null;
 };
 
-export type ReportScreen = {
-  readonly kind: "report";
+/** A site as the person gave it. */
+export type Site = {
   readonly domain: string;
-  readonly result: SiteResult | { readonly kind: "loading" };
+  /** The address with its scheme, for a scan. */
+  readonly url: string;
 };
 
-export type Screen = HomeScreen | ReportScreen;
+export type ReportScreen = Site & {
+  readonly kind: "report";
+  /** Whether the person asked for a scan and got the report of a recent scan. */
+  readonly recent: boolean;
+  readonly result: Exclude<SiteResult, { kind: "running" }> | { readonly kind: "loading" };
+};
+
+type ScanPhase =
+  | { readonly kind: "running"; readonly slow: boolean }
+  /** The view reads no more. The scan can still finish. */
+  | { readonly kind: "stopped" }
+  /** The scan ended without a report. */
+  | { readonly kind: "unfinished" }
+  | { readonly kind: "limit"; readonly minutes: number }
+  /** The scan did not start. */
+  | { readonly kind: "failed"; readonly text: string | null };
+
+export type ScanScreen = Site & {
+  readonly kind: "scan";
+  /** The time in milliseconds at which the view began to wait. */
+  readonly startedAt: number;
+  /** The time at which the view stops the wait. */
+  readonly stopAt: number;
+  readonly phase: ScanPhase;
+};
+
+export type Screen = HomeScreen | ReportScreen | ScanScreen;
 
 interface Entry {
   /** An answer of the host names its screen with this number. A later screen has another number. */
@@ -28,7 +55,7 @@ interface Entry {
   readonly screen: Screen;
 }
 
-interface Site {
+interface ListedSite {
   readonly domain: string;
   readonly score: Report["score"];
 }
@@ -38,10 +65,10 @@ export interface AppState {
   readonly trail: ReadonlyArray<Entry>;
   readonly nextId: number;
   /** The sites with a report in this instance, the newest first. */
-  readonly sites: ReadonlyArray<Site>;
+  readonly sites: ReadonlyArray<ListedSite>;
 }
 
-const HOME: Entry = { id: 0, screen: { kind: "home", input: "", refused: false } };
+const HOME: Entry = { id: 0, screen: { kind: "home", input: "", problem: null } };
 
 export const initialState: AppState = { trail: [HOME], nextId: 1, sites: [] };
 
@@ -51,6 +78,11 @@ export const canGoBack = (state: AppState): boolean => state.trail.length > 1;
 
 export const goBack = (state: AppState): AppState =>
   canGoBack(state) ? { ...state, trail: state.trail.slice(0, -1) } : state;
+
+export const goHome = (state: AppState): AppState => ({
+  ...state,
+  trail: state.trail.slice(0, 1),
+});
 
 export const open = (state: AppState, screen: Screen): AppState => ({
   ...state,
@@ -68,8 +100,19 @@ const withSite = (sites: AppState["sites"], report: Report): AppState["sites"] =
     ...sites.filter((site) => site.domain !== report.domain),
   ].slice(0, SITE_LIMIT);
 
+const withResult = (screen: ReportScreen, result: ReportScreen["result"]): ReportScreen => {
+  if (result.kind !== "report") {
+    return { ...screen, result };
+  }
+  const { domain, scannedAt } = result.report;
+  // The notice about a recent scan is for that scan, not for a newer one.
+  const isSameScan =
+    screen.result.kind === "report" && screen.result.report.scannedAt === scannedAt;
+  return { ...screen, domain, recent: screen.recent && isSameScan, result };
+};
+
 /** Gives the report screen `id` its result. A screen that is gone changes nothing. */
-export const settle = (state: AppState, id: number, result: SiteResult): AppState => {
+export const settle = (state: AppState, id: number, result: ReportScreen["result"]): AppState => {
   if (!state.trail.some((entry) => entry.id === id && entry.screen.kind === "report")) {
     return state;
   }
@@ -78,9 +121,47 @@ export const settle = (state: AppState, id: number, result: SiteResult): AppStat
     ...state,
     trail: state.trail.map((entry) =>
       entry.id === id && entry.screen.kind === "report"
-        ? { id, screen: { ...entry.screen, domain: report?.domain ?? entry.screen.domain, result } }
+        ? { id, screen: withResult(entry.screen, result) }
         : entry,
     ),
     sites: report === null ? state.sites : withSite(state.sites, report),
   };
+};
+
+/**
+ * Puts the report of a scan in the place of the scan screen. An older report of
+ * the same site goes away too, so "Back" does not show it.
+ */
+export const finishScan = (
+  state: AppState,
+  scan: ScanScreen,
+  report: Report,
+  recent: boolean,
+): AppState => {
+  const before = goBack(state);
+  const { screen } = current(before);
+  const isOlder = screen.kind === "report" && screen.url === scan.url;
+  const result = { kind: "report", report } as const;
+  const next = open(isOlder ? goBack(before) : before, {
+    kind: "report",
+    domain: scan.domain,
+    url: scan.url,
+    recent,
+    result,
+  });
+  return settle(next, current(next).id, result);
+};
+
+/** Marks the scan on the current screen as slow. The screen stays the same one. */
+export const markSlow = (state: AppState): AppState => {
+  const { id, screen } = current(state);
+  return screen.kind === "scan" && screen.phase.kind === "running"
+    ? {
+        ...state,
+        trail: [
+          ...state.trail.slice(0, -1),
+          { id, screen: { ...screen, phase: { kind: "running", slow: true } } },
+        ],
+      }
+    : state;
 };

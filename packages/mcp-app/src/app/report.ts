@@ -219,7 +219,7 @@ export type SiteResult =
   | { readonly kind: "running" }
   | Failure;
 
-interface Failure {
+export interface Failure {
   readonly kind: "failed";
   /** The text of the tool, or `null` when the host gave no usable answer. */
   readonly text: string | null;
@@ -256,6 +256,9 @@ const causeOf = (meta: Fields): FailureCause => {
 /** The host gave no usable answer. */
 export const noAnswer: Failure = { kind: "failed", text: null, cause: { kind: "other" } };
 
+/** Errors of the server whose text says only what the title of the screen says, in English. */
+const GENERAL_ERRORS: ReadonlyArray<unknown> = ["scan_failed", "comparison_failed"];
+
 const REPORT_VERSIONS: ReadonlyArray<unknown> = ["1", "2", "3", "4"];
 const ACTIVE_STATES: ReadonlyArray<unknown> = ["started", "pending", "running"];
 
@@ -267,10 +270,16 @@ export const reportedDomain = (result: ToolResult): string | null => {
     : null;
 };
 
+const failureOf = (result: ToolResult): Failure => {
+  const { code } = fieldsOf(fieldsOf(result.structuredContent)["error"]);
+  const text = GENERAL_ERRORS.includes(code) ? null : result.text || null;
+  return { kind: "failed", text, cause: causeOf(result.meta) };
+};
+
 /** The result of `get_scan_results` or `scan_website`. */
 export const siteResultOf = (result: ToolResult): SiteResult => {
   if (result.isError) {
-    return { kind: "failed", text: result.text || null, cause: causeOf(result.meta) };
+    return failureOf(result);
   }
   const content = fieldsOf(result.structuredContent);
   const domain = reportedDomain(result);

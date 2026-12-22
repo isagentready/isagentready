@@ -42,7 +42,10 @@ const apps = Object.entries(results).map(([name, result]): [string, FakeHostSetu
     hostContext: { locale: name === "v4Dutch" ? "nl-NL" : "en-US" },
     hostCapabilities: { openLinks: {} },
     resourceDomains: [SITE],
-    replies: { "tools/call get_scan_results": { kind: "result", result: fieldsOf(result) } },
+    replies: {
+      "tools/call get_scan_results": { kind: "result", result: fieldsOf(result) },
+      "tools/call scan_website": { kind: "result", result: fieldsOf(result), afterMs: 800 },
+    },
   },
 ]);
 
