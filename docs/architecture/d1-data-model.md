@@ -13,6 +13,7 @@ Artefacts:
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
 | `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
+| `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -1155,7 +1156,6 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
 | `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers |
 | `scans_lead_id_index` (partial) | Foreign key to `leads` |
-| `scans_updated_at_index` | No application query needs it |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_origin_path_index` (unique) | One target per origin and path, `findOrCreateTarget`, the targets of a domain and a path |
 | `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |
