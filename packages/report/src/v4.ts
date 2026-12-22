@@ -43,7 +43,7 @@ import {
   type GateMessage,
   gateBlocker,
   gateReasonOf,
-  remedyMessages,
+  remedyMessageOf,
   robotsGroups,
 } from "./access-gate.ts";
 import type { ReportBuilder, ReportDependencies } from "./build.ts";
@@ -670,6 +670,7 @@ const accessGateOf = (context: Context): ReportV4["access_gate"] => {
     };
   }
   const blocker = gateBlocker(stored, gateReasonOf(stored));
+  const remedy = remedyMessageOf(stored, blocker.remedy);
   const status = (id: string): CheckpointV4["status"] | null =>
     context.stored.get(id)?.status ?? null;
   return {
@@ -683,7 +684,7 @@ const accessGateOf = (context: Context): ReportV4["access_gate"] => {
     },
     remedy: {
       id: blocker.remedy,
-      message: messageV4(context, remedyMessages[blocker.remedy], {}),
+      message: messageV4(context, remedy.message, remedy.bindings),
     },
     robots_policy: {
       robots_txt: status("1.1"),

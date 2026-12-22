@@ -7,6 +7,7 @@
  * `reason_code` and `inspect/1` fills `observed` and the details bindings.
  * `elixirReasonWord` and `inspectReason` reproduce both for each error.
  */
+import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
 
 const tag = <Name extends string>(name: Name): `@isagentready/scanner/${Name}` =>
@@ -227,3 +228,54 @@ export const isFetchError = (value: unknown): value is FetchError =>
   "_tag" in value &&
   typeof value._tag === "string" &&
   fetchErrorTags.has(value._tag);
+
+/**
+ * The cause of a recoverable homepage fetch failure, as the access gate (1.8)
+ * names it. A closed list: the gate never shows the text of an error.
+ */
+export type PageFetchFailure =
+  | "body_too_large"
+  | "redirect_downgrade"
+  | "redirect_limit"
+  | "tls_error"
+  | "connection_closed"
+  | "unreadable_response"
+  | "other";
+
+/** The causes that a reason of a refused request or a transport error names. */
+const causeOfReason: Readonly<Record<string, PageFetchFailure>> = {
+  redirect_downgrade: "redirect_downgrade",
+  too_many_redirects: "redirect_limit",
+  redirect_loop: "redirect_limit",
+  tls_error: "tls_error",
+  closed: "connection_closed",
+  econnreset: "connection_closed",
+};
+
+const pageFetchCause = (error: FetchError): PageFetchFailure => {
+  switch (error._tag) {
+    case "@isagentready/scanner/BodyTooLarge":
+      return "body_too_large";
+    case "@isagentready/scanner/InvalidResponse":
+      return "unreadable_response";
+    case "@isagentready/scanner/RequestRefused":
+    case "@isagentready/scanner/TransportError":
+      return Rec.has(causeOfReason, error.reason)
+        ? (causeOfReason[error.reason] ?? "other")
+        : "other";
+    default:
+      return "other";
+  }
+};
+
+/** A recoverable homepage fetch failure: its cause, and the body limit for `body_too_large`. */
+export interface PageFailure {
+  readonly cause: PageFetchFailure;
+  readonly bodyLimit: number | null;
+}
+
+/** The failure of a recoverable homepage fetch, for the access gate. */
+export const pageFailure = (error: FetchError): PageFailure => ({
+  cause: pageFetchCause(error),
+  bodyLimit: error._tag === "@isagentready/scanner/BodyTooLarge" ? error.limit : null,
+});

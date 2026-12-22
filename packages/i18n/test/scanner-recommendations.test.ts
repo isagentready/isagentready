@@ -43,6 +43,12 @@ const scannerRecommendations: ReadonlyArray<string> = [
   "This checker could not complete. Try scanning again later.",
   'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
   "Check that robots.txt allows the pages that AI agents need.",
+  "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+  "Redirect HTTPS requests to an HTTPS URL.",
+  "Make the homepage answer after at most a few redirects, without a loop.",
+  "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+  "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+  "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
 ];
 
 describe("scanner recommendation translations", () => {
