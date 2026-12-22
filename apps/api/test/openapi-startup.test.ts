@@ -58,6 +58,10 @@ vi.mock("@isagentready/report/json-schema", (importOriginal) =>
   })),
 );
 
+// The views import each message of the catalog as a separate module. The test runner loads all of
+// them, which takes most of the time limit. The bundle of the Worker has only the used messages.
+vi.mock("@isagentready/mcp-app/views", () => ({ appHtml: () => "", scorecardHtml: () => "" }));
+
 describe("the OpenAPI route", () => {
   it.effect("builds no contract document or OpenAPI schemas on load or non-OpenAPI requests", () =>
     Effect.gen(function* () {
