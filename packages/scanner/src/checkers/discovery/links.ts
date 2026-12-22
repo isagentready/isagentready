@@ -7,6 +7,7 @@ import * as Rec from "effect/Record";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
+import type { ScanTarget } from "../../checker.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { byteSize, downcase, trim } from "../../elixir.ts";
 import type { Fetcher, Headers, TextResult } from "../../fetcher.ts";
@@ -221,6 +222,7 @@ const discoveryLinkEvidence = (
   url: string,
   html: string,
   headers: Headers,
+  scanTarget: ScanTarget,
 ): Effect.Effect<
   {
     readonly status: "pass" | "fail";
@@ -233,7 +235,7 @@ const discoveryLinkEvidence = (
 > =>
   Effect.gen(function* () {
     const advertised = Arr.dedupe(
-      Arr.flatMap(resourceLinks(html, headers), (link) => {
+      Arr.flatMap(resourceLinks(html, headers, scanTarget === "page" ? url : undefined), (link) => {
         const resolved = resolveResourceLink(url, link);
         return resolved !== undefined && isDiscoveryResourceUrl(resolved) ? [resolved] : [];
       }),
@@ -371,9 +373,10 @@ export const checkLinkHeaders = (
   headers: Headers,
   exampleUrl: string,
   apiSurface: boolean,
+  target: ScanTarget = "site",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
-    const evidence = yield* discoveryLinkEvidence(url, html, headers);
+    const evidence = yield* discoveryLinkEvidence(url, html, headers, target);
     if (apiSurface) {
       const checkpoint = yield* checkApiLinkHeaders(url, html, headers, exampleUrl);
       const observed = checkpoint.observed;

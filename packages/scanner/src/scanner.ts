@@ -41,6 +41,7 @@ import {
   agentProtocolsChecker,
   applyFinalSurfaces,
   fixedProtocolCheckerTimeoutMillis,
+  pageProtocolBudgetMillis,
 } from "./checkers/agent-protocols.ts";
 import { discoveryChecker } from "./checkers/discovery.ts";
 import { securityChecker } from "./checkers/security.ts";
@@ -146,14 +147,25 @@ export interface ScanOptions {
  * `Scanner.max_duration_ms/0`: the page fetch, each scored checker and the
  * training checker. The agent protocols checker of `2027-01` can take longer
  * than the other checkers (`checkerTimeoutOf`), so the bound adds the difference.
+ *
+ * For a page target the bound is the time of the steps that send requests: the
+ * two page fetches of the gate rule with the default wait, the discovery
+ * checker, the scripts of the agent protocols checker, and the training
+ * checker. The other checkers of a page target only read the page.
  */
 export const maxDurationMillis = (
   fetcher: FetcherShape,
   checkerCount = defaultCheckers.length,
+  target: ScanTarget = "site",
 ): number =>
-  fetcher.totalTimeoutMillis +
-  (checkerCount + 1) * checkerTimeoutMillis +
-  Math.max(0, fixedProtocolCheckerTimeoutMillis - checkerTimeoutMillis);
+  target === "page"
+    ? 2 * fetcher.totalTimeoutMillis +
+      homepageRetryDelayMillis +
+      2 * checkerTimeoutMillis +
+      pageProtocolBudgetMillis
+    : fetcher.totalTimeoutMillis +
+      (checkerCount + 1) * checkerTimeoutMillis +
+      Math.max(0, fixedProtocolCheckerTimeoutMillis - checkerTimeoutMillis);
 
 /**
  * The limit of one checker. Under `protocolBudgets: "fixed"` the agent
@@ -427,10 +439,12 @@ const runTrainingExposure = (
         Effect.suspend(() =>
           training.check({
             url,
+            finalUrl: page.final_url,
             html: page.body,
             headers: page.headers,
             includeCommonCrawl: false,
             rules,
+            target: options.target ?? "site",
           }),
         ),
       ),

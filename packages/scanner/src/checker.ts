@@ -79,12 +79,16 @@ export interface Checker {
 
 export interface TrainingExposureInput {
   readonly url: string;
+  /** The URL after redirects. A page target judges this URL. Default: `url`. */
+  readonly finalUrl?: string;
   readonly html: string;
   readonly headers: Headers;
   /** `include_common_crawl`. The scanner passes `false`. */
   readonly includeCommonCrawl: boolean;
   /** The checker rules of the methodology version of the scan. */
   readonly rules: CheckerRules;
+  /** Default: `site`. */
+  readonly target?: ScanTarget;
 }
 
 /** The informational training exposure checker. */

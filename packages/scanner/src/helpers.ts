@@ -173,7 +173,8 @@ export const robotMatchTarget = (url: string): string => {
   return uri.query === undefined ? path : `${path}?${uri.query}`;
 };
 
-const maxRobotMatchOctets = 2048;
+/** The longest path and the longest pattern that the matcher reads. */
+export const maxRobotMatchOctets = 2048;
 
 type PatternToken = string | typeof wildcard;
 const wildcard: unique symbol = Symbol("wildcard");
@@ -193,7 +194,8 @@ const isHexByte = (byte: number | undefined): boolean =>
 const isUnreservedOctet = (octet: number): boolean =>
   /^[A-Za-z0-9\-._~]$/.test(String.fromCharCode(octet));
 
-const percentToken = (octet: number): string =>
+/** The percent-encoded form of one octet. */
+export const percentToken = (octet: number): string =>
   `%${octet < 16 ? "0" : ""}${Str.toUpperCase(octet.toString(16))}`;
 
 /**
@@ -444,29 +446,48 @@ const patternIdentity = (
   return { tokens, anchored };
 };
 
-const sameTokens = (
-  left: ReadonlyArray<PatternToken>,
-  right: ReadonlyArray<PatternToken>,
-): boolean =>
-  left.length === right.length && Arr.every(left, (token, index) => token === right[index]);
+/**
+ * The tokens as one text. A normalized token has a `%` only before two hex
+ * digits, so `%*` differs from each other sequence of tokens.
+ */
+const tokensKey = (tokens: ReadonlyArray<PatternToken>): string =>
+  Arr.join(
+    Arr.map(tokens, (token) => (token === wildcard ? "%*" : token)),
+    "",
+  );
+
+/**
+ * `Helpers.effective_disallow_pattern?/2` for many patterns of one group: no
+ * allow rule neutralizes the disallow pattern. The allow rules go into a map
+ * first, so the time is linear in the size of the group.
+ */
+export const effectiveDisallowTest = (
+  rules: ReadonlyArray<RobotRule>,
+): ((pattern: string) => boolean) => {
+  // The value is true when each allow rule with these tokens is anchored.
+  const allows = new Map<string, boolean>();
+  for (const [directive, pattern] of rules) {
+    if (directive === "allow") {
+      const { tokens, anchored } = patternIdentity(pattern);
+      const key = tokensKey(tokens);
+      allows.set(key, anchored && (allows.get(key) ?? true));
+    }
+  }
+  return (pattern) => {
+    if (pattern === "") {
+      return false;
+    }
+    const { tokens, anchored } = patternIdentity(pattern);
+    const onlyAnchored = allows.get(tokensKey(tokens));
+    return onlyAnchored === undefined || (onlyAnchored && !anchored);
+  };
+};
 
 /** `Helpers.effective_disallow_pattern?/2`: no allow rule neutralizes the disallow pattern. */
 export const isEffectiveDisallowPattern = (
   rules: ReadonlyArray<RobotRule>,
   pattern: string,
-): boolean => {
-  if (pattern === "") {
-    return false;
-  }
-  const disallow = patternIdentity(pattern);
-  return !Arr.some(rules, ([directive, allowPattern]) => {
-    if (directive !== "allow") {
-      return false;
-    }
-    const allow = patternIdentity(allowPattern);
-    return sameTokens(allow.tokens, disallow.tokens) && (!allow.anchored || disallow.anchored);
-  });
-};
+): boolean => effectiveDisallowTest(rules)(pattern);
 
 // ── Text ──────────────────────────────────────────────────────────────────
 

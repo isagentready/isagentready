@@ -20,6 +20,7 @@ import { detectWaf } from "../../waf.ts";
 import { retryAfterEvidence } from "./http-status.ts";
 import { jsonObjectOf } from "./text.ts";
 import { discoveryPoints } from "./points.ts";
+import type { ScanTarget } from "../../checker.ts";
 import type { CheckerRules } from "../../checker-rules.ts";
 
 // ── 1.5 Meta robots ───────────────────────────────────────────────────────
@@ -402,17 +403,15 @@ const botBase = {
   references: botRefs,
 };
 
-/** The texts of an unreachable homepage per cause. `code_example` null: the advice of a WAF does not fit. */
-const unreachableTexts: Readonly<
-  Record<
-    PageFetchFailure,
-    {
-      readonly details: string;
-      readonly recommendation: string;
-      readonly blocked: boolean;
-    }
-  >
-> = {
+/** The texts of one cause. `blocked` false: the WAF example does not fit. */
+interface UnreachableTexts {
+  readonly details: string;
+  readonly recommendation: string;
+  readonly blocked: boolean;
+}
+
+/** The texts of an unreachable homepage per cause. */
+const unreachableTexts: Readonly<Record<PageFetchFailure, UnreachableTexts>> = {
   body_too_large: {
     details:
       "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
@@ -459,10 +458,37 @@ const unreachableTexts: Readonly<
   },
 };
 
-/** 1.8 under the gate rule for a homepage that the scanner did not receive. */
-const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
+/** The texts of an unreachable page target: the texts that name the homepage name the page. */
+const unreachablePageTexts: Readonly<Record<PageFetchFailure, UnreachableTexts>> = {
+  ...unreachableTexts,
+  body_too_large: {
+    details:
+      "A response for this page (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+    recommendation:
+      "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+    blocked: false,
+  },
+  redirect_downgrade: {
+    ...unreachableTexts.redirect_downgrade,
+    details:
+      "This page redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+  },
+  redirect_limit: {
+    details:
+      "This page redirects in a loop or too many times, so the scanner did not reach a page.",
+    recommendation: "Make this page answer after at most a few redirects, without a loop.",
+    blocked: false,
+  },
+};
+
+const unreachableTextsOf: Readonly<
+  Record<ScanTarget, Readonly<Record<PageFetchFailure, UnreachableTexts>>>
+> = { site: unreachableTexts, page: unreachablePageTexts };
+
+/** 1.8 under the gate rule for a page that the scanner did not receive. */
+const unreachablePage = (failure: PageFailure | undefined, target: ScanTarget): Checkpoint => {
   const cause = failure?.cause ?? "other";
-  const texts = unreachableTexts[cause];
+  const texts = unreachableTextsOf[target][cause];
   const limit = failure?.bodyLimit ?? null;
   return {
     ...botBase,
@@ -488,10 +514,11 @@ const botHttpAccess = (
   exampleUrl: string,
   rule: CheckerRules["botAccess"],
   failure: PageFailure | undefined,
+  target: ScanTarget,
 ): Checkpoint => {
   const bindings = { status: String(status) };
   if (rule === "gate" && status === 0) {
-    return unreachablePage(failure);
+    return unreachablePage(failure, target);
   }
   if (Number.isInteger(status) && status >= 200 && status <= 299) {
     return {
@@ -571,9 +598,10 @@ export const checkBotAccess = (
   exampleUrl: string,
   rule: CheckerRules["botAccess"] = "elixir",
   failure?: PageFailure,
+  target: ScanTarget = "site",
 ): Checkpoint => {
   const checkpoint = attachThrottling(
-    botHttpAccess(status, exampleUrl, rule, failure),
+    botHttpAccess(status, exampleUrl, rule, failure, target),
     status,
     headers,
   );

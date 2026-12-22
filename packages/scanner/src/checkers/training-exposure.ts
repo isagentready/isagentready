@@ -667,7 +667,7 @@ const checkUsagePreference = (
   input: TrainingExposureInput,
   robots: string | null,
 ): TrainingExposureCheck => {
-  const usage = checkContentUsage(input.url, input.headers, robots);
+  const usage = checkContentUsage(input.url, input.headers, robots, input.target);
   const status: TrainingExposureCheck["status"] =
     usage.status === "pass" ? "found" : usage.status === "partial" ? "partial" : "not_found";
   return check("te.6", usageName, status, usage.details, usage.observed ?? null, null);
@@ -737,7 +737,25 @@ const runProbes = (
       }),
   );
 
-const run = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
+/**
+ * The page target: te.6 judges the page after redirects, and each other check
+ * judges the origin. The summary is the text of te.6, which has translations.
+ */
+const runPage = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
+  Effect.map(
+    runProbes(
+      Arr.filter(
+        usagePreferenceProbes(
+          { ...input, url: input.finalUrl ?? input.url },
+          extractBaseUrl(input.url),
+        ),
+        ([, id]) => id === "te.6",
+      ),
+    ),
+    (checks) => ({ checks, summary: checks[0]?.details ?? "" }),
+  );
+
+const runSite = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
   Effect.gen(function* () {
     const baseUrl = extractBaseUrl(input.url);
     const checks = yield* runProbes([
@@ -755,4 +773,6 @@ const run = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, neve
     return { checks, summary: summary(checks) };
   });
 
-export const trainingExposureChecker: TrainingExposureChecker = { check: run };
+export const trainingExposureChecker: TrainingExposureChecker = {
+  check: (input) => (input.target === "page" ? runPage(input) : runSite(input)),
+};

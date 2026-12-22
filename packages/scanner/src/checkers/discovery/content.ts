@@ -6,6 +6,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import type { ScanTarget } from "../../checker.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
 import { byteSize, downcase, round, trim } from "../../elixir.ts";
 import type { Fetcher, Headers, MarkdownResult, TextResult } from "../../fetcher.ts";
@@ -251,12 +252,13 @@ export const checkContentNegotiation = (
   html: string,
   headers: Headers,
   exampleUrl: string,
+  target: ScanTarget = "site",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const targets = Arr.dedupe(
       Arr.flatMap(
         Arr.filter(
-          resourceLinks(html, headers),
+          resourceLinks(html, headers, target === "page" ? url : undefined),
           (link) =>
             Arr.contains(link.rels, "alternate") &&
             mediaType(link.params.get("type") ?? "") === "text/markdown",
@@ -267,15 +269,15 @@ export const checkContentNegotiation = (
         },
       ),
     ).slice(0, maxMarkdownMirrors);
-    for (const target of targets) {
-      if (yield* verifiedTarget(url, html, target, isMarkdownMirror)) {
+    for (const mirror of targets) {
+      if (yield* verifiedTarget(url, html, mirror, isMarkdownMirror)) {
         return {
           ...negotiationBase,
           status: "pass",
           score: discoveryPoints["1.7"].max,
-          observed: { markdown_source: "linked_mirror", url: target },
+          observed: { markdown_source: "linked_mirror", url: mirror },
           details: "The page advertises a verified same-origin Markdown mirror at %{url}.",
-          details_bindings: { url: target },
+          details_bindings: { url: mirror },
           recommendation: null,
           code_example: null,
         };

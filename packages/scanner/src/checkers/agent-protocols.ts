@@ -66,6 +66,7 @@ import {
   externalJs,
   isCurrentDeclarative,
   mergeExternalJs,
+  documentScriptUrls,
   scriptUrls,
   webMcpDeclarative,
   webMcpQuality,
@@ -134,6 +135,9 @@ const timeoutMaxScores = {
  * run with 7 s gave a discovery timeout in 7.8 percent of the scans.
  */
 const fixedBudgets = { discovery: 10_000, live: 5_000, apps: 1_500 } as const;
+
+/** The time for the scripts of a page target, the only requests of its agent protocols checker. */
+export const pageProtocolBudgetMillis = fixedBudgets.discovery;
 
 /**
  * The limit of the agent protocols checker under `protocolBudgets: "fixed"`:
@@ -583,7 +587,7 @@ const stageOne = (context: Context, budget: number) => {
         budget,
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
-      externalJs: externalScripts(input, baseUrl, budget),
+      externalJs: externalScripts(input, scriptUrls(input.html, baseUrl), budget),
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.map(({ documents, ...rest }) => ({ ...rest, ...documents })));
@@ -645,9 +649,9 @@ const appsStage = (
 };
 
 /** The scripts of the page that 4.1 reads, within the budget. */
-const externalScripts = (input: CheckerInput, baseUrl: string, budget: number) =>
+const externalScripts = (input: CheckerInput, urls: ReadonlyArray<string>, budget: number) =>
   withBudget(
-    externalJs(scriptUrls(input.html, baseUrl), input.rules.webMcpLabels === "explainer"),
+    externalJs(urls, input.rules.webMcpLabels === "explainer"),
     budget,
     (): ExternalJs => "none",
   );
@@ -751,11 +755,32 @@ const coverageCheckpoints = (
   ];
 };
 
+/**
+ * The page target: the WebMCP checkpoints of the page. No protocol of the
+ * origin is probed. A script URL resolves as in a browser: a page below the
+ * root often has relative sources, which `scriptUrls` joins to the origin.
+ */
+const checkPageProtocols = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> => {
+  const doc = parseHtml(input.html) ?? [];
+  const urls = documentScriptUrls(doc, input.url);
+  return Effect.map(externalScripts(input, urls, pageProtocolBudgetMillis), (external) => {
+    const checkpoints = scopedTo2027(input.rules, webMcpCheckpoints(input, doc, external));
+    return { category: "agent_protocols", ...sumScores(checkpoints), checkpoints };
+  });
+};
+
 /** `check/4` with the protocol modules and the budgets as inputs. */
 export const checkAgentProtocols = (
   input: CheckerInput,
   modules: ProtocolModules = protocolModules,
   timing: AgentProtocolsTiming = defaultTiming,
+): Effect.Effect<CategoryResult, never, Fetcher> =>
+  input.target === "page" ? checkPageProtocols(input) : checkSiteProtocols(input, modules, timing);
+
+const checkSiteProtocols = (
+  input: CheckerInput,
+  modules: ProtocolModules,
+  timing: AgentProtocolsTiming,
 ): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
     const startedAt = yield* monotonicMillis(clockLabel);
