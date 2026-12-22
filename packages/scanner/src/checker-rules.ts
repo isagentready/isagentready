@@ -59,6 +59,17 @@ export interface CheckerRules {
    * `retry`, a bot challenge with a 2xx status is no soft 404.
    */
   readonly soft404: "single" | "retry";
+  /**
+   * 2.3 and 2.8: the surface of the page from the HTML first, or from the
+   * JSON-LD entity first, with the subtypes of schema.org.
+   */
+  readonly pageSurface: "html_first" | "schema_first";
+  /**
+   * 2.7: `exact` compares the plain text and counts every question heading.
+   * `items` ignores quote styles and invisible characters, and lets the
+   * schema leave out the section titles above the FAQ items.
+   */
+  readonly faqMatch: "exact" | "items";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
@@ -130,6 +141,8 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   discoveryOrigin: "requested",
   sitemap: "elixir",
   soft404: "single",
+  pageSurface: "html_first",
+  faqMatch: "exact",
   siteIdentity: "split",
   trustPages: "shared_deadline",
   semanticsReading: "patterns",

@@ -541,6 +541,8 @@ export const checkerRules202701: CheckerRules = {
   discoveryOrigin: "homepage",
   sitemap: "protocol",
   soft404: "retry",
+  pageSurface: "schema_first",
+  faqMatch: "items",
   siteIdentity: "merged",
   trustPages: "own_deadline",
   semanticsReading: "document",

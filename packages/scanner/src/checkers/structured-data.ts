@@ -82,7 +82,7 @@ export const checkStructuredData = (
   const tree = buildTextTree(document);
   const pageUrl = input.finalUrl;
   const domain = extractDomain(pageUrl);
-  const page = pageSurface(tree, entities, pageUrl);
+  const page = pageSurface(tree, entities, pageUrl, rules.pageSurface);
   const site = target === "site";
   return Effect.map(
     site
@@ -97,7 +97,7 @@ export const checkStructuredData = (
         primarySchemaCheckpoint(page),
         entityLinkingCheckpoint(entities, blocks, domain),
         schemaValidationCheckpoint(blocks, entities),
-        faqCheckpoint(entities, document),
+        faqCheckpoint(entities, document, { rule: rules.faqMatch, pageUrl }),
         authorCheckpoint(entities, page, tree, domain),
         ...trustPages,
       ];
