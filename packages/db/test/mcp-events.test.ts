@@ -185,6 +185,7 @@ describe("McpEvents deliveries", () => {
       expect(deliveries).toHaveLength(1);
       const id = deliveries[0]?.id ?? "";
       const claim = Option.getOrThrow(yield* events.claimDelivery(id));
+      expect(claim.subscription.event_name).toBe("monitoring.regression");
       expect(Option.isNone(yield* events.claimDelivery(id))).toBe(true);
       yield* TestClock.adjust(MCP_DELIVERY_LEASE_MS);
       const second = Option.getOrThrow(yield* events.claimDelivery(id));

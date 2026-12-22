@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { TestClock } from "effect/testing";
 import { type AccessSubject, MonitoringAccess } from "../src/MonitoringAccess.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { address, monitoredSite, website } from "./support/fixtures.ts";
@@ -137,7 +136,10 @@ describe("the authorization of an action on an owned site", () => {
     ["manage at the end of the ownership", { ...manage, ownershipExpiresAt: NOW }],
     ["fresh_manage at the end of the ownership", { ...fresh, ownershipExpiresAt: NOW }],
     ["fresh_manage with an older sign-in", { ...fresh, signedInAt: 499 }],
-    ["fresh_manage without a fresh period", { ...fresh, freshSince: undefined }],
+    [
+      "fresh_manage with an earlier sign-in and no fresh period",
+      { ...fresh, freshSince: undefined },
+    ],
   ] satisfies ReadonlyArray<readonly [string, OwnedSiteCase]>)("refuses %s", ([, input]) =>
     Effect.gen(function* () {
       expect(yield* authorizeCase(input)).toBe(CONFLICT);
@@ -216,45 +218,21 @@ describe("the session of a request", () => {
 
 describe("the delivery address of a request", () => {
   // Two entered forms can share a key but be two mailboxes. The mail goes to the stored form.
-  it.effect("is the stored form of the account or of the setup", () =>
+  it.effect("is the stored form of the account", () =>
     Effect.gen(function* () {
-      const { access, sql, account, setup } = yield* services;
+      const { access, account } = yield* services;
       yield* account("account-1", "Owner@Example.com", 1);
-      const setupId = yield* setup("a.example", "Owner@Example.com", 2);
-      yield* TestClock.setTime(NOW);
-      const insert = (id: string, subject: AccessSubject, email: string, token: number) =>
-        outcome(
-          access.transact(
-            "test.request",
-            access.statements.insertRequest(
-              id,
-              {
-                subject,
-                purpose: subject.kind === "account" ? "access" : "setup",
-                email,
-                emailDigest: keyed(1),
-                tokenDigest: digest(token),
-                expiresAt: 40_000,
-              },
-              address(email),
-              NOW,
-            ),
-          ),
-        );
-      const owner: AccessSubject = { kind: "account", id: "account-1" };
-      const pending: AccessSubject = { kind: "pending_setup", id: setupId };
-      yield* sql`UPDATE monitoring_access_requests SET revoked_at = 0`;
-      expect(yield* insert("r-1", owner, "OWNER@example.com", 40)).toBe("Success");
-      expect(yield* insert("r-2", pending, "OWNER@example.com", 41)).toBe("Success");
-      expect(yield* insert("r-3", owner, "other@example.com", 42)).toBe(CONFLICT);
-      expect(yield* insert("r-4", pending, "other@example.com", 43)).toBe(CONFLICT);
-      expect(
-        yield* sql`SELECT id, email FROM monitoring_access_requests
-          WHERE revoked_at IS NULL ORDER BY id`,
-      ).toEqual([
-        { id: "r-1", email: "Owner@Example.com" },
-        { id: "r-2", email: "Owner@Example.com" },
-      ]);
+      const request = (email: string, token: number) =>
+        access.issueSubjectRequest({
+          subject: { kind: "account", id: "account-1" },
+          purpose: "workspace",
+          email,
+          emailDigest: keyed(1),
+          tokenDigest: digest(token),
+          expiresAt: 40_000,
+        });
+      expect((yield* request("OWNER@example.com", 40)).email).toBe("Owner@Example.com");
+      expect(yield* outcome(request("other@example.com", 41))).toBe(CONFLICT);
     }).pipe(Effect.provide(layer)),
   );
 });

@@ -773,6 +773,7 @@ describe("Monitoring sites and channels", () => {
       expect(direct.message).toMatch(/immutable|cannot|events/i);
       expect(yield* monitoring.deleteSite(siteId)).toBe(true);
       expect(Option.isNone(yield* monitoring.getSite(siteId))).toBe(true);
+      expect(yield* monitoring.deleteSite(siteId)).toBe(false);
     }).pipe(Effect.provide(layer)),
   );
 });

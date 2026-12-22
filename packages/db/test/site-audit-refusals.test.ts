@@ -117,13 +117,24 @@ describe("the refusal of a claim", () => {
 });
 
 describe("an ignored payment event", () => {
-  it.effect("is stored once and touches no order", () =>
+  it.effect("is stored once and changes no order", () =>
     Effect.gen(function* () {
       const audits = yield* SiteAudits;
+      const order = yield* audits.createOrder({
+        url: "https://a.example/",
+        ownerHash: "owner",
+        plan: "standard",
+        amountCents: 3_900,
+        currency: "eur",
+        maxPages: 100,
+      });
+      const stored = Effect.map(audits.getOwnedOrder(order.id, "owner"), Option.getOrThrow);
       const event = { kind: "ignored", eventId: "evt_1" } as const;
       const none = { order: Option.none(), run: Option.none() };
       expect(yield* audits.applyEvent(event)).toEqual({ duplicate: false, ...none });
+      expect(yield* stored).toEqual({ order, runs: [] });
       expect(yield* audits.applyEvent(event)).toEqual({ duplicate: true, ...none });
+      expect(yield* stored).toEqual({ order, runs: [] });
     }).pipe(Effect.provide(withDatabase(SiteAudits.layer))),
   );
 });

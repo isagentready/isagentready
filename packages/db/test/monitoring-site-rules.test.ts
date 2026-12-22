@@ -142,15 +142,6 @@ describe("a change of a site", () => {
       expect(lost.site.updated_at).toBe(paused.updated_at + 1);
     }).pipe(Effect.provide(layer)),
   );
-
-  it.effect("deletes a site once", () =>
-    Effect.gen(function* () {
-      const monitoring = yield* Monitoring;
-      const site = yield* siteWithEmail;
-      expect(yield* monitoring.deleteSite(site.id)).toBe(true);
-      expect(yield* monitoring.deleteSite(site.id)).toBe(false);
-    }).pipe(Effect.provide(layer)),
-  );
 });
 
 describe("the confirmation e-mail of a new channel", () => {

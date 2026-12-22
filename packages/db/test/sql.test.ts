@@ -279,9 +279,13 @@ describe("a transient D1 failure of a read", () => {
     Effect.gen(function* () {
       const { state, database } = faultyDatabase(overloaded, 1);
       const db = yield* database;
-      yield* Effect.flip(
-        db.run("test.write", db.sql`INSERT INTO batch_assertions (id, ok) SELECT 2, 1`),
+      const fiber = yield* Effect.forkChild(
+        Effect.result(
+          db.run("test.write", db.sql`INSERT INTO batch_assertions (id, ok) SELECT 2, 1`),
+        ),
       );
+      yield* TestClock.adjust("5 seconds");
+      expect((yield* Fiber.join(fiber))._tag).toBe("Failure");
       expect(state.calls).toBe(1);
     }),
   );

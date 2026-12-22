@@ -1,12 +1,18 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
-import { Discoverability, type DiscoverabilityImport } from "../src/Discoverability.ts";
+import {
+  Discoverability,
+  type DiscoverabilityImport,
+  type ImportResult,
+} from "../src/Discoverability.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { monitoredSite, website } from "./support/fixtures.ts";
 import { SqlBatch } from "../src/Sql.ts";
@@ -15,21 +21,39 @@ import { databaseLayer, withDatabase } from "./support/layers.ts";
 const layer = withDatabase(Layer.merge(Discoverability.layer, Scanning.layer));
 
 /**
- * The same layer on a database whose batch waits for one turn. A second import then reads
- * the database before the first import writes.
+ * The same layer on a database that can hold two batches. After `start`, the first batch
+ * waits for the second one, so both imports read the database before one of them writes.
  */
-const racingLayer = Layer.merge(Discoverability.layer, Scanning.layer).pipe(
-  Layer.provideMerge(
-    Layer.effect(
-      SqlBatch,
-      Effect.map(SqlBatch, (batch) =>
-        SqlBatch.of({
-          run: (statements) => Effect.andThen(Effect.yieldNow, batch.run(statements)),
-        }),
-      ),
-    ).pipe(Layer.provideMerge(databaseLayer)),
-  ),
-);
+const racingImports = Effect.gen(function* () {
+  const both = yield* Deferred.make<void>();
+  const batches = yield* Ref.make(0);
+  const started = yield* Ref.make(false);
+  const gate = Effect.gen(function* () {
+    if (yield* Ref.get(started)) {
+      const count = yield* Ref.updateAndGet(batches, (value) => value + 1);
+      if (count === 2) {
+        yield* Deferred.succeed(both, undefined);
+      }
+      yield* Deferred.await(both);
+    }
+  });
+  const gatedBatch = Layer.effect(
+    SqlBatch,
+    Effect.map(SqlBatch, (batch) =>
+      SqlBatch.of({ run: (statements) => Effect.andThen(gate, batch.run(statements)) }),
+    ),
+  );
+  return {
+    start: Ref.set(started, true),
+    layer: Layer.merge(Discoverability.layer, Scanning.layer).pipe(
+      Layer.provideMerge(gatedBatch.pipe(Layer.provideMerge(databaseLayer))),
+    ),
+  };
+});
+
+/** The identifier of the stored batch of an import, or the tag of a refused import. */
+const batchId = (result: ImportResult) =>
+  result._tag === "Created" || result._tag === "Replayed" ? result.stored.batch.id : result._tag;
 
 const payload = (
   siteId: string,
@@ -99,22 +123,17 @@ describe("Discoverability", () => {
 
   it.effect("resolves two racing imports to one batch", () =>
     Effect.gen(function* () {
-      const discoverability = yield* Discoverability;
-      const site = yield* monitoredSite((yield* website("a.example")).id);
-      const results = yield* Effect.all(
-        [
-          discoverability.persist(payload(site, "r1", 1)),
-          discoverability.persist(payload(site, "r1", 1)),
-        ],
-        { concurrency: 2 },
-      );
-      expect(
-        Arr.sort(
-          Arr.map(results, (result) => result._tag),
-          Order.String,
-        ),
-      ).toEqual(["Created", "Replayed"]);
-    }).pipe(Effect.provide(racingLayer)),
+      const racing = yield* racingImports;
+      yield* Effect.gen(function* () {
+        const discoverability = yield* Discoverability;
+        const site = yield* monitoredSite((yield* website("a.example")).id);
+        yield* racing.start;
+        const persist = discoverability.persist(payload(site, "r1", 1));
+        const [first, second] = yield* Effect.all([persist, persist], { concurrency: 2 });
+        expect(Arr.sort([first._tag, second._tag], Order.String)).toEqual(["Created", "Replayed"]);
+        expect(batchId(first)).toBe(batchId(second));
+      }).pipe(Effect.provide(racing.layer));
+    }),
   );
 
   it.effect("rejects a request whose changed content belongs to another request", () =>

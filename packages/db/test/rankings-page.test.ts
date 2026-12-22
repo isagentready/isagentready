@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Order from "effect/Order";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
@@ -14,8 +14,25 @@ import { latestResultsStatement, type PageQuery, trigrams } from "../src/Ranking
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, defaultCategories, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { sqliteTestLayer } from "./support/sqlite-client.ts";
 
 const layer = withDatabase(Layer.merge(Rankings.layer, Scanning.layer));
+
+/** The same layer with descending identifiers: each new row has a lower one than the row before. */
+const descendingLayer = Layer.merge(Rankings.layer, Scanning.layer).pipe(
+  Layer.provideMerge(
+    Layer.merge(
+      sqliteTestLayer,
+      Layer.sync(SecureRandom.SecureRandom, () => {
+        const state = { next: 255 };
+        return SecureRandom.make((size) => {
+          state.next -= 1;
+          return new Uint8Array(size).fill(state.next);
+        });
+      }),
+    ),
+  ),
+);
 
 const query = (fields: Partial<PageQuery> = {}): PageQuery => ({
   page: 1,
@@ -202,18 +219,12 @@ describe("Rankings.pageView", () => {
   );
 
   // Without a last key, two pages can show one website twice and hide another one.
-  it.effect("orders equal results by scan, newest identifier first, in each sort", () =>
+  it.effect("orders equal results by descending scan identifier in each sort", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
-      const sites = yield* Effect.forEach(Arr.range(1, 7), (index) =>
-        rankedWebsite(`site${index}.example`, 50, 1_000),
-      );
-      const expected = Arr.reverse(
-        Arr.sort(
-          Arr.map(sites, ({ scan }) => scan.id),
-          Order.String,
-        ),
-      );
+      // The order of the identifiers is the reverse of the order of the domains.
+      const sites = ["d.example", "c.example", "b.example", "a.example"];
+      yield* Effect.forEach(sites, (domain) => rankedWebsite(domain, 50, 1_000));
       for (const fields of [
         { sort: "score_desc" },
         { sort: "score_asc" },
@@ -221,19 +232,20 @@ describe("Rankings.pageView", () => {
         { category: "access_discovery" },
       ] satisfies ReadonlyArray<Partial<PageQuery>>) {
         const { rows } = yield* rankings.pageView(query(fields));
-        expect([fields, Arr.map(rows, (row) => row.scanId)]).toEqual([fields, expected]);
+        expect([fields, domains(rows)]).toEqual([fields, sites]);
       }
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(descendingLayer)),
   );
 
   it.effect("puts the newest of two equal results first in the category sort", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
+      // The older scan has the higher identifier and the first domain.
       yield* rankedWebsite("a-old.example", 50, 1_000);
       yield* rankedWebsite("b-new.example", 50, 2_000);
       const view = yield* rankings.pageView(query({ category: "access_discovery" }));
       expect(domains(view.rows)).toEqual(["b-new.example", "a-old.example"]);
-    }).pipe(Effect.provide(layer)),
+    }).pipe(Effect.provide(descendingLayer)),
   );
 
   it.effect("adds the first domains of the default list, with and without a search", () =>

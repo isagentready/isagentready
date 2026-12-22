@@ -63,15 +63,13 @@ const tables: ReadonlyArray<
   ["trigram_counts", Rows.TrigramCountRow],
 ];
 
-/** Each column and value of the `CHECK (column IN (...))` constraints in the SQL of a table. */
+/** Each column and value of the `column IN (...)` lists in the constraints of a table. */
 const checkedValues = (sql: string): ReadonlyArray<readonly [string, string | number]> =>
-  Arr.flatMap(
-    [...Str.matchAll(/CHECK\s*\((?:\w+ IS NULL OR )?(\w+)\s+IN\s*\(([^)]*)\)/gu)(sql)],
-    ([, column = "", list = ""]) =>
-      Arr.map([...Str.matchAll(/'([^']*)'|(\d+)/gu)(list)], ([, text, number]) => [
-        column,
-        text ?? Number(number),
-      ]),
+  Arr.flatMap([...Str.matchAll(/(\w+)\s+IN\s*\(([^)]*)\)/giu)(sql)], ([, column = "", list = ""]) =>
+    Arr.map([...Str.matchAll(/'([^']*)'|(\d+)/gu)(list)], ([, text, number]) => [
+      column,
+      text ?? Number(number),
+    ]),
   );
 
 describe("row schemas", () => {
@@ -116,7 +114,7 @@ describe("row schemas", () => {
   );
 
   // A read fails on a status that its row schema does not list.
-  it.effect("accept each value that a CHECK constraint of the column lists", () =>
+  it.effect("accept each value that an `IN` list of a constraint holds", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const checked: Array<string> = [];
@@ -134,6 +132,7 @@ describe("row schemas", () => {
       }
       expect(refused).toEqual([]);
       expect(checked).toContain("scans.status=canceled");
+      expect(checked).toContain("benchmark_observations.reason_code=scan_canceled");
       expect(checked).toContain("monitoring_access_requests.purpose=change_email");
     }).pipe(Effect.provide(databaseLayer)),
   );
