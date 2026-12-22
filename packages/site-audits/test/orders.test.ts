@@ -34,6 +34,7 @@ import {
   createCheckout,
   getOrder,
   handleWebhook,
+  plans,
   redeemAccessToken,
   requestRecheck,
   resumeCheckout,
@@ -447,6 +448,12 @@ describe("checkout", () => {
         expect(yield* Effect.flip(resumeCheckout(order.id, owner))).toEqual(new OrderNotPending());
       }),
     ).pipe(Effect.provide(auditLayer())),
+  );
+
+  it.effect("offers the plans of the settings", () =>
+    Effect.gen(function* () {
+      expect(yield* plans).toEqual(settings.plans);
+    }).pipe(Effect.provide(auditLayer())),
   );
 
   it.effect("refuses excluded audit targets before payment and keeps an accepted page path", () =>

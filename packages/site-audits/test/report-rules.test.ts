@@ -285,7 +285,7 @@ describe("the printable HTML export", () => {
     expect(html).toContain(
       `<footer><p>Private report. Customer URLs are not published in rankings.</p><p>${exportReport.disclaimer}</p></footer></body></html>`,
     );
-    expect(html).not.toContain("fallow");
+    expect(html).toContain("@media print{");
   });
 
   it("prints no crawl limit notice when the crawl was complete", () => {

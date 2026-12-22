@@ -6,7 +6,6 @@ import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import {
-  accessLinkMaxAgeMillis,
   authorizationHash,
   ownerHash,
   signAccessLink,
@@ -20,6 +19,7 @@ import { accessKeys } from "./support/layers.ts";
 
 const issued = 1_000_000_000_000;
 const yearMillis = 31_536_000_000;
+const dayMillis = 86_400_000;
 const grantOf = { orderId: "order", ownerHash: "hash" };
 const [newest, older] = accessKeys.keys;
 const olderRing = { keys: [older ?? newest] } as const;
@@ -40,6 +40,7 @@ describe("the access grant", () => {
       expect(Str.startsWith(grant, "sa1.k0.")).toBe(true);
       expect(yield* verifyAccessToken(accessKeys, grant)).toEqual(Option.some(grantOf));
       const link = yield* signAccessLink(olderRing, "order", "hash");
+      expect(Str.startsWith(link, "sal1.k0.")).toBe(true);
       expect(yield* verifyAccessLink(accessKeys, link)).toEqual(Option.some(grantOf));
     }),
   );
@@ -62,9 +63,9 @@ describe("the access grant", () => {
       const link = yield* signAccessLink(accessKeys, "order", "hash");
       expect(yield* verifyAccessToken(accessKeys, link)).toEqual(Option.none());
       expect(yield* verifyAccessLink(accessKeys, grant)).toEqual(Option.none());
-      yield* TestClock.setTime(issued + accessLinkMaxAgeMillis);
+      yield* TestClock.setTime(issued + dayMillis);
       expect(yield* verifyAccessLink(accessKeys, link)).toEqual(Option.some(grantOf));
-      yield* TestClock.setTime(issued + accessLinkMaxAgeMillis + 1);
+      yield* TestClock.setTime(issued + dayMillis + 1);
       expect(yield* verifyAccessLink(accessKeys, link)).toEqual(Option.none());
       yield* TestClock.setTime(issued + yearMillis);
       expect(yield* verifyAccessToken(accessKeys, grant)).toEqual(Option.some(grantOf));

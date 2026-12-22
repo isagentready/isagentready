@@ -1,7 +1,7 @@
 /**
- * The rules of the audit steps: the first page and its robots.txt, the
- * redirect policy, the page answer that an audit scores, the deadline and
- * the page limit of a page step.
+ * The rules of the audit steps. The first step reads the first page and its
+ * robots.txt, and applies the redirect policy. A page step scores a page
+ * answer within the deadline and the page limit.
  */
 import { describe, expect, it } from "@effect/vitest";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
@@ -283,6 +283,7 @@ describe("the answer of a crawl page", () => {
         [{ body: Str.toUpperCase(bare) }, true],
         [{ body: "Plain text without markup" }, false],
         [{ body: bare, contentType: "application/json" }, false],
+        [{ ...html(), status: 101 }, false],
         [{ ...html(), status: 201 }, true],
         [{ ...html(), status: 299 }, true],
         [{ ...html(), status: 404 }, false],

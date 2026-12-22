@@ -15,6 +15,7 @@ import {
 } from "@isagentready/scanner/fetcher";
 import { auditUserAgent } from "@isagentready/scanner/identity";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -108,22 +109,27 @@ describe("the run cache", () => {
   it.effect("keeps the first result when two requests of one key run at the same time", () =>
     Effect.gen(function* () {
       const cache = newRunCache();
-      const runs = { count: 0 };
-      const request = Effect.gen(function* () {
-        runs.count += 1;
-        const body = `answer ${runs.count}`;
-        yield* Effect.yieldNow;
-        return { body };
-      });
-      yield* Effect.all(
-        [cached(cache, cache.texts, "page", request), cached(cache, cache.texts, "page", request)],
-        {
-          concurrency: "unbounded",
-        },
+      const secondStarted = yield* Deferred.make<void>();
+      const firstKept = yield* Deferred.make<void>();
+      const first = Effect.as(Deferred.await(secondStarted), { body: "first" });
+      const second = Effect.andThen(
+        Deferred.succeed(secondStarted, undefined),
+        Effect.as(Deferred.await(firstKept), { body: "second answer" }),
       );
-      expect(runs.count).toBe(2);
-      expect(cache.budget).toEqual({ entries: 1, bytes: 8 });
-      expect((yield* cached(cache, cache.texts, "page", request)).body).toBe("answer 1");
+      yield* Effect.all(
+        [
+          Effect.andThen(
+            cached(cache, cache.texts, "page", first),
+            Deferred.succeed(firstKept, undefined),
+          ),
+          cached(cache, cache.texts, "page", second),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect(cache.budget).toEqual({ entries: 1, bytes: 5 });
+      const later = counted({ body: "later" });
+      expect((yield* cached(cache, cache.texts, "page", later.request)).body).toBe("first");
+      expect(later.runs.count).toBe(0);
     }),
   );
 
@@ -142,7 +148,7 @@ describe("the run cache", () => {
     }),
   );
 
-  it.effect("keeps at most 48 000 000 bytes of body text in one run", () =>
+  it.effect("keeps body text up to a total string length of 48 000 000 in one run", () =>
     Effect.gen(function* () {
       const cache = newRunCache();
       const full = counted({ body: Str.repeat("x", 48_000_000) });
@@ -288,6 +294,8 @@ describe("the response checks", () => {
           `${card} ${origin}/one.json`,
           `${card} ${origin}/two.json`,
         ]);
+        const plain = yield* audit.fetcher.fetchJsonResponse(`${origin}/one.json`);
+        expect(plain.body).toBe(` ${origin}/one.json`);
         expect(yield* outcome(audit.fetcher.fetchJsonResponse(`${origin}/many.json`))).toBe("ok");
       }),
   );

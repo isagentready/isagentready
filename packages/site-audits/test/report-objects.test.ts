@@ -1,5 +1,6 @@
 /** The R2 object of a site audit report: key, gzip body, metadata and digest. */
 import { describe, expect, it } from "@effect/vitest";
+import { ScanDocumentError } from "@isagentready/db/Errors";
 import { type DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -45,6 +46,19 @@ describe("putReportObject", () => {
     }),
   );
 
+  it.effect("does not read the object again after its own write", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      const writeOnly: DocumentBucket["Service"] = {
+        ...bucket,
+        get: (key) =>
+          Effect.fail(new ScanDocumentError({ scanId: key, reason: "storage", message: "down" })),
+      };
+      const digest = yield* putReportObject(writeOnly, "run_1", 1, "first");
+      expect(hex(digest)).toBe(yield* digestOf("first"));
+    }),
+  );
+
   it.effect("keeps the first report of a generation and gives its digest to a later write", () =>
     Effect.gen(function* () {
       const { bucket } = recordingBucket();
@@ -72,10 +86,11 @@ describe("readReportText", () => {
       const key = reportKey("run_1", 1);
       objects.set(key, utf8("plain text"));
       const error = yield* Effect.flip(readReportText(bucket, key));
-      expect([error._tag, error.reason, error.scanId]).toEqual([
+      expect([error._tag, error.reason, error.scanId, error.message]).toEqual([
         "@isagentready/db/ScanDocumentError",
         "invalid",
         key,
+        "gzip failed",
       ]);
     }),
   );

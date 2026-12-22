@@ -1,7 +1,7 @@
 /**
- * The rules of the run lifecycle: the claim of an attempt, the stored crawl
- * between steps, the failed writes that the workflow retries, the skip of a
- * page, and the times of the rescue pass.
+ * The rules of the run lifecycle. The tests cover the claim of an attempt and
+ * the stored crawl between steps. They also cover failed writes, the skip of
+ * a page and the times of the rescue pass.
  */
 import { describe, expect, it } from "@effect/vitest";
 import { BatchConflict, DatabaseError } from "@isagentready/db/Errors";
@@ -251,6 +251,48 @@ describe("the stored crawl between steps", () => {
     ),
   );
 
+  it.effect("keeps an allow rule of robots.txt between two steps", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* stepsToEnd(runId);
+      const pages = yield* (yield* SiteAudits).crawlPages(runId, 0);
+      expect(pages).toMatchObject([
+        { url: "https://example.com/", status: "completed" },
+        { url: "https://example.com/one", status: "blocked" },
+      ]);
+    }).pipe(
+      Effect.provide(
+        layerWith({
+          "https://example.com/": html('<a href="/one">one</a>'),
+          "https://example.com/one": html("<p>one</p>"),
+          "https://example.com/robots.txt": text("User-agent: *\nDisallow: /\nAllow: /$"),
+        }),
+      ),
+    ),
+  );
+
+  it.effect("stores a page that the engine marks as the last one", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      const engine = yield* AuditEngine;
+      const outcome = yield* auditStep(runId).pipe(
+        Effect.andThen(auditStep(runId)),
+        Effect.provideService(
+          AuditEngine,
+          AuditEngine.of({
+            ...engine,
+            nextPage: (input) =>
+              Effect.map(engine.nextPage(input), (step) => ({ ...step, done: true })),
+          }),
+        ),
+      );
+      expect(outcome).toEqual({ kind: "continue" });
+      expect(yield* (yield* SiteAudits).crawlPages(runId, 0)).toHaveLength(1);
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
   it.effect("continues a stored crawl whose robots.txt is unavailable", () =>
     Effect.gen(function* () {
       const audits = yield* SiteAudits;
@@ -373,12 +415,12 @@ describe("the times of the rescue pass", () => {
     }).pipe(Effect.provide(layerWith({}))),
   );
 
-  it.effect("restarts a queued run after 5 minutes without a claim, and not before", () =>
+  it.effect("restarts a queued run after exactly 5 minutes without a claim", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
       yield* TestClock.adjust("4 minutes");
       expect(yield* restarted).toEqual([]);
-      yield* TestClock.adjust("2 minutes");
+      yield* TestClock.adjust("1 minute");
       expect(yield* restarted).toEqual([runId]);
     }).pipe(Effect.provide(layerWith({}))),
   );

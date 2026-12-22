@@ -1,6 +1,6 @@
 /**
- * The rules of the audit engine service: the cache of a run in the runner,
- * the wire schema of a crawl, and the bound checks of a runner answer.
+ * The rules of the audit engine service. The tests cover the run cache in the
+ * runner, the wire schema of a crawl and the bound checks of a runner answer.
  */
 import { describe, expect, it } from "@effect/vitest";
 import type { Checker } from "@isagentready/scanner/checker";
