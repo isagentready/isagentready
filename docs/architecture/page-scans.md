@@ -490,13 +490,15 @@ The funnel of a site scan does not change. A URL with a path still starts a site
 | State | What the visitor sees |
 | --- | --- |
 | Queued, starting, running | The progress view of a site scan, with the label "Page scan", the target path and the steps of the page mode. The live progress uses the same socket and the same polling fallback. |
-| Completed, scored | The header: favicon, domain, path, the label "Page scan", Rescan and copy link. The page score with its colour band and without a letter. The three category tiles. The site card. The checkpoints and the signal panels. The history of this page (the last 10 page scans). The next steps: the prompt, the Markdown export and the JSON link. |
+| Completed, scored | The header: favicon, domain, path, the label "Page scan", Rescan and copy link. The number of checks that pass, and the results of the three steps Find, Read and Act. A category that does not apply counts for no check. The first three fixes. The site card. When the page score is public, the score with its colour band replaces the number of checks. A page never has a letter. The checkpoints and the signal panels. The history of this page (the last 10 page scans). The next steps: the prompt, the Markdown export and the JSON link. |
 | Completed, redirected | A line under the header: "Redirected to <final URL>". A redirect to another host says so. |
-| Completed, not measurable | "Not measurable" in place of the score, the gate facts and the remedy. A 404 has its own text. |
+| Completed, not measurable | "Not measurable" in place of the result, the gate facts and the remedy. A 404 and a 410 have their own remedy, and no prompt for a coding assistant. |
 | Completed, incomplete | The reason, no score, and the checkpoints that were measured |
-| Failed, canceled, stale | The failed view of a site scan, with "Try again" |
+| Failed, canceled, stale | The failed view of a site scan with the URL of the page, and "Try again" |
+| Completed, but the stored result is not readable | "We cannot read this result", the URL of the page and a button for a new scan. Inside the cooldown, a text in place of the button says when a new scan is possible. |
 | Cooldown | The stored result and "This page was scanned recently." |
-| Scan limit or page scan budget of the site | A text with the minutes to wait (429) |
+| Scan limit or page scan budget of the site | A text with the minutes to wait, rounded up (429 with `retry-after`) |
+| The scan service does not answer | A text that asks to try again (503) |
 | Refused URL or path | The form with the message (422) |
 | Unknown id, or an id of another domain | "Scan Not Found" with status 404 |
 | Flag off | The same 404 |
@@ -505,7 +507,22 @@ A page scan has no badge card, no PDF report form, no share menu, no compare act
 
 The site card shows the site grade, the score, the date, the scanned URL of the site and a link to the site report. When the scheme of the site scan differs from the scheme of the page, the card says so. Without a site scan, it shows "No site scan yet" and a button that starts one.
 
-The path is text of the visitor. The page bounds it and shows control and bidi characters as escapes. The path breaks only after a slash.
+The path is text of the visitor. The page bounds it and shows control and bidi characters as escapes. The path breaks after a slash. A part that is wider than its line breaks inside.
+
+The path can hold a token. The web Worker keeps it in the body of the page:
+
+- The title, the description and the other tags of the head have the domain only. The URL of the page has the domain and the id.
+- Each response of a page scan path has `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and `Cache-Control: private, no-cache` (`apps/web/src/shell/page-scan-private.ts`). The link to the scanned page has `rel="noopener noreferrer nofollow"`.
+- The usage events get the path `/scan`, without the domain and without the id. The copy buttons send no snippet id that names a page scan.
+- The forms post the URL in the body. A redirect names the id and never the path.
+- Each post to a page scan path is a page scan, also without `scan[target]`. It never starts a site scan.
+- A client that prefers `text/markdown` gets the HTML page. The Markdown is at `?export=markdown`. When the API cannot read the report now, an export answers 429 or 503 as text.
+
+The web Worker does not read the flag. The internal endpoints of the API Worker answer 404 while the flag is off, and the web Worker then shows "Scan Not Found". The WebMCP Audit site has no page scans, because a page scan has no Agent interfaces category. It answers 404 for each page scan path.
+
+The page works without JavaScript: each button is a link or a form post. With JavaScript, a scan that runs shows its live progress. At the end, the page loads the result and moves the focus to the path.
+
+The views are in `apps/web/src/pages/scan/page-scan/`. They use the parts of the site report for the fixes, the checkpoints, the signals and the gate facts. The view model is `packages/scan-page/src/page-scan.ts`.
 
 Each text comes from the `web` catalog in English and Dutch. The checks of each UI change:
 

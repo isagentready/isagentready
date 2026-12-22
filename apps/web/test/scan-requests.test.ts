@@ -24,10 +24,20 @@ import {
 import {
   headInputOf,
   pageQueryOf,
+  pageScanData,
+  pageScanQueryOf,
   routeData,
+  scanRouteNav,
   postOfServerContext as postOfContext,
 } from "../src/pages/scan/route-data.ts";
-import { createApiClient, type ApiClient, type ScanStart } from "../src/server/api-client.ts";
+import {
+  createApiClient,
+  type ApiClient,
+  type ApiError,
+  type PageScanStart,
+  type ScanStart,
+} from "../src/server/api-client.ts";
+import type { ScanPost } from "../src/pages/scan/scan-page.tsx";
 import { decodeSegment } from "../src/server/scan-markdown.ts";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -43,6 +53,10 @@ const fakeApi = (overrides: Partial<ApiClient>): ApiClient => ({
   scanExport: () => expect.unreachable("scanExport"),
   sitemapDomains: () => expect.unreachable("sitemapDomains"),
   startScan: () => expect.unreachable("startScan"),
+  pageScan: () => expect.unreachable("pageScan"),
+  pageScanState: () => expect.unreachable("pageScanState"),
+  pageScanExport: () => expect.unreachable("pageScanExport"),
+  startPageScan: () => expect.unreachable("startPageScan"),
   requestReport: () => expect.unreachable("requestReport"),
   rankingsPage: () => expect.unreachable("rankingsPage"),
   homePage: () => expect.unreachable("homePage"),
@@ -63,6 +77,16 @@ const form = (
   });
 
 const rendered = (context: PostContext): PostContext => context;
+
+describe("the wait after a limit", () => {
+  it("rounds the minutes up, so a visitor who waits that long can scan again", () => {
+    const text = (retryAfterSeconds: number): string | null =>
+      scanStartError({ kind: "rate-limited", retryAfterSeconds });
+    expect(text(1)).toContain("1 minute");
+    expect(text(60)).toBe(text(1));
+    expect(text(119)).toContain("2 minutes");
+  });
+});
 
 describe("the form posts", () => {
   it("redirects a started scan and a scan in the cooldown to the page of the domain", async () => {
@@ -193,10 +217,16 @@ describe("the form posts", () => {
 
   it("gives a rendered page the status of its outcome", () => {
     const page = { response: new Response("page", { status: 200, headers: { "x-a": "1" } }) };
-    const changed = withStatus(page, 422);
+    const changed = withStatus(page, { scanPost: null, scanPostStatus: 422 });
     expect(changed).toBeInstanceOf(Response);
     expect(changed instanceof Response ? changed.status : 0).toBe(422);
-    expect(withStatus(page, 200)).toBe(page);
+    expect(withStatus(page, { scanPost: null, scanPostStatus: 200 })).toBe(page);
+    const limited = withStatus(page, {
+      scanPost: null,
+      scanPostStatus: 429,
+      scanPostRetryAfter: 119,
+    });
+    expect(limited instanceof Response ? limited.headers.get("retry-after") : null).toBe("119");
   });
 });
 
@@ -256,9 +286,223 @@ describe("the exports", () => {
   });
 });
 
+describe("the page scan posts", () => {
+  const pageUrl = "https://example.com/docs/guide?token=secret";
+  const id = "0f3c1a52-7d6e-4b8a-9c2d-1e5f6a7b8c90";
+  const post = (
+    start: PageScanStart,
+    { splat, host = origin }: { readonly splat?: string; readonly host?: string } = {},
+  ): Promise<Response | PostContext> => {
+    const fields = {
+      "scan[url]": pageUrl,
+      "scan[target]": "page",
+      ...(splat === undefined ? {} : { rescan: "1" }),
+    };
+    return postResponse(
+      new Request(`${host}/en/scan`, {
+        method: "POST",
+        headers: { origin: host },
+        body: new URLSearchParams(fields),
+      }),
+      { locale: "en", ...(splat === undefined ? {} : { _splat: splat }) },
+      rendered,
+      fakeApi({
+        startPageScan: async (url) => {
+          expect(url).toBe(pageUrl);
+          return start;
+        },
+      }),
+    );
+  };
+
+  it("redirects to the page of the scan, and never puts the scanned path in the URL", async () => {
+    const started = await post({
+      kind: "started",
+      domain: "example.com",
+      scanId: id,
+      created: true,
+    });
+    const recent = await post({ kind: "cooldown", domain: "example.com", scanId: id });
+    if (!(started instanceof Response) || !(recent instanceof Response)) {
+      return expect.unreachable("expected redirects");
+    }
+    expect([started.status, recent.status]).toEqual([303, 303]);
+    const path = `/en/scan/example.com/pages/${id}`;
+    expect(started.headers.get("location")).toBe(path);
+    expect(recent.headers.get("location")).toBe(`${path}?notice=recent`);
+  });
+
+  it("renders each refusal in the scan form of a page", async () => {
+    const refusals: ReadonlyArray<readonly [PageScanStart, number, string]> = [
+      [{ kind: "invalid", message: "Path is too long (max 1024 characters)" }, 422, "too long"],
+      [{ kind: "rate-limited", retryAfterSeconds: 600 }, 429, "10 minutes"],
+      [{ kind: "site-limit", retryAfterSeconds: 60 }, 429, "for this site this hour"],
+      [{ kind: "failed" }, 503, "Something went wrong"],
+    ];
+    for (const [start, status, message] of refusals) {
+      expect(await post(start), start.kind).toEqual({
+        scanPost: {
+          kind: "form",
+          target: "page",
+          value: pageUrl,
+          error: expect.stringContaining(message),
+        },
+        scanPostStatus: status,
+        ...("retryAfterSeconds" in start ? { scanPostRetryAfter: start.retryAfterSeconds } : {}),
+      });
+    }
+  });
+
+  it("renders the limits of a rescan as a notice on the page of the scan", async () => {
+    const splat = `example.com/pages/${id}`;
+    expect(await post({ kind: "site-limit", retryAfterSeconds: 60 }, { splat })).toEqual({
+      scanPost: { kind: "rescan", notice: { kind: "site-limit", retryAfterSeconds: 60 } },
+      scanPostStatus: 429,
+      scanPostRetryAfter: 60,
+    });
+    expect(await post({ kind: "rate-limited", retryAfterSeconds: 60 }, { splat })).toEqual({
+      scanPost: { kind: "rescan", notice: { kind: "limit", retryAfterSeconds: 60 } },
+      scanPostStatus: 429,
+      scanPostRetryAfter: 60,
+    });
+    expect(await post({ kind: "failed" }, { splat })).toEqual({
+      scanPost: { kind: "rescan", notice: { kind: "error" } },
+      scanPostStatus: 503,
+    });
+  });
+
+  it("answers 404 without page scans in the API, and on the WebMCP Audit site", async () => {
+    const missing = { scanPost: null, scanPostStatus: 404 };
+    expect(await post({ kind: "not-found" })).toEqual(missing);
+    // The fake client has no other call, so this host starts no scan at all.
+    expect(
+      await postResponse(
+        new Request("https://webmcpaudit.com/en/scan", {
+          method: "POST",
+          headers: { origin: "https://webmcpaudit.com" },
+          body: new URLSearchParams({ "scan[url]": pageUrl, "scan[target]": "page" }),
+        }),
+        { locale: "en" },
+        rendered,
+        fakeApi({}),
+      ),
+    ).toEqual(missing);
+  });
+
+  it("exports no site report for a page scan path on the WebMCP Audit site", async () => {
+    // The fake client has no call, so the path reads no report at all.
+    expect(
+      await scanExportResponse(
+        new Request(`https://webmcpaudit.com/en/scan/example.com/pages/${id}?export=markdown`),
+        { locale: "en", _splat: `example.com/pages/${id}` },
+        () => "next",
+        fakeApi({}),
+      ),
+    ).toBe("next");
+  });
+
+  it("answers an export that the API cannot read now with its status, not with the page", async () => {
+    const exportOf = (error: ApiError): Promise<Response | string> =>
+      scanExportResponse(
+        new Request(`${origin}/en/scan/example.com/pages/${id}?export=markdown`),
+        { locale: "en", _splat: `example.com/pages/${id}` },
+        () => "page",
+        fakeApi({ pageScanExport: async () => ({ ok: false, error }) }),
+      );
+    const limited = await exportOf({ kind: "rate-limited", retryAfterSeconds: 90 });
+    const down = await exportOf({ kind: "unavailable", status: 503 });
+    if (!(limited instanceof Response) || !(down instanceof Response)) {
+      return expect.unreachable("expected responses");
+    }
+    expect([limited.status, limited.headers.get("retry-after")]).toEqual([429, "90"]);
+    expect([down.status, down.headers.get("content-disposition")]).toEqual([503, null]);
+    // A page scan without a report shows its page.
+    expect(await exportOf({ kind: "not-found" })).toBe("page");
+  });
+
+  it("starts no site scan from a post to the path of a page scan", async () => {
+    for (const host of [origin, "https://webmcpaudit.com"]) {
+      expect(
+        await postResponse(
+          new Request(`${host}/en/scan/example.com/pages/${id}`, {
+            method: "POST",
+            headers: { origin: host },
+            body: new URLSearchParams({ "scan[url]": "example.com" }),
+          }),
+          { locale: "en", _splat: `example.com/pages/${id}` },
+          rendered,
+          fakeApi({ startPageScan: async () => ({ kind: "not-found" }) }),
+        ),
+        host,
+      ).toEqual({ scanPost: null, scanPostStatus: 404 });
+    }
+  });
+
+  it("downloads the exports of a page report", async () => {
+    const response = await scanExportResponse(
+      new Request(`${origin}/nl/scan/example.com/pages/${id}?export=prompt`),
+      { locale: "nl", _splat: `example.com/pages/${id}` },
+      () => "page",
+      fakeApi({
+        pageScanExport: async (query, format) => {
+          expect([query, format]).toEqual([
+            { domain: "example.com", scanId: id, locale: "nl" },
+            "prompt",
+          ]);
+          return { ok: true, data: { text: "the prompt" } };
+        },
+      }),
+    );
+    if (!(response instanceof Response)) {
+      return expect.unreachable("expected a download");
+    }
+    expect(await response.text()).toBe("the prompt");
+    expect(response.headers.get("content-disposition")).toContain("attachment");
+  });
+
+  it("reads each answer of POST /internal/web/page-scans, with the URL only in the body", async () => {
+    const calls: Request[] = [];
+    const start = (status: number, body: unknown): Promise<PageScanStart> =>
+      createApiClient({
+        fetch: async (request) => {
+          calls.push(request);
+          return new Response(JSON.stringify(body), {
+            status,
+            headers: { "retry-after": "120" },
+          });
+        },
+      }).startPageScan(pageUrl, { ip: null });
+    const accepted = { id, domain: "example.com" };
+    expect(await start(202, { ...accepted, state: "created" })).toMatchObject({
+      kind: "started",
+      scanId: id,
+      created: true,
+    });
+    expect(await start(202, { ...accepted, state: "active" })).toMatchObject({ created: false });
+    expect(await start(200, { ...accepted, state: "cooldown" })).toEqual({
+      kind: "cooldown",
+      domain: "example.com",
+      scanId: id,
+    });
+    expect(await start(429, { reason: "page_scan_budget" })).toEqual({
+      kind: "site-limit",
+      retryAfterSeconds: 120,
+    });
+    expect(await start(429, { reason: "scan_quota" })).toMatchObject({ kind: "rate-limited" });
+    expect(await start(404, {})).toEqual({ kind: "not-found" });
+    expect(await start(503, {})).toEqual({ kind: "failed" });
+    expect(new Set(calls.map(({ url }) => new URL(url).pathname))).toEqual(
+      new Set(["/internal/web/page-scans"]),
+    );
+    expect(calls.some(({ url }) => url.includes("secret"))).toBe(false);
+    expect(await calls[0]?.text()).toBe(new URLSearchParams({ url: pageUrl }).toString());
+  });
+});
+
 describe("the route decisions", () => {
   it("gives a path without a domain the Scan Not Found page with a 404, unless it renders the scan form", () => {
     expect(routeData(null, null)).toEqual({
+      pageScan: null,
       model: { kind: "missing", domain: null },
       post: null,
       failure: null,
@@ -297,6 +541,30 @@ describe("the route decisions", () => {
     expect(pageQueryOf("", undefined, "en", "isagentready")).toBeNull();
   });
 
+  it("gives a page scan of its own path, and one 404 for each page scan that it cannot show", () => {
+    const splat = "example.com/pages/0f3c1a52-7d6e-4b8a-9c2d-1e5f6a7b8c90";
+    expect(pageQueryOf(splat, undefined, "en", "isagentready")).toBeNull();
+    expect(pageScanQueryOf(splat, "nl", "isagentready")).toEqual({
+      domain: "example.com",
+      scanId: "0f3c1a52-7d6e-4b8a-9c2d-1e5f6a7b8c90",
+      locale: "nl",
+    });
+    expect(pageScanQueryOf(splat, "en", "webmcpaudit")).toBeNull();
+    expect(pageScanQueryOf("example.com/pages/1", "en", "isagentready")).toBeNull();
+    expect(pageScanQueryOf("example.com", "en", "isagentready")).toBeNull();
+    // The flag of the API Worker is off, or the id is unknown.
+    expect(pageScanData({ ok: false, error: { kind: "not-found" } }, null).notFound).toBe(true);
+    expect(pageScanData({ ok: true, data: { kind: "missing" } }, null).notFound).toBe(true);
+    expect(
+      pageScanData({ ok: false, error: { kind: "unavailable", status: 503 } }, null),
+    ).toMatchObject({ notFound: false, failure: { kind: "unavailable" } });
+  });
+
+  it("gives the navigation of a page scan no id and no status of a scan", () => {
+    expect(scanRouteNav(null, true, "isagentready")).toEqual({});
+    expect(scanRouteNav(null, false, "isagentready")).toEqual({ webMcp: "scan" });
+  });
+
   it("reads the outcome of a post from the server context", () => {
     expect(postOfContext({ scanPost: { kind: "rescan", notice: { kind: "recent" } } })).toEqual({
       kind: "rescan",
@@ -308,16 +576,33 @@ describe("the route decisions", () => {
 
   it("reads the head input of the loader data", () => {
     const data = routeData({ ok: false, error: { kind: "unavailable", status: 0 } }, null);
-    expect(headInputOf(data)).toEqual([{ kind: "missing", domain: null }, { kind: "unavailable" }]);
-    expect(headInputOf(undefined)).toEqual([null, null]);
-    expect(headInputOf({})).toEqual([null, null]);
+    expect(headInputOf(data)).toMatchObject({
+      pageScan: null,
+      model: { kind: "missing", domain: null },
+      failure: { kind: "unavailable" },
+    });
+    expect(headInputOf(undefined)).toEqual({});
+    expect(headInputOf({})).toEqual({});
   });
 
   it("gives the head of each model", () => {
-    expect(routeHead("isagentready", "en", null).pageTitle).toBe("Scan not found");
+    expect(routeHead("isagentready", "en", {}).pageTitle).toBe("Scan not found");
     expect(
-      routeHead("isagentready", "en", { kind: "missing", domain: "none.example" }).pageTitle,
+      routeHead("isagentready", "en", { model: { kind: "missing", domain: "none.example" } })
+        .pageTitle,
     ).toBe("none.example - AI Readiness");
+  });
+
+  it("names the form of a refused start in the title", () => {
+    const post = {
+      kind: "form",
+      value: "localhost",
+      error: "Please enter a valid domain",
+    } as const;
+    const titleOf = (input: ScanPost): string =>
+      routeHead("isagentready", "en", headInputOf(routeData(null, input))).pageTitle;
+    expect(titleOf(post)).toBe("Scan a website");
+    expect(titleOf({ ...post, target: "page" })).toBe("Scan a page");
   });
 });
 
@@ -397,7 +682,7 @@ describe("the texts of the page", () => {
     expect(categorySummary(figures)).toBe("All applicable checkpoints passed");
     expect(categorySummary({ ...figures, failed: 2, partial: 1 })).toBe("2 failed, 1 partial");
     expect(categorySummary({ ...figures, failed: 1 })).toBe("1 failed checkpoint");
-    expect(failureSuggestions(null)).toHaveLength(3);
+    expect(failureSuggestions(null, "site")).toHaveLength(3);
     expect(scanUrlError("unknown text")).toBe("Please enter a valid domain");
     expect(scanStartError({ kind: "started", domain: "a", scanId: "b", created: true })).toBeNull();
     expect(scanStartError({ kind: "failed" })).toBe("Something went wrong. Please try again.");

@@ -18,6 +18,7 @@ import {
   type PageCategory,
   type PageCheckpoint,
   type PageReport,
+  type ReportResults,
 } from "./report-copy.ts";
 import {
   allCheckpoints,
@@ -55,14 +56,20 @@ const statusLabels: Readonly<Record<StatusFilter, () => string>> = {
   not_measured: m.web_not_measured_0f06cd50,
 };
 
+/** The purpose profiles of a report. */
+type ProfileReport = Pick<
+  PageReport,
+  "profiles" | "profile_checkpoints" | "overall_score" | "categories"
+>;
+
 /** The checkpoints under the profile filter. */
 const inProfile = (
-  report: PageReport,
+  profiles: ProfileReport | null,
   checkpoints: ReadonlyArray<PageCheckpoint>,
   lens: string | null,
 ): ReadonlyArray<PageCheckpoint> => {
-  if (lens === null) return checkpoints;
-  const ids = report.profile_checkpoints[lens] ?? [];
+  if (lens === null || profiles === null) return checkpoints;
+  const ids = profiles.profile_checkpoints[lens] ?? [];
   return checkpoints.filter((checkpoint) => ids.includes(checkpoint.checkpoint_id));
 };
 
@@ -100,6 +107,12 @@ const categorySummary = (
 const shownRows = 5;
 /** The number of categories that start open without a filter. */
 const openCategories = 2;
+
+/** The text in place of the points. A scored category without public points shows no text. */
+const stateTexts: Readonly<Partial<Record<PageCategory["state"], () => string>>> = {
+  not_applicable: m.default_not_applicable_71bf4fd9,
+  unavailable: m.default_unavailable_71d96937,
+};
 
 const CategoryResult = ({
   category,
@@ -145,11 +158,7 @@ const CategoryResult = ({
       label={category.label}
       category={categoryDesign(category.id).tone}
       points={categoryPoints(category)}
-      state={
-        category.state === "not_applicable"
-          ? m.default_not_applicable_71bf4fd9()
-          : m.default_unavailable_71d96937()
-      }
+      state={stateTexts[category.state]?.() ?? null}
       failureSummary={categorySummary(category, category.checkpoints)}
       index={index}
       step={step}
@@ -195,7 +204,7 @@ const profileOption = (id: string, profile: Profile): ProfileOption => {
 };
 
 /** What the pressed profile does, or why a profile cannot filter the results. */
-const profileNote = (report: PageReport, lens: string | null, domain: string): string => {
+const profileNote = (report: ProfileReport, lens: string | null, domain: string): string => {
   const score = report.overall_score ?? 0;
   if (lens !== null) {
     return m.web_profile_highlights_the_count_check_in_bb6829e5({
@@ -222,7 +231,7 @@ const Profiles = ({
   view,
   children,
 }: {
-  readonly report: PageReport;
+  readonly report: ProfileReport;
   readonly domain: string;
   readonly view: CheckpointView;
   /** The result filter, on the line of the note. */
@@ -331,14 +340,16 @@ const ResultFilter = ({
 /** The categories grouped by the step of the agent, each with its checkpoints. */
 const Categories = ({
   report,
+  profiles,
   view,
 }: {
-  readonly report: PageReport;
+  readonly report: ReportResults;
+  readonly profiles: ProfileReport | null;
   readonly view: CheckpointView;
 }): ReactElement => {
   const filtered = view.lens !== null || view.status !== "all";
   const matching = (category: PageCategory): ReadonlyArray<PageCheckpoint> =>
-    byResult(inProfile(report, category.checkpoints, view.lens)).filter(
+    byResult(inProfile(profiles, category.checkpoints, view.lens)).filter(
       (checkpoint) => view.status === "all" || checkpoint.status === view.status,
     );
   const groups = report.journey
@@ -388,19 +399,23 @@ const Categories = ({
 /** Every checkpoint of the score, with its evidence. */
 export const DetailedResults = ({
   report,
+  profiles,
   domain,
   view,
-  showProfiles,
   className,
 }: {
-  readonly report: PageReport;
+  readonly report: ReportResults;
+  /** The report whose profiles filter the checkpoints. `null` shows no profile filter. */
+  readonly profiles: ProfileReport | null;
   readonly domain: string;
   readonly view: CheckpointView;
-  readonly showProfiles: boolean;
   readonly className: string;
 }): ReactElement => {
   const filter = (
-    <ResultFilter checkpoints={inProfile(report, allCheckpoints(report), view.lens)} view={view} />
+    <ResultFilter
+      checkpoints={inProfile(profiles, allCheckpoints(report), view.lens)}
+      view={view}
+    />
   );
   return (
     <section id="category-results" className={className}>
@@ -409,15 +424,15 @@ export const DetailedResults = ({
           <h2 className={sectionHeading}>{m.web_every_checkpoint_with_evidence_3f71f0f5()}</h2>
           <p className="text-[13px] leading-[18px] text-muted">{checkpointLine(report)}</p>
         </div>
-        {showProfiles && report.outcome.status === "scored" ? (
-          <Profiles report={report} domain={domain} view={view}>
+        {profiles !== null ? (
+          <Profiles report={profiles} domain={domain} view={view}>
             {filter}
           </Profiles>
         ) : (
           filter
         )}
         {view.cleared !== null && <ClearedNotice cleared={view.cleared} onStatus={view.onStatus} />}
-        <Categories report={report} view={view} />
+        <Categories report={report} profiles={profiles} view={view} />
       </div>
     </section>
   );

@@ -25,7 +25,7 @@ A stub owner replaces the body of the stub file. The owner does not need to chan
 5. Routes outside `/:locale` that the router serves (`/sitemap.xml`, `/feed.xml`, server routes): TanStack Start.
 6. A first path segment that is not `en` or `nl`: the redirect rules of `SetLocale` and `LocaleRedirectController.legacy_redirect`, or a 404.
 7. A path below `/:locale/audits`: the brand redirect of the WebMCP site, the owner cookie and the private headers of `SiteAuditSession` (`shell/site-audit-session.ts`), around steps 5, 6 and 8. See [site audit pages](site-audit-pages.md).
-8. Each other request: TanStack Start, then the browser headers (CSP with a nonce, HSTS, `Referrer-Policy`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Link`, `Cache-Control`).
+8. Each other request: TanStack Start, then the browser headers (CSP with a nonce, HSTS, `Referrer-Policy`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Link`, `Cache-Control`). A page scan path gets `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on each response (`shell/page-scan-private.ts`).
 
 Static files in `apps/web/public` do not reach the Worker. The assets layer of Cloudflare serves them, as `Plug.Static` serves them before the Phoenix router.
 
@@ -143,6 +143,7 @@ Each path starts with `/:locale`, where the locale is `en` or `nl`.
 | GET | `/:locale/blog/:slug` | `BlogPostLive` | shell | `routes/$locale/blog/$slug.tsx` | done |
 | GET | `/:locale/feed.xml` | `FeedController.index` | shell | `routes/$locale/feed[.]xml.ts` | done |
 | GET | `/:locale/scan/*domain_path` | `ScanLive` | scan page | `routes/$locale/scan/$.tsx` | done ([scan page](scan-page.md)) |
+| GET, POST | `/:locale/scan/<domain>/pages/<page scan id>` | none (new) | scan page | `routes/$locale/scan/$.tsx` | done ([page scans](page-scans.md)). 404 while the flag of the API Worker is off. |
 | POST | `/:locale/scan`, `/:locale/scan/<domain>` | none (the forms of `ScanLive` and `LeadFormComponent` need JavaScript in Phoenix) | scan page | `routes/$locale/scan/$.tsx` | done (new: the forms without JavaScript) |
 | GET | `/:locale/rankings` | `RankingsLive` | rankings and compare | `routes/$locale/rankings/index.tsx` | done |
 | GET | `/:locale/rankings/:industry` | `RankingsLive` | rankings and compare | `routes/$locale/rankings/$industry.tsx` | done |

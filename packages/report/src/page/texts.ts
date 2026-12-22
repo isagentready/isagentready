@@ -75,11 +75,14 @@ const pageVerifications: ReadonlyMap<
 ]);
 
 /** Replaces each `from` with `to`. `to` is plain text: `$&` has no meaning in it. */
-const replaced = (text: string, from: string, to: string): string =>
+export const replaced = (text: string, from: string, to: string): string =>
   Arr.join(Str.split(text, from), to);
 
-/** One argument of a POSIX shell. A single quote is the only special character. */
-const shellArgument = (value: string): string => `'${replaced(value, "'", "'\\''")}'`;
+/** A text inside the single quotes of a POSIX shell. A single quote is the only special character. */
+export const shellQuoted = (value: string): string => replaced(value, "'", "'\\''");
+
+/** One argument of a POSIX shell. */
+const shellArgument = (value: string): string => `'${shellQuoted(value)}'`;
 
 /**
  * The verify texts for the scanned page. The catalog commands request the

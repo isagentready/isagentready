@@ -72,19 +72,18 @@ const FixStepView = FixStep.mapFields((fields) => ({
   code_kind: Schema.NullOr(CodeKind),
 }));
 
-const Checkpoint = CheckpointV4.mapFields((fields) => ({
+export const Checkpoint = CheckpointV4.mapFields((fields) => ({
   ...Struct.omit(fields, omittedCheckpointFields),
   fix: Fix.mapFields((fix) => ({ ...fix, steps: Schema.Array(FixStepView) })),
   /** The message of the reason code, in the locale of the report. Never the code itself. */
   reason: Schema.NullOr(Schema.String),
 }));
-const issueFields = [
+export const issueFields = [
   "checkpoint_id",
   "name",
   "status",
   "priority",
   "category",
-  "potential_gain",
   "score_impact",
   "evidence",
   "recommendation",
@@ -93,7 +92,7 @@ const issueFields = [
 /** A step of the agent journey and the headline categories that it groups. */
 const JourneyStepId = Schema.Literals(["find", "read", "act"]);
 
-const JourneyStepView = Schema.Struct({
+export const JourneyStepView = Schema.Struct({
   step: JourneyStepId,
   categories: Schema.Array(HeadlineCategoryId),
   /** The passed checkpoints of the scored categories of the step. */
@@ -149,7 +148,8 @@ const reasonOf = (cp: typeof CheckpointV4.Type): string | null => {
     : boundedText(message, limits.details);
 };
 
-const checkpointView = (cp: typeof CheckpointV4.Type, domain: string): typeof Checkpoint.Type => ({
+/** The checkpoint with bounds on each text. Its verify texts must be ready for the reader. */
+export const checkpointView = (cp: typeof CheckpointV4.Type): typeof Checkpoint.Type => ({
   ...Struct.omit(cp, omittedCheckpointFields),
   reason: reasonOf(cp),
   name: boundedText(cp.name, limits.name),
@@ -171,15 +171,21 @@ const checkpointView = (cp: typeof CheckpointV4.Type, domain: string): typeof Ch
       code_kind: step.code_example === null ? null : codeKindOf(cp.checkpoint_id, step.language),
     })),
   },
-  verify: fillVerify(
-    {
-      command: boundedOptional(cp.verify.command, limits.codeExample),
-      expect: boundedOptional(cp.verify.expect, limits.details),
-      rescan: boundedText(cp.verify.rescan, limits.codeExample),
-    },
-    domain,
-  ),
+  verify: {
+    command: boundedOptional(cp.verify.command, limits.codeExample),
+    expect: boundedOptional(cp.verify.expect, limits.details),
+    rescan: boundedText(cp.verify.rescan, limits.codeExample),
+  },
 });
+
+/** The checkpoint of a site report. Its verify texts hold a placeholder for the domain. */
+const siteCheckpointView = (
+  cp: typeof CheckpointV4.Type,
+  domain: string,
+): typeof Checkpoint.Type => {
+  const view = checkpointView(cp);
+  return { ...view, verify: fillVerify(view.verify, domain) };
+};
 
 const protocolIds = new Set(
   Arr.flatMap(version202701.checkpoints, (cp) =>
@@ -209,11 +215,21 @@ export const protocolReport = (report: ReportV4): ReportV4 => {
 
 const assessedStatuses: ReadonlySet<string> = new Set(["pass", "partial", "fail"]);
 
-type ReportCategory = ReportV4["categories"][number];
-type ReportCheckpoint = ReportCategory["checkpoints"][number];
+interface JourneyCheckpoint {
+  readonly status: string;
+}
 
-/** The journey steps of the categories of the report, in step order. */
-const journeyOf = (report: ReportV4): ScanReportView["journey"] =>
+/** The parts of a category that decide its place in the journey. */
+interface JourneyCategory {
+  readonly id: ReportV4["categories"][number]["id"];
+  readonly state: ReportV4["categories"][number]["state"];
+  readonly checkpoints: ReadonlyArray<JourneyCheckpoint>;
+}
+
+/** The journey steps of the categories of a report, in step order. */
+export const journeyOf = (report: {
+  readonly categories: ReadonlyArray<JourneyCategory>;
+}): ScanReportView["journey"] =>
   Arr.flatMap(JourneyStepId.literals, (step) => {
     const categories = Arr.filter(
       report.categories,
@@ -224,16 +240,16 @@ const journeyOf = (report: ReportV4): ScanReportView["journey"] =>
     }
     const assessed = Arr.filter(
       Arr.flatMap(
-        Arr.filter(categories, (category: ReportCategory) => category.state === "scored"),
-        (category: ReportCategory) => category.checkpoints,
+        Arr.filter(categories, (category: JourneyCategory) => category.state === "scored"),
+        (category: JourneyCategory) => category.checkpoints,
       ),
-      (cp: ReportCheckpoint) => assessedStatuses.has(cp.status),
+      (cp: JourneyCheckpoint) => assessedStatuses.has(cp.status),
     );
     return [
       {
         step,
         categories: Arr.map(categories, (category) => category.id),
-        passed: Arr.filter(assessed, (cp: ReportCheckpoint) => cp.status === "pass").length,
+        passed: Arr.filter(assessed, (cp: JourneyCheckpoint) => cp.status === "pass").length,
         assessed: assessed.length,
       },
     ];
@@ -287,6 +303,14 @@ const byShownGain: Order.Order<ReportIssue> = Order.combineAll([
   Order.mapInput(Order.String, (issue: ReportIssue) => issue.checkpoint_id),
 ]);
 
+/** The issue with bounds on each text. */
+export const issueView = (issue: ReportIssue): ScanReportView["issues"][number] => ({
+  ...Struct.pick(issue, issueFields),
+  name: boundedText(issue.name, limits.name),
+  recommendation: boundedOptional(issue.recommendation, limits.recommendation),
+  evidence: boundedOptional(issue.evidence, limits.details),
+});
+
 /** Keep the frozen score and locale. Order the issues by the gain on the screen. Bound text from the scanned site. */
 export const scanReportView = (report: ReportV4): ScanReportView => ({
   ...Struct.pick(report, headlineFields),
@@ -296,24 +320,19 @@ export const scanReportView = (report: ReportV4): ScanReportView => ({
     checkpoint:
       report.access_gate.checkpoint === null
         ? null
-        : checkpointView(report.access_gate.checkpoint, report.domain),
+        : siteCheckpointView(report.access_gate.checkpoint, report.domain),
   },
   categories: Arr.map(report.categories, (category) => ({
     ...category,
     ...categoryComposition(report, category),
-    checkpoints: Arr.map(category.checkpoints, (cp) => checkpointView(cp, report.domain)),
+    checkpoints: Arr.map(category.checkpoints, (cp) => siteCheckpointView(cp, report.domain)),
   })),
   journey: journeyOf(report),
   profile_checkpoints: profileCheckpoints,
   bot_protection: botProtectionOf(report),
   panels: Arr.map(report.panels, (panel) => ({
     ...panel,
-    checkpoints: Arr.map(panel.checkpoints, (cp) => checkpointView(cp, report.domain)),
+    checkpoints: Arr.map(panel.checkpoints, (cp) => siteCheckpointView(cp, report.domain)),
   })),
-  issues: Arr.map(Arr.sort(report.issues, byShownGain), (issue) => ({
-    ...Struct.pick(issue, issueFields),
-    name: boundedText(issue.name, limits.name),
-    recommendation: boundedOptional(issue.recommendation, limits.recommendation),
-    evidence: boundedOptional(issue.evidence, limits.details),
-  })),
+  issues: Arr.map(Arr.sort(report.issues, byShownGain), issueView),
 });

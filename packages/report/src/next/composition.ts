@@ -6,6 +6,8 @@
 import * as Arr from "effect/Array";
 import type { ReportV4 } from "./report-v4.ts";
 
+type Category = Pick<ReportV4["categories"][number], "state" | "weight" | "percentage">;
+
 export type CategoryComposition = {
   /** The part of the headline score that the category holds, from 0 to 100. */
   readonly share: number | null;
@@ -16,11 +18,12 @@ export type CategoryComposition = {
 /**
  * The share of a scored category and the points that it loses. The weights
  * of the scored categories scale to 100. Both values are `null` without a
- * headline score or for a category without a score.
+ * headline score or for a category without a score. A page report has the same
+ * rule for its page score.
  */
 export const categoryComposition = (
-  report: ReportV4,
-  category: ReportV4["categories"][number],
+  report: Pick<ReportV4, "outcome"> & { readonly categories: ReadonlyArray<Category> },
+  category: Category,
 ): CategoryComposition => {
   const total = Arr.reduce(report.categories, 0, (sum, entry) =>
     entry.state === "scored" ? sum + entry.weight : sum,

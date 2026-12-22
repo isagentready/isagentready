@@ -33,7 +33,7 @@ const textOf = (value: unknown): string => {
 };
 
 /** `escape/1`: `nil` gives `Not available`. */
-const escape = (value: unknown): string => {
+export const escape = (value: unknown): string => {
   if (value === null || value === undefined) {
     return "Not available";
   }
@@ -253,6 +253,15 @@ const isFailing = (checkpoint: unknown): boolean => {
   return status === "fail" || status === "partial";
 };
 
+/** The fix and its check, for a failing checkpoint. */
+export const checkpointFix = (checkpoint: unknown): string => {
+  const fix = value(checkpoint, "fix");
+  const verify = value(checkpoint, "verify");
+  return isFailing(checkpoint) && isFields(fix) && isFields(verify)
+    ? fixSteps(fix) + verifyLines(verify)
+    : "";
+};
+
 const checkpointScoreContext = (checkpoint: unknown): string => {
   const points = `${textOf(value(checkpoint, "score", 0))}/${textOf(value(checkpoint, "max_score", 0))}`;
   switch (value(checkpoint, "score_role")) {
@@ -267,18 +276,10 @@ const checkpointScoreContext = (checkpoint: unknown): string => {
   }
 };
 
-const checkpointLine = (checkpoint: unknown): string => {
-  const fix = value(checkpoint, "fix");
-  const verify = value(checkpoint, "verify");
-  return (
-    `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
-    `: ${escape(value(checkpoint, "status", "unknown"))} (${checkpointScoreContext(checkpoint)})` +
-    `${contractLabels(checkpoint, "; ")}\n` +
-    (isFailing(checkpoint) && isFields(fix) && isFields(verify)
-      ? fixSteps(fix) + verifyLines(verify)
-      : "")
-  );
-};
+const checkpointLine = (checkpoint: unknown): string =>
+  `- ${escape(value(checkpoint, "id", "unknown"))} ${escape(value(checkpoint, "name", "Unnamed checkpoint"))}` +
+  `: ${escape(value(checkpoint, "status", "unknown"))} (${checkpointScoreContext(checkpoint)})` +
+  `${contractLabels(checkpoint, "; ")}\n${checkpointFix(checkpoint)}`;
 
 const categorySection = (category: unknown): string => {
   const score = value(category, "score");

@@ -24,6 +24,7 @@ import {
   type PageCheckpoint,
   type PageIssue,
   type PageReport,
+  type ReportResults,
 } from "./report-copy.ts";
 import {
   allCheckpoints,
@@ -93,7 +94,7 @@ const scoredStep = (
  * What to do for an issue, in the locale of the report: the fix summary of
  * its checkpoint, else the recommendation of the issue.
  */
-export const actionOf = (report: PageReport, issue: PageIssue): string => {
+export const actionOf = (report: ReportResults, issue: PageIssue): string => {
   const summary = allCheckpoints(report).find(
     (checkpoint) => checkpoint.checkpoint_id === issue.checkpoint_id,
   )?.fix.summary;
@@ -107,7 +108,7 @@ export const actionOf = (report: PageReport, issue: PageIssue): string => {
 const shownFixes = 3;
 
 /** The first fixes of the action plan: what to do, what the scan found, and the estimated gain. */
-const topFixes = (report: PageReport, headline: Headline): ReadonlyArray<TopFix> =>
+export const topFixes = (report: ReportResults, showGain: boolean): ReadonlyArray<TopFix> =>
   report.issues.slice(0, shownFixes).map((issue) => {
     const gain = issue.score_impact?.score_delta ?? 0;
     return {
@@ -118,17 +119,17 @@ const topFixes = (report: PageReport, headline: Headline): ReadonlyArray<TopFix>
       context: report.categories.find((item) => item.id === issue.category)?.label ?? null,
       priority: issue.priority,
       gain:
-        headline.site && shownGain(issue) !== null
+        showGain && shownGain(issue) !== null
           ? m.web_est_points_376cae37({ points: `+${gain}` })
           : null,
     };
   });
 
-const fixEstimate = (report: PageReport, headline: Headline): string | null => {
+export const fixEstimate = (report: ReportResults, showGain: boolean): string | null => {
   const total = report.issues
     .slice(0, shownFixes)
     .reduce((sum, issue) => sum + (issue.score_impact?.score_delta ?? 0), 0);
-  return headline.site && total > 0
+  return showGain && total > 0
     ? m.web_est_points_376cae37({ points: m.web_points_pts_97190b83({ points: total }) })
     : null;
 };
@@ -270,7 +271,7 @@ export const ScoredSummary = ({
   readonly locale: string;
   readonly onCategory: OnCategory;
 }): ReactElement => {
-  const fixes = topFixes(report, headline);
+  const fixes = topFixes(report, headline.site);
   const total = report.issues.length;
   return (
     <>
@@ -289,7 +290,7 @@ export const ScoredSummary = ({
                 : m.web_fix_these_count_first_e9f65aab({ count: fixes.length })
             }
             fixes={fixes}
-            estimate={fixEstimate(report, headline)}
+            estimate={fixEstimate(report, headline.site)}
             more={{
               href: "#report-issues",
               label:

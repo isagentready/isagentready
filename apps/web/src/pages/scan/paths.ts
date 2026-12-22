@@ -23,6 +23,14 @@ export const latestPath = (locale: string, domain: string): string => `/${locale
 export const snapshotPath = (locale: string, domain: string, scanId: string): string =>
   `${latestPath(locale, domain)}/snapshots/${scanId}`;
 
+/** The result of one page scan. The URL holds the id of the scan, never the path of the page. */
+export const pageScanPath = (locale: string, domain: string, scanId: string): string =>
+  `${latestPath(locale, domain)}/pages/${scanId}`;
+
+/** The absolute URL of a page scan. Only IsAgentReady has page scans. */
+export const pageScanUrl = (locale: string, domain: string, scanId: string): string =>
+  `${baseUrls.isagentready}${pageScanPath(locale, domain, scanId)}`;
+
 /** `scan_url/4`. */
 export const scanUrl = (
   site: ScanPageSite,
