@@ -22,7 +22,13 @@ export default defineConfig(() =>
         env: (lane) => lane,
       }),
       ({ test: { pool, projects } }) => ({
-        test: { ...projects[0]?.test, name: "stack-support", root, pool },
+        test: {
+          ...projects[0]?.test,
+          include: ["test/*.test.ts"],
+          name: "stack-support",
+          root,
+          pool,
+        },
       }),
     ),
   ),

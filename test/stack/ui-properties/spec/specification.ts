@@ -5,7 +5,7 @@
  * `docs/development/ui-properties.md`.
  *
  * Bombadil runs this module in its own runtime and runs each extractor in the page, so the
- * module imports only `@antithesishq/bombadil` and `./routes.ts`.
+ * module imports only `@antithesishq/bombadil` and `./routes.ts`, which imports `./seededDomains.ts`.
  */
 import { always, eventually, next, now } from "@antithesishq/bombadil";
 import { isAction } from "@antithesishq/bombadil/actions";
