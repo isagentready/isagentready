@@ -44,6 +44,7 @@ import {
   AuditPipelineConfig,
   type AuditPipelineSettings,
   AuditWorkflow,
+  endAttempt,
   auditPipeline,
   defaultAuditPipelineSettings,
 } from "../src/siteAudits/workflow.ts";
@@ -125,6 +126,9 @@ const makeGateway = (script: ReadonlyArray<Override>) =>
 
 /** The audit queue in memory, one call at a time as its Durable Object runs them. */
 const memoryAdmission = memoryAuditAdmission;
+
+/** A lookup of the host object that fails before it gives an effect. */
+const failedLookup = (): Effect.Effect<void> => Effect.runSync(Effect.die(new Error("no host")));
 
 const owner = Str.repeat("w", 43);
 
@@ -481,6 +485,25 @@ describe("review findings of the audit workflow", () => {
         expect(yield* memory.holds(run.id, 0)).toBe(true);
       }),
     ),
+  );
+
+  it.effect("frees the slot also when the lookup of the runner host fails at once", () =>
+    Effect.gen(function* () {
+      const queue = yield* Ref.make(emptyAdmissionState);
+      const run = { runId: "run-1", attempt: 1 };
+      yield* Effect.gen(function* () {
+        const admission = yield* AuditAdmission;
+        yield* admission.acquire(run, auditAdmissionPolicy(settings), false);
+        yield* endAttempt(run);
+      }).pipe(
+        Effect.provide(memoryAdmission(queue)),
+        Effect.provideService(AuditRunnerGateway, {
+          runStep: () => Effect.die(new Error("no step")),
+          stop: failedLookup,
+        }),
+      );
+      expect(yield* Ref.get(queue)).toEqual(emptyAdmissionState);
+    }),
   );
 
   it.live("stops the runner also when the audit queue does not answer the release", () =>

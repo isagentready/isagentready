@@ -292,6 +292,24 @@ describe("makeAuditHost", () => {
       }),
     );
 
+    it.effect.each([
+      { name: "its start after a late stop of attempt 1", request: oldStep, late: 1 },
+      { name: "the start of attempt 2 after its late stop", request: stepOf(2), late: undefined },
+    ])("goes on with $name", ({ request, late }) =>
+      Effect.gen(function* () {
+        const { port, trace } = makeRunner();
+        const starting = yield* Deferred.make<void>();
+        const capacity = yield* Deferred.make<void>();
+        const host = makeAuditHost({ ...port, start: heldStart(port, starting, capacity) });
+        const step = yield* Effect.forkChild(host.runStep(request));
+        yield* Deferred.await(starting);
+        yield* host.stop(late);
+        yield* Deferred.succeed(capacity, undefined);
+        expect(yield* Fiber.join(step)).toEqual(done);
+        expect(trace).toEqual(["start"]);
+      }),
+    );
+
     it.live("ends its container for the stop of a numbered attempt", () =>
       Effect.gen(function* () {
         const { port, trace } = makeRunner();

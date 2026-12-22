@@ -312,7 +312,8 @@ export const endAttempt = (
     const admission = yield* AuditAdmission;
     const gateway = yield* AuditRunnerGateway;
     yield* Effect.forEach(
-      [admission.release(run), gateway.stop(run)],
+      // A lookup of an object can fail before it gives an effect.
+      [Effect.suspend(() => admission.release(run)), Effect.suspend(() => gateway.stop(run))],
       Effect.catchCause((cause) =>
         Effect.logWarning("Audit end failed").pipe(
           Effect.annotateLogs({ runId: run.runId, cause }),

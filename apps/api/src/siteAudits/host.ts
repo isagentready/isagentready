@@ -51,8 +51,13 @@ export const makeAuditHost = <R>(runner: AuditRunnerPort<R>): AuditHost<R> => {
   let lastStartedAt = 0;
   /** The latest attempt that called. A restarted object knows none: a stop then ends the container. */
   let latestAttempt = 0;
-  /** Counts the stops that apply. A step that waited compares it: a stop can come during its start. */
+  /** Counts the stops that apply. */
   let stops = 0;
+  /**
+   * Counts the stops that name their attempt. A numbered step that waited compares it: a stop can
+   * come during its start. A call without a number can be late, so it cancels no start.
+   */
+  let numberedStops = 0;
   /** The value of `stops` at the last step. */
   let stopsAtLastStep = 0;
 
@@ -95,7 +100,7 @@ export const makeAuditHost = <R>(runner: AuditRunnerPort<R>): AuditHost<R> => {
       const { attempt } = request;
       yield* owned(attempt);
       latestAttempt = attempt ?? latestAttempt;
-      const stopsBefore = stops;
+      const numberedStopsBefore = numberedStops;
       stopsAtLastStep = stops;
       const cleanUp = cleanUpFor(attempt);
       // A new attempt of the run must not use the container that `stop` destroys.
@@ -104,12 +109,13 @@ export const makeAuditHost = <R>(runner: AuditRunnerPort<R>): AuditHost<R> => {
       }
       yield* Effect.tapError(ensureStarted(cleanUp), () => owned(attempt));
       yield* pace(request.minIntervalMs);
-      if (stops !== stopsBefore && isUnused()) {
+      const stopped = attempt !== undefined && numberedStops !== numberedStopsBefore;
+      if (stopped && isUnused()) {
         // The stop saw no container, or one that still started, and no step came after it.
         yield* destroy;
       }
       yield* owned(attempt);
-      if (stops !== stopsBefore) {
+      if (stopped) {
         return yield* new RunnerNotReady({ reason: "the run stopped during the start" });
       }
       const answer = yield* runner.call(request.step).pipe(
@@ -140,6 +146,7 @@ export const makeAuditHost = <R>(runner: AuditRunnerPort<R>): AuditHost<R> => {
       }
       latestAttempt = attempt ?? latestAttempt;
       stops += 1;
+      numberedStops += attempt === undefined ? 0 : 1;
       if (runs) {
         yield* ending.begin({ ended: runner.finish });
         yield* ending.done;
