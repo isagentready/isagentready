@@ -13,8 +13,8 @@
  * - Every function is safe to repeat and safe when two run at the same
  *   time: each write is a compare-and-set on the run status, the generation,
  *   the attempt and the stored crawl position. A repeated step reads the
- *   stored crawl and continues from it. So a repeated skip after a lost
- *   answer of D1 skips the next page (issue 403).
+ *   stored crawl and continues from it. A skip names the position of its
+ *   page, so a repeated skip does not skip the next page.
  * - An attempt that is late, because the next attempt claimed the run, writes
  *   nothing and stops.
  * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
@@ -366,11 +366,14 @@ export const auditStep = (
  * One workflow step that records the next page of the frontier as failed
  * with `reason`, without a fetch. The workflow calls it when the runner
  * stopped on that page two times. The first step cannot be skipped: the
- * run fails with the reason.
+ * run fails with the reason. `position` is the crawl position of the page:
+ * when the crawl already passed it, the skip changes nothing. A call without
+ * it comes from a step that an earlier version of the Worker stored.
  */
 export const skipAuditPage = (
   claimed: ClaimedRun,
   reason: string,
+  position?: number,
 ): Effect.Effect<StepOutcome, QueryError | BatchError, SiteAudits | ReportStore> =>
   Effect.gen(function* () {
     const loaded = yield* loadClaimed(claimed);
@@ -378,6 +381,9 @@ export const skipAuditPage = (
       return loaded;
     }
     const { run, urls } = loaded;
+    if (position !== undefined && position !== run.crawl_position) {
+      return { kind: "continue" };
+    }
     if (run.crawl_position === 0) {
       yield* failAuditRun(claimed, reason);
       return { kind: "finished", status: "failed" };

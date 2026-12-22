@@ -15,10 +15,10 @@
  *
  * Every step is safe to repeat: the domain functions compare and set on
  * the run status, the generation, the attempt and the stored crawl
- * position. Two instances of one run cannot both write a step. A repeated
- * `skip` after a lost answer of D1 skips the next page (issue 403).
+ * position. Two instances of one run cannot both write a step.
  */
 import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { SiteAuditRunRow } from "@isagentready/db/Rows";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import { auditTimeoutMillis } from "@isagentready/site-audits/engine";
 import {
@@ -205,8 +205,14 @@ const StepResult = Schema.Union([
   Schema.TaggedStruct("Continue", {}),
   Schema.TaggedStruct("Finished", { status: Schema.Literals(["completed", "failed"]) }),
   Schema.TaggedStruct("Stop", { reason: Schema.String }),
-  /** The runner gave no result. `notReady`: no runner started. */
-  Schema.TaggedStruct("RunnerLost", { notReady: Schema.Boolean }),
+  /**
+   * The runner gave no result. `notReady`: no runner started. `position`: the
+   * crawl position of the step. A result of an earlier Worker has none.
+   */
+  Schema.TaggedStruct("RunnerLost", {
+    notReady: Schema.Boolean,
+    position: Schema.optionalKey(Schema.Int),
+  }),
   /** The run lost its slot in the audit queue. */
   Schema.TaggedStruct("Requeue", {}),
 ]);
@@ -215,15 +221,8 @@ type StepResult = typeof StepResult.Type;
 const attemptReplaced = { _tag: "Stop", reason: "attempt_replaced" } as const;
 
 /** The hard stop of the audit: the run fails when its time since the claim passed the deadline. */
-const pastDeadline = (runId: string, deadlineMs: number) =>
-  Effect.gen(function* () {
-    const found = yield* (yield* SiteAudits).getRunWithOrder(runId);
-    const startedAt = Option.match(found, {
-      onNone: () => null,
-      onSome: (value) => value.run.started_at,
-    });
-    return startedAt !== null && (yield* Clock.currentTimeMillis) - startedAt > deadlineMs;
-  });
+const pastDeadline = ({ started_at: startedAt }: SiteAuditRunRow, deadlineMs: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => startedAt !== null && now - startedAt > deadlineMs);
 
 const outcomeOf = (outcome: Effect.Success<ReturnType<typeof auditStep>>): StepResult => {
   switch (outcome.kind) {
@@ -261,7 +260,12 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
       if (slot._tag !== "Granted") {
         return { _tag: "Requeue" as const };
       }
-      if (yield* pastDeadline(claimed.runId, settings.auditDeadlineMs)) {
+      const found = yield* (yield* SiteAudits).getRunWithOrder(claimed.runId);
+      if (Option.isNone(found)) {
+        return { _tag: "Stop" as const, reason: "not_running" };
+      }
+      const before = found.value.run;
+      if (yield* pastDeadline(before, settings.auditDeadlineMs)) {
         yield* failAuditRun(claimed, "timeout");
         return { _tag: "Finished" as const, status: "failed" as const };
       }
@@ -273,7 +277,11 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
               // The run belongs to a later attempt: this one ends and does not fail the run.
               error.reason === "replaced"
                 ? attemptReplaced
-                : { _tag: "RunnerLost", notReady: error.reason === "not_ready" },
+                : {
+                    _tag: "RunnerLost",
+                    notReady: error.reason === "not_ready",
+                    position: before.crawl_position,
+                  },
             ),
           // Another instance wrote this step first: the next step reads the crawl again.
           "@isagentready/db/BatchConflict": () => Effect.succeed<StepResult>({ _tag: "Continue" }),
@@ -283,12 +291,12 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
     }),
   });
 
-const skipStep = (claimed: ClaimedRun, index: number) =>
+const skipStep = (claimed: ClaimedRun, index: number, position: number | undefined) =>
   Activity.make({
     name: `skip/${index}`,
     success: StepResult,
     error: InfraError,
-    execute: skipAuditPage(claimed, "runner_stopped").pipe(
+    execute: skipAuditPage(claimed, "runner_stopped", position).pipe(
       Effect.map(outcomeOf),
       Effect.catchTag("@isagentready/db/BatchConflict", () =>
         Effect.succeed({ _tag: "Continue" as const }),
@@ -378,6 +386,8 @@ interface Try {
   readonly payload: AuditWorkflowPayload;
   readonly index: number;
   readonly attempt: number;
+  /** The crawl position of a step that lost its runner. */
+  readonly position: number | undefined;
   readonly budget: { notReady: number };
   readonly settings: AuditPipelineSettings;
 }
@@ -428,7 +438,7 @@ const moves: Readonly<
   skip: (context) =>
     Effect.map(
       withInfraRetry(
-        skipStep(claimedOf(context.payload), context.index),
+        skipStep(claimedOf(context.payload), context.index, context.position),
         `skip/${context.index}/retry`,
       ),
       (skipped): TryEnd => (skipped._tag === "Continue" ? next : end(null)),
@@ -445,7 +455,8 @@ const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notRead
       const result = yield* withInfraRetry(runStep(payload, name), `${name}/retry`);
       const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
       stops += move === "again" ? 1 : 0;
-      const outcome = yield* moves[move]({ payload, index, attempt, budget, settings });
+      const position = result._tag === "RunnerLost" ? result.position : undefined;
+      const outcome = yield* moves[move]({ payload, index, attempt, position, budget, settings });
       if (outcome !== "retry") {
         return outcome;
       }

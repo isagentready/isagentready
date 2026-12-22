@@ -101,7 +101,7 @@ The order view bounds each value from the audited site to 2 048 characters, each
 | `claim` | `claimAuditRun` | A compare-and-set on the status, the generation and the attempt. A repeated claim of the same attempt counts nothing. |
 | `step/<n>/<try>` | Renew the slot; check the audit deadline; `auditStep` with the remote engine | The step writes at its stored crawl position. A step that lost the race writes nothing. |
 | `not-ready/<n>/<try>` | A sleep when no runner is ready | |
-| `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | The write has the check of a step. But a repeat after a lost answer of D1 reads the new position and skips the next page ([issue 403](https://github.com/isagentready/isagentready/issues/403)). |
+| `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | The write has the check of a step. The skip also has the crawl position of the failed page, so a repeat after a lost answer of D1 changes nothing. |
 | `fail/<reason>` | `failAuditRun` | Only a running run of the generation and the attempt changes. |
 | `end` | Free the slot, stop the container. The stop waits for the function counts of the last step, for at most 15 seconds. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. A late `end` leaves the slot and the container to a later attempt. |
 

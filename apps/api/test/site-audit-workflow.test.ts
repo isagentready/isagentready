@@ -529,6 +529,42 @@ describe("an attempt that writes after the next attempt claimed the run", () => 
   );
 });
 
+describe("a step that two events can decide", () => {
+  it.live("skips one page when the answer of the skip gets lost", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const crash = new RunnerCrashed({ reason: "hostile page" });
+        const audits = yield* SiteAudits;
+        const lost = yield* Ref.make(0);
+        // Call 1 prepares, call 2 scans the home page, calls 3 and 4 are the page `/one`.
+        const result = yield* runWorkflow(["ok", "ok", crash, crash]).pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              saveCrawlStep: (step) =>
+                Effect.gen(function* () {
+                  const saved = yield* audits.saveCrawlStep(step);
+                  // D1 commits the write of the skip, and its answer does not arrive.
+                  if (step.position === 2 && (yield* Ref.getAndUpdate(lost, (n) => n + 1)) === 0) {
+                    return yield* new DatabaseError({ operation: "test", message: "lost" });
+                  }
+                  return saved;
+                }),
+            }),
+          ),
+        );
+        expect(yield* Ref.get(lost)).toBeGreaterThan(0);
+        expect(Arr.map(result.pages, (page) => [urlOf(page), statusOf(page)])).toEqual([
+          ["https://example.com/", "completed"],
+          ["https://example.com/one", "failed"],
+          ["https://example.com/two", "completed"],
+        ]);
+      }),
+    ),
+  );
+});
+
 describe("review findings of the audit workflow", () => {
   it.live("runs a step again after a runner stop that follows a not-ready wait", () =>
     withWorkflow(
