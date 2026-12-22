@@ -410,6 +410,13 @@ const make = Effect.gen(function* () {
   const crawlAt = (position: number | undefined) =>
     position === undefined ? sql`1 = 1` : sql`crawl_position = ${position}`;
 
+  /** Opens the recheck window of the order when its first run is completed. An open window stays. */
+  const openRecheck = (runId: string, now: number) =>
+    sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
+            WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
+                AND sequence = 1 AND status = 'completed')
+              AND recheck_deadline IS NULL`;
+
   /**
    * Finishes a running run. The Workflow writes the report to R2 first. A
    * completed first run opens the recheck window once. A stale claim or a run
@@ -438,14 +445,41 @@ const make = Effect.gen(function* () {
             WHERE id = ${runId} AND status = 'running'
               AND ${claimedBy(claim)} AND ${crawlAt(position)}`,
         db.assertChanged,
-        sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
-            WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
-                AND sequence = 1 AND status = 'completed')
-              AND recheck_deadline IS NULL`,
+        openRecheck(runId, now),
         sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
       ]);
       return yield* db.decodeOne("siteAudits.finishRun", SiteAuditRunRow, results[3]);
     });
+
+  /**
+   * Completes a failed run with the report that its attempt stored. An instance
+   * can store the report while another one fails the run. The conditions keep a
+   * run without a change that has a report, that another attempt or a retry of
+   * the owner took over, or whose order is not paid. `None` means no change. The
+   * recheck window opens as in `finishRun`: one time.
+   */
+  const completeFailedRun = (
+    runId: string,
+    reportSha256: Uint8Array,
+    claim: RunClaim,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const results = yield* db.checkedBatch("siteAudits.completeFailedRun", [
+        sql`UPDATE site_audit_runs SET status = 'completed', report_sha256 = ${reportSha256},
+              error = NULL, completed_at = ${now}, updated_at = ${now}
+            WHERE id = ${runId} AND status = 'failed' AND report_sha256 IS NULL
+              AND ${claimedBy(claim)}
+              AND EXISTS (SELECT 1 FROM site_audit_orders
+                WHERE id = site_audit_runs.order_id AND status = 'paid')`,
+        db.assertChanged,
+        openRecheck(runId, now),
+        sql`SELECT * FROM site_audit_runs WHERE id = ${runId}`,
+      ]);
+      return Option.some(
+        yield* db.decodeOne("siteAudits.completeFailedRun", SiteAuditRunRow, results[3]),
+      );
+    }).pipe(Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone));
 
   /**
    * The run and the discovered URLs of its current generation, in discovery
@@ -573,6 +607,7 @@ const make = Effect.gen(function* () {
     getRunWithOrder,
     updateProgress,
     finishRun,
+    completeFailedRun,
     unfinishedRuns,
     runs,
     loadCrawl,

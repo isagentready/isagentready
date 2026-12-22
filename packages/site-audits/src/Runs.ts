@@ -342,8 +342,12 @@ const finishWithReport = (
     const finished = yield* Effect.result(
       (yield* SiteAudits).finishRun(run.id, outcome, claimOf(run)),
     );
-    if (finished._tag === "Failure" && finished.failure._tag !== "@isagentready/db/BatchConflict") {
-      return yield* finished.failure;
+    if (finished._tag === "Failure") {
+      if (finished.failure._tag !== "@isagentready/db/BatchConflict") {
+        return yield* finished.failure;
+      }
+      // Another instance of the attempt can have failed the run before this report was in the store.
+      yield* correctFailure(claimOf(run));
     }
     return { kind: "finished", status: outcome.status };
   });
@@ -517,17 +521,49 @@ export const failAuditRun = (
       ),
   );
 
+const logNoAnswer = (runId: string) => (error: QueryError | ScanDocumentError) =>
+  Effect.logWarning("End of an audit: no answer of a store").pipe(
+    Effect.annotateLogs({ runId, error: error._tag }),
+  );
+
 type StoredOutcome = ReturnType<typeof outcomeOf>;
+type CompletedOutcome = Extract<StoredOutcome, { readonly status: "completed" }>;
 
 /** The end of a run with the report that this attempt stored, when it is readable and has a scanned page. */
 const storedOutcome = ({
   runId,
   ...claim
-}: ClaimedRun): Effect.Effect<Option.Option<StoredOutcome>, ScanDocumentError, ReportStore> =>
+}: ClaimedRun): Effect.Effect<Option.Option<CompletedOutcome>, ScanDocumentError, ReportStore> =>
   Effect.map(
     Effect.flatMap(Effect.service(ReportStore), (store) => store.readOwn(runId, claim)),
-    (own) => Option.filter(Option.map(own, outcomeOf), (outcome) => outcome.status === "completed"),
+    (own) =>
+      Option.filter(
+        Option.map(own, outcomeOf),
+        (outcome): outcome is CompletedOutcome => outcome.status === "completed",
+      ),
   );
+
+/**
+ * Completes a failed run when the store now has a readable report of its
+ * attempt with a scanned page. The digest comes from the bytes of this read.
+ * When R2 does not answer, the failure stays, and the rescue tries again.
+ */
+const correctFailure = (
+  claimed: ClaimedRun,
+): Effect.Effect<Option.Option<"completed">, QueryError, SiteAudits | ReportStore> =>
+  Effect.gen(function* () {
+    const { runId, ...claim } = claimed;
+    const stored = yield* storedOutcome(claimed).pipe(
+      Effect.tapError(logNoAnswer(runId)),
+      Effect.orElseSucceed(() => Option.none()),
+    );
+    if (Option.isNone(stored)) {
+      return Option.none();
+    }
+    const audits = yield* SiteAudits;
+    const row = yield* audits.completeFailedRun(runId, stored.value.reportSha256, claim);
+    return Option.map(row, () => "completed" as const);
+  });
 
 const failedOutcome = (reason: string): StoredOutcome => ({
   status: "failed",
@@ -554,8 +590,11 @@ const endWith = (
 /**
  * Ends the run of an attempt that must stop with `reason`. When the attempt
  * already stored a readable report with a scanned page, the run finishes with
- * it: only the write to D1 was missing. Else the run fails. Returns the new
- * status, or `None` when the attempt does not run the run now.
+ * it: only the write to D1 was missing. Else the run fails. Another instance
+ * of the attempt can store its report just before the failure, so a second look
+ * in the store then corrects the failure. When the report comes later, the
+ * instance that stores it corrects the failure. Returns the new status, or
+ * `None` when the attempt does not run the run now.
  */
 export const endAuditRun = (
   claimed: ClaimedRun,
@@ -565,12 +604,17 @@ export const endAuditRun = (
   QueryError | ScanDocumentError,
   SiteAudits | ReportStore
 > =>
-  Effect.flatMap(storedOutcome(claimed), (stored) =>
-    endWith(
+  Effect.gen(function* () {
+    const stored = yield* storedOutcome(claimed);
+    const ended = yield* endWith(
       claimed,
       Option.getOrElse(stored, () => failedOutcome(reason)),
-    ),
-  );
+    );
+    if (Option.contains(ended, "completed")) {
+      return ended;
+    }
+    return Option.orElse(yield* correctFailure(claimed), () => ended);
+  });
 
 /** `@audit_rescue_after`: a running audit without a stored step for this long is abandoned. */
 export const abandonedAfterMillis = 65 * 60_000;
@@ -609,11 +653,6 @@ export interface Rescue {
  */
 type AbandonedEnd = StoredOutcome["status"] | "restart" | "wait" | "active";
 
-const logAbandoned = (run: SiteAuditRunRow) => (error: QueryError | ScanDocumentError) =>
-  Effect.logWarning("Abandoned audit: no answer of a store").pipe(
-    Effect.annotateLogs({ runId: run.id, error: error._tag }),
-  );
-
 /**
  * Ends an abandoned run with the report that its attempt stored. A run without
  * such a report starts again, or fails when its attempts are spent. When R2
@@ -630,7 +669,7 @@ const endAbandoned = (
   Effect.gen(function* () {
     const spent = run.attempts >= MAX_ATTEMPTS;
     const stored = canRead
-      ? yield* storedOutcome(claimOf(run)).pipe(Effect.tapError(logAbandoned(run)), Effect.option)
+      ? yield* storedOutcome(claimOf(run)).pipe(Effect.tapError(logNoAnswer(run.id)), Effect.option)
       : Option.none();
     if (Option.isNone(stored) && spent && idle < storeWaitMillis) {
       return "wait";
@@ -642,7 +681,7 @@ const endAbandoned = (
     const outcome = Option.getOrElse(own, () => failedOutcome("abandoned"));
     return yield* endWith(claimOf(run), outcome, run.crawl_position).pipe(
       Effect.map(Option.getOrElse(() => "active" as const)),
-      Effect.tapError(logAbandoned(run)),
+      Effect.tapError(logNoAnswer(run.id)),
       Effect.orElseSucceed(() => "wait" as const),
     );
   });

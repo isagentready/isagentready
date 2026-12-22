@@ -299,6 +299,72 @@ describe("SiteAudits runs", () => {
   );
 });
 
+describe("SiteAudits completeFailedRun", () => {
+  const claim = { generation: 0, attempt: 1 };
+  /** A paid order whose first attempt failed. */
+  const failedRun = (reportSha256: Uint8Array | null = null) =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const paid = yield* paidOrder();
+      yield* audits.claimRun(paid.run.id, 1, 0);
+      yield* audits.finishRun(paid.run.id, { status: "failed", error: "x", reportSha256 }, claim);
+      return { audits, ...paid };
+    });
+
+  it.effect("completes the failed run of the attempt and opens the recheck window one time", () =>
+    Effect.gen(function* () {
+      const { audits, order, run } = yield* failedRun();
+      yield* TestClock.setTime(1_000);
+      const done = Option.getOrThrow(yield* audits.completeFailedRun(run.id, report, claim));
+      expect([done.status, done.error, done.report_sha256]).toEqual(["completed", null, report]);
+      yield* TestClock.setTime(2_000);
+      expect(yield* audits.completeFailedRun(run.id, report, claim)).toEqual(Option.none());
+      const owned = Option.getOrThrow(yield* audits.getOwnedOrder(order.id, owner));
+      expect(owned.order.recheck_deadline).toBe(1_000 + RECHECK_MS);
+      expect(Arr.map(owned.runs, (row) => row.updated_at)).toEqual([1_000]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("opens one window when two calls race", () =>
+    Effect.gen(function* () {
+      const { audits, run } = yield* failedRun();
+      const call = audits.completeFailedRun(run.id, report, claim);
+      const results = yield* Effect.all([call, call], { concurrency: 2 });
+      expect(Arr.filter(results, Option.isSome)).toHaveLength(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("changes nothing for another attempt or generation, or after a retry", () =>
+    Effect.gen(function* () {
+      const { audits, order, run } = yield* failedRun();
+      for (const other of [
+        { generation: 0, attempt: 2 },
+        { generation: 1, attempt: 1 },
+      ]) {
+        expect(yield* audits.completeFailedRun(run.id, report, other)).toEqual(Option.none());
+      }
+      yield* audits.retryRun(order.id, owner);
+      expect(yield* audits.completeFailedRun(run.id, report, claim)).toEqual(Option.none());
+      expect(Arr.map(yield* audits.runs(order.id), (row) => row.status)).toEqual(["queued"]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("changes nothing for a refunded order", () =>
+    Effect.gen(function* () {
+      const { audits, run } = yield* failedRun();
+      yield* audits.applyEvent({ kind: "refunded", eventId: "evt_r", paymentIntentId: "pi_1" });
+      expect(yield* audits.completeFailedRun(run.id, report, claim)).toEqual(Option.none());
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("changes nothing for a failed run that has a report", () =>
+    Effect.gen(function* () {
+      const { audits, run } = yield* failedRun(report);
+      expect(yield* audits.completeFailedRun(run.id, report, claim)).toEqual(Option.none());
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
 describe("SiteAudits crawl steps", () => {
   const step = (
     runId: string,
