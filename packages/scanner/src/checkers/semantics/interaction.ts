@@ -12,6 +12,7 @@
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { trim } from "../../elixir.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
 import { asciiSpace } from "../../regex.ts";
 import { replaceTags, elementBlocks } from "../../text-scan.ts";
@@ -545,8 +546,52 @@ export const decideWidgetState = (inputs: WidgetStateInputs): Award => {
   };
 };
 
+interface WidgetTexts {
+  readonly details: string;
+  readonly recommendation: string;
+}
+
+const widgetStateAdvice =
+  'Expose dynamic widget state with aria-expanded, aria-selected, aria-checked, aria-current, aria-pressed, aria-controls, and aria-live or role="status" for async updates.';
+
+const elixirWidgetTexts: WidgetTexts = {
+  details:
+    "Detected %{widgets} dynamic widget(s), %{states} ARIA state attribute(s), and %{live_regions} live region(s).",
+  recommendation: widgetStateAdvice,
+};
+
+/** The texts of 3.15 under `evidenceTexts: "plain"`: each text names what is missing. */
+const plainWidgetTexts = (inputs: WidgetStateInputs): WidgetTexts => {
+  const statesMissing = inputs.stateAttributes < inputs.widgets;
+  if (inputs.liveRegions > 0) {
+    return statesMissing
+      ? {
+          details:
+            "The server HTML has fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}).",
+          recommendation:
+            "Give each widget the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed.",
+        }
+      : elixirWidgetTexts;
+  }
+  return statesMissing
+    ? {
+        details:
+          "The server HTML has fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}), and it has no live region.",
+        recommendation: widgetStateAdvice,
+      }
+    : {
+        details:
+          "The server HTML has enough ARIA state attributes (%{states}) for its dynamic widgets (%{widgets}), but it has no live region. Without a live region, agents and assistive technology get no signal when content changes.",
+        recommendation:
+          'Add an element with role="status" or aria-live="polite" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.',
+      };
+};
+
 /** 3.15 Dynamic widget state (conditional). */
-export const checkDynamicWidgetState = (page: SemanticsPage): Checkpoint => {
+export const checkDynamicWidgetState = (
+  page: SemanticsPage,
+  evidenceTexts: CheckerRules["evidenceTexts"],
+): Checkpoint => {
   const inputs = measureWidgetState(page);
   const { widgets, stateAttributes: states, liveRegions } = inputs;
   const { status, score } = decideWidgetState(inputs);
@@ -564,6 +609,7 @@ export const checkDynamicWidgetState = (page: SemanticsPage): Checkpoint => {
       references: null,
     };
   }
+  const texts = evidenceTexts === "plain" ? plainWidgetTexts(inputs) : elixirWidgetTexts;
   return {
     id: "3.15",
     name: "Dynamic widget state",
@@ -572,17 +618,13 @@ export const checkDynamicWidgetState = (page: SemanticsPage): Checkpoint => {
     max_score: rules.widgetState.maxScore,
     reason_code: reasonCode(status, "widget_state_missing"),
     observed: { widgets, state_attributes: states, live_regions: liveRegions },
-    details:
-      "Detected %{widgets} dynamic widget(s), %{states} ARIA state attribute(s), and %{live_regions} live region(s).",
+    details: texts.details,
     details_bindings: {
       widgets: String(widgets),
       states: String(states),
       live_regions: String(liveRegions),
     },
-    recommendation:
-      status === "pass"
-        ? null
-        : 'Expose dynamic widget state with aria-expanded, aria-selected, aria-checked, aria-current, aria-pressed, aria-controls, and aria-live or role="status" for async updates.',
+    recommendation: status === "pass" ? null : texts.recommendation,
     why: dynamicStateWhy,
     code_example:
       '<button aria-expanded="false" aria-controls="filters">Filters</button>\n<section id="filters" hidden>...</section>\n<div role="status" aria-live="polite"></div>',

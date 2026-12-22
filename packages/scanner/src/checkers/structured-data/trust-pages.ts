@@ -13,6 +13,8 @@ import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type { Checkpoint, CheckpointReference, CheckpointStatus } from "../../checkpoint.ts";
 import { reasonCode } from "../../checkpoint.ts";
+import { reasonTermCause } from "../../reason-codes.ts";
+import { causeMessage } from "../../reason-messages.ts";
 import { byteSize, length, slice, trim } from "../../elixir.ts";
 import { type FetchError, inspectReason, UnsupportedFetcherOperation } from "../../fetch-errors.ts";
 import type { FetcherShape, PageResult } from "../../fetcher.ts";
@@ -199,12 +201,19 @@ type Outcome =
   | { readonly _tag: "Verified"; readonly chars: number }
   | { readonly _tag: "Thin"; readonly chars: number }
   | { readonly _tag: "Status"; readonly status: number }
-  | { readonly _tag: "Error"; readonly label: string };
+  | { readonly _tag: "Error"; readonly label: string }
+  | { readonly _tag: "FetchFailed"; readonly error: FetchError };
 
 /** `outcome_label/1` for a fetch error: an atom gives its name, any other term its `inspect/1` text. */
 const errorLabel = (error: FetchError): string => {
   const inspected = inspectReason(error);
   return Str.startsWith(inspected, ":") ? Str.slice(inspected, 1) : inspected;
+};
+
+/** The cause of a fetch error in words (`evidenceTexts: "plain"`). */
+const plainErrorLabel = (error: FetchError): string => {
+  const cause = reasonTermCause(inspectReason(error));
+  return (cause === undefined ? undefined : causeMessage(cause)) ?? "the request failed";
 };
 
 const fetchPage = (fetcher: FetcherShape, url: string): Effect.Effect<PageResult, FetchError> => {
@@ -244,7 +253,7 @@ const verify = (
 ): Effect.Effect<Outcome> =>
   Effect.map(Effect.result(fetchPage(fetcher, url)), (result): Outcome => {
     if (Result.isFailure(result)) {
-      return { _tag: "Error", label: errorLabel(result.failure) };
+      return { _tag: "FetchFailed", error: result.failure };
     }
     return isSuccessStatus(result.success.status)
       ? pageOutcome(baseUrl, homeText, result.success)
@@ -252,7 +261,7 @@ const verify = (
   });
 
 /** `outcome_label/1`. */
-const outcomeLabel = (outcome: Outcome): string => {
+const outcomeLabel = (outcome: Outcome, texts: CheckerRules["evidenceTexts"]): string => {
   switch (outcome._tag) {
     case "Verified":
       return `ok, ${outcome.chars} chars`;
@@ -262,6 +271,8 @@ const outcomeLabel = (outcome: Outcome): string => {
       return `http ${outcome.status}`;
     case "Error":
       return outcome.label;
+    case "FetchFailed":
+      return texts === "plain" ? plainErrorLabel(outcome.error) : errorLabel(outcome.error);
     default: {
       const exhaustive: never = outcome;
       return exhaustive;
@@ -289,8 +300,51 @@ const scored = (count: number): { readonly status: CheckpointStatus; readonly sc
   }
 };
 
+/**
+ * Whether the server gave no answer about the content of the page: the
+ * request failed, or the status says neither that the page exists nor that
+ * it is absent. A page with HTTP 404 or 410 is missing.
+ */
+const isUnread = ({ outcome }: PageCheck): boolean =>
+  outcome._tag === "FetchFailed" ||
+  (outcome._tag === "Status" && outcome.status !== 404 && outcome.status !== 410);
+
+type PageTexts = Pick<Checkpoint, "details" | "details_bindings" | "recommendation">;
+
+const publishAdvice = `Publish real /about, /contact and /privacy pages (or localized equivalents linked from the home page) with at least ${minChars} characters of content each, and link them from the footer so agents and crawlers can find them.`;
+
+/** The texts of 2.9 under `evidenceTexts: "plain"` when a page gave no usable response. */
+const unreadTexts = (
+  verified: ReadonlyArray<Kind>,
+  unread: ReadonlyArray<Kind>,
+  missing: ReadonlyArray<Kind>,
+  checked: string,
+): PageTexts =>
+  missing.length === 0
+    ? {
+        details:
+          "Verified %{verified}; no usable response: %{unread}. The scanner could not read these pages.",
+        details_bindings: { verified: label(verified), unread: label(unread), checked },
+        recommendation:
+          "Make sure that the about, contact and privacy pages answer automated clients with HTTP 200 on the same origin. Check the firewall or CDN, the TLS certificate and the redirects.",
+      }
+    : {
+        details:
+          "Verified %{verified}; missing or thin: %{missing}; no usable response: %{unread}.",
+        details_bindings: {
+          verified: label(verified),
+          unread: label(unread),
+          missing: label(missing),
+          checked,
+        },
+        recommendation: `Publish about, contact and privacy pages with at least ${minChars} characters of content each, and link them from the home page. Make sure that a firewall or CDN lets automated clients read them.`,
+      };
+
 /** `build/1`. */
-const build = (results: ReadonlyArray<PageCheck>): Checkpoint => {
+const build = (
+  results: ReadonlyArray<PageCheck>,
+  texts: CheckerRules["evidenceTexts"],
+): Checkpoint => {
   const verified = Arr.map(
     Arr.filter(results, (result) => result.outcome._tag === "Verified"),
     (result) => result.kind,
@@ -299,8 +353,17 @@ const build = (results: ReadonlyArray<PageCheck>): Checkpoint => {
     Arr.filter(results, (result) => result.outcome._tag !== "Verified"),
     (result) => result.kind,
   );
+  const unread = Arr.map(Arr.filter(results, isUnread), (result) => result.kind);
+  const absent = Arr.filter(missing, (kind) => !Arr.contains(unread, kind));
   const count = verified.length;
   const { status, score } = scored(count);
+  const checked = Arr.join(
+    Arr.map(
+      results,
+      (result) => `${result.kind}=${result.url} (${outcomeLabel(result.outcome, texts)})`,
+    ),
+    ", ",
+  );
   return {
     id: trustPages.id,
     name: trustPages.name,
@@ -316,18 +379,12 @@ const build = (results: ReadonlyArray<PageCheck>): Checkpoint => {
     details_bindings: {
       verified: label(verified),
       missing: label(missing),
-      checked: Arr.join(
-        Arr.map(
-          results,
-          (result) => `${result.kind}=${result.url} (${outcomeLabel(result.outcome)})`,
-        ),
-        ", ",
-      ),
+      checked,
     },
-    recommendation:
-      count === 3
-        ? null
-        : `Publish real /about, /contact and /privacy pages (or localized equivalents linked from the home page) with at least ${minChars} characters of content each, and link them from the footer so agents and crawlers can find them.`,
+    recommendation: count === 3 ? null : publishAdvice,
+    ...(texts === "plain" && unread.length > 0
+      ? unreadTexts(verified, unread, absent, checked)
+      : {}),
     why,
     code_example: null,
     references,
@@ -335,7 +392,7 @@ const build = (results: ReadonlyArray<PageCheck>): Checkpoint => {
       pages: Arr.map(results, (result) => ({
         kind: result.kind,
         url: result.url,
-        outcome: outcomeLabel(result.outcome),
+        outcome: outcomeLabel(result.outcome, texts),
       })),
     },
   };
@@ -346,8 +403,11 @@ const build = (results: ReadonlyArray<PageCheck>): Checkpoint => {
  * a page past our deadline is not judged, so the share is the verified
  * pages over the judged pages.
  */
-const judgedOnly = (done: ReadonlyArray<PageCheck>): Checkpoint => {
-  const result = build(done);
+const judgedOnly = (
+  done: ReadonlyArray<PageCheck>,
+  texts: CheckerRules["evidenceTexts"],
+): Checkpoint => {
+  const result = build(done, texts);
   const verified = Arr.filter(done, (check) => check.outcome._tag === "Verified").length;
   const status = verified === done.length ? "pass" : verified === 0 ? "fail" : "partial";
   return {
@@ -355,6 +415,13 @@ const judgedOnly = (done: ReadonlyArray<PageCheck>): Checkpoint => {
     status,
     score: verified,
     max_score: done.length,
+    ...(status === "pass" && texts === "plain"
+      ? {
+          details:
+            "Verified %{verified}. The other pages did not answer within the time limit, so they are not measured.",
+        }
+      : {}),
+    recommendation: status === "pass" ? null : (result.recommendation ?? null),
     reason_code: reasonCode(
       status,
       verified === 0 ? "trust_pages_missing" : "trust_pages_incomplete",
@@ -390,7 +457,7 @@ const checkRoot = (
       );
       switch (rules.trustPages) {
         case "shared_deadline":
-          return build(checks);
+          return build(checks, rules.evidenceTexts);
         case "own_deadline": {
           // A page fetch that runs past its own deadline is not measured: it
           // leaves the judged pages, and no completed fetch is no result.
@@ -398,7 +465,9 @@ const checkRoot = (
           if (checks.length > 0 && done.length === 0) {
             return probeTimeoutCheckpoint(rules, trustPages.id, 0);
           }
-          return done.length === checks.length ? build(done) : judgedOnly(done);
+          return done.length === checks.length
+            ? build(done, rules.evidenceTexts)
+            : judgedOnly(done, rules.evidenceTexts);
         }
         default: {
           const exhaustive: never = rules.trustPages;
