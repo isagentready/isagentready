@@ -597,6 +597,13 @@ const invalidRegistration: Registration = {
   registration_signal: false,
 };
 
+// Anchored; each comment ends at its first `*/` or line end: linear.
+const leadingComments = /^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$)))+/;
+
+/** The entry without the comments before its key. */
+const withoutLeadingComments = (entry: string): string =>
+  trim(Str.replace(entry, leadingComments, ""));
+
 /**
  * An entry that is a method with the name: `NAME(`, `async NAME(`, `*NAME(`,
  * also with a quoted name. A getter or a setter is no method.
@@ -614,20 +621,29 @@ const methodPrefix = new RegExp(
 
 const methodNameStart = (entry: string): number => methodPrefix.exec(entry)?.[0].length ?? 0;
 
+/** An `execute` property wins over a method: a later property replaces the method. */
+const hasExecute = (
+  entries: ReadonlyArray<string>,
+  rule: CheckerRules["webMcpExecute"],
+): boolean => {
+  const property = propertyValue(entries, "execute");
+  return property === undefined && rule === "property_or_method"
+    ? Arr.some(entries, (entry) => isMethod(entry, "execute"))
+    : isExecutable(property);
+};
+
 const analyzeDefinition = (
   body: string,
   options: string | undefined,
   budget: Budget,
   executeRule: CheckerRules["webMcpExecute"],
 ): Registration => {
-  const entries = splitTopLevel(body, budget);
+  const parts = splitTopLevel(body, budget);
+  const entries =
+    executeRule === "property_or_method" ? Arr.map(parts, withoutLeadingComments) : parts;
   const name = stringValue(propertyValue(entries, "name"));
   const description = stringValue(propertyValue(entries, "description"));
-  const execute = propertyValue(entries, "execute");
-  const executable =
-    isExecutable(execute) ||
-    (executeRule === "property_or_method" &&
-      Arr.some(entries, (entry) => isMethod(entry, "execute")));
+  const executable = hasExecute(entries, executeRule);
   const inputSchema = inputSchemaStatus(propertyValue(entries, "inputSchema"));
   const annotations = nestedProperties(propertyValue(entries, "annotations"), budget);
   const optionProperties = nestedProperties(options, budget);

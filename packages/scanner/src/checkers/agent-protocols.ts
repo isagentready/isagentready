@@ -51,7 +51,6 @@ import {
   discoveredQuality,
   liveProbeCard,
 } from "./agent-protocols/mcp.ts";
-import { isNonEmptyString } from "./agent-protocols/support.ts";
 import {
   type DocsPage,
   type JsonObject,
@@ -280,11 +279,9 @@ const advertisedMcpLive = (
  * does not support is not measured, so the server never escapes its category.
  */
 const judgedSkip = (checkpoint: Checkpoint, card: JsonObject): Checkpoint => {
-  const transport = card["transport"];
-  const endpoints = isRecord(transport) ? [transport["endpoint"], transport["url"]] : [];
   const missing =
     checkpoint.evidence?.["skip_reason"] === "unsafe_or_missing_endpoint" &&
-    !Arr.some(endpoints, isNonEmptyString) &&
+    card["transport"] === undefined &&
     typeof card["endpoint"] !== "string" &&
     typeof card["url"] !== "string";
   return missing

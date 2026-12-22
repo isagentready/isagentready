@@ -7282,16 +7282,30 @@
       }
     },
     {
-      "id": "scanner_the_openapi_document_names_only_web_1adf1d35",
+      "id": "scanner_the_openapi_document_names_no_api_18f20ffd",
       "context": null,
-      "msgid": "the OpenAPI document names only web files, not an API path",
+      "msgid": "the OpenAPI document names no API path",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "het OpenAPI-document noemt alleen webbestanden, geen API-pad"
+          "het OpenAPI-document noemt geen API-pad"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_api_path_returns_a_435510fc",
+      "context": null,
+      "msgid": "a missing API path returns a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een API-pad dat niet bestaat geeft een successtatus"
         ]
       }
     }

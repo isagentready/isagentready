@@ -290,6 +290,7 @@ export const reasonCodeFamilies: ReadonlyArray<ReasonCodeFamily> = [
       "no_api_path",
       "non_json_error",
       "paths_not_a_map",
+      "soft_404_in_api",
     ],
   },
   { prefix: "mcp_live", reasons: liveReasons },

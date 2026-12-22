@@ -31,9 +31,10 @@ import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as Yaml from "effect/encoding/Yaml";
-import type { CheckerRules } from "../../checker-rules.ts";
+import { type CheckerRules, notMeasuredTimeout } from "../../checker-rules.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { round, trim } from "../../elixir.ts";
+import type { FetchError } from "../../fetch-errors.ts";
 import { Fetcher } from "../../fetcher.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { sameOrigin } from "../../origin.ts";
@@ -559,15 +560,28 @@ const classifyDocument = (body: string, url: string): OpenApiDiscovery => {
   };
 };
 
+/** `redirect_refused`: the transport did not follow a redirect to another origin. */
+type DocumentFailure = "other_origin" | "redirect_refused" | "timeout" | "no_document";
+
+const failureOf = (error: FetchError): DocumentFailure => {
+  if (error._tag === "@isagentready/scanner/TransportError" && error.reason === "timeout") {
+    return "timeout";
+  }
+  return error._tag === "@isagentready/scanner/RequestRefused" &&
+    error.reason === "cross_origin_redirect"
+    ? "redirect_refused"
+    : "no_document";
+};
+
 const readDocument = (
   baseUrl: string,
   endpoint: string,
-): Probe<OpenApiDiscovery | "other_origin" | "no_document"> =>
+): Probe<OpenApiDiscovery | DocumentFailure> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
     const result = yield* Effect.result(fetcher.fetchTextSameOrigin(endpoint));
     if (Result.isFailure(result)) {
-      return "no_document";
+      return failureOf(result.failure);
     }
     const response = result.success;
     if (!sameOrigin(baseUrl, response.final_url)) {
@@ -588,7 +602,7 @@ const fixedPathCheck = (baseUrl: string): Probe<OpenApiDiscovery> =>
       if (found === "other_origin") {
         return notFound;
       }
-      if (found !== "no_document") {
+      if (typeof found !== "string") {
         return found;
       }
     }
@@ -598,19 +612,61 @@ const fixedPathCheck = (baseUrl: string): Probe<OpenApiDiscovery> =>
 /** At most this number of catalog descriptions cause a request. */
 const maxCatalogDocuments = 3;
 
-/** 4.5 for a catalog that names API descriptions on other origins only. */
-const elsewhere: OpenApiDiscovery = {
+const notMeasured = (reasonCode: string, details: string): OpenApiDiscovery => ({
   ...notFound,
   checkpoint: {
     ...notFound.checkpoint,
     status: "skip",
     max_score: 0,
-    reason_code: "not_measured_unsupported",
-    details:
-      "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+    reason_code: reasonCode,
+    details,
     recommendation: null,
     code_example: null,
   },
+});
+
+/** 4.5 for a catalog that names API descriptions on other origins only. */
+const elsewhere = notMeasured(
+  "not_measured_unsupported",
+  "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+);
+
+/** 4.5 for a catalog that names a description which did not answer in time. */
+const tooSlow = notMeasured(
+  notMeasuredTimeout,
+  "The check did not finish within its time limit, so it is not measured.",
+);
+
+const versionNumber = /^3\.\d+(?:\.\d+)?(?:-|$)/;
+
+/** An OpenAPI 3 document with a version number, or a Swagger 2 document. */
+const hasKnownVersion = (json: JsonObject): boolean => {
+  const openapi = jsonField(json, "openapi");
+  return openapi === undefined || (typeof openapi === "string" && versionNumber.test(openapi));
+};
+
+// A relative URL without a leading slash.
+const relativeUrl = /^(?:\.{1,2}(?:\/|$)|[\w-][^:]*$)/;
+
+const resolvedUrl = (value: JsonValue | undefined, documentUrl: string): string | undefined =>
+  typeof value === "string" && relativeUrl.test(value)
+    ? URL.parse(value, documentUrl)?.href
+    : undefined;
+
+/**
+ * The document with its first server URL resolved against the URL of the
+ * document, as the OpenAPI specification asks. The live checks resolve a
+ * path from the root against the origin.
+ */
+const withResolvedServer = (json: JsonObject, documentUrl: string): JsonObject => {
+  const servers = jsonField(json, "servers");
+  const [first, ...rest] = isJsonArray(servers) ? servers : [];
+  if (!isJsonObject(first)) {
+    return json;
+  }
+  const url = resolvedUrl(first["url"], documentUrl);
+  const server: JsonObject = first;
+  return url === undefined ? json : { ...json, servers: [{ ...server, url }, ...rest] };
 };
 
 /** 4.5 from the API descriptions in the API catalog, or `undefined` without a usable one. */
@@ -620,13 +676,21 @@ const catalogCheck = (baseUrl: string): Probe<OpenApiDiscovery | undefined> =>
       Str.startsWith(href, "/") ? baseUrl + href : href,
     );
     const local = Arr.filter(urls, (url) => sameOrigin(baseUrl, url));
+    const failures: Array<DocumentFailure> = [];
     for (const url of Arr.take(local, maxCatalogDocuments)) {
       const found = yield* readDocument(baseUrl, url);
-      if (typeof found !== "string" && found.json !== null) {
-        return found;
+      if (typeof found === "string") {
+        failures.push(found);
+      } else if (found.json !== null && hasKnownVersion(found.json)) {
+        return { ...found, json: withResolvedServer(found.json, url) };
+      } else {
+        failures.push("no_document");
       }
     }
-    return urls.length > 0 && local.length === 0 ? elsewhere : undefined;
+    if (Arr.contains(failures, "timeout")) {
+      return tooSlow;
+    }
+    return urls.length > 0 && !Arr.contains(failures, "no_document") ? elsewhere : undefined;
   });
 
 /**

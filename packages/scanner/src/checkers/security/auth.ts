@@ -38,7 +38,7 @@ const nonEmptyObject = (value: Result.Result<JsonValue, unknown>): JsonObject | 
 
 /**
  * The JSON objects that count as an auth document: any object that is not
- * empty, or only an object with a field of the standard. A site can answer an
+ * empty, or only an object with a URL in a field of the standard. A site can answer an
  * unknown path with other JSON, for example the data of its homepage.
  */
 export interface AuthDocumentRule {
@@ -49,8 +49,8 @@ export interface AuthDocumentRule {
 export const anyAuthDocument: AuthDocumentRule = { oauth: () => true, resource: () => true };
 
 export const standardAuthDocument: AuthDocumentRule = {
-  oauth: (doc) => Arr.some(oauthRequiredKeys, (key) => typeof jsonGet(doc, key) === "string"),
-  resource: (doc) => typeof jsonGet(doc, "resource") === "string",
+  oauth: (doc) => Arr.some(oauthRequiredKeys, (key) => isValidHttpUrl(jsonGet(doc, key))),
+  resource: (doc) => isValidHttpUrl(jsonGet(doc, "resource")),
 };
 
 const acceptedBy =

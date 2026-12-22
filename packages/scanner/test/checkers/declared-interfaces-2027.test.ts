@@ -18,6 +18,11 @@ import { securityChecker } from "../../src/checkers/security.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { registrations } from "../../src/webmcp-registrations.ts";
+import { isListedReasonCode } from "../../src/reason-codes.ts";
+import { reasonSlug } from "../../src/helpers.ts";
+import { type FetchError, RequestRefused, TransportError } from "../../src/fetch-errors.ts";
+import { checkAgentAuthMetadata } from "../../src/checkers/security/agent-auth-metadata.ts";
+import * as Str from "effect/String";
 import { makeStubFetcher, textResult } from "../support/stub-fetcher.ts";
 
 const origin = "https://example.com";
@@ -111,6 +116,18 @@ describe("4.20: the endpoint of a server card", () => {
       "fail",
       "mcp_live_endpoint_missing",
     ],
+    [
+      "an empty URL in a list",
+      { endpoints: [{ type: http, url: "" }] },
+      "fail",
+      "mcp_live_endpoint_missing",
+    ],
+    [
+      "an empty URL in the transport",
+      { transport: { type: http, url: "" } },
+      "fail",
+      "mcp_live_endpoint_missing",
+    ],
     ["an empty list", { remotes: [], endpoints: [] }, "fail", "mcp_live_endpoint_missing"],
   ])("judges a card with %s", (_name, fields, status, reason) =>
     Effect.runPromise(
@@ -122,9 +139,55 @@ describe("4.20: the endpoint of a server card", () => {
     ),
   );
 
-  it("keeps a card that names its transport", () => {
+  it.each<[string, Record<string, JsonValue>]>([
+    [
+      "a local transport before a foreign remote",
+      {
+        transport: { type: http, url: local },
+        remotes: [{ type: http, url: "https://other.example/mcp" }],
+      },
+    ],
+    [
+      "a local transport next to an empty remote",
+      { transport: { type: http, url: local }, remotes: [{}] },
+    ],
+    [
+      "a local HTTP server after a local SSE server",
+      {
+        endpoints: [
+          { type: "sse", url: `${origin}/sse` },
+          { type: http, url: local },
+        ],
+      },
+    ],
+    [
+      "a local HTTP server after a local SSE server in mcpServers",
+      { mcpServers: { a: { type: "sse", url: "/sse" }, b: { type: http, url: "/api/mcp" } } },
+    ],
+    [
+      "a relative remote after a foreign remote",
+      {
+        remotes: [
+          { type: http, url: "https://other.example/mcp" },
+          { type: http, url: "/api/mcp" },
+        ],
+      },
+    ],
+  ])("prefers %s", (_name, fields) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const found = yield* scan({ json: { [cardPath]: { name: "x", ...fields } } });
+        expect(found.posts).toEqual([local]);
+      }),
+    ),
+  );
+
+  it("keeps the server of a card that names its transport", () => {
     const card = { transport: { type: http, url: local }, endpoints: [{ url: "/x" }] };
-    expect(liveProbeCard(origin, card)).toBe(card);
+    expect(liveProbeCard(origin, card)["transport"]).toEqual({
+      type: http,
+      endpoint: local,
+    });
   });
 });
 
@@ -184,6 +247,48 @@ describe("4.5: the API descriptions of the catalog", () => {
     }),
   );
 
+  it.effect("does not measure a description that times out or redirects away", () =>
+    Effect.gen(function* () {
+      const answer = (error: FetchError) =>
+        scan({
+          json: { [catalogUrl]: catalog({ href: api, type: apiType }) },
+          text: { [api]: error },
+        });
+      const slow = yield* answer(new TransportError({ reason: "timeout" }));
+      expect(slow.checkpoints.get("4.5")).toMatchObject({
+        status: "skip",
+        reason_code: "not_measured_timeout",
+      });
+      const away = yield* answer(new RequestRefused({ reason: "cross_origin_redirect" }));
+      expect(away.checkpoints.get("4.5")).toMatchObject({
+        status: "skip",
+        reason_code: "not_measured_unsupported",
+      });
+    }),
+  );
+
+  it.effect("refuses a document without a version number", () =>
+    Effect.gen(function* () {
+      const body = Str.replace(openapi, "3.1.0", "3.not-a-version");
+      const found = yield* scan({
+        json: { [catalogUrl]: catalog({ href: api, type: apiType }) },
+        text: { [api]: textResult(body, { content_type: "application/json" }) },
+      });
+      expect(found.checkpoints.get("4.5")?.status).toBe("fail");
+    }),
+  );
+
+  it.effect("resolves a relative server against the URL of the document", () =>
+    Effect.gen(function* () {
+      const body = Str.replace(openapi, '"paths"', '"servers":[{"url":"./v1"}],"paths"');
+      const found = yield* scan({
+        json: { [catalogUrl]: catalog({ href: api, type: apiType }) },
+        text: { [api]: textResult(body, { content_type: "application/json" }) },
+      });
+      expect(found.urls).toContain(`${origin}/api/v1/api/items`);
+    }),
+  );
+
   it.effect("reads at most three descriptions", () =>
     Effect.gen(function* () {
       const hrefs = Arr.makeBy(6, (index) => `${origin}/api/${index}/openapi.json`);
@@ -214,6 +319,14 @@ describe("4.5: the API descriptions of the catalog", () => {
     ["a card type", { href: "/card", type: "application/mcp-server-card+json" }, false],
     ["an XML schema", { href: "/dataset-schema.xsd", type: "application/xml" }, false],
     ["a docs page", { href: "https://docs.example.net/api/", type: "text/html" }, false],
+    ["a Swagger UI page", { href: "/swagger-ui/index.html", type: "text/html" }, false],
+    ["an XML schema without a type", { href: "/schema.xsd" }, false],
+    [
+      "a specification in /.well-known/",
+      { href: "/.well-known/my-api.json", type: "application/json" },
+      true,
+    ],
+    ["an MCP document", { href: "/.well-known/mcp.json", type: "application/json" }, false],
     ["a text file", { href: "/llms-full.txt", type: "text/plain" }, false],
   ])("reads %s as an API description: %#", (_name, link, expected) =>
     Effect.runPromise(
@@ -249,9 +362,43 @@ describe("4.22: the base of the error probe", () => {
     [["/v1/{file}.json", "/v1/list"], origin],
     [["/llms.txt", "/robots.txt", "/"], "no_api_path"],
     [["/.well-known/agent.json", "/.well-known/health"], "no_api_path"],
-    [[], origin],
+    [[], "no_api_path"],
   ])("of %j is %s", (paths, expected) => {
     expect(base(paths)).toBe(expected);
+  });
+
+  it.each<[string, ReadonlyArray<string>, string]>([
+    ["/api/v1", ["/"], `${origin}/api/v1`],
+    ["/api/v1", ["/search.json"], `${origin}/api/v1`],
+    ["/api/v1/", ["/items/list"], `${origin}/api/v1/items/list`],
+    ["/api/v1", [], `${origin}/api/v1`],
+    ["/", ["/"], "no_api_path"],
+  ])("on the server %s with %j is %s", (server, paths, expected) => {
+    const spec = {
+      servers: [{ url: server }],
+      paths: Rec.fromEntries(Arr.map(paths, (path) => [path, {}])),
+    };
+    const found = apiBase(origin, spec, "api_paths");
+    expect(found.ok ? found.url : found.reason).toBe(expected);
+  });
+
+  it.effect("skips a document whose paths are no object", () =>
+    Effect.gen(function* () {
+      const body = '{"openapi":"3.1.0","info":{"title":"x","version":"1"},"paths":null}';
+      const found = yield* scan({
+        text: {
+          [`${origin}/openapi.json`]: textResult(body, { content_type: "application/json" }),
+        },
+      });
+      expect(found.checkpoints.get("4.22")).toMatchObject({
+        status: "skip",
+        evidence: { skip_reason: "paths_not_a_map" },
+      });
+    }),
+  );
+
+  it("lists the reason code of a missing API path that succeeds", () => {
+    expect(isListedReasonCode(reasonSlug("api_error", "soft_404_in_api"))).toBe(true);
   });
 
   it("keeps the old base under the older rule", () => {
@@ -302,6 +449,11 @@ describe("ia.agent-auth-metadata: the auth documents", () => {
       // The second discovery path counts after other JSON at the first one.
       expect(yield* auth({ [server]: page, [openid]: metadata })).toEqual(["partial", ["auth"]]);
       expect(yield* auth({ [server]: metadata })).toEqual(["partial", ["auth"]]);
+      expect(yield* auth({ [server]: { issuer: "" }, [openid]: metadata })).toEqual([
+        "partial",
+        ["auth"],
+      ]);
+      expect(yield* auth({ [server]: { issuer: "City Council" } })).toEqual(["fail", null]);
     }),
   );
 
@@ -311,6 +463,30 @@ describe("ia.agent-auth-metadata: the auth documents", () => {
       expect(yield* auth({ [resource]: open })).toEqual(["fail", null]);
       const closed = { resource: origin, authorization_servers: [origin] };
       expect(yield* auth({ [resource]: closed })).toEqual(["partial", ["auth"]]);
+    }),
+  );
+});
+
+describe("ia.agent-auth-metadata: the metadata of a named server", () => {
+  it.effect("reads the OpenID document after other JSON at the OAuth path", () =>
+    Effect.gen(function* () {
+      const issuer = "https://login.example.net";
+      const json = {
+        [`${issuer}/.well-known/oauth-authorization-server`]: { name: "Homepage" },
+        [`${issuer}/.well-known/openid-configuration`]: {
+          issuer,
+          token_endpoint: `${issuer}/token`,
+          code_challenge_methods_supported: ["S256"],
+          scopes_supported: ["read"],
+        },
+      };
+      const found = yield* checkAgentAuthMetadata({
+        baseUrl: origin,
+        oauth: undefined,
+        resource: { resource: origin, authorization_servers: [issuer] },
+        securitySchemes: [],
+      }).pipe(Effect.provide(makeStubFetcher({ json }).layer));
+      expect(found.status).toBe("pass");
     }),
   );
 });
@@ -329,6 +505,10 @@ describe("4.1: the execute callback of a WebMCP tool", () => {
     ["get execute() { return run; }", false],
     ["executeAll() {}", false],
     ["run() { execute(); }", false],
+    ["execute() {}, execute: null", false],
+    ["/* runs */ execute() {}", true],
+    ["/** Runs. */\n// now\nasync execute() {}", true],
+    ["// execute() {}\n run() {}", false],
   ])("reads %s as a method: %s", (execute, valid) => {
     const [found] = registrations(tool(execute), "property_or_method");
     expect(found?.valid).toBe(valid);

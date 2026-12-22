@@ -143,18 +143,21 @@ const webFile =
   /^[^{}]*\.(?:atom|css|csv|gif|html?|ico|jpe?g|js|json|md|pdf|png|rss|svg|txt|webmanifest|webp|xml|ya?ml)$/i;
 
 /**
- * The directories of the API paths. A file counts with its directory. The
- * root and `/.well-known` hold the files of a website, not of an API.
+ * The directories of the API paths. A file counts with its directory. On a
+ * server at the root of the site, the root and `/.well-known` hold the files
+ * of a website, not of an API.
  */
 const apiDirectories = (
   paths: ReadonlyArray<ReadonlyArray<string>>,
-): ReadonlyArray<ReadonlyArray<string>> =>
-  Arr.filter(
-    Arr.map(paths, (segments) =>
-      webFile.test(segments.at(-1) ?? "") ? segments.slice(0, -1) : segments,
-    ),
-    (segments) => segments.length > 0 && segments[0] !== ".well-known",
+  serverPath: string,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const directories = Arr.map(paths, (segments) =>
+    webFile.test(segments.at(-1) ?? "") ? segments.slice(0, -1) : segments,
   );
+  return serverPath === ""
+    ? Arr.filter(directories, (segments) => segments.length > 0 && segments[0] !== ".well-known")
+    : directories;
+};
 
 /**
  * The segments of each documented path. `undefined` stands for the raise of
@@ -242,12 +245,13 @@ export const apiBase = (
   if (documented === undefined) {
     return { ok: false, reason: "paths_not_a_map" };
   }
-  const paths = probeBase === "api_paths" ? apiDirectories(documented) : documented;
-  if (documented.length > 0 && paths.length === 0) {
+  const serverPath = trimTrailingSlashes(resolved.path ?? "");
+  const paths = probeBase === "api_paths" ? apiDirectories(documented, serverPath) : documented;
+  if (probeBase === "api_paths" && serverPath === "" && paths.length === 0) {
     return { ok: false, reason: "no_api_path" };
   }
   const prefix = commonPathPrefix(paths);
-  const path = `${trimTrailingSlashes(resolved.path ?? "")}${prefix}`;
+  const path = `${serverPath}${prefix}`;
   const url = uriToString({ ...resolved, path, query: undefined, fragment: undefined });
   return url === undefined ? { ok: false, reason: "invalid_server_url" } : { ok: true, url };
 };
@@ -373,7 +377,7 @@ export const errorResponses = (
     }
     const target = apiBase(baseUrl, openapi, probeBase);
     if (!target.ok) {
-      return target.reason === "paths_not_a_map"
+      return target.reason === "paths_not_a_map" && probeBase === "any_path"
         ? yield* Effect.die(new ApiPathsNotAMap({}))
         : skip(errorId, errorName, target.reason);
     }
