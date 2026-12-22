@@ -594,6 +594,26 @@ const make = Effect.gen(function* () {
       );
     });
 
+  /**
+   * Claims a pending scan before the sweep starts its lost workflow. The new
+   * `updated_at` makes a `replace` plan of an earlier read fail, and it starts
+   * a new grace time for the workflow. `None` means the scan changed after
+   * the read: do not start its workflow.
+   */
+  const claimRepair = (
+    scan: Pick<ScanRow, "id" | "updated_at">,
+  ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "scanning.claimRepair",
+        ScanRow,
+        sql`UPDATE scans SET updated_at = max(${now}, updated_at + 1)
+            WHERE id = ${scan.id} AND status = 'pending' AND updated_at = ${scan.updated_at}
+            RETURNING *`,
+      );
+    });
+
   // Keep the predicate identical to the partial index in migration 0015.
   const staleHeadline = sql`status = 'completed' AND methodology_version = '2027-01'
     AND (ranking_projection_version IS NULL OR ranking_projection_version < 3)`;
@@ -1064,6 +1084,7 @@ const make = Effect.gen(function* () {
     queuePosition,
     staleScans,
     failStaleScan,
+    claimRepair,
     dueRankingHeadlines,
     deferRankingHeadline,
     updateProjection,

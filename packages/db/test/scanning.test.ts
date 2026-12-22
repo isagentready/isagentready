@@ -160,6 +160,24 @@ describe("Scanning.createScans", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  // A second start keeps the status and changes only the times.
+  it.effect("does not replace a running orphan that started again after the read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const scan = yield* pendingScan(site.id);
+      yield* TestClock.setTime(1_000);
+      const orphan = Option.getOrThrow(yield* scanning.markRunning(scan.id));
+      yield* TestClock.setTime(90_000);
+      const resumed = Option.getOrThrow(yield* scanning.markRunning(scan.id));
+      const error = yield* Effect.flip(
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id))).toEqual(resumed);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("starts a monitoring starting scan only from the expected completed scan", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;

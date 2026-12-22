@@ -238,6 +238,7 @@ describe("active scan integrity", () => {
         expect(second.unitsConsumed).toBe(0);
         expect(second.scans[0]?.state).toBe("active");
         expect(second.scans[0]?.scan.id).toBe(scanId);
+        expect(second.scans[0]?.scan.status).toBe("running");
         expect(Option.map(yield* scanning.getScan(scanId), (scan) => scan.status)).toEqual(
           Option.some("running"),
         );

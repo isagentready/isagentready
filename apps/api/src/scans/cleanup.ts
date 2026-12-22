@@ -15,6 +15,9 @@
  *
  * Each failure is a conditional write: a scan that moved on after the read
  * stays as it is. The sweep then stops the container and the workflow.
+ *
+ * A repair claims the scan row before it starts the workflow. A request that
+ * read the scan before the repair then cannot replace it.
  */
 import type { ScanRow } from "@isagentready/db/Rows";
 import { STALE_SCAN_TIMEOUT_MS, Scanning } from "@isagentready/db/Scanning";
@@ -74,6 +77,17 @@ const failStale = (scanId: string, timeoutMs: number) =>
     return true;
   });
 
+/** Starts the lost workflow of a pending scan that did not change after the read. */
+const repair = (scan: ScanRow) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const workflows = yield* ScanWorkflows;
+    if (Option.isNone(yield* scanning.claimRepair(scan))) {
+      return false;
+    }
+    return yield* Effect.isSuccess(workflows.start(scan.id));
+  });
+
 type SweepAction =
   | { readonly _tag: "Keep" }
   | { readonly _tag: "Repair" }
@@ -126,7 +140,7 @@ const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) 
       case "Fail":
         return { failed: (yield* failStale(scan.id, action.timeoutMs)) ? 1 : 0, repaired: 0 };
       case "Repair":
-        return { failed: 0, repaired: (yield* Effect.isSuccess(workflows.start(scan.id))) ? 1 : 0 };
+        return { failed: 0, repaired: (yield* repair(scan)) ? 1 : 0 };
       case "Keep":
         return { failed: 0, repaired: 0 };
       default: {
@@ -152,11 +166,14 @@ export const cleanupScans = (
     // Kept rows (a live workflow that waits for a container) must not hide
     // the rows behind them, so the job reads page after page.
     for (let page = 0; page < settings.maxPages; page += 1) {
-      const candidates = yield* scanning.staleScans({
+      const rows = yield* scanning.staleScans({
         timeoutMs: settings.repairAfterMs,
         limit: settings.batchSize,
         after,
       });
+      // A row that changed after the start of this run is at the end of the
+      // order, for example a repaired scan. The next run checks it.
+      const candidates = Arr.filter(rows, (scan) => scan.updated_at < now);
       for (const scan of candidates) {
         const counts = yield* handleCandidate(scan, now, settings);
         totals.failed += counts.failed;

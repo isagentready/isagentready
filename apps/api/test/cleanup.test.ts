@@ -7,7 +7,8 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 import { cleanupScans, defaultCleanupSettings, STALE_MESSAGE } from "../src/scans/cleanup.ts";
-import { ScanWorkflows } from "../src/scans/initiation.ts";
+import { initiateScans, ScanCreationFailed, ScanWorkflows } from "../src/scans/initiation.ts";
+import { defaultScanLimits } from "../src/scans/quota.ts";
 import { makeRecorder, type Recorder, type TestServices, testServices } from "./support/harness.ts";
 
 const pending = (domain: string) =>
@@ -71,6 +72,83 @@ describe("cleanupScans", () => {
         expect(yield* cleanupScans(defaultCleanupSettings)).toEqual({ failed: 0, repaired: 1 });
         expect(yield* Ref.get(recorder.started)).toEqual([scanId]);
         expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+      }),
+    ),
+  );
+
+  // The request read the scan without a live workflow, then the sweep repaired it.
+  it.effect("a request does not replace a scan that the sweep repaired after the read", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("repaired.example.com");
+        yield* TestClock.adjust("2 minutes");
+        const services = yield* Effect.context<TestServices>();
+        const workflows = yield* ScanWorkflows;
+        const sweep = cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideContext(services),
+          Effect.orDie,
+        );
+        const result = yield* initiateScans(
+          ["repaired.example.com"],
+          { kind: "ip", ip: "198.51.100.7" },
+          { limits: defaultScanLimits, startGraceMs: 60_000 },
+        ).pipe(
+          Effect.provideService(ScanWorkflows, {
+            ...workflows,
+            isLive: (id) => Effect.tap(workflows.isLive(id), () => sweep),
+          }),
+        );
+        expect(result.unitsConsumed).toBe(0);
+        expect(result.scans[0]?.state).toBe("active");
+        expect(result.scans[0]?.scan.id).toBe(scanId);
+        expect(yield* Ref.get(recorder.started)).toEqual([scanId]);
+        expect(yield* Ref.get(recorder.updates)).toEqual([]);
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+      }),
+    ),
+  );
+
+  it.effect("does not start the workflow of a scan that changed after the read", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("replaced.example.com");
+        yield* TestClock.adjust("2 minutes");
+        const scanning = yield* Scanning;
+        const workflows = yield* ScanWorkflows;
+        const result = yield* cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideService(ScanWorkflows, {
+            ...workflows,
+            isLive: (id) => scanning.failScan(id, "replaced").pipe(Effect.orDie, Effect.as(false)),
+          }),
+        );
+        expect(result).toEqual({ failed: 0, repaired: 0 });
+        expect(yield* Ref.get(recorder.started)).toEqual([]);
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["failed", "replaced"]));
+      }),
+    ),
+  );
+
+  // A repair moves the scan to the end of the read order.
+  it.effect("tries each repair one time in a run when the starts fail", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const first = yield* pending("first.example.com");
+        const second = yield* pending("second.example.com");
+        yield* TestClock.adjust("2 minutes");
+        const starts: Array<string> = [];
+        const result = yield* cleanupScans({ ...defaultCleanupSettings, batchSize: 1 }).pipe(
+          Effect.provideService(ScanWorkflows, {
+            isLive: () => Effect.succeed(false),
+            start: (scanId) =>
+              Effect.sync(() => starts.push(scanId)).pipe(
+                Effect.andThen(TestClock.adjust("1 second")),
+                Effect.andThen(Effect.fail(new ScanCreationFailed({ reason: "engine down" }))),
+              ),
+          }),
+        );
+        expect(result).toEqual({ failed: 0, repaired: 0 });
+        expect(starts).toHaveLength(2);
+        expect(new Set(starts)).toEqual(new Set([first, second]));
       }),
     ),
   );
