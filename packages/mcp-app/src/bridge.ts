@@ -117,7 +117,7 @@ export const parentPort = (view: ViewWindow): HostPort => ({
 export interface BridgeHandlers {
   /** Runs after the connection and after each change, with the complete context. */
   readonly onHostContext: (context: HostContext) => void;
-  /** The host refuses the connection. Each later request gives the failure `not_connected`. */
+  /** The host refuses the connection. Each request gives `not_connected` until a new connection. */
   readonly onRefused?: () => void;
   /** The arguments of the tool call that opened the view. */
   readonly onToolInput?: (args: Fields) => void;
@@ -140,6 +140,8 @@ interface BridgeOptions {
 
 export interface Bridge {
   readonly status: () => State["kind"];
+  /** Asks the host for a connection again. Does something only after a refusal. */
+  readonly reconnect: () => void;
   /** Whether the host announces `openLinks`. Synchronous, for use in a click handler. */
   readonly canOpenLinks: () => boolean;
   /** Calls a tool of the MCP server through the host. The default timeout is 30 s. */
@@ -158,6 +160,7 @@ export interface Bridge {
 
 type State =
   | { readonly kind: "connecting" }
+  | { readonly kind: "refused" }
   | { readonly kind: "connected"; readonly capabilities: Fields }
   | { readonly kind: "closed" };
 
@@ -302,6 +305,7 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
   ): Promise<BridgeReply<unknown>> => {
     switch (state.kind) {
       case "connecting":
+      case "refused":
         return Promise.resolve(failed({ kind: "not_connected" }));
       case "closed":
         return Promise.resolve(failed({ kind: "closed" }));
@@ -321,6 +325,8 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
   const connect = (reply: BridgeReply<unknown>): void => {
     // A refused handshake leaves the view unconnected. `onUnknownMessage` still works.
     if (!reply.ok || !isFields(reply.value)) {
+      // A teardown also ends the handshake.
+      state = state.kind === "closed" ? state : { kind: "refused" };
       handlers.onRefused?.();
       return;
     }
@@ -406,20 +412,29 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
   const canOpenLinks = (): boolean =>
     state.kind === "connected" && isFields(state.capabilities["openLinks"]);
 
+  const initialize = (): void =>
+    request(
+      "ui/initialize",
+      {
+        protocolVersion: PROTOCOL_VERSION,
+        appInfo: options.appInfo,
+        appCapabilities: { availableDisplayModes: options.displayModes },
+      },
+      null,
+      connect,
+    );
+
   port.listen(receive);
-  request(
-    "ui/initialize",
-    {
-      protocolVersion: PROTOCOL_VERSION,
-      appInfo: options.appInfo,
-      appCapabilities: { availableDisplayModes: options.displayModes },
-    },
-    null,
-    connect,
-  );
+  initialize();
 
   return {
     status: () => state.kind,
+    reconnect: () => {
+      if (state.kind === "refused") {
+        state = { kind: "connecting" };
+        initialize();
+      }
+    },
     canOpenLinks,
     callTool: (name, args, timeoutMs = TOOL_TIMEOUT_MS) =>
       ask("tools/call", { name, arguments: args }, timeoutMs).then((reply) => {

@@ -14,7 +14,21 @@ export const addressOf = (input: string): Address | null => {
   if (text === "" || !URL.canParse(href)) {
     return null;
   }
-  const { protocol, hostname, origin } = new URL(href);
+  const { protocol, hostname, origin, username, password } = new URL(href);
   const isWeb = protocol === "https:" || protocol === "http:";
-  return isWeb && /^[^.].*\.[^.]+$/u.test(hostname) ? { domain: hostname, url: origin } : null;
+  // The scanner refuses an address with a user name. The view sends no password to a host.
+  const isPublic = username === "" && password === "";
+  return isWeb && isPublic && /^[^.].*\.[^.]+$/u.test(hostname)
+    ? { domain: hostname, url: origin }
+    : null;
+};
+
+/** The host name in the form that the server compares: ASCII, without `www.`. */
+const siteOf = (domain: string): string | undefined =>
+  addressOf(domain)?.domain.replace(/^(?:www\.)+/u, "");
+
+/** Whether two domains are the same site. The server answers for `www.example.com` with `example.com`. */
+export const isSameSite = (left: string, right: string): boolean => {
+  const site = siteOf(left);
+  return site !== undefined && site === siteOf(right);
 };

@@ -13,6 +13,7 @@ import {
   numberOf,
   stringOf,
 } from "../values.ts";
+import { isSameSite } from "./address.ts";
 
 /** The number of issues under "Fix these first". */
 const ISSUE_LIMIT = 5;
@@ -59,7 +60,7 @@ export interface Report {
   readonly methodology: string | null;
   readonly scannedAt: string | null;
   readonly path: string | null;
-  /** The language of the texts, or `null` when the report has only one language. */
+  /** The language of the texts, or `null` when the report does not tell it. */
   readonly language: Language | null;
   /** The reason and the remedy of a site that cannot be measured. */
   readonly blocker: string;
@@ -167,13 +168,20 @@ const scoreOf = (report: Fields): Report["score"] => {
   return value === null || grade === null ? null : { value, grade };
 };
 
-/** `null`: the answer lacks a part of a report. An empty list then does not mean "no issues". */
+const isListOf = (value: unknown, isItem: (item: Fields) => boolean): boolean =>
+  Array.isArray(value) && value.every((item) => isFields(item) && isItem(item));
+
+/** Whether the answer has each part of a report. Without a list, "no issues" can be wrong. */
+const isComplete = (report: Fields, isCurrentContract: boolean): boolean =>
+  isListOf(report["issues"], () => true) &&
+  (!isCurrentContract ||
+    isListOf(report["categories"], (category) => isListOf(category["checkpoints"], () => true)));
+
+/** `null`: the answer lacks a part of a report. */
 const reportOf = (domain: string, report: Fields): Report | null => {
   const isCurrentContract = report["schema_version"] === "4";
   const outcome = outcomeOf(report, isCurrentContract);
-  const isComplete =
-    Array.isArray(report["issues"]) && (!isCurrentContract || Array.isArray(report["categories"]));
-  if (outcome === null || !isComplete) {
+  if (outcome === null || !isComplete(report, isCurrentContract)) {
     return null;
   }
   const path = stringOf(report["report_url"]);
@@ -190,7 +198,7 @@ const reportOf = (domain: string, report: Fields): Report | null => {
     methodology: stringOf(report["methodology_version"]),
     scannedAt: stringOf(report["scanned_at"]),
     path,
-    language: isCurrentContract ? languageIn(path) : null,
+    language: languageIn(path),
     blocker: messageText(gate["blocker"]),
     remedy: messageText(gate["remedy"]),
     issues: listOf(report["issues"])
@@ -248,14 +256,22 @@ export const noAnswer: Failure = { kind: "failed", text: null, cause: { kind: "o
 const REPORT_VERSIONS: ReadonlyArray<unknown> = ["1", "2", "3", "4"];
 const ACTIVE_STATES: ReadonlyArray<unknown> = ["started", "pending", "running"];
 
+/** The domain of a report, also when the report is not complete. `null`: the result is no report. */
+export const reportedDomain = (result: ToolResult): string | null => {
+  const content = fieldsOf(result.structuredContent);
+  return !result.isError && REPORT_VERSIONS.includes(content["schema_version"])
+    ? stringOf(content["domain"])
+    : null;
+};
+
 /** The result of `get_scan_results` or `scan_website`. */
 export const siteResultOf = (result: ToolResult): SiteResult => {
   if (result.isError) {
     return { kind: "failed", text: result.text || null, cause: causeOf(result.meta) };
   }
   const content = fieldsOf(result.structuredContent);
-  const domain = stringOf(content["domain"]);
-  if (domain !== null && REPORT_VERSIONS.includes(content["schema_version"])) {
+  const domain = reportedDomain(result);
+  if (domain !== null) {
     const report = reportOf(domain, content);
     return report === null ? noAnswer : { kind: "report", report };
   }
@@ -263,4 +279,10 @@ export const siteResultOf = (result: ToolResult): SiteResult => {
     return { kind: "not_found" };
   }
   return ACTIVE_STATES.includes(content["state"]) ? { kind: "running" } : noAnswer;
+};
+
+/** The result for `domain`. The report of another site is no answer, so a person never sees it under this name. */
+export const siteResultFor = (domain: string, result: ToolResult): SiteResult => {
+  const answer = siteResultOf(result);
+  return answer.kind === "report" && !isSameSite(domain, answer.report.domain) ? noAnswer : answer;
 };

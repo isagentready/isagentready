@@ -19,6 +19,14 @@ const speak = (host: ReturnType<typeof startHost>, locale: string): Promise<void
 const sendReport = (host: ReturnType<typeof startHost>, name: string): Promise<void> =>
   host.say({ method: "ui/notifications/tool-result", params: fieldsOf(results[name]) });
 
+/** The recorded report without the checks of its first category, which has a failed check. */
+const withoutChecks = (): Fields => {
+  const report = contentOf("v4");
+  const [first, ...rest] = listOf(report["categories"]).map(fieldsOf);
+  const { checkpoints: _, ...category } = first ?? {};
+  return { ...report, categories: [category, ...rest] };
+};
+
 const olderError = {
   content: [{ type: "text", text: "The latest scan uses another report contract." }],
   isError: true,
@@ -26,10 +34,14 @@ const olderError = {
 };
 
 /** The view with a report on the screen. */
-const withReport = async (result: unknown = results["v4"], hostContext: Fields = {}) => {
+const withReport = async (
+  result: unknown = results["v4"],
+  hostContext: Fields = {},
+  domain = "isagentready.com",
+) => {
   const host = startHost();
   await host.connect(hostContext);
-  await host.openSite("isagentready.com");
+  await host.openSite(domain);
   await host.answer(result);
   return host;
 };
@@ -175,7 +187,7 @@ describe("Report", () => {
   });
 
   it("shows no score for a site that cannot be measured", async () => {
-    const host = await withReport(results["blocked"]);
+    const host = await withReport(results["blocked"], {}, "webmcpaudit.com");
     expect(host.text(".notice h2")).toBe(en.notMeasurable);
     expect(host.root.querySelector(".score-value, .tile, .percentage")).toBeNull();
     expect(host.status()).toContain(en.notMeasurable);
@@ -229,10 +241,36 @@ describe("Report", () => {
       { outcome, categories },
       { issues, categories },
       { outcome: { status: "new_outcome" }, issues, categories },
+      { outcome, issues, categories: withoutChecks()["categories"] },
     ]) {
       const host = await withReport({ structuredContent: { ...rest, ...part } });
       expect(host.state()).toBe("report failed");
       expect(host.text(".message p")).toBe(en.noAnswer);
+    }
+  });
+
+  it("shows no report of another site than the one that the person asked for", async () => {
+    const host = await withReport(results["blocked"]);
+    expect([host.state(), host.text("h1")]).toEqual(["report failed", "isagentready.com"]);
+    expect(host.text(".message p")).toBe(en.noAnswer);
+    // The server answers for `www.` with the domain of the site.
+    const canonical = startHost();
+    await canonical.connect();
+    await canonical.openSite("www.isagentready.com");
+    await canonical.answer(results["v4"]);
+    expect(canonical.state()).toBe("report report");
+  });
+
+  it("reads the report when the host sends only a part of it", async () => {
+    const { issues: _, ...withoutIssues } = contentOf("v4");
+    for (const part of [withoutIssues, withoutChecks()]) {
+      const host = startHost();
+      await host.connect();
+      await host.say({
+        method: "ui/notifications/tool-result",
+        params: { structuredContent: part },
+      });
+      expect(host.calls()).toMatchObject([{ args: { domain: "isagentready.com" } }]);
     }
   });
 
@@ -399,8 +437,16 @@ describe("the host", () => {
     await host.say({ id: 1, error: { code: -32_601, message: "Method not found" } });
     expect(host.state()).toBe("report failed");
     expect(host.status()).toContain(en.loadFailed);
+    // Each new request of the person asks the host for a connection again.
     await host.click(".message-actions .button");
-    expect(host.state()).toBe("report failed");
+    expect(host.state()).toBe("report loading");
+    expect(host.sent.map((message) => message["method"])).toEqual([
+      "ui/initialize",
+      "ui/initialize",
+    ]);
+    await host.say({ id: 2, result: { hostCapabilities: {}, hostContext: {} } });
+    await host.answer(results["v4"]);
+    expect(host.state()).toBe("report report");
   });
 
   it("changes the language of the texts, and asks for the report in that language", async () => {
@@ -411,6 +457,14 @@ describe("the host", () => {
     await speak(host, "en-US");
     expect(host.text(".fixes h2")).toBe(en.fixFirst);
     expect(host.calls().at(-1)?.args["locale"]).toBe("en");
+  });
+
+  it("keeps no text of the earlier language for a screen reader", async () => {
+    const host = await withReport(results["notFound"]);
+    expect(host.status()).toBe(en.noScan);
+    await speak(host, "nl");
+    expect(host.text("h2")).toBe(nl.noScan);
+    expect(host.status()).toBe("");
   });
 
   it("uses the newest language when an earlier answer arrives late", async () => {
@@ -516,6 +570,23 @@ describe("the host", () => {
     expect(host.calls()[0]?.args["contract_version"]).toBe("4.0");
     await host.answer(results["v4"]);
     expect(host.all(".notice h2")).toEqual([]);
+  });
+
+  it("reads a report of contract 3.2 again when the language changes", async () => {
+    const host = await withReport(olderError);
+    await host.answer(olderReport);
+    await speak(host, "nl");
+    expect(host.calls().at(-1)?.args).toMatchObject({ contract_version: "4.0", locale: "nl" });
+    await host.answer(olderError);
+    expect(host.calls().at(-1)?.args).toMatchObject({ contract_version: "3.2", locale: "nl" });
+    await host.answer({
+      structuredContent: {
+        ...olderReport.structuredContent,
+        report_url: "/nl/scan/isagentready.com",
+      },
+    });
+    expect(host.state()).toBe("report report");
+    expect(host.root.querySelector("a.button")?.getAttribute("href")).toContain("/nl/scan/");
   });
 
   it("opens a link of the site, and shows its address when it cannot", async () => {

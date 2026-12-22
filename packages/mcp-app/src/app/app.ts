@@ -21,7 +21,7 @@ import { stringOf } from "../values.ts";
 import { addressOf } from "./address.ts";
 import type { AppConfig } from "./config.ts";
 import { homeView } from "./home.ts";
-import { noAnswer, type Report, type SiteResult, siteResultOf } from "./report.ts";
+import { noAnswer, type Report, reportedDomain, type SiteResult, siteResultFor } from "./report.ts";
 import { reportView } from "./report-view.ts";
 import {
   type AppState,
@@ -91,9 +91,19 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   /** `openai/locale` of the call that opened the view, for a host that gives no locale in its context. */
   let callLocale: string | null = null;
   let connected: () => void = () => undefined;
-  const connection = new Promise<void>((resolve) => {
-    connected = resolve;
-  });
+  const nextAnswer = (): Promise<void> =>
+    new Promise((resolve) => {
+      connected = resolve;
+    });
+  let connection = nextAnswer();
+  /** Waits for the answer of the host to the connection. After a refusal, it asks the host again. */
+  const whenConnected = (): Promise<void> => {
+    if (bridge.status() === "refused") {
+      connection = nextAnswer();
+      bridge.reconnect();
+    }
+    return connection;
+  };
 
   const uiOf = (): Ui => {
     const language = languageOf(context.locale ?? callLocale);
@@ -257,7 +267,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       locale,
     });
     if (reply.ok) {
-      return siteResultOf(reply.value);
+      return siteResultFor(domain, reply.value);
     }
     return reply.failure.kind === "closed" ? null : noAnswer;
   };
@@ -272,7 +282,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     state = replace(state, screen);
     const { id } = current(state);
     const isShown = (): boolean => current(state).id === id;
-    await connection;
+    await whenConnected();
     if (!isShown()) {
       return;
     }
@@ -324,6 +334,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       keepInput();
       // A new number: the answer to a request in the earlier language does nothing.
       state = replace(state, current(state).screen);
+      // The text for a screen reader has the earlier language, and is no news.
+      status.textContent = "";
       redraw(render);
       readWhenNeeded();
     }
@@ -355,9 +367,9 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     applyLocale(() => {
       callLocale = stringOf(result.meta["openai/locale"]) ?? callLocale;
     });
-    const opened = siteResultOf(result);
-    if (opened.kind === "report") {
-      openReport(opened.report.domain);
+    const address = addressOf(reportedDomain(result) ?? "");
+    if (address !== null) {
+      openReport(address.domain);
     }
   };
 

@@ -28,7 +28,7 @@ The HTML has one slot for a JSON config. The Worker fills the slot for each requ
 `connectBridge` speaks the MCP Apps protocol `2026-01-26`: JSON-RPC over `postMessage`.
 
 - `parentPort` accepts a message only when `event.source` is the parent window. Another window can also post to the view, so do not loosen this check.
-- The client sends `ui/initialize`. `ui/notifications/initialized` is the first message after the answer. This step has no timeout, so a slow host can still connect. When the host answers with an error, the client calls `onRefused`.
+- The client sends `ui/initialize`. `ui/notifications/initialized` is the first message after the answer. This step has no timeout, so a slow host can still connect. When the host answers with an error, the client calls `onRefused`. `reconnect` then sends `ui/initialize` again.
 - `callTool`, `openLink` and `updateModelContext` give a `BridgeReply`: a value, or a failure with a `kind`. They never reject.
 - A tool call ends after 30 seconds, or after the time that the caller gives. A model context update ends after 10 seconds. `openLink` has no timeout, because the host can ask the user first.
 - The client ignores an answer that arrives after the timeout. An answer of another shape gives the failure `malformed`. Arguments that `postMessage` cannot copy give the failure `not_sent`.
@@ -70,8 +70,10 @@ Rules of the view:
 - The view asks for report contract 4.0. When the tool answers with the reason `report_contract`, the view asks for contract 3.2. A scan of an older methodology then shows without categories.
 - The state is in memory only. The view writes no storage and no cookie.
 - Each request has a number. The view ignores an answer to an earlier request, and an answer for a screen that is gone. A screen that is gone sends no request.
-- An answer that lacks a part of a report is an error. An empty list of issues then never means "no issues" by accident.
-- A host can send a report to the view. That report can lack checks or have another language, so the view takes only its domain and reads the report itself.
+- An answer that lacks a part of a report is an error. This includes a category without its checks. An empty list then never means "no issues" by accident.
+- A report of another site than the one of the request is an error. `www.example.com` and `example.com` are the same site, as on the server.
+- When the host refused the connection, the next request of the person asks for it again.
+- A host can send a report to the view. That report can lack checks or have another language, so the view takes only its domain, also from an incomplete report, and reads the report itself.
 - The language comes from the locale of the host context. Without one, the view uses `openai/locale` of the call that opened it, and then English. A report in another language than the view stays on the screen until the view has read it again. When that read fails, the report stays. The open rows and the place of the focus stay too.
 - The address field is no `form`. A host gives the iframe no `allow-forms`, and the browser then drops the submit event.
 - "Back" and Escape go to the screen before. The focus goes to the heading of the new screen. One polite live region announces a result.

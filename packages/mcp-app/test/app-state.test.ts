@@ -1,6 +1,6 @@
 /** The pure parts of the app view: the address, the state and the report. */
 import { describe, expect, it } from "@effect/vitest";
-import { addressOf } from "../src/app/address.ts";
+import { addressOf, isSameSite } from "../src/app/address.ts";
 import { noAnswer, siteResultOf } from "../src/app/report.ts";
 import {
   type AppState,
@@ -43,9 +43,20 @@ describe("addressOf", () => {
       "ftp://isagentready.com",
       "javascript:alert(1)",
       "example.",
+      "https://user@example.com/",
+      "https://user:secret@example.com/",
     ]) {
       expect(addressOf(input), input).toBeNull();
     }
+  });
+});
+
+describe("isSameSite", () => {
+  it("compares two domains as the server does", () => {
+    expect(isSameSite("www.isagentready.com", "IsAgentReady.com")).toBe(true);
+    expect(isSameSite("xn--mnchen-3ya.de", "münchen.de")).toBe(true);
+    expect(isSameSite("docs.isagentready.com", "isagentready.com")).toBe(false);
+    expect(isSameSite("", "")).toBe(false);
   });
 });
 
@@ -121,7 +132,7 @@ describe("siteResultOf", () => {
     const report = {
       ...contentOf("v4"),
       overall_score: "73",
-      categories: [{ percentage: Number.NaN }],
+      categories: [{ percentage: Number.NaN, checkpoints: [] }],
     };
     expect(siteResult(report)).toMatchObject({
       report: { score: null, categories: [{ percentage: null, state: "unavailable" }] },

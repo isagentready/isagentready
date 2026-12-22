@@ -103,7 +103,7 @@ describe("the handshake", () => {
     const seen: Array<string> = [];
     const host = scriptedHost({ onRefused: () => seen.push("refused") });
     host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_601, message: "Method not found" } });
-    expect(host.bridge.status()).toBe("connecting");
+    expect(host.bridge.status()).toBe("refused");
     expect(seen).toEqual(["refused"]);
     host.bridge.notifySize({ width: 1, height: 1 });
     const failure = { ok: false, failure: { kind: "not_connected" } };
@@ -111,6 +111,23 @@ describe("the handshake", () => {
     expect(await host.bridge.openLink("https://isagentready.com/")).toEqual(failure);
     expect(await host.bridge.updateModelContext([])).toEqual(failure);
     expect(host.sent).toHaveLength(1);
+  });
+
+  it("asks for a connection again only after a refusal", () => {
+    const host = scriptedHost();
+    host.bridge.reconnect();
+    expect(host.sent).toHaveLength(1);
+    host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_000, message: "Not ready" } });
+    host.bridge.reconnect();
+    host.bridge.reconnect();
+    expect(host.sent.map((message) => message["method"])).toEqual([
+      "ui/initialize",
+      "ui/initialize",
+    ]);
+    host.say({ jsonrpc: "2.0", id: 2, result: { hostCapabilities: {}, hostContext: {} } });
+    expect(host.bridge.status()).toBe("connected");
+    host.bridge.reconnect();
+    expect(host.sent).toHaveLength(3);
   });
 });
 

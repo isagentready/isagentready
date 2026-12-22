@@ -38,6 +38,8 @@ const toolError = (text: string, reason: Fields): HostReply => ({
 interface Scenario {
   readonly reply: HostReply;
   readonly state: string;
+  /** The site that the person asks for. The default is `isagentready.com`. */
+  readonly site?: string;
 }
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
@@ -49,7 +51,11 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     },
     state: "report",
   },
-  "not measurable": { reply: result("blocked"), state: "report" },
+  "not measurable": {
+    reply: result("blocked"),
+    state: "report",
+    site: "webmcpaudit.com",
+  },
   "not found": { reply: result("notFound"), state: "not_found" },
   running: { reply: result("started"), state: "running" },
   loading: { reply: { kind: "silent" }, state: "loading" },
@@ -118,8 +124,8 @@ const openView = async (
 const waitForState = (frame: Frame, state: string): Promise<unknown> =>
   frame.waitForSelector(`#app[data-state="${state}"]`, WAIT);
 
-const openSite = async (frame: Frame, state: string): Promise<void> => {
-  await frame.fill("#website", "isagentready.com");
+const openSite = async (frame: Frame, state: string, site = "isagentready.com"): Promise<void> => {
+  await frame.fill("#website", site);
   await frame.click(".address button");
   await waitForState(frame, state);
 };
@@ -181,7 +187,7 @@ describe("each state of the app view", () => {
               await view.frame.click(".address button");
               await checkScreen(view, "home with a refused address");
             }
-            await openSite(view.frame, scenario.state);
+            await openSite(view.frame, scenario.state, scenario.site);
             await view.frame.evaluate(() =>
               document.querySelectorAll("details").forEach((details) => {
                 details.open = true;
