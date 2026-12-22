@@ -1,7 +1,8 @@
 /**
  * The stale-audit sweep: the Cron Trigger of each 5 minutes. Port of
- * `Lifeline` for the `audits` queue. `rescueAuditRuns` fails a run whose
- * attempts are spent and returns the runs to start again.
+ * `Lifeline` for the `audits` queue. `rescueAuditRuns` ends a run
+ * with a usable stored report or without an attempt left, and returns the runs
+ * to start again.
  *
  * The instance id of an attempt does not change while a run waits, and the
  * workflow engine does not start an instance with an id that it knows. So a
@@ -11,7 +12,7 @@
  */
 import type { QueryError } from "@isagentready/db/Errors";
 import { MAX_ATTEMPTS, type SiteAudits } from "@isagentready/db/SiteAudits";
-import { rescueAuditRuns } from "@isagentready/site-audits/runs";
+import { type ReportStore, rescueAuditRuns } from "@isagentready/site-audits/runs";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import type { AuditRunnerGateway } from "./engine.ts";
@@ -26,15 +27,15 @@ import {
 export const rescueAudits: Effect.Effect<
   void,
   QueryError,
-  SiteAudits | AuditWorkflows | AuditAdmission | AuditRunnerGateway
+  SiteAudits | ReportStore | AuditWorkflows | AuditAdmission | AuditRunnerGateway
 > = Effect.gen(function* () {
   const rescue = yield* rescueAuditRuns;
   const workflows = yield* AuditWorkflows;
   const admission = yield* AuditAdmission;
   const { staleMs } = auditAdmissionPolicy(yield* AuditPipelineConfig);
   const now = yield* Clock.currentTimeMillis;
-  // An abandoned run frees its slot and its container now, not at the end of the lease. Its attempts
-  // are spent, so the last attempt has the number `MAX_ATTEMPTS`.
+  // An abandoned run frees its slot and its container now, not at the end of the lease. It does
+  // not start again, so no attempt has a number above `MAX_ATTEMPTS`.
   yield* Effect.forEach(rescue.abandoned, (runId) => endAttempt({ runId, attempt: MAX_ATTEMPTS }), {
     discard: true,
   });
@@ -43,9 +44,13 @@ export const rescueAudits: Effect.Effect<
     Effect.map(admission.holds(start.run.id, staleMs), (held) => !held),
   );
   yield* Effect.forEach(lost, (start) => workflows.restart(start.run, now), { discard: true });
-  if (rescue.failed.length > 0 || lost.length > 0) {
+  if (rescue.abandoned.length > 0 || lost.length > 0) {
     yield* Effect.logInfo("Stale audits").pipe(
-      Effect.annotateLogs({ failed: rescue.failed.length, restarted: lost.length }),
+      Effect.annotateLogs({
+        completed: rescue.completed.length,
+        failed: rescue.failed.length,
+        restarted: lost.length,
+      }),
     );
   }
 });

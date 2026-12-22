@@ -27,7 +27,7 @@ import {
   auditStep,
   type ClaimedRun,
   claimAuditRun,
-  failAuditRun,
+  endAuditRun,
   failUnclaimedRun,
   ReportStore,
   skipAuditPage,
@@ -223,7 +223,7 @@ type StepResult = typeof StepResult.Type;
 
 const attemptReplaced = { _tag: "Stop", reason: "attempt_replaced" } as const;
 
-/** The hard stop of the audit: the run fails when its time since the claim passed the deadline. */
+/** The hard stop of the audit: the run ends when its time since the claim passed the deadline. */
 const pastDeadline = ({ started_at: startedAt }: SiteAuditRunRow, deadlineMs: number) =>
   Effect.map(Clock.currentTimeMillis, (now) => startedAt !== null && now - startedAt > deadlineMs);
 
@@ -241,6 +241,16 @@ const outcomeOf = (outcome: Effect.Success<ReturnType<typeof auditStep>>): StepR
     }
   }
 };
+
+/**
+ * Ends the claimed run: with the report that this attempt stored, else as
+ * failed. When R2 does not answer, the workflow stops, and the rescue pass
+ * ends the run or starts it again.
+ */
+const endClaimed = (claimed: ClaimedRun, reason: string) =>
+  endAuditRun(claimed, reason).pipe(
+    Effect.catchTag("@isagentready/db/ScanDocumentError", Effect.die),
+  );
 
 /** One audit step. It renews the slot of the run first. */
 const runStep = (payload: AuditWorkflowPayload, name: string) =>
@@ -269,8 +279,10 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
       }
       const before = found.value.run;
       if (yield* pastDeadline(before, settings.auditDeadlineMs)) {
-        yield* failAuditRun(claimed, "timeout");
-        return { _tag: "Finished" as const, status: "failed" as const };
+        return Option.match(yield* endClaimed(claimed, "timeout"), {
+          onNone: () => attemptReplaced,
+          onSome: (status) => ({ _tag: "Finished" as const, status }),
+        });
       }
       return yield* auditStep(claimed).pipe(
         Effect.map(outcomeOf),
@@ -311,7 +323,7 @@ const failStep = (claimed: ClaimedRun, reason: string) =>
   Activity.make({
     name: `fail/${reason}`,
     error: InfraError,
-    execute: Effect.asVoid(failAuditRun(claimed, reason)),
+    execute: Effect.asVoid(endClaimed(claimed, reason)),
   });
 
 /** Fails the run of an instance that got no slot. `false`: the place belongs to another instance. */
