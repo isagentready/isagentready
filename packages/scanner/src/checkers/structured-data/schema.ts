@@ -12,9 +12,9 @@ import {
   getTypes,
   hasProp,
   type JsonObject,
+  objectSize,
   prop,
   uniq,
-  usableSchemaValue,
   usableText,
 } from "./json-ld.ts";
 import {
@@ -239,6 +239,23 @@ export const organizationCheckpoint = (
 };
 
 // ── 2.3 ─────────────────────────────────────────────────────────────────
+
+/** `usable_schema_value?/1`. */
+// Each required property of a primary type is `name`, `headline` or
+// `address`, so no input reaches this rule today, in Elixir either. It stays
+// for a change of the required properties.
+const usableSchemaValue = (value: JsonValue | undefined): boolean => {
+  if (typeof value === "string") {
+    return usableText(value);
+  }
+  if (isJsonArray(value)) {
+    return value.length > 0;
+  }
+  if (isJsonObject(value)) {
+    return objectSize(value) > 0;
+  }
+  return value !== undefined && value !== null;
+};
 
 const addressProperties: ReadonlyArray<string> = [
   "streetAddress",

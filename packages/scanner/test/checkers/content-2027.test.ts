@@ -138,6 +138,34 @@ describe("ia.site-identity-schema", () => {
 
   const notTheSite: ReadonlyArray<readonly [string, string]> = [
     [
+      "a list entry with a query",
+      page(`"mainEntity":{"@type":"ItemList","itemListElement":[${hotel("/?hotel=guest")}]}`),
+    ],
+    [
+      "a publisher of a list entry",
+      page(
+        `"mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"Book","publisher":${hotel("/publishers/press")}}]}`,
+      ),
+    ],
+    [
+      "a node with a type of its own context",
+      page(
+        `"publisher":{"@context":{"Hotel":"https://other.example/Hotel"},"@type":"Hotel","name":"x","url":"/"}`,
+      ),
+    ],
+    ["a url with a tab", page(`"publisher":${hotel("/\\t/other.example/")}`)],
+    [
+      "a url with a backslash before the host",
+      page(`"publisher":${hotel("https://other.example\\\\@example.com/")}`),
+    ],
+    ["a url with an invalid port", page(`"publisher":${hotel("https://example.com:bad/")}`)],
+    ["a blank name in a list", page(`"publisher":{"@type":"Hotel","name":[" "],"url":"/"}`)],
+    [
+      "a blank name with a language",
+      page(`"publisher":{"@type":"Hotel","name":{"@value":" ","@language":"en"},"url":"/"}`),
+    ],
+    ["a name that is false", page(`"publisher":{"@type":"Hotel","name":false,"url":"/"}`)],
+    [
       "a list entry",
       page(`"mainEntity":{"@type":"ItemList","itemListElement":[${hotel("/hotels/guest")}]}`),
     ],
@@ -164,6 +192,20 @@ describe("ia.site-identity-schema", () => {
 
   const theSite: ReadonlyArray<readonly [string, string]> = [
     [
+      "a url as a node reference",
+      page(`"publisher":{"@type":"Hotel","name":"x","url":{"@id":"https://example.com/"}}`),
+    ],
+    [
+      "a url in a list",
+      page(
+        `"publisher":{"@type":"Hotel","name":"x","url":["https://other.example/","https://example.com/"]}`,
+      ),
+    ],
+    [
+      "a name with a language",
+      page(`"publisher":{"@type":"Hotel","name":{"@value":"x","@language":"en"},"url":"/"}`),
+    ],
+    [
       "a seller with the url of the site root",
       page(`"offers":{"@type":"Offer","seller":${hotel("https://www.example.com/")}}`),
     ],
@@ -186,14 +228,25 @@ describe("ia.site-identity-schema", () => {
     }),
   );
 
-  it.effect("reads a url with a long run of slashes in linear time", () =>
+  it.effect("does not read a very long url", () =>
     Effect.gen(function* () {
-      const long = `https://example.com${repeat("/", 200_000)}x`;
-      expect(statusOf(yield* identity(page(`"offers":{"seller":${hotel(long)}}`)))).toEqual([
-        "partial",
-        1,
-      ]);
-      expect(statusOf(yield* identity(page(`"publisher":${hotel(long)}`)))).toEqual(["pass", 2]);
+      for (const run of [repeat("/", 200_000), repeat("]", 200_000)]) {
+        const long = hotel(`https://example.com${run}x`);
+        expect(statusOf(yield* identity(page(`"publisher":${long}`)))).toEqual(["partial", 1]);
+      }
+    }),
+  );
+
+  it.effect("names only the nodes of the site in the evidence of a pass", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          `{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"x","url":"https://example.com"},{"@type":"Hotel","name":"Other","url":"https://other.example","logo":"https://other.example/logo.png"}]}`,
+        ),
+      );
+      expect(Option.map(found, (value) => [value.status, value.details_bindings])).toEqual(
+        Option.some(["pass", { types: "WebSite" }]),
+      );
     }),
   );
 
@@ -205,7 +258,12 @@ describe("ia.site-identity-schema", () => {
       const graph = yield* identity(
         withJsonLd(`{"@context":"https://schema.org","@graph":[${other},${own}]}`),
       );
-      for (const found of [nested, graph]) {
+      const incomplete = yield* identity(
+        withJsonLd(
+          `{"@context":"https://schema.org","@graph":[{"@type":"Corporation","name":"Guest"},${own}]}`,
+        ),
+      );
+      for (const found of [nested, graph, incomplete]) {
         expect(Option.map(found, (value) => [value.reason_code, value.details])).toEqual(
           Option.some([
             "organization_schema_missing_properties",

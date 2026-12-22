@@ -10,8 +10,7 @@ import { keepsSchemaContext } from "../../html-metadata.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { pushReversed } from "../../stack.ts";
 import { trimTrailingSlashes } from "../../text.ts";
-import { parseUri, type Uri } from "../../uri.ts";
-import { getTypes, hasProp, type JsonObject, prop, usableSchemaValue } from "./json-ld.ts";
+import { getTypes, hasProp, type JsonObject, prop, usableText } from "./json-ld.ts";
 import { isOrganizationType } from "./organization-types.ts";
 
 /** `WebSite`, `Organization`, or a schema.org subtype of `Organization`. */
@@ -20,52 +19,74 @@ export const isSiteIdentityType = (type: string): boolean =>
 
 const isIdentityNode = (node: JsonObject): boolean => Arr.some(getTypes(node), isSiteIdentityType);
 
+/** A text, a number, or a JSON-LD value object or language map with a text. */
+const hasText = (value: JsonValue): boolean => {
+  if (isJsonObject(value)) {
+    const literal = prop(value, "@value");
+    return literal === undefined ? Arr.some(Rec.values(value), usableText) : usableText(literal);
+  }
+  return typeof value === "number" || usableText(value);
+};
+
+/** The values of a property: JSON-LD gives one value or a list the same meaning. */
+const valuesOf = (node: JsonObject, key: string): ReadonlyArray<JsonValue> => {
+  const value = prop(node, key);
+  if (value === undefined) {
+    return [];
+  }
+  return isJsonArray(value) ? value : [value];
+};
+
 /** A blank or empty `name` counts as no name. */
 const withUsableName = (node: JsonObject): JsonObject =>
-  usableSchemaValue(prop(node, "name")) ? node : Rec.remove(node, "name");
+  Arr.some(valuesOf(node, "name"), hasText) ? node : Rec.remove(node, "name");
 
 const withoutWww = (host: string): string =>
   Str.startsWith(host, "www.") ? Str.slice(host, 4) : host;
 
-const withoutEndSlash = (path: string | undefined): string => trimTrailingSlashes(path ?? "");
-
-/** A path that starts with one slash. A browser reads a backslash as a slash, so it is not valid. */
-const rootRelative = /^\/(?![/\\])[^\\]*$/;
+const maxUrlLength = 2_048;
+const maxUrlValues = 10;
 
 /**
- * The host and the path of a `url` value. A root-relative path is on the host
- * of the page. Another relative value, such as a placeholder "x", has no host.
+ * An HTTP(S) URL or a path from the root. A placeholder such as "x" is not a
+ * URL of the site. A browser drops a control character and reads a backslash
+ * as a slash, so a value with one of them can go to another host.
  */
-const nodeLocation = (
-  node: JsonObject,
-  page: Uri,
-): { readonly host: string; readonly path: string | undefined } | undefined => {
-  const url = prop(node, "url");
-  if (typeof url !== "string") {
-    return undefined;
-  }
-  const value = trim(url);
-  const uri = parseUri(value);
-  const host = rootRelative.test(value) ? page.host : uri.host;
-  return host === undefined ? undefined : { host, path: uri.path };
-};
+const siteUrlPattern = /^(?:https?:)?\/[^\\\p{Cc}]*$/iu;
 
-interface NestedValue {
-  readonly key: string;
-  readonly value: JsonValue;
+/** The URLs of the `url` property: a text or a node reference, one or a list. */
+const nodeUrls = (node: JsonObject, pageUrl: string): ReadonlyArray<URL> =>
+  Arr.flatMap(Arr.take(valuesOf(node, "url"), maxUrlValues), (item) => {
+    const value = isJsonObject(item) ? prop(item, "@id") : item;
+    if (typeof value !== "string" || value.length > maxUrlLength) {
+      return [];
+    }
+    const text = trim(value);
+    const url = siteUrlPattern.test(text) ? URL.parse(text, pageUrl) : null;
+    return url === null ? [] : [url];
+  });
+
+/** The path and the query, without the end slashes of the path. */
+const pageOf = (url: URL): string => `${trimTrailingSlashes(url.pathname)}${url.search}`;
+
+interface NestedNode {
+  readonly node: JsonObject;
+  /** The node is the `publisher` of an entity itself, not of an item inside it. */
+  readonly publisher: boolean;
 }
 
 /** The keys whose value is not a node: a context definition and a literal. */
 const isNodeKey = (key: string): boolean => key !== "@context" && key !== "@value";
 
-const childValues = ({ key, value }: NestedValue): ReadonlyArray<NestedValue> => {
+/** The values directly inside a list or an object. */
+const childValues = (value: JsonValue): ReadonlyArray<JsonValue> => {
   if (isJsonArray(value)) {
-    return Arr.map(value, (item) => ({ key, value: item }));
+    return value;
   }
   return isJsonObject(value)
     ? Arr.map(
-        Arr.filter(Rec.toEntries(value), ([name]) => isNodeKey(name)),
-        ([name, item]) => ({ key: name, value: item }),
+        Arr.filter(Rec.toEntries(value), ([key]) => isNodeKey(key)),
+        ([, item]) => item,
       )
     : [];
 };
@@ -76,25 +97,21 @@ const leavesSchema = (value: JsonValue): boolean => {
   return context !== undefined && !keepsSchemaContext(context);
 };
 
-/** Each identity node inside an entity, with the property that holds it, in document order. */
-const nestedIdentityNodes = (
-  entities: ReadonlyArray<JsonObject>,
-): ReadonlyArray<{ readonly key: string; readonly node: JsonObject }> => {
-  const found: Array<{ readonly key: string; readonly node: JsonObject }> = [];
-  const stack: Array<NestedValue> = [];
-  pushReversed(
-    stack,
-    Arr.flatMap(entities, (entity) => childValues({ key: "", value: entity })),
-  );
+/** Each identity node inside an entity, in document order. */
+const nestedIdentityNodes = (entities: ReadonlyArray<JsonObject>): ReadonlyArray<NestedNode> => {
+  const publishers = new Set(Arr.flatMap(entities, (entity) => valuesOf(entity, "publisher")));
+  const found: Array<NestedNode> = [];
+  const stack: Array<JsonValue> = [];
+  pushReversed(stack, Arr.flatMap(entities, childValues));
   while (stack.length > 0) {
-    const current = stack.pop();
-    if (current === undefined || leavesSchema(current.value)) {
+    const value = stack.pop();
+    if (value === undefined || leavesSchema(value)) {
       continue;
     }
-    if (isJsonObject(current.value) && isIdentityNode(current.value)) {
-      found.push({ key: current.key, node: withUsableName(current.value) });
+    if (isJsonObject(value) && isIdentityNode(value)) {
+      found.push({ node: withUsableName(value), publisher: publishers.has(value) });
     }
-    pushReversed(stack, childValues(current));
+    pushReversed(stack, childValues(value));
   }
   return found;
 };
@@ -102,56 +119,54 @@ const nestedIdentityNodes = (
 export interface SiteIdentityNodes {
   /** The nodes that the checkpoint reports. */
   readonly nodes: ReadonlyArray<JsonObject>;
-  /** One of the nodes has a `name` and a `url` on the host of the site. */
+  /** The nodes have a `name` and a `url` on the host of the site. */
   readonly own: boolean;
 }
 
 /**
  * The identity nodes of a homepage. Each entity of an identity type counts. A
- * node inside another node counts in two cases only, because a list of hotels
- * or sellers does not identify the site:
+ * node inside an entity counts in two cases only, because a list of hotels or
+ * sellers does not identify the site:
  *
- * - it is a `publisher`;
+ * - it is the `publisher` of the entity;
  * - its `url` is the root of the site or the homepage itself.
  *
  * Without an identity of the site, the nodes are those that the owner must
- * repair: a node on this site that lacks a name goes before a complete node of
- * another site.
+ * repair: a node of this site that lacks a name goes before all other nodes.
  */
 export const siteIdentityNodes = (
   entities: ReadonlyArray<JsonObject>,
   domain: string,
   pageUrl: string,
 ): SiteIdentityNodes => {
-  const page = parseUri(pageUrl);
-  const homePaths = ["", withoutEndSlash(page.path)];
+  const page = URL.parse(pageUrl);
+  const homePages = page === null ? [""] : ["", pageOf(page)];
   const siteHost = withoutWww(downcase(domain));
-  const sitePath = (node: JsonObject): string | undefined => {
-    const location = nodeLocation(node, page);
-    return location !== undefined && withoutWww(downcase(location.host)) === siteHost
-      ? withoutEndSlash(location.path)
-      : undefined;
-  };
-  const isOwn = (node: JsonObject): boolean => sitePath(node) !== undefined;
+  const siteUrls = (node: JsonObject): ReadonlyArray<URL> =>
+    Arr.filter(nodeUrls(node, pageUrl), (url) => withoutWww(url.hostname) === siteHost);
+  const isOwn = (node: JsonObject): boolean => siteUrls(node).length > 0;
   const isComplete = (node: JsonObject): boolean => hasProp(node, "name") && isOwn(node);
 
   const top = Arr.map(Arr.filter(entities, isIdentityNode), withUsableName);
-  if (Arr.some(top, isComplete)) {
-    return { nodes: top, own: true };
+  const topOwn = Arr.filter(top, isComplete);
+  if (topOwn.length > 0) {
+    return { nodes: topOwn, own: true };
   }
   const nested = Arr.map(
-    Arr.filter(nestedIdentityNodes(entities), ({ key, node }) => {
-      const path = sitePath(node);
-      return key === "publisher" || (path !== undefined && homePaths.includes(path));
-    }),
+    Arr.filter(
+      nestedIdentityNodes(entities),
+      ({ node, publisher }) =>
+        publisher || Arr.some(siteUrls(node), (url) => homePages.includes(pageOf(url))),
+    ),
     ({ node }) => node,
   );
-  const complete = Arr.filter(nested, isComplete);
-  if (complete.length > 0) {
-    return { nodes: complete, own: true };
+  const nestedOwn = Arr.filter(nested, isComplete);
+  if (nestedOwn.length > 0) {
+    return { nodes: nestedOwn, own: true };
   }
-  const reported = top.length > 0 ? top : nested;
-  const hasOtherSite = Arr.some(reported, (node) => hasProp(node, "name") && hasProp(node, "url"));
-  const nameless = hasOtherSite ? Arr.filter([...top, ...nested], isOwn) : [];
-  return { nodes: nameless.length > 0 ? nameless : reported, own: false };
+  const nameless = Arr.filter([...top, ...nested], isOwn);
+  if (nameless.length > 0) {
+    return { nodes: nameless, own: false };
+  }
+  return { nodes: top.length > 0 ? top : nested, own: false };
 };
