@@ -215,11 +215,13 @@ The Worker runs `cleanupScans` each minute. `StaleScanCleanupJob` ran each 5 min
 | --- | --- | --- | --- |
 | `pending` | yes | any | none: it waits in the scanner queue (at most 30 minutes) |
 | `pending` | no | over 1 minute | start the workflow (repair) |
-| `pending` | no | over 5 minutes | fail, stop |
+| `pending` | no | over 5 minutes, and no change in the last minute | fail, stop |
 | `running` | no | over 5 minutes | fail, stop |
 | `running` | yes | over 30 minutes | fail, stop |
 
-A live workflow can keep a scan running while it waits for a container: 40 tries of 15 s, then three attempts of 150 s. The 30-minute limit covers that with a margin. Each failure is a conditional write with the same cutoff, so a scan that moved on after the read stays as it is.
+A live workflow can keep a scan running while it waits for a container: 40 tries of 15 s, then three attempts of 150 s. The 30-minute limit covers that with a margin. Each failure is a conditional write with the same cutoff. It also checks the `status` and `updated_at` that the run read, so a scan that changed after the read stays as it is.
+
+A repair first sets a new `updated_at` on the pending scan, on the condition that the row did not change after the read. Then it starts the workflow. A request or another run that read the scan before the repair thus cannot replace it or fail it. The new `updated_at` also starts a new grace time of 1 minute, in which a request does not replace the scan and a run does not fail it. One run handles each scan at most one time.
 
 The job reads the candidates in pages of 100, oldest change first, up to 20 pages. Scans that it keeps (a live workflow that waits for a container) therefore cannot hide a dead scan behind them. A stop that fails (for example a workflow instance that is gone) only logs: the D1 state already decides the scan.
 

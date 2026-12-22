@@ -92,13 +92,19 @@ export interface ScanCompletion {
  * - `new`: no active scan and no completed scan inside the cooldown.
  * - `fresh`: no active scan (`force_fresh`).
  * - `replace`: fail the orphan active scan first, then start (`replace_scan`).
+ *   `orphan` is the row that the caller read. The plan fails when the orphan
+ *   changed after the read, for example when its workflow marked it running.
  * - `starting`: the newest relevant scan is the expected completed scan, or
  *   there is none (`expected_completed_scan_id`).
  */
 export type ScanPlan =
   | { readonly kind: "new"; readonly websiteId: string }
   | { readonly kind: "fresh"; readonly websiteId: string }
-  | { readonly kind: "replace"; readonly websiteId: string; readonly orphanScanId: string }
+  | {
+      readonly kind: "replace";
+      readonly websiteId: string;
+      readonly orphan: Pick<ScanRow, "id" | "status" | "updated_at">;
+    }
   | {
       readonly kind: "starting";
       readonly websiteId: string;
@@ -369,8 +375,9 @@ const make = Effect.gen(function* () {
           ? [
               sql`UPDATE scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
                     error_message = ${REPLACED_MESSAGE}
-                  WHERE id = ${plan.orphanScanId} AND website_id = ${plan.websiteId}
-                    AND status IN ('pending', 'running')`,
+                  WHERE id = ${plan.orphan.id} AND website_id = ${plan.websiteId}
+                    AND status IN ('pending', 'running')
+                    AND status = ${plan.orphan.status} AND updated_at = ${plan.orphan.updated_at}`,
               db.assertChanged,
             ]
           : []),
@@ -533,6 +540,12 @@ const make = Effect.gen(function* () {
       Option.match({ onNone: () => 0, onSome: (row) => row.n }),
     );
 
+  // The status condition first lets the planner use the partial index
+  // `scans_active_index`, so a sweep does not read the finished scans.
+  const staleCondition = (cutoff: number) =>
+    sql`status IN ('pending', 'running') AND ((status = 'pending' AND inserted_at < ${cutoff})
+      OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))`;
+
   /**
    * The candidates of the stale scan cleanup, oldest first. The caller checks
    * the Workflow status of each candidate. Port of `stale_scan_query/1`
@@ -557,32 +570,48 @@ const make = Effect.gen(function* () {
       return yield* db.all(
         "scanning.staleScans",
         ScanRow,
-        sql`SELECT * FROM scans
-            WHERE ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
-              AND ${after}
+        sql`SELECT * FROM scans WHERE ${staleCondition(cutoff)} AND ${after}
             ORDER BY updated_at, id LIMIT ${options.limit ?? 100}`,
       );
     });
 
   /**
    * Fails one stale scan when it is still stale. Port of `cleanup_stale_scan/2`.
-   * `None` means the scan moved on after the read.
+   * `scan` is the row that the caller read. `None` means the scan changed
+   * after the read.
    */
   const failStaleScan = (
-    scanId: string,
+    scan: Pick<ScanRow, "id" | "status" | "updated_at">,
     timeoutMs: number = STALE_SCAN_TIMEOUT_MS,
   ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const cutoff = now - timeoutMs;
       return yield* db.first(
         "scanning.failStaleScan",
         ScanRow,
         sql`UPDATE scans SET status = 'failed', error_message = ${STALE_MESSAGE},
               completed_at = ${now}, updated_at = ${now}
-            WHERE id = ${scanId} AND ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
+            WHERE id = ${scan.id} AND ${staleCondition(now - timeoutMs)}
+              AND status = ${scan.status} AND updated_at = ${scan.updated_at} RETURNING *`,
+      );
+    });
+
+  /**
+   * Claims a pending scan before the sweep starts its lost workflow. The new
+   * `updated_at` rejects a `replace` plan and a stale failure of an earlier
+   * read, and it starts a new grace time for the workflow. `None` means the
+   * scan changed after the read: do not start its workflow.
+   */
+  const claimRepair = (
+    scan: Pick<ScanRow, "id" | "updated_at">,
+  ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "scanning.claimRepair",
+        ScanRow,
+        sql`UPDATE scans SET updated_at = max(${now}, updated_at + 1)
+            WHERE id = ${scan.id} AND status = 'pending' AND updated_at = ${scan.updated_at}
             RETURNING *`,
       );
     });
@@ -1057,6 +1086,7 @@ const make = Effect.gen(function* () {
     queuePosition,
     staleScans,
     failStaleScan,
+    claimRepair,
     dueRankingHeadlines,
     deferRankingHeadline,
     updateProjection,
