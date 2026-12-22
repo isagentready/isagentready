@@ -214,6 +214,20 @@ describe("site identity with one missing property", () => {
     }),
   );
 
+  it.effect("names only the missing property of a subtype and of a nested node", () =>
+    Effect.gen(function* () {
+      const corporation =
+        '{"@context":"https://schema.org","@type":"Corporation","name":"Example"}';
+      expect(yield* identity(corporation)).toEqual([
+        [1, "Found Corporation but the required property url is missing."],
+      ]);
+      const nested = `{"@context":"https://schema.org","@type":"WebPage","publisher":${node(',"name":"Example"')}}`;
+      expect(yield* identity(nested)).toEqual([
+        [1, "Found Organization but the required property url is missing."],
+      ]);
+    }),
+  );
+
   it.effect("keeps the recorded observation of the checkpoint", () =>
     Effect.gen(function* () {
       const items = yield* identityCheckpoints(node(',"name":"Example"'));
@@ -223,13 +237,25 @@ describe("site identity with one missing property", () => {
     }),
   );
 
-  it.effect("names both when both are missing, or when two nodes each lack one", () =>
+  it.effect(
+    "names both when both are missing, or when two nodes of no known site each lack one",
+    () =>
+      Effect.gen(function* () {
+        const both = "Found Organization but missing required properties (name, url).";
+        expect(yield* identity(node(""))).toEqual([[1, both]]);
+        expect(
+          yield* identity(
+            `[${node(',"name":"Example"')},${node(',"url":"https://other.example"')}]`,
+          ),
+        ).toEqual([[1, both]]);
+      }),
+  );
+
+  it.effect("asks for the name of the node of the site when another node has only a name", () =>
     Effect.gen(function* () {
-      const text = "Found Organization but missing required properties (name, url).";
-      expect(yield* identity(node(""))).toEqual([[1, text]]);
       expect(
         yield* identity(`[${node(',"name":"Example"')},${node(',"url":"https://example.com"')}]`),
-      ).toEqual([[1, text]]);
+      ).toEqual([[1, "Found Organization but the required property name is missing."]]);
     }),
   );
 });

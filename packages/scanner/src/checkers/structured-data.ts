@@ -47,13 +47,14 @@ const identityCheckpoints = (
   blocks: ReadonlyArray<JsonValue>,
   entities: ReadonlyArray<JsonObject>,
   domain: string,
+  pageUrl: string,
   rule: CheckerRules["siteIdentity"],
 ): ReadonlyArray<Checkpoint> => {
   switch (rule) {
     case "split":
       return [jsonLdPresentCheckpoint(blocks, domain), organizationCheckpoint(entities, domain)];
     case "merged":
-      return [siteIdentityCheckpoint(blocks, entities, domain)];
+      return [siteIdentityCheckpoint(blocks, entities, domain, pageUrl)];
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -92,7 +93,7 @@ export const checkStructuredData = (
       : Effect.succeed<ReadonlyArray<Checkpoint>>([]),
     (trustPages) => {
       const checkpoints = [
-        ...(site ? identityCheckpoints(blocks, entities, domain, rules.siteIdentity) : []),
+        ...(site ? identityCheckpoints(blocks, entities, domain, pageUrl, rules.siteIdentity) : []),
         primarySchemaCheckpoint(page),
         entityLinkingCheckpoint(entities, blocks, domain),
         schemaValidationCheckpoint(blocks, entities),

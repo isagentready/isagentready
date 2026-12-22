@@ -5,9 +5,6 @@
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
-import * as Str from "effect/String";
-import { downcase, trim } from "../../elixir.ts";
-import { parseUri } from "../../uri.ts";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
 import { flattenEntities, flattenSchemaEntities } from "../../html-metadata.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
@@ -27,6 +24,7 @@ import {
   primarySchema,
   schemaValidation,
 } from "./definitions.ts";
+import { isSiteIdentityType, siteIdentityNodes } from "./identity-nodes.ts";
 import { type PageSurface, surfaceLabel, typesOf } from "./page-surface.ts";
 import { limitList, limitText } from "../../site-values.ts";
 
@@ -148,14 +146,21 @@ const bonusKeys: ReadonlyArray<string> = ["logo", "sameAs", "contactPoint", "add
 const joinedTypes = (entities: ReadonlyArray<JsonObject>): string =>
   Arr.join(limitList(uniq(Arr.flatMap(entities, getTypes)), "name"), ", ");
 
-/** Checkpoint 2.2 (`check_org_website_schema/2`). */
+/** The identity types of checkpoint 2.2: only `Organization` and `WebSite` themselves. */
+const isSplitIdentityType = (type: string): boolean =>
+  type === "Organization" || type === "WebSite";
+
+/**
+ * Checkpoint 2.2 (`check_org_website_schema/2`). `isIdentityType` selects
+ * the identity nodes; the merged checkpoint of `2027-01` also accepts the
+ * subtypes of `Organization`.
+ */
 export const organizationCheckpoint = (
   entities: ReadonlyArray<JsonObject>,
   domain: string,
+  isIdentityType: (type: string) => boolean = isSplitIdentityType,
 ): Checkpoint => {
-  const found = Arr.filter(entities, (entity) =>
-    Arr.some(getTypes(entity), (type) => type === "Organization" || type === "WebSite"),
-  );
+  const found = Arr.filter(entities, (entity) => Arr.some(getTypes(entity), isIdentityType));
   const base = {
     id: organizationSchema.id,
     name: organizationSchema.name,
@@ -728,9 +733,11 @@ export const siteIdentityCheckpoint = (
   blocks: ReadonlyArray<JsonValue>,
   entities: ReadonlyArray<JsonObject>,
   domain: string,
+  pageUrl: string,
 ): Checkpoint => {
   const jsonLd = jsonLdPresentCheckpoint(blocks, domain);
-  const identity = organizationCheckpoint(entities, domain);
+  const { nodes, own } = siteIdentityNodes(entities, domain, pageUrl);
+  const identity = organizationCheckpoint(nodes, domain, isSiteIdentityType);
   const base = {
     id: siteIdentity.id,
     name: "Site identity in JSON-LD",
@@ -741,7 +748,7 @@ export const siteIdentityCheckpoint = (
   if (jsonLd.status === "fail") {
     return { ...jsonLd, ...base, score: 0 };
   }
-  if (identity.status === "pass" && hasOwnIdentity(entities, domain)) {
+  if (identity.status === "pass" && own) {
     return { ...identity, ...base, score: siteIdentity.maxScore };
   }
   return identity.status === "pass"
@@ -756,7 +763,7 @@ export const siteIdentityCheckpoint = (
         recommendation: "Give the Organization or WebSite node the url of this site.",
       }
     : {
-        ...withMissingProperty(identity, entities),
+        ...withMissingProperty(identity, nodes),
         ...base,
         status: "partial",
         score: siteIdentity.maxScore / 2,
@@ -782,11 +789,8 @@ const missingPropertyTexts = {
  */
 const withMissingProperty = (
   identity: Checkpoint,
-  entities: ReadonlyArray<JsonObject>,
+  nodes: ReadonlyArray<JsonObject>,
 ): Checkpoint => {
-  const nodes = Arr.filter(entities, (entity) =>
-    Arr.some(getTypes(entity), (type) => type === "Organization" || type === "WebSite"),
-  );
   const named = Arr.some(nodes, (node) => hasProp(node, "name"));
   const linked = Arr.some(nodes, (node) => hasProp(node, "url"));
   if (identity.reason_code !== "organization_schema_missing_properties" || named === linked) {
@@ -795,23 +799,3 @@ const withMissingProperty = (
   const missing = named ? "url" : "name";
   return { ...identity, ...missingPropertyTexts[missing] };
 };
-
-const withoutWww = (host: string): string =>
-  Str.startsWith(host, "www.") ? Str.slice(host, 4) : host;
-
-/**
- * An `Organization` or `WebSite` node with a `name` and a `url` on the host
- * of the site (a leading `www.` aside): the identity belongs to the site, not
- * to a placeholder or another origin.
- */
-const hasOwnIdentity = (entities: ReadonlyArray<JsonObject>, domain: string): boolean =>
-  Arr.some(entities, (entity) => {
-    const url = prop(entity, "url");
-    const host = typeof url === "string" ? parseUri(trim(url)).host : undefined;
-    return (
-      Arr.some(getTypes(entity), (type) => type === "Organization" || type === "WebSite") &&
-      hasProp(entity, "name") &&
-      host !== undefined &&
-      withoutWww(downcase(host)) === withoutWww(downcase(domain))
-    );
-  });

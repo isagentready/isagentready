@@ -8,14 +8,17 @@ import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
+import type { Checkpoint } from "../../src/checkpoint.ts";
 import { checkSemantics } from "../../src/checkers/semantics.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
 import { trustPagesCheckpoint } from "../../src/checkers/structured-data/trust-pages.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { makeStubFetcher } from "../support/stub-fetcher.ts";
+import { repeat } from "../support/text.ts";
 import { checkpoint, robotsOnly, robots, runCheck } from "./discovery-support.ts";
 
 const elixir = elixirCheckerRules("2026-10-30");
@@ -70,6 +73,225 @@ describe("ia.site-identity-schema", () => {
       expect(
         found._tag === "Some" && [found.value.status, found.value.score, found.value.max_score],
       ).toEqual(["partial", 1, 2]);
+    }),
+  );
+
+  const statusOf = (found: Option.Option<Checkpoint>): ReadonlyArray<unknown> =>
+    Option.match(found, {
+      onNone: () => [],
+      onSome: (value) => [value.status, value.score],
+    });
+
+  it.effect("passes a schema.org subtype of Organization", () =>
+    Effect.gen(function* () {
+      const corporation = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Corporation","name":"Example","url":"https://example.com"}',
+        ),
+      );
+      const hotel = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":["Hotel"],"name":"Example","url":"https://example.com"}',
+        ),
+      );
+      expect(statusOf(corporation)).toEqual(["pass", 2]);
+      expect(statusOf(hotel)).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("does not pass a type that is not an Organization", () =>
+    Effect.gen(function* () {
+      const museum = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Museum","name":"Example","url":"https://example.com"}',
+        ),
+      );
+      expect(statusOf(museum)).toEqual(["partial", 1]);
+    }),
+  );
+
+  it.effect("passes an identity node inside another node", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"WebPage","name":"Home","publisher":{"@type":"Organization","name":"Example","url":"https://example.com/"}}',
+        ),
+      );
+      expect(statusOf(found)).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("resolves a relative url against the page", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          '{"@context":"https://schema.org","@type":"Organization","name":"Example","url":"/"}',
+        ),
+      );
+      expect(statusOf(found)).toEqual(["pass", 2]);
+    }),
+  );
+
+  const page = (fields: string): string =>
+    withJsonLd(`{"@context":"https://schema.org","@type":"WebPage","name":"Home",${fields}}`);
+  const hotel = (nodeUrl: string): string => `{"@type":"Hotel","name":"Guest","url":"${nodeUrl}"}`;
+
+  const notTheSite: ReadonlyArray<readonly [string, string]> = [
+    [
+      "a list entry with a query",
+      page(`"mainEntity":{"@type":"ItemList","itemListElement":[${hotel("/?hotel=guest")}]}`),
+    ],
+    [
+      "a publisher of a list entry",
+      page(
+        `"mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"Book","publisher":${hotel("/publishers/press")}}]}`,
+      ),
+    ],
+    [
+      "a node with a type of its own context",
+      page(
+        `"publisher":{"@context":{"Hotel":"https://other.example/Hotel"},"@type":"Hotel","name":"x","url":"/"}`,
+      ),
+    ],
+    ["a url with a tab", page(`"publisher":${hotel("/\\t/other.example/")}`)],
+    [
+      "a url with a backslash before the host",
+      page(`"publisher":${hotel("https://other.example\\\\@example.com/")}`),
+    ],
+    ["a url with an invalid port", page(`"publisher":${hotel("https://example.com:bad/")}`)],
+    ["a blank name in a list", page(`"publisher":{"@type":"Hotel","name":[" "],"url":"/"}`)],
+    [
+      "a blank name with a language",
+      page(`"publisher":{"@type":"Hotel","name":{"@value":" ","@language":"en"},"url":"/"}`),
+    ],
+    ["a name that is false", page(`"publisher":{"@type":"Hotel","name":false,"url":"/"}`)],
+    [
+      "a list entry",
+      page(`"mainEntity":{"@type":"ItemList","itemListElement":[${hotel("/hotels/guest")}]}`),
+    ],
+    [
+      "a seller",
+      page(`"offers":{"@type":"Offer","seller":${hotel("https://example.com/seller/1")}}`),
+    ],
+    [
+      "a node with no context",
+      page(`"publisher":{"@context":null,"@type":"Hotel","name":"x","url":"/"}`),
+    ],
+    [
+      "a node of another vocabulary",
+      page(
+        `"publisher":{"@context":"https://other.example/","@type":"Hotel","name":"x","url":"/"}`,
+      ),
+    ],
+    ["a JSON literal", page(`"publisher":{"@type":"@json","@value":${hotel("/")}}`)],
+    ["a blank name", page(`"publisher":{"@type":"Hotel","name":" ","url":"/"}`)],
+    ["an empty name list", page(`"publisher":{"@type":"Hotel","name":[],"url":"/"}`)],
+    ["a url without a host", page(`"publisher":${hotel("//:80")}`)],
+    ["a url with a backslash", page(`"publisher":${hotel("/\\\\other.example/")}`)],
+  ];
+
+  const theSite: ReadonlyArray<readonly [string, string]> = [
+    [
+      "a url as a node reference",
+      page(`"publisher":{"@type":"Hotel","name":"x","url":{"@id":"https://example.com/"}}`),
+    ],
+    [
+      "a url in a list",
+      page(
+        `"publisher":{"@type":"Hotel","name":"x","url":["https://other.example/","https://example.com/"]}`,
+      ),
+    ],
+    [
+      "a name with a language",
+      page(`"publisher":{"@type":"Hotel","name":{"@value":"x","@language":"en"},"url":"/"}`),
+    ],
+    [
+      "a seller with the url of the site root",
+      page(`"offers":{"@type":"Offer","seller":${hotel("https://www.example.com/")}}`),
+    ],
+    ["a publisher with another url on the site", page(`"publisher":${hotel("/about")}`)],
+    [
+      "a publisher with a language context",
+      page(`"publisher":{"@context":{"@language":"en"},"@type":"Hotel","name":"x","url":"/"}`),
+    ],
+  ];
+
+  it.effect.each(notTheSite)("does not pass %s", ([, html]) =>
+    Effect.gen(function* () {
+      expect(statusOf(yield* identity(html))).toEqual(["partial", 1]);
+    }),
+  );
+
+  it.effect.each(theSite)("passes %s", ([, html]) =>
+    Effect.gen(function* () {
+      expect(statusOf(yield* identity(html))).toEqual(["pass", 2]);
+    }),
+  );
+
+  it.effect("does not read a very long url", () =>
+    Effect.gen(function* () {
+      for (const run of [repeat("/", 200_000), repeat("]", 200_000)]) {
+        const long = hotel(`https://example.com${run}x`);
+        expect(statusOf(yield* identity(page(`"publisher":${long}`)))).toEqual(["partial", 1]);
+      }
+    }),
+  );
+
+  it.effect("names only the nodes of the site in the evidence of a pass", () =>
+    Effect.gen(function* () {
+      const found = yield* identity(
+        withJsonLd(
+          `{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"x","url":"https://example.com"},{"@type":"Hotel","name":"Other","url":"https://other.example","logo":"https://other.example/logo.png"}]}`,
+        ),
+      );
+      expect(Option.map(found, (value) => [value.status, value.details_bindings])).toEqual(
+        Option.some(["pass", { types: "WebSite" }]),
+      );
+    }),
+  );
+
+  it.effect("asks for the name of the site before it reports a node of another site", () =>
+    Effect.gen(function* () {
+      const other = '{"@type":"Corporation","name":"Other","url":"https://other.example"}';
+      const own = '{"@type":"WebSite","url":"https://example.com"}';
+      const nested = yield* identity(page(`"publisher":${other},"isPartOf":${own}`));
+      const graph = yield* identity(
+        withJsonLd(`{"@context":"https://schema.org","@graph":[${other},${own}]}`),
+      );
+      const incomplete = yield* identity(
+        withJsonLd(
+          `{"@context":"https://schema.org","@graph":[{"@type":"Corporation","name":"Guest"},${own}]}`,
+        ),
+      );
+      for (const found of [nested, graph, incomplete]) {
+        expect(Option.map(found, (value) => [value.reason_code, value.details])).toEqual(
+          Option.some([
+            "organization_schema_missing_properties",
+            "Found %{types} but the required property name is missing.",
+          ]),
+        );
+        expect(Option.map(found, (value) => value.details_bindings)).toEqual(
+          Option.some({ types: "WebSite" }),
+        );
+      }
+    }),
+  );
+
+  it.effect("keeps checkpoint 2.2 of the old rule as it was", () =>
+    Effect.gen(function* () {
+      const old = yield* checkStructuredData(
+        {
+          url,
+          finalUrl: url,
+          html: withJsonLd(
+            '{"@context":"https://schema.org","@type":"Corporation","name":"Example","url":"https://example.com"}',
+          ),
+        },
+        undefined,
+        elixir,
+      );
+      const found = Arr.findFirst(old.checkpoints, (entry) => entry.id === "2.2");
+      expect(Option.map(found, (value) => value.status)).toEqual(Option.some("fail"));
     }),
   );
 
