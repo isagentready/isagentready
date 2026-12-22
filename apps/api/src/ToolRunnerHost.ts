@@ -14,7 +14,7 @@ import {
 } from "./tools/errors.ts";
 import { describeError, startRunner } from "./scans/runnerStart.ts";
 import { makeRunEnding } from "./scans/runnerStream.ts";
-import { leaseName } from "./tools/lease.ts";
+import { leaseName, releaseWhenGone } from "./tools/lease.ts";
 import { ToolRunLease } from "./ToolRunLease.ts";
 
 /** The waits of one tool run. docs/architecture/tools-runtime.md gives the reasons. */
@@ -85,15 +85,9 @@ export const ToolRunnerHostLive = ToolRunnerHost.make(
       Effect.andThen(
         ending.begin({ ended: container.finish() }),
         state.waitUntil(
-          Effect.andThen(
-            ending.done,
-            leases
-              .getByName(leaseName(run.caller.clientIp))
-              .release({ leaseId, containerGone: true })
-              .pipe(
-                // The lease then ends by its time limit. The address stays out of the log.
-                Effect.catchCause(() => Effect.logWarning("Tool run lease release failed")),
-              ),
+          releaseWhenGone(
+            ending.settle,
+            leases.getByName(leaseName(run.caller.clientIp)).release(leaseId),
           ),
         ),
       );

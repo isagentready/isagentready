@@ -158,9 +158,8 @@ export const memoryQuota = (
 
 /**
  * The run leases in memory: one store per address, one call at a time, as the Durable Object.
- * `free` is the call of the runner host after the destroy of a container.
  */
-export const makeToolRunLeaseStores = Effect.gen(function* () {
+export const makeMemoryToolRunLeases = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const stores = new Map<string, Map<string, unknown>>();
   const store = (address: string) => {
@@ -168,8 +167,6 @@ export const makeToolRunLeaseStores = Effect.gen(function* () {
     stores.set(address, entries);
     return memoryStore(entries);
   };
-  const release = (address: string, leaseId: string, containerGone: boolean) =>
-    lock.withPermits(1)(releaseLease(store(address), { leaseId, containerGone }));
   const leases = ToolRunLeases.of({
     acquire: (address, leaseId) =>
       lock.withPermits(1)(
@@ -183,14 +180,14 @@ export const makeToolRunLeaseStores = Effect.gen(function* () {
           endLease(store(address), { leaseId, now }),
         ),
       ),
-    release: (address, leaseId) => release(address, leaseId, false),
+    release: (address, leaseId) => lock.withPermits(1)(releaseLease(store(address), leaseId)),
   });
-  return { leases, free: (address: string, leaseId: string) => release(address, leaseId, true) };
+  return leases;
 });
 
 export const memoryToolRunLeases: Layer.Layer<ToolRunLeases> = Layer.effect(
   ToolRunLeases,
-  Effect.map(makeToolRunLeaseStores, ({ leases }) => leases),
+  makeMemoryToolRunLeases,
 );
 
 /** The units taken from a bucket. */

@@ -87,7 +87,7 @@ export const toolRunLeasesLayer = (
         release: (address, leaseId) =>
           bindings.leases
             .getByName(leaseName(address))
-            .release({ leaseId, containerGone: false })
+            .release(leaseId)
             .pipe(Effect.provideContext(context)),
       }),
     ),

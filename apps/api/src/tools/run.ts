@@ -134,6 +134,10 @@ const takeLease = (
       : Effect.succeed(answer === "taken"),
   );
 
+/** A lease call that fails must not replace the answer of the run. The lease then ends later. */
+const leaseCall = (call: Effect.Effect<void>): Effect.Effect<void> =>
+  Effect.catchCause(call, () => Effect.logWarning("Tool run lease call failed"));
+
 /**
  * One fetch run: target check, quota, then the container. `complete` picks
  * the result of the expected kind from the outcome.
@@ -162,8 +166,18 @@ const fetchRun = <A>(
     if (!(yield* takeLease(leases, caller.clientIp, requestId))) {
       return failed({ _tag: "ToolsBusy" });
     }
-    return yield* leasedRun(caller, requestId, request, complete).pipe(
-      Effect.ensuring(leases.release(caller.clientIp, requestId)),
+    // After an outcome, the host of the container owns the lease and frees it.
+    let hostOwnsLease = false;
+    const handOver = Effect.suspend(() => {
+      hostOwnsLease = true;
+      return leaseCall(leases.end(caller.clientIp, requestId));
+    });
+    return yield* leasedRun(caller, requestId, request, handOver, complete).pipe(
+      Effect.ensuring(
+        Effect.suspend(() =>
+          hostOwnsLease ? Effect.void : leaseCall(leases.release(caller.clientIp, requestId)),
+        ),
+      ),
     );
   });
 
@@ -172,11 +186,12 @@ const leasedRun = <A>(
   caller: ToolCaller,
   requestId: string,
   request: ToolRunRequest,
+  handOver: Effect.Effect<void>,
   complete: (outcome: ToolRunOutcome) => A | undefined,
 ): Effect.Effect<
   { readonly _tag: "Completed"; readonly result: A } | Failed,
   never,
-  ScanQuota | ToolRunnerGateway | ToolRunLeases
+  ScanQuota | ToolRunnerGateway
 > =>
   Effect.gen(function* () {
     const spent = yield* Effect.result(spend("fetch", caller, requestId));
@@ -189,7 +204,7 @@ const leasedRun = <A>(
       return yield* runnerFailure(outcome.failure, caller, requestId);
     }
     // The container still sends its counts. The address keeps its lease until the container is gone.
-    yield* (yield* ToolRunLeases).end(caller.clientIp, requestId);
+    yield* handOver;
     const value = outcome.success;
     if (value._tag === "Failed") {
       return failed(value.failure);

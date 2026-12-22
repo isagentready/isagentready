@@ -15,10 +15,7 @@ export class ToolRunLease extends Cloudflare.DurableObject<
   {
     acquire: (leaseId: string) => Effect.Effect<LeaseAnswer, never, RuntimeContext>;
     end: (leaseId: string) => Effect.Effect<void, never, RuntimeContext>;
-    release: (request: {
-      readonly leaseId: string;
-      readonly containerGone: boolean;
-    }) => Effect.Effect<void, never, RuntimeContext>;
+    release: (leaseId: string) => Effect.Effect<void, never, RuntimeContext>;
   }
 >()("ToolRunLease") {}
 
@@ -31,8 +28,7 @@ export const ToolRunLeaseLive = ToolRunLease.make(
           Effect.flatMap(Clock.currentTimeMillis, (now) => acquireLease(store, { leaseId, now })),
         end: (leaseId: string) =>
           Effect.flatMap(Clock.currentTimeMillis, (now) => endLease(store, { leaseId, now })),
-        release: (request: { readonly leaseId: string; readonly containerGone: boolean }) =>
-          releaseLease(store, request),
+        release: (leaseId: string) => releaseLease(store, leaseId),
       };
     }),
   ),

@@ -27,10 +27,10 @@ import type { CounterStore } from "../scans/quota.ts";
 const LEASE_MS = 70_000;
 
 /**
- * The longest hold after the answer: the wait of the host for the counts (5 s) and for the
- * destroy (10 s), and a margin.
+ * The longest hold after the answer: the wait of the host for the counts (5 s) and for at most
+ * three destroys (10 s each), and a margin.
  */
-const ENDING_MS = 20_000;
+const ENDING_MS = 40_000;
 
 const Lease = Schema.Struct({
   leaseId: Schema.String,
@@ -87,24 +87,49 @@ export const endLease = <R>(
     }
   });
 
-/**
- * Gives the lease back, when this run holds it. The Worker calls it at the end of the run, and
- * then an ending lease stays. The host calls it with `containerGone` after the destroy.
- */
+/** Gives the lease back, when this run holds it. */
 export const releaseLease = <R>(
   store: CounterStore<R>,
-  { leaseId, containerGone }: { readonly leaseId: string; readonly containerGone: boolean },
+  leaseId: string,
 ): Effect.Effect<void, never, R> =>
   Effect.gen(function* () {
     const current = yield* storedLease(store);
-    if (
-      current._tag === "Some" &&
-      current.value.leaseId === leaseId &&
-      (containerGone || current.value.ending !== true)
-    ) {
+    if (current._tag === "Some" && current.value.leaseId === leaseId) {
       yield* store.delete(KEY);
     }
   });
+
+const RELEASE_TRIES = 5;
+const RELEASE_RETRY = "500 millis";
+
+/**
+ * Frees the lease of a run with an outcome, when its container is gone. A container that still runs
+ * keeps the lease until its time limit. A failed release runs again: a next run of the address
+ * waits for it. A second release of the same lease changes nothing.
+ */
+export const releaseWhenGone = <R, R2>(
+  gone: Effect.Effect<boolean, never, R>,
+  release: Effect.Effect<void, never, R2>,
+): Effect.Effect<void, never, R | R2> => {
+  // The second look can destroy the container again.
+  const isGone = Effect.filterOrElse(
+    gone,
+    (yes) => yes,
+    () => gone,
+  );
+  const free = (tries: number): Effect.Effect<void, never, R2> =>
+    Effect.catchCause(release, () =>
+      tries <= 1
+        ? Effect.logWarning("Tool run lease release failed")
+        : Effect.andThen(
+            Effect.sleep(RELEASE_RETRY),
+            Effect.suspend(() => free(tries - 1)),
+          ),
+    );
+  return Effect.flatMap(isGone, (yes) =>
+    yes ? free(RELEASE_TRIES) : Effect.logWarning("Tool run container still runs"),
+  );
+};
 
 /** The leases of all addresses. The Worker implements it with one Durable Object per address. */
 export class ToolRunLeases extends Context.Service<
