@@ -239,8 +239,9 @@ export const claimAuditRun = (
 /**
  * Fails the run of an instance that got no slot in the audit queue. It counts
  * the attempt of the instance. When another instance already claimed the
- * attempt, nothing changes. Returns `true` when no instance runs the run now:
- * the caller then frees its place. A repeat gives the same answer.
+ * attempt, nothing changes. Returns `true` when the caller must free the place
+ * of the attempt: at the time of the read, no instance runs the attempt and
+ * the owner did not start a new generation.
  */
 export const failUnclaimedRun = (
   { runId, ...claim }: ClaimedRun,
@@ -252,7 +253,12 @@ export const failUnclaimedRun = (
       return true;
     }
     const found = yield* audits.getRunWithOrder(runId);
-    return !Option.exists(found, ({ run }) => run.status === "running");
+    return !Option.exists(
+      found,
+      ({ run }) =>
+        run.generation !== claim.generation ||
+        (run.status === "running" && run.attempts >= claim.attempt),
+    );
   });
 
 /** How the Worker starts the workflow of a run: the instance id and the attempt to claim. */
@@ -404,8 +410,10 @@ export const skipAuditPage = (
       return { kind: "continue" };
     }
     if (run.crawl_position === 0) {
-      yield* failAuditRun(claimed, reason);
-      return { kind: "finished", status: "failed" };
+      // Another instance can store the first step after the read: the next step then continues.
+      return (yield* failAuditRun(claimed, reason, 0))
+        ? { kind: "finished", status: "failed" }
+        : { kind: "continue" };
     }
     return yield* pageStep(run, urls, (input) => Effect.succeed(skipNextPage(input.crawl, reason)));
   });
@@ -471,13 +479,15 @@ const pageStep = <E, R>(
 
 /**
  * `fail_run/3`: fails a running run with the message of its reason, only for
- * the attempt that runs it. Returns `false` when the run already ended or
- * another attempt runs it. A database error goes to the caller, which must try
+ * the attempt that runs it, and only at `position` when the call names one.
+ * Returns `false` when the run already ended, another attempt runs it, or the
+ * crawl is at another position. A database error goes to the caller, which must try
  * again: the write can be missing. A second try changes nothing when it is not.
  */
 export const failAuditRun = (
   { runId, ...claim }: ClaimedRun,
   reason: string,
+  position?: number,
 ): Effect.Effect<boolean, QueryError, SiteAudits> =>
   Effect.flatMap(Effect.service(SiteAudits), (audits) =>
     audits
@@ -485,6 +495,7 @@ export const failAuditRun = (
         runId,
         { status: "failed", error: failureMessage(reason), reportSha256: null },
         claim,
+        position,
       )
       .pipe(
         Effect.as(true),

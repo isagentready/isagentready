@@ -314,7 +314,7 @@ const failStep = (claimed: ClaimedRun, reason: string) =>
     execute: Effect.asVoid(failAuditRun(claimed, reason)),
   });
 
-/** Fails the run of an instance that got no slot. `false`: another instance runs it. */
+/** Fails the run of an instance that got no slot. `false`: the place belongs to another instance. */
 const queueTimeoutStep = (claimed: ClaimedRun) =>
   Activity.make({
     name: "queue-timeout",

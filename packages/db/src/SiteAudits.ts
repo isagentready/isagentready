@@ -402,10 +402,19 @@ const make = Effect.gen(function* () {
       );
     });
 
+  const claimedBy = (claim: RunClaim | undefined) =>
+    claim === undefined
+      ? sql`1 = 1`
+      : sql`generation = ${claim.generation} AND attempts = ${claim.attempt}`;
+
+  const crawlAt = (position: number | undefined) =>
+    position === undefined ? sql`1 = 1` : sql`crawl_position = ${position}`;
+
   /**
    * Finishes a running run. The Workflow writes the report to R2 first. A
    * completed first run opens the recheck window once. A stale claim or a run
-   * that is not running fails with `BatchConflict`.
+   * that is not running fails with `BatchConflict`. With a `position`, a run
+   * whose crawl is at another position fails in the same way.
    * Port of `finish_run/3`, `complete_run/2` and `fail_run/3`.
    */
   const finishRun = (
@@ -418,6 +427,7 @@ const make = Effect.gen(function* () {
           readonly reportSha256: Uint8Array | null;
         },
     claim?: RunClaim,
+    position?: number,
   ): Effect.Effect<SiteAuditRunRow, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -426,8 +436,7 @@ const make = Effect.gen(function* () {
         sql`UPDATE site_audit_runs SET status = ${outcome.status}, report_sha256 = ${outcome.reportSha256},
               error = ${error}, completed_at = ${now}, updated_at = ${now}
             WHERE id = ${runId} AND status = 'running'
-              AND (${claim?.generation ?? null} IS NULL
-                OR (generation = ${claim?.generation ?? null} AND attempts = ${claim?.attempt ?? null}))`,
+              AND ${claimedBy(claim)} AND ${crawlAt(position)}`,
         db.assertChanged,
         sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
             WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
