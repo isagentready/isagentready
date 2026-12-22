@@ -20,6 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { isContractV4Scan, storedCheckpoints } from "./generation.ts";
+import type { Locale } from "./routes.ts";
 import type { StoredCheckpoint, StoredScan } from "./stored-scan.ts";
 
 /** The outcome reasons of a failed gate. */
@@ -234,22 +235,38 @@ const interstitialExpected: Readonly<Record<ScanTarget, string>> = {
   page: "This page, without a redirect to another site",
 };
 
+/** Checks the address after the redirects: the page before the site also answers with HTTP 200. */
+const interstitialCommand = "curl -sSL -o /dev/null -w '%{url_effective}\\n' https://{domain}/";
+const interstitialExpect: Readonly<Record<Locale, string>> = {
+  en: "An address on your own site, not on another site",
+  nl: "Een adres op je eigen site, niet op een andere site",
+};
+
 /**
  * The catalog result of 1.8 for a page before the site. The catalog tells how
  * to unblock bots, which does not help here, so the fix is the advice of the
- * checkpoint itself, in the locale of the report. Every other result stays.
+ * checkpoint itself, and the verify texts look for the redirect. Both are in
+ * the locale of the report. Every other result stays.
  */
 export const withInterstitialFix = <Result extends CatalogResult | null>(
   result: Result,
   reasonCode: unknown,
   advice: string | null,
-  target: ScanTarget = "site",
+  { target, locale }: { readonly target: ScanTarget; readonly locale: Locale } = {
+    target: "site",
+    locale: "en",
+  },
 ): Result | CatalogResult =>
   result === null || reasonCode !== "homepage_interstitial"
     ? result
     : {
         ...result,
         fix: { ...result.fix, summary: advice ?? "", steps: [] },
+        verify: {
+          ...result.verify,
+          command: interstitialCommand,
+          expect: interstitialExpect[locale],
+        },
         expected: interstitialExpected[target],
       };
 
