@@ -1189,10 +1189,14 @@ describe("contract 4.0", () => {
   it("shows the AI skills command in the next steps and not in the report above them", () => {
     const html = render(page(pageInput(stored(["1.2", "2.1", "3.1"]))));
     const [report = "", nextSteps = ""] = html.split('id="next-steps"');
+    const commands = (part: string): ReadonlyArray<string> =>
+      [...part.matchAll(/<code[^>]*>([\s\S]*?)<\/code>/gu)].map(([, code = ""]) =>
+        parseFragment(code).childNodes.map(textOf).join(""),
+      );
     expect(report).toContain('id="report-issues"');
-    expect(report).not.toContain("claude plugin install");
+    expect(commands(report).join("\n")).not.toContain("claude plugin install");
     expect(nextSteps).toContain("Prefer skills?");
-    expect(nextSteps).toMatch(/<code[^>]*>[^<]*claude plugin install/);
+    expect(commands(nextSteps).join("\n")).toContain("claude plugin install");
   });
 
   it("shows the score and the first fixes before the action plan, with the gains in order", () => {

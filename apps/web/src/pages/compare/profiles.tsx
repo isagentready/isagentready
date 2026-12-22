@@ -26,7 +26,7 @@ const ProfileBar = ({
     <span className="sr-only">{domain}</span>
     <span
       className={cx(
-        "flex w-8 shrink-0 whitespace-nowrap font-mono text-[13px] leading-4",
+        "flex w-12 shrink-0 whitespace-nowrap font-mono text-[13px] leading-4",
         first && "justify-end",
         score === null ? "font-semibold text-muted" : "font-bold text-base-content",
       )}
@@ -35,14 +35,14 @@ const ProfileBar = ({
     </span>
     {score === null ? (
       <span
-        className="h-2 min-w-0 grow rounded-full border border-dashed border-[var(--field-border)] lg:w-[200px] lg:grow-0"
+        className="h-2 min-w-0 grow rounded-full border border-dashed border-[var(--field-border)] lg:w-[184px] lg:grow-0"
         aria-hidden="true"
       />
     ) : (
       <Bar
         score={score}
         tone={first ? tones[0] : tones[1]}
-        className={cx("min-w-0 grow lg:w-[200px] lg:grow-0", first && "justify-end")}
+        className={cx("min-w-0 grow lg:w-[184px] lg:grow-0", first && "justify-end")}
       />
     )}
   </div>
@@ -95,7 +95,7 @@ export const Profiles = ({ view }: { readonly view: CompareResult }): ReactEleme
       >
         {m.web_purpose_profiles_05b4c1c7()}
       </h2>
-      <SiteLegend view={view} tones={tones} />
+      <SiteLegend view={view} tones={[[tones[0]], [tones[1]]]} />
     </div>
     {view.profiles.length === 0 ? (
       <p className="py-4 text-sm leading-[21px] text-muted">

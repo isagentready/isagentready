@@ -88,6 +88,38 @@ describe("localizeView", () => {
   });
 });
 
+describe("the grade mix", () => {
+  it("puts each letter below its own share and shows no letter without a website", () => {
+    const router = createRouter({
+      routeTree: createRootRoute(),
+      history: createMemoryHistory({ initialEntries: ["/en/rankings"] }),
+    });
+    const gradeMix = [
+      { grade: "F", websites: 5 },
+      { grade: "D", websites: 24 },
+      { grade: "C", websites: 0 },
+      { grade: "B", websites: 0 },
+      { grade: "A", websites: 1 },
+    ];
+    const html = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <RankingsRouteView
+          context={match("en", "/en/rankings").context}
+          loaded={{ kind: "view", view: view({ stats: { ...view().stats, gradeMix } }) }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(html).toContain('aria-label="Grade mix: F 5, D 24, C 0, B 0, A 1"');
+    const mix = html.split('aria-label="Grade mix')[1]?.split("</div>")[0] ?? "";
+    const shares = [...mix.matchAll(/style="flex-grow:(\d+)"><span [^>]*><\/span>([A-F])</gu)];
+    expect(shares.map(([, share, grade]) => [grade, share])).toEqual([
+      ["F", "5"],
+      ["D", "24"],
+      ["A", "1"],
+    ]);
+  });
+});
+
 describe("the category tabs", () => {
   it("links to the headline category in the current industry", () => {
     const router = createRouter({

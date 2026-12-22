@@ -49,17 +49,20 @@ const Row = ({
           <span className="sr-only lg:hidden">{`${category.label}: `}</span>
           <span
             className={cx(
-              "w-[34px] shrink-0 leading-6 tabular-nums",
+              "shrink-0 leading-6 tabular-nums",
               value === null
                 ? "font-mono text-xs font-semibold text-muted"
-                : "font-display text-xl font-extrabold text-base-content",
+                : "w-[34px] font-display text-xl font-extrabold text-base-content",
             )}
           >
             {value ?? <NotApplicable />}
           </span>
           <span
             aria-hidden="true"
-            className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-base-300 lg:max-w-[120px]"
+            className={cx(
+              "flex h-1.5 flex-1 overflow-hidden rounded-full bg-base-300 lg:max-w-[120px]",
+              value === null && "hidden",
+            )}
           >
             <span
               className={cx("block h-full rounded-full", categoryBars[category.slug])}
