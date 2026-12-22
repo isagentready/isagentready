@@ -485,19 +485,6 @@ const make = Effect.gen(function* () {
       return changed(Arr.last(results).pipe(Option.getOrUndefined)) === 1;
     });
 
-  /** Verified sites whose ownership needs a recheck before `before`. */
-  const ownershipRecheckCandidates = (
-    before: number,
-    limit = 100,
-  ): Effect.Effect<ReadonlyArray<MonitoredSiteRow>, QueryError> =>
-    db.all(
-      "monitoring.ownershipRecheckCandidates",
-      MonitoredSiteRow,
-      sql`SELECT * FROM monitored_sites WHERE status IN ('verified', 'paused')
-            AND ownership_expires_at IS NOT NULL AND ownership_expires_at <= ${before}
-          ORDER BY ownership_expires_at, id LIMIT ${limit}`,
-    );
-
   // ── Policies ───────────────────────────────────────────────────────────
 
   /**
@@ -644,8 +631,6 @@ const make = Effect.gen(function* () {
     readonly site: MonitoredSiteRow;
     readonly methodologyVersion: string;
     readonly nextRunAt: number;
-    /** Fail an orphan active scan first (`replace_scan`). */
-    readonly replaceScanId?: string | undefined;
     /**
      * A scan of the website that completed inside the scan cooldown. The run
      * uses it and the batch creates no scan. Port of the `{:reuse, scan,
@@ -673,14 +658,6 @@ const make = Effect.gen(function* () {
               updated_at = max(${now}, updated_at + 1)
             WHERE id = ${site.id} AND next_run_at IS ${site.next_run_at} AND ${dueCondition(now)}`,
         db.assertChanged,
-        ...(input.replaceScanId === undefined
-          ? []
-          : [
-              sql`UPDATE scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
-                    error_message = 'Scan had no executable background job and was replaced.'
-                  WHERE id = ${input.replaceScanId} AND website_id = ${site.website_id} AND ${active}`,
-              db.assertChanged,
-            ]),
         ...(input.reuseScanId === undefined && input.attachActiveScan !== true
           ? [
               sql`INSERT INTO scans (id, website_id, status, methodology_version, inserted_at, updated_at)
@@ -1191,17 +1168,6 @@ const make = Effect.gen(function* () {
 
   // ── Events and dashboard ───────────────────────────────────────────────
 
-  /** Records site events outside a batch. Port of `Event.insert!/5`. */
-  const insertEvents = (
-    siteId: string,
-    events: ReadonlyArray<EventInput>,
-  ): Effect.Effect<void, QueryError> =>
-    Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis;
-      const statements = yield* eventStatements(siteId, events, now);
-      yield* db.batch("monitoring.insertEvents", statements);
-    });
-
   /** The newest events of a site (`10_monitoring_dashboard.sql`, `dashboard_events`). */
   const events = (
     siteId: string,
@@ -1515,7 +1481,6 @@ const make = Effect.gen(function* () {
     markOwnershipLost,
     confirmRecovery,
     deleteSite,
-    ownershipRecheckCandidates,
     createPolicy,
     currentPolicy,
     policyByRequest,
@@ -1540,7 +1505,6 @@ const make = Effect.gen(function* () {
     getDelivery,
     claimDelivery,
     finishDelivery,
-    insertEvents,
     events,
     alertsForRuns,
     deliveriesForAlerts,

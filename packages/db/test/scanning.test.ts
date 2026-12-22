@@ -534,37 +534,6 @@ describe("Scanning reads", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("counts bulk scan progress from the latest scan of each seeded website", () =>
-    Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      expect(yield* scanning.bulkScanProgress).toEqual({
-        total: 0,
-        completed: 0,
-        pending: 0,
-        running: 0,
-        failed: 0,
-        notStarted: 0,
-      });
-      yield* rankedWebsite("done.example", 50, 1_000, { rankNl: 1 });
-      const failing = yield* website("fail.example", { rankNl: 2 });
-      const failed = yield* pendingScan(failing.id);
-      yield* scanning.failScan(failed.id, "x");
-      const canceling = yield* website("cancel.example", { rankNl: 3 });
-      yield* scanning.cancelScan((yield* pendingScan(canceling.id)).id);
-      yield* pendingScan((yield* website("pending.example", { rankNl: 4 })).id);
-      yield* website("idle.example", { rankNl: 5 });
-      yield* rankedWebsite("unseeded.example", 50, 1_000);
-      expect(yield* scanning.bulkScanProgress).toEqual({
-        total: 5,
-        completed: 1,
-        pending: 1,
-        running: 0,
-        failed: 2,
-        notStarted: 1,
-      });
-    }).pipe(Effect.provide(layer)),
-  );
-
   it.effect("lists seeded domains whose newest scan is ranked, in rank order", () =>
     Effect.gen(function* () {
       yield* rankedWebsite("second.example", 50, 1_000, { rankNl: 2 });
@@ -577,26 +546,6 @@ describe("Scanning reads", () => {
         { domain: "first.example", completed_at: 2_000 },
         { domain: "second.example", completed_at: 1_000 },
       ]);
-    }).pipe(Effect.provide(layer)),
-  );
-
-  it.effect("pages A2A tasks by update time with a cursor", () =>
-    Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      for (const index of Arr.range(1, 3)) {
-        yield* TestClock.setTime(index * 1_000);
-        yield* pendingScan((yield* website(`s${index}.example`)).id);
-      }
-      const first = yield* scanning.listA2aTasks({ pageSize: 2 });
-      expect(first.totalSize).toBe(3);
-      expect(Arr.map(first.tasks, (task) => task.domain)).toEqual(["s3.example", "s2.example"]);
-      const cursor = Option.getOrThrow(first.nextCursor);
-      const second = yield* scanning.listA2aTasks({ pageSize: 2, cursor });
-      expect(Arr.map(second.tasks, (task) => task.domain)).toEqual(["s1.example"]);
-      expect(Option.isNone(second.nextCursor)).toBe(true);
-      expect((yield* scanning.listA2aTasks({ pageSize: 5, status: "completed" })).totalSize).toBe(
-        0,
-      );
     }).pipe(Effect.provide(layer)),
   );
 });

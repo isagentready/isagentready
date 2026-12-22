@@ -936,10 +936,10 @@ Write order at completion: the scan Workflow writes the R2 object first, then ru
 | `scans.overall_score`, `letter_grade` | Benchmark analysis, monitoring baseline filter, API and A2A headline of the raw score |
 | `scans.ranking_*` | Rankings order and filters, badge, history, sitemap, API v1 and v2 |
 | `scans.stable_core_score` | Monitoring baseline filter (`RecommendedBaseline.eligible/2`) |
-| `scans.started_at`, `completed_at`, `inserted_at`, `updated_at` | Order, cooldown, stale scan cleanup, A2A cursor |
+| `scans.started_at`, `completed_at`, `inserted_at`, `updated_at` | Order, cooldown, stale scan cleanup |
 | `scans.scan_duration_ms` | Operations. 4 bytes. |
 | `scans.error_message` | Failed scans have no document |
-| `scans.lead_id` | Report access and `scans_for_lead` |
+| `scans.lead_id` | Foreign key to `leads`. No application query sets it or filters on it. |
 | `scans.document_sha256` | Integrity of the R2 object, immutability rule |
 | `scan_categories.*` | Rankings rows, category sort, compare, scan page header |
 | `scan_checkpoints.status`, `score`, `max_score` | Ranking highlights, benchmark rates, monitoring evaluation, outcome timeline |
@@ -1004,7 +1004,6 @@ Kinds: **C** conditional write, **B** batch, **B+A** batch with a compare-and-se
 | `ranking_categories_by_scan/1` | Window function, `IN` list | Same window function. The ids are one JSON parameter (`04_rankings_rows.sql`). | Q | Read only |
 | `ranking_website_order/3`, `rankings_order/3` | `fragment("CASE WHEN ? > 0 THEN (?::float / ?::float) * 100 ELSE 0 END")` | `CASE WHEN max_score > 0 THEN score * 100.0 / max_score ELSE 0 END` | Q | Read only. The two expressions can differ in the last bit, but the sort order is the same for every score and maximum pair up to 150. |
 | `rankings_filter_search/2` | `ilike` | `instr(lower(domain), lower(?)) > 0`. D1 refuses a LIKE pattern over 50 bytes, so a search over 48 characters failed with LIKE (measured in local workerd). `instr` has no wildcard to escape. All stored domains are lower case (measured). | Q | Read only |
-| `latest_scans_by_website/1`, `bulk_scan_progress/0` | `DISTINCT ON` | `row_number() OVER (PARTITION BY website_id ORDER BY inserted_at DESC)` or a correlated subquery | Q | Read only |
 | `list_scanned_domains_for_sitemap/0` | `INNER LATERAL JOIN` | Correlated subquery (`11_sitemap_badge.sql`) | Q | Read only |
 | `request_report/3` | Insert, rescue the unique error | `INSERT ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, then `SELECT` | B | The unique index decides |
 | `complete_report_request/2` | `Ecto.Multi`, `FOR UPDATE`, Oban insert | Report Workflow step 1: batch `INSERT INTO reports ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, `UPDATE report_requests SET status = 'completed' WHERE id = ?`. Step 2: send the e-mail. | B, W | The unique index makes step 1 idempotent. A crash between the send and the step result can send the e-mail twice (see open questions). |
@@ -1147,7 +1146,7 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `websites_domain_index` (unique) | Every lookup by domain: scan page, history, compare, badge, `find_or_create_website` |
 | `websites_url_index` (unique) | The unique URL rule of `Website.changeset` |
 | `websites_category_index` | Rankings and stats with the industry filter |
-| `websites_rank_nl_index` (partial) | Sitemap, bulk scan, the `rank_nl` filter |
+| `websites_rank_nl_index` (partial) | Sitemap, the `rank_nl` filter |
 | `websites_latest_ranked_scan_id_index` (unique, partial) | One website per ranked scan. Count of ranked websites (covering). |
 | `websites_rankings_score_desc_index` (partial) | Default rankings order, grade range filter, rankings stats (covering) |
 | `websites_rankings_newest_index` (partial) | Rankings with sort `newest` |
@@ -1155,8 +1154,8 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_website_id_active_unique` (unique, partial) | One pending or running scan per website |
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
 | `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers |
-| `scans_lead_id_index` (partial) | `scans_for_lead`; foreign key to `leads` |
-| `scans_updated_at_index` | A2A task list order and cursor (`list_a2a_tasks`) |
+| `scans_lead_id_index` (partial) | Foreign key to `leads` |
+| `scans_updated_at_index` | No application query needs it |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_origin_path_index` (unique) | One target per origin and path, `findOrCreateTarget`, the targets of a domain and a path |
 | `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |

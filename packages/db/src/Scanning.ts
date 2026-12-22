@@ -171,27 +171,6 @@ const SitemapEntry = Schema.Struct({ domain: Schema.String, completed_at: Schema
 
 const Count = Schema.Struct({ n: Schema.Int });
 
-const StatusCount = Schema.Struct({ status: ScanRow.fields.status, n: Schema.Int });
-
-/** Progress of the bulk scan of the seeded websites. Port of `bulk_scan_progress/0`. */
-export interface BulkScanProgress {
-  readonly total: number;
-  readonly completed: number;
-  readonly pending: number;
-  readonly running: number;
-  readonly failed: number;
-  readonly notStarted: number;
-}
-
-/** The options of the A2A task list. Port of `list_a2a_tasks/1`. */
-export interface A2aTaskOptions {
-  readonly pageSize: number;
-  readonly cursor?: { readonly updatedAt: number; readonly id: string } | undefined;
-  readonly contextId?: string | undefined;
-  readonly status?: ScanRow["status"] | undefined;
-  readonly statusTimestampAfter?: number | undefined;
-}
-
 const PUBLIC_HISTORY_DEFAULT_LIMIT = 20;
 const PUBLIC_HISTORY_MAX_LIMIT = 100;
 
@@ -714,88 +693,6 @@ const make = Effect.gen(function* () {
 
   // ── Reads ──────────────────────────────────────────────────────────────
 
-  /**
-   * One page of A2A tasks, newest change first, with the total and the next
-   * cursor. Port of `list_a2a_tasks/1`.
-   */
-  const listA2aTasks = (
-    options: A2aTaskOptions,
-  ): Effect.Effect<
-    {
-      readonly tasks: ReadonlyArray<ScanWithDomain>;
-      readonly totalSize: number;
-      readonly nextCursor: Option.Option<{ readonly updatedAt: number; readonly id: string }>;
-    },
-    QueryError
-  > =>
-    Effect.gen(function* () {
-      const filters = sql.and([
-        sql`1 = 1`,
-        ...(options.contextId === undefined ? [] : [sql`s.id = ${options.contextId}`]),
-        ...(options.status === undefined ? [] : [sql`s.status = ${options.status}`]),
-        ...(options.statusTimestampAfter === undefined
-          ? []
-          : [sql`s.updated_at >= ${options.statusTimestampAfter}`]),
-      ]);
-      const cursor =
-        options.cursor === undefined
-          ? sql`1 = 1`
-          : sql`(s.updated_at < ${options.cursor.updatedAt}
-              OR (s.updated_at = ${options.cursor.updatedAt} AND s.id < ${options.cursor.id}))`;
-      const [total, rows] = yield* Effect.all([
-        db.first(
-          "scanning.listA2aTasks",
-          Count,
-          sql`SELECT count(*) AS n FROM scans AS s WHERE ${filters}`,
-        ),
-        db.all(
-          "scanning.listA2aTasks",
-          ScanWithDomain,
-          sql`SELECT s.*, w.domain FROM scans AS s JOIN websites AS w ON w.id = s.website_id
-              WHERE ${filters} AND ${cursor}
-              ORDER BY s.updated_at DESC, s.id DESC LIMIT ${options.pageSize + 1}`,
-        ),
-      ]);
-      const tasks = Arr.take(rows, options.pageSize);
-      const last = Arr.last(tasks);
-      return {
-        tasks,
-        totalSize: Option.match(total, { onNone: () => 0, onSome: (row) => row.n }),
-        nextCursor:
-          rows.length > options.pageSize
-            ? Option.map(last, (scan) => ({ updatedAt: scan.updated_at, id: scan.id }))
-            : Option.none(),
-      };
-    });
-
-  /** Port of `scans_for_lead/1`. */
-  const scansForLead = (leadId: string): Effect.Effect<ReadonlyArray<ScanRow>, QueryError> =>
-    db.all(
-      "scanning.scansForLead",
-      ScanRow,
-      sql`SELECT * FROM scans WHERE lead_id = ${leadId} AND status = 'completed'
-          ORDER BY completed_at DESC LIMIT 100`,
-    );
-
-  /** The newest scan of each website. Port of `latest_scans_by_website/1`. */
-  const latestScansByWebsite = (
-    websiteIds: ReadonlyArray<string>,
-  ): Effect.Effect<ReadonlyMap<string, ScanRow>, QueryError> =>
-    Effect.gen(function* () {
-      if (Arr.isReadonlyArrayEmpty(websiteIds)) {
-        return new Map();
-      }
-      const list = yield* db.json(websiteIds);
-      const rows = yield* db.all(
-        "scanning.latestScansByWebsite",
-        ScanRow,
-        sql`SELECT s.* FROM json_each(${list}) AS j
-            JOIN scans AS s ON s.id = (SELECT x.id FROM scans AS x WHERE x.website_id = j.value
-              ORDER BY x.inserted_at DESC, x.id DESC LIMIT 1)`,
-      );
-      return new Map(Arr.map(rows, (scan) => [scan.website_id, scan]));
-    });
-
   const latestByDomain = (domain: string) =>
     sql`SELECT s.*, w.domain FROM websites AS w
         JOIN scans AS s ON s.id = (SELECT x.id FROM scans AS x WHERE x.website_id = w.id
@@ -895,50 +792,6 @@ const make = Effect.gen(function* () {
           LIMIT ${limit !== undefined && limit > 0 ? Math.min(limit, PUBLIC_HISTORY_MAX_LIMIT) : PUBLIC_HISTORY_DEFAULT_LIMIT}`,
     );
 
-  /** Port of `latest_scan_for_website/1`. */
-  const latestScanForWebsite = (
-    websiteId: string,
-  ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
-    db.first(
-      "scanning.latestScanForWebsite",
-      ScanRow,
-      sql`SELECT * FROM scans WHERE website_id = ${websiteId} ORDER BY inserted_at DESC, id DESC LIMIT 1`,
-    );
-
-  /** Port of `bulk_scan_progress/0`. */
-  const bulkScanProgress: Effect.Effect<BulkScanProgress, QueryError> = Effect.gen(function* () {
-    const [total, counts] = yield* Effect.all([
-      db.first(
-        "scanning.bulkScanProgress",
-        Count,
-        sql`SELECT count(*) AS n FROM websites WHERE rank_nl IS NOT NULL`,
-      ),
-      db.all(
-        "scanning.bulkScanProgress",
-        StatusCount,
-        sql`SELECT s.status, count(*) AS n FROM websites AS w
-            JOIN scans AS s ON s.id = (SELECT x.id FROM scans AS x WHERE x.website_id = w.id
-              ORDER BY x.inserted_at DESC, x.id DESC LIMIT 1)
-            WHERE w.rank_nl IS NOT NULL GROUP BY s.status`,
-      ),
-    ]);
-    const totalCount = Option.match(total, { onNone: () => 0, onSome: (row) => row.n });
-    const of = (status: ScanRow["status"]) =>
-      Option.match(
-        Arr.findFirst(counts, (row) => row.status === status),
-        { onNone: () => 0, onSome: (row) => row.n },
-      );
-    const scanned = Arr.reduce(counts, 0, (sum, row) => sum + row.n);
-    return {
-      total: totalCount,
-      completed: of("completed"),
-      pending: of("pending"),
-      running: of("running"),
-      failed: of("failed") + of("canceled"),
-      notStarted: totalCount - scanned,
-    };
-  });
-
   /** Port of `list_scanned_domains_for_sitemap/0` (`11_sitemap_badge.sql`). */
   const sitemapDomains: Effect.Effect<
     ReadonlyArray<{ readonly domain: string; readonly completed_at: number }>,
@@ -954,17 +807,6 @@ const make = Effect.gen(function* () {
           AND s.ranking_letter_grade IS NOT NULL AND s.completed_at IS NOT NULL
         ORDER BY w.rank_nl`,
   );
-
-  /** Links a scan to the lead that asked for its report. */
-  const attachLead = (scanId: string, leadId: string): Effect.Effect<void, QueryError> =>
-    Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis;
-      yield* db.run(
-        "scanning.attachLead",
-        sql`UPDATE scans SET lead_id = ${leadId}, updated_at = ${now}
-            WHERE id = ${scanId} AND lead_id IS NULL`,
-      );
-    });
 
   // ── Reports ────────────────────────────────────────────────────────────
 
@@ -1005,17 +847,6 @@ const make = Effect.gen(function* () {
       "scanning.getReportRequest",
       ReportRequestRow,
       sql`SELECT * FROM report_requests WHERE id = ${id}`,
-    );
-
-  /** Port of `get_report_request_for_scan_and_lead/2`. */
-  const getReportRequestForScanAndLead = (
-    scanId: string,
-    leadId: string,
-  ): Effect.Effect<Option.Option<ReportRequestRow>, QueryError> =>
-    db.first(
-      "scanning.getReportRequestForScanAndLead",
-      ReportRequestRow,
-      sql`SELECT * FROM report_requests WHERE scan_id = ${scanId} AND lead_id = ${leadId}`,
     );
 
   /** The pending requests of a lead, oldest first. Port of `enqueue_pending_report_requests/1`. */
@@ -1149,22 +980,15 @@ const make = Effect.gen(function* () {
     dueRankingHeadlines,
     deferRankingHeadline,
     updateProjection,
-    listA2aTasks,
-    scansForLead,
-    latestScansByWebsite,
     latestScanByDomain,
     latestScanHeadlineByDomain,
     latestCompletedScanIdByDomain,
     latestSiteResult,
     scanForDomain,
     publicScanHistory,
-    latestScanForWebsite,
-    bulkScanProgress,
     sitemapDomains,
-    attachLead,
     requestReport,
     getReportRequest,
-    getReportRequestForScanAndLead,
     pendingReportRequests,
     completeReportRequest,
     claimReportEmail,
