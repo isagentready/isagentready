@@ -14,7 +14,7 @@
     "title": "agentready.org AR-READ-08",
     "url": "https://www.agentready.org/#read"
   },
-  "why": "Schema types such as Article, Product and FAQPage give agents typed entities to extract instead of free text. They also make the page eligible for rich results.",
+  "why": "Schema types such as Article, Product and FAQPage give agents typed entities to extract instead of free text. Some types, such as Product and Article, also make the page eligible for rich results in Google Search.",
   "references": [
     {
       "title": "Google Search Gallery",
@@ -68,7 +68,7 @@
   "i18n": {
     "nl": {
       "name": "Waardevolle schematypes",
-      "why": "Schematypes zoals Article, Product en FAQPage geven agents getypeerde entiteiten in plaats van vrije tekst. Ze maken de pagina ook geschikt voor rich results.",
+      "why": "Schematypes zoals Article, Product en FAQPage geven agents getypeerde entiteiten in plaats van vrije tekst. Sommige types, zoals Product en Article, maken de pagina ook geschikt voor rich results in Google Search.",
       "fix_summary": "Beschrijf de hoofdcontent van elke pagina met het passende schema.org-type.",
       "steps": [
         "Bepaal het hoofdtype content van de pagina, bijvoorbeeld Product, Article of Event.",

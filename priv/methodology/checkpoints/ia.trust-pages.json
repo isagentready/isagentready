@@ -9,13 +9,13 @@
   "strength": "SHOULD",
   "evidence_type": "recommendation",
   "evidence_source": {
-    "title": "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+    "title": "Google: Creating helpful, reliable, people-first content",
     "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
   },
   "why": "Agents check about, contact and privacy pages to verify a business is legitimate and to answer contact questions before recommending it. Thin or missing trust pages read as an anonymous site.",
   "references": [
     {
-      "title": "Google Search Quality Rater Guidelines: E-E-A-T and trust",
+      "title": "Google: Creating helpful, reliable, people-first content",
       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
       "kind": "guide"
     },

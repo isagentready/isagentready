@@ -213,10 +213,8 @@ export const checkX402 = (baseUrl: string, commerce: boolean): Probe<Checkpoint>
 const mppOpenapiPath = "/openapi.json";
 const mppName = "MPP (x-payment-info)";
 const mppWhy =
-  "The Merchant Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.";
-const mppReferences = [
-  { title: "Merchant Payments Protocol", url: "https://merchantpaymentsprotocol.org" },
-];
+  "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.";
+const mppReferences = [{ title: "Machine Payments Protocol", url: "https://mpp.dev" }];
 
 const hasPaymentInfo = (openapi: JsonObject): boolean => {
   const paths = Rec.has<string, JsonValue>(openapi, "paths") ? field(openapi, "paths") : {};
@@ -283,7 +281,7 @@ export const checkMpp = (baseUrl: string, commerce: boolean): Probe<Checkpoint> 
               details: "OpenAPI at %{url} does not declare any x-payment-info operations.",
               details_bindings: { url: endpoint },
               recommendation:
-                "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Merchant Payments Protocol.",
+                "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Machine Payments Protocol.",
               why: mppWhy,
               code_example: null,
               references: mppReferences,
@@ -317,9 +315,9 @@ const ucpDocument: DiscoveryDocument = {
   foundDetails: "Found valid UCP profile at %{url}.",
   missingDetails: "No UCP profile found at /.well-known/ucp.",
   recommendation:
-    "Serve a Universal Commerce Profile at /.well-known/ucp describing your commerce capabilities.",
-  why: "Universal Commerce Profile (UCP) at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
-  references: [{ title: "Universal Commerce Profile", url: "https://universalcommerce.org" }],
+    "Serve a Universal Commerce Protocol profile at /.well-known/ucp describing your commerce capabilities.",
+  why: "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+  references: [{ title: "Universal Commerce Protocol", url: "https://ucp.dev" }],
   isValid: (json) =>
     isNonEmptyString(field(json, "version")) && isNonEmptyList(field(json, "capabilities")),
 };
@@ -333,7 +331,7 @@ const acpDocument: DiscoveryDocument = {
   missingDetails: "No ACP discovery document found at /.well-known/acp.json.",
   recommendation: "Serve an Agentic Commerce Protocol discovery document at /.well-known/acp.json.",
   why: "Agentic Commerce Protocol (ACP) discovery document at /.well-known/acp.json advertises commerce endpoints, supported flows, and capabilities for autonomous agents.",
-  references: [{ title: "Agentic Commerce Protocol", url: "https://agenticcommerce.org" }],
+  references: [{ title: "Agentic Commerce Protocol", url: "https://www.agenticcommerce.dev" }],
   isValid: (json) =>
     isNonEmptyList(field(json, "flows")) && isJsonObject(field(json, "capabilities")),
 };
@@ -401,7 +399,7 @@ const ap2References = [
   { title: "Google A2A Protocol", url: "https://a2a-protocol.org/latest/specification/" },
   {
     title: "AP2 Agent Payments Protocol",
-    url: "https://github.com/google/A2A/blob/main/docs/payments.md",
+    url: "https://ap2-protocol.org",
   },
 ];
 const ap2CodeExample =

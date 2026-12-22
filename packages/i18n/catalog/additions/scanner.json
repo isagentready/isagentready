@@ -5936,6 +5936,76 @@
           "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
         ]
       }
+    },
+    {
+      "id": "scanner_the_machine_payments_protocol_mpp_extends_bd1f2a05",
+      "context": null,
+      "msgid": "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Machine Payments Protocol (MPP) breidt OpenAPI uit met x-payment-info op losse operaties zodat agents weten welke aanroepen betaald zijn en hoe zij die afrekenen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_annotate_paid_operations_in_your_openapi_629c2df6",
+      "context": null,
+      "msgid": "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Machine Payments Protocol.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Annoteer betaalde operaties in je OpenAPI-document met de x-payment-info-extensie volgens het Machine Payments Protocol."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_a_universal_commerce_protocol_profile_6a8dda31",
+      "context": null,
+      "msgid": "Serve a Universal Commerce Protocol profile at /.well-known/ucp describing your commerce capabilities.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een profiel van het Universal Commerce Protocol op /.well-known/ucp dat je commerce-mogelijkheden beschrijft."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_universal_commerce_protocol_ucp_profile_6da7110d",
+      "context": null,
+      "msgid": "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een profiel van het Universal Commerce Protocol (UCP) op /.well-known/ucp publiceert een machineleesbaar overzicht van de commerce-mogelijkheden van een verkoper, zodat agents aankopen kunnen afstemmen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_strict_transport_security_header_19b6cd7e",
+      "context": null,
+      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), keep sending the header: the list requires it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je site op de HSTS-preloadlijst staat (hstspreload.org), blijf de header dan sturen: de lijst vereist dat."
+        ]
+      }
     }
   ]
 }

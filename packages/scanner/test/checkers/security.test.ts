@@ -283,6 +283,14 @@ describe("5.3 HSTS", () => {
     }),
   );
 
+  it.effect("gives an example without preload, which hstspreload.org does not recommend", () =>
+    Effect.gen(function* () {
+      const item = yield* headerCheckpoint({}, "5.3");
+      expect(item.code_example).toContain("max-age=31536000; includeSubDomains");
+      expect(item.code_example).not.toContain("preload");
+    }),
+  );
+
   it.effect("mentions includeSubDomains with preload", () =>
     Effect.gen(function* () {
       const item = yield* headerCheckpoint(

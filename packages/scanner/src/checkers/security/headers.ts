@@ -110,10 +110,10 @@ const hstsReferences: ReadonlyArray<CheckpointReference> = [
 ];
 
 const hstsCodeExample = `# Nginx
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 
 # Apache (.htaccess)
-Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"`;
+Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"`;
 
 // `max-age\s*=\s*(\d+)` with the `i` flag. Each start is the literal `max-age`: linear.
 const maxAgePattern = new RegExp(`max-age${asciiSpace}*=${asciiSpace}*([0-9]+)`, "i");
@@ -142,7 +142,7 @@ export const checkHsts = (headers: Headers): Checkpoint => {
       details:
         "Strict-Transport-Security header is not set. Note: sites on the HSTS preload list may not send this header but are still protected via browser preloading.",
       recommendation:
-        "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
+        "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), keep sending the header: the list requires it.",
       why: hstsWhy,
       code_example: hstsCodeExample,
       references: hstsReferences,
