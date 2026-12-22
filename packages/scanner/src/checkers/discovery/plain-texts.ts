@@ -39,19 +39,21 @@ export const robotsFailureTexts: Readonly<Record<PageFetchFailure, PlainText>> =
   },
   unreadable_response: {
     details:
-      "The response for robots.txt has an invalid length or an encoding that does not decode.",
-    recommendation: "Serve /robots.txt as plain text with a valid Content-Length.",
+      "The scanner cannot read the response for robots.txt: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+    recommendation:
+      "Serve /robots.txt with a valid Content-Length and without a content encoding. The scanner asks for a body without compression (Accept-Encoding: identity).",
   },
   other: {
-    details: "The scanner did not receive a response for robots.txt.",
-    recommendation: "Check that /robots.txt answers from the public internet, then scan again.",
+    details: "The scanner did not receive a usable response for robots.txt.",
+    recommendation:
+      "Check that /robots.txt answers from the public internet and that a redirect has a valid Location, then scan again.",
   },
 };
 
 /** 1.3 with more than one reason: only the checks of the entries can fail together. */
 export const sitemapEntryTexts: PlainText = {
   details:
-    "The sitemap at %{url} has more than one problem with its entries: URLs on another origin, invalid lastmod values, or pages that do not answer with HTTP 2xx.",
+    "The sitemap at %{url} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
   recommendation:
     "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
 };
@@ -66,15 +68,15 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   sitemap_entry_limit_exceeded: {
     details:
-      "The sitemap at %{url} has more than 1,000 entries, which is the limit of this scanner.",
+      "The response at %{url} has more than 1,000 sitemap entries, which is the limit of this scanner.",
     recommendation:
-      "The sitemap protocol allows 50,000 URLs, so crawlers can still read this file. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
+      "The sitemap protocol allows 50,000 URLs in one file, but this scanner reads at most 1,000. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
   },
   sitemap_too_large: {
     details:
-      "The sitemap at %{url} is larger than 1,000,000 bytes, which is the limit of this scanner.",
+      "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner.",
     recommendation:
-      "The sitemap protocol allows 50 MB, so crawlers can still read this file. To pass this check, use a sitemap index with smaller sitemaps.",
+      "The sitemap protocol allows 50 MB for one file, but this scanner reads at most 1,000,000 bytes. To pass this check, use a sitemap index with smaller sitemaps.",
   },
   invalid_xml: {
     details:
@@ -83,8 +85,8 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
       "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
   },
   empty_sitemap: {
-    details: "The sitemap at %{url} has no entries.",
-    recommendation: "Add the URLs of your pages to the sitemap.",
+    details: "The sitemap or sitemap index at %{url} has no entries.",
+    recommendation: "Add page URLs to a sitemap, or sitemap URLs to a sitemap index.",
   },
   invalid_sitemap_root: {
     details: "The XML at %{url} is not a sitemap: its root element is not urlset or sitemapindex.",
@@ -92,7 +94,7 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   cross_origin_url: {
     details:
-      "The sitemap at %{url} redirects to another origin, or it lists a relative URL or a URL on another origin.",
+      "The sitemap at %{url} redirects to another origin, or it has an entry with no URL, a relative URL or a URL on another origin.",
     recommendation:
       "List full URLs with the same scheme and host as the sitemap, for example the www host in both.",
   },
@@ -102,21 +104,22 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   unreachable_url: {
     details:
-      "The scanner requested up to three pages from the sitemap at %{url}. At least one did not answer with HTTP 2xx on this origin.",
-    recommendation: "Remove URLs that redirect to another origin or do not exist from the sitemap.",
+      "The scanner requested up to three pages from the sitemap at %{url}. At least one did not give a complete HTTP 2xx response on this origin.",
+    recommendation:
+      "Check that the pages in the sitemap answer automated clients with HTTP 2xx. Remove a URL only when the page does not exist or redirects to another origin.",
   },
   invalid_child_sitemap: {
     details:
-      "The scanner read the first two sitemaps in the index at %{url}. At least one is not reachable or fails a sitemap check.",
+      "The scanner reads up to two sitemaps of this origin from the index at %{url}. At least one is not reachable or fails a sitemap check.",
     recommendation:
-      "Check the first two sitemaps in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
   },
   sitemap_depth_exceeded: {
     details: "The sitemap index at %{url} lists another sitemap index.",
     recommendation: "List only sitemaps, not another sitemap index, in the sitemap index.",
   },
   request_failed: {
-    details: "The scanner did not receive a response for the sitemap at %{url}.",
+    details: "The scanner did not receive a usable response for the sitemap at %{url}.",
     recommendation: "Check that the sitemap answers from the public internet, then scan again.",
   },
 };

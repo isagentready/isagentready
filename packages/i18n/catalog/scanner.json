@@ -170,16 +170,16 @@
       }
     },
     {
-      "id": "scanner_a_missing_page_answers_with_status_a5fa9be8",
-      "msgid": "A missing page answers with status 200.",
+      "id": "scanner_a_missing_page_answers_with_a_8b912a1a",
       "context": null,
+      "msgid": "A missing page answers with a success status.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Een ontbrekende pagina antwoordt met status 200."
+          "Een ontbrekende pagina antwoordt met een successtatus."
         ]
       }
     },
@@ -254,16 +254,16 @@
       }
     },
     {
-      "id": "scanner_a_randomized_unknown_path_url_redirected_236ce721",
+      "id": "scanner_a_randomized_unknown_path_url_redirected_7a92c333",
       "context": null,
-      "msgid": "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. A missing page must answer with HTTP 404 and not redirect (soft 404).",
+      "msgid": "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Een willekeurig onbekend pad (%{url}) stuurde door naar %{final_url}, dat HTTP %{status} teruggaf. Een ontbrekende pagina moet met HTTP 404 antwoorden en niet doorsturen (soft 404)."
+          "Een willekeurig onbekend pad (%{url}) stuurde door naar %{final_url}, dat HTTP %{status} teruggaf. Het uiteindelijke antwoord voor een ontbrekende pagina moet HTTP 404 of 410 zijn (soft 404)."
         ]
       }
     },
@@ -1147,6 +1147,20 @@
       }
     },
     {
+      "id": "scanner_add_page_urls_to_a_sitemap_bc60ac9b",
+      "context": null,
+      "msgid": "Add page URLs to a sitemap, or sitemap URLs to a sitemap index.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg pagina-URL's toe aan een sitemap, of sitemap-URL's aan een sitemapindex."
+        ]
+      }
+    },
+    {
       "id": "scanner_add_pricing_md_at_the_site_65f6ac89",
       "context": null,
       "msgid": "Add pricing.md at the site root with concise markdown that explains auth, pricing, limits, and support paths for agents.",
@@ -1311,20 +1325,6 @@
         ],
         "nl": [
           "Voeg de eigenschap \"url\" toe aan je %{types}-schema."
-        ]
-      }
-    },
-    {
-      "id": "scanner_add_the_urls_of_your_pages_381fa588",
-      "context": null,
-      "msgid": "Add the URLs of your pages to the sitemap.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Voeg de URL's van je pagina's toe aan de sitemap."
         ]
       }
     },
@@ -3332,16 +3332,30 @@
       }
     },
     {
-      "id": "scanner_check_that_robots_txt_answers_from_57415d66",
+      "id": "scanner_check_that_robots_txt_answers_from_e378ca5b",
       "context": null,
-      "msgid": "Check that /robots.txt answers from the public internet, then scan again.",
+      "msgid": "Check that /robots.txt answers from the public internet and that a redirect has a valid Location, then scan again.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Controleer of /robots.txt vanaf het openbare internet antwoordt en scan daarna opnieuw."
+          "Controleer of /robots.txt vanaf het openbare internet antwoordt en of een doorverwijzing een geldige Location heeft. Scan daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_pages_in_the_a29f879b",
+      "context": null,
+      "msgid": "Check that the pages in the sitemap answer automated clients with HTTP 2xx. Remove a URL only when the page does not exist or redirects to another origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer of de pagina's in de sitemap geautomatiseerde clients met HTTP 2xx antwoorden. Verwijder een URL alleen als de pagina niet bestaat of naar een andere origin doorstuurt."
         ]
       }
     },
@@ -3416,16 +3430,16 @@
       }
     },
     {
-      "id": "scanner_check_the_first_two_sitemaps_in_917a1ad8",
+      "id": "scanner_check_the_first_two_sitemaps_of_369eae83",
       "context": null,
-      "msgid": "Check the first two sitemaps in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "msgid": "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Controleer de eerste twee sitemaps in de index: maximaal 1.000 items en 1.000.000 bytes, gewone XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
+          "Controleer de eerste twee sitemaps van deze origin in de index: maximaal 1.000 items en 1.000.000 bytes, gewone XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
         ]
       }
     },
@@ -5912,20 +5926,6 @@
       }
     },
     {
-      "id": "scanner_get_url_did_not_return_json_e077412c",
-      "context": null,
-      "msgid": "GET %{url} did not return JSON, so agents cannot parse the error.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "GET %{url} gaf geen JSON terug, dus agents kunnen de fout niet verwerken."
-        ]
-      }
-    },
-    {
       "id": "scanner_get_url_returned_http_http_status_332ca1e2",
       "msgid": "GET %{url} returned HTTP %{http_status}; reason: %{reason}.",
       "context": null,
@@ -5936,6 +5936,20 @@
         ],
         "nl": [
           "GET %{url} gaf HTTP %{http_status} terug; reden: %{reason}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_get_url_returned_http_http_status_8b4de701",
+      "context": null,
+      "msgid": "GET %{url} returned HTTP %{http_status}. The scanner expects a 4xx response with a JSON content type.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "GET %{url} gaf HTTP %{http_status} terug. De scanner verwacht een 4xx-antwoord met een JSON-contenttype."
         ]
       }
     },
@@ -10309,20 +10323,6 @@
       }
     },
     {
-      "id": "scanner_remove_urls_that_redirect_to_another_0dfea9fa",
-      "context": null,
-      "msgid": "Remove URLs that redirect to another origin or do not exist from the sitemap.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Verwijder URL's die niet bestaan of naar een andere origin doorsturen uit de sitemap."
-        ]
-      }
-    },
-    {
       "id": "scanner_render_docs_pages_on_the_server_681c2afa",
       "context": null,
       "msgid": "Render docs pages on the server with a clear heading structure and some paragraphs of text. Tag each code block with its language (<pre><code class=\"language-bash\">).",
@@ -11291,20 +11291,6 @@
       }
     },
     {
-      "id": "scanner_serve_robots_txt_as_plain_text_44a721de",
-      "context": null,
-      "msgid": "Serve /robots.txt as plain text with a valid Content-Length.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Lever /robots.txt als platte tekst met een geldige Content-Length."
-        ]
-      }
-    },
-    {
       "id": "scanner_serve_robots_txt_directly_without_a_68a206d3",
       "context": null,
       "msgid": "Serve /robots.txt directly, without a redirect loop.",
@@ -11329,6 +11315,20 @@
         ],
         "nl": [
           "Lever /robots.txt via HTTPS zonder doorverwijzing naar HTTP."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_robots_txt_with_a_valid_771b36f1",
+      "context": null,
+      "msgid": "Serve /robots.txt with a valid Content-Length and without a content encoding. The scanner asks for a body without compression (Accept-Encoding: identity).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever /robots.txt met een geldige Content-Length en zonder content-encoding. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity)."
         ]
       }
     },
@@ -12954,20 +12954,6 @@
       }
     },
     {
-      "id": "scanner_the_error_response_is_not_json_c50731ce",
-      "msgid": "the error response is not JSON",
-      "context": null,
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "het foutantwoord is geen JSON"
-        ]
-      }
-    },
-    {
       "id": "scanner_the_fallback_to_the_older_handshake_d676aedd",
       "msgid": "the fallback to the older handshake gives an invalid status",
       "context": null,
@@ -14398,6 +14384,20 @@
       }
     },
     {
+      "id": "scanner_the_response_at_url_has_more_127e1e86",
+      "context": null,
+      "msgid": "The response at %{url} has more than 1,000 sitemap entries, which is the limit of this scanner.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} heeft meer dan 1.000 sitemapitems. Dat is de limiet van deze scanner."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_response_at_url_is_an_bb6ab942",
       "context": null,
       "msgid": "The response at %{url} is an HTML page, or XML with a DOCTYPE or ENTITY declaration, so it does not count as a sitemap.",
@@ -14408,6 +14408,20 @@
         ],
         "nl": [
           "Het antwoord op %{url} is een HTML-pagina, of XML met een DOCTYPE- of ENTITY-declaratie, en telt daarom niet als sitemap."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_is_larger_bb2ba57d",
+      "context": null,
+      "msgid": "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} is groter dan 1.000.000 bytes. Dat is de sitemaplimiet van deze scanner."
         ]
       }
     },
@@ -14437,20 +14451,6 @@
       }
     },
     {
-      "id": "scanner_the_response_for_robots_txt_has_fdd4a8bd",
-      "context": null,
-      "msgid": "The response for robots.txt has an invalid length or an encoding that does not decode.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Het antwoord voor robots.txt heeft een ongeldige lengte of een codering die niet te decoderen is."
-        ]
-      }
-    },
-    {
       "id": "scanner_the_response_has_no_vary_origin_9584490d",
       "msgid": "the response has no Vary: Origin header",
       "context": null,
@@ -14475,6 +14475,20 @@
         ],
         "nl": [
           "de id van het antwoord past niet bij het verzoek"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_is_not_a_4xx_d5c5c9ba",
+      "context": null,
+      "msgid": "the response is not a 4xx response with readable JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord is geen 4xx-antwoord met leesbare JSON"
         ]
       }
     },
@@ -14602,6 +14616,20 @@
       }
     },
     {
+      "id": "scanner_the_scanner_cannot_read_the_response_bfe9962f",
+      "context": null,
+      "msgid": "The scanner cannot read the response for robots.txt: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kan het antwoord voor robots.txt niet lezen: een ongeldige Content-Length, een niet-ondersteunde content-encoding of een gecomprimeerde body die niet te decoderen is."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_scanner_could_not_load_the_2d8ba521",
       "msgid": "The scanner could not load the homepage.",
       "context": null,
@@ -14616,30 +14644,44 @@
       }
     },
     {
-      "id": "scanner_the_scanner_did_not_receive_a_08cd0f89",
+      "id": "scanner_the_scanner_could_not_read_the_9334a47b",
       "context": null,
-      "msgid": "The scanner did not receive a response for robots.txt.",
+      "msgid": "The scanner could not read the response to GET %{url} as JSON.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De scanner heeft geen antwoord ontvangen voor robots.txt."
+          "De scanner kon het antwoord op GET %{url} niet als JSON lezen."
         ]
       }
     },
     {
-      "id": "scanner_the_scanner_did_not_receive_a_5360772d",
+      "id": "scanner_the_scanner_did_not_receive_a_9dd42039",
       "context": null,
-      "msgid": "The scanner did not receive a response for the sitemap at %{url}.",
+      "msgid": "The scanner did not receive a usable response for robots.txt.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De scanner heeft geen antwoord ontvangen voor de sitemap op %{url}."
+          "De scanner heeft geen bruikbaar antwoord ontvangen voor robots.txt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_a_def145dd",
+      "context": null,
+      "msgid": "The scanner did not receive a usable response for the sitemap at %{url}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft geen bruikbaar antwoord ontvangen voor de sitemap op %{url}."
         ]
       }
     },
@@ -14686,30 +14728,30 @@
       }
     },
     {
-      "id": "scanner_the_scanner_read_the_first_two_db89f362",
+      "id": "scanner_the_scanner_reads_up_to_two_1598b33c",
       "context": null,
-      "msgid": "The scanner read the first two sitemaps in the index at %{url}. At least one is not reachable or fails a sitemap check.",
+      "msgid": "The scanner reads up to two sitemaps of this origin from the index at %{url}. At least one is not reachable or fails a sitemap check.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De scanner heeft de eerste twee sitemaps in de index op %{url} gelezen. Minstens één is niet bereikbaar of slaagt niet voor een sitemapcontrole."
+          "De scanner leest maximaal twee sitemaps van deze origin uit de index op %{url}. Minstens één is niet bereikbaar of slaagt niet voor een sitemapcontrole."
         ]
       }
     },
     {
-      "id": "scanner_the_scanner_requested_up_to_three_0cae231e",
+      "id": "scanner_the_scanner_requested_up_to_three_5775ecfc",
       "context": null,
-      "msgid": "The scanner requested up to three pages from the sitemap at %{url}. At least one did not answer with HTTP 2xx on this origin.",
+      "msgid": "The scanner requested up to three pages from the sitemap at %{url}. At least one did not give a complete HTTP 2xx response on this origin.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De scanner heeft maximaal drie pagina's uit de sitemap op %{url} opgevraagd. Minstens één antwoordde niet met HTTP 2xx op deze origin."
+          "De scanner heeft maximaal drie pagina's uit de sitemap op %{url} opgevraagd. Minstens één gaf geen volledig HTTP 2xx-antwoord op deze origin."
         ]
       }
     },
@@ -15260,72 +15302,30 @@
       }
     },
     {
-      "id": "scanner_the_sitemap_at_url_has_more_4663e98f",
+      "id": "scanner_the_sitemap_at_url_has_more_361a55fb",
       "context": null,
-      "msgid": "The sitemap at %{url} has more than 1,000 entries, which is the limit of this scanner.",
+      "msgid": "The sitemap at %{url} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De sitemap op %{url} heeft meer dan 1.000 items. Dat is de limiet van deze scanner."
+          "De sitemap op %{url} heeft meer dan één probleem met de items: ontbrekende of relatieve URL's, URL's op een andere origin, ongeldige lastmod-waarden of pagina's zonder volledig HTTP 2xx-antwoord."
         ]
       }
     },
     {
-      "id": "scanner_the_sitemap_at_url_has_more_536a3a0e",
+      "id": "scanner_the_sitemap_at_url_redirects_to_e051d197",
       "context": null,
-      "msgid": "The sitemap at %{url} has more than one problem with its entries: URLs on another origin, invalid lastmod values, or pages that do not answer with HTTP 2xx.",
+      "msgid": "The sitemap at %{url} redirects to another origin, or it has an entry with no URL, a relative URL or a URL on another origin.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De sitemap op %{url} heeft meer dan één probleem met de items: URL's op een andere origin, ongeldige lastmod-waarden of pagina's die niet met HTTP 2xx antwoorden."
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_sitemap_at_url_has_no_99bceb81",
-      "context": null,
-      "msgid": "The sitemap at %{url} has no entries.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De sitemap op %{url} heeft geen items."
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_sitemap_at_url_is_larger_244f1d50",
-      "context": null,
-      "msgid": "The sitemap at %{url} is larger than 1,000,000 bytes, which is the limit of this scanner.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De sitemap op %{url} is groter dan 1.000.000 bytes. Dat is de limiet van deze scanner."
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_sitemap_at_url_redirects_to_26bb0df1",
-      "context": null,
-      "msgid": "The sitemap at %{url} redirects to another origin, or it lists a relative URL or a URL on another origin.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "De sitemap op %{url} stuurt door naar een andere origin, of bevat een relatieve URL of een URL op een andere origin."
+          "De sitemap op %{url} stuurt door naar een andere origin, of heeft een item zonder URL, met een relatieve URL of met een URL op een andere origin."
         ]
       }
     },
@@ -15344,30 +15344,44 @@
       }
     },
     {
-      "id": "scanner_the_sitemap_protocol_allows_50_000_655b6dfa",
+      "id": "scanner_the_sitemap_or_sitemap_index_at_910d71f9",
       "context": null,
-      "msgid": "The sitemap protocol allows 50,000 URLs, so crawlers can still read this file. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
+      "msgid": "The sitemap or sitemap index at %{url} has no entries.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Het sitemapprotocol staat 50.000 URL's toe, dus crawlers kunnen dit bestand wel lezen. Gebruik een sitemapindex met sitemaps van maximaal 1.000 URL's om voor deze controle te slagen."
+          "De sitemap of sitemapindex op %{url} heeft geen items."
         ]
       }
     },
     {
-      "id": "scanner_the_sitemap_protocol_allows_50_mb_790620df",
+      "id": "scanner_the_sitemap_protocol_allows_50_000_d5696163",
       "context": null,
-      "msgid": "The sitemap protocol allows 50 MB, so crawlers can still read this file. To pass this check, use a sitemap index with smaller sitemaps.",
+      "msgid": "The sitemap protocol allows 50,000 URLs in one file, but this scanner reads at most 1,000. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Het sitemapprotocol staat 50 MB toe, dus crawlers kunnen dit bestand wel lezen. Gebruik een sitemapindex met kleinere sitemaps om voor deze controle te slagen."
+          "Het sitemapprotocol staat 50.000 URL's per bestand toe, maar deze scanner leest er maximaal 1.000. Gebruik een sitemapindex met sitemaps van maximaal 1.000 URL's om voor deze controle te slagen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_protocol_allows_50_mb_4db2218f",
+      "context": null,
+      "msgid": "The sitemap protocol allows 50 MB for one file, but this scanner reads at most 1,000,000 bytes. To pass this check, use a sitemap index with smaller sitemaps.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het sitemapprotocol staat 50 MB per bestand toe, maar deze scanner leest maximaal 1.000.000 bytes. Gebruik een sitemapindex met kleinere sitemaps om voor deze controle te slagen."
         ]
       }
     },

@@ -13,13 +13,13 @@ import { elixirCheckerRules } from "../../src/checker-rules.ts";
 import type { Checkpoint } from "../../src/checkpoint.ts";
 import {
   robotsFailureTexts,
-  sitemapEntryTexts,
   sitemapReasonTexts,
 } from "../../src/checkers/discovery/plain-texts.ts";
 import { checkStructuredData } from "../../src/checkers/structured-data.ts";
 import {
   BodyTooLarge,
   type FetchError,
+  InvalidResponse,
   RequestRefused,
   TransportError,
 } from "../../src/fetch-errors.ts";
@@ -53,7 +53,12 @@ describe("1.1 without a response", () => {
   const cases: ReadonlyArray<readonly [FetchError, string]> = [
     [new TransportError({ reason: "tls_error" }), "TLS"],
     [new TransportError({ reason: "closed" }), "closed the connection"],
-    [new TransportError({ reason: "nxdomain" }), "did not receive a response"],
+    [new TransportError({ reason: "nxdomain" }), "did not receive a usable response"],
+    [new RequestRefused({ reason: "invalid_redirect" }), "did not receive a usable response"],
+    [
+      new InvalidResponse({ reason: "unsupported_content_encoding" }),
+      "an unsupported content encoding",
+    ],
     [new RequestRefused({ reason: "redirect_downgrade" }), "from HTTPS to HTTP"],
     [new BodyTooLarge({ limit: 2_000_000 }), "2000000 bytes"],
   ];
@@ -87,12 +92,13 @@ describe("1.3 for a sitemap that fails a check", () => {
   });
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["<!DOCTYPE html><html></html>", "HTML page"],
-    [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 entries"],
+    [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 sitemap entries"],
     ["\u001f\u008b", ".gz"],
     [urlset(""), "no entries"],
     [urlset(entry("https://other.example/")), "another origin"],
+    [urlset("<url></url>"), "an entry with no URL"],
     [urlset(entry(`${url}/`, "<lastmod>soon</lastmod>")), "lastmod"],
-    [urlset(entry(`${url}/gone`)), "did not answer with HTTP 2xx"],
+    [urlset(entry(`${url}/gone`)), "did not give a complete HTTP 2xx response"],
   ];
 
   it.effect.each(cases)("names the failed check (%#)", ([body, words]) =>
@@ -103,7 +109,7 @@ describe("1.3 for a sitemap that fails a check", () => {
       expect(shown(plain)).toContain(sitemapUrl);
       expect(shown(plain)).not.toMatch(/[a-z]+_[a-z]+/);
       expect(shown(checkpoint(old, "1.3"))).toContain("bounded integrity checks failed");
-      expect(verdict(plain).slice(0, 2)).toEqual(verdict(checkpoint(old, "1.3")).slice(0, 2));
+      expect(verdict(plain)).toEqual(verdict(checkpoint(old, "1.3")));
     }),
   );
 
@@ -114,7 +120,9 @@ describe("1.3 for a sitemap that fails a check", () => {
           urlset(entry("https://other.example/") + entry(`${url}/`, "<lastmod>soon</lastmod>")),
         ),
       );
-      expect(checkpoint(next, "1.3").details).toBe(sitemapEntryTexts.details);
+      expect(shown(checkpoint(next, "1.3"))).toBe(
+        `The sitemap at ${sitemapUrl} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.`,
+      );
     }),
   );
 });
@@ -135,6 +143,33 @@ describe("1.13 for a redirect", () => {
     }),
   );
 
+  it.effect("shows no query or fragment of the redirect target", () =>
+    Effect.gen(function* () {
+      const final = "https://example.com/sign-in?state=secret&next=%2F#frag";
+      const [next] = yield* both(
+        { [missing]: { status: 200, body: home, final_url: final } },
+        { token: "tok" },
+      );
+      const plain = checkpoint(next, "1.13");
+      expect(shown(plain)).toContain(`redirected to ${url}/sign-in, which returned HTTP 200`);
+      expect(plain.details_bindings).toMatchObject({ final_url: `${url}/sign-in` });
+      expect(plain.observed).toEqual({ url: missing, http_status: 200, similar_to_home: true });
+    }),
+  );
+
+  it.effect("names no redirect when only the query of the path changes", () =>
+    Effect.gen(function* () {
+      const [next] = yield* both(
+        { [missing]: { status: 200, body: home, final_url: `${missing}?state=secret` } },
+        { token: "tok" },
+      );
+      const plain = checkpoint(next, "1.13");
+      expect(shown(plain)).toContain(`(${missing}) returned HTTP 200`);
+      expect(plain.details_bindings).not.toHaveProperty("final_url");
+      expect(plain.observed).toEqual({ url: missing, http_status: 200, similar_to_home: true });
+    }),
+  );
+
   it.effect("keeps the text of a path that answers without a redirect", () =>
     Effect.gen(function* () {
       const [next] = yield* both({ [missing]: { status: 200, body: home } }, { token: "tok" });
@@ -144,7 +179,7 @@ describe("1.13 for a redirect", () => {
 });
 
 describe("site identity with one missing property", () => {
-  const identity = (nodes: string) =>
+  const identityCheckpoints = (nodes: string) =>
     Effect.map(
       checkStructuredData(
         {
@@ -155,11 +190,11 @@ describe("site identity with one missing property", () => {
         undefined,
         checkerRules202701,
       ),
-      (result) =>
-        Arr.map(
-          Arr.filter(result.checkpoints, (item) => item.id === "ia.site-identity-schema"),
-          (item) => [item.score, shown(item)],
-        ),
+      (result) => Arr.filter(result.checkpoints, (item) => item.id === "ia.site-identity-schema"),
+    );
+  const identity = (nodes: string) =>
+    Effect.map(identityCheckpoints(nodes), (items) =>
+      Arr.map(items, (item) => [item.score, shown(item)]),
     );
   const node = (fields: string): string =>
     `{"@context":"https://schema.org","@type":"Organization"${fields}}`;
@@ -171,6 +206,15 @@ describe("site identity with one missing property", () => {
       ]);
       expect(yield* identity(node(',"url":"https://example.com"'))).toEqual([
         [1, "Found Organization but the required property name is missing."],
+      ]);
+    }),
+  );
+
+  it.effect("keeps the recorded observation of the checkpoint", () =>
+    Effect.gen(function* () {
+      const items = yield* identityCheckpoints(node(',"name":"Example"'));
+      expect(Arr.map(items, (item) => item.observed)).toEqual([
+        { types: "Organization", missing: ["name", "url"] },
       ]);
     }),
   );

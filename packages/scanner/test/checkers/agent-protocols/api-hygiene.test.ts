@@ -207,7 +207,7 @@ describe("ApiHygiene", () => {
         const elixir = yield* probe("elixir");
 
         expect(plain.details).toBe(
-          "GET %{url} did not return JSON, so agents cannot parse the error.",
+          "The scanner could not read the response to GET %{url} as JSON.",
         );
         expect(elixir.details).toContain("HTTP %{http_status}");
         expect([plain.status, plain.score, plain.reason_code]).toEqual([
@@ -215,6 +215,30 @@ describe("ApiHygiene", () => {
           elixir.score,
           elixir.reason_code,
         ]);
+      }),
+    );
+
+    it.effect("does not say that a JSON answer with HTTP 500 is not JSON in the plain text", () =>
+      Effect.gen(function* () {
+        const layer = makeStubFetcher({
+          jsonResponse: {
+            [missingUrl]: {
+              status: 500,
+              headers: { "content-type": "application/json" },
+              final_url: missingUrl,
+              body: { title: "Error" },
+            },
+          },
+        }).layer;
+        const probe = (texts: "elixir" | "plain") =>
+          errorResponses(base, specJson, texts).pipe(fixedToken("tok"), Effect.provide(layer));
+        const plain = yield* probe("plain");
+        const elixir = yield* probe("elixir");
+
+        expect(plain.details).toBe(
+          "GET %{url} returned HTTP %{http_status}. The scanner expects a 4xx response with a JSON content type.",
+        );
+        expect(plain).toEqual({ ...elixir, details: plain.details });
       }),
     );
 

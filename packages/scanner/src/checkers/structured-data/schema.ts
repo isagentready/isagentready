@@ -793,11 +793,7 @@ const withMissingProperty = (
     return identity;
   }
   const missing = named ? "url" : "name";
-  return {
-    ...identity,
-    ...missingPropertyTexts[missing],
-    observed: { types: joinedTypes(nodes), missing: [missing] },
-  };
+  return { ...identity, ...missingPropertyTexts[missing] };
 };
 
 const withoutWww = (host: string): string =>

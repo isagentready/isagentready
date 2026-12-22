@@ -311,9 +311,21 @@ const errorGrade = (
       )
     : errorGrades.crossOrigin;
 
-const gradeErrorResponse = (baseUrl: string, url: string, response: JsonResponse): Checkpoint => {
+const gradeErrorResponse = (
+  baseUrl: string,
+  url: string,
+  response: JsonResponse,
+  texts: CheckerRules["evidenceTexts"],
+): Checkpoint => {
   const [status, score, reason] = errorGrade(baseUrl, response);
-  return errorCheckpoint(status, score, url, response.status, reason, response.headers);
+  const checkpoint = errorCheckpoint(status, score, url, response.status, reason, response.headers);
+  return texts === "plain" && reason === "non_json_error"
+    ? {
+        ...checkpoint,
+        details:
+          "GET %{url} returned HTTP %{http_status}. The scanner expects a 4xx response with a JSON content type.",
+      }
+    : checkpoint;
 };
 
 /** `ApiHygiene.error_responses/3`: 4.22 from the OpenAPI document of 4.5. */
@@ -344,7 +356,7 @@ export const errorResponses = (
     const url = `${target.url}/isagentready-missing-${token}`;
     const result = yield* Effect.result(fetcher.fetchJsonResponse(url));
     if (Result.isSuccess(result)) {
-      return gradeErrorResponse(baseUrl, url, result.success);
+      return gradeErrorResponse(baseUrl, url, result.success, texts);
     }
     // The fetcher drops headers on a non-JSON body, so no response is recorded.
     if (result.failure._tag === "@isagentready/scanner/InvalidJson") {
@@ -353,7 +365,7 @@ export const errorResponses = (
       return texts === "plain"
         ? {
             ...checkpoint,
-            details: "GET %{url} did not return JSON, so agents cannot parse the error.",
+            details: "The scanner could not read the response to GET %{url} as JSON.",
           }
         : checkpoint;
     }

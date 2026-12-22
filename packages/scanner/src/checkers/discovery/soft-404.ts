@@ -20,6 +20,7 @@ import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { authenticResource, sameOriginLinks, sanitizeToken } from "../../response-authenticity.ts";
 import { UnsupportedFetcherOperation } from "../../fetch-errors.ts";
+import { limitText } from "../../site-values.ts";
 import { parseUri } from "../../uri.ts";
 import { detectWaf } from "../../waf.ts";
 import { retryAfterEvidence, type RetryAfterEvidence } from "./http-status.ts";
@@ -278,12 +279,21 @@ const soft404 = (url: string, status: number, similarToHome: boolean): Checkpoin
   code_example: codeExample,
 });
 
+/**
+ * A redirect target as the report shows it: the origin and the path. The
+ * query and the fragment can hold a token or an e-mail address.
+ */
+const shownTarget = (finalUrl: string): string | undefined => {
+  const parsed = URL.parse(finalUrl);
+  return parsed === null ? undefined : limitText(`${parsed.origin}${parsed.pathname}`, "url");
+};
+
 /** A soft 404 after a redirect: the status is that of the redirect target, so the text names both. */
-const redirectedSoft404 = (checkpoint: Checkpoint, finalUrl: string): Checkpoint => ({
+const redirectedSoft404 = (checkpoint: Checkpoint, target: string): Checkpoint => ({
   ...checkpoint,
   details:
-    "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. A missing page must answer with HTTP 404 and not redirect (soft 404).",
-  details_bindings: { ...checkpoint.details_bindings, final_url: finalUrl },
+    "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
+  details_bindings: { ...checkpoint.details_bindings, final_url: target },
 });
 
 const unexpectedStatus = (status: number): Checkpoint => ({
@@ -361,8 +371,9 @@ export const soft404Checkpoint = (
       };
     case "Soft404": {
       const checkpoint = soft404(result.url, result.status, result.similar_to_home);
-      return texts === "plain" && result.final_url !== result.url
-        ? redirectedSoft404(checkpoint, result.final_url)
+      const target = shownTarget(result.final_url);
+      return texts === "plain" && target !== undefined && target !== result.url
+        ? redirectedSoft404(checkpoint, target)
         : checkpoint;
     }
     case "UnexpectedStatus":
