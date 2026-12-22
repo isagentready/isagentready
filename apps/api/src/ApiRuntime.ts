@@ -1,5 +1,4 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Scanning } from "@isagentready/db/Scanning";
 import { SCAN_RUNNER_SLOTS } from "@isagentready/scan-runner";
 import { AUDIT_RUNNER_MAX_INSTANCES } from "@isagentready/scan-runner/audit";
 import type { CloudflareBeacon, CloudflareExecutionContext } from "@fallow-cli/beacon/cloudflare";
@@ -22,11 +21,12 @@ import { INTERNAL_SECRET_HEADER, internalAllowed } from "./http/frame/internal.t
 import { workerRouterConfig, workerRoutes } from "./http/routes.ts";
 import { ApiRateLimit } from "./http/handlers/scanHandlers.ts";
 import { backfillRankingHeadlines } from "./scans/backfill.ts";
-import { cleanupScans, defaultCleanupSettings } from "./scans/cleanup.ts";
+import { cleanupPageScans, cleanupScans, defaultCleanupSettings } from "./scans/cleanup.ts";
 import type { InitiationSettings } from "./scans/initiation.ts";
 import { defaultPipelineSettings, type PipelineSettings } from "./scans/pipeline.ts";
 import type { ReportSettings } from "./rendering/reportPipeline.ts";
-import { terminalUpdate } from "./scans/progressState.ts";
+import { PageScansEnabled } from "./scans/kind.ts";
+import { progressScan, terminalUpdate } from "./scans/progressState.ts";
 import { defaultScanLimits } from "./scans/quota.ts";
 import { progressPathScanId, ScanProgressHubLive } from "./ScanProgressHub.ts";
 import { ScanAdmissionQueueLive } from "./ScanAdmissionQueue.ts";
@@ -107,6 +107,9 @@ const deadlineConfig = Config.Int("SCAN_DEADLINE_MS").pipe(
   Config.withDefault(defaultPipelineSettings.deadlineMs),
 );
 
+/** Turns the page scans on. Default: off (docs/architecture/page-scans.md). */
+const pageScansConfig = Config.Boolean("PAGE_SCANS_ENABLED").pipe(Config.withDefault(false));
+
 /** The wait before the next try when no container is ready. The stack lane shortens it. */
 const notReadyDelayConfig = Config.Int("SCAN_NOT_READY_DELAY_MS").pipe(
   Config.withDefault(defaultPipelineSettings.notReadyDelayMs),
@@ -134,8 +137,8 @@ const ipLimitConfig = Config.Int("SCAN_LIMIT_PER_IP_PER_HOUR").pipe(
 );
 
 /**
- * The hourly limit of the `api` request bucket per client address. A preview stage raises it for
- * its shadow scans (docs/architecture/shadow-period.md). Production uses the default of 100.
+ * The hourly limit of the `api` request bucket per client address. A preview stage can raise it
+ * for a run with many scans. Production uses the default of 100.
  */
 const apiRequestLimitConfig = Config.Int("API_REQUESTS_PER_IP_PER_HOUR").pipe(
   Config.withDefault(requestLimits.api),
@@ -230,13 +233,16 @@ const UPGRADE_REQUIRED = HttpServerResponse.text("Expected a WebSocket upgrade",
  * destinations that a user supplies. `worker.ts` gives it to Alchemy.
  */
 export const apiRuntime = Effect.gen(function* () {
+  const deadlineMs = yield* deadlineConfig;
   const settings: PipelineSettings = {
     ...defaultPipelineSettings,
-    deadlineMs: yield* deadlineConfig,
+    deadlineMs,
+    pageDeadlineMs: Math.min(deadlineMs, defaultPipelineSettings.pageDeadlineMs),
     notReadyDelayMs: yield* notReadyDelayConfig,
     capacity: Math.min(yield* capacityConfig, SCAN_RUNNER_SLOTS),
     queuePollMs: yield* queuePollConfig,
   };
+  const pageScansEnabled = yield* pageScansConfig;
   const ipLimit = yield* ipLimitConfig;
   const mcpApp = yield* mcpAppConfig;
   const limits = { ...requestLimits, api: yield* apiRequestLimitConfig };
@@ -336,6 +342,7 @@ export const apiRuntime = Effect.gen(function* () {
       outboundRequestLayer(outboundGateway),
       toolRunLeasesLayer(toolBindings),
       Layer.succeed(ToolQuotaLimits, quotaLimits),
+      Layer.succeed(PageScansEnabled, pageScansEnabled),
     ).pipe(Layer.provideMerge(Layer.merge(services, rateLimit)));
     const auditServices = siteAuditServicesLayer({
       scan: bindings,
@@ -378,12 +385,19 @@ export const apiRuntime = Effect.gen(function* () {
       testRoutesEnabled: testRoutes.seedScans,
     });
 
+    const pageCleanup = cleanupPageScans(defaultCleanupSettings).pipe(
+      Effect.provide(services),
+      Effect.catchCause((cause) =>
+        Effect.logError("Page scan cleanup failed").pipe(Effect.annotateLogs({ cause })),
+      ),
+    );
     yield* Cloudflare.Workers.cron("* * * * *", () =>
       cleanupScans(defaultCleanupSettings).pipe(
         Effect.provide(services),
         Effect.catchCause((cause) =>
           Effect.logError("Scan cleanup failed").pipe(Effect.annotateLogs({ cause })),
         ),
+        Effect.andThen(pageScansEnabled ? pageCleanup : Effect.void),
         Effect.ensuring(flushCoverage),
       ),
     );
@@ -431,8 +445,7 @@ export const apiRuntime = Effect.gen(function* () {
           ) {
             return HttpServerResponse.text("Too many requests", { status: 429 });
           }
-          const scanning = yield* Scanning;
-          const scan = yield* scanning.getScan(scanId.value);
+          const scan = yield* progressScan(scanId.value);
           if (Option.isNone(scan)) {
             return HttpServerResponse.text("Not found", { status: 404 });
           }

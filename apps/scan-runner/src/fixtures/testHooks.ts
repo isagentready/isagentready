@@ -19,7 +19,7 @@
  *   container passes the memory of its instance, and the platform kills it (exit 137).
  *
  * The two memory hooks prove on a test stage of Cloudflare that the runner host maps a
- * memory exit to `RunnerOutOfMemory` (docs/architecture/shadow-period.md).
+ * memory exit to `RunnerOutOfMemory`.
  */
 import { getHeapStatistics } from "node:v8";
 import type { Checker } from "@isagentready/scanner/checker";

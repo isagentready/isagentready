@@ -42,6 +42,8 @@ import { buildWebsite } from "./support/webBuild.ts";
  *   serves the web Worker from it, not from the Vite dev server.
  * - `SCAN_PAGE_TEST_SEED=1` adds the route that stores a scan under an older
  *   methodology version (`apps/api/src/scanPage/testSeed.ts`).
+ * - `PAGE_SCANS_ENABLED=true` turns page scans on. With `SCAN_PAGE_TEST_SEED`,
+ *   test routes start and read a page scan (`apps/api/src/scans/pageTestRoutes.ts`).
  * - `RENDERING_TEST_HOOKS=1` adds the test routes of the rendering unit, and
  *   `RENDERING_TEST_FAIL_FIRST_PRINT=1` fails the first PDF print, so the
  *   report test sees a retried render step. `REPORT_DOWNLOAD_SECRETS` is a
@@ -178,6 +180,7 @@ export default defineConfig(() =>
             REPORT_DOWNLOAD_SECRETS: "stack-lane-download-secret-0123456789abcdef",
             REPORT_GATE_POLL_MS: "500",
             SCAN_PAGE_TEST_SEED: "1",
+            PAGE_SCANS_ENABLED: "true",
             D1_MIGRATIONS_DIR: migrations,
             OUTBOUND_TEST_HOOKS: "1",
             OUTBOUND_WARM_MS: "4000",

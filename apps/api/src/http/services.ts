@@ -11,7 +11,8 @@ import type { Monitoring } from "@isagentready/db/Monitoring";
 import type { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
 import type { Outcomes } from "@isagentready/db/Outcomes";
 import type { Rankings } from "@isagentready/db/Rankings";
-import type { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import type { PageScanning } from "@isagentready/db/PageScanning";
+import type { PageScanDocumentStore, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import type { Scanning } from "@isagentready/db/Scanning";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as HttpApiGroup from "effect/http-api/HttpApiGroup";
@@ -23,6 +24,7 @@ import type { FaviconFetcher, FaviconStore } from "../favicon/faviconCache.ts";
 import type { ScanControl } from "../scans/cancel.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { InitiationSettings, ScanWorkflows } from "../scans/initiation.ts";
+import type { PageScanWorkflows } from "../scans/pageInitiation.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import type { ToolRunLeases } from "../tools/lease.ts";
 import type { ToolRunnerGateway } from "../tools/run.ts";
@@ -39,9 +41,12 @@ export interface RouteSettings extends InitiationSettings {
 
 type RequestServices =
   | Scanning
+  | PageScanning
   | ScanDocumentStore
+  | PageScanDocumentStore
   | SecureRandom.SecureRandom
   | ScanWorkflows
+  | PageScanWorkflows
   | ScanQuota
   | ScanControl
   | ProgressSink

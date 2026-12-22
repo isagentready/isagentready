@@ -7,6 +7,7 @@ import * as Str from "effect/String";
 import { chromium } from "playwright";
 import { vi } from "vite-plus/test";
 import { loadThroughNode } from "../nodeNetwork.ts";
+import { pageProblems } from "../pageProblems.ts";
 
 const reply = (status: string, headers: string, body: string): string =>
   `HTTP/1.1 ${status}\r\n${headers}content-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`;
@@ -112,6 +113,19 @@ describe("loadThroughNode", () => {
           ),
         );
         expect(result).toContain("net::ERR_FAILED");
+      }).pipe(Effect.scoped),
+    60_000,
+  );
+
+  it.live(
+    "lets `pageProblems` record a 5xx answer and a request without an answer",
+    () =>
+      Effect.gen(function* () {
+        const { page, origin } = yield* setup;
+        const problems = pageProblems(page);
+        yield* Effect.promise(() => page.goto(`${origin}/broken`));
+        yield* Effect.promise(() => page.goto(`${origin}/drop`).catch(() => null));
+        expect(problems).toEqual([`503 ${origin}/broken`, `failed ${origin}/drop`]);
       }).pipe(Effect.scoped),
     60_000,
   );

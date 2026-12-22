@@ -16,18 +16,12 @@ import {
   RunnerOutOfMemory,
   type RunnerError,
 } from "./scans/errors.ts";
-import { runnerStopError, stoppedRunner } from "./scans/runnerExit.ts";
+import { runnerStopError, stoppedRunner, streamFailureReason } from "./scans/runnerExit.ts";
 import type { RunnerOutcome } from "./scans/pipeline.ts";
+import { containerRequest, type RunScanRequest } from "./scans/runnerRequest.ts";
 import { startRunner } from "./scans/runnerStart.ts";
 import { makeRunEnding, readAhead } from "./scans/runnerStream.ts";
 import { ScanProgressHub } from "./ScanProgressHub.ts";
-
-interface RunScanRequest {
-  readonly scanId: string;
-  readonly url: string;
-  readonly methodologyVersion: string;
-  readonly deadlineMs: number;
-}
 
 /**
  * The Durable Object in front of the scan runner container. The object name
@@ -94,7 +88,7 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
 
     /**
      * Logs how a runner stopped: the first line of the stream failure, the text of the container
-     * exit and whether progress came. The texts come from the platform, never from the page.
+     * exit and whether progress came. A page scan gives a fixed text for the stream failure.
      */
     const stopError = (
       reason: string,
@@ -139,35 +133,29 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
         const readyAt = yield* Clock.currentTimeMillis;
         const hub = hubs.getByName(request.scanId);
         let progressSeen = false;
-        const answer = yield* container
-          .scan({
-            scanId: request.scanId,
-            url: request.url,
-            methodologyVersion: request.methodologyVersion,
-          })
-          .pipe(
-            Stream.tap((event) => {
-              if (event._tag !== "Progress") {
-                return Effect.void;
-              }
-              progressSeen = true;
-              return hub
-                .publish(request.scanId, {
-                  _tag: "Progress",
-                  checker: event.checker,
-                  message: event.message,
-                  percent: event.percent,
-                })
-                .pipe(Effect.ignore);
-            }),
-            Stream.filter((event): event is Terminal => event._tag !== "Progress"),
-            readAhead,
-          );
+        const answer = yield* container.scan(containerRequest(request)).pipe(
+          Stream.tap((event) => {
+            if (event._tag !== "Progress") {
+              return Effect.void;
+            }
+            progressSeen = true;
+            return hub
+              .publish(request.scanId, {
+                _tag: "Progress",
+                checker: event.checker,
+                message: event.message,
+                percent: event.percent,
+              })
+              .pipe(Effect.ignore);
+          }),
+          Stream.filter((event): event is Terminal => event._tag !== "Progress"),
+          readAhead,
+        );
         const terminal = yield* answer.first.pipe(
           // The stream of a container that died fails with a defect, or it
           // ends without a terminal event (below).
           Effect.catchCause((cause): Effect.Effect<never, RunnerError, RuntimeContext> => {
-            const reason = firstLine(Cause.pretty(cause));
+            const reason = streamFailureReason(request.kind, firstLine(Cause.pretty(cause)));
             return Effect.flatMap(exitText, (exit) => stopError(reason, exit, progressSeen));
           }),
           Effect.raceFirst(exited(() => progressSeen)),
@@ -190,20 +178,23 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
         const event = Option.getOrUndefined(terminal);
         switch (event?._tag) {
           case "Completed":
+          case "PageCompleted": {
+            const { stats, ...outcome } = event;
             // The numbers of docs/architecture/scan-pipeline.md, section "Measurements".
             yield* Effect.logInfo("Scan run").pipe(
               Effect.annotateLogs({
                 scanId: request.scanId,
                 startMs: readyAt - startedAt,
                 runMs: (yield* Clock.currentTimeMillis) - readyAt,
-                scanMs: event.stats.scan_ms,
-                rssBytes: event.stats.rss_bytes,
-                heapUsedBytes: event.stats.heap_used_bytes,
+                scanMs: stats.scan_ms,
+                rssBytes: stats.rss_bytes,
+                heapUsedBytes: stats.heap_used_bytes,
               }),
             );
-            return { _tag: "Completed", result: event.result } satisfies RunnerOutcome;
+            return outcome satisfies RunnerOutcome;
+          }
           case "Failed":
-            return { _tag: "Failed", reason: event.reason } satisfies RunnerOutcome;
+            return event satisfies RunnerOutcome;
           case "Busy":
             return yield* new RunnerCrashed({ reason: "the runner was busy" });
           case undefined:

@@ -8,6 +8,7 @@ import { ScanDocumentError } from "../src/Errors.ts";
 import {
   DocumentBucket,
   memoryBucket,
+  PageScanDocumentStore,
   ScanDocumentStore,
   scanDocumentKey,
 } from "../src/ScanDocumentStore.ts";
@@ -201,6 +202,41 @@ describe("a failed read of the bucket", () => {
       const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
       expect(error).toMatchObject({ reason: "missing" });
       expect(flaky.state.reads).toBe(1);
+    }),
+  );
+});
+
+describe("PageScanDocumentStore", () => {
+  it.effect("stores a page document under its own prefix and with its own schema name", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const names: Array<readonly [string, string | undefined]> = [];
+      const bucket = memoryBucket(objects);
+      const layer = Layer.mergeAll(ScanDocumentStore.layer, PageScanDocumentStore.layer).pipe(
+        Layer.provide(
+          Layer.succeed(DocumentBucket, {
+            ...bucket,
+            create: (key, body, metadata) => {
+              names.push([key, metadata["schema"]]);
+              return bucket.create(key, body, metadata);
+            },
+          }),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const pages = yield* PageScanDocumentStore;
+        const sites = yield* ScanDocumentStore;
+        const stored = yield* pages.put(scanId, document);
+        expect(yield* pages.get(scanId, stored.sha256)).toEqual(document);
+        // A site reader with the id and the checksum of a page document finds nothing.
+        const error = yield* Effect.flip(sites.get(scanId, stored.sha256));
+        expect(error.reason).toBe("missing");
+        yield* sites.put(scanId, document);
+      }).pipe(Effect.provide(layer));
+      expect(names).toEqual([
+        [`page-scans/${scanId}.json`, "page-scan-document/1"],
+        [`scans/${scanId}.json`, "scan-document/1"],
+      ]);
     }),
   );
 });

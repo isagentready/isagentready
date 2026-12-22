@@ -5,8 +5,8 @@
  * is: its documents and its tests follow the Elixir data files. This module
  * builds the definitions, the spec document, the scoring document and the
  * changelog entry of `2027-01` from those definitions and the version data
- * of `methodology-2027-01.ts`. A merged checkpoint takes the fix and verify
- * texts of one source checkpoint; its name and its legacy ids are its own.
+ * of `methodology-2027-01.ts`. A new checkpoint takes its data from one source
+ * checkpoint. Its name, its ids and the texts in `texts-2027-01.ts` are its own.
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
@@ -24,6 +24,7 @@ import {
 } from "./checkpoint-catalog.ts";
 import { type Definition, rescanCommand } from "./checkpoint-catalog/definition.ts";
 import { type ScoringDocument, specDocument } from "./checkpoint-catalog/methodology-document.ts";
+import { type OwnTexts, texts202701 } from "./checkpoint-catalog/texts-2027-01.ts";
 import type { CheckpointRole, VersionCheckpoint } from "./headline-scoring.ts";
 import { methodology202701, retired202701, version202701 } from "./methodology-2027-01.ts";
 
@@ -78,7 +79,7 @@ export const changelog202701: ChangelogEntry = {
   },
 };
 
-/** The source checkpoint of the fix and verify texts of a new checkpoint. */
+/** The source checkpoint of the data of a new checkpoint. */
 const sources: ReadonlyMap<string, string> = new Map([
   ["ia.site-identity-schema", "2.2"],
   ["ia.semantic-structure", "3.3"],
@@ -127,6 +128,23 @@ const lifecycleOf = (
   replaced_by: null,
 });
 
+/** The source with the names, the texts and the links of the checkpoint itself. */
+export const withOwnTexts = <Source extends Definition>(
+  source: Source,
+  rule: VersionCheckpoint,
+): Source => {
+  const { fix, verify, nl, ...texts }: OwnTexts = texts202701.get(rule.stableId) ?? {};
+  const [name, nameNl] = names.get(rule.id) ?? [source.name, source.i18n.nl.name];
+  return {
+    ...source,
+    ...texts,
+    name,
+    fix: { ...source.fix, ...fix, skill: { ...source.fix.skill, anchor: rule.stableId } },
+    verify: { ...source.verify, ...verify, rescan: rescanCommand(rule.stableId) },
+    i18n: { nl: { ...source.i18n.nl, ...nl, name: nameNl } },
+  };
+};
+
 /** The definition of one checkpoint of `2027-01`, or `null` when the catalog has no source. */
 const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definition | null => {
   const sourceId = sources.get(rule.id) ?? rule.legacyIds[0] ?? rule.id;
@@ -134,20 +152,16 @@ const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definit
   if (source === null) {
     return null;
   }
-  const named = names.get(rule.id);
   return {
-    ...source,
+    ...withOwnTexts(source, rule),
     id: rule.stableId,
     legacy_id: rule.id,
     category: rule.evidence,
-    name: named === undefined ? source.name : named[0],
-    i18n: { nl: { ...source.i18n.nl, name: named === undefined ? source.i18n.nl.name : named[1] } },
-    verify: { ...source.verify, rescan: rescanCommand(rule.stableId) },
     score_role: coarseRole(rule.role),
     applicability: applicabilityOf(rule),
     methodology_version: methodology202701,
     detail_url: `${detailPrefix(source)}${rule.stableId}`,
-    lifecycle: lifecycleOf(source, named !== undefined, rule.stableId),
+    lifecycle: lifecycleOf(source, names.has(rule.id), rule.stableId),
   };
 };
 

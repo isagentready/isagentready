@@ -26,10 +26,6 @@ export const fieldOf = (value: unknown, key: string): unknown =>
 export const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value);
 
-/** A text field, or null. */
-export const textOrNull = (value: unknown): string | null =>
-  typeof value === "string" ? value : null;
-
 /** An array, or an empty array. */
 export const arrayOf = (value: unknown): ReadonlyArray<unknown> =>
   Arr.isArray(value) ? value : [];
