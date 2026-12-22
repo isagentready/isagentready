@@ -27,9 +27,11 @@
  * - The blockers decide a traversal of the hydration only at its end, with the URL of the browser.
  *   During the hydration, the history of the router allows each traversal: it knows only the
  *   rendered location. Until the blockers decide, the history keeps the rendered location and
- *   holds the navigations of the router. After each traversal of the visitor during a question,
- *   the blockers get a new question about the entry that the browser shows. A refusal goes back
- *   from that entry to the entry that the blockers allowed last (issue 234).
+ *   drops each navigation of the router: a blocker can wait for one. After each traversal of the
+ *   visitor during a question, the blockers get a new question about the entry that the browser
+ *   shows. A refusal goes back from that entry to the entry that the blockers allowed last. After
+ *   that traversal, the history checks the entry again: a traversal of the visitor can come
+ *   before it (issue 234).
  * - Without a traversal, the router starts each held navigation in order, one task after the
  *   other: each push then makes its own history entry. The history does not wait for the load of
  *   a navigation, because a redirect or a refused blocker can keep it open. A traversal during
@@ -65,7 +67,8 @@ type HeldNavigation = {
 type Rendering = {
   /**
    * `hydrating` until the end of the hydration. `deciding` after the end of a hydration with a
-   * traversal, until the blockers decide the traversal.
+   * traversal, until the blockers decide the traversal. The `deciding` phase drops each
+   * navigation of the router at once.
    */
   readonly kind: "hydrating" | "deciding";
   readonly rendered: PathAndQuery;
@@ -169,9 +172,7 @@ type Decision =
   /** The browser shows the loaded entry: the router shows its page already. */
   | { readonly kind: "stay" }
   /** The router shows the location of the browser. */
-  | { readonly kind: "show" }
-  /** The history goes back over `delta` entries, to the entry that the blockers allowed last. */
-  | { readonly kind: "return"; readonly delta: number };
+  | { readonly kind: "show" };
 
 /** An entry that the router shows, or that the blockers allowed. */
 type Accepted = {
@@ -208,6 +209,18 @@ const isTraversal = (action: BlockerFnArgs["action"]): boolean =>
 /** The action of a traversal over `delta` history entries, as the blockers get it. */
 const traversalAction = (delta: number): BlockerFnArgs["action"] =>
   delta === -1 ? "BACK" : delta === 1 ? "FORWARD" : "GO";
+
+/**
+ * The longest wait for the `popstate` event of a traversal back, in milliseconds. A traversal
+ * past the first or the last entry sends no event.
+ */
+const returnTimeout = 3000;
+
+/**
+ * The time without a `popstate` event after which the traversals stop, in milliseconds. A
+ * traversal that the visitor started before a return sends its event within this time.
+ */
+const settleTime = 100;
 
 /** Waits for the next task of the browser: the history then has written the entry of a push. */
 const nextTask = (win: Window): Promise<void> =>
@@ -305,6 +318,9 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     if (phase.kind === "hydrated") {
       return navigate();
     }
+    if (phase.kind === "deciding") {
+      return Promise.resolve();
+    }
     const { held } = phase;
     return new Promise((resolve, reject) => {
       held.push({ start: () => void navigate().then(resolve, reject), drop: resolve });
@@ -330,12 +346,49 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   };
 
   /**
-   * Asks the blockers about the entry that the browser shows, until no traversal of the visitor
-   * comes during a question.
+   * Waits until the traversals stop: `first` milliseconds without a `popstate` event, then
+   * `settleTime` milliseconds after each event.
+   */
+  const settle = (first: number): Promise<void> =>
+    new Promise((resolve) => {
+      const done = (): void => {
+        win.removeEventListener("popstate", wait);
+        resolve();
+      };
+      let timer = win.setTimeout(done, first);
+      const wait = (): void => {
+        win.clearTimeout(timer);
+        timer = win.setTimeout(done, settleTime);
+      };
+      win.addEventListener("popstate", wait);
+    });
+
+  /**
+   * Goes back over a refused traversal of `delta` entries. A traversal of the visitor can come
+   * before or after the return: the history waits until the traversals stop. Returns true when
+   * the browser left the entry, so the blockers get a question about the entry that it shows.
+   */
+  const returnFrom = async (delta: number, asked: number): Promise<boolean> => {
+    await settle(settleTime);
+    if (traversals !== asked) {
+      return true;
+    }
+    const returned = settle(returnTimeout);
+    win.history.go(-delta);
+    await returned;
+    return traversals !== asked;
+  };
+
+  /**
+   * Asks the blockers about the entry that the browser shows, until the browser shows an entry
+   * that the blockers allowed. A traversal of the visitor during a question gives a new question.
+   * After a refusal, the history goes back and checks the entry again.
    */
   const decideTraversals = async (shown: HistoryLocation): Promise<Decision> => {
     let accepted: Accepted = {
-      location: shown,
+      // The blockers get the index of the loaded entry. The history location has the index of
+      // the browser entry until the end of the hydration.
+      location: parseHref(shown.href, { ...shown.state, __TSR_index: loadedIndex }),
       page: loaded ?? shown,
       index: loadedIndex,
       loaded: true,
@@ -360,11 +413,13 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
         nextLocation,
         action: traversalAction(delta),
       });
-      if (traversals === asked) {
-        return refuse ? { kind: "return", delta: -delta } : { kind: "show" };
+      // The history shows the entry when it stays: after an allowed traversal, or when the
+      // return does not traverse because the history has no entry at that distance.
+      if (traversals === asked && (!refuse || !(await returnFrom(delta, asked)))) {
+        return { kind: "show" };
       }
-      // The visitor left the entry during the question. An allowed entry is the start of the
-      // next traversal.
+      // The visitor left the entry during the question, or the history went back. An allowed
+      // entry is the start of the next traversal.
       accepted = refuse
         ? accepted
         : {
@@ -376,33 +431,24 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
     }
   };
 
-  /** Shows the page of the decision, or goes back to the entry that the blockers allowed last. */
-  const applyDecision = (decision: Decision): void => {
+  /**
+   * Ends a hydration with a traversal of the visitor. The visitor acted last: the history drops
+   * each navigation that it held before the questions, so a blocker can wait for one.
+   */
+  const followTraversals = async (deciding: Rendering, shown: HistoryLocation): Promise<void> => {
+    phase = { ...deciding, held: [] };
+    for (const navigation of deciding.held) {
+      navigation.drop();
+    }
+    const decision = await decideTraversals(shown);
+    phase = { kind: "hydrated" };
     if (decision.kind === "stay") {
       showEntry();
-      return;
-    }
-    if (decision.kind === "return") {
-      history.go(decision.delta, { ignoreBlocker: true });
       return;
     }
     // The history reads the URL only at its own changes. It wraps `replaceState`: this call makes
     // it read the URL and tell the router, and the entry keeps its state with its key.
     win.history.replaceState(win.history.state, "");
-  };
-
-  /**
-   * Ends a hydration with a traversal of the visitor. The visitor acted last: the history drops
-   * each navigation that it held, also the navigations of the router during a question.
-   */
-  const followTraversals = async (deciding: Rendering, shown: HistoryLocation): Promise<void> => {
-    phase = deciding;
-    const decision = await decideTraversals(shown);
-    phase = { kind: "hydrated" };
-    for (const navigation of deciding.held) {
-      navigation.drop();
-    }
-    applyDecision(decision);
   };
 
   const endHydration = async (): Promise<void> => {

@@ -5,6 +5,7 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
+  allowAll,
   answer,
   asked,
   endHydration,
@@ -126,6 +127,119 @@ describe("hydrationHistory in Chromium", { timeout: 30_000 }, () => {
 
     expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
     expect(await asked(page)).toEqual(["BACK /en/privacy", "BACK /en/privacy"]);
+    await page.close();
+  });
+
+  it("follows a Forward of the visitor that starts in the task of a refusal", async () => {
+    // Before the fix, the history went Forward over the refused Back after the Forward of the
+    // visitor, and the browser went to Contact.
+    const page = await openTab();
+    await reloadEntry(page, ["/en/privacy", "/en/terms", "/en/about", "/en/contact"], 2);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await page.waitForFunction(() => Reflect.get(window, "answers").length > 0);
+    await page.evaluate(() => {
+      window.history.forward();
+      Reflect.get(window, "answers")[0](true);
+    });
+    await page.waitForFunction(() => Reflect.get(window, "hydrationDone") === true);
+    await allowAll(page);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await asked(page)).toEqual(["BACK /en/terms"]);
+    await page.close();
+  });
+
+  it("asks about a Back of the visitor that starts in the task of a refusal", async () => {
+    // Before the fix, the history went Forward over the refused Back after the Back of the
+    // visitor, and the browser showed Terms without a question about Privacy.
+    const page = await openTab();
+    await reloadEntry(page, ["/en/privacy", "/en/terms", "/en/about", "/en/contact"], 2);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await page.waitForFunction(() => Reflect.get(window, "answers").length > 0);
+    await page.evaluate(() => {
+      window.history.back();
+      Reflect.get(window, "answers")[0](true);
+    });
+    await answer(page, 1, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await asked(page)).toEqual(["BACK /en/terms", "GO /en/privacy"]);
+    await page.close();
+  });
+
+  it("does not wait for a held navigation when a blocker waits for it", async () => {
+    // Before the fix, the decision waited for the blocker, and the blocker waited for the held
+    // navigation, which the history dropped only after the decision.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await page.evaluate(() => {
+      const hydration = Reflect.get(window, "hydration");
+      const navigation = hydration.afterHydration(async () => hydration.history.push("/en/audits"));
+      hydration.history.block({
+        enableBeforeUnload: false,
+        blockerFn: async ({ action }: { action: string }) => {
+          if (action === "PUSH" || action === "REPLACE") {
+            return false;
+          }
+          await navigation;
+          return true;
+        },
+      });
+    });
+
+    await traverse(page, -1);
+    await endHydration(page);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    await page.close();
+  });
+
+  it("drops chained navigations of the router during a question", async () => {
+    // Before the fix, the second push ran after the decision and cleared the Forward entries. The
+    // next Back then went to Privacy without a question.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 1);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await page.waitForFunction(() => Reflect.get(window, "asked").length > 0);
+    await page.evaluate(() => {
+      const hydration = Reflect.get(window, "hydration");
+      void hydration
+        .afterHydration(async () => hydration.history.push("/en/audits"))
+        .then(() => hydration.afterHydration(async () => hydration.history.push("/en/terms")));
+    });
+    await answer(page, 0, true);
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+
+    void page.evaluate(() => window.history.back());
+    await answer(page, 1, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/about", router: "/en/about" });
+    expect(await asked(page)).toEqual(["BACK /en/privacy", "BACK /en/privacy"]);
+    await page.close();
+  });
+
+  it("gives the blockers the index of the loaded entry as the current index", async () => {
+    // Before the fix, the current location had the index of the browser entry, so the blockers got
+    // the same index for both locations.
+    const page = await openTab();
+    await reloadEntry(page, privacyAboutContact, 2);
+    await registerWaitingBlocker(page);
+
+    await traverse(page, -1);
+    await endHydration(page);
+    await answer(page, 0, true);
+
+    expect(await settled(page)).toEqual({ browser: "/en/contact", router: "/en/contact" });
+    expect(await page.evaluate(() => Reflect.get(window, "indexes"))).toEqual([[2, 1]]);
     await page.close();
   });
 });

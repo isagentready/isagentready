@@ -86,6 +86,9 @@ export const traverse = (page: Page, delta: number): Promise<void> =>
 export const settled = async (
   page: Page,
 ): Promise<{ readonly browser: string; readonly router: string }> => {
+  await page.waitForFunction(
+    () => !Reflect.get(window, "hydrationEnding") || Reflect.get(window, "hydrationDone"),
+  );
   await page.waitForTimeout(300);
   return page.evaluate(() => ({
     browser: window.location.pathname,
@@ -119,27 +122,57 @@ export const reloadEntry = async (
   await page.reload();
 };
 
+/** A location as a blocker gets it. */
+type BlockerLocation = {
+  readonly pathname: string;
+  readonly state: { readonly __TSR_index: number };
+};
+
 /**
  * Registers a blocker that waits with each traversal question until the test answers it with
  * `answer`. It allows each push and each replace at once. `window.asked` lists the questions.
+ * `window.indexes` lists the history index of the current and the next location of each question.
+ * When `window.allowAll` is true, the blocker allows each traversal at once.
  */
 export const registerWaitingBlocker = (page: Page): Promise<void> =>
   page.evaluate(() => {
     const hydration = Reflect.get(window, "hydration");
     const answers: Array<(refuse: boolean) => void> = [];
     const asked: Array<string> = [];
+    const indexes: Array<ReadonlyArray<number>> = [];
     Reflect.set(window, "asked", asked);
     Reflect.set(window, "answers", answers);
+    Reflect.set(window, "indexes", indexes);
     hydration.history.block({
       enableBeforeUnload: false,
-      blockerFn: ({ action, nextLocation }: { action: string; nextLocation: Location }) => {
+      blockerFn: ({
+        action,
+        currentLocation,
+        nextLocation,
+      }: {
+        action: string;
+        currentLocation: BlockerLocation;
+        nextLocation: BlockerLocation;
+      }) => {
         if (action === "PUSH" || action === "REPLACE") {
           return false;
         }
         asked.push(`${action} ${nextLocation.pathname}`);
-        return new Promise<boolean>((resolve) => answers.push(resolve));
+        indexes.push([currentLocation.state.__TSR_index, nextLocation.state.__TSR_index]);
+        return Reflect.get(window, "allowAll") === true
+          ? false
+          : new Promise<boolean>((resolve) => answers.push(resolve));
       },
     });
+  });
+
+/** Allows each open question and each later question of the waiting blocker. */
+export const allowAll = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    Reflect.set(window, "allowAll", true);
+    for (const resolve of Reflect.get(window, "answers")) {
+      resolve(false);
+    }
   });
 
 /** Waits for the question with the number `index`, and answers it. */
@@ -153,10 +186,15 @@ export const answer = async (page: Page, index: number, refuse: boolean): Promis
 
 /**
  * Ends the hydration and does not wait for the blocker questions. `window.hydrationDone` becomes
- * true when the history decided the traversals of the hydration.
+ * true when the history decided the traversals of the hydration. Only the first call ends the
+ * hydration: a later call of `endHydration` does not wait for the decision.
  */
 export const endHydration = (page: Page): Promise<void> =>
   page.evaluate(() => {
+    if (Reflect.get(window, "hydrationEnding")) {
+      return;
+    }
+    Reflect.set(window, "hydrationEnding", true);
     void Reflect.get(window, "hydration")
       .endHydration()
       .then(() => Reflect.set(window, "hydrationDone", true));
