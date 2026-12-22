@@ -333,6 +333,40 @@ describe("ApiHygiene", () => {
           expect(checkpoint.reason_code).toBe(code);
         }),
       );
+
+      it.effect.each([200, 404, 500])(
+        "HTTP %i after a redirect to another origin gives fail with score 0",
+        (status) =>
+          Effect.gen(function* () {
+            const checkpoint = yield* probeWith(specJson, {
+              status,
+              final_url: "https://other.example/x",
+              headers: { "content-type": json },
+              body: structured,
+            });
+
+            expect(checkpoint).toMatchObject({
+              status: "fail",
+              score: 0,
+              max_score: 10,
+              reason_code: "api_error_cross_origin_redirect",
+            });
+          }),
+      );
+
+      it.effect("a body that is not JSON gives fail, and a failed request gives skip", () =>
+        Effect.gen(function* () {
+          expect(yield* probeWith(specJson, new InvalidJson({}))).toMatchObject({
+            status: "fail",
+            score: 0,
+            max_score: 10,
+            reason_code: "api_error_non_json_error",
+          });
+          const failed = yield* probeWith(specJson, new TransportError({ reason: "timeout" }));
+          expect(failed).toMatchObject({ status: "skip", score: 0, max_score: 0 });
+          expect(failed.reason_code ?? null).toBeNull();
+        }),
+      );
     });
 
     it.effect("grades JSON without error fields, other statuses and redirects", () =>
