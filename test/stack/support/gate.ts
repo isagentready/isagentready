@@ -14,12 +14,11 @@
  */
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Record from "effect/Record";
 import * as Str from "effect/String";
 import type * as Scope from "effect/Scope";
-import { createServer, type Server, type Socket } from "node:net";
+import { laneServers } from "./laneServers.ts";
 
 /** One request that reached the gate through the fixture relay. */
 interface RelayedRequest {
@@ -47,13 +46,6 @@ interface StartGate {
   /** Sets the text of the proof file on each relay host. */
   readonly setProof: (text: string) => Effect.Effect<void>;
 }
-
-/**
- * The port of the gate. `test/stack/vite.config.ts` takes a free port for
- * each run and gives the container the URL `http://host.docker.internal:<port>/`
- * before the deploy.
- */
-const gatePort = Config.Int("STACK_GATE_PORT");
 
 const answer = (
   state: string,
@@ -144,49 +136,30 @@ const relayAnswer = (request: RelayedRequest, proof: string): string => {
     : answer(`{"challenge":"${challenge}"}`, "application/json");
 };
 
-/** Starts the gate on all addresses, so a container reaches it through `host.docker.internal`. */
+/** Starts the gate at `SCAN_RUNNER_STARTUP_GATE` for the scope (`laneServers.ts`). */
 export const startGate: Effect.Effect<StartGate, never, Scope.Scope> = Effect.gen(function* () {
-  const port = yield* Effect.orDie(gatePort);
   const status = { value: "open", proof: "", quotaTime: yield* Clock.currentTimeMillis };
   const relayed: Array<RelayedRequest> = [];
   const asked = new Map<string, number>();
-  const sockets = new Set<Socket>();
-  yield* Effect.acquireRelease(
-    Effect.callback<Server>((resume) => {
-      const created = createServer((socket) => {
-        sockets.add(socket);
-        socket.on("close", () => sockets.delete(socket));
-        socket.on("error", () => socket.destroy());
-        let text = "";
-        socket.on("data", (chunk: Uint8Array) => {
-          text += new TextDecoder().decode(chunk);
-          const path = Str.split(text, " ")[1] ?? "/";
-          if (!Str.startsWith(RELAY_PREFIX)(path)) {
-            asked.set(path, (asked.get(path) ?? 0) + 1);
-            socket.end(answer(path === "/quota-time" ? String(status.quotaTime) : status.value));
-            return;
-          }
-          const request = parseRelayed(text);
-          if (request !== undefined) {
-            relayed.push(request);
-            socket.end(relayAnswer(request, status.proof));
-          }
-        });
-      });
-      // A port that another process took meanwhile fails the run at once.
-      created.once("error", (error) => resume(Effect.die(error)));
-      created.listen(port, "0.0.0.0", () => resume(Effect.succeed(created)));
-    }),
-    (created) =>
-      Effect.callback<void>((resume) => {
-        for (const socket of sockets) {
-          socket.destroy();
-        }
-        created.close(() => resume(Effect.void));
-      }),
-  );
+  yield* laneServers.gate.serve((socket) => {
+    let text = "";
+    socket.on("data", (chunk: Uint8Array) => {
+      text += new TextDecoder().decode(chunk);
+      const path = Str.split(text, " ")[1] ?? "/";
+      if (!Str.startsWith(RELAY_PREFIX)(path)) {
+        asked.set(path, (asked.get(path) ?? 0) + 1);
+        socket.end(answer(path === "/quota-time" ? String(status.quotaTime) : status.value));
+        return;
+      }
+      const request = parseRelayed(text);
+      if (request !== undefined) {
+        relayed.push(request);
+        socket.end(relayAnswer(request, status.proof));
+      }
+    });
+  });
   return {
-    port,
+    port: laneServers.gate.port,
     setQuotaTime: (millis) =>
       Effect.sync(() => {
         status.quotaTime = millis;

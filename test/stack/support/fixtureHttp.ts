@@ -1,7 +1,6 @@
-import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
+import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
-import { createServer, type Server, type Socket } from "node:net";
+import type { LaneServer } from "./laneServers.ts";
 
 interface FixtureRequest {
   readonly path: string;
@@ -47,37 +46,17 @@ const answer = ({ body, status }: FixtureReply): string =>
 
 /** Serves the local providers that receive one request per connection. */
 export const serveFixture = (
-  port: number,
+  server: LaneServer,
   reply: (request: FixtureRequest) => FixtureReply,
 ): Effect.Effect<void, never, Scope.Scope> =>
-  Effect.gen(function* () {
-    const sockets = new Set<Socket>();
-    yield* Effect.acquireRelease(
-      Effect.callback<Server>((resume) => {
-        const server = createServer((socket) => {
-          sockets.add(socket);
-          let raw = "";
-          socket.on("close", () => sockets.delete(socket));
-          socket.on("error", () => socket.destroy());
-          socket.setEncoding("utf8");
-          socket.on("data", (chunk: string) => {
-            raw += chunk;
-            const request = parse(raw);
-            if (request !== undefined) {
-              socket.end(answer(reply(request)));
-            }
-          });
-        });
-        server.once("error", (error) => resume(Effect.die(error)));
-        server.listen(port, "127.0.0.1", () => resume(Effect.succeed(server)));
-      }),
-      // Open sockets end first, so the close does not wait for a client.
-      (server) =>
-        Effect.andThen(
-          Effect.sync(() => Arr.forEach([...sockets], (socket) => socket.destroy())),
-          Effect.callback<void>((resume) => {
-            server.close(() => resume(Effect.void));
-          }),
-        ),
-    );
+  server.serve((socket) => {
+    let raw = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      raw += chunk;
+      const request = parse(raw);
+      if (request !== undefined) {
+        socket.end(answer(reply(request)));
+      }
+    });
   });
