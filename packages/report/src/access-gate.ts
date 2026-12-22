@@ -87,7 +87,7 @@ interface PageFailureMessages {
  * without its own texts ("other"), and a scan from before the cause existed,
  * keep the general messages.
  */
-const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
+export const pageFailureMessages = {
   body_too_large: {
     blocker: {
       id: "scanner_a_response_for_the_homepage_the_eb8bd4f0",
@@ -157,23 +157,31 @@ const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
         "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the site again.",
     },
   },
-};
+} as const satisfies Readonly<Record<string, PageFailureMessages>>;
 
 const fieldOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null && !Arr.isArray(value)
     ? Reflect.get(value, key)
     : undefined;
 
+const failureMessages: Readonly<Record<string, PageFailureMessages>> = pageFailureMessages;
+
+/** The cause of a page that the scanner did not receive, or `undefined` for another failure. */
+export const pageFailureCause = (checkpoint: StoredCheckpoint): string | undefined => {
+  const failure = fieldOf(checkpoint.observed, "page_failure");
+  return typeof failure === "string" ? failure : undefined;
+};
+
 /** The texts of the page failure of a failed gate, or `undefined` for another failure. */
 const pageFailureOf = (checkpoint: StoredCheckpoint): PageFailureMessages | undefined => {
-  const failure = fieldOf(checkpoint.observed, "page_failure");
-  return typeof failure === "string" && Rec.has(pageFailureMessages, failure)
-    ? pageFailureMessages[failure]
+  const failure = pageFailureCause(checkpoint);
+  return failure !== undefined && Rec.has(failureMessages, failure)
+    ? failureMessages[failure]
     : undefined;
 };
 
 /** The bindings of a page failure message: the body limit when the message names it. */
-const failureBindings = (
+export const failureBindings = (
   checkpoint: StoredCheckpoint,
   message: GateMessage,
 ): Readonly<Record<string, string>> => {
@@ -210,7 +218,8 @@ export interface GateBlocker {
   readonly remedy: GateRemedy;
 }
 
-const statusOf = (checkpoint: StoredCheckpoint): number | null => {
+/** The HTTP status that the gate checkpoint recorded; 0 when the scanner received no page. */
+export const gateStatus = (checkpoint: StoredCheckpoint): number | null => {
   const observed = checkpoint.observed;
   const status: unknown =
     typeof observed === "object" && observed !== null && !Arr.isArray(observed)
@@ -238,7 +247,7 @@ const messageOf = (reason: GateReason, status: number | null): GateMessage => {
 
 /** The blocker of a failed gate with its outcome reason. */
 export const gateBlocker = (checkpoint: StoredCheckpoint, reason: GateReason): GateBlocker => {
-  const status = statusOf(checkpoint);
+  const status = gateStatus(checkpoint);
   const failure = reason === "access_error" ? pageFailureOf(checkpoint) : undefined;
   const message = failure?.blocker ?? messageOf(reason, status);
   return {

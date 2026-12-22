@@ -13,6 +13,7 @@ import {
   notMeasuredReasonCodes,
   version202701,
 } from "@isagentready/scanner/methodology-2027-01";
+import type { ScanTarget } from "@isagentready/scanner/checker";
 import { reasonTermCause } from "@isagentready/scanner/reason-codes";
 import { causeMessage, reasonMessage } from "@isagentready/scanner/reason-messages";
 import * as Arr from "effect/Array";
@@ -54,13 +55,17 @@ const isLanguage = Schema.is(FixStep.fields.language);
 export interface Context {
   readonly dependencies: ReportDependencies;
   readonly locale: Locale;
+  /** The scan target: a reason code can have another message for a page. */
+  readonly target: ScanTarget;
   readonly scores: ReadonlyArray<CheckpointScore>;
   readonly adoption: number | null;
   readonly stored: ReadonlyMap<string, StoredCheckpoint>;
   readonly usage: ReadonlyMap<string, UsageCheck>;
   readonly detailPrefix: string;
-  /** Fills the placeholders of the verify texts. */
-  readonly fillVerify: (verify: VerifyTexts) => VerifyTexts;
+  /** Fills the placeholders of the verify texts of a checkpoint, by its stable id. */
+  readonly fillVerify: (verify: VerifyTexts, stableId: string) => VerifyTexts;
+  /** Makes a value of the scanned site safe before it goes into a message. */
+  readonly siteText: (value: string) => string;
 }
 
 /** One stored check of the AI usage preferences (the training exposure checks). */
@@ -79,7 +84,9 @@ const textField = (value: unknown, key: string): string | null => {
 };
 
 /** The stored training exposure checks of a scan by id. */
-export const storedUsage = (scan: StoredScan): ReadonlyMap<string, UsageCheck> => {
+export const storedUsage = (
+  scan: Pick<StoredScan, "training_exposure">,
+): ReadonlyMap<string, UsageCheck> => {
   const exposure = scan.training_exposure;
   const checks: unknown =
     typeof exposure === "object" && exposure !== null ? Reflect.get(exposure, "checks") : undefined;
@@ -115,7 +122,7 @@ export const storedUsage = (scan: StoredScan): ReadonlyMap<string, UsageCheck> =
  * is `pass`, a missing one is `skip` (no preference is not an error), and a
  * check without an answer is `not_measured`.
  */
-const usageStatuses: Readonly<Record<string, CheckpointV4["status"]>> = {
+export const usageStatuses: Readonly<Record<string, CheckpointV4["status"]>> = {
   found: "pass",
   partial: "partial",
   not_found: "skip",
@@ -246,6 +253,14 @@ const bindingValue = (context: Context, key: string, value: unknown): Schema.Jso
   return reasonBindings.has(key) ? reasonValue(context, value) : value;
 };
 
+/** The binding value with each of its texts made safe. */
+const safeValue = (context: Context, value: Schema.Json): Schema.Json =>
+  typeof value === "string"
+    ? context.siteText(value)
+    : Arr.isArray(value)
+      ? Arr.map(value, (entry) => (isJson(entry) ? safeValue(context, entry) : null))
+      : value;
+
 export const textOf = (
   context: Context,
   value: string | null | undefined,
@@ -260,14 +275,18 @@ export const textOf = (
     context,
     countedMsgid(value, Rec.fromEntries(Rec.toEntries(safe))),
     Rec.fromEntries(
-      Arr.map(Rec.toEntries(safe), ([key, entry]) => [key, bindingValue(context, key, entry)]),
+      Arr.map(Rec.toEntries(safe), ([key, entry]) => [
+        key,
+        safeValue(context, bindingValue(context, key, entry)),
+      ]),
     ),
   );
 };
 
 /** The message of a reason code in the locale of the report, or `null` for a code without one. */
 const reasonText = (context: Context, code: string | null | undefined): string | null => {
-  const message = code === null || code === undefined ? undefined : reasonMessage(code);
+  const message =
+    code === null || code === undefined ? undefined : reasonMessage(code, context.target);
   if (message === undefined) {
     return null;
   }
@@ -325,7 +344,7 @@ const catalogParts = (
         language: isLanguage(step.language) ? step.language : null,
       })),
     },
-    verify: context.fillVerify(result.verify),
+    verify: context.fillVerify(result.verify, stableId),
   };
 };
 

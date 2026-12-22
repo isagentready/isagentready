@@ -25,6 +25,7 @@ import {
   version202701,
 } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
+import { identity } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -236,12 +237,14 @@ export const buildV4 = (
     const context: Context = {
       dependencies,
       locale: options.locale ?? "en",
+      target: "site",
       scores: headline.checkpoints,
       adoption: headline.bonus.adoption_percentage,
       stored: storedCheckpoints(scan),
       usage: storedUsage(scan),
       detailPrefix: detailPrefixOf(dependencies),
       fillVerify: (verify) => fillVerify(verify, v3.domain),
+      siteText: identity,
     };
     const categories = Arr.map(headline.categories, (category) => categoryOf(context, category));
     return withoutEvidenceBehindGate({

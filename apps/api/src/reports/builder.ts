@@ -11,6 +11,11 @@ import { type QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import { makeReportBuilder, type ReportBuilder } from "@isagentready/report/build";
+import { buildPageReport } from "@isagentready/report/page/build";
+import type { PageReport } from "@isagentready/report/page/page-report";
+import type { StoredPageScan } from "@isagentready/report/page/stored-page-scan";
+import type { Locale } from "@isagentready/report/routes";
+import { Grade } from "@isagentready/report/schema";
 import { decodeStoredScan, type StoredScan } from "@isagentready/report/stored-scan";
 import type { V1Timing } from "@isagentready/report/v1";
 import {
@@ -22,6 +27,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { isoMicros } from "../scans/time.ts";
 import { catalogTexts } from "./texts.ts";
 
 /** The host of the catalog URLs: `SiteConfig.get!(:isagentready).host`. */
@@ -87,6 +93,38 @@ export const pageBuilder = (
       texts: catalogTexts,
     }),
   );
+
+const isGrade = Schema.is(Grade);
+
+/**
+ * The report of a completed page scan, with the newest site result of its
+ * domain at the time of the request. The page score is not public: the
+ * maintainer did not agree on its rule yet.
+ */
+export const pageReport = (
+  stored: StoredPageScan,
+  locale: Locale,
+): Effect.Effect<PageReport, QueryError, Benchmarks | Scanning> =>
+  Effect.gen(function* () {
+    const catalog = yield* checkpointCatalog;
+    const scanning = yield* Scanning;
+    const site = yield* scanning.latestSiteResult(stored.scan.domain);
+    return buildPageReport({ texts: catalogTexts, catalog, host: SITE_HOST }, stored, {
+      locale,
+      score: "withheld",
+      site: Option.match(site, {
+        onNone: () => null,
+        onSome: (row) => ({
+          domain: row.domain,
+          url: row.url,
+          overall_score: row.ranking_overall_score,
+          letter_grade: isGrade(row.ranking_letter_grade) ? row.ranking_letter_grade : null,
+          methodology_version: row.methodology_version,
+          scanned_at: row.completed_at === null ? null : isoMicros(row.completed_at),
+        }),
+      }),
+    });
+  });
 
 /** A completed scan with the fields that only API v1 reads. */
 interface LoadedScan {

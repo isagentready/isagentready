@@ -63,6 +63,13 @@ export const visibleText = (value: string): string => {
   return out;
 };
 
+/**
+ * A site text on one line. A tab and a line break also become a visible
+ * escape, so the text cannot look like more than one field of a report.
+ */
+export const lineText = (value: string): string =>
+  Str.replaceAll("\t", escapeOf(0x09))(Str.replaceAll("\n", escapeOf(0x0a))(visibleText(value)));
+
 /** The ellipsis that ends a cut value. */
 const ellipsis = "…";
 

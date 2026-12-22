@@ -15,6 +15,7 @@ import {
   type EvidenceInput,
   type HeadlineScore,
   type HeadlineVersion,
+  headlineImpact,
   scoreHeadline,
 } from "./headline-scoring.ts";
 
@@ -62,3 +63,15 @@ export const scorePage = (
     surfaces,
   };
 };
+
+/**
+ * The page score after one checkpoint reaches its full points, and the
+ * change: `headlineImpact` with the page checkpoints of the version.
+ */
+export const pageImpact = (
+  spec: HeadlineVersion,
+  input: EvidenceInput,
+  surfaces: ReadonlyArray<string>,
+  checkpointId: string,
+): ReturnType<typeof headlineImpact> =>
+  headlineImpact(pageVersionOf(spec), input, surfaces, checkpointId);

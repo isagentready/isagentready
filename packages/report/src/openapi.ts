@@ -4,7 +4,13 @@
  * 3.0 form of the v3 report plus the fields that only API v1 adds.
  */
 import * as Arr from "effect/Array";
-import { jsonSchemaOf, type JsonSchema, type JsonSchemaValue, toOpenApi } from "./json-schema.ts";
+import {
+  jsonSchemaOf,
+  type JsonSchema,
+  type JsonSchemaValue,
+  toOpenApi,
+  withNulls,
+} from "./json-schema.ts";
 import {
   ChangelogDocument,
   CheckpointDefinition,
@@ -14,6 +20,7 @@ import {
   ScoringDocument,
 } from "./schema.ts";
 import { ReportV4 } from "./next/report-v4.ts";
+import { PageReport } from "./page/page-report.ts";
 
 const categories = ["discovery", "structured_data", "semantics", "agent_protocols", "security"];
 const profiles = [
@@ -146,6 +153,17 @@ export const reportV4OpenApi = (): JsonSchema =>
   component(
     ReportV4,
     "Report contract 4.0 of a scan under methodology 2027-01: outcome, headline categories with their state, panels outside the headline, and the grade bands of the version.",
+  );
+
+/** The OpenAPI schema of a page report (`PageReport`). */
+export const pageReportOpenApi = (): JsonSchema =>
+  objectAt(
+    withNulls(
+      component(
+        PageReport,
+        "The report of one page scan: the outcome, the page checkpoints in their categories and panels, and the newest site scan of the domain. A page has no letter grade.",
+      ),
+    ),
   );
 
 const component = (
