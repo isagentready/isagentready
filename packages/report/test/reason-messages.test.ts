@@ -167,6 +167,48 @@ describe("reason code messages", () => {
     expect(mcpLive("en")?.failure?.reason_code).toBe("mcp_live_invalid_resources_list");
   });
 
+  const apiErrors = (locale: "en" | "nl") => {
+    const scan: StoredScan = {
+      ...scanWith({
+        "4.22": {
+          status: "fail",
+          score: 0,
+          reason_code: "api_error_soft_in_api",
+          details: "GET %{url} returned HTTP %{http_status}; reason: %{reason}.",
+          details_bindings: {
+            url: "https://example.com/api/isagentready-missing-tok",
+            http_status: "200",
+            reason: "soft_404_in_api",
+          },
+        },
+      }),
+      surface_classification: { surfaces: ["website", "api"] },
+    };
+    const report = Result.getOrThrow(
+      buildV4(builder, { texts: catalogTexts, catalog }, scan, "example.com", { locale }),
+    );
+    return Option.getOrUndefined(
+      Arr.findFirst(
+        Arr.flatMap(report.categories, (category) => category.checkpoints),
+        (checkpoint) => checkpoint.checkpoint_id === "ia.api-errors",
+      ),
+    );
+  };
+
+  it("explains the soft 404 of an API in a stored report in both locales", () => {
+    const en = apiErrors("en");
+    expect(en?.failure?.reason_code).toBe("api_error_soft_in_api");
+    expect(en?.failure?.message).toBe(
+      "The API error check failed: the API answers an unknown path with a success status.",
+    );
+    expect(en?.details).toBe(
+      "GET https://example.com/api/isagentready-missing-tok returned HTTP 200; reason: the API answers an unknown path with a success status.",
+    );
+    expect(apiErrors("nl")?.failure?.message).toBe(
+      "De controle van de API-foutmeldingen is mislukt: de API beantwoordt een onbekend pad met een successtatus.",
+    );
+  });
+
   it("keeps the words of a reason term without a listed cause, without the code syntax", () => {
     expect(sitemapDetails("invalid_lastmod, cross_origin_url")).toBe(
       "Sitemap found at https://example.com/sitemap.xml, but bounded integrity checks failed: invalid lastmod, cross origin url.",

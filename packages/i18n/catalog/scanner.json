@@ -12814,6 +12814,20 @@
       }
     },
     {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "msgid": "the API answers an unknown path with a success status",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_catalog_has_entries_that_7c80a4db",
       "msgid": "The API catalog has entries that are not valid.",
       "context": null,
@@ -13482,6 +13496,20 @@
         ],
         "nl": [
           "het foutantwoord heeft geen foutvelden of de verkeerde status"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_event_stream_of_the_server_48b39242",
+      "msgid": "the event stream of the server is not valid",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de eventstream van de server is ongeldig"
         ]
       }
     },
@@ -14748,6 +14776,20 @@
       }
     },
     {
+      "id": "scanner_the_pricing_link_does_not_lead_2a4041c2",
+      "msgid": "The pricing link does not lead to a working pricing page.",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De prijslink leidt niet naar een werkende prijspagina."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_pricing_page_url_answers_but_79e70a57",
       "context": null,
       "msgid": "The pricing page %{url} answers, but the server HTML shows no prices.",
@@ -15256,6 +15298,20 @@
         ],
         "nl": [
           "De scanner kon deze pagina niet laden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_read_the_4db4d822",
+      "msgid": "The scanner could not read the UI resource of the MCP server.",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon de UI-resource van de MCP-server niet lezen."
         ]
       }
     },
@@ -16236,6 +16292,20 @@
         ],
         "nl": [
           "het vertrouwensmanifest staat op een andere origin"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_ui_resource_of_the_mcp_f74c5c35",
+      "msgid": "The UI resource of the MCP server is not a valid MCP App view.",
+      "context": null,
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De UI-resource van de MCP-server is geen geldige MCP App-weergave."
         ]
       }
     },

@@ -2172,6 +2172,20 @@
       }
     },
     {
+      "id": "scanner_the_api_answers_an_unknown_path_cf66d10b",
+      "context": null,
+      "msgid": "the API answers an unknown path with a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de API beantwoordt een onbekend pad met een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_key_scheme_does_not_cb53bc24",
       "context": null,
       "msgid": "The API key scheme does not name its scopes.",
@@ -3250,6 +3264,34 @@
       }
     },
     {
+      "id": "scanner_the_scanner_could_not_read_the_4db4d822",
+      "context": null,
+      "msgid": "The scanner could not read the UI resource of the MCP server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon de UI-resource van de MCP-server niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_ui_resource_of_the_mcp_f74c5c35",
+      "context": null,
+      "msgid": "The UI resource of the MCP server is not a valid MCP App view.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De UI-resource van de MCP-server is geen geldige MCP App-weergave."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_media_type_is_wrong_288f462f",
       "context": null,
       "msgid": "the media type is wrong",
@@ -3726,6 +3768,20 @@
       }
     },
     {
+      "id": "scanner_the_pricing_link_does_not_lead_2a4041c2",
+      "context": null,
+      "msgid": "The pricing link does not lead to a working pricing page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De prijslink leidt niet naar een werkende prijspagina."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_probe_response_is_not_valid_633b1f66",
       "context": null,
       "msgid": "the probe response is not valid",
@@ -4184,6 +4240,20 @@
         ],
         "nl": [
           "de server antwoordde met een eventstream"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_event_stream_of_the_server_48b39242",
+      "context": null,
+      "msgid": "the event stream of the server is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de eventstream van de server is ongeldig"
         ]
       }
     },
