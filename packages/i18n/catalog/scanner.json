@@ -713,6 +713,20 @@
       }
     },
     {
+      "id": "scanner_add_a_top_level_name_and_2b575769",
+      "context": null,
+      "msgid": "Add a top-level name and a remotes entry with a streamable-http URL, as SEP-2127 describes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een name op het hoogste niveau toe en een remotes-entry met een streamable-http-URL, zoals SEP-2127 beschrijft."
+        ]
+      }
+    },
+    {
       "id": "scanner_add_a_top_level_name_or_398cbec1",
       "context": null,
       "msgid": "Add a top-level name or serverInfo.name and a transport object per SEP-1649.",
@@ -6701,6 +6715,20 @@
       }
     },
     {
+      "id": "scanner_migrate_to_an_sep_2127_server_64266212",
+      "context": null,
+      "msgid": "Migrate to an SEP-2127 server card with name, version, description and remotes, at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar een SEP-2127-servercard met name, version, description en remotes, op het MCP-endpoint gevolgd door /server-card."
+        ]
+      }
+    },
+    {
       "id": "scanner_migrate_to_cloudflare_agent_skills_discovery_16bce54b",
       "context": null,
       "msgid": "Migrate to cloudflare/agent-skills-discovery-rfc v0.2.0: rename \"files\" to \"skills\", add \"$schema\", set each entry's type to \"skill-md\" or \"archive\", and use \"digest\" with a sha256:{64-hex} value.",
@@ -9331,6 +9359,34 @@
         ],
         "nl": [
           "Publiceer een SDK of een CLI in een package-registry. Toon het installatiecommando in een codeblok in je docs. Vermeld de SDK of CLI in llms.txt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_sep_2127_server_card_3a06248d",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard met name, version, description en remotes. Dit checkpoint leest ook capabilities en auth-metadata, die SEP-2127 niet definieert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_sep_2127_server_card_508e4017",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card (name, version, description, remotes) at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard (name, version, description, remotes) op het MCP-endpoint gevolgd door /server-card."
         ]
       }
     },
