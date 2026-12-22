@@ -5936,6 +5936,76 @@
           "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
         ]
       }
+    },
+    {
+      "id": "scanner_restricted_count_ai_crawlers_cannot_fetch_ea0b1588",
+      "context": null,
+      "msgid": "%{restricted_count} AI crawlers cannot fetch a page that the homepage links, for example %{example_path}: %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{restricted_count} AI-crawlers kunnen een pagina waarnaar de homepage linkt niet ophalen, bijvoorbeeld %{example_path}: %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_robots_txt_allows_the_dbb0e675",
+      "context": null,
+      "msgid": "Check that robots.txt allows the pages that AI agents need. The rule \"%{example_rule}\" blocks %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat robots.txt de pagina's toestaat die AI-agents nodig hebben. De regel \"%{example_rule}\" blokkeert %{example_path}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_robots_txt_allows_the_108d5711",
+      "context": null,
+      "msgid": "Check that robots.txt allows the pages that AI agents need.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat robots.txt de pagina's toestaat die AI-agents nodig hebben."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_a0c6084f",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_6699e899",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}."
+        ]
+      }
     }
   ]
 }

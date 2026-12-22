@@ -10,6 +10,7 @@ import type { Checkpoint } from "../../checkpoint.ts";
 import { inspectReason } from "../../fetch-errors.ts";
 import type { TextResult } from "../../fetcher.ts";
 import {
+  effectiveRobotRule,
   type RobotBlocks,
   type RobotRule,
   effectiveRobotAccess,
@@ -531,16 +532,29 @@ const literalPrefix = (pattern: string): string => {
 type PrefixedRule = readonly [RobotRule, string];
 
 /**
- * True when the rules disallow the path. A rule can match only a path that
- * starts with its literal start, so the matcher reads only those rules. Each
- * full match takes its work from the budget; past the budget the path counts
- * as covered (the conservative result).
+ * A linked path that robots.txt disallows for an agent, with the rule that
+ * decides it. Both are `null` when a limit decides: the rule limit of a group
+ * or the work budget (the conservative result, covered).
+ */
+export type CoveredPath = {
+  readonly path: string | null;
+  readonly rule: string | null;
+};
+
+/** The result of a limit: covered, without a known path or rule. */
+const coveredByLimit: CoveredPath = { path: null, rule: null };
+
+/**
+ * The covered path when the rules disallow `path`, else `undefined`. A rule
+ * can match only a path that starts with its literal start, so the matcher
+ * reads only those rules. Each full match takes its work from the budget;
+ * past the budget the path counts as covered (the conservative result).
  */
 const coversPath = (
   rules: ReadonlyArray<PrefixedRule>,
   path: string,
   budget: WorkBudget,
-): boolean => {
+): CoveredPath | undefined => {
   const candidates = Arr.flatMap(rules, ([rule, prefix]) =>
     Str.startsWith(path, prefix) ? [rule] : [],
   );
@@ -549,21 +563,65 @@ const coversPath = (
     0,
     (total, [, pattern]) => total + pattern.length * (path.length + 1),
   );
-  return (
-    budget.left < 0 ||
-    (candidates.length > 0 && effectiveRobotAccess(candidates, path) === "disallow")
-  );
+  if (budget.left < 0) {
+    return coveredByLimit;
+  }
+  const [directive, pattern] =
+    candidates.length > 0 ? effectiveRobotRule(candidates, path) : ["allow", null];
+  return directive === "disallow"
+    ? { path: shortened(path), rule: pattern === null ? null : `disallow ${shortened(pattern)}` }
+    : undefined;
 };
+
+/** A path of the evidence, cut at the path limit of the policy evidence. */
+const shortened = (path: string): string =>
+  path.length <= policyPathLimit ? path : `${Str.slice(path, 0, policyPathLimit)}...`;
 
 /**
  * The homepage and its same-origin links, for the 1.2 rule
- * `crawlerPaths: "linked_paths"`: `covered` is true when robots.txt
- * disallows one of the paths for the agent.
+ * `crawlerPaths: "linked_paths"`: `covered` gives the first of these paths
+ * that robots.txt disallows for the agent, or `undefined`.
  */
 export interface LinkedPaths {
   readonly count: number;
-  readonly covered: (agent: string) => boolean;
+  readonly covered: (agent: string) => CoveredPath | undefined;
 }
+
+/** The first of `paths` that the rules disallow, in link order. */
+const firstCoveredPath = (
+  rules: ReadonlyArray<PrefixedRule>,
+  paths: ReadonlyArray<string>,
+  budget: WorkBudget,
+): CoveredPath | undefined => {
+  for (const path of paths) {
+    const found = coversPath(rules, path, budget);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+};
+
+/** The evidence of one covered path: the crawlers that follow the covering group. */
+type CoveredEvidence = CoveredPath & { readonly agents: ReadonlyArray<string> };
+
+/** The covered paths of `agents`, one entry per path and rule. */
+const coveredEvidence = (
+  agents: ReadonlyArray<string>,
+  linked: LinkedPaths,
+): ReadonlyArray<CoveredEvidence> => {
+  // The key holds both values; a path never holds a line break.
+  const entries = new Map<string, CoveredEvidence>();
+  for (const agent of agents) {
+    const covered = linked.covered(agent);
+    if (covered !== undefined) {
+      const key = `${covered.path ?? ""}\n${covered.rule ?? ""}`;
+      const known = entries.get(key);
+      entries.set(key, { ...covered, agents: [...(known?.agents ?? []), agent] });
+    }
+  }
+  return [...entries.values()];
+};
 
 /**
  * 1.2 under `crawlerPaths: "linked_paths"`: a path restriction counts only
@@ -571,7 +629,8 @@ export interface LinkedPaths {
  * links.
  */
 const linkedRestriction = (classes: AgentClasses, linked: LinkedPaths): Checkpoint => {
-  const covering = Arr.filter(classes.restricted, (agent) => linked.covered(agent));
+  const evidence = coveredEvidence(classes.restricted, linked);
+  const covering = Arr.filter(classes.restricted, (agent) => linked.covered(agent) !== undefined);
   return covering.length === 0
     ? crawlerCheckpoint(
         "pass",
@@ -583,7 +642,97 @@ const linkedRestriction = (classes: AgentClasses, linked: LinkedPaths): Checkpoi
           code_example: null,
         },
       )
-    : directiveCheckpoint({ ...classes, restricted: covering }, null);
+    : linkedPartial(covering, evidence);
+};
+
+/**
+ * The partial result of 1.2 under the linked path rule. It names a covered
+ * linked page and the rule that blocks it. `Allow: /` does not lift a longer
+ * `Disallow` rule (RFC 9309: the most specific rule wins), so the advice is
+ * to check the rule, not to add `Allow: /`.
+ */
+const linkedPartial = (
+  restricted: ReadonlyArray<string>,
+  evidence: ReadonlyArray<CoveredEvidence>,
+): Checkpoint => {
+  const example = Arr.findFirst(evidence, (entry) => entry.path !== null && entry.rule !== null);
+  const base = {
+    reason_code: "ai_crawlers_path_restricted",
+    observed: { restricted, not_mentioned: [], covered_paths: evidence },
+    code_example: crawlersCodeExample,
+  };
+  const counted = { restricted_count: String(restricted.length), restricted: joined(restricted) };
+  if (example._tag === "None") {
+    return crawlerCheckpoint(
+      "partial",
+      discoveryPoints["1.2"].partial,
+      "%{restricted_count} AI crawlers have targeted path restrictions: %{restricted}.",
+      {
+        ...base,
+        details_bindings: counted,
+        recommendation: "Check that robots.txt allows the pages that AI agents need.",
+      },
+    );
+  }
+  return crawlerCheckpoint(
+    "partial",
+    discoveryPoints["1.2"].partial,
+    "%{restricted_count} AI crawlers cannot fetch a page that the homepage links, for example %{example_path}: %{restricted}.",
+    {
+      ...base,
+      details_bindings: { ...counted, example_path: example.value.path ?? "" },
+      recommendation:
+        'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
+      recommendation_bindings: {
+        example_rule: example.value.rule ?? "",
+        example_path: example.value.path ?? "",
+      },
+    },
+  );
+};
+
+/**
+ * The mixed result of 1.2 under the linked path rule: some crawlers are
+ * disallowed at the root. A path restriction counts only when it covers a
+ * linked page; the other crawlers have full access.
+ */
+const linkedMixed = (classes: AgentClasses, linked: LinkedPaths): Checkpoint => {
+  const covering = Arr.filter(classes.restricted, (agent) => linked.covered(agent) !== undefined);
+  const free = [
+    ...classes.allowed,
+    ...Arr.filter(classes.restricted, (agent) => !Arr.contains(covering, agent)),
+  ];
+  const allowed = Arr.filter(readinessAgents, (agent) => Arr.contains(free, agent));
+  const restrictedText =
+    covering.length > 0
+      ? {
+          details:
+            "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+          bindings: { restricted_count: String(covering.length), restricted: joined(covering) },
+        }
+      : {
+          details:
+            "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
+          bindings: {},
+        };
+  return crawlerCheckpoint("fail", 0, restrictedText.details, {
+    reason_code: "ai_crawlers_some_disallowed",
+    observed: {
+      allowed,
+      disallowed: classes.disallowed,
+      restricted: covering,
+      covered_paths: coveredEvidence(covering, linked),
+    },
+    details_bindings: {
+      disallowed: joined(classes.disallowed),
+      ...restrictedText.bindings,
+      allowed: allowed.length === 0 ? "none" : joined(allowed),
+    },
+    recommendation:
+      "%{disallowed_count} AI crawlers are blocked. Consider allowing them to improve AI discoverability.",
+    recommendation_bindings: { disallowed_count: String(classes.disallowed.length) },
+    code_example: crawlersCodeExample,
+  });
 };
 
 const directiveCheckpoint = (classes: AgentClasses, linked: LinkedPaths | null): Checkpoint => {
@@ -648,8 +797,12 @@ const directiveCheckpoint = (classes: AgentClasses, linked: LinkedPaths | null):
       },
     );
   }
-  return mixedCheckpoint(classes);
+  return mixedOf(classes, linked);
 };
+
+/** The mixed result of 1.2: the old text, or the text of the linked path rule. */
+const mixedOf = (classes: AgentClasses, linked: LinkedPaths | null): Checkpoint =>
+  linked === null ? mixedCheckpoint(classes) : linkedMixed(classes, linked);
 
 /** The most rules of one group that 1.2 records in its evidence. */
 export const policyRuleLimit = 20;
@@ -736,7 +889,7 @@ const evaluateDirectives = (
   const blocks = parseRobotsBlocks(body);
   const budget: WorkBudget = { left: linkedPathWorkBudget };
   // Crawlers that follow the same group get one decision.
-  const decided = new Map<ReadonlyArray<RobotRule>, boolean>();
+  const decided = new Map<ReadonlyArray<RobotRule>, CoveredPath | undefined>();
   const linked: LinkedPaths | null =
     paths === null
       ? null
@@ -744,14 +897,14 @@ const evaluateDirectives = (
           count: paths.length,
           covered: (agent) => {
             const [, rules] = robotGroupForAgent(blocks, agent);
-            const known = decided.get(rules);
-            if (known !== undefined) {
-              return known;
+            if (decided.has(rules)) {
+              return decided.get(rules);
             }
             const prefixed = Arr.map(rules, (rule): PrefixedRule => [rule, literalPrefix(rule[1])]);
             const covered =
-              rules.length > linkedPathRuleLimit ||
-              Arr.some(paths, (path) => coversPath(prefixed, path, budget));
+              rules.length > linkedPathRuleLimit
+                ? coveredByLimit
+                : firstCoveredPath(prefixed, paths, budget);
             decided.set(rules, covered);
             return covered;
           },

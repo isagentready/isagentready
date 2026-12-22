@@ -41,6 +41,8 @@ const scannerRecommendations: ReadonlyArray<string> = [
   "Publish a valid ISO 8601 dateModified or datePublished value for this editorial page.",
   "Remove sensitive data, align names with descriptions, add explicit readOnlyHint and untrustedContentHint values to imperative tools, use an AbortSignal for registration lifecycle, and keep tool exposure on trustworthy origins.",
   "This checker could not complete. Try scanning again later.",
+  'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
+  "Check that robots.txt allows the pages that AI agents need.",
 ];
 
 describe("scanner recommendation translations", () => {

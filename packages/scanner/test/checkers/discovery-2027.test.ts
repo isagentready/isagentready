@@ -214,6 +214,40 @@ describe("1.2 with linked paths", () => {
     }),
   );
 
+  it.effect("names a linked page that the restriction covers, with advice that fits", () =>
+    Effect.gen(function* () {
+      const [next] = yield* both(
+        page('<a href="/about">About</a><a href="/wp-admin/login">Log in</a>'),
+        robotsOnly(robots(restricted)),
+      );
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers.observed).toMatchObject({
+        covered_paths: [{ path: "/wp-admin/login", rule: "disallow /wp-admin/" }],
+      });
+      expect(crawlers.details_bindings).toMatchObject({ example_path: "/wp-admin/login" });
+      // RFC 9309: the longest match wins, so `Allow: /` does not lift `Disallow: /wp-admin/`.
+      expect(crawlers.recommendation).not.toContain("Allow: /");
+    }),
+  );
+
+  it.effect("does not call path-restricted crawlers blocked in a mixed policy", () =>
+    Effect.gen(function* () {
+      const body =
+        "User-agent: Amazonbot\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/\nAllow: /";
+      const [next] = yield* both(
+        page('<a href="/wp-admin/login">Log in</a>'),
+        robotsOnly(robots(body)),
+      );
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers).toMatchObject({
+        status: "fail",
+        reason_code: "ai_crawlers_some_disallowed",
+      });
+      expect(crawlers.details).not.toContain("Effective access");
+      expect(crawlers.details_bindings).toMatchObject({ disallowed: "Amazonbot" });
+    }),
+  );
+
   it("reads the homepage and its same-origin links only", () => {
     expect(
       linkedPaths(
