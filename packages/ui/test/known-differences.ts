@@ -394,4 +394,22 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
         'class="text-sm text-base-content/80"',
       ),
   },
+  {
+    story: "*",
+    group: "all",
+    reason:
+      "Each copy button has its own live region, directly after the button, with a default message for each result. Phoenix has a live region only in some groups, so a screen reader got no message from the other copy buttons.",
+    phoenix: (html) =>
+      html
+        .replaceAll(/<(span|p)\b(?=[^>]*\sdata-copy-status\b)[^>]*>\s*<\/\1>/g, "")
+        .replaceAll(
+          /(<button\b)(?=[^>]*\sdata-copy-text=)([^>]*>)([\s\S]*?<\/button>)/g,
+          (_match, open: string, attributes: string, rest: string) =>
+            `${open}${
+              attributes.includes("data-copy-success")
+                ? ""
+                : ' data-copy-success="Copied" data-copy-failure="Could not copy"'
+            }${attributes}${rest}<span data-copy-status="" role="status" aria-live="polite" class="sr-only"></span>`,
+        ),
+  },
 ];

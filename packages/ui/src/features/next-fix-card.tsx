@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { CopyMessage } from "../atoms/copy-button.tsx";
 import { copyToClipboard } from "../hooks/copy-to-clipboard.ts";
 import { mountOn } from "../hooks/use-dom-hook.ts";
 import { cx } from "../lib/cx.ts";
@@ -152,21 +153,26 @@ const CopyCommandButton = ({ command }: { readonly command: string }): ReactElem
   const id = `copy-btn-${useId()}`;
   useEffect(() => mountOn(ref, copyToClipboard), []);
   return (
-    <button
-      ref={ref}
-      id={id}
-      type="button"
-      data-copy-text={command}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-base-content/22 px-3.5 py-2 text-[13px] font-semibold leading-[17px] text-base-content transition-colors hover:bg-base-content/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11"
-    >
-      <span className="ph-copy-bold size-3.5 shrink-0" data-copy-icon="" aria-hidden="true" />
-      <span
-        className="ph-check-bold hidden size-3.5 shrink-0 text-primary"
-        data-check-icon=""
-        aria-hidden="true"
-      />
-      {m.default_copy_command_191b6e3f()}
-    </button>
+    <>
+      <button
+        ref={ref}
+        id={id}
+        type="button"
+        data-copy-text={command}
+        data-copy-success={m.default_command_copied_6727b774()}
+        data-copy-failure={m.default_could_not_copy_command_6592a397()}
+        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-base-content/22 px-3.5 py-2 text-[13px] font-semibold leading-[17px] text-base-content transition-colors hover:bg-base-content/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11"
+      >
+        <span className="ph-copy-bold size-3.5 shrink-0" data-copy-icon="" aria-hidden="true" />
+        <span
+          className="ph-check-bold hidden size-3.5 shrink-0 text-primary"
+          data-check-icon=""
+          aria-hidden="true"
+        />
+        {m.default_copy_command_191b6e3f()}
+      </button>
+      <CopyMessage />
+    </>
   );
 };
 

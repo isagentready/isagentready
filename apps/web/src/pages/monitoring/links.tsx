@@ -211,7 +211,6 @@ const RecoveredToken = ({
           data-copy-failure={say(monitoringCopy.verification_copy.copy_failed, locale)}
         />
       </div>
-      <p data-copy-status="" role="status" aria-live="polite" className="sr-only" />
       <p data-copy-error="" role="alert" className="mt-1 hidden text-xs font-medium" />
     </div>
   </>
