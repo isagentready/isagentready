@@ -42,6 +42,7 @@ import {
   verifyMcpSession,
   verifyOpenapi,
 } from "./agent-protocols/live-verification.ts";
+import { plainMcpLive } from "./agent-protocols/mcp-live-texts.ts";
 import { mcpApps } from "./agent-protocols/mcp-apps.ts";
 import {
   type McpDiscovery,
@@ -315,7 +316,13 @@ const adjustments: ReadonlyMap<string, Adjustment> = new Map<string, Adjustment>
         ? advertise(rules, checkpoint, ["api"])
         : checkpoint,
   ],
-  ["4.20", advertisedMcpLive],
+  [
+    "4.20",
+    (rules, checkpoint, first) => {
+      const live = advertisedMcpLive(rules, checkpoint, first);
+      return rules.evidenceTexts === "plain" ? plainMcpLive(live) : live;
+    },
+  ],
 ]);
 
 /**

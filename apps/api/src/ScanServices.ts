@@ -230,6 +230,8 @@ const runnerGatewayLayer = (bindings: ScanBindings) =>
             .getByName(request.scanId)
             .runScan(request)
             .pipe(Effect.provideContext(context)),
+        settle: (scanId) =>
+          bindings.hosts.getByName(scanId).settle().pipe(Effect.provideContext(context)),
       }),
     ),
   );

@@ -202,6 +202,7 @@ const runCompletedScan = (domain: string, details: string) =>
         ScanWorkflow.toLayer(scanPipeline).pipe(
           Layer.provide(
             Layer.succeed(RunnerGateway, {
+              settle: () => Effect.succeed(true),
               run: () =>
                 Effect.succeed({ _tag: "Completed" as const, result: scanResult(details) }),
             }),

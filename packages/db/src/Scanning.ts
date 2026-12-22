@@ -97,7 +97,13 @@ export interface ScanCompletion {
  * - `starting`: the newest relevant scan is the expected completed scan, or
  *   there is none (`expected_completed_scan_id`).
  */
-export type ScanPlan =
+export type ScanPlan = {
+  /**
+   * The id of the new scan. Default: a random UUID. A caller that reads the
+   * scan after a lost answer gives it.
+   */
+  readonly id?: string | undefined;
+} & (
   | { readonly kind: "new"; readonly websiteId: string }
   | { readonly kind: "fresh"; readonly websiteId: string }
   | {
@@ -109,7 +115,8 @@ export type ScanPlan =
       readonly kind: "starting";
       readonly websiteId: string;
       readonly expectedCompletedScanId: string;
-    };
+    }
+);
 
 const ScanWithDomain = Schema.Struct({ ...ScanRow.fields, domain: Schema.String });
 
@@ -176,6 +183,11 @@ export interface A2aTaskOptions {
 
 const PUBLIC_HISTORY_DEFAULT_LIMIT = 20;
 const PUBLIC_HISTORY_MAX_LIMIT = 100;
+
+const inIdOrder = (
+  ids: ReadonlyArray<string>,
+  scans: ReadonlyArray<ScanRow>,
+): ReadonlyArray<ScanRow> => Arr.flatMap(ids, (id) => Arr.filter(scans, (scan) => scan.id === id));
 
 const make = Effect.gen(function* () {
   const db = yield* makeDatabase;
@@ -273,6 +285,20 @@ const make = Effect.gen(function* () {
   const getScan = (scanId: string): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     db.first("scanning.getScan", ScanRow, sql`SELECT * FROM scans WHERE id = ${scanId}`);
 
+  /** The existing scans of a list of ids, in the order of the ids, from one read. */
+  const getScans = (
+    scanIds: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyArray<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const list = yield* db.json(scanIds);
+      const scans = yield* db.all(
+        "scanning.getScans",
+        ScanRow,
+        sql`SELECT * FROM scans WHERE id IN (SELECT value FROM json_each(${list}))`,
+      );
+      return inIdOrder(scanIds, scans);
+    });
+
   /** The scan with its website, categories and checkpoints. Port of `get_scan/1`. */
   const getScanDetail = (scanId: string): Effect.Effect<Option.Option<ScanDetail>, QueryError> =>
     Effect.gen(function* () {
@@ -361,6 +387,10 @@ const make = Effect.gen(function* () {
    * The quota Durable Object reserves units before this call and confirms them
    * after it. The caller then starts one Workflow per scan id.
    * Port of the scan writes of `initiation_multi/4` and `atomic_scan_multi/4`.
+   *
+   * D1 can commit the batch and still report a `DatabaseError`. A caller that
+   * must know the result gives each plan an `id` and reads the scans with
+   * `getScans`.
    */
   const createScans = (
     plans: ReadonlyArray<ScanPlan>,
@@ -369,7 +399,9 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const cooldownStart = now - (options.cooldownMs ?? SCAN_COOLDOWN_MS);
-      const ids = yield* Effect.forEach(plans, () => random.uuidV4());
+      const ids = yield* Effect.forEach(plans, (plan) =>
+        plan.id === undefined ? random.uuidV4() : Effect.succeed(plan.id),
+      );
       const statements = Arr.flatMap(Arr.zip(plans, ids), ([plan, id]) => [
         ...(plan.kind === "replace"
           ? [
@@ -396,7 +428,7 @@ const make = Effect.gen(function* () {
         ScanRow,
         Arr.last(results).pipe(Option.getOrUndefined),
       );
-      return Arr.flatMap(ids, (id) => Arr.filter(created, (scan) => scan.id === id));
+      return inIdOrder(ids, created);
     });
 
   /** Port of `mark_scan_running/1`. `None` means the scan is not startable. */
@@ -1074,6 +1106,7 @@ const make = Effect.gen(function* () {
     touchWebsite,
     updateWebsiteCategory,
     getScan,
+    getScans,
     getScanDetail,
     activeOrRecentScan,
     activeOrRecentStartingScan,

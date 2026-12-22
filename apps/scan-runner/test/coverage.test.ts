@@ -345,6 +345,35 @@ const fakeInspector = (
   return { api, methods };
 };
 
+/** A profile with one frame of the bundle. */
+const oneFrameProfile = (bundlePath: string): V8CpuProfile => ({
+  nodes: [
+    {
+      id: 1,
+      callFrame: {
+        functionName: "(root)",
+        url: "",
+        lineNumber: -1,
+        columnNumber: -1,
+      },
+      children: [2],
+    },
+    {
+      id: 2,
+      callFrame: {
+        functionName: "decodeUtf8",
+        url: `file://${bundlePath}`,
+        lineNumber: 0,
+        columnNumber: 0,
+      },
+      hitCount: 5,
+    },
+  ],
+  samples: [2, 2, 2, 2, 2],
+  startTime: 0,
+  endTime: 5000,
+});
+
 describe("runnerCoverage", () => {
   it.live("has no beacon and sends nothing without a key, also when the bundle has counters", () =>
     Effect.gen(function* () {
@@ -460,34 +489,7 @@ describe("runnerCoverage", () => {
         "index.mjs": `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
       });
       const bundlePath = `${dir}/index.mjs`;
-      const profile: V8CpuProfile = {
-        nodes: [
-          {
-            id: 1,
-            callFrame: {
-              functionName: "(root)",
-              url: "",
-              lineNumber: -1,
-              columnNumber: -1,
-            },
-            children: [2],
-          },
-          {
-            id: 2,
-            callFrame: {
-              functionName: "decodeUtf8",
-              url: `file://${bundlePath}`,
-              lineNumber: 0,
-              columnNumber: 0,
-            },
-            hitCount: 5,
-          },
-        ],
-        samples: [2, 2, 2, 2, 2],
-        startTime: 0,
-        endTime: 5000,
-      };
-      const inspector = fakeInspector(profile);
+      const inspector = fakeInspector(oneFrameProfile(bundlePath));
       const coverage = runnerCoverage(serverSettings, "scan-runner", {
         inspectorApi: inspector.api,
         sourceMapDir: dir,
@@ -514,6 +516,38 @@ describe("runnerCoverage", () => {
       expect(body).not.toContain(dir);
       expect(body).not.toContain(bundlePath);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "the scan runner loads the source maps after the window, the tool runner at the start",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const remapped = (surface: "scan-runner" | "tool-runner") =>
+          Effect.gen(function* () {
+            const sent = recordFetch();
+            const dir = yield* bundleDir({});
+            const bundlePath = `${dir}/index.mjs`;
+            const coverage = runnerCoverage(serverSettings, surface, {
+              inspectorApi: fakeInspector(oneFrameProfile(bundlePath)).api,
+              sourceMapDir: dir,
+            });
+            yield* coverage.start;
+            yield* coverage.beginWindow;
+            // Only a load after the start can see this map.
+            yield* fs.writeFileString(
+              bundlePath,
+              `export const decodeUtf8 = () => 1;\n${inlineMapComment("../packages/scanner/src/utf8.ts")}\n`,
+            );
+            yield* coverage.flush;
+            yield* coverage.stop;
+            return Arr.some(sent, (request) =>
+              Str.includes('"filePath":"packages/scanner/src/utf8.ts"')(request.body),
+            );
+          });
+        expect(yield* remapped("scan-runner")).toBe(true);
+        expect(yield* remapped("tool-runner")).toBe(false);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live("keeps a manual CPU profile window open past 60 s and closes it at 200 s", () =>

@@ -528,11 +528,15 @@ const failsGate = (fetched: Result.Result<PageResult, FetchError>): boolean =>
     ? fatalReason(fetched.failure) === undefined
     : fetched.success.status >= 400 || detectWaf(fetched.success).detected;
 
+/** Whether the fetch gave a page that passes the gate. */
+const passesGate = (fetched: Result.Result<PageResult, FetchError>): boolean =>
+  Result.isSuccess(fetched) && !failsGate(fetched);
+
 /**
  * The homepage fetch. Under the gate rule (`botAccess: "gate"`) a fetch that
  * would fail the gate runs one more time after a short wait, so one WAF
- * hiccup does not make the scan not measurable. The first answer stays when
- * the second one fails the gate too.
+ * hiccup does not make the scan not measurable. The first answer stays unless
+ * the second one passes the gate.
  */
 const fetchHomepage = (
   fetcher: FetcherShape,
@@ -546,13 +550,14 @@ const fetchHomepage = (
       return once;
     case "gate":
       // The second fetch replaces the first only when it passes the gate, so
-      // a failed retry never changes the reason of the first answer.
+      // a failed retry never changes the reason of the first answer. A fatal
+      // error of the retry does not end a scan that has a first answer.
       return Effect.filterOrElse(
         once,
         (first) => !failsGate(first),
         (first) =>
           Effect.map(Effect.andThen(Effect.sleep(delayMillis), once), (second) =>
-            failsGate(second) ? first : second,
+            passesGate(second) ? second : first,
           ),
       );
     default: {
