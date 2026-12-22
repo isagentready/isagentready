@@ -26,6 +26,7 @@ import {
 import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
+import { mailboxOf } from "../src/scanPage/reportRequest.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
 
@@ -577,6 +578,44 @@ describe("POST /internal/web/report-requests", () => {
           yield* post("/internal/web/report-requests", form("x", "bad"), "192.0.2.44"),
         );
         expect(field(limited, "status")).toBe("rate_limited");
+      }),
+    ),
+  );
+
+  const gmail = (local: string): string => `${local}@gmail.com`;
+  const googlemail = (local: string): string => `${local}@googlemail.com`;
+
+  it("drops a + tag and the dots of a Gmail local part from the mailbox", () => {
+    expect(mailboxOf(gmail("sam.ple+news"))).toBe(gmail("sample"));
+    expect(mailboxOf(googlemail("sam.ple"))).toBe(gmail("sample"));
+    expect(mailboxOf("first.last+x@example.com")).toBe("first.last@example.com");
+    expect(mailboxOf("plain@example.com")).toBe("plain@example.com");
+  });
+
+  it.effect("sends one mailbox at most 5 report e-mails an hour, from any client", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const answers: Array<unknown> = [];
+        for (let index = 0; index < 7; index += 1) {
+          const domain = `recipient${index}.example`;
+          const id = yield* seedScan(domain, "completed");
+          const answer = yield* post(
+            "/internal/web/report-requests",
+            // Tags and Gmail dots name the same mailbox.
+            {
+              ...form(
+                id,
+                [gmail("sample"), gmail(`sample+${index}`), googlemail("Sam.Ple")][index % 3] ?? "",
+              ),
+              domain,
+            },
+            `192.0.2.${index + 1}`,
+          );
+          answers.push(yield* json(answer));
+        }
+        // The answer stays the same, so it does not tell that the address got e-mails.
+        expect(answers).toEqual(Arr.makeBy(7, () => ({ status: "verification_sent" })));
+        expect(yield* Ref.get(recorder.mails)).toHaveLength(5);
       }),
     ),
   );
