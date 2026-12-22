@@ -4,8 +4,8 @@
  * This module only selects and bounds what the page shows.
  *
  * While the page score is not public, the report has no score. The view then
- * also leaves out the points of each checkpoint: without a score they have
- * no meaning on the page.
+ * also leaves out the points and the share of each checkpoint: without a score
+ * they have no meaning on the page.
  */
 import { categoryComposition } from "@isagentready/report/next/composition";
 import type { PageReport } from "@isagentready/report/page/page-report";
@@ -43,7 +43,7 @@ type CheckpointView = PageReportView["categories"][number]["checkpoints"][number
 const pageCheckpointView = (checkpoint: Checkpoint, hasScore: boolean): CheckpointView => {
   const { scope: _scope, ...fields } = checkpoint;
   const view = checkpointView(fields);
-  return hasScore ? view : { ...view, score: null, max_score: null };
+  return hasScore ? view : { ...view, share: null, score: null, max_score: null };
 };
 
 const redirectOf = ({ target }: PageReport): PageReportView["redirect"] => {

@@ -84,7 +84,6 @@ export const issueFields = [
   "status",
   "priority",
   "category",
-  "potential_gain",
   "score_impact",
   "evidence",
   "recommendation",

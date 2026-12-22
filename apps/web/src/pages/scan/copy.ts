@@ -223,9 +223,9 @@ export const scanUrlError = (message: string): string => {
   }
 };
 
-/** The minutes of `retry_after`, at least 1. */
+/** The minutes of `retry_after`, rounded up: a visitor who waits that long can scan again. */
 const retryMinutes = (retryAfterSeconds: number): number =>
-  Math.max(Math.floor(retryAfterSeconds / 60), 1);
+  Math.max(Math.ceil(retryAfterSeconds / 60), 1);
 
 /** The scan limit text with the minutes of `retry_after`, at least 1. */
 export const scanLimitText = (retryAfterSeconds: number): string =>

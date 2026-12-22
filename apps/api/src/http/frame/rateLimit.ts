@@ -58,8 +58,11 @@ const underPrefix = (prefix: string, path: string): boolean =>
  * `rate_check/2` and `rate_check_path/2` of `RateLimiter`. Uses the same
  * canonical path as the router so letter case, trailing slashes, repeated
  * slashes, percent escapes and `;` suffixes cannot bypass a bucket.
+ *
+ * Without page scans, the internal start of a page scan is an unknown path: it
+ * has no quota, so its answer is always 404.
  */
-export const rateRule = (path: string): RateRule | undefined => {
+export const rateRule = (path: string, pageScans: boolean): RateRule | undefined => {
   const matched = routePath(path);
   if (Option.isNone(matched)) {
     return isUnroutedApiPath(path) ? { bucket: "api", advertise: true } : undefined;
@@ -79,7 +82,7 @@ export const rateRule = (path: string): RateRule | undefined => {
     underPrefix("/api", canonical) ||
     underPrefix("/a2a", canonical) ||
     canonical === "/internal/web/scans" ||
-    canonical === "/internal/web/page-scans"
+    (pageScans && canonical === "/internal/web/page-scans")
   ) {
     return { bucket: "api", advertise: true };
   }

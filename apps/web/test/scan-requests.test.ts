@@ -76,6 +76,16 @@ const form = (
 
 const rendered = (context: PostContext): PostContext => context;
 
+describe("the wait after a limit", () => {
+  it("rounds the minutes up, so a visitor who waits that long can scan again", () => {
+    const text = (retryAfterSeconds: number): string | null =>
+      scanStartError({ kind: "rate-limited", retryAfterSeconds });
+    expect(text(1)).toContain("1 minute");
+    expect(text(60)).toBe(text(1));
+    expect(text(119)).toContain("2 minutes");
+  });
+});
+
 describe("the form posts", () => {
   it("redirects a started scan and a scan in the cooldown to the page of the domain", async () => {
     for (const start of [
@@ -205,10 +215,16 @@ describe("the form posts", () => {
 
   it("gives a rendered page the status of its outcome", () => {
     const page = { response: new Response("page", { status: 200, headers: { "x-a": "1" } }) };
-    const changed = withStatus(page, 422);
+    const changed = withStatus(page, { scanPost: null, scanPostStatus: 422 });
     expect(changed).toBeInstanceOf(Response);
     expect(changed instanceof Response ? changed.status : 0).toBe(422);
-    expect(withStatus(page, 200)).toBe(page);
+    expect(withStatus(page, { scanPost: null, scanPostStatus: 200 })).toBe(page);
+    const limited = withStatus(page, {
+      scanPost: null,
+      scanPostStatus: 429,
+      scanPostRetryAfter: 119,
+    });
+    expect(limited instanceof Response ? limited.headers.get("retry-after") : null).toBe("119");
   });
 });
 
@@ -319,7 +335,7 @@ describe("the page scan posts", () => {
       [{ kind: "invalid", message: "Path is too long (max 1024 characters)" }, 422, "too long"],
       [{ kind: "rate-limited", retryAfterSeconds: 600 }, 429, "10 minutes"],
       [{ kind: "site-limit", retryAfterSeconds: 60 }, 429, "for this site this hour"],
-      [{ kind: "failed" }, 200, "Something went wrong"],
+      [{ kind: "failed" }, 503, "Something went wrong"],
     ];
     for (const [start, status, message] of refusals) {
       expect(await post(start), start.kind).toEqual({
@@ -330,6 +346,7 @@ describe("the page scan posts", () => {
           error: expect.stringContaining(message),
         },
         scanPostStatus: status,
+        ...("retryAfterSeconds" in start ? { scanPostRetryAfter: start.retryAfterSeconds } : {}),
       });
     }
   });
@@ -339,10 +356,16 @@ describe("the page scan posts", () => {
     expect(await post({ kind: "site-limit", retryAfterSeconds: 60 }, { splat })).toEqual({
       scanPost: { kind: "rescan", notice: { kind: "site-limit", retryAfterSeconds: 60 } },
       scanPostStatus: 429,
+      scanPostRetryAfter: 60,
     });
     expect(await post({ kind: "rate-limited", retryAfterSeconds: 60 }, { splat })).toEqual({
       scanPost: { kind: "rescan", notice: { kind: "limit", retryAfterSeconds: 60 } },
       scanPostStatus: 429,
+      scanPostRetryAfter: 60,
+    });
+    expect(await post({ kind: "failed" }, { splat })).toEqual({
+      scanPost: { kind: "rescan", notice: { kind: "error" } },
+      scanPostStatus: 503,
     });
   });
 
@@ -362,6 +385,18 @@ describe("the page scan posts", () => {
         fakeApi({}),
       ),
     ).toEqual(missing);
+  });
+
+  it("exports no site report for a page scan path on the WebMCP Audit site", async () => {
+    // The fake client has no call, so the path reads no report at all.
+    expect(
+      await scanExportResponse(
+        new Request(`https://webmcpaudit.com/en/scan/example.com/pages/${id}?export=markdown`),
+        { locale: "en", _splat: `example.com/pages/${id}` },
+        () => "next",
+        fakeApi({}),
+      ),
+    ).toBe("next");
   });
 
   it("downloads the exports of a page report", async () => {

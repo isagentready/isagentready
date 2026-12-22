@@ -490,14 +490,15 @@ The funnel of a site scan does not change. A URL with a path still starts a site
 | State | What the visitor sees |
 | --- | --- |
 | Queued, starting, running | The progress view of a site scan, with the label "Page scan", the target path and the steps of the page mode. The live progress uses the same socket and the same polling fallback. |
-| Completed, scored | The header: favicon, domain, path, the label "Page scan", Rescan and copy link. The number of checks that pass, and the results of the three steps Find, Read and Act. The first three fixes. The site card. When the page score is public, the score with its colour band replaces the number of checks. A page never has a letter. The checkpoints and the signal panels. The history of this page (the last 10 page scans). The next steps: the prompt, the Markdown export and the JSON link. |
+| Completed, scored | The header: favicon, domain, path, the label "Page scan", Rescan and copy link. The number of checks that pass, and the results of the three steps Find, Read and Act. A category that does not apply counts for no check. The first three fixes. The site card. When the page score is public, the score with its colour band replaces the number of checks. A page never has a letter. The checkpoints and the signal panels. The history of this page (the last 10 page scans). The next steps: the prompt, the Markdown export and the JSON link. |
 | Completed, redirected | A line under the header: "Redirected to <final URL>". A redirect to another host says so. |
 | Completed, not measurable | "Not measurable" in place of the result, the gate facts and the remedy. A 404 and a 410 have their own remedy, and no prompt for a coding assistant. |
 | Completed, incomplete | The reason, no score, and the checkpoints that were measured |
 | Failed, canceled, stale | The failed view of a site scan with the URL of the page, and "Try again" |
-| Completed, but the stored result is not readable | "We cannot read this result", the URL of the page and a button for a new scan |
+| Completed, but the stored result is not readable | "We cannot read this result", the URL of the page and a button for a new scan. Inside the cooldown, a text in place of the button says when a new scan is possible. |
 | Cooldown | The stored result and "This page was scanned recently." |
-| Scan limit or page scan budget of the site | A text with the minutes to wait (429) |
+| Scan limit or page scan budget of the site | A text with the minutes to wait, rounded up (429 with `retry-after`) |
+| The scan service does not answer | A text that asks to try again (503) |
 | Refused URL or path | The form with the message (422) |
 | Unknown id, or an id of another domain | "Scan Not Found" with status 404 |
 | Flag off | The same 404 |

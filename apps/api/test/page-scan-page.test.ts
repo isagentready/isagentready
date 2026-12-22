@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { noTestRoutes } from "../src/config/testLane.ts";
-import { RequestQuota } from "../src/http/frame/rateLimit.ts";
+import { requestLimits, RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/webReads.ts";
 import { PageScansEnabled } from "../src/scans/kind.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
@@ -97,6 +97,20 @@ describe("with page scans off", () => {
         ];
         expect(Arr.map(answers, ({ status }) => status)).toEqual([404, 404, 404, 404]);
         expect(yield* Ref.get(recorder.startedPages)).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("answers 404 to a start also after the hourly requests of the visitor", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const statuses = yield* Effect.forEach(Arr.range(0, requestLimits.api), () =>
+          Effect.map(
+            send("/internal/web/page-scans", { url: DOCS }, false),
+            ({ status }) => status,
+          ),
+        );
+        expect(new Set(statuses)).toEqual(new Set([404]));
       }),
     ),
   );

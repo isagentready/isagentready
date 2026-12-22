@@ -101,13 +101,6 @@ describe("a completed page scan", () => {
     expect(textOf(result)).not.toContain("Grade");
   });
 
-  it("offers the site scan when the site has none", async () => {
-    const result = await render(pageScanView({ report: await stored({ html }), withSite: false }));
-    expect(result).toContain('data-site-card="none"');
-    expect(textOf(result)).toContain("Scan the whole site");
-    expect(result).toMatch(/<form[^>]*action="\/en\/scan\/example\.com"/);
-  });
-
   it("rescans the page with a form that needs no JavaScript", async () => {
     const result = await render(pageScanView({ report: await stored({ html }) }));
     const form = result.slice(result.indexOf("<form"), result.indexOf("</form>"));
@@ -204,6 +197,33 @@ describe("a page without a result", () => {
     const result = await render(pageScanView({}));
     expect(textOf(result)).toContain("We cannot read this result");
     expect(result).toContain('name="scan[target]" value="page"');
+    // Inside the cooldown a start gives this same result.
+    const recent = await render(pageScanView({ recent: true }));
+    expect(textOf(recent)).toContain("one hour after that scan");
+    expect(recent).not.toContain("<form");
+  });
+
+  it("counts no check of a category that does not apply", async () => {
+    const page = pageScanView({ report: await stored() });
+    const report = page.report ?? expect.unreachable("expected a report");
+    const interaction = report.categories.find(({ id }) => id === "interaction");
+    expect(interaction?.state).toBe("not_applicable");
+    expect(interaction?.checkpoints.some(({ status }) => status === "pass")).toBe(true);
+    const assessed = report.journey.reduce((sum, step) => sum + step.assessed, 0);
+    const passed = report.journey.reduce((sum, step) => sum + step.passed, 0);
+    const text = textOf(await render(page));
+    expect(text).toContain(` ${passed} of ${assessed} checks pass`);
+    expect(text).toMatch(/Act Interaction Not applicable/);
+  });
+
+  it("starts the first site scan as a new scan, so a refusal shows in the scan form", async () => {
+    const result = await render(pageScanView({ report: await stored(), withSite: false }));
+    const card = result.slice(result.indexOf('data-site-card="none"'));
+    const form = card.slice(card.indexOf("<form"), card.indexOf("</form>"));
+    expect(textOf(card)).toContain("No site scan yet");
+    expect(form).toContain('action="/en/scan"');
+    expect(form).toContain('value="example.com"');
+    expect(form).not.toContain('name="rescan"');
   });
 
   it("tells a failed scan from a stopped scan, and names the page and not the site", async () => {

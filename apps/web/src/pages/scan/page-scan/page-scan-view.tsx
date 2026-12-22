@@ -69,7 +69,11 @@ const UnreadableResult = ({
     editorial
     headingLevel="h1"
     title={m.web_we_cannot_read_this_result_30e5df1b()}
-    description={m.web_the_scan_completed_but_its_stored_107cc798()}
+    description={
+      page.recent
+        ? m.web_the_scan_completed_but_its_stored_d3801403()
+        : m.web_the_scan_completed_but_its_stored_107cc798()
+    }
   >
     <div className="mb-6 flex flex-col items-center gap-3">
       <PageKind />
@@ -77,11 +81,14 @@ const UnreadableResult = ({
         <PathText path={page.target.url_text} />
       </p>
     </div>
-    <RescanForm target={rescan}>
-      <Button type="submit" variant="primary" icon="ph-arrow-clockwise-bold" className="min-h-11">
-        {m.web_scan_the_page_again_14632d38()}
-      </Button>
-    </RescanForm>
+    {/* A start inside the cooldown gives this same result, so the button waits. */}
+    {!page.recent && (
+      <RescanForm target={rescan}>
+        <Button type="submit" variant="primary" icon="ph-arrow-clockwise-bold" className="min-h-11">
+          {m.web_scan_the_page_again_14632d38()}
+        </Button>
+      </RescanForm>
+    )}
   </EmptyState>
 );
 

@@ -12,17 +12,10 @@ import {
   type PageCategory,
   type PageCheckpoint,
 } from "../report-copy.ts";
-import {
-  allCheckpoints,
-  bandFill,
-  bandText,
-  countResults,
-  resultTexts,
-  scanMoment,
-} from "../report-figures.ts";
+import { bandFill, bandText, countResults, resultTexts, scanMoment } from "../report-figures.ts";
 import { outlinePill } from "../report-header.tsx";
 import { fixEstimate, topFixes } from "../report-summary.tsx";
-import { RescanForm } from "../rescan-form.tsx";
+import { StartScanForm } from "../rescan-form.tsx";
 
 const card =
   "flex min-w-0 flex-col rounded-[20px] border border-border bg-base-200 px-5 py-5 sm:rounded-[24px] sm:px-[30px] sm:py-7";
@@ -40,6 +33,14 @@ const segmentFill: Readonly<Record<Counted, string>> = {
 const isCounted = (status: PageCheckpoint["status"]): status is Counted =>
   status === "pass" || status === "partial" || status === "fail";
 
+/** The results that count. A category that does not apply or is not measured has none. */
+const countedCheckpoints = (
+  categories: PageReportView["categories"],
+): ReadonlyArray<PageCheckpoint> =>
+  categories
+    .filter(({ state }) => state === "scored")
+    .flatMap(({ checkpoints }) => checkpoints.filter(({ status }) => isCounted(status)));
+
 /** One step of the agent: its category, one segment for each check, and the open results. */
 const StepRow = ({
   category,
@@ -50,7 +51,7 @@ const StepRow = ({
   readonly step: string;
   readonly onFollow: (href: string) => boolean;
 }): ReactElement => {
-  const counts = countResults(category.checkpoints);
+  const counts = countResults(countedCheckpoints([category]));
   const segments = counted.flatMap((status) =>
     Array.from({ length: counts[status] }, (_, index) => ({ status, key: `${status}-${index}` })),
   );
@@ -79,7 +80,9 @@ const StepRow = ({
               ? open.join(", ")
               : segments.length > 0
                 ? m.web_all_checks_passed_65533d2d()
-                : m.rendering_not_measured_0f06cd50()}
+                : category.state === "not_applicable"
+                  ? m.default_not_applicable_71bf4fd9()
+                  : m.rendering_not_measured_0f06cd50()}
           </span>
         </span>
         {segments.length > 0 && (
@@ -136,7 +139,7 @@ const PageScore = ({
 
 /** The results with their colour, so the segments of the steps need no other key. */
 const ResultKey = ({ report }: { readonly report: PageReportView }): ReactElement => {
-  const counts = countResults(allCheckpoints(report));
+  const counts = countResults(countedCheckpoints(report.categories));
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
       {counted
@@ -159,7 +162,7 @@ const ResultKey = ({ report }: { readonly report: PageReportView }): ReactElemen
 
 /** The number of checks that pass, while the page has no public score. */
 const PassCount = ({ report }: { readonly report: PageReportView }): ReactElement => {
-  const checkpoints = allCheckpoints(report).filter(({ status }) => isCounted(status));
+  const checkpoints = countedCheckpoints(report.categories);
   return (
     <p data-pass-count="" className="flex flex-wrap items-end gap-x-3 gap-y-2">
       <span className="font-display text-[88px] font-extrabold leading-[78%] tracking-[-0.055em] text-base-content tabular-nums sm:text-[120px]">
@@ -278,12 +281,12 @@ export const SiteCard = ({
       )}
     </div>
     {site === null ? (
-      <RescanForm target={{ action: latestPath(locale, page.domain), url: page.domain }}>
+      <StartScanForm target={{ action: `/${locale}/scan`, url: page.domain }}>
         <button type="submit" className={outlinePill}>
           <span className="ph-scan-bold size-[15px] shrink-0" aria-hidden="true" />
           {m.web_scan_the_whole_site_53dbc77d()}
         </button>
-      </RescanForm>
+      </StartScanForm>
     ) : (
       <a
         href={latestPath(locale, page.domain)}

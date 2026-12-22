@@ -50,9 +50,14 @@ describe("pageReportView", () => {
         Arr.every(view.categories, ({ percentage, share }) => (percentage ?? share) === null),
       ).toBe(true);
       expect(
-        Arr.every(checkpointsOf(view), ({ max_score, score }) => (score ?? max_score) === null),
+        Arr.every(
+          checkpointsOf(view),
+          ({ max_score, score, share }) => (share ?? score ?? max_score) === null,
+        ),
       ).toBe(true);
       expect(Arr.every(view.issues, ({ score_impact }) => score_impact === null)).toBe(true);
+      expect(view.issues.length).toBeGreaterThan(0);
+      expect(Arr.some(view.issues, (issue) => "potential_gain" in issue)).toBe(false);
       expect(Arr.map(view.journey, ({ step }) => step)).toEqual(["find", "read", "act"]);
     }),
   );

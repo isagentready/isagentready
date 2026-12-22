@@ -12668,6 +12668,20 @@
           "Controleer de URL van de pagina"
         ]
       }
+    },
+    {
+      "id": "web_the_scan_completed_but_its_stored_d3801403",
+      "context": null,
+      "msgid": "The scan completed, but its stored result is not readable. You can scan this page again one hour after that scan.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan completed, but its stored result is not readable. You can scan this page again one hour after that scan."
+        ],
+        "nl": [
+          "De scan is voltooid, maar het opgeslagen resultaat is niet leesbaar. Je kunt deze pagina een uur na die scan opnieuw scannen."
+        ]
+      }
     }
   ]
 }

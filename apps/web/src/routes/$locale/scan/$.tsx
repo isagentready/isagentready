@@ -120,9 +120,7 @@ export const Route = createFileRoute("/$locale/scan/$")({
       GET: ({ request, params, next }) => scanExportResponse(request, params, () => next()),
       POST: ({ request, params, next }) =>
         postResponse(request, params, (context) =>
-          Promise.resolve(next({ context })).then((result) =>
-            withStatus(result, context.scanPostStatus),
-          ),
+          Promise.resolve(next({ context })).then((result) => withStatus(result, context)),
         ),
     },
   },

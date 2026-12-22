@@ -75,6 +75,10 @@ export const scanExportResponse = async <R>(
   const locale = localeOf(params);
   const site = siteOf(request);
   const query = pageScanQueryOf(params._splat, locale, site);
+  if (path.kind === "page" && query === null) {
+    // A page scan path on the WebMCP Audit site: the page answers 404.
+    return next();
+  }
   const result =
     query === null
       ? await api.scanExport(
@@ -121,7 +125,16 @@ const statuses: Partial<Record<ScanStart["kind"], number>> = { invalid: 422, "ra
 export const statusOf = (start: ScanStart): number => statuses[start.kind] ?? 200;
 
 /** The page that the router renders with the outcome of a post, and its status. */
-export type PostContext = { readonly scanPost: ScanPost | null; readonly scanPostStatus: number };
+export type PostContext = {
+  readonly scanPost: ScanPost | null;
+  readonly scanPostStatus: number;
+  /** The seconds to wait after a 429. */
+  readonly scanPostRetryAfter?: number;
+};
+
+/** The wait of a refused start, for the `retry-after` header of the page. */
+const retryAfterOf = (start: PageScanStart): Pick<PostContext, "scanPostRetryAfter"> =>
+  "retryAfterSeconds" in start ? { scanPostRetryAfter: start.retryAfterSeconds } : {};
 
 type Render<R> = (context: PostContext) => R | PromiseLike<R>;
 
@@ -172,12 +185,14 @@ const pageScanPostOf = (start: PageScanStart, value: string, rescan: boolean): P
         ? { kind: "rescan", notice: { kind: "site-limit", retryAfterSeconds } }
         : { kind: "form", target: "page", value, error: pageScanLimitText(retryAfterSeconds) },
       scanPostStatus: 429,
+      ...retryAfterOf(start),
     };
   }
   const post = scanPostOf(start, value, rescan);
   return {
     scanPost: post.kind === "form" ? { ...post, target: "page" } : post,
-    scanPostStatus: statusOf(start),
+    scanPostStatus: start.kind === "failed" ? 503 : statusOf(start),
+    ...retryAfterOf(start),
   };
 };
 
@@ -219,7 +234,11 @@ const scanPost = async <R>(
   if (start.kind === "started" || (start.kind === "cooldown" && !rescan)) {
     return seeOther(latestPath(localeOf(params), start.domain));
   }
-  return render({ scanPost: scanPostOf(start, value, rescan), scanPostStatus: statusOf(start) });
+  return render({
+    scanPost: scanPostOf(start, value, rescan),
+    scanPostStatus: statusOf(start),
+    ...retryAfterOf(start),
+  });
 };
 
 /** `POST /:locale/scan` and `POST /:locale/scan/<path>`: the scan forms and the report form. */
@@ -242,13 +261,21 @@ export const postResponse = async <R>(
 };
 
 /**
- * The rendered page of a form post with the status of its outcome. The router answers 200; the
- * status replaces it here.
+ * The rendered page of a form post with the status of its outcome and the wait after a limit. The
+ * router answers 200; the status replaces it here.
  */
-export const withStatus = <T>(result: T, status: number): T | Response => {
+export const withStatus = <T>(
+  result: T,
+  { scanPostStatus: status, scanPostRetryAfter: retryAfter }: PostContext,
+): T | Response => {
   const response: unknown =
     typeof result === "object" && result !== null ? Reflect.get(result, "response") : undefined;
-  return status !== 200 && response instanceof Response
-    ? new Response(response.body, { status, headers: response.headers })
-    : result;
+  if (status === 200 || !(response instanceof Response)) {
+    return result;
+  }
+  const headers = new Headers(response.headers);
+  if (retryAfter !== undefined) {
+    headers.set("retry-after", String(retryAfter));
+  }
+  return new Response(response.body, { status, headers });
 };
