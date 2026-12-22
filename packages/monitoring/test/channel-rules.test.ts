@@ -1,7 +1,7 @@
 /**
- * The rules of the alert channels: the check of a webhook receiver, the
- * confirmation link of an e-mail channel, the rotation of a secret, and the
- * recovery of the management token.
+ * The rules of the alert channels.
+ * They cover the receiver of a webhook, the confirmation link of an e-mail channel
+ * and the rotation of a secret. They also cover the recovery of the management token.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
@@ -22,6 +22,7 @@ import {
   verifyEmailChannel,
 } from "../src/Channels.ts";
 import { alertsUpdatedEvent } from "../src/EventData.ts";
+import { deriveChallenge } from "../src/Ownership.ts";
 import { recheckOwnership } from "../src/OwnershipChecks.ts";
 import { MonitoringSecrets } from "../src/Secrets.ts";
 import { MonitoringConfig, Throttle } from "../src/Services.ts";
@@ -512,15 +513,18 @@ describe("Recovery of the management token", () => {
         WHERE id = ${siteId}`;
       // The proof file that the owner published for version 1 still counts after the recovery.
       const harness = yield* Harness;
+      const { challengeKey } = yield* MonitoringSecrets;
+      const published = yield* deriveChallenge(challengeKey, {
+        kind: "site",
+        id: siteId,
+        version: 1,
+      });
       const link = yield* recoveryLink(siteId);
       const { site } = yield* confirmRecovery(link);
-      expect(site.ownership_method).toBe("file");
+      expect([site.ownership_method, site.ownership_token_version]).toEqual(["file", 2]);
       const file =
         "https://recovery-no-proof.example.com/.well-known/isagentready-verification.txt";
-      yield* Ref.set(
-        harness.replies,
-        new Map([[file, [{ status: 200, body: site.ownership_challenge ?? "" }]]]),
-      );
+      yield* Ref.set(harness.replies, new Map([[file, [{ status: 200, body: published }]]]));
       expect(yield* recheckOwnership(siteId)).toMatchObject({ outcome: { kind: "verified" } });
     }).pipe(Effect.provide(flowLayer)),
   );

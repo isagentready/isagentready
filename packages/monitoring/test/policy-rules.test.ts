@@ -168,9 +168,14 @@ describe("Policy profiles", () => {
 
   it("lists the stable core first and gives a label for each profile", () => {
     expect(profileNames()).toEqual(["stable_core", ...profiles]);
-    expect(policyProfileLabel("stable_core")).toBe("Overall stable-core score");
-    expect(policyProfileLabel("unknown")).toBe("unknown");
-    expect(policyProfileLabel(profile)).not.toBe(profile);
+    expect(Arr.map([...profileNames(), "unknown"], policyProfileLabel)).toEqual([
+      "Overall stable-core score",
+      "AI search visibility",
+      "Browser agent usability",
+      "API and tool readiness",
+      "Agentic commerce",
+      "unknown",
+    ]);
   });
 
   it("reads the stable-core score, then the overall score", () => {

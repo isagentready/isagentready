@@ -1,6 +1,6 @@
 /**
- * The stored form of a sealed signing key and the key material of the app:
- * a value that another release or another key made must open, or fail closed.
+ * The stored form of a sealed signing key, and the key material of the app.
+ * A value of another release or another key must open or fail closed.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";

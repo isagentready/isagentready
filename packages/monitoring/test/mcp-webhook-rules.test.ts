@@ -1,7 +1,7 @@
 /**
- * The rules of a signed callback request and of a webhook request: the
- * exact request, the reason that the owner sees for a refused callback, the
- * destinations that end a delivery, and the fields that stay private.
+ * The rules of a signed callback request and of a webhook request.
+ * They cover the exact request and the reason that the owner sees for a refused callback.
+ * They also cover the destinations that end a delivery, and the fields that stay private.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
@@ -290,12 +290,13 @@ describe("Webhook request", () => {
     expect(WEBHOOK_REQUEST_OPTIONS.readResponseBody).toBe(false);
   });
 
-  it("reads `retry-after` on 500 to 599 only, and only as a whole number", () => {
+  it("reads `retry-after` on each status that may retry, and only as a whole number", () => {
     const classify = (status: number, value: string) =>
       classifyWebhookResponse({ status, headers: { "retry-after": value } });
     const after = (retryAfterSeconds: number | null) => ({ kind: "retry", retryAfterSeconds });
-    expect(classify(500, "60")).toEqual(after(60));
-    expect(classify(599, "60")).toEqual(after(60));
+    for (const status of [408, 425, 429, 500, 599]) {
+      expect([status, classify(status, "60")]).toEqual([status, after(60)]);
+    }
     expect(classify(600, "60")).toEqual(after(null));
     for (const value of ["60s", "x60", "1.5", "0x10", " 60"]) {
       expect(classify(503, value)).toEqual(after(null));

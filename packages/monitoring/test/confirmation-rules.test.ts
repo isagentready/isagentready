@@ -24,11 +24,13 @@ import { flowLayer, Harness } from "./support.ts";
 
 const START = 10 * DAY;
 
-/** A pending e-mail channel at day 10 and its queued confirmation e-mail. */
-const queuedConfirmation = (domain: string) =>
+/** A pending e-mail channel at `start` and its queued confirmation e-mail. */
+const queuedConfirmation = (domain: string, start = START) =>
   Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
     const { site, token } = yield* verifiedSite(domain);
-    yield* TestClock.setTime(START);
+    yield* sql`UPDATE monitored_sites SET ownership_expires_at = ${start + 90 * DAY} WHERE id = ${site.id}`;
+    yield* TestClock.setTime(start);
     const { actor } = yield* authorizeManagementToken({
       siteId: site.id,
       token,
@@ -60,7 +62,8 @@ describe("Retry of a confirmation e-mail", () => {
   it.effect("sends the body of the first attempt, also after a new configuration", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const message = yield* queuedConfirmation("confirm-same.example.com");
+      // The first attempt is on 31 December 1970, the second attempt is in 1971.
+      const message = yield* queuedConfirmation("confirm-same.example.com", 364 * DAY + 1);
       yield* failFirst(message);
       yield* TestClock.adjust(CHANNEL_LINK_LIFETIME_MS - 1);
       yield* sql`UPDATE monitored_sites SET locale = 'nl'`;
@@ -72,6 +75,7 @@ describe("Retry of a confirmation e-mail", () => {
       expect(mail?.idempotencyKey).toBe(message.outboxId);
       expect(mail?.text).toContain("https://isagentready.test/en/");
       expect(mail?.html).toContain("1970");
+      expect(mail?.html).not.toContain("1971");
     }).pipe(Effect.provide(flowLayer)),
   );
 

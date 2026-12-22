@@ -1,6 +1,7 @@
 /**
- * The rules of an alert delivery: what each answer of a receiver does to
- * the delivery row, when a message waits, and what an MCP event contains.
+ * The rules of an alert delivery.
+ * They cover the effect of each answer on the delivery row and the wait of a message.
+ * They also cover the content and the signatures of an MCP event.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
@@ -8,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
@@ -16,10 +16,11 @@ import { deliverEmail, deliverMcpEvent, deliverWebhook } from "../src/Deliveries
 import { evaluateRun } from "../src/Evaluation.ts";
 import { encryptSigningKey } from "../src/EventSecret.ts";
 import { parseJson } from "../src/Json.ts";
+import { standardSignature } from "../src/McpWebhook.ts";
 import { MonitoringSecrets } from "../src/Secrets.ts";
 import { channels, deliveryId, HOOK, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
-import { CALLBACK, queuedRegression } from "./mcp-helpers.ts";
+import { CALLBACK, KEY, queuedRegression } from "./mcp-helpers.ts";
 import { flowLayer, Harness } from "./support.ts";
 
 const NOW = 10 * DAY;
@@ -48,12 +49,15 @@ const deliveryRow = (id: string) =>
     return rows[0];
   });
 
-/** The JSON body of the newest request. */
-const lastBody = Effect.gen(function* () {
+/** The body text of the newest request. */
+const lastText = Effect.gen(function* () {
   const request = Arr.last(yield* Ref.get((yield* Harness).requests));
   const body = Option.getOrUndefined(request)?.options?.body;
-  return yield* parseJson(typeof body === "string" ? body : "");
+  return typeof body === "string" ? body : "";
 });
+
+/** The JSON body of the newest request. */
+const lastBody = Effect.flatMap(lastText, parseJson);
 
 /** The value of a header of the newest request. */
 const lastHeader = (name: string) =>
@@ -107,7 +111,7 @@ describe("E-mail deliveries", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
-  it.effect("gives up when stopped workers used up the attempts", () =>
+  it.effect("ends at a failed send after stopped workers used up the attempts", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const { email } = yield* queuedAlert("mail-over.example.com");
@@ -289,24 +293,26 @@ describe("MCP event deliveries", () => {
       const sql = yield* SqlClient.SqlClient;
       const { deliveryId: id } = yield* queuedRegression("mcp-keys.example.com");
       yield* Ref.set((yield* Harness).replies, new Map([[CALLBACK, [{ status: 200 }]]]));
-      const old = yield* encryptSigningKey(
-        (yield* MonitoringSecrets).eventSecretKeys,
-        new Uint8Array(32).fill(6),
-      );
+      const oldKey = new Uint8Array(32).fill(6);
+      const old = yield* encryptSigningKey((yield* MonitoringSecrets).eventSecretKeys, oldKey);
       const signatures = (expiresAt: number | null) =>
         Effect.gen(function* () {
           yield* reopen(id);
           yield* sql`UPDATE mcp_event_subscriptions SET previous_secret_ciphertext = ${old},
             previous_secret_expires_at = ${expiresAt}`;
           yield* deliverMcpEvent({ deliveryId: id, attempt: 1 });
-          return Str.split(" ")(yield* lastHeader("webhook-signature"));
+          return yield* lastHeader("webhook-signature");
         });
       yield* TestClock.setTime(NOW);
       const both = yield* signatures(NOW + 1);
-      expect(both).toHaveLength(2);
-      const current = yield* signatures(NOW);
-      expect(current).toEqual([both[0]]);
-      expect(yield* signatures(NOW - DAY)).toEqual(current);
+      const eventId = yield* lastHeader("webhook-id");
+      const body = yield* lastText;
+      const [current, previous] = yield* Effect.forEach([KEY, oldKey], (key) =>
+        standardSignature(eventId, NOW / 1000, body, key),
+      );
+      expect(both).toBe(`${current} ${previous}`);
+      expect(yield* signatures(NOW)).toBe(current);
+      expect(yield* signatures(NOW - DAY)).toBe(current);
     }).pipe(Effect.provide(flowLayer)),
   );
 

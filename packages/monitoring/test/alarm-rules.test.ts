@@ -15,12 +15,29 @@ import {
   unsentDeliveryMessages,
   waitingRunMessages,
 } from "../src/Jobs.ts";
+import { ScanQuota } from "../src/Services.ts";
 import { setupSession } from "./access-helpers.ts";
 import { channels, deliveryId, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
 import { flowLayer, Harness } from "./support.ts";
 
 const MINUTE = 60_000;
+
+/** Runs an alarm and lists its calls to the quota. */
+const withQuotaCalls = <A, E, R>(alarm: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const quota = yield* ScanQuota;
+    const calls = yield* Ref.make<ReadonlyArray<string>>([]);
+    const add = (call: string) => Ref.update(calls, (list) => [...list, call]);
+    const outcome = yield* alarm.pipe(
+      Effect.provideService(ScanQuota, {
+        reserve: (siteId) => Effect.andThen(add("reserve"), quota.reserve(siteId)),
+        confirm: (unit) => Effect.andThen(add("confirm"), quota.confirm(unit)),
+        release: (unit) => Effect.andThen(add("release"), quota.release(unit)),
+      }),
+    );
+    return { outcome, calls: yield* Ref.get(calls) };
+  });
 
 describe("Site alarm", () => {
   it.effect("does nothing for a site that does not exist", () =>
@@ -58,10 +75,9 @@ describe("Site alarm", () => {
     Effect.gen(function* () {
       const monitoring = yield* Monitoring;
       const scanning = yield* Scanning;
-      const harness = yield* Harness;
       const { site } = yield* verifiedSite("alarm-race.example.com");
       yield* TestClock.setTime(2 * DAY);
-      const outcome = yield* runSiteAlarm(site.id).pipe(
+      const { outcome, calls } = yield* runSiteAlarm(site.id).pipe(
         Effect.provideService(Scanning, {
           ...scanning,
           activeOrRecentScan: (websiteId, cooldown) =>
@@ -72,57 +88,58 @@ describe("Site alarm", () => {
               return found;
             }),
         }),
+        withQuotaCalls,
       );
       expect(outcome.slot).toEqual({ kind: "not_due" });
-      expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+      expect(calls).toEqual(["reserve", "release"]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
   it.effect("gives the quota unit back when the run joins a scan that just started", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;
-      const harness = yield* Harness;
       const setup = yield* verifiedSite("alarm-join.example.com");
       yield* TestClock.setTime(2 * DAY);
       const sql = yield* SqlClient.SqlClient;
       yield* sql`INSERT INTO scans (id, website_id, status, methodology_version, inserted_at, updated_at)
         VALUES ('started', ${setup.website.id}, 'pending', '2026-10-30', 1, 1)`;
-      const { slot } = yield* runSiteAlarm(setup.site.id).pipe(
+      const { outcome, calls } = yield* runSiteAlarm(setup.site.id).pipe(
         // The alarm looked for a scan before that scan started.
         Effect.provideService(Scanning, {
           ...scanning,
           activeOrRecentScan: () => Effect.succeedNone,
         }),
+        withQuotaCalls,
       );
-      expect(slot).toMatchObject({
+      expect(outcome.slot).toMatchObject({
         kind: "scheduled",
         scanCreated: false,
         run: { scan_id: "started" },
       });
-      expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+      expect(calls).toEqual(["reserve", "release"]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
   it.effect("defers the slot and gives the quota unit back when the batch fails", () =>
     Effect.gen(function* () {
       const monitoring = yield* Monitoring;
-      const harness = yield* Harness;
       const { site } = yield* verifiedSite("alarm-failed.example.com");
       yield* TestClock.setTime(2 * DAY);
-      const { slot } = yield* runSiteAlarm(site.id).pipe(
+      const { outcome, calls } = yield* runSiteAlarm(site.id).pipe(
         Effect.provideService(Monitoring, {
           ...monitoring,
           scheduleSite: () =>
             Effect.fail(new DatabaseError({ operation: "monitoring.scheduleSite", message: "x" })),
         }),
+        withQuotaCalls,
       );
-      expect(slot).toEqual({ kind: "deferred", reason: "failure" });
+      expect(outcome.slot).toEqual({ kind: "deferred", reason: "failure" });
       const deferred = Option.getOrThrow(yield* monitoring.getSite(site.id));
       expect([deferred.deferred_scheduled_for, deferred.next_run_at]).toEqual([
         2 * DAY,
         2 * DAY + 5 * MINUTE,
       ]);
-      expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+      expect(calls).toEqual(["reserve", "release"]);
     }).pipe(Effect.provide(flowLayer)),
   );
 

@@ -322,8 +322,6 @@ describe("Site alarm", () => {
         checkpoints: [["1.1", "pass"]],
       });
       yield* TestClock.setTime(2 * DAY);
-      // The reuse needs no unit, so a full quota does not stop it.
-      yield* Ref.update(harness.quota, (quota) => ({ ...quota, allow: false }));
       const outcome = yield* runSiteAlarm(setup.site.id);
       expect(
         outcome.slot.kind === "scheduled"
@@ -331,6 +329,24 @@ describe("Site alarm", () => {
           : [],
       ).toEqual([false, recent.id]);
       expect(yield* Ref.get(harness.quota)).toMatchObject({ reserved: 0, confirmed: 0 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("reuses a scan from the cooldown also when the quota is full", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("cooldown-full.example.com");
+      const recent = yield* completedScan(setup.website, {
+        at: 2 * DAY - 60_000,
+        score: 80,
+        checkpoints: [["1.1", "pass"]],
+      });
+      yield* TestClock.setTime(2 * DAY);
+      yield* Ref.update(harness.quota, (quota) => ({ ...quota, allow: false }));
+      expect((yield* runSiteAlarm(setup.site.id)).slot).toMatchObject({
+        kind: "scheduled",
+        run: { scan_id: recent.id },
+      });
     }).pipe(Effect.provide(flowLayer)),
   );
 });

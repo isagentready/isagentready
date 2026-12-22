@@ -1,7 +1,7 @@
 /**
- * The access rules of a browser session on a monitored site: a new sign-in,
- * the change of the access e-mail, the site of a session, a site with only
- * an alert channel, a conflict of two accounts, and a new ownership proof.
+ * The access rules of a browser session on a monitored site.
+ * They cover sign-in, a change of the access e-mail and a conflict of two accounts.
+ * They also cover a site with only an alert channel, and a new ownership proof.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
@@ -22,6 +22,7 @@ import {
   consumeRequest,
   deliverAccessEmail,
   type LinkRequestResult,
+  processWorkspaceAccess,
   requestOwnedRecheck,
   requestSensitiveLink,
   requestSetup,
@@ -127,6 +128,8 @@ describe("New sign-in", () => {
   it.effect("replaces only the account session that asked for the link", () =>
     Effect.gen(function* () {
       const account = yield* accountSession("reauth-account.example.com");
+      const signIn = yield* processWorkspaceAccess({ email: "owner@example.com", locale: "en" });
+      const other = yield* consumeRequest({ token: yield* sendLink(signIn), locale: "en" });
       const request = yield* requestSensitiveLink({
         sessionId: account.id,
         siteId: account.siteId,
@@ -147,6 +150,10 @@ describe("New sign-in", () => {
         accountId: account.accountId,
       });
       expect(tag(yield* Effect.flip(authorizeSession(account.token)))).toBe("NotFound");
+      // The session of another browser stays.
+      expect(yield* authorizeSession(other.sessionToken)).toMatchObject({
+        accountId: account.accountId,
+      });
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -378,25 +385,33 @@ describe("Conflict of two accounts", () => {
 
   it.effect("reports no conflict when the write fails for the account of the site", () =>
     Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
       const flows = yield* MonitoringAccessFlows;
-      const { siteId } = yield* accountSession("no-conflict.example.com");
-      const link = Effect.gen(function* () {
-        return yield* sendLink(
-          yield* requestSetup(setupInput("no-conflict.example.com", "owner@example.com")),
+      const { accountId } = yield* accountSession("no-conflict-own.example.com");
+      const site = yield* siteSession("no-conflict.example.com");
+      yield* sql`INSERT INTO monitoring_memberships (id, account_id, monitored_site_id, role, inserted_at, updated_at)
+        VALUES (${uuidV4Unsafe()}, ${accountId}, ${site.siteId}, 'owner', 1, 1)`;
+      const token = yield* sendLink(
+        yield* requestSetup(setupInput("no-conflict.example.com", "owner@example.com")),
+      );
+      const writes = yield* Ref.make<ReadonlyArray<string>>([]);
+      const refuse = (operation: string) => () =>
+        Effect.andThen(
+          Ref.update(writes, (list) => [...list, operation]),
+          Effect.fail(new BatchConflict({ operation })),
         );
-      });
-      const session = yield* consumeRequest({ token: yield* link, locale: "en" });
-      const token = yield* link;
-      const conflict = () => Effect.fail(new BatchConflict({ operation: "test" }));
-      const failing = { ...flows, consume: conflict, saveSiteToWorkspace: conflict };
+      const failing = {
+        ...flows,
+        consume: refuse("consume"),
+        saveSiteToWorkspace: refuse("save"),
+      };
       yield* Effect.gen(function* () {
         expect(yield* Effect.flip(consumeRequest({ token, locale: "en" }))).toMatchObject({
           reason: "invalid_or_expired",
         });
-        const id = yield* sessionId(session.sessionToken);
-        expect(yield* Effect.flip(saveSiteToWorkspace(id))).toMatchObject(notAuthorized);
+        expect(yield* Effect.flip(saveSiteToWorkspace(site.id))).toMatchObject(notAuthorized);
       }).pipe(Effect.provideService(MonitoringAccessFlows, failing));
-      expect(session.destination).toEqual({ kind: "site", id: siteId });
+      expect(yield* Ref.get(writes)).toEqual(["consume", "save"]);
       expect(yield* Ref.get((yield* Harness).conflicts)).toEqual([]);
     }).pipe(Effect.provide(flowLayer)),
   );

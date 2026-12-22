@@ -368,12 +368,19 @@ describe("DNS proof", () => {
           Ref.update(names, (list) => [...list, name]),
           name === QUERY ? noerror(txt(QUERY, "proof")) : noerror(txt(name, "other")),
         );
-      expect([yield* verify(lookup), yield* verify(lookup)]).toEqual([{ ok: true }, { ok: true }]);
-      const [first, sibling, , second] = yield* Ref.get(names);
-      expect(first).toBe(QUERY);
-      expect(sibling).toMatch(/^_isagentready-[0-9a-f]{16}\.example\.com$/);
-      expect(second).not.toBe(sibling);
-    }).pipe(Effect.provide(SecureRandom.layerWebCrypto)),
+      let draws = 0;
+      const random = SecureRandom.make((size) => new Uint8Array(size).fill(++draws));
+      const twice = Effect.all([verify(lookup), verify(lookup)]).pipe(
+        Effect.provideService(SecureRandom.SecureRandom, random),
+      );
+      expect(yield* twice).toEqual([{ ok: true }, { ok: true }]);
+      expect(yield* Ref.get(names)).toEqual([
+        QUERY,
+        "_isagentready-0101010101010101.example.com",
+        QUERY,
+        "_isagentready-0202020202020202.example.com",
+      ]);
+    }),
   );
 
   it.effect("sends no query for an expired challenge or a host without a valid name", () =>

@@ -1,7 +1,7 @@
 /**
- * The rules of a subscription request: the accepted parameters, the
- * signing key, the limit of 64, the change by a concurrent request, and the
- * reuse of a callback check.
+ * The rules of a subscription request.
+ * They cover the accepted parameters, the signing key and the limit of 64.
+ * They also cover the change by a concurrent request and the reuse of a callback check.
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
