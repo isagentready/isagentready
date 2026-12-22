@@ -199,12 +199,18 @@ A page scan id and a site scan id are both random UUIDs. The workflow payload ca
 
 A request for a page scan of a target gets one of these plans:
 
-- **Reuse the active scan.** The target has a `pending` or `running` page scan with a live workflow. The answer is that scan. It takes no quota unit.
+- **Reuse the active scan.** The target has a `pending` or `running` page scan with a live workflow. A page scan that changed in the last minute also counts as live, because its workflow status can lag. The answer is that scan. It takes no quota unit.
 - **Reuse in the cooldown.** The target has a page scan that completed in the last hour. The answer is its report. It takes no quota unit.
-- **Replace an orphan.** The target has an active page scan without a live workflow. The plan carries the orphan row that the request read. One batch marks the orphan `failed` and creates the new scan. The update of the orphan also checks its `status` and `updated_at`. The batch then fails when the orphan changed after the read, for example when its workflow marked it `running`.
+- **Replace an orphan.** The target has an active page scan without a live workflow, and it did not change in the last minute. The plan carries the orphan row that the request read. One batch marks the orphan `failed` and creates the new scan. The update of the orphan also checks its `status` and `updated_at`. The batch then fails when the orphan changed after the read, for example when its workflow marked it `running`.
 - **New.** The target has no active page scan and no page scan in the cooldown.
 
-Only the last two plans take quota units. A plan only reads. The Worker creates the target of a new page after it has the units, so a denied request writes no row.
+Only the last two plans take quota units. A plan only reads. The Worker takes the units first. Then one batch creates the page scan and its target, when the target is missing. A denied request and a failed batch thus write no row.
+
+Failures:
+
+- **The workflow status is not available.** The request gets `503`. It creates nothing and takes no unit.
+- **The workflow does not start after the creation.** The answer is the created page scan. The cron sweep starts the workflow.
+- **D1 reports an error for the batch.** D1 can commit a batch and still report an error. The Worker reads the page scan by its id. When the page scan exists, the request continues. When it does not exist, the units go back. When the read also fails, the units stay taken.
 
 ## Checkpoint scopes
 
@@ -298,7 +304,7 @@ The pipeline of a page scan is the pipeline of a site scan (see [scan-pipeline.m
 - **Completion.** The run step stores the page document under the new prefix and returns the checksum. The complete step writes one row update and `page_targets.last_scanned_at`. It writes no category row, no checkpoint row, no ranking projection and no website category.
 - **Deadline.** A page scan has its own deadline. Target: 60 s or less (guess, to measure).
 - **Scanner queue.** At most 2 of the 4 slots run a page scan at the same time. A site scan of a visitor then never waits behind 4 page scans.
-- **Cron sweep.** The sweep applies the same table of actions to `page_scans`.
+- **Cron sweep.** The sweep applies the same table of actions to `page_scans`. Before it starts the workflow of a pending page scan again, it sets `updated_at` with a conditional update. A `replace` plan that read the row before the repair then fails, and the repaired page scan stays.
 - **Cancel and progress.** `POST /api/v1/scans/{id}/cancel` and `GET /api/v1/scans/{id}/progress` look up the id in `scans` first, then in `page_scans`. The runner host and the progress hub already use the scan id as their name (fact 16). The cancel rules do not change: the cancel token of the scan, and the burst limit of cancels.
 - **Log lines.** A log line of a page scan holds the scan id and the domain, not the path. A path can hold a token. A test reads the log lines of one page scan.
 
@@ -310,7 +316,7 @@ Each change is additive. `pnpm api:contract` must report no breaking change.
 
 | Endpoint | Answer |
 | --- | --- |
-| `POST /api/v2/page-scans` with `{ "url": "https://example.com/docs/" }` | `202 PageScanAccepted` for a new or active scan. Only the request that creates the scan gets a `cancel_token`. `200 PageReport` in the cooldown. `400` for a body that does not parse. `422` for a refused URL. `429` with `Retry-After` and `reason` (`scan_quota` or `page_scan_budget`). `503` when the quota or the workflow is not available. |
+| `POST /api/v2/page-scans` with `{ "url": "https://example.com/docs/" }` | `202 PageScanAccepted` for a new or active scan. Only the request that creates the scan gets a `cancel_token`. `200 PageReport` in the cooldown. `400` for a body that does not parse. `422` for a refused URL. `429` with `Retry-After` and `reason` (`scan_quota` or `page_scan_budget`). `503` when the quota or the workflow status is not available. |
 | `GET /api/v2/page-scans/{id}?locale=en` | `200 PageReport` for a completed scan. `202 PageScanPending` for a pending or running scan. `200 PageScanEnded` for a failed or canceled scan. `404` for an unknown id. |
 | `GET /api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F&locale=en` | `200 PageReport` of the newest completed page scan of the target. `404` without one. `422` for a refused URL. `pageTarget` gives the target, so the scheme is part of the key. The `{id}` route accepts only a UUID, so `latest` is not an id. A URL without a scheme is `https://`. |
 | `POST /api/v1/scans/{id}/cancel`, `GET /api/v1/scans/{id}/progress` | Also accept a page scan id |

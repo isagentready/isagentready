@@ -191,7 +191,8 @@ const subscription = subscribeToScanProgress({
 - The Worker takes the units of all buckets in key order. When a bucket denies, the buckets before it get their units back. A denial gives the seconds to the end of the hour, at least 1 (`Retry-After`).
 - When the D1 batch fails, the Worker gives the units back. A crash between the units and the batch keeps the units: the error costs the client one unit, never a free scan.
 - A new page scan also takes a unit from the client buckets of a site scan. The two kinds of scan share these buckets. A denial says which limit is used up: `scan_quota` for a client bucket, `page_scan_budget` for a domain bucket. When several buckets have no unit left, the first bucket in key order gives the reason.
-- A denied page scan creates no row in `page_targets`. The initiation creates the target only after it has the units.
+- A denied page scan and a failed batch create no row in `page_targets`. One batch creates the page scan and its missing target, after the Worker has the units.
+- A refund that fails does not stop the refunds of the other buckets.
 - A request id makes a second `consume` of one request a no-op.
 - One Durable Object runs the calls of one bucket one at a time. Its storage calls do not open the input gate, so no other call runs between the read and the write of a count. The concurrency tests in `apps/api/test` use a store whose calls yield, and they fail when the counter has no lock.
 - An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`).

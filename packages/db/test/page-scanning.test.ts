@@ -38,8 +38,11 @@ const target = (domain: string, path = "/docs/") =>
 const pendingPageScan = (targetId: string) =>
   Effect.gen(function* () {
     const pageScanning = yield* PageScanning;
-    const [scan] = yield* pageScanning.createScans([{ kind: "new", targetId }], version);
-    return yield* Effect.fromOption(Option.fromNullishOr(scan)).pipe(Effect.orDie);
+    const row = yield* Effect.flatten(
+      Effect.map(pageScanning.getTarget(targetId), Effect.fromOption),
+    ).pipe(Effect.orDie);
+    const [created] = yield* pageScanning.createScans([{ kind: "new", page: row }], version);
+    return yield* Effect.fromOption(Option.fromNullishOr(created?.scan)).pipe(Effect.orDie);
   });
 
 /** A completed page scan. The test clock moves to `at` before the scan starts. */
@@ -156,8 +159,8 @@ describe("PageScanning.createScans", () => {
       const row = yield* target("race.example");
       const results = yield* Effect.all(
         [
-          Effect.result(pageScanning.createScans([{ kind: "new", targetId: row.id }], version)),
-          Effect.result(pageScanning.createScans([{ kind: "new", targetId: row.id }], version)),
+          Effect.result(pageScanning.createScans([{ kind: "new", page: row }], version)),
+          Effect.result(pageScanning.createScans([{ kind: "new", page: row }], version)),
         ],
         { concurrency: 2 },
       );
@@ -195,21 +198,21 @@ describe("PageScanning.createScans", () => {
       const recent = yield* pageScanning.activeOrRecentScan(row.id);
       expect(Option.map(recent, (scan) => scan.id)).toEqual(Option.some(done.id));
       const cooldown = yield* Effect.flip(
-        pageScanning.createScans([{ kind: "new", targetId: row.id }], version),
+        pageScanning.createScans([{ kind: "new", page: row }], version),
       );
       expect(cooldown._tag).toBe("@isagentready/db/BatchConflict");
 
       // The cooldown key is the target: another path of the domain can start.
       const other = yield* target("a.example", "/blog/");
-      expect(
-        yield* pageScanning.createScans([{ kind: "new", targetId: other.id }], version),
-      ).toHaveLength(1);
+      expect(yield* pageScanning.createScans([{ kind: "new", page: other }], version)).toHaveLength(
+        1,
+      );
 
       yield* TestClock.setTime(10 * HOUR + HOUR + 1);
       expect(Option.isNone(yield* pageScanning.activeOrRecentScan(row.id))).toBe(true);
-      expect(
-        yield* pageScanning.createScans([{ kind: "new", targetId: row.id }], version),
-      ).toHaveLength(1);
+      expect(yield* pageScanning.createScans([{ kind: "new", page: row }], version)).toHaveLength(
+        1,
+      );
     }).pipe(Effect.provide(layer)),
   );
 
@@ -255,7 +258,7 @@ describe("PageScanning.createScans", () => {
           [{ kind: "replace", targetId: row.id, orphan }],
           version,
         );
-        expect(replacement?.status).toBe("pending");
+        expect(replacement?.scan.status).toBe("pending");
         const old = Option.getOrThrow(yield* pageScanning.getScan(orphan.id));
         expect(old.status).toBe("failed");
         expect(old.error_message).toBe("Scan had no executable background job and was replaced.");
@@ -264,9 +267,9 @@ describe("PageScanning.createScans", () => {
           pageScanning.createScans([{ kind: "replace", targetId: row.id, orphan }], version),
         );
         expect(again._tag).toBe("@isagentready/db/BatchConflict");
-        expect(Option.getOrThrow(yield* pageScanning.getScan(replacement?.id ?? "")).status).toBe(
-          "pending",
-        );
+        expect(
+          Option.getOrThrow(yield* pageScanning.getScan(replacement?.scan.id ?? "")).status,
+        ).toBe("pending");
       }).pipe(Effect.provide(layer)),
   );
 
@@ -289,6 +292,34 @@ describe("PageScanning.createScans", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("creates a missing target and its page scan in one batch, with the given id", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TRIGGER refuse_page_scans BEFORE INSERT ON page_scans
+        BEGIN SELECT RAISE(ABORT, 'test'); END`;
+      const create = pageScanning.createScans([{ kind: "new", page: page("a.example") }], {
+        ...version,
+        ids: ["scan-1"],
+      });
+      expect((yield* Effect.flip(create))._tag).toBe("@isagentready/db/DatabaseError");
+      expect(yield* count("page_targets")).toBe(0);
+
+      yield* sql`DROP TRIGGER refuse_page_scans`;
+      const created = yield* create;
+      expect(created).toMatchObject([
+        { scan: { id: "scan-1" }, target: { origin: "https://a.example", path: "/docs/" } },
+      ]);
+      expect(created[0]?.scan.target_id).toBe(created[0]?.target.id);
+      // A second request that also found no target loses against the active page scan.
+      const second = yield* Effect.flip(
+        pageScanning.createScans([{ kind: "new", page: page("a.example") }], version),
+      );
+      expect(second._tag).toBe("@isagentready/db/BatchConflict");
+      expect(yield* count("page_targets")).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("rolls back every page scan of a batch when one plan fails", () =>
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
@@ -299,8 +330,8 @@ describe("PageScanning.createScans", () => {
       const error = yield* Effect.flip(
         pageScanning.createScans(
           [
-            { kind: "new", targetId: free.id },
-            { kind: "new", targetId: busy.id },
+            { kind: "new", page: free },
+            { kind: "new", page: busy },
           ],
           version,
         ),
@@ -610,7 +641,7 @@ describe("PageScanning query plans", () => {
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
       const row = yield* pageScanning.findOrCreateTarget(page("a.example"));
-      yield* pageScanning.createScans([{ kind: "new", targetId: row.id }], version);
+      yield* pageScanning.createScans([{ kind: "new", page: row }], version);
       const guard = yield* planOf("INSERT INTO page_scans");
       activeRead(guard);
       recentRead(guard);

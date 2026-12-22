@@ -22,17 +22,27 @@ const STALE_MESSAGE = "Scan was stuck, timed out, and its background job was can
 const HISTORY_DEFAULT_LIMIT = 20;
 const HISTORY_MAX_LIMIT = 100;
 
+/** A page, in the form of the unique key of `page_targets`. */
+export interface Page {
+  readonly domain: string;
+  /** `https://` or `http://` plus the domain. */
+  readonly origin: string;
+  /** The normalized path. */
+  readonly path: string;
+}
+
 /**
  * How a new page scan may start.
  *
- * - `new`: the target has no active page scan and no page scan completed
- *   inside the cooldown.
+ * - `new`: the target of the page has no active page scan and no page scan
+ *   completed inside the cooldown. The batch creates a missing target, so a
+ *   failed batch leaves no target.
  * - `replace`: fail the orphan active page scan first, then start. `orphan`
  *   is the row that the caller read. The plan fails when the orphan changed
  *   after the read, for example when its workflow marked it running.
  */
 export type PageScanPlan =
-  | { readonly kind: "new"; readonly targetId: string }
+  | { readonly kind: "new"; readonly page: Page }
   | {
       readonly kind: "replace";
       readonly targetId: string;
@@ -75,6 +85,11 @@ const make = Effect.gen(function* () {
 
   // ── Targets ────────────────────────────────────────────────────────────
 
+  const insertTarget = (id: string, page: Page, now: number) =>
+    sql`INSERT INTO page_targets (id, domain, origin, path, inserted_at)
+        VALUES (${id}, ${page.domain}, ${page.origin}, ${page.path}, ${now})
+        ON CONFLICT DO NOTHING`;
+
   /**
    * Finds the target of an origin and a path, or creates it. The caller gives
    * the domain and the origin of the website rule (`https://` or `http://`
@@ -82,19 +97,13 @@ const make = Effect.gen(function* () {
    * `(origin, path)` decides a race, so two requests for one page get one row.
    * A target creates no `websites` row.
    */
-  const findOrCreateTarget = (input: {
-    readonly domain: string;
-    readonly origin: string;
-    readonly path: string;
-  }): Effect.Effect<PageTargetRow, QueryError> =>
+  const findOrCreateTarget = (page: Page): Effect.Effect<PageTargetRow, QueryError> =>
     Effect.gen(function* () {
       const id = yield* random.uuidV4();
       const now = yield* Clock.currentTimeMillis;
       const results = yield* db.batch("pageScanning.findOrCreateTarget", [
-        sql`INSERT INTO page_targets (id, domain, origin, path, inserted_at)
-            VALUES (${id}, ${input.domain}, ${input.origin}, ${input.path}, ${now})
-            ON CONFLICT DO NOTHING`,
-        sql`SELECT * FROM page_targets WHERE origin = ${input.origin} AND path = ${input.path}`,
+        insertTarget(id, page, now),
+        sql`SELECT * FROM page_targets WHERE origin = ${page.origin} AND path = ${page.path}`,
       ]);
       return yield* db.decodeOne("pageScanning.findOrCreateTarget", PageTargetRow, results[1]);
     });
@@ -158,9 +167,10 @@ const make = Effect.gen(function* () {
   // index, and the completed index from `cooldownStart` on. With one condition
   // with OR, the planner can choose `page_scans_target_inserted_at_index`
   // and read the full history of the target.
-  const activeOf = (targetId: string) =>
+  type Fragment = ReturnType<typeof sql.literal>;
+  const activeOf = (targetId: string | Fragment) =>
     sql`SELECT * FROM page_scans WHERE target_id = ${targetId} AND ${isActive}`;
-  const recentOf = (targetId: string, cooldownStart: number) =>
+  const recentOf = (targetId: string | Fragment, cooldownStart: number) =>
     sql`SELECT * FROM page_scans WHERE target_id = ${targetId} AND status = 'completed'
       AND completed_at > ${cooldownStart}`;
 
@@ -191,12 +201,18 @@ const make = Effect.gen(function* () {
       );
     });
 
+  /** The target id of a plan, inside the batch that can create the target. */
+  const targetIdOf = (plan: PageScanPlan) =>
+    plan.kind === "replace"
+      ? sql`${plan.targetId}`
+      : sql`(SELECT id FROM page_targets WHERE origin = ${plan.page.origin} AND path = ${plan.page.path})`;
+
   /** The guard of a planned page scan insert. */
   const planGuard = (plan: PageScanPlan, cooldownStart: number) => {
     switch (plan.kind) {
       case "new":
-        return sql`NOT EXISTS (${activeOf(plan.targetId)})
-          AND NOT EXISTS (${recentOf(plan.targetId, cooldownStart)})`;
+        return sql`NOT EXISTS (${activeOf(targetIdOf(plan))})
+          AND NOT EXISTS (${recentOf(targetIdOf(plan), cooldownStart)})`;
       case "replace":
         return sql`NOT EXISTS (${activeOf(plan.targetId)})`;
     }
@@ -208,41 +224,65 @@ const make = Effect.gen(function* () {
    * lost a race fails the whole batch with `BatchConflict`: read again, plan
    * again. The caller reserves the quota before this call and starts one
    * Workflow per page scan id after it.
+   *
+   * D1 can commit the batch and still report a `DatabaseError`. A caller that
+   * must know the result gives the `ids` of the page scans, one per plan, and
+   * reads them with `getScanDetail`.
    */
   const createScans = (
     plans: ReadonlyArray<PageScanPlan>,
-    options: { readonly methodologyVersion: string; readonly cooldownMs?: number | undefined },
-  ): Effect.Effect<ReadonlyArray<PageScanRow>, BatchError> =>
+    options: {
+      readonly methodologyVersion: string;
+      readonly cooldownMs?: number | undefined;
+      readonly ids?: ReadonlyArray<string> | undefined;
+    },
+  ): Effect.Effect<ReadonlyArray<PageScanDetail>, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const cooldownStart = now - (options.cooldownMs ?? PAGE_SCAN_COOLDOWN_MS);
-      const ids = yield* Effect.forEach(plans, () => random.uuidV4());
-      const statements = Arr.flatMap(Arr.zip(plans, ids), ([plan, id]) => [
-        ...(plan.kind === "replace"
-          ? [
-              sql`UPDATE page_scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
+      const ids = options.ids ?? (yield* Effect.forEach(plans, () => random.uuidV4()));
+      const targetIds = yield* Effect.forEach(plans, () => random.uuidV4());
+      const statements = Arr.flatMap(
+        Arr.zip(plans, Arr.zip(ids, targetIds)),
+        ([plan, [id, targetId]]) => [
+          ...(plan.kind === "replace"
+            ? [
+                sql`UPDATE page_scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
                     error_message = ${REPLACED_MESSAGE}
                   WHERE id = ${plan.orphan.id} AND target_id = ${plan.targetId} AND ${isActive}
                     AND status = ${plan.orphan.status} AND updated_at = ${plan.orphan.updated_at}`,
-              db.assertChanged,
-            ]
-          : []),
-        sql`INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
-            SELECT ${id}, ${plan.targetId}, 'pending', ${options.methodologyVersion}, ${now}, ${now}
+                db.assertChanged,
+              ]
+            : [insertTarget(targetId, plan.page, now)]),
+          sql`INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
+            SELECT ${id}, ${targetIdOf(plan)}, 'pending', ${options.methodologyVersion}, ${now}, ${now}
             WHERE ${planGuard(plan, cooldownStart)}`,
-        db.assertChanged,
-      ]);
+          db.assertChanged,
+        ],
+      );
       const list = yield* db.json(ids);
       const results = yield* db.checkedBatch("pageScanning.createScans", [
         ...statements,
         sql`SELECT * FROM page_scans WHERE id IN (SELECT value FROM json_each(${list}))`,
+        sql`SELECT * FROM page_targets WHERE id IN (SELECT target_id FROM page_scans
+            WHERE id IN (SELECT value FROM json_each(${list})))`,
       ]);
-      const created = yield* db.decodeAll(
+      const scans = yield* db.decodeAll("pageScanning.createScans", PageScanRow, results.at(-2));
+      const targets = yield* db.decodeAll(
         "pageScanning.createScans",
-        PageScanRow,
-        Arr.last(results).pipe(Option.getOrUndefined),
+        PageTargetRow,
+        results.at(-1),
       );
-      return Arr.flatMap(ids, (id) => Arr.filter(created, (scan) => scan.id === id));
+      return Arr.flatMap(ids, (id) =>
+        Arr.flatMap(scans, (scan) =>
+          scan.id === id
+            ? Arr.map(
+                Arr.filter(targets, (target) => target.id === scan.target_id),
+                (target) => ({ scan, target }),
+              )
+            : [],
+        ),
+      );
     });
 
   /** Marks an active page scan as running. `None` means the page scan is not startable. */

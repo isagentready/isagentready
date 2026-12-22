@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { PageScanning } from "@isagentready/db/PageScanning";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -8,7 +9,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { initiateScans, type InitiationSettings } from "../src/scans/initiation.ts";
 import { initiatePageScan, PageScanWorkflows } from "../src/scans/pageInitiation.ts";
-import { type ClientActor, defaultScanLimits, type ScanLimits } from "../src/scans/quota.ts";
+import {
+  type ClientActor,
+  defaultScanLimits,
+  type ScanLimits,
+  ScanQuota,
+} from "../src/scans/quota.ts";
 import {
   makeRecorder,
   type Recorder,
@@ -360,7 +366,76 @@ describe("page scan quota", () => {
         const error = yield* Effect.flip(initiatePageScan(DOCS, actor, settings()));
         expect(error._tag).toBe("@isagentready/db/DatabaseError");
         expect(units(recorder)).toEqual([0, 0, 0]);
+        expect(yield* countOf("page_targets")).toBe(0);
         expect(yield* Ref.get(recorder.startedPages)).toEqual([]);
+      }),
+    ),
+  );
+});
+
+describe("page scan faults", () => {
+  const lost = new DatabaseError({ operation: "test", message: "Network connection lost" });
+
+  /** Runs an initiation whose batch commits, but whose answer is lost. */
+  const lostAnswer = (overrides: Partial<PageScanning["Service"]> = {}) =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      return yield* initiatePageScan(DOCS, actor, settings()).pipe(
+        Effect.provideService(PageScanning, {
+          ...pageScanning,
+          createScans: (plans, options) =>
+            Effect.andThen(pageScanning.createScans(plans, options), Effect.fail(lost)),
+          ...overrides,
+        }),
+      );
+    });
+
+  it.effect("a lost answer of a committed batch gives the page scan and keeps its units", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const result = yield* lostAnswer();
+        expect(result).toMatchObject({ state: "created", target: { path: "/docs/" } });
+        expect(yield* Ref.get(recorder.startedPages)).toEqual([result.scan.id]);
+        expect(units(recorder)).toEqual([1, 1, 1]);
+      }),
+    ),
+  );
+
+  it.effect("the units stay taken when the result of the batch stays unknown", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(lostAnswer({ getScanDetail: () => Effect.fail(lost) }));
+        expect(error).toEqual(lost);
+        expect(yield* countOf("page_scans")).toBe(1);
+        expect(units(recorder)).toEqual([1, 1, 1]);
+      }),
+    ),
+  );
+
+  it.effect("a refund that fails does not stop the refunds of the other buckets", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const quota = yield* ScanQuota;
+        const sql = yield* SqlClient.SqlClient;
+        const broken = ScanQuota.of({
+          ...quota,
+          refund: (key, requestId) =>
+            key === siteBucket ? Effect.die("counter down") : quota.refund(key, requestId),
+        });
+        const start = (limits: Partial<ScanLimits>) =>
+          Effect.flip(
+            initiatePageScan(DOCS, actor, settings(limits)).pipe(
+              Effect.provideService(ScanQuota, broken),
+            ),
+          );
+        const denied = yield* start({ scansPerIpPerHour: 0 });
+        expect(denied._tag).toBe("@isagentready/api/ScanServiceUnavailable");
+        expect(units(recorder)).toEqual([0, 1, 0]);
+        yield* sql`CREATE TRIGGER refuse_page_scans BEFORE INSERT ON page_scans
+          BEGIN SELECT RAISE(ABORT, 'test'); END`;
+        const aborted = yield* start({});
+        expect(aborted._tag).toBe("@isagentready/api/ScanServiceUnavailable");
+        expect(units(recorder)).toEqual([0, 2, 0]);
       }),
     ),
   );

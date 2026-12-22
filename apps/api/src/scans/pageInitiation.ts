@@ -9,15 +9,21 @@
  *    live workflow, or create a new page scan.
  * 3. Take one unit from each bucket of the client and of the domain. A
  *    denial creates no row, so a denied path uses no storage.
- * 4. Create the target and the page scan. The insert checks the plan again.
- *    When it fails, the units go back. After a lost race, the initiation
- *    plans again one time.
+ * 4. Create the target and the page scan in one batch. The batch checks the
+ *    plan again. When it rolls back, the units go back. After a lost race,
+ *    the initiation plans again one time. After an error without a clear
+ *    result, the page scan id shows whether the batch committed.
  * 5. Start the workflow. The cron repair starts a workflow that did not start.
  *
  * No log line here holds the path: a path can hold a token.
  */
 import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
-import { type PageScanPlan, PageScanning } from "@isagentready/db/PageScanning";
+import {
+  type Page,
+  type PageScanDetail,
+  type PageScanPlan,
+  PageScanning,
+} from "@isagentready/db/PageScanning";
 import type { PageScanRow, PageTargetRow } from "@isagentready/db/Rows";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import * as Arr from "effect/Array";
@@ -75,17 +81,8 @@ type PageInitiationError =
   | DatabaseError
   | LimitExceeded;
 
-interface InitiatedPageScan {
-  readonly scan: PageScanRow;
-  readonly target: PageTargetRow;
+interface InitiatedPageScan extends PageScanDetail {
   readonly state: InitiationState;
-}
-
-/** The page of a valid URL, in the form of the unique key of `page_targets`. */
-interface Page {
-  readonly domain: string;
-  readonly origin: string;
-  readonly path: string;
 }
 
 type Prepared =
@@ -139,20 +136,43 @@ const prepare = (page: Page, settings: InitiationSettings) =>
       : ({ kind: "replace", target: target.value, orphan: scan } satisfies Prepared);
   });
 
-/** Creates the page scan of a plan, and its target when the page has none. */
-const create = (page: Page, prepared: Exclude<Prepared, { readonly kind: "reuse" }>) =>
+const planOf = (
+  page: Page,
+  prepared: Exclude<Prepared, { readonly kind: "reuse" }>,
+): PageScanPlan =>
+  prepared.kind === "replace"
+    ? { kind: "replace", targetId: prepared.target.id, orphan: prepared.orphan }
+    : { kind: "new", page };
+
+/**
+ * Creates the page scan of a plan. `None` means that the plan lost a race.
+ * Units go back only when no page scan exists. D1 can commit a batch and
+ * still report an error, so a read of the page scan id decides. When that
+ * read fails too, the units stay taken: the error costs the client one unit,
+ * never a free scan.
+ */
+const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUnavailable, R>) =>
   Effect.gen(function* () {
     const pageScanning = yield* PageScanning;
-    const target =
-      prepared.kind === "replace" ? prepared.target : yield* pageScanning.findOrCreateTarget(page);
-    const plan: PageScanPlan =
-      prepared.kind === "replace"
-        ? { kind: "replace", targetId: target.id, orphan: prepared.orphan }
-        : { kind: "new", targetId: target.id };
-    const [scan] = yield* pageScanning.createScans([plan], { methodologyVersion });
-    return scan === undefined
-      ? yield* new ScanCreationFailed({ reason: "created_page_scan_missing" })
-      : ({ scan, target, state: "created" } satisfies InitiatedPageScan);
+    const random = yield* SecureRandom.SecureRandom;
+    const scanId = yield* random.uuidV4();
+    const created = yield* pageScanning
+      .createScans([plan], { methodologyVersion, ids: [scanId] })
+      .pipe(Effect.result);
+    if (created._tag === "Success") {
+      return Arr.head(created.success);
+    }
+    const error = created.failure;
+    if (error._tag === "@isagentready/db/BatchConflict") {
+      yield* refund;
+      return Option.none<PageScanDetail>();
+    }
+    const stored = yield* pageScanning.getScanDetail(scanId).pipe(Effect.mapError(() => error));
+    if (Option.isSome(stored)) {
+      return stored;
+    }
+    yield* refund;
+    return yield* error;
   });
 
 /** One plan, one quota decision, one page scan. */
@@ -179,10 +199,9 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
         }),
       } satisfies Attempt;
     }
-    const created = yield* create(page, prepared).pipe(
-      Effect.tapError(() => refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund"))),
-      Effect.asSome,
-      Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone),
+    const created = yield* create(
+      planOf(page, prepared),
+      refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund")),
     );
     if (Option.isNone(created)) {
       return {
@@ -194,7 +213,7 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
       yield* publishReplaced(prepared.orphan.id);
     }
     yield* startWorkflow(workflows, created.value.scan.id);
-    return { _tag: "Done", result: created.value } satisfies Attempt;
+    return { _tag: "Done", result: { ...created.value, state: "created" } } satisfies Attempt;
   });
 
 /**
