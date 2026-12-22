@@ -28,7 +28,7 @@ export const truncateBytes = (value: string, maxBytes: number): string => {
  * because a regex such as `/\/+$/` takes quadratic time on a long run of the
  * character that does not end the value.
  */
-export const trimTrailing = (value: string, character: string): string => {
+export const trimTrailing = (value: string, character: "." | "/" | "]"): string => {
   let end = value.length;
   while (end > 0 && value[end - 1] === character) {
     end -= 1;
