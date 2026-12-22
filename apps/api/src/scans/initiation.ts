@@ -67,7 +67,17 @@ export class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavai
   { reason: Schema.String },
 ) {}
 
+/**
+ * A scan of this request ended before a late read, and its website has no
+ * current scan. The scan keeps its unit. No second scan starts.
+ */
+class PaidScanEnded extends Schema.TaggedError<PaidScanEnded>()("@isagentready/api/PaidScanEnded", {
+  scanId: Schema.String,
+  websiteId: Schema.String,
+}) {}
+
 export type InitiationError =
+  | PaidScanEnded
   | ScanValidationFailed
   | ScanRateLimited
   | ScanCreationFailed
@@ -291,13 +301,13 @@ const planOf = (item: Planned): ScanPlan =>
     ? { kind: "replace", websiteId: item.website.id, orphan: item.orphan }
     : { kind: "new", websiteId: item.website.id };
 
-/** The scan of a website that is active or inside the cooldown. It creates nothing. */
-const currentScan = (website: WebsiteRow, settings: InitiationSettings) =>
+/** The active or recent scan of the website of an ended scan. It creates nothing. */
+const currentScan = ({ scan, website }: InitiatedScan, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const current = yield* prepareWebsite(website, settings);
     return current.kind === "reuse"
       ? ({ scan: current.scan, website, state: current.state } satisfies InitiatedScan)
-      : yield* new ScanCreationFailed({ reason: "active_scan_changed" });
+      : yield* new PaidScanEnded({ scanId: scan.id, websiteId: website.id });
   });
 
 /** `initiation_results/2`: the result of each URL, in order. */
@@ -395,7 +405,7 @@ const attempt = (
       Arr.zip(created.value, planned),
       ([scan, { website }]) => {
         const paid: InitiatedScan = { scan, website, state: "created" };
-        return Effect.result(startCreated(workflows, paid, currentScan(website, settings)));
+        return Effect.result(startCreated(workflows, paid, currentScan(paid, settings)));
       },
     );
     const paid = yield* Effect.forEach(settled, Effect.fromResult);

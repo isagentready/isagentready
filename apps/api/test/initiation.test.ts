@@ -491,16 +491,19 @@ describe("scan creation faults", () => {
     withRecorder((recorder) =>
       Effect.gen(function* () {
         const { result, replacementId } = yield* replacedBeforeRead([A, B], true);
-        expect(yield* Effect.flip(Effect.fromResult(result))).toMatchObject({
-          _tag: "@isagentready/api/ScanCreationFailed",
-          reason: "active_scan_changed",
-        });
+        const error = yield* Effect.flip(Effect.fromResult(result));
         // The replaced scan, its replacement and the scan of the other website, which starts.
         expect(yield* scanCount).toBe(3);
         const scanning = yield* Scanning;
         const siteB = Option.getOrThrow(yield* scanning.getWebsiteByDomain(B));
         const scanB = Option.getOrThrow(yield* scanning.activeOrRecentScan(siteB.id));
         expect(yield* Ref.get(recorder.started)).toEqual([replacementId, scanB.id]);
+        const siteA = Option.getOrThrow(yield* scanning.getWebsiteByDomain(A));
+        expect(error).toMatchObject({
+          _tag: "@isagentready/api/PaidScanEnded",
+          websiteId: siteA.id,
+        });
+        expect(error).not.toMatchObject({ scanId: replacementId });
         expect(unitsTaken(recorder, ipBucket)).toBe(2);
       }),
     ),
