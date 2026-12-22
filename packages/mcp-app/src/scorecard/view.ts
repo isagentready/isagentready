@@ -10,6 +10,8 @@
  * - It follows the theme of the host.
  */
 import { connectBridge, type HostContext, type HostPort, parseToolResult } from "../bridge.ts";
+import { languageOf } from "../config.ts";
+import { sizeReporter } from "../size.ts";
 import { type Fields, fieldsOf, isFields, stringOf } from "../values.ts";
 import { type Card, cardOf } from "./card.ts";
 import type { ScorecardConfig } from "./config.ts";
@@ -32,7 +34,6 @@ export const startScorecard = (
   /** The locale of the tool call or of the report. It wins from the locale of the host. */
   let reportLocale: string | null = null;
   let card: Card = { kind: "waiting" };
-  let lastSize = "";
 
   const openaiGlobals = (): Fields => fieldsOf(Reflect.get(window, "openai"));
 
@@ -59,10 +60,9 @@ export const startScorecard = (
   };
 
   const render = (): void => {
-    const locale = reportLocale ?? context.locale ?? "";
     const view: RenderContext = {
       config,
-      language: locale.toLowerCase().startsWith("nl") ? "nl" : "en",
+      language: languageOf(reportLocale ?? context.locale),
       onOpenLink: openLink,
     };
     const title = text(view, "title");
@@ -93,28 +93,6 @@ export const startScorecard = (
     const next = parsed === null ? null : cardOf(parsed);
     if (next?.kind === "report" || next?.kind === "state") {
       show(next);
-    }
-  };
-
-  /**
-   * Reports the size of the content within the maximum size of the host. The
-   * frame scrolls when the content is taller. A host can answer a size with
-   * new dimensions, so the card sends a size only when it differs from the
-   * last one. Without this rule, the two could loop.
-   */
-  const reportSize = (): void => {
-    if (bridge.status() !== "connected") {
-      return;
-    }
-    const box = document.body.getBoundingClientRect();
-    const size = {
-      width: Math.min(Math.ceil(box.width), context.maxWidth ?? Infinity),
-      height: Math.min(Math.ceil(box.height), context.maxHeight ?? Infinity),
-    };
-    const key = `${size.width}x${size.height}`;
-    if (key !== lastSize) {
-      lastSize = key;
-      bridge.notifySize(size);
     }
   };
 
@@ -166,6 +144,8 @@ export const startScorecard = (
       },
     },
   });
+
+  const reportSize = sizeReporter(bridge, () => context);
 
   const readOpenAiGlobals = (): void => {
     if (bridge.status() === "closed") {

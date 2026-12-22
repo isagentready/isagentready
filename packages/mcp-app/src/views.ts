@@ -2,7 +2,8 @@
  * The HTML of each view for the Worker. `scripts/build.ts` writes
  * `views.json` from the source of the views. Git ignores that file.
  */
-import { CONFIG_SLOT, type ScorecardConfig } from "./scorecard/config.ts";
+import { CONFIG_SLOT } from "./config.ts";
+import type { ScorecardConfig } from "./scorecard/config.ts";
 import { cardCopy } from "./scorecard/copy.ts";
 import views from "./views.json" with { type: "json" };
 

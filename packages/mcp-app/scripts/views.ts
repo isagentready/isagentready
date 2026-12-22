@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-import { CONFIG_SLOT } from "../src/scorecard/config.ts";
+import { CONFIG_SLOT } from "../src/config.ts";
 
 const root = new URL("../", import.meta.url);
 const output = new URL("src/views.json", root);
