@@ -273,15 +273,20 @@ const elixirPageSurface = (
     : htmlPageSurface(surface, entities, pageUrl);
 };
 
+// A language with an optional region, such as `nl` or `pt-br`.
+const languagePath = /^([a-z]{2,3})(?:-[a-z]{2})?$/;
+
+const hyphenated = (value: string): string => Str.replaceAll(downcase(value), "_", "-");
+
 /** The root, or the root of the language of the page, such as `/nl/` or `/pt-br/`. */
 const isHomepage = (tree: TextTree, pageUrl: string): boolean => {
-  const path = downcase(Str.slice(trimTrailingSlashes(parseUri(pageUrl).path ?? ""), 1));
+  const path = hyphenated(Str.slice(trimTrailingSlashes(parseUri(pageUrl).path ?? ""), 1));
+  if (path === "") {
+    return true;
+  }
   const root = Arr.findFirst(tree.elements, (element) => element.tag === "html");
-  const lang = root._tag === "Some" ? downcase(trim(getAttribute(root.value, "lang") ?? "")) : "";
-  const [language] = Str.split(lang, /[-_]/);
-  return (
-    path === "" || (language !== "" && Str.split(path, /[-_]/)[0] === language && path.length <= 7)
-  );
+  const lang = root._tag === "Some" ? hyphenated(trim(getAttribute(root.value, "lang") ?? "")) : "";
+  return path === lang || languagePath.exec(path)?.[1] === Str.split(lang, "-")[0];
 };
 
 /**

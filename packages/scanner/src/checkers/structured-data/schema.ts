@@ -301,7 +301,7 @@ const describeMissingProps = (
     uniq(
       Arr.flatMap(entities, (entity) =>
         Arr.flatMap(
-          Arr.filter(getTypes(entity), (type) => Arr.contains(foundTypes, type)),
+          Arr.filter(uniq(getTypes(entity)), (type) => Arr.contains(foundTypes, type)),
           (type: string) => {
             const missing = Arr.filter(
               requiredPropsByType.get(type) ?? [],
@@ -357,7 +357,8 @@ export const primarySchemaCheckpoint = (page: PageSurface): Checkpoint => {
   const validTypes = uniq(
     Arr.flatMap(page.pageEntities, (entity) =>
       Arr.filter(
-        getTypes(entity),
+        // Each type one time: a page can repeat a type and make each property check slow.
+        uniq(getTypes(entity)),
         (type) => Arr.contains(required, type) && hasRequiredProps(entity, type),
       ),
     ),

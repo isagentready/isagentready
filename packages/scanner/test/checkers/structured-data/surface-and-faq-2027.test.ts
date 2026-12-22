@@ -10,7 +10,9 @@ import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/s
 import { elixirCheckerRules } from "../../../src/checker-rules.ts";
 import { checkStructuredData } from "../../../src/checkers/structured-data.ts";
 import { visibleFaq } from "../../../src/checkers/structured-data/faq.ts";
+import { authorCheckpoint } from "../../../src/checkers/structured-data/author.ts";
 import { pageSurface } from "../../../src/checkers/structured-data/page-surface.ts";
+import { primarySchemaCheckpoint } from "../../../src/checkers/structured-data/schema.ts";
 import { buildTextTree } from "../../../src/checkers/structured-data/text-tree.ts";
 import { parseDocument } from "../../../src/html/parser.ts";
 import type { JsonValue } from "../../../src/json.ts";
@@ -45,6 +47,7 @@ describe("the page kind of 2.3", () => {
     ["/nl", "nl-NL"],
     ["/pt-br", "pt-BR"],
     ["/en_us/", "en"],
+    ["/zh-hant/", "zh-Hant"],
   ])("gives no page kind to a homepage with one article element: %s in %s", (path, lang) => {
     const html = `<!doctype html><html lang="${lang}"><body>${article}</body></html>`;
     const { next, old } = both("2.3", html, `https://example.com${path}`);
@@ -52,7 +55,7 @@ describe("the page kind of 2.3", () => {
     expect(old?.status).toBe("fail");
   });
 
-  it.each(["/qr", "/ai/", "/en-interesting-post", "/english"])(
+  it.each(["/qr", "/ai/", "/en-interesting-post", "/english", "/en-news", "/en-us/x", "/_/"])(
     "still fails an article on the short path %s",
     (path) => {
       const html = `<!doctype html><html lang="en"><body>${article}</body></html>`;
@@ -147,6 +150,46 @@ describe("the page kind of 2.3", () => {
     heavyTestTimeout,
   );
 
+  it(
+    "reads a repeated type and a long blank name in linear time",
+    () => {
+      expectLinearTime(
+        300,
+        (size) => {
+          const entity = {
+            "@type": Arr.makeBy(size, () => "Product"),
+            name: Str.repeat(size)(" "),
+            url: home,
+          };
+          const tree = buildTextTree(parseDocument(article));
+          return pageSurface(tree, [entity], home, "schema_first");
+        },
+        primarySchemaCheckpoint,
+      );
+    },
+    heavyTestTimeout,
+  );
+
+  it(
+    "reads many references to one author with a long blank name in linear time",
+    () => {
+      expectLinearTime(
+        300,
+        (size) => {
+          const id = "https://example.com/#author";
+          const entities = [
+            { "@type": "Article", author: Arr.makeBy(size, () => ({ "@id": id })), url: home },
+            { "@type": "Person", "@id": id, name: Str.repeat(size)(" ") },
+          ];
+          const tree = buildTextTree(parseDocument(article));
+          return { entities, tree, page: pageSurface(tree, entities, home, "schema_first") };
+        },
+        ({ entities, tree, page }) => authorCheckpoint(entities, page, tree, "example.com"),
+      );
+    },
+    heavyTestTimeout,
+  );
+
   it("does not know a type outside schema.org", () => {
     const { next } = both("2.3", pageHtml([schema("constructor", { name: "x", url: home })]));
     expect(next?.status).toBe("skip");
@@ -228,6 +271,17 @@ describe("the FAQ match of 2.7", () => {
     expect(both("2.7", repeated).next).toMatchObject({ reason_code: "faq_schema_mismatch" });
   });
 
+  it("counts a question with character references one time", () => {
+    const body = faq("FAQ", "<h3>How?</h3><p>Online.</p><h3>When?</h3><p>Today.</p>");
+    const entity = faqSchema(
+      ["How?", "Online."],
+      ["How&#63;", "Online."],
+      ["How&#x3F;", "Online."],
+    );
+    const { next } = both("2.7", pageHtml([entity], body));
+    expect(next).toMatchObject({ reason_code: "faq_schema_mismatch" });
+  });
+
   it("still fails a schema that shows two questions and declares one of them twice", () => {
     const body = faq("FAQ", "<h3>How?</h3><p>Online.</p><h3>When?</h3><p>Today.</p>");
     const same = ["How?", "Online."] as const;
@@ -240,6 +294,8 @@ describe("the FAQ match of 2.7", () => {
     ["h3", "h3"],
     ["h3", "h4"],
     ["summary", "button"],
+    ["summary", "h3"],
+    ["h4", "h3"],
   ])("still fails when the schema has the %s question and not the %s question", (first, second) => {
     const body = faq(
       "FAQ",
@@ -270,7 +326,9 @@ describe("the FAQ match of 2.7", () => {
     ["/#faq", "fail"],
     ["https://example.com/#faq", "fail"],
   ])("reads an FAQ heading that links to %s", (href, status) => {
-    for (const link of [`<a href="${href}">FAQ</a>`, `<span> <a href="${href}">FAQ</a></span>`]) {
+    const anchor = `<a href="${href}">FAQ</a>`;
+    const nested = `${Str.repeat(4)("<span>")}${anchor}${Str.repeat(4)("</span>")}`;
+    for (const link of [anchor, `<span> ${anchor}</span>`, `<!--cms-->${anchor}`, nested]) {
       const body = `<main><section><h2>${link}</h2><h3>Ready to start?</h3></section></main>`;
       const { next, old } = both("2.7", pageHtml([], body));
       expect(next?.status).toBe(status);

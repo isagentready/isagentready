@@ -133,15 +133,14 @@ const exactReading: FaqReading = { rule: "exact", pageUrl: "" };
 
 /** The element that holds all content of `element`. */
 const onlyChild = (element: HtmlElement): HtmlElement | undefined => {
-  const [only, ...rest] = Arr.filter(
-    element.children,
-    (child) => typeof child !== "string" || trim(child) !== "",
+  const [only, ...rest] = Arr.filter(element.children, (child) =>
+    typeof child === "string" ? trim(child) !== "" : isElement(child),
   );
   return only !== undefined && rest.length === 0 && isElement(only) ? only : undefined;
 };
 
 // The heading, some wrappers and the link. The limit keeps nested headings linear.
-const maxLinkDepth = 4;
+const maxLinkDepth = 8;
 
 /** The link that holds all content of a heading. */
 const headingLink = (heading: HtmlElement): HtmlElement | undefined => {
@@ -374,25 +373,23 @@ const validFaqPairs = (questions: ReadonlyArray<JsonValue>): ReadonlyArray<FaqPa
       : [];
   });
 
-/** The level of a question tag: `h2` to `h6` before the tags that are no heading. */
-const questionLevel = (tag: string): number =>
-  headingTags.has(tag) ? Number(Str.slice(tag, 1)) : 7;
-
 // The number of an item in front of its question, for example `1.` or `02)`.
 const itemNumber = /^\d+[.:)]?/;
 
 /**
  * The schema leaves out no question of the page. It has as many different
  * questions as the page, or each question that it leaves out is a heading
- * around the FAQ items: a section title above their level, or a few headings
- * on a level that no item has, such as "Still have questions?".
+ * around the FAQ items, on a level that no item has: the title above the
+ * first item, or a few headings such as "Still have questions?".
  */
 const coversQuestions = (
   pairs: ReadonlyArray<FaqPair>,
   questions: ReadonlyArray<VisibleQuestion>,
 ): boolean => {
   const declared = new Set(Arr.flatMap(pairs, (pair) => matchTexts(pair.question, "items")));
-  const different = new Set(Arr.map(pairs, (pair) => foldedMatchText(pair.question)));
+  const different = new Set(
+    Arr.map(pairs, (pair) => foldedMatchText(schemaTextContent(pair.question))),
+  );
   if (different.size >= new Set(Arr.map(questions, (question) => question.text)).size) {
     return true;
   }
@@ -401,17 +398,13 @@ const coversQuestions = (
       ? Result.succeed(question)
       : Result.fail(question),
   );
-  const itemLevels = new Set(Arr.map(covered, (question) => questionLevel(question.tag)));
-  const highest = Math.min(...itemLevels);
+  const itemTags = new Set(Arr.map(covered, (question) => question.tag));
   const few = missing.length < covered.length;
-  return Arr.every(missing, (question) => {
-    const level = questionLevel(question.tag);
-    return (
-      covered.length > 0 &&
-      headingTags.has(question.tag) &&
-      (level < highest || (few && !itemLevels.has(level)))
-    );
-  });
+  const onlyTitle = covered.length > 0 && missing.length === 1 && missing[0] === questions[0];
+  return (
+    (few || onlyTitle) &&
+    Arr.every(missing, (question) => headingTags.has(question.tag) && !itemTags.has(question.tag))
+  );
 };
 
 /**

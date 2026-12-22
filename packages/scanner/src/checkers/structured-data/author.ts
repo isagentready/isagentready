@@ -64,17 +64,25 @@ const hasAuthorInSchema = (
   entities: ReadonlyArray<JsonObject>,
 ): boolean => {
   const resolve = makeResolver(entities);
+  // Many references can name one author, so the check reads each author one time.
+  const rejected = new Set<JsonObject>();
   const validAuthor = (value: JsonValue): boolean => {
     if (!isJsonObject(value)) {
       return false;
     }
     const author = resolve(value);
+    if (rejected.has(author)) {
+      return false;
+    }
     const types = getTypes(author);
-    return (
+    const valid =
       validLocalContext(author) &&
       (Arr.contains(types, "Person") || Arr.contains(types, "Organization")) &&
-      usableText(prop(author, "name"))
-    );
+      usableText(prop(author, "name"));
+    if (!valid) {
+      rejected.add(author);
+    }
+    return valid;
   };
   return Arr.some(pageEntities, (entity) => {
     if (!Arr.some(getTypes(entity), (type) => Arr.contains(editorialTypes, type))) {
