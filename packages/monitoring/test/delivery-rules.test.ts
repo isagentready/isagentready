@@ -107,6 +107,17 @@ describe("E-mail deliveries", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("gives up when stopped workers used up the attempts", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { email } = yield* queuedAlert("mail-over.example.com");
+      yield* Ref.set((yield* Harness).mailFailures, 1);
+      yield* sql`UPDATE monitoring_deliveries SET attempts = 5 WHERE id = ${email}`;
+      expect(yield* deliverEmail(email)).toEqual({ kind: "done", status: "failed" });
+      expect(yield* deliveryRow(email)).toMatchObject({ status: "failed", attempts: 6 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("waits for the lease of a live claim and ends an unknown delivery", () =>
     Effect.gen(function* () {
       const { email, webhook } = yield* queuedAlert("mail-lease.example.com");
@@ -165,6 +176,8 @@ describe("Webhook deliveries", () => {
         "failed",
         "transport_failed",
       ]);
+      // Workers that stopped after their claim used up the attempts.
+      expect(yield* after(9, { status: 500 })).toEqual(["failed", "failed", "retryable_response"]);
       const verified = yield* (yield* Monitoring).channels(siteId);
       expect(Arr.map(verified, (channel) => channel.status)).toEqual(["verified", "verified"]);
       expect(yield* after(0, { status: 410 })).toEqual(["failed", "failed", "receiver_gone"]);
@@ -249,6 +262,7 @@ describe("MCP event deliveries", () => {
       expect(yield* after(3, 503)).toEqual([120, "pending"]);
       expect(yield* after(7, 503)).toEqual([1920, "pending"]);
       expect(yield* after(8, 503)).toEqual(failed);
+      expect(yield* after(9, 503)).toEqual(failed);
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -292,6 +306,7 @@ describe("MCP event deliveries", () => {
       expect(both).toHaveLength(2);
       const current = yield* signatures(NOW);
       expect(current).toEqual([both[0]]);
+      expect(yield* signatures(NOW - DAY)).toEqual(current);
     }).pipe(Effect.provide(flowLayer)),
   );
 
