@@ -26,8 +26,9 @@ import { internalHeaders } from "./support/internal.ts";
  * 2. Outcomes crawler sources: `refreshCrawlerSources` fetches all 5 official
  *    registry URLs through `OutboundRunnerHost` (`crawler_sources` purpose),
  *    relayed to `gate.ts` in fixture mode, and stores an active snapshot set.
- * 3. Outcomes retention: seeds expired import batch and stale unreferenced
- *    snapshot -> `runOutcomesRetention` deletes both in D1.
+ * 3. Outcomes retention: seeds an import batch and an unreferenced snapshot
+ *    that expire in the future -> `runOutcomesRetention` deletes both in D1,
+ *    with its clock ahead. The daily cron cannot delete them.
  */
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -171,16 +172,17 @@ test(
 
     yield* fireBenchmarkCron(apiUrl);
 
-    // First sweep enqueues the due rescan and sees the wave waiting on pending observations.
+    // The first sweep enqueues the due rescan. The finalize is not due yet, so a scan that ends
+    // during this sweep changes nothing.
     const firstSweep = yield* postJson(
       `${apiUrl}/internal/test/runtime/benchmarks/sweep`,
-      {},
+      { due: "rescan" },
       SweepResponse,
     );
     expect(firstSweep.status).toBe(200);
     expect(firstSweep.data.rescansEnqueued).toBe(1);
     expect(firstSweep.data.finalized).toBe(0);
-    expect(firstSweep.data.waiting).toBe(1);
+    expect(firstSweep.data.waiting).toBe(0);
     expect(firstSweep.data.failed).toBe(0);
 
     // Poll until the BenchmarkJobs consumer starts the scan and ScanWorkflow completes it.
@@ -198,7 +200,7 @@ test(
     // The browser probe is removed, so the next sweep finalizes the draft snapshot at once.
     const finalSweep = yield* postJson(
       `${apiUrl}/internal/test/runtime/benchmarks/sweep`,
-      {},
+      { due: "finalize" },
       SweepResponse,
     );
     expect(finalSweep.data.finalized).toBe(1);

@@ -57,16 +57,21 @@ const SeedWaveRequest = Schema.Struct({
   dueFor: Schema.Literals(["cron", "hook"]),
 });
 
+const SweepRequest = Schema.Struct({
+  /** The work of a wave for the hook that is due at the time of this sweep. */
+  due: Schema.Literals(["rescan", "finalize"]),
+});
+
 const RetentionRequest = Schema.Struct({
   seedExpired: Schema.optionalKey(Schema.Boolean),
 });
 
 /**
- * How far in the future a wave for the test hook is due. The real Cron Trigger
- * runs in the stack lane too, and it selects only waves that are due now. Only
- * the sweep of the test hook, with its clock ahead by this time, selects such a wave.
+ * How far in the future the rows for the test hooks are due. The real Cron
+ * Triggers run in the stack lane too, and they select only rows that are due
+ * now. Only a hook, with its clock ahead by this time, selects such a row.
  */
-const HOOK_SWEEP_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
+const HOOK_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
 const seedBenchmarkWave = Effect.gen(function* () {
   const body = yield* ParsedBody;
@@ -116,9 +121,10 @@ const seedBenchmarkWave = Effect.gen(function* () {
     cohortSeed: "stack-seed",
     requestedPerStratum: { [input.industry]: 1 },
   });
-  // At the time of the sweep, both the rescan and the finalize are due.
-  const sweepAt = input.dueFor === "cron" ? now : now + HOOK_SWEEP_AHEAD_MS;
-  const intendedRescanAt = sweepAt - finalizeDelayMillis - 60_000;
+  // The cron finds the rescan and the finalize due in one sweep. Each hook sweep has its own
+  // time, so a scan that ends during the rescan sweep leaves the finalize to the next sweep.
+  const intendedRescanAt =
+    input.dueFor === "cron" ? now - finalizeDelayMillis - 60_000 : now + HOOK_AHEAD_MS - 60_000;
   const created = yield* createWave({
     version: input.waveVersion,
     cohortVersion: input.cohortVersion,
@@ -134,26 +140,34 @@ const seedBenchmarkWave = Effect.gen(function* () {
   });
 }).pipe(Effect.orDie);
 
-/** The clock of the caller, with its wall time ahead by `HOOK_SWEEP_AHEAD_MS`. */
-const hookSweepClock: Effect.Effect<Clock.Clock> = Effect.map(Clock.Clock, (clock) => {
-  const millis = (): number => clock.currentTimeMillisUnsafe() + HOOK_SWEEP_AHEAD_MS;
-  const nanos = (): bigint =>
-    clock.currentTimeNanosUnsafe() + BigInt(HOOK_SWEEP_AHEAD_MS) * 1_000_000n;
-  return {
-    currentTimeMillisUnsafe: millis,
-    currentTimeMillis: Effect.sync(millis),
-    currentTimeNanosUnsafe: nanos,
-    currentTimeNanos: Effect.sync(nanos),
-    monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
-    monotonicTimeNanos: clock.monotonicTimeNanos,
-    sleep: (duration) => clock.sleep(duration),
-  };
-});
+/** Runs the effect with the wall time of its clock ahead by `aheadMs`. */
+const withClockAhead =
+  (aheadMs: number) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.flatMap(Clock.Clock, (clock) => {
+      const millis = (): number => clock.currentTimeMillisUnsafe() + aheadMs;
+      const nanos = (): bigint => clock.currentTimeNanosUnsafe() + BigInt(aheadMs) * 1_000_000n;
+      return Effect.provideService(effect, Clock.Clock, {
+        currentTimeMillisUnsafe: millis,
+        currentTimeMillis: Effect.sync(millis),
+        currentTimeNanosUnsafe: nanos,
+        currentTimeNanos: Effect.sync(nanos),
+        monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+        monotonicTimeNanos: clock.monotonicTimeNanos,
+        sleep: (duration) => clock.sleep(duration),
+      });
+    });
+
+/** The time ahead of each hook sweep. The rescan sweep is before the finalize of the wave. */
+const sweepAheadMs = {
+  rescan: HOOK_AHEAD_MS,
+  finalize: HOOK_AHEAD_MS + finalizeDelayMillis,
+} as const;
 
 const triggerBenchmarkSweep = Effect.gen(function* () {
-  const summary = yield* sweepBenchmarks().pipe(
-    Effect.provideServiceEffect(Clock.Clock, hookSweepClock),
-  );
+  const body = yield* ParsedBody;
+  const input = yield* Schema.decodeUnknownEffect(SweepRequest)(body.params);
+  const summary = yield* sweepBenchmarks().pipe(withClockAhead(sweepAheadMs[input.due]));
   return yield* HttpServerResponse.json(summary);
 }).pipe(Effect.orDie);
 
@@ -216,8 +230,9 @@ const seedExpiredOutcomes = Effect.gen(function* () {
   const snapshotId = yield* random.uuidV4();
   const activationSetId = yield* random.uuidV4();
   const sha = yield* random.randomBytes(32);
-  const expiredAt = now - 60_000;
-  const staleFetchedAt = now - RETENTION_MS - 60_000;
+  // Expired for the hook, but not yet for the daily cron.
+  const expiredAt = now + HOOK_AHEAD_MS - 60_000;
+  const staleFetchedAt = expiredAt - RETENTION_MS;
 
   yield* sql`INSERT INTO monitored_sites (id, website_id, status, management_token_digest,
       ownership_token_version, ownership_verified_at, ownership_expires_at, inserted_at, updated_at)
@@ -249,7 +264,7 @@ const triggerOutcomesRetention = Effect.gen(function* () {
   if (input.seedExpired === true) {
     yield* seedExpiredOutcomes;
   }
-  const summary = yield* runOutcomesRetention();
+  const summary = yield* runOutcomesRetention().pipe(withClockAhead(HOOK_AHEAD_MS));
   return yield* HttpServerResponse.json(summary);
 }).pipe(Effect.orDie);
 

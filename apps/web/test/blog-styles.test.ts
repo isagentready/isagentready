@@ -51,6 +51,13 @@ describe("the stylesheet of the blog posts", () => {
     expect(missing).toEqual([]);
   });
 
+  it("gives the icon of the article link its own size in the copy button", () => {
+    // The button sets the size of each icon in it. These classes are more specific, so they win.
+    const icon = String.raw`\.\\\[\\&_\\\[data-copy-icon\\\]\\\]\\:`;
+    expect(css).toMatch(new RegExp(`${icon}size-6 \\[data-copy-icon\\] \\{`));
+    expect(css).toMatch(new RegExp(`${icon}inline-block \\[data-copy-icon\\] \\{`));
+  });
+
   it("gives each element of a post its classes in `className`, which React renders", () => {
     // React drops a second class attribute, so `class` on a component loses its classes.
     const offenders = postFiles().flatMap((file) =>
