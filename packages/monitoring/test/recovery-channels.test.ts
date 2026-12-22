@@ -71,8 +71,8 @@ const proveWithFile = (issuance: Parameters<typeof deliverAccessEmail>[0]) =>
     return yield* verifyPendingSetup(session);
   });
 
-/** Recovers the site of the domain for the address, and returns the actor of the new session. */
-const recover = (domain: string, email: string) =>
+/** Recovers the site of the domain for the address. */
+const recoverSite = (domain: string, email: string) =>
   Effect.gen(function* () {
     const link = yield* requestRecoveryLink({
       url: `https://${domain}`,
@@ -83,7 +83,13 @@ const recover = (domain: string, email: string) =>
     if (link.issuance === null) {
       return yield* Effect.die("no recovery link");
     }
-    const result = yield* proveWithFile(link.issuance);
+    return yield* proveWithFile(link.issuance);
+  });
+
+/** Recovers the site, and returns the actor of the new session. */
+const recover = (domain: string, email: string) =>
+  Effect.gen(function* () {
+    const result = yield* recoverSite(domain, email);
     return yield* sessionActor({
       sessionId: yield* sessionId(result.sessionToken),
       siteId: result.siteId,
@@ -113,6 +119,30 @@ describe("browser recovery", () => {
       }>`SELECT target, status, access_managed FROM monitoring_channels
           WHERE monitored_site_id = ${site.id} ORDER BY target`;
       expect(rows).toEqual([{ target: "new@example.com", status: "verified", access_managed: 1 }]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("warns the previous address and records only a change of the address", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const domain = "notice.example.com";
+      const { site } = yield* verifiedSite(domain);
+      yield* sql`UPDATE monitored_sites SET locale = 'nl' WHERE id = ${site.id}`;
+      const step = (email: string) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(DAY);
+          const { securityNotice } = yield* recoverSite(domain, email);
+          const events = yield* sql<{ readonly data: string }>`SELECT data FROM monitoring_events
+            WHERE monitored_site_id = ${site.id} AND kind = 'access_email_changed' ORDER BY inserted_at`;
+          return [securityNotice, Arr.map(events, (event) => event.data)];
+        });
+      const first = '{"masked_recipient":"f***@example.com"}';
+      const second = '{"masked_recipient":"s***@example.com"}';
+      // The site had no address before the first recovery.
+      expect(yield* step("first@example.com")).toEqual([null, [first]]);
+      const notice = { to: "first@example.com", locale: "nl" };
+      expect(yield* step("first@example.com")).toEqual([notice, [first]]);
+      expect(yield* step("second@example.com")).toEqual([notice, [first, second]]);
     }).pipe(Effect.provide(flowLayer)),
   );
 

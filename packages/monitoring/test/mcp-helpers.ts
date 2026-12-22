@@ -18,7 +18,8 @@ import type { flowLayer } from "./support.ts";
 
 type Flow = Layer.Success<typeof flowLayer>;
 
-const KEY = new Uint8Array(32).fill(5);
+/** The current signing key of the subscription. */
+export const KEY: Uint8Array = new Uint8Array(32).fill(5);
 export const SECRET = `whsec_${Base64.encode(KEY)}`;
 export const CALLBACK = "https://agent.example/events";
 
