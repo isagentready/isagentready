@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the rules that the schema enforces: the ranking projection, the
 # immutable records, the unique active scan, the conditional writes and the
-# unique index that replaces NULLS NOT DISTINCT.
+# unique index that replaces NULLS NOT DISTINCT, and the page scan tables.
 #
 # Usage:
 #   packages/db/tests/schema_rules.sh sqlite <work-dir>   SQLite shell ($SQLITE3, default sqlite3)
@@ -14,7 +14,9 @@ set -euo pipefail
 mode="${1:?mode: sqlite or d1}"
 work="${2:?work directory}"
 here="$(cd "$(dirname "$0")" && pwd)"
-migrations=("$here/../migrations/0001_initial.sql" "$here/../migrations/0002_triggers.sql")
+# 0018 adds the page scan tables. It depends only on `websites` of 0001.
+migrations=("$here/../migrations/0001_initial.sql" "$here/../migrations/0002_triggers.sql"
+  "$here/../migrations/0018_page_scans.sql")
 sqlite="${SQLITE3:-sqlite3}"
 mkdir -p "$work"
 work="$(cd "$work" && pwd)"
@@ -375,6 +377,61 @@ expect_value "the order is refunded with the payment intent and has no run" \
 expect_error "the same paid event again fails the assertion" "
   INSERT INTO site_audit_events (id, inserted_at) VALUES ('evt_paid_1', 3) ON CONFLICT DO NOTHING;
   UPDATE batch_assertions SET ok = (changes() = 1) WHERE id = 1" "batch_assertion_failed"
+
+# Page scans: a separate stream that never touches `scans` ------------------------
+
+t1="0000001c-0000-4000-8000-000000000001"
+ps1="0000001d-0000-4000-8000-000000000001"
+ps2="0000001d-0000-4000-8000-000000000002"
+scans_before="$(query "SELECT count(*) || ':' || ifnull((SELECT latest_ranked_scan_id FROM websites WHERE id = '$w1'), 'none') FROM scans")"
+expect_ok "insert a page target" "
+  INSERT INTO page_targets (id, website_id, path, inserted_at) VALUES ('$t1', '$w1', '/docs/', 1)"
+expect_error "a second target for one website and path fails" "
+  INSERT INTO page_targets (id, website_id, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000002', '$w1', '/docs/', 1)" "UNIQUE"
+expect_error "a path without a leading slash fails" "
+  INSERT INTO page_targets (id, website_id, path, inserted_at)
+    VALUES ('0000001c-0000-4000-8000-000000000003', '$w1', 'docs/', 1)" "CHECK"
+expect_ok "insert a pending page scan" "
+  INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
+    VALUES ('$ps1', '$t1', 'pending', '2027-01', 10, 10)"
+expect_error "a second active page scan for one target fails" "
+  INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
+    VALUES ('$ps2', '$t1', 'running', '2027-01', 11, 11)" "UNIQUE"
+expect_error "a completed page scan without a document fails" "
+  UPDATE page_scans SET status = 'completed', outcome = 'scored', page_score = 60
+  WHERE id = '$ps1' AND status IN ('pending', 'running')" "CHECK"
+expect_error "a page score without the scored outcome fails" "
+  UPDATE page_scans SET outcome = 'incomplete', page_score = 60 WHERE id = '$ps1'" "CHECK"
+
+# The completion request: the target time and the status change in one batch.
+# Both statements read the page scan status, so a second batch changes no row.
+page_completion="
+  UPDATE page_targets SET last_scanned_at = max(coalesce(last_scanned_at, 0), 20)
+    WHERE id = (SELECT target_id FROM page_scans WHERE id = '$ps1' AND status IN ('pending', 'running'));
+  UPDATE page_scans SET status = 'completed', completed_at = 20, updated_at = 20, outcome = 'scored',
+    page_score = 60, document_sha256 = $digest
+  WHERE id = '$ps1' AND status IN ('pending', 'running')"
+expect_ok "complete a page scan in one batch" "$page_completion"
+expect_value "the batch set the time of the target" \
+  "SELECT last_scanned_at FROM page_targets WHERE id = '$t1'" "20"
+expect_ok "insert a newer page scan" "
+  INSERT INTO page_scans (id, target_id, status, methodology_version, inserted_at, updated_at)
+    VALUES ('$ps2', '$t1', 'canceled', '2027-01', 30, 30);
+  UPDATE page_targets SET last_scanned_at = 30 WHERE id = '$t1'"
+expect_ok "a second page completion batch is a no-op" "$page_completion"
+expect_value "the no-op kept the target time and the scan" \
+  "SELECT (SELECT last_scanned_at FROM page_targets WHERE id = '$t1') || ':' ||
+    (SELECT status || ':' || completed_at FROM page_scans WHERE id = '$ps1')" "30:completed:20"
+expect_error "the page scan document hash is immutable" \
+  "UPDATE page_scans SET document_sha256 = CAST('abcdefghijabcdefghijabcdefghijab' AS BLOB) WHERE id = '$ps1'" \
+  "immutable"
+expect_value "page scans changed no site scan and no ranking projection" \
+  "SELECT count(*) || ':' || ifnull((SELECT latest_ranked_scan_id FROM websites WHERE id = '$w1'), 'none') FROM scans" \
+  "$scans_before"
+expect_ok "a target delete removes its page scans through the cascade" \
+  "DELETE FROM page_targets WHERE id = '$t1'"
+expect_value "no page scans remain" "SELECT count(*) FROM page_scans" "0"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

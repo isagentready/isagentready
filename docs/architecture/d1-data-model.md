@@ -11,6 +11,7 @@ Artefacts:
 | `packages/db/migrations/0001_initial.sql` | Tables, indexes and the `batch_assertions` row |
 | `packages/db/migrations/0002_triggers.sql` | Ranking projection triggers and immutability triggers |
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
+| `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -776,6 +777,46 @@ Elixir inserts an Oban job in the transaction that needs it. A Worker sends a qu
 
 The conversion creates no rows in this table: Elixir keeps the jobs in Oban.
 
+#### Page scans (`0018_page_scans.sql`)
+
+A page scan reads one URL with a path and gives a page score from 0 to 100, without a letter grade. It is a separate scan stream. No page scan writes a row in `scans`, `scan_categories` or `scan_checkpoints`, so the site grade, the rankings, the badge, the sitemap, monitoring and the benchmarks cannot change. The migration adds two tables, their indexes and one trigger. It changes no existing table, view or trigger, so it needs no contract step.
+
+`page_targets`: one row per scanned path of a website.
+
+| Column | D1 | Meaning |
+| --- | --- | --- |
+| `id` | TEXT (UUID) | The target |
+| `website_id` | TEXT (UUID) | The website. It gives the scheme and the host. A website delete removes its targets (cascade). |
+| `path` | TEXT | The normalized path, from `/` on, without the query and the fragment. A CHECK requires the leading `/` and at most 1024 bytes. The API normalizes the path before the write. |
+| `inserted_at` | INTEGER (ms, UTC) | Creation time |
+| `last_scanned_at` | INTEGER (ms, UTC) | The completion time of the newest completed page scan. The completion batch writes it. |
+
+The target URL is the origin of `websites.url` plus `path`. A page scan of a new host creates its `websites` row through `findOrCreateWebsite`. Such a row is in no ranking, no sitemap and no home page count, because each of those needs a completed row in `scans`.
+
+`page_scans`: one row per page scan of a target.
+
+| Column | D1 | Meaning |
+| --- | --- | --- |
+| `id` | TEXT (UUID) | The page scan. It is also the name of the Workflow instance and of the Durable Objects of the scan. |
+| `target_id` | TEXT (UUID) | The target. A target delete removes its page scans (cascade). |
+| `status` | TEXT | `pending`, `running`, `completed`, `failed` or `canceled`, as `scans.status` |
+| `methodology_version` | TEXT | The methodology version of the scan. Required. |
+| `outcome` | TEXT | `scored`, `not_measurable` or `incomplete`. Required when `status` is `completed`. |
+| `page_score` | INTEGER | 0 to 100. Only a `scored` page scan has a score. |
+| `scan_duration_ms` | INTEGER | As `scans.scan_duration_ms` |
+| `error_message` | TEXT | The message of a failed page scan |
+| `started_at`, `completed_at`, `inserted_at`, `updated_at` | INTEGER (ms, UTC) | As in `scans` |
+| `document_sha256` | BLOB (32 bytes) | SHA-256 of the R2 object `page-scans/<id>.json`. Required when `status` is `completed`. The trigger `page_scans_document_immutable` refuses a change after the first value. |
+
+Rules:
+
+- At most one `pending` or `running` page scan per target (partial unique index). A site scan and a page scan of one website do not block each other.
+- The cooldown key is the target: 1 hour after `completed_at`, the value of the site cooldown. A failed or canceled page scan starts no cooldown.
+- No category rows and no checkpoint rows in D1. The rankings, the benchmarks, monitoring and the outcome timeline read those rows in SQL, and none of them reads a page scan. The page report reads the R2 document.
+- `PageScanning.ts` follows the write rules of `Scanning.ts`. A new page scan is an INSERT with a plan guard and a batch assertion. Each status change is a conditional write on `status IN ('pending', 'running')`, so a terminal state never changes. The completion batch writes `page_targets.last_scanned_at` and the page scan row, and both statements check that the page scan is still active.
+
+The conversion creates no rows in these tables: Elixir has no page scans.
+
 #### `benchmark_checkpoint_rates`
 
 No source table. A stored projection of `benchmark_reports.aggregate_snapshot -> stable_checkpoints`. See [Stored projections](#stored-projections).
@@ -1114,6 +1155,10 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_lead_id_index` (partial) | `scans_for_lead`; foreign key to `leads` |
 | `scans_updated_at_index` | A2A task list order and cursor (`list_a2a_tasks`) |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
+| `page_targets_website_path_index` (unique) | One target per website and path, `findOrCreateTarget`, the target of a domain and a path; foreign key to `websites` |
+| `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |
+| `page_scans_target_inserted_at_index` | Active or recent page scan of a target, history of a target; foreign key to `page_targets` |
+| `page_scans_active_index` (partial) | Stale page scan cleanup |
 | `scan_categories` primary key `(scan_id, category)` | Scan page, rankings rows, category sort, compare; foreign key to `scans` |
 | `scan_checkpoints` primary key `(scan_id, category, checkpoint_id)` | Scan page, rankings rows, benchmark rate build; foreign key to `scan_categories` |
 | `report_requests_scan_id_lead_id_index` (unique) | `request_report` idempotency |
@@ -1239,7 +1284,7 @@ Other proof:
 
 | Check | Result |
 | --- | --- |
-| `tests/schema_rules.sh` on SQLite 3.47 and on local D1 | All cases pass on both engines: projection after insert, update, move and delete; unique active scan; completion batch; immutability of documents, checkpoints, events, policies and benchmarks; cascade through the event trigger; batch assertions; the NULLS NOT DISTINCT replacement; the budget upsert, also for the first request of a day; a scheduled run that reuses an active user scan; two setup requests that share one pending setup; a payment event after a refund |
+| `tests/schema_rules.sh` on SQLite 3.47 and on local D1 | All cases pass on both engines: projection after insert, update, move and delete; unique active scan; completion batch; immutability of documents, checkpoints, events, policies and benchmarks; cascade through the event trigger; batch assertions; the NULLS NOT DISTINCT replacement; the budget upsert, also for the first request of a day; a scheduled run that reuses an active user scan; two setup requests that share one pending setup; a payment event after a refund; the page scan tables (one target per path, one active page scan per target, the completion batch, the immutable page document, no change of `scans`) |
 | `test/stack/d1-batch.test.ts` (real `env.DB.batch()` in a local Worker, `pnpm test:stack`) | `changes()` reads the previous statement; a trigger abort and a failed assertion roll back the batch; 300 rows in one JSON parameter; 100 bound parameters pass and 101 fail; a blob parameter keeps its bytes; one batch writes an outcome import of 50 000 metrics |
 | `conversion/rehearse_load.sh` | 107 MiB of SQL in 1 266 statements. Load into local D1: 41.7 s, 46.7 s and 58.5 s in three runs. Triggers: under 1 s. All checks of `verify.sql` return 0 problems. |
 | `verify.sql` with one changed projection value | `ranking_projection` returns 1 (the check finds the change) |
@@ -1299,6 +1344,7 @@ The package turns this model into typed services on `effect/sql`. Each module is
 | Module | Port of |
 | --- | --- |
 | `Scanning.ts` | Websites, scans, completion, stale cleanup, reports in `Scanning` |
+| `PageScanning.ts` | New: page targets and page scans (`0018_page_scans.sql`). No Elixir source. |
 | `Rankings.ts` | The ranking functions of `Scanning` |
 | `Leads.ts` | `Leads` |
 | `Benchmarks.ts` | `Benchmarks` and the checkpoint rate projection |
