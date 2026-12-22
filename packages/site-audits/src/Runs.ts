@@ -23,7 +23,7 @@
  *   waits for a later pass.
  */
 import type { BatchError, QueryError, ScanDocumentError } from "@isagentready/db/Errors";
-import type { SiteAuditRunRow } from "@isagentready/db/Rows";
+import type { SiteAuditRescueRow, SiteAuditRunRow } from "@isagentready/db/Rows";
 import { claimRefusal, MAX_ATTEMPTS, type RunClaim, SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
@@ -638,8 +638,8 @@ export const correctionMillis = 60 * 60_000;
 /** The result of a rescue pass. */
 export interface Rescue {
   /**
-   * Abandoned runs that do not start again: the attempts are spent, or the
-   * run is completed. The caller frees the slot and the container of each.
+   * Abandoned runs that do not start again: no attempt can start, or the run
+   * is completed. The caller frees the slot and the container of each.
    */
   readonly abandoned: ReadonlyArray<string>;
   /** The abandoned runs that D1 confirmed as completed: the attempt had stored its report. Also the corrected failed runs. */
@@ -658,27 +658,29 @@ type AbandonedEnd = StoredOutcome["status"] | "restart" | "wait" | "active";
 
 /**
  * Ends an abandoned run with the report that its attempt stored. A run without
- * such a report starts again, or fails when its attempts are spent. When R2
+ * such a report starts again, or fails when no attempt can start: the attempts
+ * are spent, or the order got a refund. A refund does not stop an active run, so
+ * the rescue ends a refunded run in the same way as a paid one. When R2
  * does not answer, a run with an attempt left starts again, and a run without
  * one waits: it fails in the first pass after `storeWaitMillis`. A run whose
  * crawl moved after the pass read it stays as it is. An error only logs, so the
  * pass continues.
  */
 const endAbandoned = (
-  run: SiteAuditRunRow,
+  run: SiteAuditRescueRow,
   idle: number,
   canRead: boolean,
 ): Effect.Effect<AbandonedEnd, never, SiteAudits | ReportStore> =>
   Effect.gen(function* () {
-    const spent = run.attempts >= MAX_ATTEMPTS;
+    const canStart = run.can_start === 1;
     const stored = canRead
       ? yield* storedOutcome(claimOf(run)).pipe(Effect.tapError(logNoAnswer(run.id)), Effect.option)
       : Option.none();
-    if (Option.isNone(stored) && spent && idle < storeWaitMillis) {
+    if (Option.isNone(stored) && !canStart && idle < storeWaitMillis) {
       return "wait";
     }
     const own = Option.flatten(stored);
-    if (Option.isNone(own) && !spent) {
+    if (Option.isNone(own) && canStart) {
       return "restart";
     }
     const outcome = Option.getOrElse(own, () => failedOutcome("abandoned"));
@@ -706,7 +708,7 @@ const lostAfterMillis = (run: SiteAuditRunRow): number =>
 /**
  * `Lifeline.rescue_jobs/1`: a running run without progress for 65 minutes
  * ends when its attempt stored a readable report with a scanned page, or when
- * its attempts are spent. Else it starts again (`endAbandoned`). A queued run
+ * no attempt can start. Else it starts again (`endAbandoned`). A queued run
  * without a claim for 5 minutes starts again. The pass also corrects a run that
  * failed in the last hour while its report came into the store.
  */
@@ -745,7 +747,7 @@ export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits | Rep
     const stopped = runsWith("completed", "failed", "wait");
     return {
       abandoned: idsOf(
-        Arr.filter(stopped, (run) => completed.includes(run.id) || run.attempts >= MAX_ATTEMPTS),
+        Arr.filter(stopped, (run) => completed.includes(run.id) || run.can_start === 0),
       ),
       completed: [...completed, ...idsOf(corrected)],
       failed: idsOf(runsWith("failed")),

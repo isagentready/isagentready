@@ -6,7 +6,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type { BatchError, QueryError } from "./Errors.ts";
-import { SiteAuditOrderRow, SiteAuditPageRow, SiteAuditRunRow, SiteAuditUrlRow } from "./Rows.ts";
+import {
+  SiteAuditOrderRow,
+  SiteAuditPageRow,
+  SiteAuditRescueRow,
+  SiteAuditRunRow,
+  SiteAuditUrlRow,
+} from "./Rows.ts";
 import { changed, makeDatabase, type DatabaseServices } from "./Sql.ts";
 
 /** The recheck window after the first completed run. Port of `@recheck_seconds`. */
@@ -572,14 +578,15 @@ const make = Effect.gen(function* () {
    */
   const rescueRuns = (
     failedSince: number,
-  ): Effect.Effect<ReadonlyArray<SiteAuditRunRow>, QueryError> =>
+  ): Effect.Effect<ReadonlyArray<SiteAuditRescueRow>, QueryError> =>
     db.all(
       "siteAudits.rescueRuns",
-      SiteAuditRunRow,
+      SiteAuditRescueRow,
       // A queued run of an order that is not paid (a refund before the claim) never starts, and a
       // failed run of such an order stays failed.
       sql`SELECT * FROM (
-            SELECT r.*, row_number() OVER (PARTITION BY r.status ORDER BY r.updated_at, r.id) AS place
+            SELECT r.*, (r.attempts < ${MAX_ATTEMPTS} AND o.status = 'paid') AS can_start,
+              row_number() OVER (PARTITION BY r.status ORDER BY r.updated_at, r.id) AS place
             FROM site_audit_runs AS r JOIN site_audit_orders AS o ON o.id = r.order_id
             WHERE r.status = 'running' OR (o.status = 'paid' AND (r.status = 'queued'
               OR (r.status = 'failed' AND r.report_sha256 IS NULL AND r.updated_at >= ${failedSince})))

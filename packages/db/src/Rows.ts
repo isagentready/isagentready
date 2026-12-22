@@ -719,6 +719,15 @@ export const SiteAuditRunRow = Schema.Struct({
 
 export type SiteAuditRunRow = typeof SiteAuditRunRow.Type;
 
+/** A run that the rescue looks at. */
+export const SiteAuditRescueRow = Schema.Struct({
+  ...SiteAuditRunRow.fields,
+  /** 1 when a new attempt can start: an attempt is left and the order is paid. */
+  can_start: Schema.Literals([0, 1]),
+});
+
+export type SiteAuditRescueRow = typeof SiteAuditRescueRow.Type;
+
 /** One row of `site_audit_events`. */
 export const SiteAuditEventRow = Schema.Struct({
   id: Schema.String,

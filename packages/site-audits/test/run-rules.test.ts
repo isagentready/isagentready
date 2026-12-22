@@ -848,6 +848,34 @@ describe("the end of a run that must stop", () => {
     );
   });
 
+  it.effect("ends an abandoned run of a refunded order, which cannot start again", () =>
+    Effect.gen(function* () {
+      const refunded = Effect.gen(function* () {
+        const { orderId, runId } = yield* purchase();
+        yield* claims(runId, 1);
+        yield* (yield* SiteAudits).applyEvent({
+          kind: "refunded",
+          eventId: `evt_refund_${runId}`,
+          paymentIntentId: `pi_${orderId}`,
+        });
+        return runId;
+      });
+      const stored = yield* refunded;
+      yield* put(stored, 1, yield* reportText(1));
+      yield* TestClock.adjust("1 millis");
+      const empty = yield* refunded;
+      yield* TestClock.adjust("65 minutes");
+      const rescue = yield* rescueAuditRuns;
+      expect(rescue).toEqual({
+        abandoned: [stored, empty],
+        completed: [stored],
+        failed: [empty],
+        restart: [],
+      });
+      expect((yield* rescueAuditRuns).abandoned).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("changes nothing for a late attempt that lost the run", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
