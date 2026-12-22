@@ -9,6 +9,7 @@ import {
   ATTEMPT_LIFETIME_MS,
   enqueueOrRefuse,
   expireAttempts,
+  type MailAttempt,
   refuseAttempt,
 } from "../src/reportMail/attempts.ts";
 import type { MailTrigger } from "../src/reportMail/reservation.ts";
@@ -21,12 +22,15 @@ const mail: MailTrigger = {
   locale: "nl",
 };
 
+/** The attempt of the id, made at 1 000 ms. */
+const attempt = (id: string): MailAttempt => ({ id, expiresAt: 1_000 + ATTEMPT_LIFETIME_MS });
+
 /** An outbox in memory. `fail` breaks the enqueue call before or after the outbox stores the message. */
 const outbox = (fail: "before" | "after" | "never", refuseFails = false) => {
   const entries = new Map<string, unknown>();
   const store = memoryStore(entries);
   const accept = (attemptId: string, now = 1_000) =>
-    acceptMail(store, undefined, mail, attemptId, now);
+    acceptMail(store, undefined, mail, attempt(attemptId), now);
   const lost = Effect.die("connection lost");
   return {
     store,
@@ -40,7 +44,7 @@ const outbox = (fail: "before" | "after" | "never", refuseFails = false) => {
             yield* accept(attemptId);
             if (fail === "after") return yield* lost;
           }),
-          refuse: refuseFails ? lost : refuseAttempt(store, attemptId, 1_000),
+          refuse: refuseFails ? lost : refuseAttempt(store, attempt(attemptId), 1_000),
         }),
       ),
   };
@@ -69,7 +73,7 @@ describe("a failed enqueue of a report e-mail", () => {
       expect(box.pending()).toHaveLength(1);
       // The alarm started the message. The answer stays the same.
       for (const key of box.pending()) yield* box.store.delete(key);
-      expect(yield* refuseAttempt(box.store, "a", 2_000)).toBe(false);
+      expect(yield* refuseAttempt(box.store, attempt("a"), 2_000)).toBe(false);
     }),
   );
 
@@ -79,18 +83,29 @@ describe("a failed enqueue of a report e-mail", () => {
     }),
   );
 
-  it.effect("accepts one message for an attempt and forgets the attempt after its lifetime", () =>
+  it.effect("accepts one message for an attempt", () =>
     Effect.gen(function* () {
       const box = outbox("never");
       expect(neverSent(yield* box.send("a"))).toBe("accepted");
-      expect(yield* box.accept("a", 10_000_000)).toBe(false);
+      expect(yield* box.accept("a", 2_000)).toBe(false);
       // The window of the first message is open: no new message, so the outbox can refuse the attempt.
       const first = { ...mail, issuedAt: 1_000 };
-      expect(yield* acceptMail(box.store, first, mail, "b", 2_000)).toBe(false);
-      expect(yield* refuseAttempt(box.store, "b", 2_000)).toBe(true);
-      expect(yield* expireAttempts(box.store, 3_000)).toBe(1_000 + ATTEMPT_LIFETIME_MS);
-      expect(yield* expireAttempts(box.store, 2_000 + ATTEMPT_LIFETIME_MS)).toBeUndefined();
+      expect(yield* acceptMail(box.store, first, mail, attempt("b"), 2_000)).toBe(false);
+      expect(yield* refuseAttempt(box.store, attempt("b"), 2_000)).toBe(true);
+    }),
+  );
+
+  it.effect("ignores the calls of an expired attempt after the cleanup of its record", () =>
+    Effect.gen(function* () {
+      const box = outbox("before");
+      const end = 1_000 + ATTEMPT_LIFETIME_MS;
+      expect(neverSent(yield* box.send("refused"))).toBe(true);
+      expect(yield* box.accept("accepted")).toBe(true);
+      expect(yield* expireAttempts(box.store, end - 1)).toBe(end);
+      expect(yield* expireAttempts(box.store, end)).toBeUndefined();
       expect(yield* box.store.keys("attempt:")).toEqual([]);
+      expect(yield* box.accept("refused", end)).toBe(false);
+      expect(yield* refuseAttempt(box.store, attempt("accepted"), end)).toBe(false);
     }),
   );
 });

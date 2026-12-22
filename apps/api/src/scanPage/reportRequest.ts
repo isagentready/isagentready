@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
-import { refundUnits, reserveUnits, type ScanQuota } from "../scans/quota.ts";
+import { ScanQuota } from "../scans/quota.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { isFullUuid } from "./load.ts";
 import { ReportMailer } from "./services.ts";
@@ -103,10 +103,15 @@ const validateLead = (email: string, companyName: string): ReadonlyArray<FieldEr
 const mailKind = (status: "pending" | "completed"): "verification" | "access" =>
   status === "pending" ? "verification" : "access";
 
-/** Takes one unit of the hourly limit of a mailbox. The attempt id names the unit for a refund. */
+/**
+ * Takes one unit of the hourly limit of a mailbox. The attempt id names the
+ * unit for a refund. The quota is a guard: when its object fails, the request
+ * goes on. The unit then stays spent, because the e-mail goes out.
+ */
 const takeMailboxUnit = (key: string, attemptId: string) =>
-  reserveUnits([{ key, limit: MAILS_PER_RECIPIENT_PER_HOUR }], attemptId, 1).pipe(
-    // The quota is a guard. When its object fails, the request goes on.
+  Effect.flatMap(Effect.service(ScanQuota), (quota) =>
+    quota.consume({ key, limit: MAILS_PER_RECIPIENT_PER_HOUR }, { requestId: attemptId, units: 1 }),
+  ).pipe(
     Effect.catchCauseIf(
       (cause) => !Cause.hasInterruptsOnly(cause),
       (cause) =>
@@ -114,15 +119,19 @@ const takeMailboxUnit = (key: string, attemptId: string) =>
           _tag: "Allowed" as const,
         }),
     ),
+    Effect.onInterrupt(() => returnMailboxUnit(key, attemptId)),
   );
 
-/** Gives the unit of the attempt back, at most one time. A failed refund leaves the unit spent. */
+/**
+ * Gives the unit of the attempt back. The counter does this at most one time
+ * for an attempt, so a retry is safe. The unit stays spent when each try fails.
+ */
 const returnMailboxUnit = (key: string, attemptId: string) =>
-  refundUnits([{ key, limit: MAILS_PER_RECIPIENT_PER_HOUR }], attemptId).pipe(
-    Effect.catchCauseIf(
-      (cause) => !Cause.hasInterruptsOnly(cause),
-      (cause) =>
-        Effect.logWarning("Mailbox quota refund failed").pipe(Effect.annotateLogs({ cause })),
+  Effect.flatMap(Effect.service(ScanQuota), (quota) => quota.refund(key, attemptId)).pipe(
+    Effect.sandbox,
+    Effect.retry({ times: 2 }),
+    Effect.catch((cause) =>
+      Effect.logWarning("Mailbox quota refund failed").pipe(Effect.annotateLogs({ cause })),
     ),
   );
 

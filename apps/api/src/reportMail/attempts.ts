@@ -22,41 +22,48 @@ export const LATEST = "latest";
 export const PENDING = "pending:";
 const ATTEMPT = "attempt:";
 
-/** The outbox keeps an attempt for one hour. No call of the attempt lives that long. */
-export const ATTEMPT_LIFETIME_MS = 3_600_000;
+/** A call of an attempt is valid for 5 minutes. */
+export const ATTEMPT_LIFETIME_MS = 300_000;
 
-const Attempt = Schema.Struct({
+/** One attempt to enqueue a message. The outbox ignores its calls from `expiresAt`. */
+export interface MailAttempt {
+  readonly id: string;
+  readonly expiresAt: number;
+}
+
+/** The record of an attempt. The outbox keeps it until the attempt expires. */
+const AttemptRecord = Schema.Struct({
   state: Schema.Literals(["accepted", "refused"]),
-  until: Schema.Int,
+  expiresAt: Schema.Int,
 });
 
 const readAttempt = <R>(store: CounterStore<R>, key: string) =>
-  Effect.map(store.get(key), Schema.decodeUnknownOption(Attempt));
+  Effect.map(store.get(key), Schema.decodeUnknownOption(AttemptRecord));
 
 const saveAttempt = <R>(
   store: CounterStore<R>,
-  attemptId: string,
-  state: (typeof Attempt.Type)["state"],
-  now: number,
+  attempt: MailAttempt,
+  state: (typeof AttemptRecord.Type)["state"],
 ): Effect.Effect<void, never, R> =>
-  store.put(`${ATTEMPT}${attemptId}`, { state, until: now + ATTEMPT_LIFETIME_MS });
+  store.put(`${ATTEMPT}${attempt.id}`, { state, expiresAt: attempt.expiresAt });
 
 /**
  * Stores the message of an attempt. Returns false when the outbox stores no
- * new message: the outbox knows the attempt, or the delivery window already
- * has a message. Run it in one transaction.
+ * new message: the attempt expired, the outbox knows the attempt, or the
+ * delivery window already has a message. Run it in one transaction.
  */
 export const acceptMail = <R>(
   store: CounterStore<R>,
   latest: Message | undefined,
   trigger: MailTrigger,
-  attemptId: string | undefined,
+  attempt: MailAttempt | null,
   now: number,
 ): Effect.Effect<boolean, never, R> =>
   Effect.gen(function* () {
     if (
-      attemptId !== undefined &&
-      Option.isSome(yield* readAttempt(store, `${ATTEMPT}${attemptId}`))
+      attempt !== null &&
+      (now >= attempt.expiresAt ||
+        Option.isSome(yield* readAttempt(store, `${ATTEMPT}${attempt.id}`)))
     ) {
       return false;
     }
@@ -64,28 +71,30 @@ export const acceptMail = <R>(
     if (event === null) return false;
     yield* store.put(LATEST, event);
     yield* store.put(`${PENDING}${event.issuedAt}`, event);
-    if (attemptId !== undefined) yield* saveAttempt(store, attemptId, "accepted", now);
+    if (attempt !== null) yield* saveAttempt(store, attempt, "accepted");
     return true;
   });
 
 /**
  * Refuses an attempt that stored no message. A later call of the attempt then
  * stores nothing. Returns false when the outbox accepted a message of the
- * attempt. Run it in one transaction.
+ * attempt, or when the attempt expired and its record can be gone. Run it in
+ * one transaction.
  */
 export const refuseAttempt = <R>(
   store: CounterStore<R>,
-  attemptId: string,
+  attempt: MailAttempt,
   now: number,
 ): Effect.Effect<boolean, never, R> =>
   Effect.gen(function* () {
-    const known = yield* readAttempt(store, `${ATTEMPT}${attemptId}`);
+    const known = yield* readAttempt(store, `${ATTEMPT}${attempt.id}`);
     if (Option.isSome(known)) return known.value.state === "refused";
-    yield* saveAttempt(store, attemptId, "refused", now);
+    if (now >= attempt.expiresAt) return false;
+    yield* saveAttempt(store, attempt, "refused");
     return true;
   });
 
-/** Deletes the attempts that ended. Returns the next end of an attempt, or `undefined`. */
+/** Deletes the records of expired attempts. Returns the next expiry, or `undefined`. */
 export const expireAttempts = <R>(
   store: CounterStore<R>,
   now: number,
@@ -94,8 +103,8 @@ export const expireAttempts = <R>(
     const ends: Array<number> = [];
     for (const key of yield* store.keys(ATTEMPT)) {
       const attempt = yield* readAttempt(store, key);
-      if (Option.isSome(attempt) && attempt.value.until > now) {
-        ends.push(attempt.value.until);
+      if (Option.isSome(attempt) && attempt.value.expiresAt > now) {
+        ends.push(attempt.value.expiresAt);
       } else {
         yield* store.delete(key);
       }

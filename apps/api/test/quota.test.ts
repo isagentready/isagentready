@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import {
   consume,
+  type CounterStore,
   expire,
   HOUR_MS,
   pageScanBuckets,
@@ -85,6 +87,29 @@ describe("consume", () => {
         _tag: "Allowed",
       });
       expect(entries.get(`window:${10 * HOUR_MS}`)).toBe(1);
+    }),
+  );
+
+  it.effect("gives units back one time when the first refund stops halfway", () =>
+    Effect.gen(function* () {
+      const entries = new Map<string, unknown>();
+      const store = memoryStore(entries);
+      yield* consume(store, { requestId: "a", units: 1, limit: 5, now: at });
+      yield* consume(store, { requestId: "b", units: 1, limit: 5, now: at });
+      const writes = yield* Ref.make(0);
+      const stops = <A>(write: Effect.Effect<A>) =>
+        Effect.flatMap(
+          Ref.updateAndGet(writes, (count) => count + 1),
+          (count) => (count === 2 ? Effect.die("storage failed") : write),
+        );
+      const broken: CounterStore = {
+        ...store,
+        put: (key, value) => stops(store.put(key, value)),
+        delete: (key) => stops(store.delete(key)),
+      };
+      expect((yield* Effect.exit(refund(broken, "a")))._tag).toBe("Failure");
+      yield* refund(store, "a");
+      expect(entries.get(`window:${10 * HOUR_MS}`)).toBeGreaterThanOrEqual(1);
     }),
   );
 

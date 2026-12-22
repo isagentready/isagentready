@@ -12,6 +12,7 @@ import {
   enqueueOrRefuse,
   expireAttempts,
   LATEST,
+  type MailAttempt,
   PENDING,
   refuseAttempt,
 } from "./reportMail/attempts.ts";
@@ -25,12 +26,17 @@ type Message = PreparedMail["message"];
 export class LeadMailOutbox extends Cloudflare.DurableObject<
   LeadMailOutbox,
   {
-    enqueue: (
+    enqueue: (trigger: MailTrigger) => Effect.Effect<void, never, RuntimeContext>;
+    /**
+     * `enqueue` with a record of the attempt. It has its own name: during a
+     * deploy, an object of the earlier version must refuse this call.
+     */
+    enqueueAttempt: (
       trigger: MailTrigger,
-      attemptId?: string,
+      attempt: MailAttempt,
     ) => Effect.Effect<void, never, RuntimeContext>;
     /** True when no message of the attempt went out or can still go out. */
-    refuse: (attemptId: string) => Effect.Effect<boolean, never, RuntimeContext>;
+    refuse: (attempt: MailAttempt) => Effect.Effect<boolean, never, RuntimeContext>;
   }
 >()("LeadMailOutbox") {}
 
@@ -38,28 +44,30 @@ export const LeadMailOutboxLive = LeadMailOutbox.make(
   Effect.map(Workflows.RunWorkflow(LeadMailWorkflow), (workflow) =>
     Effect.gen(function* () {
       const { storage } = yield* Cloudflare.DurableObjectState;
+      const accept = (trigger: MailTrigger, attempt: MailAttempt | null) =>
+        storage
+          .transaction((txn) =>
+            Effect.gen(function* () {
+              const now = yield* Clock.currentTimeMillis;
+              const last = yield* txn.get<Message>(LATEST);
+              if (yield* acceptMail(counterStoreOf(txn), last, trigger, attempt, now)) {
+                yield* txn.setAlarm(now);
+              }
+            }),
+          )
+          .pipe(Effect.orDie);
       return {
-        enqueue: (trigger: MailTrigger, attemptId?: string) =>
+        enqueue: (trigger: MailTrigger) => accept(trigger, null),
+        enqueueAttempt: accept,
+        refuse: (attempt: MailAttempt) =>
           storage
             .transaction((txn) =>
               Effect.gen(function* () {
                 const now = yield* Clock.currentTimeMillis;
-                const last = yield* txn.get<Message>(LATEST);
-                if (yield* acceptMail(counterStoreOf(txn), last, trigger, attemptId, now)) {
-                  yield* txn.setAlarm(now);
-                }
-              }),
-            )
-            .pipe(Effect.orDie),
-        refuse: (attemptId: string) =>
-          storage
-            .transaction((txn) =>
-              Effect.gen(function* () {
-                const now = yield* Clock.currentTimeMillis;
-                const refused = yield* refuseAttempt(counterStoreOf(txn), attemptId, now);
+                const refused = yield* refuseAttempt(counterStoreOf(txn), attempt, now);
                 // Each alarm sets the next one while an attempt is stored.
                 if ((yield* txn.getAlarm()) === null) {
-                  yield* txn.setAlarm(now + ATTEMPT_LIFETIME_MS);
+                  yield* txn.setAlarm(attempt.expiresAt);
                 }
                 return refused;
               }),
@@ -111,14 +119,21 @@ export const reportMailerLayer = (
         }
         const trigger: MailTrigger = { ...mail, locale: mail.locale };
         const outbox = () => outboxes.getByName(mailboxId(trigger));
-        return enqueueOrRefuse({
-          enqueue: outbox().enqueue(trigger, attemptId),
-          // A new stub: a stub can stay broken after a failed call.
-          refuse:
-            attemptId === undefined
-              ? Effect.succeed(false)
-              : Effect.suspend(() => outbox().refuse(attemptId)),
-        }).pipe(Effect.provideContext(context));
+        const sent =
+          attemptId === undefined
+            ? enqueueOrRefuse({
+                enqueue: outbox().enqueue(trigger),
+                refuse: Effect.succeed(false),
+              })
+            : Effect.flatMap(Clock.currentTimeMillis, (now) => {
+                const attempt = { id: attemptId, expiresAt: now + ATTEMPT_LIFETIME_MS };
+                return enqueueOrRefuse({
+                  enqueue: outbox().enqueueAttempt(trigger, attempt),
+                  // A new stub: a stub can stay broken after a failed call.
+                  refuse: Effect.suspend(() => outbox().refuse(attempt)),
+                });
+              });
+        return sent.pipe(Effect.provideContext(context));
       },
     })),
   );

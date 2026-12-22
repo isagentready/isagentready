@@ -11,7 +11,9 @@ import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import type { StoredScan } from "@isagentready/report/stored-scan";
 import * as Arr from "effect/Array";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
@@ -32,7 +34,8 @@ import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
 import { loadScanPage } from "../src/scanPage/load.ts";
 import { mailboxOf, requestReport } from "../src/scanPage/reportRequest.ts";
-import { ReportDeliveryFailed } from "../src/scanPage/services.ts";
+import { ReportDeliveryFailed, ReportMailer } from "../src/scanPage/services.ts";
+import { ScanQuota } from "../src/scans/quota.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, nextTurn, type Recorder, testServices } from "./support/harness.ts";
 
@@ -762,6 +765,102 @@ describe("POST /internal/web/report-requests", () => {
         }
         yield* request;
         expect(yield* Ref.get(recorder.mails)).toHaveLength(1);
+      }),
+    ),
+  );
+
+  /** One request of the mailbox with a changed counter and mailer. */
+  const requestWith = (
+    scanId: string,
+    quota: ScanQuota["Service"],
+    mailer: ReportMailer["Service"],
+  ) =>
+    requestReport({
+      ip: "192.0.2.1",
+      scanId,
+      domain: "report.example",
+      email: "a@b.co",
+      companyName: "",
+      locale: "en",
+      source: "isagentready",
+    }).pipe(Effect.provideService(ScanQuota, quota), Effect.provideService(ReportMailer, mailer));
+
+  const failOnce = (count: Ref.Ref<number>, failure: Effect.Effect<never>) =>
+    Effect.flatMap(
+      Ref.getAndUpdate(count, (value) => value + 1),
+      (value) => (value === 0 ? failure : Effect.void),
+    );
+
+  /**
+   * Sends 8 requests of one mailbox and counts the e-mails. The first call of
+   * the counter method fails before or after its write.
+   */
+  const mailsAfterFailure = (
+    method: "consume" | "refund",
+    moment: "before" | "after",
+    refuseFirst: boolean,
+  ) =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* seedScan("report.example", "completed");
+        const quota = yield* ScanQuota;
+        const mailer = yield* ReportMailer;
+        const calls = yield* Ref.make(0);
+        const lost = failOnce(calls, Effect.die("connection lost"));
+        const breaks = <A>(name: typeof method, call: Effect.Effect<A>) => {
+          if (name !== method) return call;
+          return moment === "before" ? Effect.andThen(lost, call) : Effect.tap(call, () => lost);
+        };
+        const broken = ScanQuota.of({
+          consume: (bucket, request) => breaks("consume", quota.consume(bucket, request)),
+          refund: (key, requestId) => breaks("refund", quota.refund(key, requestId)),
+        });
+        const sends = yield* Ref.make(refuseFirst ? 0 : 1);
+        const refusal = new ReportDeliveryFailed({ reason: "queue_unavailable", neverSent: true });
+        const refusing = ReportMailer.of({
+          send: (mail, attemptId) =>
+            Effect.flatMap(
+              Ref.getAndUpdate(sends, (value) => value + 1),
+              (value) => (value === 0 ? Effect.fail(refusal) : mailer.send(mail, attemptId)),
+            ),
+        });
+        for (let index = 0; index < 8; index += 1) {
+          yield* requestWith(scanId, broken, refusing);
+        }
+        return (yield* Ref.get(recorder.mails)).length;
+      }),
+    );
+
+  it.effect("sends exactly 5 e-mails when one call of the counter fails", () =>
+    Effect.gen(function* () {
+      expect(yield* mailsAfterFailure("consume", "after", false)).toBe(5);
+      expect(yield* mailsAfterFailure("refund", "before", true)).toBe(5);
+      expect(yield* mailsAfterFailure("refund", "after", true)).toBe(5);
+    }),
+  );
+
+  it.effect("gives the mailbox unit back when the request stops before the e-mail", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* seedScan("report.example", "completed");
+        const quota = yield* ScanQuota;
+        const mailer = yield* ReportMailer;
+        const taken = yield* Deferred.make<void>();
+        const waiting = ScanQuota.of({
+          ...quota,
+          consume: (bucket, request) =>
+            Effect.andThen(
+              Effect.andThen(quota.consume(bucket, request), Deferred.succeed(taken, undefined)),
+              Effect.never,
+            ),
+        });
+        const stopped = yield* Effect.forkChild(requestWith(scanId, waiting, mailer));
+        yield* Deferred.await(taken);
+        yield* Fiber.interrupt(stopped);
+        for (let index = 0; index < 6; index += 1) {
+          yield* requestWith(scanId, quota, mailer);
+        }
+        expect(yield* Ref.get(recorder.mails)).toHaveLength(5);
       }),
     ),
   );

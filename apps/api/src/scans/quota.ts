@@ -240,7 +240,11 @@ export const hit = <R>(
     };
   });
 
-/** Gives back the units of a request whose scans were not created. */
+/**
+ * Gives back the units of a request, at most one time. The reservation goes
+ * first: when the second write fails, the units stay spent, and a repeated
+ * refund does not give them back twice.
+ */
 export const refund = <R>(
   store: CounterStore<R>,
   requestId: string,
@@ -252,8 +256,8 @@ export const refund = <R>(
     }
     const { window, units } = reservation.value;
     const count = yield* readCount(store, window);
-    yield* store.put(windowKey(window), Math.max(0, count - units));
     yield* store.delete(requestKey(requestId));
+    yield* store.put(windowKey(window), Math.max(0, count - units));
   });
 
 /** The window start of a storage key, or `undefined` for another key. */
