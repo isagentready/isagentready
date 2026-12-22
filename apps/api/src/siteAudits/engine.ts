@@ -24,9 +24,17 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import type { RunnerError } from "../scans/errors.ts";
 
-/** One step for the audit runner host. */
-export interface AuditStepRequest {
+/**
+ * One attempt of a run. The attempts of a run share its slot and its
+ * container. A later attempt has a higher number.
+ */
+export interface AuditAttempt {
   readonly runId: string;
+  readonly attempt: number;
+}
+
+/** One step for the audit runner host. */
+export interface AuditStepRequest extends AuditAttempt {
   readonly step:
     | { readonly kind: "prepare"; readonly input: PrepareInput }
     | { readonly kind: "nextPage"; readonly input: NextPageInput };
@@ -36,13 +44,23 @@ export interface AuditStepRequest {
   readonly minIntervalMs: number;
 }
 
+/** A later attempt of the run uses the container. The host refuses the step of the earlier one. */
+export class AttemptReplaced extends Schema.TaggedError<AttemptReplaced>()(
+  "@isagentready/api/AttemptReplaced",
+  {},
+) {}
+
+export type AuditRunnerError = RunnerError | AttemptReplaced;
+
 /** The host of the audit runner of each run. */
 export class AuditRunnerGateway extends Context.Service<
   AuditRunnerGateway,
   {
-    readonly runStep: (request: AuditStepRequest) => Effect.Effect<AuditRunnerAnswer, RunnerError>;
-    /** Ends the container of a run. A failure only logs. */
-    readonly stop: (runId: string) => Effect.Effect<void>;
+    readonly runStep: (
+      request: AuditStepRequest,
+    ) => Effect.Effect<AuditRunnerAnswer, AuditRunnerError>;
+    /** Ends the container of a run, unless a later attempt uses it. A failure only logs. */
+    readonly stop: (run: AuditAttempt) => Effect.Effect<void>;
   }
 >()("@isagentready/api/AuditRunnerGateway") {}
 
@@ -68,10 +86,19 @@ export const defaultStepLimits: StepLimits = {
   minIntervalMs: 1_000,
 };
 
-const unavailable = (reason: "not_ready" | "page_failed") => new AuditEngineUnavailable({ reason });
+const unavailable = (reason: AuditEngineUnavailable["reason"]) =>
+  new AuditEngineUnavailable({ reason });
 
-const fromRunnerError = (error: RunnerError): AuditEngineUnavailable =>
-  unavailable(error._tag === "@isagentready/api/RunnerNotReady" ? "not_ready" : "page_failed");
+const fromRunnerError = (error: AuditRunnerError): AuditEngineUnavailable => {
+  switch (error._tag) {
+    case "@isagentready/api/RunnerNotReady":
+      return unavailable("not_ready");
+    case "@isagentready/api/AttemptReplaced":
+      return unavailable("replaced");
+    default:
+      return unavailable("page_failed");
+  }
+};
 
 const refused = (runId: string, reason: string) =>
   Effect.as(
@@ -100,9 +127,9 @@ const doneValue = (
 const decodePrepared = Schema.decodeUnknownEffect(PreparedWire);
 const decodePageStep = Schema.decodeUnknownEffect(PageStepWire);
 
-/** The engine of one run on its runner host. */
+/** The engine of one attempt on the runner host of its run. */
 export const remoteAuditEngine = (
-  runId: string,
+  { runId, attempt }: AuditAttempt,
   limits: StepLimits,
 ): Layer.Layer<AuditEngine, never, AuditRunnerGateway> =>
   Layer.effect(
@@ -114,6 +141,7 @@ export const remoteAuditEngine = (
             const answer = yield* gateway
               .runStep({
                 runId,
+                attempt,
                 step: { kind: "prepare", input },
                 deadlineMs: limits.prepareDeadlineMs,
                 minIntervalMs: limits.minIntervalMs,
@@ -130,6 +158,7 @@ export const remoteAuditEngine = (
             const answer = yield* gateway
               .runStep({
                 runId,
+                attempt,
                 step: { kind: "nextPage", input },
                 deadlineMs: limits.pageDeadlineMs,
                 minIntervalMs: limits.minIntervalMs,

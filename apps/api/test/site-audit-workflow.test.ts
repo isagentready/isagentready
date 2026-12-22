@@ -28,17 +28,19 @@ import {
   makeNetwork,
 } from "../../../packages/site-audits/test/support/network.ts";
 import { admit, emptyAdmissionState, release } from "../src/scans/admission.ts";
+import { DeadlineExceeded, RunnerCrashed, RunnerNotReady } from "../src/scans/errors.ts";
 import {
-  DeadlineExceeded,
-  RunnerCrashed,
-  RunnerNotReady,
-  type RunnerError,
-} from "../src/scans/errors.ts";
-import { AuditRunnerGateway, type AuditStepRequest } from "../src/siteAudits/engine.ts";
+  AttemptReplaced,
+  type AuditRunnerError,
+  type AuditAttempt,
+  AuditRunnerGateway,
+  type AuditStepRequest,
+} from "../src/siteAudits/engine.ts";
 import { rescueAudits } from "../src/siteAudits/cron.ts";
 import { AuditWorkflows, restartPayload, startPayload } from "../src/siteAudits/webhook.ts";
 import {
   AuditAdmission,
+  auditAdmissionPolicy,
   AuditPipelineConfig,
   type AuditPipelineSettings,
   AuditWorkflow,
@@ -71,7 +73,7 @@ const settings: AuditPipelineSettings = {
   limits: { pageDeadlineMs: 1_000, prepareDeadlineMs: 1_000, minIntervalMs: 0 },
 };
 
-type Override = "ok" | RunnerError | { readonly _tag: "Done"; readonly value: unknown };
+type Override = "ok" | AuditRunnerError | { readonly _tag: "Done"; readonly value: unknown };
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decode = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -116,7 +118,7 @@ const makeGateway = (script: ReadonlyArray<Override>) =>
           }
           return override._tag === "Done" ? override : yield* override;
         }),
-      stop: (runId: string) => Ref.update(stopped, (all) => [...all, runId]),
+      stop: ({ runId }: AuditAttempt) => Ref.update(stopped, (all) => [...all, runId]),
     });
     return { calls, stopped, layer } satisfies Gateway;
   });
@@ -395,6 +397,118 @@ describe("review findings of the audit workflow", () => {
     ),
   );
 
+  it.live("leaves the slot to the next attempt that asked for it before the end of this one", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const gateway = yield* makeGateway([]);
+        const queue = yield* Ref.make(emptyAdmissionState);
+        const admission = yield* Effect.provide(
+          Effect.service(AuditAdmission),
+          memoryAdmission(queue),
+        );
+        const nextAttempt = { runId: run.id, attempt: startPayload(run).attempt + 1 };
+        const policy = auditAdmissionPolicy(settings);
+        yield* AuditWorkflow.execute(startPayload(run)).pipe(
+          Effect.provide(
+            AuditWorkflow.toLayer(auditPipeline).pipe(
+              Layer.provide(Layer.merge(gateway.layer, memoryAdmission(queue))),
+            ),
+          ),
+          // The last step fails. The next attempt asks for the slot before this attempt ends.
+          Effect.provideService(ReportStore, {
+            putOnce: () =>
+              Effect.andThen(
+                admission.acquire(nextAttempt, policy, false),
+                Effect.die(new Error("R2 unavailable")),
+              ),
+          }),
+          Effect.provideService(AuditPipelineConfig, settings),
+          Effect.exit,
+        );
+        expect(yield* Ref.get(gateway.stopped)).toEqual([run.id]);
+        expect(yield* admission.holds(run.id, policy.staleMs)).toBe(true);
+        yield* admission.release(nextAttempt);
+        expect(yield* admission.holds(run.id, policy.staleMs)).toBe(false);
+      }),
+    ),
+  );
+
+  it.live("ends without a failure of the run when a later attempt uses the runner", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const result = yield* runWorkflow(["ok", new AttemptReplaced()]);
+        expect(result.calls.length).toBe(2);
+        expect([result.run.status, result.run.error]).toEqual(["running", null]);
+        expect(result.pages).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("ends before a step when a later attempt has the slot", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const gateway = yield* makeGateway([]);
+        const queue = yield* Ref.make(emptyAdmissionState);
+        const memory = yield* Effect.provide(
+          Effect.service(AuditAdmission),
+          memoryAdmission(queue),
+        );
+        const later = { runId: run.id, attempt: startPayload(run).attempt + 1 };
+        const admission = Layer.succeed(AuditAdmission, {
+          ...memory,
+          // The later attempt takes the slot before each step of this one.
+          acquire: (attempt, policy, resume) =>
+            resume
+              ? Effect.andThen(
+                  memory.acquire(later, policy, true),
+                  memory.acquire(attempt, policy, true),
+                )
+              : memory.acquire(attempt, policy, resume),
+        });
+        yield* AuditWorkflow.execute(startPayload(run)).pipe(
+          Effect.provide(
+            AuditWorkflow.toLayer(auditPipeline).pipe(
+              Layer.provide(Layer.merge(gateway.layer, admission)),
+            ),
+          ),
+          Effect.provideService(AuditPipelineConfig, settings),
+        );
+        const after = Option.getOrThrow(yield* (yield* SiteAudits).getRunWithOrder(run.id)).run;
+        expect([after.status, after.error]).toEqual(["running", null]);
+        expect(yield* Ref.get(gateway.calls)).toEqual([]);
+        expect(yield* memory.holds(run.id, 0)).toBe(true);
+      }),
+    ),
+  );
+
+  it.live("stops the runner also when the audit queue does not answer the release", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const gateway = yield* makeGateway([]);
+        const memory = yield* Effect.provide(
+          Effect.service(AuditAdmission),
+          memoryAdmission(yield* Ref.make(emptyAdmissionState)),
+        );
+        const admission = Layer.succeed(AuditAdmission, {
+          ...memory,
+          release: () => Effect.die(new Error("queue unavailable")),
+        });
+        yield* AuditWorkflow.execute(startPayload(run)).pipe(
+          Effect.provide(
+            AuditWorkflow.toLayer(auditPipeline).pipe(
+              Layer.provide(Layer.merge(gateway.layer, admission)),
+            ),
+          ),
+          Effect.provideService(AuditPipelineConfig, settings),
+        );
+        expect(yield* Ref.get(gateway.stopped)).toEqual([run.id]);
+      }),
+    ),
+  );
+
   it.effect("starts a new instance for a queued run whose workflow ended before the claim", () =>
     withWorkflow(
       Effect.gen(function* () {
@@ -409,11 +523,11 @@ describe("review findings of the audit workflow", () => {
         // The audit queue fails while `broken` is set, as in an outage of its object.
         const admission = Layer.succeed(AuditAdmission, {
           ...memory,
-          acquire: (runId, policy, resume) =>
+          acquire: (attempt, policy, resume) =>
             Effect.flatMap(Ref.get(broken), (isBroken) =>
               isBroken
                 ? Effect.die(new Error("queue unavailable"))
-                : memory.acquire(runId, policy, resume),
+                : memory.acquire(attempt, policy, resume),
             ),
         });
         const execute = (payload: ReturnType<typeof startPayload>) =>
