@@ -202,3 +202,34 @@ export const endHydration = (page: Page): Promise<void> =>
 
 export const asked = (page: Page): Promise<ReadonlyArray<string>> =>
   page.evaluate(() => Reflect.get(window, "asked"));
+
+/** Follows a link to a fragment of the page, and waits for the `popstate` event of the link. */
+export const followFragment = (page: Page, id: string): Promise<void> =>
+  page.evaluate(
+    (fragment) =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true });
+        const link = document.createElement("a");
+        link.href = `#${fragment}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }),
+    id,
+  );
+
+/** Pushes a route as the router does, and waits until the browser has its entry. */
+export const pushRoute = (page: Page, path: string): Promise<void> =>
+  page.evaluate(async (next) => {
+    Reflect.get(window, "hydration").history.push(next);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }, path);
+
+/** The entry that the router history reports. */
+export const routerEntry = (
+  page: Page,
+): Promise<{ readonly href: string; readonly index: number; readonly key: string }> =>
+  page.evaluate(() => {
+    const { href, state } = Reflect.get(window, "hydration").history.location;
+    return { href, index: state.__TSR_index, key: state.__TSR_key };
+  });
