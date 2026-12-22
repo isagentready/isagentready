@@ -49,6 +49,12 @@ const listNull = (node: Json): Json => {
     : node;
 };
 
+/** Adds `nullable: true`, except when an `enum` without `null` already excludes `null`. */
+const markNullable = (node: Json): Json => {
+  const values = node["enum"];
+  return Arr.isArray(values) && !Arr.contains(values, null) ? node : { ...node, nullable: true };
+};
+
 /** `anyOf: [X, {type: "null"}]` to X with `nullable: true`, and `null` in the `enum` of X. */
 const liftNullable = (node: Json): Json => {
   const key = unionKey(node);
@@ -60,14 +66,14 @@ const liftNullable = (node: Json): Json => {
   const { [key]: _members, ...outer } = node;
   const [only] = rest;
   if (rest.length !== 1) {
-    return { ...outer, [key]: rest, nullable: true };
+    return markNullable({ ...outer, [key]: rest });
   }
   if (!Predicate.isObject(only)) {
-    return { ...outer, nullable: true };
+    return markNullable(outer);
   }
-  return "$ref" in only
-    ? { ...outer, allOf: [only], nullable: true }
-    : listNull({ ...only, ...outer, nullable: true });
+  return markNullable(
+    "$ref" in only ? { ...outer, allOf: [only] } : { ...listNull(only), ...outer },
+  );
 };
 
 /** `type: ["string", "null"]` to `type: "string"` with `nullable: true`. */
@@ -77,11 +83,8 @@ const liftTypeArray = (node: Json): Json => {
     return node;
   }
   const rest = Arr.filter(type, (entry) => entry !== "null");
-  return {
-    ...node,
-    type: rest.length === 1 ? rest[0] : rest,
-    ...(rest.length < type.length ? { nullable: true } : {}),
-  };
+  const converted = { ...node, type: rest.length === 1 ? rest[0] : rest };
+  return rest.length < type.length ? markNullable(converted) : converted;
 };
 
 const applyMarkers = (node: Json): Json => {

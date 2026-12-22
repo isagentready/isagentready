@@ -31,7 +31,7 @@ Rules of the definition:
 
 - The outputs are Effect schemas. A handler encodes its response with the schema of the endpoint where the endpoint is ported.
 - The inputs are documented with Effect schemas (`operation()` in `contract/operation.ts`), but a handler reads them leniently, as the Phoenix controller does: a wrong query value means the default, a missing parameter gets the problem document of the controller. A strict decoder would answer with the error body of Effect instead.
-- Effect writes OpenAPI 3.1. `toOpenApi30` converts the document: a `null` branch becomes `nullable`, and an `enum` in that branch gets `null`. `examples` becomes `example`, and the markers of `contract/jsonSchema.ts` (`open`, `rawJsonSchema`, `x-one-of`, `x-untyped`, `x-ref-type`) become the keywords that the contract states.
+- Effect writes OpenAPI 3.1. `toOpenApi30` converts the document: a `null` branch becomes `nullable`, and the `enum` of the other branch gets `null`. `examples` becomes `example`, and the markers of `contract/jsonSchema.ts` (`open`, `rawJsonSchema`, `x-one-of`, `x-untyped`, `x-ref-type`) become the keywords that the contract states.
 - A nullable schema with an `enum` lists `null` in the `enum`. OpenAPI 3.0.3 refuses a `null` value without it. A test in `apps/api/test/contract.test.ts` checks the produced document and the baseline.
 
 ## The request frame

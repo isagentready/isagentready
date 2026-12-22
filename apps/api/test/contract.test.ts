@@ -41,6 +41,29 @@ describe("toSchema30", () => {
     expect(toSchema30(values)).toEqual(values);
   });
 
+  it("is not nullable when an enum outside the null branch excludes null", () => {
+    expect(toSchema30({ anyOf: [{ type: "string" }, { type: "null" }], enum: ["x"] })).toEqual({
+      type: "string",
+      enum: ["x"],
+    });
+    expect(
+      toSchema30({ anyOf: [{ type: "string", enum: ["x", "y"] }, { type: "null" }], enum: ["x"] }),
+    ).toEqual({ type: "string", enum: ["x"] });
+    expect(
+      toSchema30({ anyOf: [{ $ref: "#/components/schemas/X" }, { type: "null" }], enum: ["x"] }),
+    ).toEqual({ allOf: [{ $ref: "#/components/schemas/X" }], enum: ["x"] });
+    expect(
+      toSchema30({
+        anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }],
+        enum: ["x"],
+      }),
+    ).toEqual({ anyOf: [{ type: "string" }, { type: "integer" }], enum: ["x"] });
+    expect(toSchema30({ type: ["string", "null"], enum: ["x"] })).toEqual({
+      type: "string",
+      enum: ["x"],
+    });
+  });
+
   it("keeps a nullable reference as allOf, with the type that the contract states", () => {
     expect(
       toSchema30({

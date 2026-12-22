@@ -385,6 +385,14 @@ describe("schema and query decisions", () => {
     });
   });
 
+  it("is not nullable when the enum excludes null", () => {
+    expect(toOpenApi({ type: ["string", "null"], enum: ["a"] })).toEqual({
+      type: "string",
+      nullable: false,
+      enum: ["a"],
+    });
+  });
+
   it("applies each string list filter and the retired flag", () => {
     const all = Result.getOrThrow(listCheckpoints(catalog, {})).count;
     for (const filter of [
