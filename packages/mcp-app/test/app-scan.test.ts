@@ -308,6 +308,25 @@ describe("a running scan", () => {
     }
   });
 
+  it("reads no report after 30 seconds, and reads it after a new click", async () => {
+    for (const [seconds, calls] of [
+      [29, 1],
+      [31, 0],
+      [301, 0],
+    ] as const) {
+      const host = startHost();
+      await host.openSite("isagentready.com");
+      vi.setSystemTime(Date.now() + seconds * 1000);
+      await host.connect();
+      expect(host.state()).toBe(calls === 0 ? "report failed" : "report loading");
+      expect(host.calls()).toHaveLength(calls);
+      if (calls === 0) {
+        await clickButton(host, en.tryAgain);
+        expect(callsOf(host, READ)).toBe(1);
+      }
+    }
+  });
+
   it("shows a failed or canceled scan, and scans again after a click", async () => {
     const host = await withScan(resultFor("started"));
     await vi.advanceTimersByTimeAsync(4000);

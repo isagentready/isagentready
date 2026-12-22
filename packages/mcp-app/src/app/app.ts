@@ -340,8 +340,12 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     state = replace(state, screen);
     const { id } = current(state);
     const isShown = (): boolean => current(state).id === id;
-    await whenConnected();
+    const isInTime = await whenConnected();
     if (!isShown()) {
+      return;
+    }
+    if (!isInTime) {
+      finish(id, noAnswer);
       return;
     }
     const newest = await read(screen.domain, "4.0");
