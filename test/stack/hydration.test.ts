@@ -198,14 +198,19 @@ const backDuringHydration = (options: {
   }).pipe(Effect.scoped);
 
 test(
-  "a Back during a hydration of more than 30 seconds shows the page of the new URL",
+  "the hydration history of the router stays for more than 30 seconds: a Back then shows the page of the new URL",
   Effect.gen(function* () {
-    // Before the fix, a timer ended the hydration after 30 seconds: React error 418.
+    // The test guards two things: the router uses the hydration history, and no timer ends the
+    // hydration. Before the fix, a timer ended it after 30 seconds. The history then reported the
+    // URL of the browser. The locale follows the history, so React hydrated the English HTML with
+    // Dutch text: React error 418. A Back to a page in the same locale does not show this fault.
     const { errors } = yield* backDuringHydration({
-      from: "/en/privacy",
+      from: "/nl/privacy",
       to: "/en/about",
       held: routeChunk("about"),
       longWait: true,
+      // Without the router, the clock moves before a timer exists.
+      afterRouterStart: true,
     });
     expect(errors).toEqual([]);
   }),
