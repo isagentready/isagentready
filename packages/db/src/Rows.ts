@@ -281,6 +281,8 @@ export const MonitoredSiteRow = Schema.Struct({
   updated_at: Schema.Int,
   access_email_key: Schema.NullOr(Schema.String),
   access_email_digest_key_id: Schema.NullOr(Schema.String),
+  /** The time of the last counted proof failure (0019). */
+  ownership_failed_at: Schema.NullOr(Schema.Int),
 });
 
 export type MonitoredSiteRow = typeof MonitoredSiteRow.Type;

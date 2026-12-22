@@ -107,8 +107,8 @@ A presented token with the wrong form gives `None` without a database read (`pre
 | Elixir job | Trigger in the new stack | Function | Retry |
 | --- | --- | --- | --- |
 | `ScheduleJob` (each minute) | one alarm per site Durable Object at `nextAlarmAt` | `runSiteAlarm` | an alarm retry runs the same steps; the compare-and-set on `next_run_at` stops a second run of one slot |
-| ownership rechecks of `ScheduleJob` | the same alarm (`recheck: true`), then a queue message `{ siteId, ifDue: true }` | `recheckOwnership` | With `ifDue`, a recheck in the 5 minutes after another one does nothing, so repeated alarms count one failure. A redelivery by the queue ignores `ifDue`, because it follows a failure. `operational` may retry 3 times; every outcome is safe to repeat. A repeated message after a loss gives `changed` with the unclaimed deliveries of the alert; send them again |
-| `OwnershipVerificationJob` | queue message `{ siteId }` | `recheckOwnership` | as above |
+| ownership rechecks of `ScheduleJob` | the same alarm (`recheck: true`), then a queue message `{ siteId, ifDue: true }` | `recheckOwnership` | With `ifDue`, a recheck in the 5 minutes after another one does nothing, so repeated alarms count one failure. A redelivery by the queue ignores `ifDue`, because it follows a failure. `operational` may retry 3 times; every outcome is safe to repeat. A repeated message after a loss gives the unclaimed deliveries of the alert, with `changed` or `checked`; send them again |
+| `OwnershipVerificationJob` | queue message `{ siteId }` | `recheckOwnership` | The check always runs. Quick repeated failures count one time, see "Ownership proof" |
 | `EvaluateJob` | queue message `{ siteId, runId }` from the scan workflow and from `runSiteAlarm`; a Cron Trigger every 5 minutes with `waitingRunMessages` | `evaluateRun` | idempotent; `waiting` asks for a retry after `EVALUATION_RETRY_SECONDS`; `already_evaluated` gives the deliveries that no worker claimed, so a delivery message that was lost after the batch goes out again |
 | `EmailDeliveryJob` | queue message `{ deliveryId }` | `deliverEmail` | `DeliveryStep`; 5 attempts |
 | `WebhookDeliveryJob` | queue message `{ deliveryId }` | `deliverWebhook` | `DeliveryStep`; 8 attempts, `retry-after` up to 1 hour |
@@ -126,7 +126,7 @@ A presented token with the wrong form gives `None` without a database read (`pre
 4. A quota denial defers the slot by the answer of the quota (1 second to 1 hour). The logical slot (`deferred_scheduled_for`) stays.
 5. A failed batch defers the slot by `failureRetryAt`: as long as the slot is already late, at least 5 minutes and at most 1 hour. A conflict of a site that is still due (for example without a current policy) also defers the slot.
 6. After `scheduled`, the caller sends `{ siteId, runId }` and starts the scan workflow when `scanCreated` is true.
-7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), or the next ownership recheck, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later.
+7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), or the next ownership recheck, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later. A late slot of a site with an expired ownership gives no alarm, because it cannot run. After a new proof, the recheck step or the five-minute Cron Trigger sets the alarm again.
 
 The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 
@@ -136,6 +136,7 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 - DNS: only the TXT record of class IN at `_isagentready.<host>`, with the exact owner name, counts. A CNAME and a record of its target never prove the name. After a match, a random sibling name `_isagentready-<16 hex>.<host>` must not give the challenge, so a wildcard record does not pass.
 - The challenge binds the subject id and its version. The record or file of an earlier owner or version never matches. The domain never caches an answer.
 - A recheck counts only an exact failure (a missing file, a missing record, a wrong value). A status, a timeout, a content type or a redirect only moves the check time.
+- The owner can ask for a recheck at each moment, and the check always runs. After a counted failure, a new exact failure counts only when `ownership_failed_at`, the time of the last counted failure, is 5 minutes old or more. A failure before that time writes nothing, so quick rechecks cannot end the ownership. An outcome that does not count, for example a timeout, does not move `ownership_failed_at`. A passed proof always counts at once and clears it.
 
 ## Webhooks and MCP callbacks
 

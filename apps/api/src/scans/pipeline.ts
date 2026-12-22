@@ -28,6 +28,7 @@ import { currentMethodologyVersion as methodologyVersion } from "@isagentready/s
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Hex from "effect/encoding/Hex";
@@ -184,28 +185,89 @@ const publish = (
 ): Effect.Effect<void, never, ProgressSink> =>
   Effect.flatMap(Effect.service(ProgressSink), (sink) => sink.publish(scanId, update));
 
-/** Asks the scanner queue for a slot. A queued scan shows its position. */
+/** The longest time of a renewal, with its tries. The lease must still cover the run. */
+const RENEWAL_LIMIT = "10 seconds";
+
+/**
+ * The longest time of an admission question with its tries, and of a release.
+ * During a deployment, the stub of Alchemy tries again for about 35 seconds
+ * until the object runs the new code. The limit is longer than that. With the
+ * wait between two questions it stays shorter than `staleMs`, after which a
+ * queued scan loses its place.
+ */
+const QUEUE_LIMIT = "1 minute";
+
+/** Logs a failure of the scanner queue. An interrupt passes through. */
+const loggedQueueFailure =
+  (scanId: string, message: string) =>
+  (cause: Cause.Cause<never>): Effect.Effect<undefined> =>
+    Cause.hasInterrupts(cause)
+      ? Effect.failCause(cause)
+      : Effect.as(
+          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
+          undefined,
+        );
+
+/** Stops a call to the scanner queue at the limit, and logs that. */
+const withQueueLimit =
+  (scanId: string, limit: Duration.Input, message: string) =>
+  <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A | undefined, E, R> =>
+    Effect.timeoutOrElse(call, {
+      duration: limit,
+      orElse: () =>
+        Effect.as(Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId })), undefined),
+    });
+
+/**
+ * Asks the scanner queue for the slot of the scan. A question that fails gets
+ * two more tries on a new stub. `undefined`: the queue gave no answer after
+ * these tries, or within the limit.
+ */
+const askQueue = (scanId: string, resume: boolean, limit: Duration.Input) =>
+  Effect.gen(function* () {
+    const admission = yield* ScanAdmission;
+    const policy = admissionPolicy(yield* PipelineConfig);
+    return yield* Effect.suspend(() => admission.acquire(scanId, policy, resume)).pipe(
+      Effect.sandbox,
+      Effect.retry({
+        times: 2,
+        schedule: Schedule.spaced("1 second"),
+        while: (cause) => !Cause.hasInterrupts(cause),
+      }),
+      Effect.catch(loggedQueueFailure(scanId, "Scanner queue question failed")),
+      withQueueLimit(scanId, limit, "Scanner queue question timed out"),
+    );
+  });
+
+/** Frees the place of the scan. A failure, or no answer in time, only logs: the lease ends. */
+const leaveQueue = (scanId: string) =>
+  Effect.flatMap(Effect.service(ScanAdmission), (admission) =>
+    Effect.suspend(() => admission.release(scanId)).pipe(
+      Effect.catchCause(loggedQueueFailure(scanId, "Scanner queue release failed")),
+      withQueueLimit(scanId, QUEUE_LIMIT, "Scanner queue release timed out"),
+    ),
+  );
+
+/**
+ * Asks the scanner queue for a slot. A queued scan shows its position. A queue
+ * that gives no answer counts as a full queue: the scan fails with the message
+ * of a busy scanner, because a scan must not run without a slot.
+ */
 const admitStep = (scanId: string, name: string, resume: boolean) =>
   Activity.make({
     name,
     success: AdmitOutcome,
     error: InfraError,
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      const admission = yield* ScanAdmission;
-      const scan = yield* scanning.getScan(scanId);
+      const scan = yield* (yield* Scanning).getScan(scanId);
       if (
         Option.isNone(scan) ||
         (scan.value.status !== "pending" && scan.value.status !== "running")
       ) {
-        yield* admission.release(scanId);
+        yield* leaveQueue(scanId);
         return { _tag: "Inactive" as const };
       }
-      const outcome = yield* admission.acquire(
-        scanId,
-        admissionPolicy(yield* PipelineConfig),
-        resume,
-      );
+      const outcome = (yield* askQueue(scanId, resume, QUEUE_LIMIT)) ?? { _tag: "Full" as const };
       if (outcome._tag === "Queued") {
         yield* publish(scanId, { _tag: "Queued", position: outcome.position });
       }
@@ -217,18 +279,13 @@ const admitStep = (scanId: string, name: string, resume: boolean) =>
  * Frees the slot of the scan in the scanner queue, after its container is
  * gone: the next scan needs the instance. A wait that breaks (an object reset)
  * or a container that still runs gives a new try on a new stub. A wait or a
- * release that still fails only logs.
+ * release that still fails, or a release without an answer, only logs.
  */
 const releaseStep = (scanId: string, name: string) =>
   Activity.make({
     name,
     execute: Effect.gen(function* () {
       const gateway = yield* RunnerGateway;
-      const admission = yield* ScanAdmission;
-      const logged = (message: string) =>
-        Effect.catchCause((cause) =>
-          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
-        );
       yield* Effect.suspend(() => gateway.settle(scanId)).pipe(
         Effect.filterOrFail(
           (gone) => gone,
@@ -236,9 +293,11 @@ const releaseStep = (scanId: string, name: string) =>
         ),
         Effect.sandbox,
         Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
-        logged("Runner settle failed"),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Runner settle failed").pipe(Effect.annotateLogs({ scanId, cause })),
+        ),
       );
-      yield* admission.release(scanId).pipe(logged("Scanner queue release failed"));
+      yield* leaveQueue(scanId);
     }),
   });
 
@@ -290,9 +349,6 @@ const startStep = (scanId: string) =>
     }),
   });
 
-/** The longest time of one renewal, with its tries. */
-const RENEWAL_LIMIT = "10 seconds";
-
 /**
  * Renews the slot of the scan before a run. The run step can run five times
  * after D1 or R2 errors, and one lease does not cover five slow runs. Without a
@@ -308,38 +364,9 @@ const RENEWAL_LIMIT = "10 seconds";
  */
 const renewSlot = (scanId: string) =>
   Effect.gen(function* () {
-    const admission = yield* ScanAdmission;
-    const policy = admissionPolicy(yield* PipelineConfig);
-    const logged = (message: string) => (cause: Cause.Cause<never>) =>
-      Cause.hasInterrupts(cause)
-        ? Effect.failCause(cause)
-        : Effect.as(
-            Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
-            undefined,
-          );
-    const answer = yield* Effect.suspend(() => admission.acquire(scanId, policy, true)).pipe(
-      Effect.sandbox,
-      Effect.retry({
-        times: 2,
-        schedule: Schedule.spaced("1 second"),
-        while: (cause) => !Cause.hasInterrupts(cause),
-      }),
-      Effect.catch(logged("Scanner queue renewal failed")),
-      Effect.timeoutOrElse({
-        duration: RENEWAL_LIMIT,
-        orElse: () =>
-          Effect.as(
-            Effect.logWarning("Scanner queue renewal timed out").pipe(
-              Effect.annotateLogs({ scanId }),
-            ),
-            undefined,
-          ),
-      }),
-    );
+    const answer = yield* askQueue(scanId, true, RENEWAL_LIMIT);
     if (!(yield* (yield* Scanning).isRunning(scanId))) {
-      yield* admission
-        .release(scanId)
-        .pipe(Effect.catchCause(logged("Scanner queue release failed")));
+      yield* leaveQueue(scanId);
       return false;
     }
     if (answer !== undefined && answer._tag !== "Granted") {

@@ -171,6 +171,7 @@ describe("Recheck writes", () => {
     ownership_verified_at: 1,
     challenge_expires_at: 1000,
     ownership_failure_count: 2,
+    ownership_failed_at: null,
   };
   const failure = { kind: "exact_failure", reason: "invalid_proof" } as const;
 
@@ -183,6 +184,7 @@ describe("Recheck writes", () => {
           status: "ownership_lost",
           ownership_checked_at: 60,
           ownership_failure_count: 3,
+          ownership_failed_at: 60,
           schedule: null,
           next_run_at: null,
           deferred_scheduled_for: null,
@@ -215,7 +217,7 @@ describe("Recheck writes", () => {
     Effect.gen(function* () {
       const events = (fields: Partial<Parameters<typeof recheckChange>[0]>) =>
         Effect.map(recheckChange({ ...site, ...fields }, { kind: "verified" }, 80), (change) =>
-          change.kind === "update" ? change.events : ["lost"],
+          change.kind === "update" ? change.events : [change.kind],
         );
       expect(yield* events({ status: "pending", ownership_method: "dns" })).toMatchObject([
         { kind: "ownership_verified", data: { method: "dns" } },
@@ -224,13 +226,19 @@ describe("Recheck writes", () => {
         { kind: "ownership_verified", data: { method: "file" } },
       ]);
       expect([yield* events({}), yield* events({ status: "paused" })]).toEqual([[], []]);
-      expect((yield* recheckChange(site, { kind: "verified" }, 80)).changes).toEqual({
-        status: "verified",
-        ownership_verified_at: 80,
-        ownership_checked_at: 80,
-        ownership_expires_at: 80 + 30 * DAY,
-        challenge_expires_at: 80 + 30 * DAY,
-        ownership_failure_count: 0,
+      const failed = { ...site, ownership_failed_at: 70 };
+      expect(yield* recheckChange(failed, { kind: "verified" }, 80)).toEqual({
+        kind: "update",
+        changes: {
+          status: "verified",
+          ownership_verified_at: 80,
+          ownership_checked_at: 80,
+          ownership_expires_at: 80 + 30 * DAY,
+          challenge_expires_at: 80 + 30 * DAY,
+          ownership_failure_count: 0,
+          ownership_failed_at: null,
+        },
+        events: [],
       });
     }),
   );

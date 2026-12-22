@@ -216,6 +216,21 @@ describe("PageScanning.createScans", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("gives the active page scan before a recent one", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const row = yield* target("a.example");
+      yield* completedPageScan(row.id, HOUR);
+      yield* TestClock.adjust(1_000);
+      const [created] = yield* pageScanning.createScans([{ kind: "new", page: row }], {
+        ...version,
+        cooldownMs: 0,
+      });
+      const found = yield* pageScanning.activeOrRecentScan(row.id);
+      expect(Option.map(found, (scan) => scan.id)).toEqual(Option.fromNullishOr(created?.scan.id));
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("does not start a cooldown after a failed or canceled page scan", () =>
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
@@ -317,6 +332,26 @@ describe("PageScanning.createScans", () => {
       );
       expect(second._tag).toBe("@isagentready/db/BatchConflict");
       expect(yield* count("page_targets")).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives each plan its own page scan and target, in the order of the plans", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const created = yield* pageScanning.createScans(
+        [
+          { kind: "new", id: "scan-2", page: page("a.example", "/two/") },
+          { kind: "new", id: "scan-1", page: page("a.example", "/one/") },
+        ],
+        version,
+      );
+      expect(Arr.map(created, ({ scan, target: row }) => [scan.id, row.path])).toEqual([
+        ["scan-2", "/two/"],
+        ["scan-1", "/one/"],
+      ]);
+      expect(Arr.map(created, ({ scan }) => scan.target_id)).toEqual(
+        Arr.map(created, ({ target: row }) => row.id),
+      );
     }).pipe(Effect.provide(layer)),
   );
 
