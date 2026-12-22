@@ -550,6 +550,28 @@ describe("sweepBenchmarks", () => {
   );
 });
 
+type HookServices = Layer.Success<Parameters<typeof benchmarksOutcomesTestRoutes<never>>[0]>;
+
+/** The test routes on the given services, as one function that posts to a route. */
+const hookPoster = (services: Layer.Layer<HookServices>) =>
+  Effect.map(
+    Effect.acquireRelease(
+      Effect.sync(() =>
+        HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(services, true), {
+          disableLogger: true,
+        }),
+      ),
+      (handler) => Effect.promise(handler.dispose),
+    ),
+    (app) => (path: string, params: Readonly<Record<string, unknown>>) =>
+      Effect.promise(() =>
+        app.handler(
+          new Request(`https://api.example/internal/test/runtime/${path}`, { method: "POST" }),
+          Context.make(ParsedBody, { params }),
+        ),
+      ).pipe(Effect.flatMap((response) => Effect.promise((): Promise<unknown> => response.json()))),
+  );
+
 describe("benchmarksOutcomesTestRoutes", () => {
   it.effect("returns 404 for every test route when disabled and serves sweep when enabled", () =>
     Effect.gen(function* () {
@@ -597,7 +619,7 @@ describe("benchmarksOutcomesTestRoutes", () => {
           new Request("https://api.example/internal/test/runtime/benchmarks/sweep", {
             method: "POST",
           }),
-          emptyBody,
+          Context.make(ParsedBody, { params: { due: "rescan" } }),
         ),
       ).pipe(Effect.ensuring(Effect.promise(enabledApp.dispose)));
       expect(sweepResponse.status).toBe(200);
@@ -623,9 +645,10 @@ describe("benchmarksOutcomesTestRoutes", () => {
         );
         const seedParams = {
           domain: "cooldown-check.example",
+          industry: "retail",
           cohortVersion: "cohort-cooldown",
           waveVersion: "wave-cooldown",
-          dueForFinalize: true,
+          dueFor: "hook",
         };
         const app = HttpRouter.toWebHandler(benchmarksOutcomesTestRoutes(hookServices, true), {
           disableLogger: true,
@@ -661,5 +684,175 @@ describe("benchmarksOutcomesTestRoutes", () => {
         expect(Option.isSome(linked) && linked.value.scan_id === started[0]).toBe(true);
       }),
     ),
+  );
+
+  it.live("leaves a seeded wave to the hook sweep when the cron sweep runs before each step", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const recorder = yield* makeRecorder;
+        const sent = yield* Ref.make<ReadonlyArray<BenchmarkSend>>([]);
+        const base = Layer.succeedContext(yield* Layer.build(testServices(recorder)));
+        const benchmarksLayer = Benchmarks.layer.pipe(Layer.provide(base));
+        const hookServices = Layer.mergeAll(
+          base,
+          benchmarksLayer,
+          Outcomes.layer.pipe(Layer.provide(base)),
+          recordingQueue(sent),
+          Layer.succeed(CrawlerSourceFetcher, { fetch: () => Effect.die("unused") }),
+        );
+        const post = yield* hookPoster(hookServices);
+
+        yield* post("benchmarks/seed", {
+          domain: "cron-order.example",
+          industry: "retail",
+          cohortVersion: "cohort-cron-order",
+          waveVersion: "wave-cron-order",
+          dueFor: "hook",
+        });
+
+        yield* Effect.gen(function* () {
+          const idle = { rescansEnqueued: 0, finalized: 0, waiting: 0, failed: 0 };
+          const benchmarks = yield* Benchmarks;
+          const waveStatus = Effect.map(
+            benchmarks.getReportByVersion("wave-cron-order"),
+            Option.map((report) => report.status),
+          );
+
+          // The cron sweep before the first hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* post("benchmarks/sweep", { due: "rescan" })).toEqual({
+            ...idle,
+            rescansEnqueued: 1,
+          });
+
+          const observationId = (yield* Ref.get(sent))[0]?.message.observationId ?? "";
+          const rescan = yield* seedCompletedScan("cron-order.example");
+          yield* benchmarks.linkObservationScan(observationId, {
+            id: rescan.scanId,
+            websiteId: rescan.website.id,
+          });
+
+          // The cron sweep between the end of the scan and the last hook sweep.
+          expect(yield* sweepBenchmarks()).toEqual(idle);
+          expect(yield* waveStatus).toEqual(Option.some("collecting"));
+          expect(yield* post("benchmarks/sweep", { due: "finalize" })).toEqual({
+            ...idle,
+            finalized: 1,
+          });
+          expect(yield* waveStatus).toEqual(Option.some("ready"));
+
+          // A wave that is due for the cron is work of the cron sweep.
+          yield* post("benchmarks/seed", {
+            domain: "cron-wave.example",
+            industry: "news",
+            cohortVersion: "cohort-cron-wave",
+            waveVersion: "wave-cron-wave",
+            dueFor: "cron",
+          });
+          expect(yield* sweepBenchmarks()).toEqual({ ...idle, rescansEnqueued: 1, waiting: 1 });
+        }).pipe(Effect.provide(hookServices));
+      }),
+    ),
+  );
+
+  it.live("leaves the finalize to the second hook sweep when the scan ends during the first", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const recorder = yield* makeRecorder;
+        const base = Layer.succeedContext(yield* Layer.build(testServices(recorder)));
+        const benchmarksLayer = Benchmarks.layer.pipe(Layer.provide(base));
+        const services = Layer.merge(base, benchmarksLayer);
+        // The consumer and the scan are complete before the send of the sweep returns.
+        const instantJobs = benchmarkJobsLayer((messages) =>
+          Effect.forEach(
+            messages,
+            (item) =>
+              Effect.gen(function* () {
+                const message = yield* decodeBenchmarkMessage(item.body);
+                const rescan = yield* seedCompletedScan("fast-scan.example");
+                yield* Effect.flatMap(Benchmarks, (benchmarks) =>
+                  benchmarks.linkObservationScan(message?.observationId ?? "", {
+                    id: rescan.scanId,
+                    websiteId: rescan.website.id,
+                  }),
+                );
+              }),
+            { discard: true },
+          ).pipe(Effect.provide(services), Effect.orDie),
+        );
+        const post = yield* hookPoster(
+          Layer.mergeAll(
+            services,
+            Outcomes.layer.pipe(Layer.provide(base)),
+            instantJobs,
+            Layer.succeed(CrawlerSourceFetcher, { fetch: () => Effect.die("unused") }),
+          ),
+        );
+        yield* post("benchmarks/seed", {
+          domain: "fast-scan.example",
+          industry: "retail",
+          cohortVersion: "cohort-fast-scan",
+          waveVersion: "wave-fast-scan",
+          dueFor: "hook",
+        });
+        const idle = { rescansEnqueued: 0, finalized: 0, waiting: 0, failed: 0 };
+        expect(yield* post("benchmarks/sweep", { due: "rescan" })).toEqual({
+          ...idle,
+          rescansEnqueued: 1,
+        });
+        expect(yield* post("benchmarks/sweep", { due: "finalize" })).toEqual({
+          ...idle,
+          finalized: 1,
+        });
+      }),
+    ),
+  );
+
+  it.live(
+    "leaves the seeded outcomes to the hook when the cron retention runs after the seed",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const recorder = yield* makeRecorder;
+          const sent = yield* Ref.make<ReadonlyArray<BenchmarkSend>>([]);
+          const base = Layer.succeedContext(yield* Layer.build(testServices(recorder)));
+          const cronClock = yield* Clock.Clock;
+          const cronRuns = yield* Ref.make<ReadonlyArray<unknown>>([]);
+          // The daily cron runs its retention between the seed and the retention of the hook.
+          const outcomesLayer = Layer.effect(
+            Outcomes,
+            Effect.map(Outcomes, (real) =>
+              Outcomes.of({
+                ...real,
+                applyRetention: real.applyRetention.pipe(
+                  Effect.provideService(Clock.Clock, cronClock),
+                  Effect.tap((deleted) => Ref.update(cronRuns, (runs) => [...runs, deleted])),
+                  Effect.andThen(real.applyRetention),
+                ),
+              }),
+            ),
+          ).pipe(Layer.provide(Outcomes.layer), Layer.provide(base));
+          const post = yield* hookPoster(
+            Layer.mergeAll(
+              base,
+              Benchmarks.layer.pipe(Layer.provide(base)),
+              outcomesLayer,
+              recordingQueue(sent),
+              Layer.succeed(CrawlerSourceFetcher, { fetch: () => Effect.die("unused") }),
+            ),
+          );
+          expect(yield* post("outcomes/retention", { seedExpired: true })).toEqual({
+            imports: 1,
+            snapshots: 1,
+            passes: 1,
+          });
+          expect(yield* Ref.get(cronRuns)).toEqual([{ imports: 0, snapshots: 0 }]);
+          expect(yield* post("outcomes/retention", { seedExpired: false })).toEqual({
+            imports: 0,
+            snapshots: 0,
+            passes: 1,
+          });
+        }),
+      ),
   );
 });

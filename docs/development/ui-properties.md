@@ -46,7 +46,7 @@ The action generator `exploration` adds these actions to the defaults of Bombadi
 - `submitUrl` fills a URL field (`data-url-input` or `type="url"`) with a value of `URL_FIELD_VALUES` and submits the form. The values are fixture sites and values that the URL validation refuses.
 - `visit` opens a page of `DEEP_LINKS` directly.
 
-The clicks skip the links to the reports of the seeded rankings rows (`isSeededRankingLink`). The seed writes these rows without a stored report, so their report pages answer 503. A scan in the fixture mode never leaves the scan runner container, so a value that Bombadil types reaches no real site.
+The clicks skip the links to the reports of the seeded rankings rows (`isSeededRankingLink`). The seed writes these rows without a stored report, so their report pages answer 503. The seed and the filter use one list of domains, `spec/seededDomains.ts`. Add the domain of a new seeded website there. A scan in the fixture mode never leaves the scan runner container, so a value that Bombadil types reaches no real site.
 
 The nav scan form sends an input without a host, for example an empty field, to `/<locale>/scan`. That page answers 404 on purpose (`scanPath` in `apps/web/src/shell/page-nav.ts`).
 

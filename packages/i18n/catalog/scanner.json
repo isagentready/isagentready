@@ -394,6 +394,20 @@
       }
     },
     {
+      "id": "scanner_a_response_for_this_page_the_d2384126",
+      "context": null,
+      "msgid": "A response for this page (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een antwoord voor deze pagina (de pagina of een redirect) is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft het niet gelezen."
+        ]
+      }
+    },
+    {
       "id": "scanner_a_robots_meta_tag_blocks_indexing_c24bb7cc",
       "msgid": "A robots meta tag blocks indexing.",
       "context": null,
@@ -2146,6 +2160,20 @@
       }
     },
     {
+      "id": "scanner_ai_crawlers_have_path_restrictions_but_73062dfc",
+      "context": null,
+      "msgid": "AI crawlers have path restrictions, but none covers this page or a page that it links.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers hebben padbeperkingen, maar geen daarvan raakt deze pagina of een pagina waarnaar die linkt."
+        ]
+      }
+    },
+    {
       "id": "scanner_ai_crawlers_have_path_restrictions_but_988c6c74",
       "msgid": "AI crawlers have path restrictions, but none covers the homepage or a page that it links.",
       "context": null,
@@ -2156,6 +2184,34 @@
         ],
         "nl": [
           "AI-crawlers hebben padbeperkingen, maar geen daarvan raakt de homepage of een pagina waarnaar die linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_a_0800423e",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch a page that this page links (%{restricted_count}): %{restricted}. Example: %{example_path}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die een pagina waarnaar deze pagina linkt niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_a_3b78305b",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch a page that this page links (%{restricted_count}): %{restricted}. Example: %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die een pagina waarnaar deze pagina linkt niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}."
         ]
       }
     },
@@ -7121,6 +7177,20 @@
       }
     },
     {
+      "id": "scanner_make_each_response_for_this_page_a77818a7",
+      "context": null,
+      "msgid": "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor deze pagina, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden."
+        ]
+      }
+    },
+    {
       "id": "scanner_make_robots_txt_answer_with_http_b66640eb",
       "msgid": "Make /robots.txt answer with HTTP 200 or a 4xx status, never a server error.",
       "context": null,
@@ -7229,6 +7299,20 @@
         ],
         "nl": [
           "Maak de antwoorden van het MCP-endpoint kleiner, bijvoorbeeld met minder tools of kortere beschrijvingen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_this_page_answer_after_at_f6c56ded",
+      "context": null,
+      "msgid": "Make this page answer after at most a few redirects, without a loop.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat deze pagina na hooguit een paar doorverwijzingen antwoorden, zonder lus."
         ]
       }
     },
@@ -8265,6 +8349,34 @@
         ],
         "nl": [
           "Er is geen redactionele, product-, lokale-bedrijfs- of dienstpagina vastgesteld, dus een primair contentschema is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_evaluated_ai_crawler_can_fetch_6b38a275",
+      "context": null,
+      "msgid": "No evaluated AI crawler can fetch this page: %{disallowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen van de onderzochte AI-crawlers kan deze pagina ophalen: %{disallowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_evaluated_ai_crawler_can_fetch_a00b352e",
+      "context": null,
+      "msgid": "No evaluated AI crawler can fetch this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen van de onderzochte AI-crawlers kan deze pagina ophalen."
         ]
       }
     },
@@ -10947,6 +11059,20 @@
       }
     },
     {
+      "id": "scanner_robots_txt_blocks_some_ai_crawlers_4063ebd6",
+      "context": null,
+      "msgid": "robots.txt blocks some AI crawlers from this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt blokkeert sommige AI-crawlers voor deze pagina."
+        ]
+      }
+    },
+    {
       "id": "scanner_robots_txt_blocks_some_ai_crawlers_d3b305e1",
       "msgid": "robots.txt blocks some AI crawlers.",
       "context": null,
@@ -10957,6 +11083,20 @@
         ],
         "nl": [
           "robots.txt blokkeert een deel van de AI-crawlers."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_can_block_ai_crawlers_a929b9e4",
+      "context": null,
+      "msgid": "robots.txt can block AI crawlers from this page or from a page that it links to.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt kan AI-crawlers blokkeren voor deze pagina of voor een pagina waar deze pagina naar linkt."
         ]
       }
     },
@@ -12099,6 +12239,104 @@
         ],
         "nl": [
           "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_23af0770",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_5452837f",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_6bdcde39",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_c88eee3a",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_da913a6a",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Blocked from a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_e083a36f",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_e1ecc8c0",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },
@@ -13721,6 +13959,20 @@
       }
     },
     {
+      "id": "scanner_the_markdown_response_of_this_page_18758a1e",
+      "context": null,
+      "msgid": "The Markdown response of this page is not complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Markdown-antwoord van deze pagina is niet compleet."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_markdown_version_could_not_be_94cbe225",
       "msgid": "The Markdown version could not be fetched.",
       "context": null,
@@ -14990,6 +15242,20 @@
         ],
         "nl": [
           "De scanner kon de homepage niet laden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_load_this_45b868ef",
+      "context": null,
+      "msgid": "The scanner could not load this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon deze pagina niet laden."
         ]
       }
     },
@@ -16282,6 +16548,34 @@
       }
     },
     {
+      "id": "scanner_this_page_answers_with_a_bot_9d88c5fa",
+      "context": null,
+      "msgid": "This page answers with a bot challenge.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina antwoordt met een botcontrole."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_does_not_serve_markdown_2814cb8c",
+      "context": null,
+      "msgid": "This page does not serve Markdown on request.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina geeft geen Markdown op verzoek."
+        ]
+      }
+    },
+    {
       "id": "scanner_this_page_is_not_demonstrably_editorial_e8356dd2",
       "context": null,
       "msgid": "This page is not demonstrably editorial, so editorial freshness is not applicable.",
@@ -16292,6 +16586,62 @@
         ],
         "nl": [
           "Deze pagina is niet aantoonbaar redactioneel, dus redactionele versheid is niet van toepassing."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_from_https_to_7be4dabb",
+      "context": null,
+      "msgid": "This page redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina stuurt door van HTTPS naar HTTP. De scanner volgt geen doorverwijzing naar een onveilige URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_in_a_loop_99787d51",
+      "context": null,
+      "msgid": "This page redirects in a loop or too many times, so the scanner did not reach a page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina stuurt in een lus of te vaak door, dus de scanner heeft geen pagina bereikt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_refuses_automated_requests_c0775dad",
+      "context": null,
+      "msgid": "This page refuses automated requests.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina weigert geautomatiseerde verzoeken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_returned_an_http_error_dc8ea630",
+      "context": null,
+      "msgid": "This page returned an HTTP error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf een HTTP-fout."
         ]
       }
     },

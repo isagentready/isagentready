@@ -8,10 +8,12 @@
  * `/wp-admin/`) does not limit what an agent reads from the site.
  */
 import * as Arr from "effect/Array";
+import type { ScanTarget } from "../../checker.ts";
 import { trim } from "../../elixir.ts";
 import { robotMatchTarget } from "../../helpers.ts";
 import { parseDocument } from "../../html/parser.ts";
-import { elementsInOrder, getAttribute } from "../../html/query.ts";
+import { documentBaseUrl, resolveUrlAttribute } from "../../html/document-url.ts";
+import { elementsInOrder, filterOut, getAttribute } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
 import { mergeUri, newUri, uriToString } from "../../uri.ts";
 
@@ -28,15 +30,28 @@ const resolve = (base: string, href: string): string | undefined => {
   return merged === undefined ? undefined : uriToString({ ...merged, fragment: undefined });
 };
 
-/** The homepage path and the paths of its same-origin `<a href>` links, without duplicates. */
-export const linkedPaths = (html: string, pageUrl: string): ReadonlyArray<string> => {
+/**
+ * The homepage path and the paths of its same-origin `<a href>` links, without
+ * duplicates. For the target `page`, a link resolves as in a browser: against
+ * the base element, and not inside a `<template>`.
+ */
+export const linkedPaths = (
+  html: string,
+  pageUrl: string,
+  target: ScanTarget = "site",
+): ReadonlyArray<string> => {
   const seen = new Set<string>([robotMatchTarget(pageUrl)]);
-  for (const element of elementsInOrder(parseDocument(html))) {
+  const parsed = parseDocument(html);
+  const document = target === "page" ? filterOut(parsed, "template") : parsed;
+  const baseUrl = target === "page" ? documentBaseUrl(document, pageUrl) : pageUrl;
+  const resolveHref = (href: string): string | undefined =>
+    target === "page" ? resolveUrlAttribute(href, baseUrl)?.href : resolve(baseUrl, href);
+  for (const element of elementsInOrder(document)) {
     if (seen.size > maxLinkedPaths) {
       break;
     }
     const href = element.tag === "a" ? getAttribute(element, "href") : undefined;
-    const url = href === undefined ? undefined : resolve(pageUrl, href);
+    const url = href === undefined ? undefined : resolveHref(href);
     if (url !== undefined && sameOrigin(pageUrl, url)) {
       seen.add(robotMatchTarget(url));
     }

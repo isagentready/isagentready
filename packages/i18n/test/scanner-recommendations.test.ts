@@ -43,6 +43,8 @@ const scannerRecommendations: ReadonlyArray<string> = [
   'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
   "Check that robots.txt allows the pages that AI agents need.",
   "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+  "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+  "Make this page answer after at most a few redirects, without a loop.",
   "Redirect HTTPS requests to an HTTPS URL.",
   "Make the homepage answer after at most a few redirects, without a loop.",
   "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
