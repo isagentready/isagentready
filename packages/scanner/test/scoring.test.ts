@@ -383,6 +383,18 @@ describe("score_scan/2", () => {
     expect(outcome.score_components.emerging.score).toBe(0);
   });
 
+  it("counts a checkpoint that always applies on a scan without the website surface", () => {
+    const categories = withRequiredCategories([
+      {
+        category: "discovery",
+        checkpoints: [checkpoint("1.1", "fail", 0, 10), checkpoint("1.2")],
+      },
+    ]);
+    const outcome = scored(categories, { methodologyVersion: "2026-08-24", surfaces: ["api"] });
+    expect(findCategory(outcome, "discovery")?.max_score).toBe(20);
+    expect(outcome.overall_score).toBeLessThan(100);
+  });
+
   it("missing AI Catalog never changes the live API stable-core denominator", () => {
     const categories = withRequiredCategories([
       {

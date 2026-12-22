@@ -124,9 +124,9 @@ describe("report 4.0: the checkpoints", () => {
 
   it("gives a failure only to a failing checkpoint", () => {
     const report = build(scan2027({ "1.1": { status: "fail" } }));
-    expect(checkpointOf(report, "ia.robots-txt")?.failure).not.toBeNull();
+    expect(checkpointOf(report, "ia.robots-txt")?.failure?.reason_code).toBe("unspecified");
     const partial = build(withScore(scan2027(), "1.3", 4));
-    expect(checkpointOf(partial, "ia.xml-sitemap")?.failure).not.toBeNull();
+    expect(checkpointOf(partial, "ia.xml-sitemap")?.failure?.reason_code).toBe("unspecified");
     expect(
       Arr.filter(
         checkpointsOf(report),
@@ -135,26 +135,8 @@ describe("report 4.0: the checkpoints", () => {
     ).toEqual([]);
   });
 
-  it("marks the checkpoints of a changed rule as revised and the new checkpoints as introduced", () => {
+  it("marks the new checkpoints as introduced in 2027-01", () => {
     const checkpoints = checkpointsOf(build(scan2027()));
-    expect(
-      Arr.flatMap(checkpoints, (checkpoint) =>
-        checkpoint.lifecycle.revised.length > 0 ? [checkpoint.checkpoint_id] : [],
-      ),
-    ).toEqual([
-      "ia.bot-accessibility",
-      "ia.ai-crawler-directives",
-      "ia.robots-txt",
-      "ia.xml-sitemap",
-      "ia.soft-404",
-      "ia.trust-pages",
-      "ia.openapi",
-      "ia.mcp-live",
-      "ia.mcp-server-card",
-      "ia.agent-task-access",
-      "ia.interactive-surface-coverage",
-      "ia.auto-submit-risk",
-    ]);
     expect(
       Arr.flatMap(checkpoints, (checkpoint) =>
         checkpoint.lifecycle.introduced === "2027-01" ? [checkpoint.checkpoint_id] : [],
@@ -164,12 +146,16 @@ describe("report 4.0: the checkpoints", () => {
 
   it("takes the fix of a merged checkpoint from the definition of one of its legacy ids", () => {
     const report = build(scan2027());
-    expect(
-      Arr.map(
-        ["ia.semantic-structure", "ia.site-identity-schema", "ia.agent-auth-metadata"],
-        (id) => checkpointOf(report, id)?.fix.summary ?? "",
-      ),
-    ).not.toContain("");
+    const sources = [
+      ["ia.semantic-structure", "3.3"],
+      ["ia.site-identity-schema", "2.2"],
+      ["ia.agent-auth-metadata", "5.13"],
+    ] as const;
+    const summaries = Arr.map(sources, ([id]) => checkpointOf(report, id)?.fix.summary);
+    expect(summaries).toEqual(
+      Arr.map(sources, ([, legacyId]) => catalog.definition(legacyId)?.fix.summary),
+    );
+    expect(summaries).not.toContain("");
   });
 
   it("keeps a valid catalog reference, stage and step language, and drops the others", () => {

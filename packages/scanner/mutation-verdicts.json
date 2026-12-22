@@ -597,16 +597,6 @@
       "note": "scoring.ts: `recalculateCore` tests that the category belongs to the version. A category outside the version is unexpected, and `isCategoryUnavailable` gives 0 points for it too."
     },
     {
-      "review_key": "8dbfa5b9caff0cc6",
-      "verdict": "equivalent",
-      "note": "scoring.ts: `ruleApplies` accepts an `always` rule. Each `always` rule has the surfaces `[\"website\"]`, and the surfaces of every scan hold `website`, so the surface test accepts the rule too."
-    },
-    {
-      "review_key": "7dd57b7c284be4be",
-      "verdict": "equivalent",
-      "note": "scoring.ts: `ruleApplies` accepts an `always` rule. Each `always` rule has the surfaces `[\"website\"]`, and the surfaces of every scan hold `website`, so the surface test accepts the rule too."
-    },
-    {
       "review_key": "f87166dccf19a29c",
       "verdict": "equivalent",
       "note": "scoring.ts: `pointsOf` scales the checker points to the points of the rule. No registered version gives a rule points, so the function returns the checker points before this test."

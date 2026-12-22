@@ -215,9 +215,10 @@ describe("methodology 2027-01 against its decision list", () => {
       const section = Arr.findFirst(decisionRows, (row) =>
         Str.startsWith(row.section, `${headlineCategoryLabels[category.id]} (headline, weight `),
       );
-      expect(section._tag === "Some" ? section.value.section : "").toContain(
-        `weight ${category.weight}`,
+      const weight = /\(headline, weight (\d+)/.exec(
+        section._tag === "Some" ? section.value.section : "",
       );
+      expect(Number(weight?.[1])).toBe(category.weight);
     }
   });
 
