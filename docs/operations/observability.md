@@ -16,6 +16,7 @@ Workers Observability replaces Sentry for the TypeScript stack (decision of 2026
 - The Website Worker keeps no invocation log and no trace. Cloudflare stores the request URL in both (the message of the invocation log, `url.full` and `url.path` of the fetch span). The URL of a report download, an e-mail verification, a monitoring access link and a site audit access link holds a token.
 - Both Workers set `redactQueryString`: Cloudflare removes the query string of each request URL in logs and traces.
 - The API Worker receives no token in a URL. The Website Worker sends the report download token in the `x-report-download-token` header (`RenderRoutes.ts`).
+- The invocation logs hold the request headers. Cloudflare redacts the value of `cookie`, `set-cookie` and each header with `auth`, `jwt`, `key`, `secret` or `token` in its name. Give a header that carries a token or a session one of these words, for example `x-monitoring-session-token`. [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 
 ## Alerts
 
