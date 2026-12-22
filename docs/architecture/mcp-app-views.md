@@ -1,0 +1,46 @@
+# MCP App views
+
+`packages/mcp-app` holds the views that an MCP Apps host shows in an iframe. At this time there is one view: version 2 of the scorecard, `ui://isagentready/score-report-v2.html`.
+
+| Part | Files |
+| --- | --- |
+| The bridge client | `src/bridge.ts` |
+| The scorecard | `src/scorecard/` |
+| The HTML for the Worker | `src/views.ts` and the generated `src/views.json` |
+| The build | `scripts/views.ts`, `scripts/build.ts`, `scripts/vite-plugin.ts` |
+| The fake host | `fake-host/` |
+
+The browser code imports no Effect. A lint rule refuses the import.
+
+## The build
+
+`scripts/build.ts` bundles and minifies the script and the style of each view with esbuild. It writes one HTML string for each view to `src/views.json`. Git ignores this file. `pnpm install` and `pnpm generate` write it. The Vite plugin writes it before the tests of `packages/mcp-app` and `apps/api`.
+
+The HTML has one slot for a JSON config. The Worker fills the slot for each request with the base URL of the site and the texts in `en` and `nl`.
+
+## The bridge client
+
+`connectBridge` speaks the MCP Apps protocol `2026-01-26`: JSON-RPC over `postMessage`.
+
+- `parentPort` accepts a message only when `event.source` is the parent window. Another window can also post to the view, so do not loosen this check.
+- The client sends `ui/initialize`. `ui/notifications/initialized` is the first message after the answer. This step has no timeout, so a slow host can still connect.
+- `callTool`, `openLink` and `updateModelContext` give a `BridgeReply`: a value, or a failure with a `kind`. They never reject.
+- A tool call ends after 30 seconds, or after the time that the caller gives. A model context update ends after 10 seconds. `openLink` has no timeout, because the host can ask the user first.
+- The client ignores an answer that arrives after the timeout. An answer of another shape gives the failure `malformed`. Arguments that `postMessage` cannot copy give the failure `not_sent`.
+- The client does not compare the protocol version of the host with its own version. A host with a newer version can still show the view.
+- `ui/resource-teardown` ends the connection. Each open request gives the failure `closed`, and later notifications do nothing. The client still answers a `ping` and a second teardown.
+- `openLink` checks the capability `openLinks`. The other two requests check no capability: the stable protocol has none for the model context, and a host can support a method that it does not announce. A host without support answers with an error, and the client gives the failure `refused`.
+
+The package does not use the SDK `@modelcontextprotocol/ext-apps`. Measured on 2026-12-22 with version 2.2.0 and esbuild: a minimal view with the SDK is 220 KB minified (59 KB with gzip). The complete scorecard is 17 KB (7 KB with gzip). The size limit of a host is not known. The license of the SDK (MIT, in transition to Apache-2.0) is not the reason.
+
+## The fake host
+
+`fakeHostPage` of `@isagentready/mcp-app/fake-host` gives a page that acts as a host for one view. The iframe has the sandbox `allow-scripts` and the default content security policy of the specification. A strict host sends nothing before `ui/notifications/initialized`. The setup gives the tool result, the host context, the capabilities and the answer to each request, with a delay or without an answer.
+
+`test/fixtures/tool-results.json` holds one recorded tool result for each state, for domains of the product only. `apps/api/test/mcp-view-fixtures.test.ts` fails when a field of the current results is not in the recording, or the reverse. The header of that test has the command for a new recording.
+
+To look at each state in a browser, run this command and open the file that it prints. A toolbar selects the state, the theme and the width.
+
+```bash
+pnpm --filter @isagentready/mcp-app fake-host
+```

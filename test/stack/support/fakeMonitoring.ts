@@ -6,13 +6,13 @@
  * a real e-mail or asks a real resolver. Both resolvers receive the same query.
  */
 import * as Arr from "effect/Array";
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type * as Scope from "effect/Scope";
 import { serveFixture } from "./fixtureHttp.ts";
+import { laneServers } from "./laneServers.ts";
 
 /** One e-mail that reached the fake Resend API. */
 interface CapturedEmail {
@@ -140,10 +140,9 @@ const respond = (state: FakeState, request: RawRequest): Reply => {
   return { status: 404, body: "{}" };
 };
 
-/** Starts the fake providers on `STACK_MONITORING_PORT` for the scope. */
+/** Starts the fake providers at `MONITORING_TEST_HTTP_BASE` for the scope. */
 export const startFakeMonitoring: Effect.Effect<FakeMonitoring, never, Scope.Scope> = Effect.gen(
   function* () {
-    const port = yield* Effect.orDie(Config.Int("STACK_MONITORING_PORT"));
     const state: FakeState = {
       emails: new Array<CapturedEmail>(),
       txt: new Map<string, ReadonlyArray<string>>(),
@@ -155,7 +154,7 @@ export const startFakeMonitoring: Effect.Effect<FakeMonitoring, never, Scope.Sco
       },
       failedEmailCount: () => state.failedAttempts,
     };
-    yield* serveFixture(port, (request) => respond(state, request));
+    yield* serveFixture(laneServers.monitoring, (request) => respond(state, request));
     return state;
   },
 );

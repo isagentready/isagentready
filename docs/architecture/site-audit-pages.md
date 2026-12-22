@@ -133,7 +133,7 @@ Every fetch of an audited page runs in the audit runner container on the pinned 
 
 ### Requests per audit
 
-The response cache lasts the whole run. The engine of the audit runner container keeps it between the steps of a run, and the first step shares it with the page steps. So a site-level resource (robots.txt, a sitemap, llms.txt, a well-known file, the home page) is fetched once per run. A crawl page is fetched once for its own step; its scan then reads the cached answer. A new container (after a step deadline or a crash) starts with an empty cache, so the resources of the run are fetched again once. The cache keeps at most 4 096 answers and 48 MB; an answer over that bound is fetched again when a later page needs it.
+The response cache lasts the whole run. The engine of the audit runner container keeps it between the steps of a run, and the first step shares it with the page steps. So a site-level resource (robots.txt, a sitemap, llms.txt, a well-known file, the home page) is fetched once per run. A crawl page is fetched once for its own step; its scan then reads the cached answer. A new container (after a step deadline or a crash) starts with an empty cache, so the resources of the run are fetched again once. The cache keeps at most 4 096 answers and 48 MB. It counts the UTF-8 bytes of a body text and of a JSON value. An answer over that bound is fetched again when a later page needs it.
 
 Measured on 2026-12-02 with the real checkers on a site of five pages (`packages/site-audits/test/request-count.test.ts`, one run, deterministic):
 

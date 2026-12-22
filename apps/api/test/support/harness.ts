@@ -12,6 +12,7 @@ import { McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
 import { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
 import { Outcomes } from "@isagentready/db/Outcomes";
+import { PageScanning } from "@isagentready/db/PageScanning";
 import { Rankings } from "@isagentready/db/Rankings";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
@@ -43,7 +44,12 @@ import {
 } from "../../src/scanPage/services.ts";
 import { LeadActions, leadActions } from "../../src/reportMail/actions.ts";
 import { ScanControl } from "../../src/scans/cancel.ts";
-import { ScanCreationFailed, ScanWorkflows } from "../../src/scans/initiation.ts";
+import {
+  ScanCreationFailed,
+  ScanWorkflows,
+  type WorkflowControl,
+} from "../../src/scans/initiation.ts";
+import { PageScanWorkflows } from "../../src/scans/pageInitiation.ts";
 import { ProgressSink } from "../../src/scans/pipeline.ts";
 import { consume, type CounterStore, refund, ScanQuota } from "../../src/scans/quota.ts";
 import { acquireLease, releaseLease, ToolRunLeases } from "../../src/tools/lease.ts";
@@ -54,6 +60,8 @@ export interface Recorder {
     ReadonlyArray<{ readonly scanId: string; readonly update: ProgressUpdate }>
   >;
   readonly started: Ref.Ref<ReadonlyArray<string>>;
+  /** The page scans whose workflow started. */
+  readonly startedPages: Ref.Ref<ReadonlyArray<string>>;
   readonly live: Ref.Ref<ReadonlySet<string>>;
   readonly stopped: Ref.Ref<ReadonlyArray<string>>;
   readonly tokens: Map<string, string>;
@@ -71,6 +79,7 @@ export const makeRecorder: Effect.Effect<Recorder> = Effect.gen(function* () {
       ReadonlyArray<{ readonly scanId: string; readonly update: ProgressUpdate }>
     >([]),
     started: yield* Ref.make<ReadonlyArray<string>>([]),
+    startedPages: yield* Ref.make<ReadonlyArray<string>>([]),
     live: yield* Ref.make<ReadonlySet<string>>(new Set()),
     stopped: yield* Ref.make<ReadonlyArray<string>>([]),
     tokens: new Map(),
@@ -194,10 +203,12 @@ export type TestServices =
   | ProgressSink
   | ScanAdmission
   | ScanWorkflows
+  | PageScanWorkflows
   | ScanControl
   | ScanQuota
   | ScanDocumentStore
   | Scanning
+  | PageScanning
   | Monitoring
   | MonitoringAccess
   | Outcomes
@@ -214,6 +225,22 @@ export type TestServices =
   | ToolRunnerGateway
   | ToolRunLeases;
 
+/** Workflows that record their starts. A started workflow is live. */
+const workflowDouble = (
+  recorder: Recorder,
+  started: Ref.Ref<ReadonlyArray<string>>,
+  options: { readonly failStart?: boolean },
+): WorkflowControl => ({
+  isLive: (scanId) => Effect.map(Ref.get(recorder.live), (live) => live.has(scanId)),
+  start: (scanId) =>
+    options.failStart === true
+      ? Effect.fail(new ScanCreationFailed({ reason: "engine down" }))
+      : Effect.andThen(
+          Ref.update(started, (all) => [...all, scanId]),
+          Ref.update(recorder.live, (live) => new Set([...live, scanId])),
+        ),
+});
+
 export const testServices = (
   recorder: Recorder,
   options: { readonly failStart?: boolean; readonly failMail?: boolean } = {},
@@ -223,16 +250,8 @@ export const testServices = (
       publish: (scanId, update) =>
         Ref.update(recorder.updates, (all) => [...all, { scanId, update }]),
     }),
-    Layer.succeed(ScanWorkflows, {
-      isLive: (scanId) => Effect.map(Ref.get(recorder.live), (live) => live.has(scanId)),
-      start: (scanId) =>
-        options.failStart === true
-          ? Effect.fail(new ScanCreationFailed({ reason: "engine down" }))
-          : Effect.andThen(
-              Ref.update(recorder.started, (all) => [...all, scanId]),
-              Ref.update(recorder.live, (live) => new Set([...live, scanId])),
-            ),
-    }),
+    Layer.succeed(ScanWorkflows, workflowDouble(recorder, recorder.started, options)),
+    Layer.succeed(PageScanWorkflows, workflowDouble(recorder, recorder.startedPages, options)),
     Layer.succeed(ScanControl, {
       registerCancelToken: (scanId, hash) =>
         Effect.sync(() => {
@@ -294,6 +313,7 @@ export const testServices = (
       withDatabase(
         Layer.mergeAll(
           Scanning.layer,
+          PageScanning.layer,
           Monitoring.layer,
           MonitoringAccess.layer,
           Outcomes.layer,
