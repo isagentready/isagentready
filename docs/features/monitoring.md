@@ -276,8 +276,9 @@ large, a file that is not CSV, or more than one file.
 
 - Outbound proof checks and webhooks use `Isagentready.OutboundTransport`. It
   pins the resolved address and blocks private networks.
-- After 3 failed proof checks in a row, the site moves to `ownership_lost`
-  and its schedule stops.
+- After 3 counted proof failures in a row, the site moves to `ownership_lost`
+  and its schedule stops. A second or third failure counts only when the last
+  check is 5 minutes old or more.
 - When the proof is expired or lost, token routes that need a current proof
   return `404` until the owner proves ownership again.
 - Concurrent requests on one site take row locks. Tests in

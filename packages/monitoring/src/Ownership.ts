@@ -18,6 +18,7 @@ import type { RequestError } from "@isagentready/outbound-transport/errors";
 import { hmacSha256, utf8 } from "./Crypto.ts";
 import type { ProofFailureReason } from "./Errors.ts";
 import { opaqueKey } from "./EventData.ts";
+import { RECHECK_INTERVAL_MS } from "./Schedule.ts";
 import type { SecretKey } from "./Secrets.ts";
 import { isoMicros } from "./Values.ts";
 
@@ -278,8 +279,20 @@ const verifiedChange = (site: RecheckSite, now: number): Effect.Effect<RecheckCh
     };
   });
 
+/** True less than `RECHECK_INTERVAL_MS` after the last check of a site. */
+export const inRecheckPause = (
+  site: Pick<MonitoredSiteRow, "ownership_checked_at">,
+  now: number,
+): boolean =>
+  site.ownership_checked_at !== null && now < site.ownership_checked_at + RECHECK_INTERVAL_MS;
+
 const failureChange = (site: RecheckSite, now: number): Effect.Effect<RecheckChange> =>
   Effect.gen(function* () {
+    if (site.ownership_failure_count > 0 && inRecheckPause(site, now)) {
+      // The owner can ask for many checks in a short time. They count as one
+      // failure. The check time stays, so they do not extend the pause.
+      return { kind: "update", changes: {}, events: [] };
+    }
     const failures = site.ownership_failure_count + 1;
     if (failures < OWNERSHIP_FAILURE_LIMIT) {
       return {

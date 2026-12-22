@@ -31,6 +31,7 @@ import {
   isDue,
   ownershipRecheckAt,
   quotaRetryAt,
+  RECHECK_INTERVAL_MS,
 } from "../src/Schedule.ts";
 import { testSecrets } from "../src/Secrets.ts";
 import { presentedTokenDigest, signLink, verifyLink, issueToken } from "../src/Tokens.ts";
@@ -299,17 +300,17 @@ describe("Ownership by file", () => {
       const second = yield* recheckChange(
         site,
         { kind: "exact_failure", reason: "file_not_found" },
-        50,
+        5 + RECHECK_INTERVAL_MS,
       );
       expect(second).toEqual({
         kind: "update",
-        changes: { ownership_checked_at: 50, ownership_failure_count: 2 },
+        changes: { ownership_checked_at: 5 + RECHECK_INTERVAL_MS, ownership_failure_count: 2 },
         events: [],
       });
       const third = yield* recheckChange(
         { ...site, ownership_failure_count: 2 },
         { kind: "exact_failure", reason: "invalid_proof" },
-        60,
+        5 + RECHECK_INTERVAL_MS,
       );
       expect(third.kind).toBe("ownership_lost");
       expect(third.changes).toMatchObject({
@@ -341,6 +342,39 @@ describe("Ownership by file", () => {
         ownership_failure_count: 0,
         ownership_expires_at: 80 + 30 * DAY,
       });
+    }),
+  );
+});
+
+describe("the pause between counted failures", () => {
+  const site = {
+    id: "s",
+    status: "verified" as const,
+    ownership_token_version: 1,
+    ownership_method: "file" as const,
+    ownership_checked_at: 1000,
+    ownership_verified_at: 1,
+    challenge_expires_at: 1000,
+    ownership_failure_count: 2,
+  };
+  const failed = { kind: "exact_failure", reason: "file_not_found" } as const;
+
+  it.effect("does not count a failure soon after a counted failure", () =>
+    Effect.gen(function* () {
+      const early = yield* recheckChange(site, failed, 999 + RECHECK_INTERVAL_MS);
+      // The check time stays, so repeated checks do not extend the pause.
+      expect(early).toEqual({ kind: "update", changes: {}, events: [] });
+      const due = yield* recheckChange(site, failed, 1000 + RECHECK_INTERVAL_MS);
+      expect(due.kind).toBe("ownership_lost");
+    }),
+  );
+
+  it.effect("counts the first failure at once, and accepts a proof at once", () =>
+    Effect.gen(function* () {
+      const first = yield* recheckChange({ ...site, ownership_failure_count: 0 }, failed, 1001);
+      expect(first.changes).toEqual({ ownership_checked_at: 1001, ownership_failure_count: 1 });
+      const verified = yield* recheckChange(site, { kind: "verified" }, 1001);
+      expect(verified.changes).toMatchObject({ status: "verified", ownership_failure_count: 0 });
     }),
   );
 });
