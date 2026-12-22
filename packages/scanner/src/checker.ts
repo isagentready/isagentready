@@ -29,6 +29,13 @@ export interface FetchResultSummary {
   readonly ssl_valid: boolean;
 }
 
+/**
+ * What a scan measures. `site` runs each checkpoint and takes the scanned page
+ * as the home page. `page` runs only the checkpoints with the scope `page`
+ * (`VersionCheckpoint.scope`) on one URL with a path.
+ */
+export type ScanTarget = "site" | "page";
+
 export interface CheckerInput {
   /**
    * The first argument of `check/4`: the final URL for `agent_protocols`, the
@@ -56,6 +63,8 @@ export interface CheckerInput {
   readonly completed: ReadonlyArray<CategoryResult>;
   /** The checker rules of the methodology version of the scan. */
   readonly rules: CheckerRules;
+  /** Default: `site`. */
+  readonly target?: ScanTarget;
 }
 
 /**
@@ -70,12 +79,16 @@ export interface Checker {
 
 export interface TrainingExposureInput {
   readonly url: string;
+  /** The URL after redirects. A page target judges this URL. Default: `url`. */
+  readonly finalUrl?: string;
   readonly html: string;
   readonly headers: Headers;
   /** `include_common_crawl`. The scanner passes `false`. */
   readonly includeCommonCrawl: boolean;
   /** The checker rules of the methodology version of the scan. */
   readonly rules: CheckerRules;
+  /** Default: `site`. */
+  readonly target?: ScanTarget;
 }
 
 /** The informational training exposure checker. */

@@ -6,7 +6,8 @@ import * as Arr from "effect/Array";
 import { byteSize, downcase, splitWords, trim } from "../../elixir.ts";
 import type { Headers } from "../../fetcher.ts";
 import { type HtmlElement, parseDocument } from "../../html/parser.ts";
-import { find, getAttribute } from "../../html/query.ts";
+import { documentBaseUrl, resolveUrlAttribute } from "../../html/document-url.ts";
+import { filterOut, find, getAttribute } from "../../html/query.ts";
 import { type LinkValue, linksFromHeaders } from "../../link-header.ts";
 import { sameOrigin } from "../../origin.ts";
 import { mergeUri, newUri, uriToString } from "../../uri.ts";
@@ -24,8 +25,12 @@ export interface ResourceLink {
   readonly source: LinkSource;
 }
 
-const htmlEntry = (element: HtmlElement, source: LinkSource): ResourceLink => ({
-  target: getAttribute(element, "href") ?? "",
+const htmlEntry = (
+  element: HtmlElement,
+  source: LinkSource,
+  hrefOf: (href: string) => string,
+): ResourceLink => ({
+  target: hrefOf(getAttribute(element, "href") ?? ""),
   rels: splitWords(downcase(getAttribute(element, "rel") ?? "")),
   params: new Map([["type", getAttribute(element, "type") ?? ""]]),
   anchor: undefined,
@@ -35,13 +40,26 @@ const htmlEntry = (element: HtmlElement, source: LinkSource): ResourceLink => ({
 /**
  * `entries/2`: the RFC 8288 links of the headers, then the `link` elements
  * of the head, then the other `a` and `link` elements, at most 100 in all.
+ *
+ * For a page target, `browserUrl` is the URL of the page. The target of an
+ * element is then the URL that a browser opens: it resolves against the base
+ * element, and an element inside a `<template>` does not count. A header link
+ * resolves against the page itself (RFC 8288).
  */
-export const resourceLinks = (html: string, headers: Headers): ReadonlyArray<ResourceLink> => {
+export const resourceLinks = (
+  html: string,
+  headers: Headers,
+  browserUrl?: string,
+): ReadonlyArray<ResourceLink> => {
   const headerLinks = Arr.map(
     linksFromHeaders(headers, { maxEntries }).slice(0, maxEntries),
     (link): ResourceLink => ({ ...link, source: "http_header" }),
   );
-  const document = parseDocument(html);
+  const parsed = parseDocument(html);
+  const document = browserUrl === undefined ? parsed : filterOut(parsed, "template");
+  const baseUrl = browserUrl === undefined ? undefined : documentBaseUrl(document, browserUrl);
+  const hrefOf = (href: string): string =>
+    baseUrl === undefined ? href : (resolveUrlAttribute(href, baseUrl)?.href ?? "");
   const headElements = find(document, "head link[href]");
   const inHead = new Set(headElements);
   const otherElements = Arr.filter(
@@ -50,8 +68,8 @@ export const resourceLinks = (html: string, headers: Headers): ReadonlyArray<Res
   );
   return [
     ...headerLinks,
-    ...Arr.map(headElements, (element) => htmlEntry(element, "html_head")),
-    ...Arr.map(otherElements, (element) => htmlEntry(element, "html")),
+    ...Arr.map(headElements, (element) => htmlEntry(element, "html_head", hrefOf)),
+    ...Arr.map(otherElements, (element) => htmlEntry(element, "html", hrefOf)),
   ].slice(0, maxEntries);
 };
 

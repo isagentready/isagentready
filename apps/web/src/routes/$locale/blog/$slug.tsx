@@ -114,7 +114,7 @@ const AuthorRow = ({ canonicalUrl }: { readonly canonicalUrl: string }): ReactEl
         label={m.web_copy_article_link_191148dc()}
         variant="ghost"
         size="lg"
-        className="!size-11 !text-muted hover:!text-base-content [&_[data-copy-icon]]:ph-link"
+        className="!size-11 !text-muted hover:!text-base-content [&_[data-copy-icon]]:ph-link [&_[data-copy-icon]]:inline-block [&_[data-copy-icon]]:size-6"
       />
       <a
         href="https://www.linkedin.com/in/bartwaardenburg"

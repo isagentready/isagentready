@@ -26,5 +26,7 @@ export class AuditRunner extends Cloudflare.Container<
     ready: () => Effect.Effect<true>;
     prepare: (request: PrepareRequest) => Effect.Effect<AuditRunnerAnswer>;
     nextPage: (request: NextPageRequest) => Effect.Effect<AuditRunnerAnswer>;
+    /** Answers when the runner sent the counts of its last work. The host calls it before a destroy. */
+    finish: () => Effect.Effect<true>;
   }
 >()("AuditRunner") {}

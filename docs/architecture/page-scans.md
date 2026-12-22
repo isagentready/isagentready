@@ -285,15 +285,26 @@ The scanner gets the target kind (`site` or `page`) as an input. The default is 
 | The authenticity probe of 1.8 | One request to a missing path of the origin | Not sent |
 | Industry classifier | Reads the scanned page | Does not run. Only a site scan sets the category of a website. |
 
-Fetches of one page scan to the scanned origin (inferred, to measure):
+`ScanOptions.target` in `packages/scanner/src/scanner.ts` selects the page mode. A page scan uses `runScan`. `scan` and `scoreRun` need each checkpoint of the version, so they stay site only.
+
+Fetches of one page scan to the scanned origin (measured with the fixture transport):
 
 - the page, and one more fetch after 2 s when the gate fails;
 - robots.txt;
+- at most 2 linked Markdown files of 1.7;
 - the Markdown request of 1.7, a second GET of the page;
 - at most 3 link targets of 1.9;
 - at most 5 script files of 4.1.
 
-That is at most 12 fetches. Each fetch can also follow up to 5 redirects and retry one time (`defaultFetcherConfig` in `packages/scanner/src/fetcher.ts`), so the HTTP requests are more. The limit counts HTTP requests, with each redirect and each retry. A test with the fixture transport counts them and asserts the limit.
+That is at most 14 fetches. Each fetch can also follow up to 5 redirects and retry each request one time (`defaultFetcherConfig` in `packages/scanner/src/fetcher.ts`). The limit is thus 168 HTTP requests, for a site that redirects and fails each time. `packages/scanner/test/page-target-origin.test.ts` asserts both numbers. In one run on 10 public documentation pages, a page scan sent 3 to 9 fetches and took 0.6 to 1.9 seconds.
+
+`maxDurationMillis` gives 82 seconds for a page target. The fixture test measures 77 seconds when each answer takes 19 seconds. The bound is for the default wait between the two page fetches.
+
+When the page redirects, 1.2 needs access to the requested path and to the final path, and te.6 judges the final path. The page decision of 1.2 has the same rule limit and work limit as the linked paths. Above a limit, the crawler counts as restricted, and the text says that no blocked page is confirmed. te.6 has the same limits, and it then gives an unknown preference.
+
+The links of 1.2, 1.7 and 1.9 and the scripts of 4.1 resolve as in a browser: against the `<base>` element, and not inside a `<template>`. A site scan does not read the `<base>` element for links.
+
+Known limit: 1.2 and te.6 read robots.txt of the origin of the requested URL. A site scan of 2027-01 reads robots.txt for 1.2 from the host that serves the homepage. When the page redirects to another origin, the rules of that origin do not count.
 
 ## Pipeline
 
@@ -302,7 +313,7 @@ The pipeline of a page scan is the pipeline of a site scan (see [scan-pipeline.m
 - **Workflow.** `ScanWorkflow` gets an optional payload field `kind: "page"`. A payload without the field is a site scan, so a workflow that runs during a deploy keeps its meaning. Each step takes its D1 functions from a lifecycle value of the kind. The value has five functions: get, mark running, is running, complete and fail. The site value wraps the current `Scanning` functions without a change.
 - **Runner request.** The runner protocol gets an optional `target: "page"`. The runner passes it to the scanner. An old Worker with a new container, and the reverse, keep the site behavior.
 - **Completion.** The run step stores the page document under the new prefix and returns the checksum. The complete step writes one row update and `page_targets.last_scanned_at`. It writes no category row, no checkpoint row, no ranking projection and no website category.
-- **Deadline.** A page scan has its own deadline. Target: 60 s or less (guess, to measure).
+- **Deadline.** A page scan has its own deadline. The scanner needs at most 82 s for a page target (`maxDurationMillis`), and a page scan of a normal site takes some seconds. A deadline of 60 s stops only a scan of a very slow site.
 - **Scanner queue.** At most 2 of the 4 slots run a page scan at the same time. A site scan of a visitor then never waits behind 4 page scans.
 - **Cron sweep.** The sweep applies the same table of actions to `page_scans`. Before it starts the workflow of a pending page scan again, it claims the row with `PageScanning.claimRepair`. The claim sets a new `updated_at`, on the condition that the row did not change after the read. A `replace` plan or a stale failure that read the row before the claim then changes nothing, and the repaired page scan stays.
 - **Cancel and progress.** `POST /api/v1/scans/{id}/cancel` and `GET /api/v1/scans/{id}/progress` look up the id in `scans` first, then in `page_scans`. The runner host and the progress hub already use the scan id as their name (fact 16). The cancel rules do not change: the cancel token of the scan, and the burst limit of cancels.
@@ -483,14 +494,14 @@ A page scan lets a stranger name a path on a third-party origin. The limits boun
 | Active page scans per target | 1 | D1 partial unique index | Yes |
 | Cooldown per target | 1 hour | D1 | Yes |
 | Page scans in the scanner queue | 2 of 4 slots | `admission.ts` | Yes |
-| HTTP requests of one page scan to its origin, with redirects and retries | A limit from the measurement | Scanner test | Yes |
-| Deadline of one page scan | 60 s (to measure) | Runner host | Yes |
+| HTTP requests of one page scan to its origin, with redirects and retries | 168 (14 fetches) | Scanner test | Yes |
+| Deadline of one page scan | 60 s | Runner host | Yes |
 | Request bucket of the API | 100 per hour per address (`api`), 1000 for `mcp` | Frame | No |
 
 - The values are design values. They can change before the feature is available.
 - The buckets use the existing quota Durable Object class.
 - The Worker takes the units of all buckets in key order. A denial gives the units back, as today.
-- The quota uses fixed hourly windows. Let N be the HTTP requests of one page scan. The page scans that start for one domain in one window then send at most 60 × N requests. For N = 12 that is 720 requests (inferred). This is not a limit for a rolling hour. Starts at the end of one window and at the start of the next can add up. A redirect can also send requests to another domain. The requests of one scan come in a burst.
+- The quota uses fixed hourly windows. Let N be the HTTP requests of one page scan. The page scans that start for one domain in one window then send at most 60 × N requests. For N = 14, without redirects and retries, that is 840 requests. This is not a limit for a rolling hour. Starts at the end of one window and at the start of the next can add up. A redirect can also send requests to another domain. The requests of one scan come in a burst.
 
 Known limits that stay:
 
