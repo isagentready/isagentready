@@ -80,14 +80,18 @@ export const isStablePolicyCheckpoint = (id: unknown, name: string): boolean => 
   );
 };
 
-/** True when the profile applies to the scan. Port of `applicable?/2`. */
+/**
+ * True when the profile applies to the scan. Port of `applicable?/2`. A scan
+ * under `2027-01` stores a `state` for each profile, not `applicable`.
+ */
 export const isProfileApplicable = (scan: ScoredScan, name: string): boolean => {
   if (name === STABLE_CORE) {
     return storedScore(scan, STABLE_CORE) !== null;
   }
   const profile = scannerProfile(name);
-  return (
-    profile !== undefined &&
-    fieldOf(storedProfile(scan.profileResults, profile), "applicable") === true
-  );
+  if (profile === undefined) {
+    return false;
+  }
+  const stored = storedProfile(scan.profileResults, profile);
+  return fieldOf(stored, "applicable") === true || fieldOf(stored, "state") === "scored";
 };

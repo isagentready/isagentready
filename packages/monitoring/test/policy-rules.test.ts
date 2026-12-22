@@ -200,6 +200,17 @@ describe("Policy profiles", () => {
     expect(isProfileApplicable(scan({}), "stable_core")).toBe(true);
   });
 
+  it("reads the profile state of a scan under 2027-01", () => {
+    const stored = { score: 48, grade: "D" };
+    expect(isProfileApplicable(scan({ ...stored, state: "scored" }), profile)).toBe(true);
+    for (const state of ["not_applicable", "unavailable"]) {
+      expect([state, isProfileApplicable(scan({ state, score: null }), profile)]).toEqual([
+        state,
+        false,
+      ]);
+    }
+  });
+
   it("refuses an unknown id in every profile", () => {
     for (const name of profileNames()) {
       expect([name, isStablePolicyCheckpoint("99.99", name)]).toEqual([name, false]);
