@@ -4,8 +4,13 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
-import { foundSubstrings } from "../../../src/checkers/structured-data/substrings.ts";
+import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import {
+  buildAutomaton,
+  foundSubstrings,
+} from "../../../src/checkers/structured-data/substrings.ts";
 import {
   buildTextTree,
   endsWithQuestionMark,
@@ -55,6 +60,47 @@ describe("foundSubstrings", () => {
       new Set(["abc", "bc", "c", "ba", "bab"]),
     );
   });
+
+  it("finds needles that differ in one place", () => {
+    const text = `${Str.repeat("ab", 4_000)}c${Str.repeat("ab", 4_000)}`;
+    const needles = Arr.flatMap([0, 1, 3_999, 7_999, 8_000, 8_001, 12_000], (start) => {
+      const part = Str.slice(start, start + 4_000)(text);
+      return [part, `${part}c`, `c${part}`, `${part}\uffff`, Str.slice(1)(part)];
+    });
+    expect(foundSubstrings(text, [...needles, `${text}a`])).toEqual(
+      new Set(Arr.filter(needles, (needle) => Str.includes(text, needle))),
+    );
+  });
+
+  it("uses at most 16 bytes for each code unit of the needles", () => {
+    const needles = Arr.makeBy(500, (index) => `Answer ${index}: read page ${index % 7}.`).sort();
+    const codeUnits = Arr.reduce(needles, 0, (total, needle) => total + needle.length);
+    const { size, ...arrays } = buildAutomaton(needles);
+    const parts = Rec.values(arrays);
+    expect(size).toBeLessThanOrEqual(codeUnits + 1);
+    expect(Arr.every(parts, (part) => ArrayBuffer.isView(part))).toBe(true);
+    expect(
+      Arr.reduce(parts, 0, (total, part) => total + part.buffer.byteLength),
+    ).toBeLessThanOrEqual(16 * codeUnits);
+  });
+
+  it(
+    "takes linear time for needles of mixed length",
+    () => {
+      expectLinearTime(
+        200,
+        (size) => [
+          ...Arr.makeBy(size, (index) => `Answer ${index}.`),
+          Arr.join(
+            Arr.makeBy(size, (index) => `Page ${index}.`),
+            " ",
+          ),
+        ],
+        (needles) => foundSubstrings(Arr.join(needles, " "), needles),
+      );
+    },
+    heavyTestTimeout,
+  );
 });
 
 const tags = ["div", "section", "h2", "h3", "p", "span", "br", "script", "summary", "button"];
