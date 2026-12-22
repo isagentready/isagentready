@@ -28,6 +28,14 @@ const Payload = Schema.Struct({
   snapshot_attempts: Schema.optional(Schema.Int),
 });
 
+/**
+ * True when an attempt of an older sender could already have sent a different
+ * body under this key. When each attempt is counted, no saved confirmation
+ * means that no attempt came to its send.
+ */
+const olderSenderCanHaveSent = (payload: typeof Payload.Type, attempts: number): boolean =>
+  payload.confirmation === undefined && attempts > 1 && payload.snapshot_attempts !== attempts;
+
 /** SHA-256 of the UTF-8 request body that the Resend adapter sends. */
 const bodyDigest = (email: OutgoingEmail): Effect.Effect<string> =>
   Effect.map(
@@ -61,9 +69,7 @@ export const preparedVerificationEmail = (input: {
     const payload = Schema.decodeUnknownOption(Payload)(input.row.payload);
     if (Option.isNone(payload)) return null;
     const saved = payload.value.confirmation;
-    // An attempt of an older sender could already have sent a different body under this key.
-    // Without such an attempt, no saved confirmation means that no attempt came to its send.
-    if (saved === undefined && payload.value.snapshot_attempts !== input.row.attempts) return null;
+    if (olderSenderCanHaveSent(payload.value, input.row.attempts)) return null;
     const settings = saved ?? {
       keyId: Arr.headNonEmpty(ring.keys).id,
       issuedAt: input.now,

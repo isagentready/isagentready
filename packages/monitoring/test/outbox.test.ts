@@ -127,6 +127,59 @@ describe("Outbox of the confirmation e-mail", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("sends nothing after five attempts and leaves the row open", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const sql = yield* SqlClient.SqlClient;
+      const { message, outboxId } = yield* queuedConfirmation("outbox-limit.example.com");
+      for (const _attempt of Arr.range(1, 4)) {
+        yield* sendWithFailedRead(message);
+      }
+      yield* Ref.set(harness.mailFailures, 1);
+      expect((yield* Effect.flip(deliverChannelEmail(message)))._tag).toBe(
+        "@isagentready/monitoring/MailFailed",
+      );
+      // A retry of the queue comes after the fifth attempt.
+      expect(yield* deliverChannelEmail(message)).toBe("skipped");
+      expect(yield* Ref.get(harness.mail)).toEqual([]);
+      expect(
+        yield* sql`SELECT attempts, sent_at FROM monitoring_outbox WHERE id = ${outboxId}`,
+      ).toEqual([{ attempts: 5, sent_at: null }]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect.each(["0", "2", "true", "null"])(
+    "sends nothing when an older attempt has the malformed count %s",
+    (count) =>
+      Effect.gen(function* () {
+        const harness = yield* Harness;
+        const sql = yield* SqlClient.SqlClient;
+        const { message, outboxId } = yield* queuedConfirmation("outbox-count.example.com");
+        yield* sql`UPDATE monitoring_outbox SET attempts = 1,
+            payload = json_set(payload, '$.snapshot_attempts', json(${count}))
+          WHERE id = ${outboxId}`;
+        yield* sendWithFailedRead(message);
+        expect(yield* deliverChannelEmail(message)).toBe("stale");
+        expect(yield* Ref.get(harness.mail)).toEqual([]);
+      }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("counts an attempt when the payload has no space for the count", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { message, outboxId } = yield* queuedConfirmation("outbox-full.example.com");
+      yield* sql`UPDATE monitoring_outbox SET payload = json_set(payload, '$.filler',
+          printf('%.*c', 1024 - length(json_set(payload, '$.filler', '')), 'x'))
+        WHERE id = ${outboxId}`;
+      yield* sendWithFailedRead(message);
+      expect(
+        yield* sql`SELECT attempts, length(payload) AS size FROM monitoring_outbox
+          WHERE id = ${outboxId}`,
+      ).toEqual([{ attempts: 1, size: 1024 }]);
+      expect(yield* deliverChannelEmail(message)).toBe("stale");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("writes no row for a replay or a webhook channel", () =>
     Effect.gen(function* () {
       const { site, token } = yield* verifiedSite("outbox-replay.example.com");
