@@ -552,7 +552,13 @@ const classifyScript = (content: string, previous: ExternalJs, explainer: boolea
   return hasLegacyImperativeApi(content) ? "legacy" : previous;
 };
 
-/** The first 500 000 bytes of a script with a 2xx response, or `undefined`. */
+/**
+ * The first 500 000 bytes of a script with a 2xx response, or `undefined`.
+ * The same-origin rule applies to the URL in the page. After a redirect to
+ * another origin, a browser still runs a classic script. It runs a module
+ * script, or a script with `crossorigin`, only when that origin allows it
+ * (CORS). The scanner does not check that.
+ */
 const scriptContent = (url: string): Probe<string | undefined> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;

@@ -30,7 +30,7 @@ const scanRunnerProgram = Effect.gen(function* () {
   }).pipe(Effect.provide(layer));
   return ScanRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host destroys the container after the terminal event, so the runner flushes inside its permit before it.
+    // The runner flushes inside its permit after the terminal event. The host destroys the container at the end of the stream.
     scan: (request) => Stream.unwrap(Effect.as(setup, runner.scan(request))),
   });
 });
