@@ -401,6 +401,31 @@ describe("page scan faults", () => {
     ),
   );
 
+  it.effect("a page scan that another request replaced before the read is not started", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const services = yield* Effect.context<TestServices>();
+        const pageScanning = yield* PageScanning;
+        const replacement = yield* Ref.make("");
+        const result = yield* lostAnswer({
+          getScanDetail: (scanId) =>
+            Effect.gen(function* () {
+              yield* TestClock.adjust("61 seconds");
+              const next = yield* Effect.orDie(initiatePageScan(DOCS, other, settings()));
+              yield* Ref.set(replacement, next.scan.id);
+              return yield* pageScanning.getScanDetail(scanId);
+            }).pipe(Effect.provide(services)),
+        });
+        const id = yield* Ref.get(replacement);
+        expect(result).toMatchObject({ state: "active", scan: { id, status: "pending" } });
+        expect(yield* Ref.get(recorder.startedPages)).toEqual([id]);
+        // One unit per created row: the replaced page scan and its replacement.
+        expect(unitsTaken(recorder, siteBucket)).toBe(2);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
   it.effect("the units stay taken when the result of the batch stays unknown", () =>
     withRecorder((recorder) =>
       Effect.gen(function* () {

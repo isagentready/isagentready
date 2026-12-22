@@ -41,13 +41,20 @@ export interface Page {
  *   is the row that the caller read. The plan fails when the orphan changed
  *   after the read, for example when its workflow marked it running.
  */
-export type PageScanPlan =
+export type PageScanPlan = {
+  /**
+   * The id of the new page scan. Default: a random UUID. A caller that reads
+   * the page scan after a lost answer gives it.
+   */
+  readonly id?: string | undefined;
+} & (
   | { readonly kind: "new"; readonly page: Page }
   | {
       readonly kind: "replace";
       readonly targetId: string;
       readonly orphan: Pick<PageScanRow, "id" | "status" | "updated_at">;
-    };
+    }
+);
 
 /**
  * The result of a completed page scan. Only a scored page scan has a page
@@ -226,21 +233,22 @@ const make = Effect.gen(function* () {
    * Workflow per page scan id after it.
    *
    * D1 can commit the batch and still report a `DatabaseError`. A caller that
-   * must know the result gives the `ids` of the page scans, one per plan, and
-   * reads them with `getScanDetail`.
+   * must know the result gives each plan an `id` and reads the page scan with
+   * `getScanDetail`.
    */
   const createScans = (
     plans: ReadonlyArray<PageScanPlan>,
     options: {
       readonly methodologyVersion: string;
       readonly cooldownMs?: number | undefined;
-      readonly ids?: ReadonlyArray<string> | undefined;
     },
   ): Effect.Effect<ReadonlyArray<PageScanDetail>, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const cooldownStart = now - (options.cooldownMs ?? PAGE_SCAN_COOLDOWN_MS);
-      const ids = options.ids ?? (yield* Effect.forEach(plans, () => random.uuidV4()));
+      const ids = yield* Effect.forEach(plans, (plan) =>
+        plan.id === undefined ? random.uuidV4() : Effect.succeed(plan.id),
+      );
       const targetIds = yield* Effect.forEach(plans, () => random.uuidV4());
       const statements = Arr.flatMap(
         Arr.zip(plans, Arr.zip(ids, targetIds)),

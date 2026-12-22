@@ -298,10 +298,10 @@ describe("PageScanning.createScans", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`CREATE TRIGGER refuse_page_scans BEFORE INSERT ON page_scans
         BEGIN SELECT RAISE(ABORT, 'test'); END`;
-      const create = pageScanning.createScans([{ kind: "new", page: page("a.example") }], {
-        ...version,
-        ids: ["scan-1"],
-      });
+      const create = pageScanning.createScans(
+        [{ kind: "new", id: "scan-1", page: page("a.example") }],
+        version,
+      );
       expect((yield* Effect.flip(create))._tag).toBe("@isagentready/db/DatabaseError");
       expect(yield* count("page_targets")).toBe(0);
 

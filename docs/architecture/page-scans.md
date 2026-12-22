@@ -210,7 +210,7 @@ Failures:
 
 - **The workflow status is not available.** The request gets `503`. It creates nothing and takes no unit.
 - **The workflow does not start after the creation.** The answer is the created page scan. The cron sweep starts the workflow.
-- **D1 reports an error for the batch.** D1 can commit a batch and still report an error. The Worker reads the page scan by its id. When the page scan exists, the request continues. When it does not exist, the units go back. When the read also fails, the units stay taken.
+- **D1 reports an error for the batch.** D1 can commit a batch and still report an error. The Worker reads the page scan by its id. When the page scan exists and is active, the request continues. When another request replaced it, the request plans again, and the units of the replaced page scan stay taken. When it does not exist, the units go back. When the read also fails, the units stay taken.
 
 ## Checkpoint scopes
 

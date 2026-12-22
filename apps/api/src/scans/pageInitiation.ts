@@ -149,7 +149,8 @@ const planOf = (
  * Units go back only when no page scan exists. D1 can commit a batch and
  * still report an error, so a read of the page scan id decides. When that
  * read fails too, the units stay taken: the error costs the client one unit,
- * never a free scan.
+ * never a free scan. When another request already replaced the stored page
+ * scan, its units stay taken and the plan counts as lost.
  */
 const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUnavailable, R>) =>
   Effect.gen(function* () {
@@ -157,7 +158,7 @@ const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUn
     const random = yield* SecureRandom.SecureRandom;
     const scanId = yield* random.uuidV4();
     const created = yield* pageScanning
-      .createScans([plan], { methodologyVersion, ids: [scanId] })
+      .createScans([{ ...plan, id: scanId }], { methodologyVersion })
       .pipe(Effect.result);
     if (created._tag === "Success") {
       return Arr.head(created.success);
@@ -169,7 +170,10 @@ const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUn
     }
     const stored = yield* pageScanning.getScanDetail(scanId).pipe(Effect.mapError(() => error));
     if (Option.isSome(stored)) {
-      return stored;
+      return Option.filter(
+        stored,
+        ({ scan }) => scan.status === "pending" || scan.status === "running",
+      );
     }
     yield* refund;
     return yield* error;
