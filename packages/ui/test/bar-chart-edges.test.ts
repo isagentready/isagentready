@@ -141,6 +141,10 @@ describe("bar chart edges", () => {
   it("gives no ticks where d3 throws, and the ticks of d3 elsewhere", () => {
     // d3 tries again with twice the count when no tick fits a count of 1.
     expect(ticksOf(scaleLinear().domain([1e-309, 1.6e-308]), 1)).toEqual([]);
+    expect(ticksOf(scaleLinear().domain([1e-322, 1.99999999999999e-308]), 1.25)).toEqual([]);
+    // A tick fits the first step of d3 here, so d3 does not try again.
+    expect(ticksOf(scaleLinear().domain([1e-308, 2e-308]), 1)).toEqual([1e-308, 2e-308]);
+    expect(ticksOf(scaleLinear().domain([10, 0]), 5)).toEqual([10, 8, 6, 4, 2, 0]);
     // d3 takes the last value of a domain with more than two values.
     expect(ticksOf(scaleLinear().domain([0, 1e-310, 1]), 5)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
     expect(ticksOf(scaleLinear().domain([1e-310, 1e-310]), 5)).toEqual([1e-310]);
