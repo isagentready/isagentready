@@ -44,6 +44,106 @@ const scan = (
   ...extra,
 });
 
+/** Two scans of methodology `2027-01`: the baseline with the first rules, the current scan with the corrected rules. */
+const corrected = (
+  baseline: Parameters<typeof scan>[3],
+  current: Parameters<typeof scan>[3],
+  scores: readonly [number, number] = [90, 90],
+): readonly [EvaluatedScan, EvaluatedScan] => [
+  scan("baseline", "completed", scores[0], baseline, { methodologyVersion: "2027-01" }),
+  scan("current", "completed", scores[1], current, {
+    methodologyVersion: "2027-01",
+    ruleRevision: 2,
+  }),
+];
+
+const requires = (...ids: ReadonlyArray<string>): EvaluatedPolicy =>
+  policy({ requiredChecks: Arr.map(ids, (id) => ({ id, minimum_status: "pass" })) });
+
+describe("a corrected rule of the same methodology", () => {
+  it("gives a neutral notice when a corrected check no longer applies", () => {
+    const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "skip"]], [90, 60]);
+    const result = evaluate(requires("4.22"), baseline, current, NOW);
+    expect(result).toMatchObject({
+      conclusion: "neutral",
+      severity: "info",
+      methodologyChanged: true,
+      result: {
+        comparison: "methodology_changed",
+        methodology_changed: true,
+        standards_update: { action_required: false, practices: [], retired_checkpoint_ids: [] },
+        changes: [],
+        violations: [],
+      },
+    });
+  });
+
+  it("names a corrected check that needs work", () => {
+    const [baseline, current] = corrected(
+      [["3.12", "pass"]],
+      [["3.12", "partial", { name: "Document title" }]],
+    );
+    const result = evaluate(requires("3.12"), baseline, current, NOW);
+    expect(result).toMatchObject({
+      conclusion: "neutral",
+      severity: "warning",
+      result: {
+        standards_update: {
+          action_required: true,
+          practices: [
+            { checkpoint_id: "3.12", change: "revised", name: "Document title", status: "partial" },
+          ],
+        },
+      },
+    });
+  });
+
+  it("keeps the regression of a check whose rule did not change", () => {
+    const [baseline, current] = corrected(
+      [
+        ["4.22", "pass"],
+        ["5.1", "pass"],
+      ],
+      [
+        ["4.22", "skip"],
+        ["5.1", "partial"],
+      ],
+      [90, 60],
+    );
+    const result = evaluate(requires("4.22", "5.1"), baseline, current, NOW);
+    expect(result).toMatchObject({
+      conclusion: "failure",
+      // The corrected check and the score that it moves do not raise the severity.
+      severity: "warning",
+      methodologyChanged: false,
+      result: {
+        comparison: "comparable",
+        profile_delta: -30,
+        violations: [{ checkpoint_id: "5.1" }],
+        standards_update: { action_required: false },
+      },
+    });
+  });
+
+  it("passes when the corrected check still has its level", () => {
+    const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "pass"]], [90, 60]);
+    const result = evaluate(requires("4.22"), baseline, current, NOW);
+    expect(result).toMatchObject({ conclusion: "success", severity: "none" });
+    expect(result.result).not.toHaveProperty("standards_update");
+  });
+
+  it("reports a regression between two scans with the same rules", () => {
+    const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "fail"]]);
+    const result = evaluate(requires("4.22"), { ...baseline, ruleRevision: 2 }, current, NOW);
+    expect(result).toMatchObject({ conclusion: "failure", methodologyChanged: false });
+  });
+
+  it("reports a corrected check that was below its minimum before the correction", () => {
+    const [baseline, current] = corrected([["4.22", "fail"]], [["4.22", "skip"]]);
+    expect(evaluate(requires("4.22"), baseline, current, NOW).conclusion).toBe("failure");
+  });
+});
+
 describe("Evaluator", () => {
   it("evaluates a stable-core policy with the stored stable-core score", () => {
     const result = evaluate(

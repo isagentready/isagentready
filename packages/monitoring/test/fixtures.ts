@@ -34,6 +34,7 @@ export const completedScan = (
     readonly score: number | null;
     readonly checkpoints: ReadonlyArray<readonly [string, "pass" | "partial" | "fail" | "skip"]>;
     readonly methodology?: string;
+    readonly ruleRevision?: number;
   },
 ): Effect.Effect<ScanRow, BatchError | ScanDocumentError, Scanning | ScanDocumentStore> =>
   Effect.gen(function* () {
@@ -50,6 +51,7 @@ export const completedScan = (
       schema: "scan-document/1",
       scan: {
         id: pending.id,
+        ...(input.ruleRevision === undefined ? {} : { rule_revision: input.ruleRevision }),
         score_components: input.score === null ? {} : { stable_core: { score: input.score } },
         profile_results: {},
       },

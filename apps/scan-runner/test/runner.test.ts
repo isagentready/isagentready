@@ -7,6 +7,7 @@ import { currentMethodologyVersion } from "@isagentready/scanner/current-version
 import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { checkpoints, methodologyVersion } from "@isagentready/scanner/methodology";
 import { defaultCheckers } from "@isagentready/scanner/scanner";
+import { ruleRevisionOf } from "@isagentready/scanner/rule-revisions";
 import * as Arr from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -191,6 +192,7 @@ describe("makeScanRunner", () => {
       Effect.gen(function* () {
         const port = yield* startFixtureServer(0);
         const events = yield* collect(`http://ready.fixture.test:${port}/`, "2027-01", withCsp);
+        expect(completedOf(events).result.rule_revision).toBe(ruleRevisionOf("2027-01"));
         const last = Arr.last(events);
         const roles =
           last._tag === "Some" && last.value._tag === "Completed"
