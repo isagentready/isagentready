@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import { uuidV4Unsafe } from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import type * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -21,6 +22,7 @@ import {
   sessionActor,
 } from "../src/Access.ts";
 import {
+  confirmRecovery,
   createChannel,
   deliverChannelEmail,
   requestRecovery,
@@ -130,6 +132,77 @@ describe("browser recovery", () => {
       const channels = yield* (yield* Monitoring).channels(owner.site.id);
       const kept = Arr.findFirst(channels, (channel) => channel.id === created.channel.id);
       expect(Option.map(kept, (channel) => channel.status)).toEqual(Option.some("verified"));
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the queued confirmation after a recovery with the same access e-mail", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      yield* verifiedSite("kept.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("kept.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      if (created.email === null) {
+        return yield* Effect.die("no channel e-mail");
+      }
+      yield* TestClock.adjust(60_000);
+      yield* recover("kept.example.com", "new@example.com");
+      yield* Ref.set(harness.mail, []);
+      expect(yield* deliverChannelEmail(created.email)).toBe("sent");
+      expect(yield* deliverChannelEmail(created.email)).toBe("skipped");
+      const mail = yield* Ref.get(harness.mail);
+      expect(Arr.map(mail, (sent) => sent.to)).toEqual(["alerts@example.com"]);
+      expect((yield* verifyEmailChannel(yield* lastLink)).status).toBe("verified");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the confirmation when the recovery runs after the claim of the message", () =>
+    Effect.gen(function* () {
+      yield* verifiedSite("race.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("race.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      if (created.email === null) {
+        return yield* Effect.die("no channel e-mail");
+      }
+      yield* TestClock.adjust(60_000);
+      const context = yield* Effect.context<Layer.Success<typeof flowLayer>>();
+      const monitoring = yield* Monitoring;
+      const sent = yield* deliverChannelEmail(created.email).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          claimOutbox: (id) =>
+            Effect.tap(monitoring.claimOutbox(id), () =>
+              recover("race.example.com", "new@example.com").pipe(
+                Effect.provideContext(context),
+                Effect.orDie,
+              ),
+            ),
+        }),
+      );
+      expect(sent).toBe("sent");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the queued confirmation after a token recovery", () =>
+    Effect.gen(function* () {
+      yield* verifiedSite("token.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("token.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      const recovery = yield* requestRecovery(owner.site.id);
+      if (created.email === null || recovery === null) {
+        return yield* Effect.die("no message");
+      }
+      yield* deliverChannelEmail(recovery);
+      const link = yield* lastLink;
+      yield* confirmRecovery(link);
+      expect(yield* deliverChannelEmail(created.email)).toBe("sent");
+      // The recovery link of the earlier version stays invalid.
+      expect(yield* deliverChannelEmail(recovery)).toBe("stale");
+      expect((yield* Effect.flip(confirmRecovery(link)))._tag).toBe(
+        "@isagentready/monitoring/AccessDenied",
+      );
     }).pipe(Effect.provide(flowLayer)),
   );
 

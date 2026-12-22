@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Statement from "effect/sql/Statement";
+import { carryChannelEmails } from "./ChannelEmails.ts";
 import type { BatchError, QueryError } from "./Errors.ts";
 import {
   MonitoredSiteRow,
@@ -434,7 +435,8 @@ const make = Effect.gen(function* () {
    * Replaces the management credential of a recovered site, in one batch.
    * The site must still be verified with a current ownership and a verified
    * e-mail channel, and the stored token version must be the version of the
-   * recovery link. Port of `confirm_recovery_transaction/2`. The caller
+   * recovery link. The unsent confirmation e-mails move to the new version.
+   * Port of `confirm_recovery_transaction/2`. The caller
    * computes the changes (`recovery_credential_attrs/3`).
    */
   const confirmRecovery = (
@@ -455,6 +457,7 @@ const make = Effect.gen(function* () {
                     SELECT 1 FROM monitoring_channels WHERE monitored_site_id = s.id
                       AND kind = 'email' AND status = 'verified'))
               WHERE id = 1`,
+          carryChannelEmails(sql, snapshot.id, now),
         ],
       ),
     );
@@ -1380,6 +1383,14 @@ const make = Effect.gen(function* () {
       );
     });
 
+  /** An outbox row by id. A sender reads its row again when the site changed after the claim. */
+  const outboxRow = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
+    db.first(
+      "monitoring.outboxRow",
+      MonitoringOutboxRow,
+      sql`SELECT * FROM monitoring_outbox WHERE id = ${id}`,
+    );
+
   /** Claims an unsent outbox row for one sender. `None` when it is sent or held. */
   const claimOutbox = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
@@ -1495,6 +1506,7 @@ const make = Effect.gen(function* () {
     unsentDeliveriesOfRun,
     unsentDeliveries,
     unsentOutbox,
+    outboxRow,
     claimOutbox,
     saveConfirmation,
     finishOutbox,
