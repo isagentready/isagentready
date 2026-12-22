@@ -5,6 +5,7 @@ description: "Claude's resultaten komen 86,7% overeen met Brave Search. We behan
 tags: ["ai-agents","seo","claude"]
 author: "Bart Waardenburg"
 publishedAt: "2026-02-03"
+updatedAt: "2026-12-22"
 readingTime: 9
 order: 20
 ---
@@ -43,7 +44,7 @@ order: 20
 
 <ProseHeading level="h2" id="three-crawlers">Drie crawlers, drie doelen</ProseHeading>
 
-<ProseText>Anthropic draait <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">drie afzonderlijke crawlers</TextLink>, elk met één taak. De documentatie werd voor het laatst bijgewerkt op 20 februari 2026, toen de nieuwste bot erbij kwam.</ProseText>
+<ProseText>Anthropic draait <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">drie afzonderlijke crawlers</TextLink>, elk met één taak. Anthropic werkte de documentatie op 20 februari 2026 bij.</ProseText>
 
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
 
@@ -51,11 +52,11 @@ order: 20
 
   <AlertCard icon="ph-brain-bold" iconColor="gold" title="CLAUDEBOT" description="Crawlt pagina's voor trainingsdata van AI-modellen. Je kunt deze bot apart blokkeren zonder je vindbaarheid te raken." />
 
-  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Haalt pagina's op wanneer een gebruiker Claude vraagt een specifieke URL te lezen. Respecteert nog steeds robots.txt, anders dan het equivalent van OpenAI." />
+  <AlertCard icon="ph-user-bold" iconColor="coral" title="CLAUDE-USER" description="Haalt pagina's op wanneer een gebruiker Claude vraagt een specifieke URL te lezen. Respecteert robots.txt, terwijl OpenAI zegt dat robots.txt mogelijk niet geldt voor zijn equivalent." />
 
 </div>
 
-<ProseText>Anders dan OpenAI <strong>respecteren alle drie de crawlers van Anthropic nog steeds <InlineCode>robots.txt</InlineCode></strong>, inclusief <InlineCode>Claude-User</InlineCode>. OpenAI stopte in december 2025 met het respecteren van robots.txt voor ChatGPT-User. De bots van Anthropic ondersteunen ook de niet-standaard <InlineCode>Crawl-delay</InlineCode>-directive en proberen geen CAPTCHA's te omzeilen.</ProseText>
+<ProseText>Anders dan OpenAI <strong>respecteren alle drie de crawlers van Anthropic nog steeds <InlineCode>robots.txt</InlineCode></strong>, inclusief <InlineCode>Claude-User</InlineCode>. OpenAI zegt dat robots.txt-regels mogelijk niet gelden voor ChatGPT-User, omdat een gebruiker elke fetch start. De bots van Anthropic ondersteunen ook de niet-standaard <InlineCode>Crawl-delay</InlineCode>-directive en proberen geen CAPTCHA's te omzeilen.</ProseText>
 
 <ProseText>Zoals <TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal meldde</TextLink>, geeft die splitsing site-eigenaren fijnmazigere controle dan andere AI-platformen bieden. Je kunt zoekindexering toestaan terwijl je training blokkeert, of pagina's op verzoek van gebruikers toelaten terwijl je geautomatiseerd crawlen beperkt.</ProseText>
 
@@ -65,7 +66,7 @@ order: 20
 
 <Callout type="important">
 
-  <ProseText>Anders dan OpenAI publiceert Anthropic <strong>geen</strong> IP-ranges voor zijn crawlers. Ze gebruiken publieke IP-adressen van serviceproviders, waardoor blokkeren op IP onbetrouwbaar is. Gebruik daarom user-agent-regels in <InlineCode>robots.txt</InlineCode> en meld problemen via <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
+  <ProseText>Anthropic publiceert de IP-adressen van zijn bots in een <TextLink href="https://claude.com/crawling/bots.json" target="_blank">bots.json-lijst</TextLink>, zodat je kunt controleren of een verzoek van Anthropic komt. Anthropic zegt ook dat een IP-blokkade mogelijk geen betrouwbare opt-out is. Gebruik daarom user-agent-regels in <InlineCode>robots.txt</InlineCode> en meld problemen via <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
 
 </Callout>
 
@@ -223,7 +224,7 @@ order: 20
 
         <td>Respecteert robots.txt</td>
 
-        <td>Negeert robots.txt (sinds dec 2025)</td>
+        <td>robots.txt geldt mogelijk niet (gestart door gebruiker)</td>
 
         <td>N.v.t.</td>
 

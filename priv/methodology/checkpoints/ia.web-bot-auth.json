@@ -9,14 +9,14 @@
   "strength": null,
   "evidence_type": "recommendation",
   "evidence_source": {
-    "title": "HTTP Message Signatures directory draft",
-    "url": "https://datatracker.ietf.org/doc/draft-meunier-http-message-signatures-directory/"
+    "title": "IETF Web Bot Auth: HTTP Message Signatures for automated traffic",
+    "url": "https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/"
   },
   "why": "Web Bot Auth lets a bot sign its HTTP requests so that sites can verify it. A key directory at a well-known path publishes the public keys. This check reports if the directory exists.",
   "references": [
     {
-      "title": "HTTP Message Signatures directory draft",
-      "url": "https://datatracker.ietf.org/doc/draft-meunier-http-message-signatures-directory/",
+      "title": "IETF Web Bot Auth: HTTP Message Signatures for automated traffic",
+      "url": "https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/",
       "kind": "spec"
     }
   ],
@@ -31,7 +31,7 @@
       },
       {
         "order": 2,
-        "action": "Publish the public key as a JWKS in the signatures directory.",
+        "action": "Publish the public key as a JWKS in the signatures directory. Serve it as application/http-message-signatures-directory+json.",
         "code_example": "{\n  \"keys\": [{\"kty\": \"OKP\", \"crv\": \"Ed25519\", \"x\": \"<base64url key>\"}]\n}",
         "language": "json"
       }
@@ -54,11 +54,11 @@
   "i18n": {
     "nl": {
       "name": "Web Bot Auth",
-      "why": "Met Web Bot Auth ondertekent een bot zijn HTTP-requests, zodat sites hem kunnen verifieren. Een key directory op een well-known-pad publiceert de publieke sleutels. Deze check meldt of die directory bestaat.",
+      "why": "Met Web Bot Auth ondertekent een bot zijn HTTP-requests, zodat sites hem kunnen verifiëren. Een key directory op een well-known-pad publiceert de publieke sleutels. Deze check meldt of die directory bestaat.",
       "fix_summary": "Publiceer /.well-known/http-message-signatures-directory als je site een ondertekenende bot heeft.",
       "steps": [
         "Genereer een Ed25519-sleutelpaar voor je bot.",
-        "Publiceer de publieke sleutel als JWKS in de signatures directory."
+        "Publiceer de publieke sleutel als JWKS in de signatures directory. Lever die als application/http-message-signatures-directory+json."
       ],
       "verify_expect": "exitcode 0"
     }
