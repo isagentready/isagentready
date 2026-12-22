@@ -195,11 +195,14 @@ describe("E-mails and baselines", () => {
       const setup = yield* verifiedSite("baseline.example.com", { schedule: null });
       const list = yield* eligibleBaselines(setup.website.id);
       expect(Arr.map(list, (item) => item.scan.id)).toContain(setup.baseline.id);
-      const options = checkOptions([
-        { checkpointId: "1.2", status: "fail", name: null, why: null, recommendation: null },
-        { checkpointId: "1.1", status: "pass", name: null, why: null, recommendation: null },
-        { checkpointId: "1.3", status: "skip", name: null, why: null, recommendation: null },
-      ]);
+      const options = checkOptions(
+        [
+          { checkpointId: "1.2", status: "fail", name: null, why: null, recommendation: null },
+          { checkpointId: "1.1", status: "pass", name: null, why: null, recommendation: null },
+          { checkpointId: "1.3", status: "skip", name: null, why: null, recommendation: null },
+        ],
+        "2026-10-30",
+      );
       expect(Arr.map(options, (option) => [option.id, option.selected])).toEqual([
         ["1.1", true],
         ["1.2", false],

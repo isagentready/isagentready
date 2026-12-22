@@ -6,8 +6,7 @@ import { type ReactElement, useEffect, useRef } from "react";
 import {
   isLive,
   NoticeFlash,
-  noticeOf,
-  type Notice,
+  noticeSearch,
   orderRequest,
   progressKey,
 } from "../../../../pages/site-audit.tsx";
@@ -101,7 +100,7 @@ const AuditHeading = (): ReactElement => (
 
 const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
   const context = Route.useRouteContext();
-  const { notice = null } = Route.useSearch();
+  const { notice } = Route.useSearch();
   const statusRef = useOrderProgress(view);
   const base = `/${context.locale}/audits/${view.id}`;
   const order = <OrderCard view={view} base={base} locale={context.locale} statusRef={statusRef} />;
@@ -114,7 +113,7 @@ const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
         {view.report === null ? (
           <>
             <AuditHeading />
-            <NoticeFlash notice={notice} />
+            <NoticeFlash page="order" notice={notice} />
             {order}
           </>
         ) : (
@@ -126,7 +125,7 @@ const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
               headingId="audit-heading"
               statusRef={statusRef}
             />
-            <NoticeFlash notice={notice} />
+            <NoticeFlash page="order" notice={notice} />
             {view.state !== "completed" && order}
             <ReportSection view={view} report={view.report} base={base} />
           </>
@@ -138,11 +137,7 @@ const Order = ({ view }: { readonly view: OrderView }): ReactElement => {
 };
 
 export const Route = createFileRoute("/$locale/audits/$id/")({
-  // A missing notice stays out of the search, so `/:locale/audits` keeps its URL.
-  validateSearch: (search: Record<string, unknown>): { readonly notice?: Notice } => {
-    const notice = noticeOf(search["notice"]);
-    return notice === null ? {} : { notice };
-  },
+  validateSearch: noticeSearch,
   loader: async ({ params }) => {
     const view = await loadAuditOrder({ data: { id: params.id, reports: true } });
     return view === null ? notFound() : { view };

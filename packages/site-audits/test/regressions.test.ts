@@ -169,8 +169,8 @@ describe("the stored report", () => {
       const second = yield* store.putOnce("run", { generation: 0, attempt: 1 }, "second");
       const retry = yield* store.putOnce("run", { generation: 1, attempt: 2 }, "retry");
       expect(second).toEqual(first);
-      expect(first).toEqual(yield* sha256(utf8("first")));
-      expect(retry).toEqual(yield* sha256(utf8("retry")));
+      expect(first).toEqual({ report: "first", sha256: yield* sha256(utf8("first")) });
+      expect(retry).toEqual({ report: "retry", sha256: yield* sha256(utf8("retry")) });
     }).pipe(Effect.provide(memoryReportStore)),
   );
 });

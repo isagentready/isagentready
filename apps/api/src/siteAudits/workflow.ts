@@ -18,7 +18,6 @@
  * position. Two instances of one run cannot both write a step. A repeated
  * `skip` after a lost answer of D1 skips the next page (issue 403).
  */
-import type { BatchError, QueryError } from "@isagentready/db/Errors";
 import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import { auditTimeoutMillis } from "@isagentready/site-audits/engine";
@@ -148,12 +147,6 @@ const claimedOf = ({ runId, generation, attempt }: AuditWorkflowPayload): Claime
   attempt,
 });
 
-/** A `BatchConflict` of a fail means that another writer finished the run first. */
-const asQueryError = <A, R>(
-  effect: Effect.Effect<A, BatchError, R>,
-): Effect.Effect<A | undefined, QueryError, R> =>
-  Effect.catchTag(effect, "@isagentready/db/BatchConflict", () => Effect.undefined);
-
 const isActive = (runId: string) =>
   Effect.map(
     Effect.flatMap(Effect.service(SiteAudits), (audits) => audits.getRunWithOrder(runId)),
@@ -269,7 +262,7 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
         return { _tag: "Requeue" as const };
       }
       if (yield* pastDeadline(claimed.runId, settings.auditDeadlineMs)) {
-        yield* asQueryError(failAuditRun(claimed, "timeout"));
+        yield* failAuditRun(claimed, "timeout");
         return { _tag: "Finished" as const, status: "failed" as const };
       }
       return yield* auditStep(claimed).pipe(
@@ -307,7 +300,7 @@ const failStep = (claimed: ClaimedRun, reason: string) =>
   Activity.make({
     name: `fail/${reason}`,
     error: InfraError,
-    execute: Effect.asVoid(asQueryError(failAuditRun(claimed, reason))),
+    execute: Effect.asVoid(failAuditRun(claimed, reason)),
   });
 
 /**

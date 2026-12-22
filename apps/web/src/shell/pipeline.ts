@@ -537,7 +537,7 @@ const exportPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'n
  * `SiteAuditSession`, around the route.
  */
 const auditRoute = async (context: Context): Promise<Response> => {
-  const redirect = brandRedirect(context.site, context.url.pathname);
+  const redirect = brandRedirect(context.site, context.url);
   if (redirect !== null) {
     return withHeaders(
       browserResponse(context, redirectResponse({ status: 302, location: redirect })),

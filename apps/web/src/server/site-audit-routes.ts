@@ -10,6 +10,7 @@ import { readLimited } from "./request-body.ts";
  * purpose.
  */
 import { m } from "@isagentready/i18n";
+import type { Notice } from "../pages/site-audit.tsx";
 import { siteBaseUrl, sites } from "../shell/site.ts";
 import type { ApiFetcher } from "./internal-api.ts";
 import {
@@ -42,8 +43,8 @@ const text = (status: number, body: string, headers: Record<string, string> = {}
 /** `send_resp(conn, 404, gettext("Report not found"))`. */
 const reportNotFound = (): Response => text(404, m.default_report_not_found_08a52d9c());
 
-const redirect = (location: string): Response =>
-  new Response(null, { status: 302, headers: { location } });
+const redirect = (location: string, status: 302 | 303 = 302): Response =>
+  new Response(null, { status, headers: { location } });
 
 const forbidden = (): Response => text(403, "Forbidden");
 
@@ -58,11 +59,18 @@ const formFields = async (request: Request): Promise<URLSearchParams | null> => 
   return body === null ? null : new URLSearchParams(new TextDecoder().decode(body));
 };
 
-const tooMany = (): Response => text(429, "Too Many Requests", { "retry-after": "3600" });
-
-/** The answer to a refused call: the limit, or the given answer. */
-const refused = (status: number, otherwise: () => Response): Response =>
-  status === 429 ? tooMany() : otherwise();
+/**
+ * The answer to a refused call: the audit page with a notice for the limit, or the given answer.
+ * The redirect takes the visitor off the result of the form post, so Back does not ask to send
+ * the form again. It also takes the token of an access link out of the URL.
+ */
+const refused = (
+  status: number,
+  locale: Locale,
+  limited: Notice,
+  otherwise: () => Response,
+): Response =>
+  status === 429 ? redirect(`/${locale}/audits?notice=${limited}`, 303) : otherwise();
 
 /** The fields of the checkout form, with the owner token of the browser. */
 const checkoutInput = async (
@@ -91,7 +99,9 @@ export const checkout = async (
     return failed();
   }
   const started = await startCheckout(api, { ...input, locale, clientIp: clientIp(request) });
-  return started.ok ? redirect(started.data) : refused(started.status, failed);
+  return started.ok
+    ? redirect(started.data)
+    : refused(started.status, locale, "checkout_limited", failed);
 };
 
 /** `recheck/2`, `retry/2` and `resume/2`. */
@@ -110,7 +120,10 @@ export const orderPost = async (
   return actionAnswer(result, action, `/${locale}/audits/${encodeURIComponent(id)}`);
 };
 
-/** The redirect after a run action: the order, the hosted checkout, a notice, or `404`. */
+/**
+ * The redirect after a run action: the order, the hosted checkout, or a notice. Without access or
+ * without an order, the order page gives the `404`, so the visitor leaves the result of the post.
+ */
 const actionAnswer = (
   result: Awaited<ReturnType<typeof orderAction>>,
   action: "recheck" | "retry" | "resume",
@@ -118,7 +131,9 @@ const actionAnswer = (
 ): Response => {
   if (!result.ok) {
     const notice = action === "resume" ? "checkout_unavailable" : "run_refused";
-    return result.status === 404 ? reportNotFound() : redirect(`${orderPath}?notice=${notice}`);
+    return result.status === 404
+      ? redirect(orderPath, 303)
+      : redirect(`${orderPath}?notice=${notice}`);
   }
   return redirect(result.data ?? orderPath);
 };
@@ -136,7 +151,7 @@ export const access = async (
   }
   const redeemed = await redeemAccess(api, token, clientIp(request));
   if (!redeemed.ok) {
-    return refused(redeemed.status, reportNotFound);
+    return refused(redeemed.status, locale, "access_limited", reportNotFound);
   }
   // The cookie keeps the grant of the exchange; the link token in the URL is spent.
   const { orderId, grant } = redeemed.data;

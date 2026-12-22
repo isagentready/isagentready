@@ -36,7 +36,7 @@ describe("putReportObject", () => {
       const digest = yield* putReportObject(bucket, "run_1", { generation: 2, attempt: 1 }, report);
       const key = "site-audits/run_1/2.json";
       expect(reportKey("run_1", 2)).toBe(key);
-      expect(hex(digest)).toBe(yield* digestOf(report));
+      expect(hex(digest.sha256)).toBe(yield* digestOf(report));
       expect(metadata.get(key)).toEqual({
         "content-type": "application/json",
         "content-encoding": "gzip",
@@ -61,7 +61,7 @@ describe("putReportObject", () => {
         { generation: 1, attempt: 1 },
         "first",
       );
-      expect(hex(digest)).toBe(yield* digestOf("first"));
+      expect(hex(digest.sha256)).toBe(yield* digestOf("first"));
     }),
   );
 
@@ -75,15 +75,17 @@ describe("putReportObject", () => {
         { generation: 1, attempt: 1 },
         "second",
       );
-      expect(hex(later)).toBe(yield* digestOf("first"));
+      expect(hex(later.sha256)).toBe(yield* digestOf("first"));
       expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some("first"));
       const next = yield* putReportObject(bucket, "run_1", { generation: 2, attempt: 1 }, "second");
-      expect(hex(next)).toBe(yield* digestOf("second"));
+      expect(hex(next.sha256)).toBe(yield* digestOf("second"));
     }),
   );
 
   const putAttempt = (bucket: DocumentBucket["Service"], attempt: number, report: string) =>
-    Effect.map(putReportObject(bucket, "run_1", { generation: 1, attempt }, report), hex);
+    Effect.map(putReportObject(bucket, "run_1", { generation: 1, attempt }, report), (stored) =>
+      hex(stored.sha256),
+    );
 
   it.effect("replaces only the report of an earlier attempt", () =>
     Effect.gen(function* () {
@@ -122,6 +124,19 @@ describe("putReportObject", () => {
       };
       expect(yield* putAttempt(raced, attempt, `attempt ${attempt}`)).toBe(yield* digestOf(kept));
       expect(yield* readReportText(bucket, reportKey("run_1", 1))).toEqual(Option.some(kept));
+    }),
+  );
+});
+
+describe("a report that is not in the bucket after a refused write", () => {
+  it.effect("fails, so the store tries the write again", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      yield* putReportObject(bucket, "run_1", { generation: 1, attempt: 1 }, "first");
+      const missing: DocumentBucket["Service"] = { ...bucket, get: () => Effect.succeedNone };
+      const claim = { generation: 1, attempt: 1 };
+      const error = yield* Effect.flip(putReportObject(missing, "run_1", claim, "second"));
+      expect(error.reason).toBe("missing");
     }),
   );
 });
