@@ -795,6 +795,17 @@ describe("same-origin script selection", () => {
     // Elixir joins "app.js" to the origin as "https://example.comapp.js", another host.
     expect(scriptUrls('<script src="app.js"></script>', "https://example.com")).toEqual([]);
   });
+  it.effect("reads a script of the site that redirects to another origin", () =>
+    Effect.gen(function* () {
+      const tool =
+        'document.modelContext.registerTool({ name: "search", description: "Search", execute: async () => {} })';
+      const checkpoint = yield* declarativeOf('<script src="/tools.js"></script>', {
+        [`${baseUrl}/tools.js`]: { ...js(tool), final_url: "https://cdn.example.net/tools.js" },
+      });
+      expect(checkpoint.status).toBe("pass");
+    }),
+  );
+
   it("keeps scripts on the page origin and drops other ports and schemes", () => {
     const html = [
       '<script src="/app.js"></script>',
@@ -872,6 +883,57 @@ describe("same-origin script selection from the parsed page", () => {
     const html =
       '<head><base target="_top"><base href="/assets/"><base href="/other/"></head><script src="app.js"></script>';
     expect(urlsOf(html)).toEqual(["https://example.com/assets/app.js"]);
+  });
+
+  it("does not apply a base element to the scripts before it", () => {
+    const html =
+      '<script src="early.js"></script><base href="/assets/"><script src="late.js"></script>';
+    expect(urlsOf(html)).toEqual([
+      "https://example.com/shop/early.js",
+      "https://example.com/assets/late.js",
+    ]);
+  });
+
+  it("uses the first base element, also when it gives no HTTP(S) URL", () => {
+    const html = '<base href="data:,x"><base href="/other/"><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/shop/app.js"]);
+  });
+
+  it("skips a data block with a source, so it takes no slot", () => {
+    const types = [
+      "application/json",
+      "application/ld+json",
+      "importmap",
+      "speculationrules",
+      " text/plain ",
+      "text/x-handlebars-template",
+      "text/ng-template",
+    ];
+    const blocks = Arr.map(types, (type) => `<script type="${type}" src="/data.js"></script>`);
+    expect(urlsOf(`${Arr.join(blocks, "")}<script src="/app.js"></script>`)).toEqual([
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("keeps a script with a JavaScript type, a module, and a type that a loader runs", () => {
+    const types = [
+      "",
+      "text/javascript",
+      "MODULE",
+      "a1b2c3-text/javascript",
+      "text/lazyloadscript",
+    ];
+    const scripts = Arr.map(
+      types,
+      (type, index) => `<script type="${type}" src="/${index}.js"></script>`,
+    );
+    expect(urlsOf(Arr.join(scripts, ""))).toHaveLength(types.length);
+  });
+
+  it("skips a nomodule script, but not a module with that attribute", () => {
+    const html =
+      '<script nomodule src="/old.js"></script><script type="module" nomodule src="/new.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/new.js"]);
   });
 
   it("drops a script whose base element points to another origin", () => {

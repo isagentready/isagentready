@@ -4,12 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { Leads } from "../src/Leads.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { completedScan, pendingScan, rankedWebsite, website } from "./support/fixtures.ts";
 import { withDatabase } from "./support/layers.ts";
+import { type RecordedStatement, recordingSqliteTestLayer } from "./support/sqlite-client.ts";
 import * as Layer from "effect/Layer";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 
 const layer = withDatabase(Layer.merge(Scanning.layer, Leads.layer));
 const version = { methodologyVersion: "2026-10-30" };
@@ -74,6 +77,27 @@ describe("Scanning.createScans", () => {
       }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("creates scans with the given ids, and reads them back in the order of the ids", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const a = yield* website("a.example");
+      const b = yield* website("b.example");
+      const created = yield* scanning.createScans(
+        [
+          { kind: "new", websiteId: a.id, id: "scan-2" },
+          { kind: "new", websiteId: b.id, id: "scan-1" },
+        ],
+        version,
+      );
+      expect(Arr.map(created, (scan) => [scan.id, scan.website_id])).toEqual([
+        ["scan-2", a.id],
+        ["scan-1", b.id],
+      ]);
+      expect(yield* scanning.getScans(["scan-2", "missing", "scan-1"])).toEqual(created);
+      expect(yield* scanning.getScans(["missing"])).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   // Two requests for one website race. The first batch wins; the second fails as a whole.
   it.effect("lets only one of two racing batches create the scan", () =>
     Effect.gen(function* () {
@@ -121,7 +145,7 @@ describe("Scanning.createScans", () => {
       const site = yield* website("a.example");
       const orphan = yield* pendingScan(site.id);
       const [replacement] = yield* scanning.createScans(
-        [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
+        [{ kind: "replace", websiteId: site.id, orphan }],
         version,
       );
       expect(replacement?.status).toBe("pending");
@@ -130,12 +154,48 @@ describe("Scanning.createScans", () => {
       expect(old.error_message).toBe("Scan had no executable background job and was replaced.");
 
       const again = yield* Effect.flip(
-        scanning.createScans(
-          [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
-          version,
-        ),
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
       );
       expect(again._tag).toBe("@isagentready/db/BatchConflict");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // The caller read the orphan as pending, then its workflow marked it running.
+  it.effect("does not replace an orphan that changed after the read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* website("a.example");
+      yield* TestClock.setTime(1_000);
+      const orphan = yield* pendingScan(site.id);
+      yield* TestClock.setTime(90_000);
+      const resumed = Option.getOrThrow(yield* scanning.markRunning(orphan.id));
+      yield* TestClock.setTime(90_001);
+      const error = yield* Effect.flip(
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* scanning.getScan(orphan.id))).toEqual(resumed);
+      const rows = yield* sql`SELECT count(*) AS n FROM scans WHERE website_id = ${site.id}`;
+      expect(rows[0]?.["n"]).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // A second start keeps the status and changes only the times.
+  it.effect("does not replace a running orphan that started again after the read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const scan = yield* pendingScan(site.id);
+      yield* TestClock.setTime(1_000);
+      const orphan = Option.getOrThrow(yield* scanning.markRunning(scan.id));
+      yield* TestClock.setTime(90_000);
+      const resumed = Option.getOrThrow(yield* scanning.markRunning(scan.id));
+      const error = yield* Effect.flip(
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id))).toEqual(resumed);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -305,10 +365,23 @@ describe("Scanning stale cleanup", () => {
         ),
       ).toEqual(Arr.sort([oldPending.id, oldRunning.id], Order.String));
       for (const candidate of candidates) {
-        expect(Option.isSome(yield* scanning.failStaleScan(candidate.id))).toBe(true);
+        expect(Option.isSome(yield* scanning.failStaleScan(candidate))).toBe(true);
       }
-      expect(Option.isNone(yield* scanning.failStaleScan(recent.id))).toBe(true);
+      expect(Option.isNone(yield* scanning.failStaleScan(recent))).toBe(true);
       expect(Option.getOrThrow(yield* scanning.getScan(recent.id)).status).toBe("pending");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("lets only one of two sweeps with the same read claim a pending scan", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      yield* TestClock.setTime(120_000);
+      const claimed = Option.getOrThrow(yield* scanning.claimRepair(scan));
+      expect(claimed).toEqual({ ...scan, updated_at: 120_000 });
+      yield* TestClock.setTime(180_000);
+      expect(Option.isNone(yield* scanning.claimRepair(scan))).toBe(true);
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id))).toEqual(claimed);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -337,9 +410,9 @@ describe("Scanning stale cleanup", () => {
       const scanning = yield* Scanning;
       const scan = yield* pendingScan((yield* website("a.example")).id);
       yield* TestClock.setTime(600_000);
-      const [candidate] = yield* scanning.staleScans();
+      const candidate = Option.getOrThrow(Arr.head(yield* scanning.staleScans()));
       yield* scanning.markRunning(scan.id);
-      expect(Option.isNone(yield* scanning.failStaleScan(candidate?.id ?? ""))).toBe(true);
+      expect(Option.isNone(yield* scanning.failStaleScan(candidate))).toBe(true);
       expect(Option.getOrThrow(yield* scanning.getScan(scan.id)).status).toBe("running");
     }).pipe(Effect.provide(layer)),
   );
@@ -591,5 +664,33 @@ describe("Scanning reports", () => {
       );
       expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
     }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Scanning query plans", () => {
+  const log: Array<RecordedStatement> = [];
+  const recordingLayer = Scanning.layer.pipe(
+    Layer.provideMerge(Layer.merge(recordingSqliteTestLayer(log), SecureRandom.layerWebCrypto)),
+  );
+
+  // The cron sweep reads only the active scans, not the stored history.
+  it.effect("reads stale scans from the partial index of active scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      yield* scanning.staleScans();
+      yield* scanning.staleScans({ after: { updatedAt: 1, id: "scan" } });
+      const sweeps = Arr.filter(log, (entry) => Str.startsWith("SELECT * FROM scans")(entry.sql));
+      expect(sweeps).toHaveLength(2);
+      for (const sweep of sweeps) {
+        const plan = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${sweep.sql}`,
+          sweep.params,
+        );
+        const details = Arr.map(plan, (step) => step.detail);
+        expect(details).toContainEqual(expect.stringContaining("scans_active_index"));
+        expect(details).not.toContainEqual(expect.stringContaining("scans_updated_at_index"));
+      }
+    }).pipe(Effect.provide(recordingLayer)),
   );
 });

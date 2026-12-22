@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
@@ -14,6 +15,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
 import { castUuid, validateArguments } from "../src/mcp/inputValidator.ts";
 import { sessionIdOf } from "../src/mcp/protocol.ts";
+import { ScanQuota } from "../src/scans/quota.ts";
 import { faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, testServices } from "./support/harness.ts";
 import { completedWorkflowScan as completedScan, completeResult } from "./support/results.ts";
@@ -28,6 +30,12 @@ const burstOf = (count: Ref.Ref<number>): Layer.Layer<ApiRateLimit> =>
   Layer.succeed(ApiRateLimit, {
     allow: () => Ref.modify(count, (left) => [left > 0, Math.max(left - 1, 0)] as const),
   });
+
+/** A scan quota with no unit left. */
+const deniedQuota = Layer.succeed(ScanQuota, {
+  consume: () => Effect.succeed({ _tag: "Denied", retryAfterSeconds: 60 } as const),
+  refund: () => Effect.void,
+});
 
 const services = (recorder: Parameters<typeof testServices>[0], count: Ref.Ref<number>) =>
   Layer.mergeAll(
@@ -155,6 +163,42 @@ describe("the MCP endpoint and the A2A interface (review findings)", () => {
     ),
   );
 
+  it.live("logs one line for a refused call: the tool and the bucket, nothing else", () =>
+    Effect.gen(function* () {
+      const lines: Array<Fields> = [];
+      const capture = Logger.layer([
+        Logger.map(Logger.formatJson, (line) => {
+          lines.push(fieldsOf(Option.getOrNull(decode(line))));
+        }),
+      ]);
+      const refusals = (burst: number) =>
+        Effect.gen(function* () {
+          lines.length = 0;
+          const answers = yield* Effect.all([
+            tool("scan_website", { url: "https://one.example.com" }),
+            tool("compare_websites", {
+              url_a: "https://two.example.com",
+              url_b: "https://three.example.com",
+            }),
+          ]);
+          expect(Arr.map(answers, (answer) => fieldsOf(answer.body["result"])["isError"])).toEqual([
+            true,
+            true,
+          ]);
+          return Arr.map(
+            Arr.filter(lines, (line) => line["message"] === "MCP call refused"),
+            (line) => line["annotations"],
+          );
+        }).pipe(Effect.provide(deniedQuota), (body) => run(body, burst), Effect.provide(capture));
+      const lineOf = (bucket: string) => [
+        { tool: "scan_website", bucket },
+        { tool: "compare_websites", bucket },
+      ];
+      expect(yield* refusals(0)).toEqual(lineOf("burst"));
+      expect(yield* refusals(100)).toEqual(lineOf("hourly"));
+    }),
+  );
+
   it.live("finding 3: events/subscribe answers the errors of its checks as Phoenix", () =>
     run(
       Effect.gen(function* () {
@@ -232,6 +276,22 @@ describe("the MCP endpoint and the A2A interface (review findings)", () => {
           properties: { domain: { type: "string", pattern: "^[a-z.]+$" } },
         };
         expect(validateArguments({ domain: "example.com\n" }, domain)).toEqual([]);
+      }),
+    ),
+  );
+});
+
+describe("JSON-RPC method names", () => {
+  it.effect("answers -32601 for a name of the object prototype", () =>
+    run(
+      Effect.gen(function* () {
+        for (const method of ["constructor", "hasOwnProperty", "__proto__", "toString"]) {
+          const answer = yield* call("POST", "/mcp", { jsonrpc: "2.0", id: 1, method, params: {} });
+          expect(answer.status).toBe(200);
+          expect(answer.body).toMatchObject({
+            error: { code: -32_601, message: `Method not found: ${method}` },
+          });
+        }
       }),
     ),
   );

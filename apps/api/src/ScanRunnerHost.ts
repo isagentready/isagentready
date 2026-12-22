@@ -5,6 +5,7 @@ import type { RuntimeContext } from "alchemy/RuntimeContext";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -18,6 +19,7 @@ import {
 import { runnerStopError, stoppedRunner } from "./scans/runnerExit.ts";
 import type { RunnerOutcome } from "./scans/pipeline.ts";
 import { startRunner } from "./scans/runnerStart.ts";
+import { makeRunEnding, readAhead } from "./scans/runnerStream.ts";
 import { ScanProgressHub } from "./ScanProgressHub.ts";
 
 interface RunScanRequest {
@@ -35,13 +37,17 @@ interface RunScanRequest {
  * The object enforces the deadline from outside the container: JavaScript
  * in the container cannot stop a synchronous loop on hostile input. When the
  * deadline passes, the object destroys the container, which ends the
- * process. A failure crosses the RPC boundary as a plain object; `errors`
+ * process. After a result, the object answers at once. It destroys the
+ * container when the runner ends its stream, and `settle` waits for that. A
+ * failure crosses the RPC boundary as a plain object; `errors`
  * lets the caller rebuild the error classes from their `_tag`.
  */
 export class ScanRunnerHost extends Cloudflare.DurableObject<
   ScanRunnerHost,
   {
     runScan: (request: RunScanRequest) => Effect.Effect<RunnerOutcome, RunnerError, RuntimeContext>;
+    /** Waits until the container of the last run is gone. `false`: it still runs. */
+    settle: () => Effect.Effect<boolean, never, RuntimeContext>;
     stop: () => Effect.Effect<void, never, RuntimeContext>;
   }
 >()("ScanRunnerHost", {
@@ -54,9 +60,14 @@ type Terminal = Exclude<RunnerEvent, { readonly _tag: "Progress" }>;
 
 const firstLine = (text: string): string => Str.split(text, "\n")[0];
 
+const hostParts = Effect.all([ScanRunner, ScanProgressHub, Cloudflare.DurableObjectState]);
+
 export const ScanRunnerHostLive = ScanRunnerHost.make(
-  Effect.map(Effect.all([ScanRunner, ScanProgressHub]), ([container, hubs]) => {
+  Effect.map(hostParts, ([container, hubs, state]) => {
     const destroy = container.destroy().pipe(Effect.ignore);
+    // An unknown state counts as running: a destroy of a container that is gone does no harm.
+    const running = container.running.pipe(Effect.orElseSucceed(() => true));
+    const ending = makeRunEnding({ running, destroy });
     // The text of the container exit after a broken stream, read before the
     // host destroys the container. A container that still runs gives none.
     const exitText = container.monitor().pipe(
@@ -104,20 +115,31 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
       );
     };
 
+    /** A cancel can come while the run waits for a container. A canceled scan must not run. */
+    const failWhenStopped = (before: number): Effect.Effect<void, RunnerError, RuntimeContext> =>
+      Effect.flatMap(ending.stops, (now) =>
+        now === before
+          ? Effect.void
+          : Effect.andThen(destroy, new RunnerCrashed({ reason: "the scan was stopped" })),
+      );
+
     const runScan = (request: RunScanRequest) =>
       Effect.gen(function* () {
         const startedAt = yield* Clock.currentTimeMillis;
+        const stops = yield* ending.stops;
         // A step that runs again finds the container of the earlier attempt.
-        if (yield* container.running.pipe(Effect.orElseSucceed(() => false))) {
-          yield* destroy;
+        if (!(yield* ending.settle)) {
+          return yield* new RunnerNotReady({ reason: "the previous container still runs" });
         }
+        yield* failWhenStopped(stops);
         // The port wait of a new instance is not part of the scan deadline.
         yield* startRunner(container, destroy);
+        yield* failWhenStopped(stops);
 
         const readyAt = yield* Clock.currentTimeMillis;
         const hub = hubs.getByName(request.scanId);
         let progressSeen = false;
-        const terminal = yield* container
+        const answer = yield* container
           .scan({
             scanId: request.scanId,
             url: request.url,
@@ -139,24 +161,31 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
                 .pipe(Effect.ignore);
             }),
             Stream.filter((event): event is Terminal => event._tag !== "Progress"),
-            Stream.runHead,
-            // The stream of a container that died fails with a defect, or it
-            // ends without a terminal event (below).
-            Effect.catchCause((cause): Effect.Effect<never, RunnerError, RuntimeContext> => {
-              const reason = firstLine(Cause.pretty(cause));
-              return Effect.flatMap(exitText, (exit) => stopError(reason, exit, progressSeen));
-            }),
-            Effect.raceFirst(exited(() => progressSeen)),
-            Effect.timeoutOrElse({
-              duration: request.deadlineMs,
-              orElse: () =>
-                Effect.andThen(
-                  destroy,
-                  Effect.fail(new DeadlineExceeded({ deadlineMs: request.deadlineMs })),
-                ),
-            }),
-            Effect.ensuring(destroy),
+            readAhead,
           );
+        const terminal = yield* answer.first.pipe(
+          // The stream of a container that died fails with a defect, or it
+          // ends without a terminal event (below).
+          Effect.catchCause((cause): Effect.Effect<never, RunnerError, RuntimeContext> => {
+            const reason = firstLine(Cause.pretty(cause));
+            return Effect.flatMap(exitText, (exit) => stopError(reason, exit, progressSeen));
+          }),
+          Effect.raceFirst(exited(() => progressSeen)),
+          Effect.timeoutOrElse({
+            duration: request.deadlineMs,
+            orElse: () =>
+              Effect.andThen(
+                destroy,
+                Effect.fail(new DeadlineExceeded({ deadlineMs: request.deadlineMs })),
+              ),
+          }),
+          // Only a result leaves the container running: the runner still sends its counts.
+          Effect.onExit((exit) =>
+            Exit.isSuccess(exit) && Option.isSome(exit.value)
+              ? Effect.andThen(ending.begin(answer), state.waitUntil(ending.done))
+              : Effect.andThen(destroy, answer.stop),
+          ),
+        );
 
         const event = Option.getOrUndefined(terminal);
         switch (event?._tag) {
@@ -186,6 +215,6 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
         }
       });
 
-    return Effect.succeed({ runScan, stop: () => destroy });
+    return Effect.succeed({ runScan, settle: () => ending.settle, stop: () => ending.stop });
   }),
 );

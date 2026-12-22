@@ -30,20 +30,6 @@
       }
     },
     {
-      "id": "scanner_a_missing_page_answers_with_status_a5fa9be8",
-      "context": null,
-      "msgid": "A missing page answers with status 200.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Een ontbrekende pagina antwoordt met status 200."
-        ]
-      }
-    },
-    {
       "id": "scanner_a_missing_page_redirects_to_another_42f545a2",
       "context": null,
       "msgid": "A missing page redirects to another origin.",
@@ -194,20 +180,6 @@
         ],
         "nl": [
           "Een serverkaart vertelt clients waar ze verbinding kunnen maken. De livecontrole verifieert het eindpunt."
-        ]
-      }
-    },
-    {
-      "id": "scanner_a_tool_schema_is_not_valid_14d95eda",
-      "context": null,
-      "msgid": "a tool schema is not valid",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "een toolschema is ongeldig"
         ]
       }
     },
@@ -1220,20 +1192,6 @@
       }
     },
     {
-      "id": "scanner_no_trust_pages_were_found_47ae4a03",
-      "context": null,
-      "msgid": "No trust pages were found.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Er zijn geen vertrouwenspagina's gevonden."
-        ]
-      }
-    },
-    {
       "id": "scanner_no_universal_commerce_protocol_manifest_was_ccf163e2",
       "context": null,
       "msgid": "No Universal Commerce Protocol manifest was found.",
@@ -1930,34 +1888,6 @@
         ],
         "nl": [
           "Sommige links hebben algemene tekst."
-        ]
-      }
-    },
-    {
-      "id": "scanner_some_trust_pages_are_missing_47bc9e13",
-      "context": null,
-      "msgid": "Some trust pages are missing.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Sommige vertrouwenspagina's ontbreken."
-        ]
-      }
-    },
-    {
-      "id": "scanner_some_widgets_do_not_expose_their_fc4f1beb",
-      "context": null,
-      "msgid": "Some widgets do not expose their state.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Sommige widgets tonen hun status niet."
         ]
       }
     },
@@ -2826,20 +2756,6 @@
         ],
         "nl": [
           "het foutantwoord heeft geen foutvelden of de verkeerde status"
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_error_response_is_not_json_c50731ce",
-      "context": null,
-      "msgid": "the error response is not JSON",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "het foutantwoord is geen JSON"
         ]
       }
     },
@@ -4240,20 +4156,6 @@
         ],
         "nl": [
           "de server accepteert een onbekende methode"
-        ]
-      }
-    },
-    {
-      "id": "scanner_the_server_answered_but_its_resources_497d94b7",
-      "context": null,
-      "msgid": "the server answered, but its resources list is not valid",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "de server antwoordde, maar de lijst met resources is ongeldig"
         ]
       }
     },
@@ -6592,6 +6494,1546 @@
         ],
         "nl": [
           "Publiceer een SEP-2127-servercard met name, version, description en remotes. Dit checkpoint leest ook capabilities en auth-metadata, die SEP-2127 niet definieert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_is_larger_than_the_51c0663b",
+      "context": null,
+      "msgid": "robots.txt is larger than the scanner limit of %{limit} bytes, so it was not read.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt is groter dan de scannerlimiet van %{limit} bytes en is daarom niet gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_robots_txt_smaller_than_500_e934cad5",
+      "context": null,
+      "msgid": "Make robots.txt smaller than 500 KiB. RFC 9309 lets a crawler ignore the rest of a larger file.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak robots.txt kleiner dan 500 KiB. Volgens RFC 9309 mag een crawler de rest van een groter bestand negeren."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_redirects_from_https_to_1f158cfd",
+      "context": null,
+      "msgid": "robots.txt redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt stuurt door van HTTPS naar HTTP. De scanner volgt geen doorverwijzing naar een onveilige URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_robots_txt_over_https_without_a82e58e7",
+      "context": null,
+      "msgid": "Serve /robots.txt over HTTPS without a redirect to HTTP.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever /robots.txt via HTTPS zonder doorverwijzing naar HTTP."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_redirects_in_a_loop_8af2dac8",
+      "context": null,
+      "msgid": "robots.txt redirects in a loop or too many times, so it was not read.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt stuurt in een lus of te vaak door en is daarom niet gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_robots_txt_directly_without_a_68a206d3",
+      "context": null,
+      "msgid": "Serve /robots.txt directly, without a redirect loop.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever /robots.txt direct, zonder doorverwijzingslus."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_tls_connection_for_robots_txt_b3708fd3",
+      "context": null,
+      "msgid": "The TLS connection for robots.txt failed, so it was not read.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De TLS-verbinding voor robots.txt is mislukt, dus het bestand is niet gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_f784c008",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) of the host that serves /robots.txt.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) van de host die /robots.txt levert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_closed_the_connection_before_45ee1c0a",
+      "context": null,
+      "msgid": "The server closed the connection before the scanner received robots.txt.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server sloot de verbinding voordat de scanner robots.txt had ontvangen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_cdn_or_7767fb66",
+      "context": null,
+      "msgid": "Check that the server, CDN or firewall does not close connections from automated clients for /robots.txt.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer of de server, CDN of firewall voor /robots.txt geen verbindingen van geautomatiseerde clients sluit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_sitemap_xml_without_a_doctype_455bf065",
+      "context": null,
+      "msgid": "Serve sitemap XML without a DOCTYPE at the sitemap URL. When no sitemap exists at this URL, answer with HTTP 404.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever sitemap-XML zonder DOCTYPE op de sitemap-URL. Antwoord met HTTP 404 als er op deze URL geen sitemap bestaat."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_cannot_read_the_response_a1930e5d",
+      "context": null,
+      "msgid": "The scanner cannot read the response at %{url} as XML. It does not unpack a .gz sitemap file.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kan het antwoord op %{url} niet als XML lezen. Een .gz-sitemapbestand pakt de scanner niet uit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_file_with_an_xml_6bfa23c8",
+      "context": null,
+      "msgid": "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het bestand met een XML-validator. Publiceer de sitemap bij een .gz-bestand ook als gewone XML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_xml_at_url_is_not_fab37fbb",
+      "context": null,
+      "msgid": "The XML at %{url} is not a sitemap: its root element is not urlset or sitemapindex.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De XML op %{url} is geen sitemap: het hoofdelement is niet urlset of sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_urlset_or_sitemapindex_as_the_da6a4593",
+      "context": null,
+      "msgid": "Use urlset or sitemapindex as the root element of the sitemap.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik urlset of sitemapindex als hoofdelement van de sitemap."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_at_url_has_a_204baa95",
+      "context": null,
+      "msgid": "The sitemap at %{url} has a lastmod value that is not a valid date.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemap op %{url} heeft een lastmod-waarde die geen geldige datum is."
+        ]
+      }
+    },
+    {
+      "id": "scanner_use_a_w3c_date_for_each_f4793989",
+      "context": null,
+      "msgid": "Use a W3C date for each lastmod, for example 2027-01-15.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik voor elke lastmod een W3C-datum, bijvoorbeeld 2027-01-15."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_index_at_url_lists_65b9f2d7",
+      "context": null,
+      "msgid": "The sitemap index at %{url} lists another sitemap index.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemapindex op %{url} bevat een andere sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_list_only_sitemaps_not_another_sitemap_af87b419",
+      "context": null,
+      "msgid": "List only sitemaps, not another sitemap index, in the sitemap index.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Neem in de sitemapindex alleen sitemaps op, geen andere sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_sitemap_answers_from_f07ead04",
+      "context": null,
+      "msgid": "Check that the sitemap answers from the public internet, then scan again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer of de sitemap vanaf het openbare internet antwoordt en scan daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_types_but_the_required_property_9845c4c6",
+      "context": null,
+      "msgid": "Found %{types} but the required property name is missing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{types} gevonden, maar de verplichte eigenschap name ontbreekt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_name_property_to_your_4a716fde",
+      "context": null,
+      "msgid": "Add the \"name\" property to your %{types} schema.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de eigenschap \"name\" toe aan je %{types}-schema."
+        ]
+      }
+    },
+    {
+      "id": "scanner_found_types_but_the_required_property_eb5ab622",
+      "context": null,
+      "msgid": "Found %{types} but the required property url is missing.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "%{types} gevonden, maar de verplichte eigenschap url ontbreekt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_the_url_property_to_your_804d23f2",
+      "context": null,
+      "msgid": "Add the \"url\" property to your %{types} schema.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de eigenschap \"url\" toe aan je %{types}-schema."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_cannot_read_the_response_bfe9962f",
+      "context": null,
+      "msgid": "The scanner cannot read the response for robots.txt: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kan het antwoord voor robots.txt niet lezen: een ongeldige Content-Length, een niet-ondersteunde content-encoding of een gecomprimeerde body die niet te decoderen is."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_robots_txt_with_a_valid_771b36f1",
+      "context": null,
+      "msgid": "Serve /robots.txt with a valid Content-Length and without a content encoding. The scanner asks for a body without compression (Accept-Encoding: identity).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Lever /robots.txt met een geldige Content-Length en zonder content-encoding. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_a_9dd42039",
+      "context": null,
+      "msgid": "The scanner did not receive a usable response for robots.txt.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft geen bruikbaar antwoord ontvangen voor robots.txt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_robots_txt_answers_from_e378ca5b",
+      "context": null,
+      "msgid": "Check that /robots.txt answers from the public internet and that a redirect has a valid Location, then scan again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer of /robots.txt vanaf het openbare internet antwoordt en of een doorverwijzing een geldige Location heeft. Scan daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_protocol_allows_50_000_d5696163",
+      "context": null,
+      "msgid": "The sitemap protocol allows 50,000 URLs in one file, but this scanner reads at most 1,000. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het sitemapprotocol staat 50.000 URL's per bestand toe, maar deze scanner leest er maximaal 1.000. Gebruik een sitemapindex met sitemaps van maximaal 1.000 URL's om voor deze controle te slagen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_is_larger_bb2ba57d",
+      "context": null,
+      "msgid": "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} is groter dan 1.000.000 bytes. Dat is de sitemaplimiet van deze scanner."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_protocol_allows_50_mb_4db2218f",
+      "context": null,
+      "msgid": "The sitemap protocol allows 50 MB for one file, but this scanner reads at most 1,000,000 bytes. To pass this check, use a sitemap index with smaller sitemaps.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het sitemapprotocol staat 50 MB per bestand toe, maar deze scanner leest maximaal 1.000.000 bytes. Gebruik een sitemapindex met kleinere sitemaps om voor deze controle te slagen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_page_urls_to_a_sitemap_bc60ac9b",
+      "context": null,
+      "msgid": "Add page URLs to a sitemap, or sitemap URLs to a sitemap index.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg pagina-URL's toe aan een sitemap, of sitemap-URL's aan een sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_requested_up_to_three_5775ecfc",
+      "context": null,
+      "msgid": "The scanner requested up to three pages from the sitemap at %{url}. At least one did not give a complete HTTP 2xx response on this origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft maximaal drie pagina's uit de sitemap op %{url} opgevraagd. Minstens één gaf geen volledig HTTP 2xx-antwoord op deze origin."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_pages_in_the_a29f879b",
+      "context": null,
+      "msgid": "Check that the pages in the sitemap answer automated clients with HTTP 2xx. Remove a URL only when the page does not exist or redirects to another origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer of de pagina's in de sitemap geautomatiseerde clients met HTTP 2xx antwoorden. Verwijder een URL alleen als de pagina niet bestaat of naar een andere origin doorstuurt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_reads_up_to_two_1598b33c",
+      "context": null,
+      "msgid": "The scanner reads up to two sitemaps of this origin from the index at %{url}. At least one is not reachable or fails a sitemap check.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner leest maximaal twee sitemaps van deze origin uit de index op %{url}. Minstens één is niet bereikbaar of slaagt niet voor een sitemapcontrole."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_first_two_sitemaps_of_369eae83",
+      "context": null,
+      "msgid": "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, plain XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer de eerste twee sitemaps van deze origin in de index: maximaal 1.000 items en 1.000.000 bytes, gewone XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_did_not_receive_a_def145dd",
+      "context": null,
+      "msgid": "The scanner did not receive a usable response for the sitemap at %{url}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner heeft geen bruikbaar antwoord ontvangen voor de sitemap op %{url}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_read_the_9334a47b",
+      "context": null,
+      "msgid": "The scanner could not read the response to GET %{url} as JSON.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon het antwoord op GET %{url} niet als JSON lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_get_url_returned_http_http_status_8b4de701",
+      "context": null,
+      "msgid": "GET %{url} returned HTTP %{http_status}. The scanner expects a 4xx response with a JSON content type.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "GET %{url} gaf HTTP %{http_status} terug. De scanner verwacht een 4xx-antwoord met een JSON-contenttype."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_page_answers_with_a_8b912a1a",
+      "context": null,
+      "msgid": "A missing page answers with a success status.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een ontbrekende pagina antwoordt met een successtatus."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_at_url_has_more_e9d2136e",
+      "context": null,
+      "msgid": "The sitemap at %{url} has more than one problem with its entries: entries without a valid full URL on this origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemap op %{url} heeft meer dan één probleem met de items: items zonder geldige volledige URL op deze origin, ongeldige lastmod-waarden of pagina's zonder volledig HTTP 2xx-antwoord."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_is_an_ca5051b4",
+      "context": null,
+      "msgid": "The response at %{url} is an HTML page, or it contains a DOCTYPE or ENTITY declaration (also in a comment), so it does not count as a sitemap.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} is een HTML-pagina, of bevat een DOCTYPE- of ENTITY-declaratie (ook in commentaar), en telt daarom niet als sitemap."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_at_url_has_more_58a4dd35",
+      "context": null,
+      "msgid": "The response at %{url} has more than 1,000 url or sitemap elements, comments included. That is the limit of this scanner.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} heeft meer dan 1.000 url- of sitemap-elementen, inclusief commentaar. Dat is de limiet van deze scanner."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_or_sitemap_index_at_7fac4a11",
+      "context": null,
+      "msgid": "The sitemap or sitemap index at %{url} has no entries with a URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemap of sitemapindex op %{url} heeft geen items met een URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_sitemap_at_url_redirects_to_64280656",
+      "context": null,
+      "msgid": "The sitemap at %{url} redirects to another origin, or it has an entry without a valid full URL on this origin.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De sitemap op %{url} stuurt door naar een andere origin, of heeft een item zonder geldige volledige URL op deze origin."
+        ]
+      }
+    },
+    {
+      "id": "scanner_list_valid_full_urls_with_the_5ba95043",
+      "context": null,
+      "msgid": "List valid full URLs with the same scheme, host and port as the sitemap, for example the www host in both.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik geldige volledige URL's met hetzelfde schema, dezelfde host en dezelfde poort als de sitemap, bijvoorbeeld in beide de www-host."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_randomized_unknown_path_url_redirected_1d8f4e57",
+      "context": null,
+      "msgid": "A randomized unknown path (%{url}) redirected to another URL on this origin, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een willekeurig onbekend pad (%{url}) stuurde door naar een andere URL op deze origin, die HTTP %{status} teruggaf. Het uiteindelijke antwoord voor een ontbrekende pagina moet HTTP 404 of 410 zijn (soft 404)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_a_path_that_does_not_833cf066",
+      "context": null,
+      "msgid": "Answer a path that does not exist with HTTP 404 or 410, not with a redirect to a page that returns HTTP 200. Check it with `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: the last status line must read 404 or 410.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Antwoord voor een pad dat niet bestaat met HTTP 404 of 410, niet met een doorverwijzing naar een pagina die HTTP 200 teruggeeft. Controleer dit met `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: de laatste statusregel moet 404 of 410 zijn."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_has_valid_groups_but_841e1bed",
+      "context": null,
+      "msgid": "robots.txt has valid groups, but the Content-Type header is missing or empty. Crawlers parse it anyway.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt heeft geldige groepen, maar de Content-Type-header ontbreekt of is leeg. Crawlers lezen het bestand toch."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_response_is_not_a_4xx_38f2636d",
+      "context": null,
+      "msgid": "the response is not a 4xx response with a JSON content type and readable JSON",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het antwoord is geen 4xx-antwoord met een JSON-contenttype en leesbare JSON"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_read_only_mcp_check_of_60ade582",
+      "context": null,
+      "msgid": "The read-only MCP check of %{url} failed: %{skip_reason}. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De alleen-lezen MCP-controle van %{url} is mislukt: %{skip_reason}. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_sure_that_the_mcp_endpoint_3fdd51d7",
+      "context": null,
+      "msgid": "Make sure that the MCP endpoint answers POST requests from the public internet over HTTPS. Check the DNS name, the TLS certificate, and whether a firewall or CDN closes connections from automated clients.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat het MCP-endpoint POST-verzoeken vanaf het openbare internet via HTTPS beantwoordt. Controleer de DNS-naam, het TLS-certificaat en of een firewall of CDN verbindingen van geautomatiseerde clients verbreekt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_post_requests_at_the_published_eb50e223",
+      "context": null,
+      "msgid": "Answer POST requests at the published MCP endpoint without a redirect. When the endpoint moved, publish its new URL in the server card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord POST-verzoeken op het gepubliceerde MCP-endpoint zonder redirect. Is het endpoint verhuisd, publiceer dan de nieuwe URL in de serverkaart."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_each_valid_json_rpc_request_1f5f3e88",
+      "context": null,
+      "msgid": "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord elk geldig JSON-RPC-verzoek met HTTP 200 en een JSON-RPC-antwoord in de body."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_an_unknown_method_with_the_65db7cb7",
+      "context": null,
+      "msgid": "Answer an unknown method with the JSON-RPC error code -32601 and without a result. The stateless protocol uses HTTP 404 for this answer, and the legacy handshake uses HTTP 200.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord een onbekende methode met de JSON-RPC-foutcode -32601 en zonder result. Het stateless protocol gebruikt HTTP 404 voor dit antwoord en de oudere handshake gebruikt HTTP 200."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_at_url_refused_90c20454",
+      "context": null,
+      "msgid": "The MCP server at %{url} refused the request without credentials (HTTP %{http_status}), so the scanner could not verify it. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-server op %{url} weigerde het verzoek zonder inloggegevens (HTTP %{http_status}), dus de scanner kon hem niet controleren. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_let_agents_complete_the_handshake_and_b3e3112e",
+      "context": null,
+      "msgid": "Let agents complete the handshake and list the tools without credentials, and check that a firewall does not block automated clients. If the server must stay private, answer with HTTP 401 and a WWW-Authenticate header that links to the protected resource metadata (RFC 9728).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat agents de handshake voltooien en de tools opvragen zonder inloggegevens, en controleer of een firewall geautomatiseerde clients niet blokkeert. Moet de server besloten blijven, antwoord dan met HTTP 401 en een WWW-Authenticate-header die naar de protected resource metadata (RFC 9728) verwijst."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_mcp_server_at_url_answered_b6fb7464",
+      "context": null,
+      "msgid": "The MCP server at %{url} answered with a response that is not valid JSON, so the scanner could not verify it. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De MCP-server op %{url} gaf een antwoord dat geen geldige JSON is, dus de scanner kon hem niet controleren. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_json_rpc_requests_at_the_24fbd627",
+      "context": null,
+      "msgid": "Answer JSON-RPC requests at the MCP endpoint with a JSON-RPC response and the content type application/json. Check that the published URL is the MCP endpoint and not a web page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord JSON-RPC-verzoeken op het MCP-endpoint met een JSON-RPC-antwoord en het contenttype application/json. Controleer of de gepubliceerde URL het MCP-endpoint is en geen webpagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_read_only_mcp_check_of_1980abe4",
+      "context": null,
+      "msgid": "The read-only MCP check of %{url} passed with protocol version %{protocol_version}. No tools were called.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De alleen-lezen MCP-controle van %{url} is geslaagd met protocolversie %{protocol_version}. Er zijn geen tools aangeroepen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_an_element_with_role_status_fa8aa524",
+      "context": null,
+      "msgid": "Add an element with role=\"status\" or aria-live=\"polite\" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een element met role=\"status\" of aria-live=\"polite\" toe aan de server-HTML. Zet daarin meldingen die zonder nieuwe pagina verschijnen, zoals zoekresultaten, wijzigingen in de winkelwagen en formulierresultaten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_verified_verified_no_usable_response_unread_a08b4df3",
+      "context": null,
+      "msgid": "Verified %{verified}; no usable response: %{unread}. The scanner could not read these pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}; geen bruikbaar antwoord: %{unread}. De scanner kon deze pagina's niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_verified_verified_missing_or_thin_missing_14c8f62d",
+      "context": null,
+      "msgid": "Verified %{verified}; missing or thin: %{missing}; no usable response: %{unread}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}; ontbrekend of dun: %{missing}; geen bruikbaar antwoord: %{unread}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_trust_pages_could_not_be_8fd98b64",
+      "context": null,
+      "msgid": "Some trust pages could not be verified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige vertrouwenspagina's konden niet worden geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_trust_page_could_be_verified_6a6b3cbf",
+      "context": null,
+      "msgid": "No trust page could be verified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Er kon geen vertrouwenspagina worden geverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_verified_verified_the_other_pages_did_f01dac9e",
+      "context": null,
+      "msgid": "Verified %{verified}. The other pages did not answer within the time limit, so they are not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geverifieerd: %{verified}. De andere pagina's antwoordden niet binnen de tijdslimiet en zijn dus niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_each_valid_json_rpc_request_0930e697",
+      "context": null,
+      "msgid": "Answer each valid JSON-RPC request with HTTP 200 and a JSON-RPC response in the body. For an unknown method, the stateless protocol uses HTTP 404 with the JSON-RPC error code -32601.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Beantwoord elk geldig JSON-RPC-verzoek met HTTP 200 en een JSON-RPC-antwoord in de body. Voor een onbekende methode gebruikt het stateless protocol HTTP 404 met de JSON-RPC-foutcode -32601."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_at_most_100_tools_give_e162b08e",
+      "context": null,
+      "msgid": "Return at most 100 tools. Give each tool a name, a description and an inputSchema of type object, and use true or false for readOnlyHint. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef maximaal 100 tools terug. Geef elke tool een name, een description en een inputSchema van het type object, en gebruik true of false voor readOnlyHint. In het stateless protocol heeft de lijst ook resultType complete, een ttlMs van 0 of hoger en een cacheScope van public of private nodig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_return_at_most_100_resources_give_fb198767",
+      "context": null,
+      "msgid": "Return at most 100 resources. Give each resource a uri, a name and a description. In the stateless protocol, the list also needs resultType complete, a ttlMs of 0 or more, and a cacheScope of public or private.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef maximaal 100 resources terug. Geef elke resource een uri, een name en een description. In het stateless protocol heeft de lijst ook resultType complete, een ttlMs van 0 of hoger en een cacheScope van public of private nodig."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_responses_of_the_mcp_79b8bc87",
+      "context": null,
+      "msgid": "Make the responses of the MCP endpoint smaller, for example with fewer tools or shorter descriptions.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak de antwoorden van het MCP-endpoint kleiner, bijvoorbeeld met minder tools of kortere beschrijvingen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_the_responses_of_the_mcp_3be28414",
+      "context": null,
+      "msgid": "Send the responses of the MCP endpoint with a valid Content-Length and without a content encoding.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Verstuur de antwoorden van het MCP-endpoint met een geldige Content-Length en zonder contentcodering."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_the_public_https_url_of_89042c6f",
+      "context": null,
+      "msgid": "Publish the public HTTPS URL of the MCP endpoint in the server card, without credentials in the URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer de openbare HTTPS-URL van het MCP-endpoint in de serverkaart, zonder inloggegevens in de URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_tool_or_the_metadata_of_4a2ab5bf",
+      "context": null,
+      "msgid": "a tool or the metadata of the tools list is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een tool of de metadata van de toollijst is niet geldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_widgets_do_not_expose_their_218a4eca",
+      "context": null,
+      "msgid": "Some widgets do not expose their state, or the scanner found no live region.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige widgets tonen hun status niet, of de scanner vond geen live region."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_2501ea50",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML. It counts details, summary and dialog elements as widgets too.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML. De elementen details, summary en dialog tellen ook mee als widget."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_046cfcd9",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert). It counts details, summary and dialog elements as widgets too.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert). De elementen details, summary en dialog tellen ook mee als widget."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_enough_aria_state_efd734f6",
+      "context": null,
+      "msgid": "The scanner found enough ARIA state attributes (%{states}) for the dynamic widgets (%{widgets}) in the server HTML, but no live region (aria-live, or a role such as status or alert). A live region tells agents and assistive technology that content changed.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond genoeg ARIA-statusattributen (%{states}) voor de dynamische widgets (%{widgets}) in de server-HTML, maar geen live region (aria-live, of een rol zoals status of alert). Een live region laat agents en hulptechnologie weten dat de inhoud is veranderd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_each_custom_widget_such_as_d683fcf8",
+      "context": null,
+      "msgid": "Give each custom widget, such as a tab, a menu or a switch, the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed. Native details, summary and dialog elements expose their own state.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke eigen widget, zoals een tab, een menu of een schakelaar, het statusattribuut dat erbij past: aria-expanded, aria-selected, aria-checked, aria-current of aria-pressed. De native elementen details, summary en dialog tonen hun eigen status."
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_each_custom_widget_such_as_84c712d3",
+      "context": null,
+      "msgid": "Give each custom widget, such as a tab, a menu or a switch, the state attribute that fits it: aria-expanded, aria-selected, aria-checked, aria-current or aria-pressed. Native details, summary and dialog elements expose their own state. Add an element with role=\"status\" or aria-live=\"polite\" to the server HTML. Put messages in it that appear without a page load, such as search results, cart updates and form results.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef elke eigen widget, zoals een tab, een menu of een schakelaar, het statusattribuut dat erbij past: aria-expanded, aria-selected, aria-checked, aria-current of aria-pressed. De native elementen details, summary en dialog tonen hun eigen status. Voeg een element met role=\"status\" of aria-live=\"polite\" toe aan de server-HTML. Zet daarin meldingen die zonder nieuwe pagina verschijnen, zoals zoekresultaten, wijzigingen in de winkelwagen en formulierresultaten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_sure_that_the_about_contact_65131be4",
+      "context": null,
+      "msgid": "Make sure that the about, contact and privacy pages answer automated clients with HTTP 200 on the same origin. Check the firewall or CDN, the TLS certificate, the redirects and the page size.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Zorg dat de over-, contact- en privacypagina's geautomatiseerde clients met HTTP 200 op dezelfde origin antwoorden. Controleer de firewall of het CDN, het TLS-certificaat, de redirects en de paginagrootte."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_about_contact_and_privacy_pages_373baba5",
+      "context": null,
+      "msgid": "Publish about, contact and privacy pages with at least 500 characters of content each, and link them from the home page. For a page without a usable response, check the firewall or CDN, the TLS certificate, the redirects and the page size.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer over-, contact- en privacypagina's met elk minstens 500 tekens inhoud en link ernaar vanaf de homepage. Controleer bij een pagina zonder bruikbaar antwoord de firewall of het CDN, het TLS-certificaat, de redirects en de paginagrootte."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_page_is_verified_missing_or_347729b0",
+      "context": null,
+      "msgid": "No page is verified. Missing or thin: %{missing}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Ontbrekend of dun: %{missing}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_page_is_verified_no_usable_dbd0497d",
+      "context": null,
+      "msgid": "No page is verified. No usable response: %{unread}. The scanner could not read these pages.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Geen bruikbaar antwoord: %{unread}. De scanner kon deze pagina's niet lezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_page_is_verified_missing_or_b697ed43",
+      "context": null,
+      "msgid": "No page is verified. Missing or thin: %{missing}; no usable response: %{unread}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen enkele pagina is geverifieerd. Ontbrekend of dun: %{missing}; geen bruikbaar antwoord: %{unread}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_answered_but_its_resources_497d94b7",
+      "context": null,
+      "msgid": "the server answered, but its resources list is not valid",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "de server antwoordde, maar de lijst met resources is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_6bdcde39",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_e083a36f",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_23af0770",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_c88eee3a",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_5452837f",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_e1ecc8c0",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_cannot_fetch_this_da913a6a",
+      "context": null,
+      "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Blocked from a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers kunnen deze pagina niet ophalen: %{disallowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_evaluated_ai_crawler_can_fetch_6b38a275",
+      "context": null,
+      "msgid": "No evaluated AI crawler can fetch this page: %{disallowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen van de onderzochte AI-crawlers kan deze pagina ophalen: %{disallowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_have_path_restrictions_but_73062dfc",
+      "context": null,
+      "msgid": "AI crawlers have path restrictions, but none covers this page or a page that it links.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers hebben padbeperkingen, maar geen daarvan raakt deze pagina of een pagina waarnaar die linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_a_3b78305b",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch a page that this page links (%{restricted_count}): %{restricted}. Example: %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die een pagina waarnaar deze pagina linkt niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_a_0800423e",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch a page that this page links (%{restricted_count}): %{restricted}. Example: %{example_path}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die een pagina waarnaar deze pagina linkt niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_response_for_this_page_the_d2384126",
+      "context": null,
+      "msgid": "A response for this page (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een antwoord voor deze pagina (de pagina of een redirect) is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft het niet gelezen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_each_response_for_this_page_a77818a7",
+      "context": null,
+      "msgid": "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor deze pagina, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_from_https_to_7be4dabb",
+      "context": null,
+      "msgid": "This page redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina stuurt door van HTTPS naar HTTP. De scanner volgt geen doorverwijzing naar een onveilige URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_in_a_loop_99787d51",
+      "context": null,
+      "msgid": "This page redirects in a loop or too many times, so the scanner did not reach a page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina stuurt in een lus of te vaak door, dus de scanner heeft geen pagina bereikt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_this_page_answer_after_at_f6c56ded",
+      "context": null,
+      "msgid": "Make this page answer after at most a few redirects, without a loop.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat deze pagina na hooguit een paar doorverwijzingen antwoorden, zonder lus."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_blocks_some_ai_crawlers_4063ebd6",
+      "context": null,
+      "msgid": "robots.txt blocks some AI crawlers from this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt blokkeert sommige AI-crawlers voor deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_refuses_automated_requests_c0775dad",
+      "context": null,
+      "msgid": "This page refuses automated requests.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina weigert geautomatiseerde verzoeken."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_answers_with_a_bot_9d88c5fa",
+      "context": null,
+      "msgid": "This page answers with a bot challenge.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina antwoordt met een botcontrole."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_returned_an_http_error_dc8ea630",
+      "context": null,
+      "msgid": "This page returned an HTTP error.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina gaf een HTTP-fout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_could_not_load_this_45b868ef",
+      "context": null,
+      "msgid": "The scanner could not load this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kon deze pagina niet laden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_markdown_response_of_this_page_18758a1e",
+      "context": null,
+      "msgid": "The Markdown response of this page is not complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Markdown-antwoord van deze pagina is niet compleet."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_does_not_serve_markdown_2814cb8c",
+      "context": null,
+      "msgid": "This page does not serve Markdown on request.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina geeft geen Markdown op verzoek."
+        ]
+      }
+    },
+    {
+      "id": "scanner_no_evaluated_ai_crawler_can_fetch_a00b352e",
+      "context": null,
+      "msgid": "No evaluated AI crawler can fetch this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geen van de onderzochte AI-crawlers kan deze pagina ophalen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_robots_txt_can_block_ai_crawlers_a929b9e4",
+      "context": null,
+      "msgid": "robots.txt can block AI crawlers from this page or from a page that it links to.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "robots.txt kan AI-crawlers blokkeren voor deze pagina of voor een pagina waar deze pagina naar linkt."
         ]
       }
     }

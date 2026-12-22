@@ -8,6 +8,7 @@
  * A fixed code has its own message. A family code has the message of its
  * family with the binding `cause`, the message of the cause.
  */
+import type { ScanTarget } from "./checker.ts";
 import { reasonCodeParts } from "./reason-codes.ts";
 
 /** The message of each fixed reason code. */
@@ -177,23 +178,41 @@ const fixedMessages: Readonly<Record<string, string>> = {
   skills_index_missing: "No agent skills index was found.",
   skills_index_schema_missing: "The agent skills index names no schema.",
   skills_index_skills_missing: "The agent skills index lists no skills.",
-  soft_404_detected: "A missing page answers with status 200.",
+  soft_404_detected: "A missing page answers with a success status.",
   ssr_no_visible_text: "The server HTML has no visible text.",
   ssr_spa_shell: "The server HTML is an empty app shell.",
   ssr_text_limited: "The server HTML has little visible text.",
   tool_definition_security_issues: "The tool definitions have security issues.",
-  trust_pages_incomplete: "Some trust pages are missing.",
-  trust_pages_missing: "No trust pages were found.",
+  trust_pages_incomplete: "Some trust pages could not be verified.",
+  trust_pages_missing: "No trust page could be verified.",
   ucp_manifest_missing: "No Universal Commerce Protocol manifest was found.",
   webmcp_form_annotations_weak: "The WebMCP form annotations are weak.",
   webmcp_legacy_syntax: "WebMCP uses an older syntax.",
   webmcp_missing: "No WebMCP tools were found.",
   webmcp_surface_coverage_low: "WebMCP covers few of the interactive elements.",
   webmcp_tool_definition_invalid: "A WebMCP tool definition is not valid.",
-  widget_state_missing: "Some widgets do not expose their state.",
+  widget_state_missing:
+    "Some widgets do not expose their state, or the scanner found no live region.",
   x_content_type_options_invalid: "The X-Content-Type-Options header is not valid.",
   x_content_type_options_missing: "No X-Content-Type-Options header was found.",
   x402_challenge_missing: "No x402 payment challenge was found.",
+};
+
+/**
+ * The message of each fixed reason code that names the homepage or the site,
+ * for a page target. Every other code has the same message for both targets.
+ */
+const pageMessages: Readonly<Record<string, string>> = {
+  ai_crawlers_all_disallowed: "No evaluated AI crawler can fetch this page.",
+  ai_crawlers_path_restricted:
+    "robots.txt can block AI crawlers from this page or from a page that it links to.",
+  ai_crawlers_some_disallowed: "robots.txt blocks some AI crawlers from this page.",
+  bot_access_blocked: "This page refuses automated requests.",
+  bot_access_challenge: "This page answers with a bot challenge.",
+  markdown_negotiation_incomplete: "The Markdown response of this page is not complete.",
+  markdown_negotiation_missing: "This page does not serve Markdown on request.",
+  page_http_error: "This page returned an HTTP error.",
+  page_unreachable: "The scanner could not load this page.",
 };
 
 /** The message of each family. It binds `cause`. */
@@ -257,7 +276,7 @@ const causeMessages: Readonly<Record<string, string>> = {
   invalid_scheme: "the URL scheme is not allowed",
   invalid_server_url: "the server URL is not valid",
   invalid_spec_version: "the specification version is not valid",
-  invalid_tool_schema: "a tool schema is not valid",
+  invalid_tool_schema: "a tool or the metadata of the tools list is not valid",
   invalid_tools_list: "the server answered, but its tools list is not valid",
   invalid_url: "the URL is not valid",
   json_without_error_fields_or_wrong_status:
@@ -270,7 +289,7 @@ const causeMessages: Readonly<Record<string, string>> = {
   modern_protocol_header_mismatch: "the protocol header does not match",
   modern_session_header_not_allowed: "the server sends a session header that is not allowed",
   no_safe_unauthenticated_get: "the API has no safe GET request without authentication",
-  non_json_error: "the error response is not JSON",
+  non_json_error: "the response is not a 4xx response with a JSON content type and readable JSON",
   not_advertised: "the catalog is not advertised",
   not_needed: "CORS is not needed here",
   nxdomain: "the domain name does not exist",
@@ -324,13 +343,17 @@ export interface ReasonMessage {
 export const causeMessage = (cause: string): string | undefined => causeMessages[cause];
 
 /** The message of a listed reason code, or `undefined` for a code without a message. */
-export const reasonMessage = (code: string): ReasonMessage | undefined => {
+export const reasonMessage = (
+  code: string,
+  target: ScanTarget = "site",
+): ReasonMessage | undefined => {
   const parts = reasonCodeParts(code);
   if (parts === undefined) {
     return undefined;
   }
   if (parts.kind === "fixed") {
-    const msgid = fixedMessages[parts.code];
+    const pageMessage = target === "page" ? pageMessages[parts.code] : undefined;
+    const msgid = pageMessage ?? fixedMessages[parts.code];
     return msgid === undefined ? undefined : { msgid, cause: null };
   }
   const msgid = familyMessages[parts.family];

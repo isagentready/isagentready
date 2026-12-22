@@ -45,8 +45,20 @@ const valuesOf = (db: DatabaseSync, sql: string, params: ReadonlyArray<unknown>)
     Arr.map((row) => Record.values(row)),
   );
 
-const makeConnection = (db: DatabaseSync): SqlConnection.Connection => ({
-  execute: (sql, params) => run(db, sql, params),
+/** One statement as the connection ran it: the SQL text and the bound values. */
+export interface RecordedStatement {
+  readonly sql: string;
+  readonly params: ReadonlyArray<unknown>;
+}
+
+const makeConnection = (
+  db: DatabaseSync,
+  log: Array<RecordedStatement> | undefined,
+): SqlConnection.Connection => ({
+  execute: (sql, params) => {
+    log?.push({ sql, params });
+    return run(db, sql, params);
+  },
   executeRaw: (sql, params) => run(db, sql, params),
   executeStream: (sql, params) => Stream.fromIterableEffect(run(db, sql, params)),
   executeValues: (sql, params) => valuesOf(db, sql, params),
@@ -58,11 +70,16 @@ const exec = (db: DatabaseSync, sql: string) =>
   Effect.try({ try: () => db.exec(sql), catch: toSqlError });
 
 /** One D1 batch: all statements in one transaction. */
-const runBatch = (db: DatabaseSync, statements: ReadonlyArray<Statement.Statement<unknown>>) =>
+const runBatch = (
+  db: DatabaseSync,
+  statements: ReadonlyArray<Statement.Statement<unknown>>,
+  log: Array<RecordedStatement> | undefined,
+) =>
   exec(db, "BEGIN").pipe(
     Effect.andThen(
       Effect.forEach(statements, (statement) => {
         const [sql, params] = statement.compile();
+        log?.push({ sql, params });
         return run(db, sql, params);
       }),
     ),
@@ -70,22 +87,34 @@ const runBatch = (db: DatabaseSync, statements: ReadonlyArray<Statement.Statemen
     Effect.tapError(() => Effect.ignore(exec(db, "ROLLBACK"))),
   );
 
+const makeLayer = (log?: Array<RecordedStatement>): Layer.Layer<SqlClient.SqlClient | SqlBatch> =>
+  Layer.effectContext(
+    Effect.gen(function* () {
+      const db = new DatabaseSync(":memory:");
+      db.limits.variableNumber = 100;
+      db.limits.length = 2_000_000;
+      db.limits.likePatternLength = 50;
+      db.exec("PRAGMA foreign_keys = ON");
+      for (const migration of migrations) {
+        db.exec(migration.sql);
+      }
+      yield* Effect.addFinalizer(() => Effect.sync(() => db.close()));
+      return yield* sqliteContext({
+        connection: makeConnection(db, log),
+        batch: SqlBatch.of({ run: (statements) => runBatch(db, statements, log) }),
+        driver: "node-sqlite-test",
+      });
+    }),
+  );
+
 /** A fresh database with each migration applied, as `SqlClient` and `SqlBatch`. */
-export const sqliteTestLayer: Layer.Layer<SqlClient.SqlClient | SqlBatch> = Layer.effectContext(
-  Effect.gen(function* () {
-    const db = new DatabaseSync(":memory:");
-    db.limits.variableNumber = 100;
-    db.limits.length = 2_000_000;
-    db.limits.likePatternLength = 50;
-    db.exec("PRAGMA foreign_keys = ON");
-    for (const migration of migrations) {
-      db.exec(migration.sql);
-    }
-    yield* Effect.addFinalizer(() => Effect.sync(() => db.close()));
-    return yield* sqliteContext({
-      connection: makeConnection(db),
-      batch: SqlBatch.of({ run: (statements) => runBatch(db, statements) }),
-      driver: "node-sqlite-test",
-    });
-  }),
-);
+export const sqliteTestLayer: Layer.Layer<SqlClient.SqlClient | SqlBatch> = makeLayer();
+
+/**
+ * As `sqliteTestLayer`, and each statement goes into `log`, also each
+ * statement of a batch. A test
+ * reads the statement of a service call and checks its query plan.
+ */
+export const recordingSqliteTestLayer = (
+  log: Array<RecordedStatement>,
+): Layer.Layer<SqlClient.SqlClient | SqlBatch> => makeLayer(log);

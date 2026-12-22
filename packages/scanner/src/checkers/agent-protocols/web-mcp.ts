@@ -27,7 +27,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { type Checkpoint, type CheckpointReference, reasonCode } from "../../checkpoint.ts";
-import { byteSize, length, round, takeBytes, trim } from "../../elixir.ts";
+import { length, round, takeBytes, trim } from "../../elixir.ts";
 import { Fetcher } from "../../fetcher.ts";
 import {
   detectActionButtons,
@@ -37,7 +37,8 @@ import {
   type HtmlDocument,
   isValidToolName,
 } from "../../html-analyzer.ts";
-import type { HtmlElement, HtmlNode } from "../../html/parser.ts";
+import { documentBaseUrl, resolveUrlAttribute } from "../../html/document-url.ts";
+import type { HtmlElement } from "../../html/parser.ts";
 import { filterOut, find, getAttribute } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
@@ -48,9 +49,6 @@ import type { Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
 
 const maxExternalScripts = 5;
-
-/** The longest script source, base URL or resolved script URL that 4.1 reads. */
-const maxScriptUrlBytes = 2_048;
 const maxJsCheckBytes = 500_000;
 const priorityScriptPattern = /webmcp|modelcontext/i;
 
@@ -546,57 +544,47 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
   );
 
 /**
- * A URL attribute against a base URL, as a browser reads it (WHATWG URL),
- * or `undefined`. The rule `scriptUrls: "document"` follows the browser, so
- * it uses `URL.parse` and not the Elixir parser of `uri.ts`. The result has
- * no fragment. A value above `maxScriptUrlBytes`, an empty value, a value
- * that does not parse, a scheme other than HTTP(S) and a result above the
- * limit give `undefined`. The limit keeps the cost of each script linear in
- * its own source.
+ * The script types that hold data and not a program: JSON, an import map,
+ * speculation rules, a template or plain text (a script that waits for
+ * consent). An unknown type stays: a loader such as Rocket Loader changes the
+ * type and runs the script later.
  */
-const resolveAttribute = (value: string, baseUrl: string): URL | undefined => {
-  if (byteSize(value) > maxScriptUrlBytes || trim(value) === "") {
-    return undefined;
-  }
-  const url = URL.parse(value, baseUrl);
-  return url === null ||
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    byteSize(url.href) > maxScriptUrlBytes
-    ? undefined
-    : url;
-};
+const dataBlockType =
+  /^(?:[a-z]+\/(?:[a-z.-]+\+)?json|importmap|speculationrules|text\/(?:plain|html|template|(?:x|ng)-[a-z-]*))$/iu;
 
-/**
- * The base URL of the page: the first `<base href>`, else the page URL. A
- * base URL that does not resolve to an HTTP(S) URL, or is too long, counts as
- * absent.
- */
-const documentBaseUrl = (live: ReadonlyArray<HtmlNode>, pageUrl: string): string =>
-  Option.getOrElse(
-    Option.flatMap(Arr.head(find(live, "base[href]")), (base) =>
-      Option.map(
-        Option.fromNullishOr(resolveAttribute(getAttribute(base, "href") ?? "", pageUrl)),
-        (url) => url.href,
-      ),
-    ),
-    () => pageUrl,
+/** A browser does not fetch the source of a data block, or of a classic `nomodule` script. */
+const isFetchedScript = (script: HtmlElement): boolean => {
+  const type = trim(getAttribute(script, "type") ?? "");
+  return (
+    !dataBlockType.test(type) &&
+    (getAttribute(script, "nomodule") === undefined || /^module$/iu.test(type))
   );
+};
 
 /**
  * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
  * at most five. Each source resolves against the base URL of the page, as a
  * browser resolves it. Scripts and base elements inside a `<template>` do not
  * run, so they do not count. An empty source, a source that does not
- * resolve, and a repeated URL are left out.
+ * resolve, a data block and a repeated URL are left out. A browser fetches a
+ * script when it reads the element, so a base element changes only the
+ * scripts after it.
  */
 export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
   const pageOrigin = URL.parse(pageUrl)?.origin;
   const live = filterOut(doc, "template");
-  const baseUrl = documentBaseUrl(live, pageUrl);
+  let base: string | undefined;
   const seen = new Set<string>();
   const urls: Array<string> = [];
-  for (const script of find(live, "script[src]")) {
-    const url = resolveAttribute(getAttribute(script, "src") ?? "", baseUrl);
+  for (const element of find(live, "base[href], script[src]")) {
+    if (element.tag === "base") {
+      base ??= documentBaseUrl([element], pageUrl);
+      continue;
+    }
+    if (!isFetchedScript(element)) {
+      continue;
+    }
+    const url = resolveUrlAttribute(getAttribute(element, "src") ?? "", base ?? pageUrl);
     const key = url === undefined ? undefined : `${url.origin}${url.pathname}${url.search}`;
     if (url !== undefined && key !== undefined && url.origin === pageOrigin && !seen.has(key)) {
       seen.add(key);
@@ -618,7 +606,13 @@ const classifyScript = (content: string, previous: ExternalJs, explainer: boolea
   return hasLegacyImperativeApi(content) ? "legacy" : previous;
 };
 
-/** The first 500 000 bytes of a script with a 2xx response, or `undefined`. */
+/**
+ * The first 500 000 bytes of a script with a 2xx response, or `undefined`.
+ * The same-origin rule applies to the URL in the page. After a redirect to
+ * another origin, a browser still runs a classic script. It runs a module
+ * script, or a script with `crossorigin`, only when that origin allows it
+ * (CORS). The scanner does not check that.
+ */
 const scriptContent = (url: string): Probe<string | undefined> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;

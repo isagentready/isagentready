@@ -2759,7 +2759,7 @@
   },
   {
     "id": "default_copy_code_a9f41d53",
-    "output": "Code kopiëren",
+    "output": "Kopieer code",
     "bindings": {},
     "locale": "nl"
   },
@@ -2771,7 +2771,7 @@
   },
   {
     "id": "default_copy_command_191b6e3f",
-    "output": "Opdracht kopiëren",
+    "output": "Kopieer opdracht",
     "bindings": {},
     "locale": "nl"
   },
@@ -2783,7 +2783,7 @@
   },
   {
     "id": "default_copy_link_8a79ef66",
-    "output": "Link kopiëren",
+    "output": "Kopieer link",
     "bindings": {},
     "locale": "nl"
   },
@@ -2819,7 +2819,7 @@
   },
   {
     "id": "default_copy_to_clipboard_e429fa65",
-    "output": "Naar klembord kopiëren",
+    "output": "Kopieer naar klembord",
     "bindings": {},
     "locale": "nl"
   },

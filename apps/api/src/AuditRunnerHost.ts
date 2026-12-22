@@ -12,13 +12,15 @@ import {
   type RunnerError,
 } from "./scans/errors.ts";
 import { describeError as describe, startRunner } from "./scans/runnerStart.ts";
+import { makeRunEnding } from "./scans/runnerStream.ts";
 import type { AuditStepRequest } from "./siteAudits/engine.ts";
 
 /**
  * The Durable Object in front of the audit runner container. The object
  * name is the run id, so each run has its own container instance. The
  * container stays up between the steps of the run, so a page step does not
- * pay a container start; `stop` ends it when the run ends.
+ * pay a container start. `stop` ends it when the run ends, after the runner
+ * sent the function counts of its last step.
  *
  * The object enforces the deadline of each step from outside the container
  * and destroys the container when a step runs too long: JavaScript in the
@@ -46,6 +48,9 @@ type NextPageStep = { readonly kind: "nextPage"; readonly input: NextPageInput }
 export const AuditRunnerHostLive = AuditRunnerHost.make(
   Effect.map(AuditRunner, (container) => {
     const destroy = container.destroy().pipe(Effect.ignore);
+    // An unknown state counts as running: a destroy of a container that is gone does no harm.
+    const running = container.running.pipe(Effect.orElseSucceed(() => true));
+    const ending = makeRunEnding({ running, destroy });
     let lastStartedAt = 0;
 
     /** Starts the container when it does not run. A started container stays up between steps. */
@@ -69,6 +74,10 @@ export const AuditRunnerHostLive = AuditRunnerHost.make(
 
     const runStep = (request: AuditStepRequest) =>
       Effect.gen(function* () {
+        // A new attempt of the run must not use the container that `stop` destroys.
+        if (!(yield* ending.settleBegun)) {
+          return yield* new RunnerNotReady({ reason: "the previous container still runs" });
+        }
         yield* ensureStarted;
         yield* pace(request.minIntervalMs);
         const answer = yield* call(container, request.step).pipe(
@@ -88,6 +97,14 @@ export const AuditRunnerHostLive = AuditRunnerHost.make(
         return answer;
       });
 
-    return Effect.succeed({ runStep, stop: () => destroy });
+    const stop = Effect.gen(function* () {
+      yield* ending.done;
+      if (yield* running) {
+        yield* ending.begin({ ended: container.finish() });
+        yield* ending.done;
+      }
+    });
+
+    return Effect.succeed({ runStep, stop: () => stop });
   }),
 );

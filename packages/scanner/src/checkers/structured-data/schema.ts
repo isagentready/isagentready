@@ -755,7 +755,45 @@ export const siteIdentityCheckpoint = (
         details_bindings: null,
         recommendation: "Give the Organization or WebSite node the url of this site.",
       }
-    : { ...identity, ...base, status: "partial", score: siteIdentity.maxScore / 2 };
+    : {
+        ...withMissingProperty(identity, entities),
+        ...base,
+        status: "partial",
+        score: siteIdentity.maxScore / 2,
+      };
+};
+
+/** The texts for a node that lacks one of the two required properties. */
+const missingPropertyTexts = {
+  name: {
+    details: "Found %{types} but the required property name is missing.",
+    recommendation: 'Add the "name" property to your %{types} schema.',
+  },
+  url: {
+    details: "Found %{types} but the required property url is missing.",
+    recommendation: 'Add the "url" property to your %{types} schema.',
+  },
+} as const;
+
+/**
+ * The partial of 2.2 with the property that is missing. 2.2 always names both.
+ * It keeps that text when no node has one of the two, or when one node lacks
+ * `name` and another node lacks `url`.
+ */
+const withMissingProperty = (
+  identity: Checkpoint,
+  entities: ReadonlyArray<JsonObject>,
+): Checkpoint => {
+  const nodes = Arr.filter(entities, (entity) =>
+    Arr.some(getTypes(entity), (type) => type === "Organization" || type === "WebSite"),
+  );
+  const named = Arr.some(nodes, (node) => hasProp(node, "name"));
+  const linked = Arr.some(nodes, (node) => hasProp(node, "url"));
+  if (identity.reason_code !== "organization_schema_missing_properties" || named === linked) {
+    return identity;
+  }
+  const missing = named ? "url" : "name";
+  return { ...identity, ...missingPropertyTexts[missing] };
 };
 
 const withoutWww = (host: string): string =>

@@ -813,3 +813,34 @@ export const UnrankedResultRow = Schema.Struct({
   methodology_version: Schema.NullOr(Schema.String),
   completed_at: Schema.NullOr(Schema.Int),
 });
+
+/** One row of `page_targets` (0018): one scanned page, without a website row. */
+export const PageTargetRow = Schema.Struct({
+  id: Schema.String,
+  domain: Schema.String,
+  origin: Schema.String,
+  path: Schema.String,
+  inserted_at: Schema.Int,
+  last_scanned_at: Schema.NullOr(Schema.Int),
+});
+
+export type PageTargetRow = typeof PageTargetRow.Type;
+
+/** One row of `page_scans` (0018): one scan of a page target. */
+export const PageScanRow = Schema.Struct({
+  id: Schema.String,
+  target_id: Schema.String,
+  status: Schema.Literals(["pending", "running", "completed", "failed", "canceled"]),
+  methodology_version: Schema.String,
+  outcome: Schema.NullOr(Schema.Literals(["scored", "not_measurable", "incomplete"])),
+  page_score: Schema.NullOr(Schema.Int),
+  scan_duration_ms: Schema.NullOr(Schema.Int),
+  error_message: Schema.NullOr(Schema.String),
+  started_at: Schema.NullOr(Schema.Int),
+  completed_at: Schema.NullOr(Schema.Int),
+  inserted_at: Schema.Int,
+  updated_at: Schema.Int,
+  document_sha256: Schema.NullOr(Blob),
+});
+
+export type PageScanRow = typeof PageScanRow.Type;

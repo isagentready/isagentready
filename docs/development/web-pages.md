@@ -105,7 +105,7 @@ export const Route = createFileRoute("/$locale/example")({
 
 Rules:
 
-- The browser bundle does not import Effect. Route files, components and `src/shell` must not import `effect`. Server-only modules under `src/server` may use Effect when the API contract moves to a package.
+- The browser bundle contains no Effect runtime and no schema. Route files, components and `src/shell` must not import `effect`. Server-only modules under `src/server` may use Effect when the API contract moves to a package. A shared module that the browser also loads, for example `apps/api/src/scans/target.ts`, can import the small data modules (`effect/Option`, `effect/String`, `effect/Array`), and only modules that do the same. `apps/web/scripts/build-check.ts` fails when a browser file contains a schema module or `effect/Effect`. The check does not read the bundle of a browser worker. The site has none.
 - `workerEnv()` reads the bindings. Call it inside a handler, never at the top level of a module.
 - A loader that streams can return a promise in its data. Render it with `<Await>` and a `Suspense` fallback that keeps the height of the content, so the page does not shift.
 
@@ -150,6 +150,10 @@ beforeLoad: () => ({ nav: { webMcp: "scan", scanStatus: "complete", scanScore: 8
 ```
 
 The layout reads the `nav` of the deepest route. The scan domain of the breadcrumb comes from the path.
+
+## Navigation blockers
+
+The web app has no navigation blocker (`useBlocker`, `Block` or `history.block`): before you add one, read [issue 282](https://github.com/isagentready/isagentready/issues/282), because a Back, a Forward or a push during an open blocker question can then reload the page or show the wrong entry.
 
 ## Forms
 
@@ -202,7 +206,7 @@ The tool pages (`/:locale/tools`) were the first pages after the shell. These po
 
 ### Server code and the browser bundle
 
-- A route file can import a server module that uses Effect when the import is used only in `server.handlers` or in a `createServerFn` handler. The build removes it from the client bundle. Check it: `npx vp build` in `apps/web` fails in the server build on `cloudflare:workers`, but it writes `dist/client` first. Search the client assets for Effect names (for example `TaggedError`, `FiberImpl`).
+- A route file can import a server module that uses Effect when the import is used only in `server.handlers` or in a `createServerFn` handler. The build removes it from the client bundle. Check it: `pnpm exec vp build` in `apps/web` fails in the server build on `cloudflare:workers`, but it writes `dist/client` first. Search the client assets for Effect names (for example `TaggedError`, `FiberImpl`).
 - A module that imports `src/server/env.ts` (`cloudflare:workers`) cannot load in a unit test. Keep the pure server code (parsing, decoding, mapping) in one module and the code that reads the bindings in another (`server/tools.ts` and `server/tool-post.ts`).
 - A server function runs at `/_serverFn/...`, so the locale of the path is not the locale of the page. Send the locale in the data and pass it to a message: `m.some_message({}, { locale })`.
 - The design system fields are uncontrolled (`defaultValue`). To show new values after a result, give the form a new `key`.

@@ -15,6 +15,7 @@ Labels: "measured" is a number from a run that this document describes. "Inferre
 | Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/ScanApi.ts`, `scanHandlers.ts` | `Api.V1.ScanController` |
 | Initiation: plan, quota, one D1 batch, workflow start | `apps/api/src/scans/initiation.ts` | `Scanning.initiate_scans/3` |
 | Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
+| Initiation of a page scan. No route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
 | Burst limit per client address | Rate Limiting binding in `apps/api/src/ApiRuntime.ts` | `RateLimiter` plug (approximate) |
 | Scan workflow (`effect/workflow` on `NativeEngine`) | `apps/api/src/scans/pipeline.ts`, `ScanWorkflowLive.ts` | `ScanJob` |
 | Scanner queue: one Durable Object for the service | `apps/api/src/ScanAdmissionQueue.ts`, `scans/admission.ts` | the Oban `scanning` queue with 4 workers |
@@ -32,7 +33,7 @@ The host destroys the container if startup or the readiness check fails.
 
 | Container | Host | Work per call | Instance type | Maximum instances | Maximum container cost for 730 hours |
 | --- | --- | --- | --- | --- | ---: |
-| `ScanRunner` | `ScanRunnerHost` | Scan one URL and stream progress | `basic` | 4 | 4 × 730 × $0.028008 = $81.78 |
+| `ScanRunner` | `ScanRunnerHost` | Scan one URL and stream progress | `basic` | 6 | 6 × 730 × $0.028008 = $122.68 |
 | `ToolRunner` | `ToolRunnerHost` | Run one free tool that needs a fetch | `basic` | 3 | 3 × 730 × $0.028008 = $61.34 |
 | `AuditRunner` | `AuditRunnerHost` | Prepare a site audit or scan its next page | `basic` | 1 | 1 × 730 × $0.028008 = $20.45 |
 | `OutboundRunner` | `OutboundRunnerHost` | Send one monitoring request or check its destination | `lite` | 1 | 1 × 730 × $0.007254 = $5.30 |
@@ -61,9 +62,9 @@ Workflow "Scan"
   run/<n> ────── ScanRunnerHost(scan id).runScan ──> container: ready, then scan (stream)
                  │   progress events ──> ScanProgressHub(scan id) ──> WebSocket subscribers
                  └── result ──> scan document ──> R2 (create only) ──> checksum
-  release ────── free the slot in the scanner queue
   complete ───── read the document from R2, one D1 batch: rows, scores, projection
   fail ───────── D1 conditional update, progress "failed"
+  release ────── wait until the container is gone, then free the slot in the scanner queue
 ```
 
 ## State machine of a scan
@@ -93,8 +94,8 @@ The progress Durable Object has its own phases: `queued`, `starting`, `running`,
 | `starting/<n>` | Progress `starting` | The progress fold ignores a repeated update after a terminal state. |
 | `run/<n>` | Check that the scan still runs. Run the scan. Build the document. `ScanDocumentStore.put`. Return the SHA-256. | `put` writes only when the key is free. A second run keeps the first document and returns its checksum. The step returns the checksum, not the result, so the D1 rows of the next step always come from the stored document. |
 | `complete` | Read the document by its checksum. `completeScan`. | The batch changes a scan only while it is active. A second run finds the scan `completed`, changes nothing, and only publishes `completed` again. |
-| `release` | Free the slot of the scan | A release of a free slot changes nothing. |
 | `fail` | `failScan` with the message | A conditional update |
+| `release` | `ScanRunnerHost.settle` waits until the container is gone. Then free the slot of the scan. | A container that is gone gives no wait. A release of a free slot changes nothing. |
 
 The quota is never touched in a step. Initiation takes the units before the scan exists, so a retried step cannot count a scan two times.
 
@@ -123,7 +124,13 @@ A scanned page is hostile input. JavaScript cannot interrupt synchronous code: a
 3. The host calls `ready()` on the container, with a limit of 30 s. This waits for the port and the program. A failure here is `RunnerNotReady`: the platform has no instance yet, as after a deploy.
 4. The host calls `scan()` and reads the stream. It forwards each progress event to the progress Durable Object. The deadline starts here.
 5. When the deadline passes, the host destroys the container. Destroy ends the process, also when its event loop is blocked. The result is `DeadlineExceeded`.
-6. After each scan the host destroys the container. The instance slot is free at once.
+6. The host answers the workflow at the terminal event of the stream (the result or the failure of the scan).
+7. The runner then sends its function counts and its CPU profile to Fallow Cloud, and ends the stream. This send takes at most 10 s.
+8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot. When that wait breaks or the container still runs after three tries, the step logs it and frees the slot.
+
+When a run ends without a terminal event, the host destroys the container at once.
+
+The runner loads its source maps after it stops the profile of a scan. No scan waits for the maps, and the profile does not contain that load.
 
 The deadline is 150 s. The scanner needs at most `maxDurationMillis`: 20 s for the page, 15 s for each of the five checkers and the training exposure checker, and 3 s more for the agent protocols checker of `2027-01` (18 s), 113 s in total. `ScanJob` also stopped a scan at 150 s.
 
@@ -145,7 +152,7 @@ The container platform has no queue for a free instance. A container start that 
 - One `ScanAdmissionQueue` Durable Object (name `scanner`) holds the slots of the running scans and the queue. It runs one call at a time. `apps/api/src/scans/admission.ts` holds the rules; its unit tests cover the order, the lease and the stale entries.
 - The number of slots is `SCAN_RUNNER_CAPACITY`. The default and the maximum is `SCAN_RUNNER_SLOTS` (4). The container limit `maxInstances` is `SCAN_RUNNER_MAX_INSTANCES` (6), so the slots stay below it. The cost stays bound by the instance limit.
 - The workflow asks for a slot before the `start` step, so a queued scan stays `pending` in D1. Without a slot, the progress shows `queued` with `queue_position`, and the workflow sleeps 10 s and asks again. Only the first scans of the queue can take free slots.
-- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step frees the slot at the end; a release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
+- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step of a scan that ran is the last step: it frees the slot after `complete` or `fail`. A scan that never got a slot leaves the queue before `fail`. A release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
 - A queued scan that did not ask for 90 s (3 questions and 60 s) leaves the queue, so a stopped workflow does not block the scans behind it.
 - The longest wait in the queue is 30 minutes. Then the scan fails with "The scanner is busy. Try again later.".
 - The queue holds at most 500 scans. A new scan over that limit fails at once with the same text. The limit also bounds the one stored value of the object (about 50 KB, inferred).
@@ -181,12 +188,17 @@ const subscription = subscribeToScanProgress({
 | --- | --- | --- | --- |
 | Scans per IP address: 100 | fixed hour | `ScanQuotaCounter` per bucket `scan:<ip>` | `scans_per_ip_per_hour` |
 | Scans per browser session: 20 | fixed hour | bucket `scan_session:<id>` | `scans_per_session_per_hour` |
+| New page scans per domain: 60 | fixed hour | bucket `page_scan_site:<domain>` | new |
+| New page scans per domain and IP address: 10 | fixed hour | bucket `page_scan_site_ip:<domain>:<ip>` | new |
 | Monitor and benchmark buckets | fixed hour | same counters | `scan_buckets/1` |
 | Starts and cancels per IP address: 20 | 60 s | Rate Limiting binding | new; the binding accepts only 10 s or 60 s periods |
 
 - Only a new or a replaced scan takes a unit. A reused active scan and a cooldown result take none.
 - The Worker takes the units of all buckets in key order. When a bucket denies, the buckets before it get their units back. A denial gives the seconds to the end of the hour, at least 1 (`Retry-After`).
-- When the D1 batch fails, the Worker gives the units back. A crash between the units and the batch keeps the units: the error costs the client one unit, never a free scan.
+- The Worker gives the units back when the D1 batch rolls back or does not run. D1 can commit a batch and still report an error. The Worker then reads the scans by id. When it finds them, the units stay taken, and it starts the scans that are pending or running. For a scan that ended, it gives the current scan of the website and creates no second scan. When the read finds no scan, the units go back. A batch that commits only after that read is then free (not verified on live D1). When the read also fails, the units stay taken. A crash between the units and the batch keeps the units: the error costs the client one unit, never a free scan.
+- A new page scan also takes a unit from the client buckets of a site scan. The two kinds of scan share these buckets. A denial says which limit is used up: `scan_quota` for a client bucket, `page_scan_budget` for a domain bucket. When several buckets have no unit left, the first bucket in key order gives the reason.
+- A denied page scan and a failed batch create no row in `page_targets`. One batch creates the page scan and its missing target, after the Worker has the units.
+- A refund that fails does not stop the refunds of the other buckets.
 - A request id makes a second `consume` of one request a no-op.
 - One Durable Object runs the calls of one bucket one at a time. Its storage calls do not open the input gate, so no other call runs between the read and the write of a count. The concurrency tests in `apps/api/test` use a store whose calls yield, and they fail when the counter has no lock.
 - An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`).
@@ -215,11 +227,13 @@ The Worker runs `cleanupScans` each minute. `StaleScanCleanupJob` ran each 5 min
 | --- | --- | --- | --- |
 | `pending` | yes | any | none: it waits in the scanner queue (at most 30 minutes) |
 | `pending` | no | over 1 minute | start the workflow (repair) |
-| `pending` | no | over 5 minutes | fail, stop |
+| `pending` | no | over 5 minutes, and no change in the last minute | fail, stop |
 | `running` | no | over 5 minutes | fail, stop |
 | `running` | yes | over 30 minutes | fail, stop |
 
-A live workflow can keep a scan running while it waits for a container: 40 tries of 15 s, then three attempts of 150 s. The 30-minute limit covers that with a margin. Each failure is a conditional write with the same cutoff, so a scan that moved on after the read stays as it is.
+A live workflow can keep a scan running while it waits for a container: 40 tries of 15 s, then three attempts of 150 s. The 30-minute limit covers that with a margin. Each failure is a conditional write with the same cutoff. It also checks the `status` and `updated_at` that the run read, so a scan that changed after the read stays as it is.
+
+A repair first sets a new `updated_at` on the pending scan, on the condition that the row did not change after the read. Then it starts the workflow. A request or another run that read the scan before the repair thus cannot replace it or fail it. The new `updated_at` also starts a new grace time of 1 minute, in which a request does not replace the scan and a run does not fail it. One run handles each scan at most one time.
 
 The job reads the candidates in pages of 100, oldest change first, up to 20 pages. Scans that it keeps (a live workflow that waits for a container) therefore cannot hide a dead scan behind them. A stop that fails (for example a workflow instance that is gone) only logs: the D1 state already decides the scan.
 

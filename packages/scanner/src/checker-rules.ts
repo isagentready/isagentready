@@ -75,6 +75,11 @@ export interface CheckerRules {
   readonly webMcpScope: "every_form" | "webmcp_signal";
   /** 5.12, 5.13 and 5.14, or the merged agent auth metadata checkpoint. */
   readonly authMetadata: "split" | "merged";
+  /**
+   * The evidence texts of 1.1, 1.3, 1.13, 2.9, 3.15, 4.20 and 4.22: with the internal term of a
+   * cause, as Elixir prints it, or in words that a site owner can act on.
+   */
+  readonly evidenceTexts: "elixir" | "plain";
   /** The training exposure checks, or the AI usage preferences (te.6 and te.7). */
   readonly usagePreferences: "training_exposure" | "usage_preferences";
 }
@@ -103,6 +108,7 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   taskAccessWithoutSurface: "partial",
   webMcpScope: "every_form",
   authMetadata: "split",
+  evidenceTexts: "elixir",
   usagePreferences: "training_exposure",
 });
 

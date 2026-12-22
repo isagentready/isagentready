@@ -43,6 +43,7 @@ import {
   outcomeImportLimits,
 } from "../src/monitoringWeb/outcomeImports.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
+import { sessionTokenOf } from "../src/monitoringWeb/routes.ts";
 import { buildView, checkStage } from "../src/monitoringWeb/view.ts";
 
 const IP = "203.0.113.9";
@@ -148,6 +149,15 @@ const verifiedSite = (ports: Ports, domain: string) =>
     expect(checked.session._tag).toBe("Set");
     return { ...confirmedSite(checked), checked };
   });
+
+describe("sessionTokenOf", () => {
+  it("reads the new and the earlier name of the header", () => {
+    expect(sessionTokenOf({ "x-monitoring-session-token": "iar_a" })).toBe("iar_a");
+    expect(sessionTokenOf({ "x-monitoring-session": "iar_b" })).toBe("iar_b");
+    expect(sessionTokenOf({ "x-monitoring-session-token": Str.repeat(513)("a") })).toBe("");
+    expect(sessionTokenOf({})).toBe("");
+  });
+});
 
 describe("the monitoring page logic", () => {
   it.effect(

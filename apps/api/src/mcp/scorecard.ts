@@ -4,13 +4,16 @@
  * - Version 1 (`score-report.html`) is the port of
  *   `IsagentreadyWeb.Mcp.Scorecard`. It stays readable for a host that cached
  *   it, but no tool links it.
- * - Version 2 (`score-report-v2.html`, `scorecardV2.ts`) opens the MCP Apps
- *   bridge and renders report contract 4.0. The tools link it.
+ * - Version 2 (`score-report-v2.html`, `packages/mcp-app/src/scorecard`) opens
+ *   the MCP Apps bridge and renders report contract 4.0. The tools link it.
  */
-import { SCORECARD_V2_URI, scorecardV2Html } from "./scorecardV2.ts";
+import { scorecardHtml } from "@isagentready/mcp-app/views";
 
 /** The fixed URI of version 1 of the scorecard. */
 const SCORECARD_URI = "ui://isagentready/score-report.html";
+
+/** The fixed URI of version 2. A host can cache a resource by its URI. */
+const SCORECARD_V2_URI = "ui://isagentready/score-report-v2.html";
 
 const MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -139,7 +142,7 @@ export const readScorecard = (uri: string, baseUrl: string): ScorecardContent | 
     return { uri: SCORECARD_URI, mimeType: MIME_TYPE, text: HTML };
   }
   if (uri === SCORECARD_V2_URI) {
-    return { uri, mimeType: MIME_TYPE, text: scorecardV2Html(baseUrl), _meta: v2Meta };
+    return { uri, mimeType: MIME_TYPE, text: scorecardHtml(baseUrl), _meta: v2Meta };
   }
   return undefined;
 };

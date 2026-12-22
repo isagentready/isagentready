@@ -97,7 +97,7 @@ The order view bounds each value from the audited site to 2 048 characters, each
 | `not-ready/<n>/<try>` | A sleep when no runner is ready | |
 | `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | Same as a step |
 | `fail/<reason>` | `failAuditRun` | Only a running run of the generation changes. |
-| `end` | Free the slot, stop the container. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. |
+| `end` | Free the slot, stop the container. The stop waits for the function counts of the last step, for at most 15 seconds. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. |
 
 The audit queue is the object `audits` of the admission Durable Object class of the scan pipeline. It has its own slots (one), so an audit never takes a slot of the free scans, and the audit runner has its own container instances (one), so an audit never takes an instance of the free scans.
 
@@ -123,6 +123,8 @@ The audit queue is the object `audits` of the admission Durable Object class of 
 | Concurrency per site | one audit at a time in the service, and one page scan at a time per audit | the audit queue, the workflow |
 | Pause per site | 1 second between the starts of two page scans of one run | `AuditRunnerHost` |
 
+The answer of a step does not wait for the function counts and the CPU profile that the runner sends to Fallow Cloud. The next step waits for that send, for at most 2 seconds.
+
 A page that stopped the runner (a crash, the step deadline or a refused answer) runs one more time; a not-ready wait does not count as a try. Then the page is recorded as failed and the crawl continues.
 
 ### Lost workflows
@@ -133,7 +135,7 @@ Every fetch of an audited page runs in the audit runner container on the pinned 
 
 ### Requests per audit
 
-The response cache lasts the whole run. The engine of the audit runner container keeps it between the steps of a run, and the first step shares it with the page steps. So a site-level resource (robots.txt, a sitemap, llms.txt, a well-known file, the home page) is fetched once per run. A crawl page is fetched once for its own step; its scan then reads the cached answer. A new container (after a step deadline or a crash) starts with an empty cache, so the resources of the run are fetched again once. The cache keeps at most 4 096 answers and 48 MB; an answer over that bound is fetched again when a later page needs it.
+The response cache lasts the whole run. The engine of the audit runner container keeps it between the steps of a run, and the first step shares it with the page steps. So a site-level resource (robots.txt, a sitemap, llms.txt, a well-known file, the home page) is fetched once per run. A crawl page is fetched once for its own step; its scan then reads the cached answer. A new container (after a step deadline or a crash) starts with an empty cache, so the resources of the run are fetched again once. The cache keeps at most 4 096 answers and 48 MB. It counts the UTF-8 bytes of a body text and of a JSON value. An answer over that bound is fetched again when a later page needs it.
 
 Measured on 2026-12-02 with the real checkers on a site of five pages (`packages/site-audits/test/request-count.test.ts`, one run, deterministic):
 

@@ -92,18 +92,31 @@ export interface ScanCompletion {
  * - `new`: no active scan and no completed scan inside the cooldown.
  * - `fresh`: no active scan (`force_fresh`).
  * - `replace`: fail the orphan active scan first, then start (`replace_scan`).
+ *   `orphan` is the row that the caller read. The plan fails when the orphan
+ *   changed after the read, for example when its workflow marked it running.
  * - `starting`: the newest relevant scan is the expected completed scan, or
  *   there is none (`expected_completed_scan_id`).
  */
-export type ScanPlan =
+export type ScanPlan = {
+  /**
+   * The id of the new scan. Default: a random UUID. A caller that reads the
+   * scan after a lost answer gives it.
+   */
+  readonly id?: string | undefined;
+} & (
   | { readonly kind: "new"; readonly websiteId: string }
   | { readonly kind: "fresh"; readonly websiteId: string }
-  | { readonly kind: "replace"; readonly websiteId: string; readonly orphanScanId: string }
+  | {
+      readonly kind: "replace";
+      readonly websiteId: string;
+      readonly orphan: Pick<ScanRow, "id" | "status" | "updated_at">;
+    }
   | {
       readonly kind: "starting";
       readonly websiteId: string;
       readonly expectedCompletedScanId: string;
-    };
+    }
+);
 
 const ScanWithDomain = Schema.Struct({ ...ScanRow.fields, domain: Schema.String });
 
@@ -170,6 +183,11 @@ export interface A2aTaskOptions {
 
 const PUBLIC_HISTORY_DEFAULT_LIMIT = 20;
 const PUBLIC_HISTORY_MAX_LIMIT = 100;
+
+const inIdOrder = (
+  ids: ReadonlyArray<string>,
+  scans: ReadonlyArray<ScanRow>,
+): ReadonlyArray<ScanRow> => Arr.flatMap(ids, (id) => Arr.filter(scans, (scan) => scan.id === id));
 
 const make = Effect.gen(function* () {
   const db = yield* makeDatabase;
@@ -267,6 +285,20 @@ const make = Effect.gen(function* () {
   const getScan = (scanId: string): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     db.first("scanning.getScan", ScanRow, sql`SELECT * FROM scans WHERE id = ${scanId}`);
 
+  /** The existing scans of a list of ids, in the order of the ids, from one read. */
+  const getScans = (
+    scanIds: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyArray<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const list = yield* db.json(scanIds);
+      const scans = yield* db.all(
+        "scanning.getScans",
+        ScanRow,
+        sql`SELECT * FROM scans WHERE id IN (SELECT value FROM json_each(${list}))`,
+      );
+      return inIdOrder(scanIds, scans);
+    });
+
   /** The scan with its website, categories and checkpoints. Port of `get_scan/1`. */
   const getScanDetail = (scanId: string): Effect.Effect<Option.Option<ScanDetail>, QueryError> =>
     Effect.gen(function* () {
@@ -355,6 +387,10 @@ const make = Effect.gen(function* () {
    * The quota Durable Object reserves units before this call and confirms them
    * after it. The caller then starts one Workflow per scan id.
    * Port of the scan writes of `initiation_multi/4` and `atomic_scan_multi/4`.
+   *
+   * D1 can commit the batch and still report a `DatabaseError`. A caller that
+   * must know the result gives each plan an `id` and reads the scans with
+   * `getScans`.
    */
   const createScans = (
     plans: ReadonlyArray<ScanPlan>,
@@ -363,14 +399,17 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const cooldownStart = now - (options.cooldownMs ?? SCAN_COOLDOWN_MS);
-      const ids = yield* Effect.forEach(plans, () => random.uuidV4());
+      const ids = yield* Effect.forEach(plans, (plan) =>
+        plan.id === undefined ? random.uuidV4() : Effect.succeed(plan.id),
+      );
       const statements = Arr.flatMap(Arr.zip(plans, ids), ([plan, id]) => [
         ...(plan.kind === "replace"
           ? [
               sql`UPDATE scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
                     error_message = ${REPLACED_MESSAGE}
-                  WHERE id = ${plan.orphanScanId} AND website_id = ${plan.websiteId}
-                    AND status IN ('pending', 'running')`,
+                  WHERE id = ${plan.orphan.id} AND website_id = ${plan.websiteId}
+                    AND status IN ('pending', 'running')
+                    AND status = ${plan.orphan.status} AND updated_at = ${plan.orphan.updated_at}`,
               db.assertChanged,
             ]
           : []),
@@ -389,7 +428,7 @@ const make = Effect.gen(function* () {
         ScanRow,
         Arr.last(results).pipe(Option.getOrUndefined),
       );
-      return Arr.flatMap(ids, (id) => Arr.filter(created, (scan) => scan.id === id));
+      return inIdOrder(ids, created);
     });
 
   /** Port of `mark_scan_running/1`. `None` means the scan is not startable. */
@@ -533,6 +572,12 @@ const make = Effect.gen(function* () {
       Option.match({ onNone: () => 0, onSome: (row) => row.n }),
     );
 
+  // The status condition first lets the planner use the partial index
+  // `scans_active_index`, so a sweep does not read the finished scans.
+  const staleCondition = (cutoff: number) =>
+    sql`status IN ('pending', 'running') AND ((status = 'pending' AND inserted_at < ${cutoff})
+      OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))`;
+
   /**
    * The candidates of the stale scan cleanup, oldest first. The caller checks
    * the Workflow status of each candidate. Port of `stale_scan_query/1`
@@ -557,32 +602,48 @@ const make = Effect.gen(function* () {
       return yield* db.all(
         "scanning.staleScans",
         ScanRow,
-        sql`SELECT * FROM scans
-            WHERE ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
-              AND ${after}
+        sql`SELECT * FROM scans WHERE ${staleCondition(cutoff)} AND ${after}
             ORDER BY updated_at, id LIMIT ${options.limit ?? 100}`,
       );
     });
 
   /**
    * Fails one stale scan when it is still stale. Port of `cleanup_stale_scan/2`.
-   * `None` means the scan moved on after the read.
+   * `scan` is the row that the caller read. `None` means the scan changed
+   * after the read.
    */
   const failStaleScan = (
-    scanId: string,
+    scan: Pick<ScanRow, "id" | "status" | "updated_at">,
     timeoutMs: number = STALE_SCAN_TIMEOUT_MS,
   ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const cutoff = now - timeoutMs;
       return yield* db.first(
         "scanning.failStaleScan",
         ScanRow,
         sql`UPDATE scans SET status = 'failed', error_message = ${STALE_MESSAGE},
               completed_at = ${now}, updated_at = ${now}
-            WHERE id = ${scanId} AND ((status = 'pending' AND inserted_at < ${cutoff})
-              OR (status = 'running' AND coalesce(started_at, updated_at) < ${cutoff}))
+            WHERE id = ${scan.id} AND ${staleCondition(now - timeoutMs)}
+              AND status = ${scan.status} AND updated_at = ${scan.updated_at} RETURNING *`,
+      );
+    });
+
+  /**
+   * Claims a pending scan before the sweep starts its lost workflow. The new
+   * `updated_at` rejects a `replace` plan and a stale failure of an earlier
+   * read, and it starts a new grace time for the workflow. `None` means the
+   * scan changed after the read: do not start its workflow.
+   */
+  const claimRepair = (
+    scan: Pick<ScanRow, "id" | "updated_at">,
+  ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "scanning.claimRepair",
+        ScanRow,
+        sql`UPDATE scans SET updated_at = max(${now}, updated_at + 1)
+            WHERE id = ${scan.id} AND status = 'pending' AND updated_at = ${scan.updated_at}
             RETURNING *`,
       );
     });
@@ -1045,6 +1106,7 @@ const make = Effect.gen(function* () {
     touchWebsite,
     updateWebsiteCategory,
     getScan,
+    getScans,
     getScanDetail,
     activeOrRecentScan,
     activeOrRecentStartingScan,
@@ -1057,6 +1119,7 @@ const make = Effect.gen(function* () {
     queuePosition,
     staleScans,
     failStaleScan,
+    claimRepair,
     dueRankingHeadlines,
     deferRankingHeadline,
     updateProjection,
