@@ -443,6 +443,26 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
     expect(old?.message.text).toContain("did not receive the homepage");
   });
 
+  it("names the host of a page before the site", () => {
+    const wall = scan2027({
+      "1.8": {
+        status: "fail",
+        reason: "homepage_interstitial",
+        observed: { http_status: 200, page_failure: "interstitial" },
+        bindings: { host: "privacy.consent.test" },
+      },
+    });
+    for (const locale of ["en", "nl"] as const) {
+      const { outcome, overall_score, access_gate: gate } = v4(wall, locale);
+      expect(outcome).toMatchObject({ status: "not_measurable", reason: "access_error" });
+      expect(overall_score).toBeNull();
+      expect(gate.blocker?.message.text).toContain("privacy.consent.test");
+      expect(gate.remedy?.message.text).toContain("privacy.consent.test");
+      expect(gate.remedy?.message.text).not.toContain("HTTP 200");
+    }
+    expect(Result.isSuccess(decode(v4(wall)))).toBe(true);
+  });
+
   it("keeps the HTTP 200 advice without a known cause", () => {
     for (const cause of [undefined, "other"]) {
       const remedy = v4(unreachable(cause)).access_gate.remedy;

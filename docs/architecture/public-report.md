@@ -177,7 +177,7 @@ When the access gate checkpoint (1.8) fails, the scanner read a challenge, block
 | --- | --- | --- |
 | A bot challenge (`bot_access_challenge`) | `access_challenge` | `allow_verified_agents` |
 | HTTP 401 or 403 (`bot_access_blocked`) | `access_blocked` | `allow_ai_user_agents` |
-| Another 4xx or 5xx, or no page (`page_unreachable`) | `access_error` | `serve_homepage` |
+| Another 4xx or 5xx, no page (`page_unreachable`), or a page before the site (`homepage_interstitial`) | `access_error` | `serve_homepage` |
 
 `test/access-gate-messages.test.ts` fails when a blocker or a remedy has no English or Dutch text.
 

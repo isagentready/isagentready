@@ -7686,6 +7686,62 @@
           "de server antwoordde, maar de lijst met resources is ongeldig"
         ]
       }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_to_a_page_f1e9b4a1",
+      "context": null,
+      "msgid": "The homepage redirects to a page before the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina vóór de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_to_a_page_fe49af35",
+      "context": null,
+      "msgid": "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina op %{host} die vóór de site komt, zoals een toestemmings- of inlogpagina. De scanner heeft die pagina gelezen en niet de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_82e1f1b6",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Zet een login van de host uit voor openbare pagina's en toon een toestemmingsstap op de pagina zelf."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_27b505d6",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Zet een login van de host uit voor openbare pagina's en toon een toestemmingsstap op de pagina zelf. Scan de site daarna opnieuw."
+        ]
+      }
     }
   ]
 }

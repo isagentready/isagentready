@@ -86,6 +86,7 @@ const fixedMessages: Readonly<Record<string, string>> = {
   headings_missing: "The page has no headings.",
   high_value_schema_incomplete: "The structured data for the page type is incomplete.",
   high_value_schema_missing: "No structured data for the page type was found.",
+  homepage_interstitial: "The homepage redirects to a page before the site.",
   hsts_max_age_invalid: "The HSTS max-age is not valid.",
   hsts_max_age_short: "The HSTS max-age is too short.",
   hsts_missing: "No HSTS header was found.",

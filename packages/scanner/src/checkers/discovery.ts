@@ -14,6 +14,7 @@ import { type CheckerRules, probeTimeoutCheckpoint } from "../checker-rules.ts";
 import type { CategoryResult, Checkpoint } from "../checkpoint.ts";
 import type { Fetcher } from "../fetcher.ts";
 import { extractBaseUrl, extractDomain, runParallel } from "../helpers.ts";
+import { interstitialHost } from "../interstitial.ts";
 import { isJsonArray } from "../json.ts";
 import { randomToken } from "../nondeterminism.ts";
 import { type MissingPathResult, verifyMissingPath } from "../response-authenticity.ts";
@@ -212,6 +213,7 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
         domain,
         input.rules.botAccess,
         input.pageFailure,
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       authenticity[0],
       authenticity[1],

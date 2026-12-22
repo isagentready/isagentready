@@ -482,17 +482,39 @@ const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
   };
 };
 
-/** `check_bot_http_access/2`. */
-const botHttpAccess = (
+/** 1.8 under the gate rule for a homepage that redirects to a page of another site that sends visitors back. */
+const interstitialPage = (status: number, host: string): Checkpoint => ({
+  ...botBase,
+  status: "fail",
+  score: 0,
+  reason_code: "homepage_interstitial",
+  observed: { http_status: status, page_failure: "interstitial" },
+  details:
+    "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+  details_bindings: { host },
+  recommendation:
+    "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself.",
+  recommendation_bindings: { host },
+  code_example: null,
+});
+
+/** 1.8 for a homepage that only the gate rule fails, else `undefined`. */
+const gateFailure = (
   status: number,
-  domain: string,
-  rule: CheckerRules["botAccess"],
   failure: PageFailure | undefined,
-): Checkpoint => {
-  const bindings = { status: String(status) };
-  if (rule === "gate" && status === 0) {
+  interstitial: string | undefined,
+): Checkpoint | undefined => {
+  if (status === 0) {
     return unreachablePage(failure);
   }
+  return status < 400 && interstitial !== undefined
+    ? interstitialPage(status, interstitial)
+    : undefined;
+};
+
+/** `check_bot_http_access/2`. */
+const botHttpAccess = (status: number, domain: string): Checkpoint => {
+  const bindings = { status: String(status) };
   if (Number.isInteger(status) && status >= 200 && status <= 299) {
     return {
       ...botBase,
@@ -568,12 +590,10 @@ export const checkBotAccess = (
   domain: string,
   rule: CheckerRules["botAccess"] = "elixir",
   failure?: PageFailure,
+  interstitial?: string,
 ): Checkpoint => {
-  const checkpoint = attachThrottling(
-    botHttpAccess(status, domain, rule, failure),
-    status,
-    headers,
-  );
+  const gated = rule === "gate" ? gateFailure(status, failure, interstitial) : undefined;
+  const checkpoint = attachThrottling(gated ?? botHttpAccess(status, domain), status, headers);
   const waf = detectWaf({ status, body: html, headers });
   if (!waf.detected) {
     return checkpoint;
