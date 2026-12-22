@@ -936,6 +936,154 @@ describe("scan workflow with the scanner queue", () => {
     ),
   );
 
+  /**
+   * A queue that breaks at the questions with these numbers. The first question
+   * is 1. Each call of `acquire` is one stub: a second run of the effect of a
+   * broken stub breaks again, as a real stub does after a reset.
+   */
+  const breakingQueue = (breaks: (question: number) => boolean) =>
+    Effect.gen(function* () {
+      const admission = yield* ScanAdmission;
+      const asked = yield* Ref.make(0);
+      const stubs: Array<number> = [];
+      const layer = Layer.succeed(ScanAdmission, {
+        ...admission,
+        acquire: (scanId, policy, resume) => {
+          const question = stubs.push(stubs.length);
+          return Effect.andThen(
+            Ref.update(asked, (n) => n + 1),
+            breaks(question)
+              ? Effect.die("the object was reset")
+              : admission.acquire(scanId, policy, resume),
+          );
+        },
+      });
+      return { asked, layer };
+    });
+
+  it.live("a scan gets its slot when the first question to the queue fails", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { asked, layer } = yield* breakingQueue((question) => question === 1);
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+        ).pipe(Effect.provide(layer));
+        // The failed question, its next try, and the renewal before the run.
+        expect(yield* Ref.get(asked)).toBe(3);
+        expect(calls).toBe(1);
+        expect(scan?.status).toBe("completed");
+      }),
+    ),
+  );
+
+  it.live("a scan fails with a clear message and does not run when the queue never answers", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { asked, layer } = yield* breakingQueue(() => true);
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+        ).pipe(Effect.provide(layer));
+        expect(yield* Ref.get(asked)).toBe(3);
+        expect(calls).toBe(0);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scanner is busy. Try again later.",
+        });
+      }),
+    ),
+  );
+
+  it.live("a scan does not run again when the queue stops answering before a later attempt", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        // Question 1 is the admission, and question 2 is the renewal of the first run.
+        const { layer } = yield* breakingQueue((question) => question > 2);
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.fail(new RunnerNotReady({ reason: "no instance" }))],
+          undefined,
+          single,
+        ).pipe(Effect.provide(layer));
+        expect(calls).toBe(1);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scanner is busy. Try again later.",
+        });
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  /** Moves the test clock until the scan ends, for at most five minutes. */
+  const runOnTestClock = <A, E, R>(scan: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(scan);
+      yield* TestClock.adjust("1 second").pipe(
+        Effect.andThen(TestClock.withLive(Effect.sleep("5 millis"))),
+        Effect.repeat({ until: () => fiber.pollUnsafe() !== undefined, times: 300 }),
+      );
+      expect(fiber.pollUnsafe()).toBeDefined();
+      return yield* Fiber.join(fiber);
+    });
+
+  it.effect("a scan fails with a clear message when the queue answers no call at all", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const hanging = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: () => Effect.never,
+          release: () => Effect.never,
+        });
+        const { scan, calls } = yield* runOnTestClock(
+          runScan(
+            recorder,
+            [Effect.succeed({ _tag: "Completed", result: result(10) })],
+            undefined,
+            single,
+          ).pipe(Effect.provide(hanging)),
+        );
+        expect(calls).toBe(0);
+        expect(scan).toMatchObject({
+          status: "failed",
+          error_message: "The scanner is busy. Try again later.",
+        });
+      }),
+    ),
+  );
+
+  it.effect("a scan gets its slot when a deployment holds the answer for 35 seconds", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const slow = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume) =>
+            Effect.andThen(
+              resume ? Effect.void : Effect.sleep("35 seconds"),
+              admission.acquire(scanId, policy, resume),
+            ),
+        });
+        const { scan, calls } = yield* runOnTestClock(
+          runScan(
+            recorder,
+            [Effect.succeed({ _tag: "Completed", result: result(10) })],
+            undefined,
+            single,
+          ).pipe(Effect.provide(slow)),
+        );
+        expect(calls).toBe(1);
+        expect(scan?.status).toBe("completed");
+      }),
+    ),
+  );
+
   it.live("a scan runs when the queue does not answer the renewal", () =>
     withPipeline((recorder) =>
       Effect.gen(function* () {
@@ -980,14 +1128,10 @@ describe("scan workflow with the scanner queue", () => {
           yield* Ref.set(startedAt, (yield* Clock.currentTimeMillis) - start);
           return { _tag: "Completed", result: result(10) } as const;
         });
-        const fiber = yield* Effect.forkChild(
+        const { scan } = yield* runOnTestClock(
           runScan(recorder, [run], undefined, single).pipe(Effect.provide(hanging)),
         );
-        yield* TestClock.adjust("1 second").pipe(
-          Effect.andThen(TestClock.withLive(Effect.sleep("5 millis"))),
-          Effect.repeat({ until: () => fiber.pollUnsafe() !== undefined, times: 100 }),
-        );
-        expect((yield* Fiber.join(fiber)).scan?.status).toBe("completed");
+        expect(scan?.status).toBe("completed");
         const waited = yield* Ref.get(startedAt);
         expect(waited).toBeGreaterThanOrEqual(10_000);
         // The clock moves in steps of one second, also before the renewal starts.
