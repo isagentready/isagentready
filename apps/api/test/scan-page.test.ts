@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { Benchmarks } from "@isagentready/db/Benchmarks";
+import { DatabaseError } from "@isagentready/db/Errors";
 import { Rankings } from "@isagentready/db/Rankings";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
@@ -15,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Rec from "effect/Record";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { pendingScan, rankedWebsite } from "../../../packages/db/test/support/fixtures.ts";
@@ -406,8 +408,48 @@ describe("the reads of one page view", () => {
     run(() =>
       Effect.gen(function* () {
         const earlier = yield* seedScan("compare.example", "completed", olderScan());
+        // The page shows the newest scan, so the two scans need different times.
+        yield* TestClock.adjust("1 minute");
         yield* seedScan("compare.example", "completed", currentScan(), "fresh");
         expect(yield* sequentialReads("compare.example", earlier)).toBe(3);
+      }),
+    ),
+  );
+});
+
+describe("a failed read of the benchmark", () => {
+  const pageOf = (stored: unknown) =>
+    Effect.gen(function* () {
+      const store = yield* ScanDocumentStore;
+      const benchmarks = yield* Benchmarks;
+      const error = new DatabaseError({ operation: "latestPublishedReport", message: "failed" });
+      return yield* loadScanPage({
+        domain: "benchmark.example",
+        scanId: null,
+        compareTo: null,
+        locale: "en",
+        site: "isagentready",
+      }).pipe(
+        Effect.provideService(Benchmarks, {
+          ...benchmarks,
+          latestPublishedReport: Effect.fail(error),
+        }),
+        Effect.provideService(ScanDocumentStore, {
+          ...store,
+          get: (id, sha256) =>
+            stored === undefined ? store.get(id, sha256) : Effect.succeed(stored),
+        }),
+        Effect.result,
+      );
+    });
+
+  it.effect("fails the page of a readable document only", () =>
+    run(() =>
+      Effect.gen(function* () {
+        yield* seedScan("benchmark.example", "completed");
+        const unreadable = yield* pageOf({});
+        expect(Result.isSuccess(unreadable) && field(unreadable.success, "result")).toBeNull();
+        expect(Result.isFailure(yield* pageOf(undefined))).toBe(true);
       }),
     ),
   );

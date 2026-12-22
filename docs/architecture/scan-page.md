@@ -92,7 +92,7 @@ The reads come from `apps/api/src/scanPage/load.ts` (inferred from the code, not
 | Running, failed or canceled scan | 3: the scan row, the history, the website row | 0 |
 | Domain without a scan | 1: the scan row | 0 |
 
-The scan row comes first, because it decides what the page reads. The other reads then run together, so a page view waits for two round trips, or for three with `compare_to` (the compared scan row, then its document). A unit test in `apps/api/test/scan-page.test.ts` counts the round trips.
+The scan row comes first, because it decides what the page reads. The other reads then run together, so a page view waits for two round trips, or for three with `compare_to` (the compared scan row, then its document). An internationalized domain needs one more round trip first, to find the stored form of the domain (`websiteDomain.ts`). A unit test in `apps/api/test/scan-page.test.ts` counts the round trips.
 
 The page reads the stored public snapshot, which the scan workflow writes into the document at completion (`withPublicSnapshot`). The report builder takes the frozen report of the snapshot (`persistedOrBuildV3`) and does not score the scan again; a unit test proves that the page shows the scores of the snapshot, not of the rows. Each view still runs two cheap steps on that report, for the same reasons as Phoenix:
 

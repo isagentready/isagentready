@@ -92,6 +92,35 @@ const comparedScan = (
     return Option.isSome(other) ? yield* storedScanOf(other.value) : Option.none();
   });
 
+/**
+ * The other reads of the page. The scan row decides them and they do not need one another, so they
+ * run together: a visitor waits for the slowest read, not for the sum.
+ */
+const readsOfScan = (domain: string, scan: ScanWithDomain, compareTo: string | null) =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    const rankings = yield* Rankings;
+    const completed = scan.status === "completed";
+    const { completedBuilder, ...reads } = yield* Effect.all(
+      {
+        stored: storedScanOf(scan),
+        compared: comparedScan(domain, scan, compareTo),
+        history: scanning.publicScanHistory(domain, HISTORY_LIMIT),
+        website: scanning.getWebsiteByDomain(domain),
+        queuePosition:
+          scan.status === "pending" ? scanning.queuePosition(scan.id) : Effect.succeed(0),
+        position: completed ? rankings.rankOf(scan.id) : Effect.succeedNone,
+        completedBuilder: Effect.result(pageBuilder(completed)),
+      },
+      { concurrency: "unbounded" },
+    );
+    // Only a page with a readable document shows the benchmark, so only that page fails with it.
+    const dependencies = Option.isSome(reads.stored)
+      ? yield* Effect.fromResult(completedBuilder)
+      : yield* pageBuilder(false);
+    return { ...reads, dependencies };
+  });
+
 /** The view model of the scan page. */
 export const loadScanPage = (
   query: ScanPageQuery,
@@ -106,25 +135,8 @@ export const loadScanPage = (
       return { kind: "missing", domain };
     }
     const scan = found.value;
-    const scanning = yield* Scanning;
-    const rankings = yield* Rankings;
-    const completed = scan.status === "completed";
-    // The scan row decides what the page reads. The other reads do not need one another, so they
-    // run together: a visitor waits for the slowest read, not for the sum.
     const { stored, compared, history, website, queuePosition, position, dependencies } =
-      yield* Effect.all(
-        {
-          stored: storedScanOf(scan),
-          compared: comparedScan(domain, scan, query.compareTo),
-          history: scanning.publicScanHistory(domain, HISTORY_LIMIT),
-          website: scanning.getWebsiteByDomain(domain),
-          queuePosition:
-            scan.status === "pending" ? scanning.queuePosition(scan.id) : Effect.succeed(0),
-          position: completed ? rankings.rankOf(scan.id) : Effect.succeedNone,
-          dependencies: pageBuilder(completed),
-        },
-        { concurrency: "unbounded" },
-      );
+      yield* readsOfScan(domain, scan, query.compareTo);
     return buildScanPage(dependencies, {
       locale: query.locale,
       site: query.site,
