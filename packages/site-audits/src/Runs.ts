@@ -20,7 +20,7 @@
  * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
  *   whose attempts are spent and returns the runs to start again.
  */
-import type { BatchError, QueryError } from "@isagentready/db/Errors";
+import type { BatchError, QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import type { SiteAuditRunRow } from "@isagentready/db/Rows";
 import { claimRefusal, MAX_ATTEMPTS, type RunClaim, SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
@@ -63,6 +63,11 @@ export interface ReportStoreShape {
    * has and its SHA-256. Two racing last steps so agree on one report.
    */
   readonly putOnce: (runId: string, claim: RunClaim, report: string) => Effect.Effect<StoredText>;
+  /** The report that this attempt stored. A report of another attempt does not count. */
+  readonly readOwn: (
+    runId: string,
+    claim: RunClaim,
+  ) => Effect.Effect<Option.Option<StoredText>, ScanDocumentError>;
 }
 
 export class ReportStore extends Context.Service<ReportStore, ReportStoreShape>()(
@@ -90,6 +95,13 @@ export const memoryReportStore: Layer.Layer<ReportStore> = Layer.effect(
         (stored) =>
           Effect.map(sha256(utf8(stored)), (digest) => ({ report: stored, sha256: digest })),
       ),
+    readOwn: (runId: string, { generation, attempt }: RunClaim) =>
+      Effect.gen(function* () {
+        const stored = (yield* Ref.get(reports)).get(`${runId}/${generation}`);
+        return stored?.attempt === attempt
+          ? Option.some({ report: stored.report, sha256: yield* sha256(utf8(stored.report)) })
+          : Option.none();
+      }),
   })),
 );
 
@@ -502,6 +514,32 @@ export const failAuditRun = (
         Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeed(false)),
       ),
   );
+
+/**
+ * Ends the run of an attempt that must stop with `reason`. When the attempt
+ * already stored a readable report with a scanned page, the run finishes with
+ * it: only the write to D1 was missing. Else the run fails. Returns the new
+ * status, or `None` when the attempt does not run the run now.
+ */
+export const endAuditRun = (
+  { runId, ...claim }: ClaimedRun,
+  reason: string,
+): Effect.Effect<
+  Option.Option<"completed" | "failed">,
+  QueryError | ScanDocumentError,
+  SiteAudits | ReportStore
+> =>
+  Effect.gen(function* () {
+    const own = Option.map(yield* (yield* ReportStore).readOwn(runId, claim), outcomeOf);
+    const outcome =
+      Option.isSome(own) && own.value.status === "completed"
+        ? own.value
+        : ({ status: "failed", error: failureMessage(reason), reportSha256: null } as const);
+    return yield* (yield* SiteAudits).finishRun(runId, outcome, claim).pipe(
+      Effect.as(Option.some(outcome.status)),
+      Effect.catchTag("@isagentready/db/BatchConflict", () => Effect.succeedNone),
+    );
+  });
 
 /** `@audit_rescue_after`: a running audit without a stored step for this long is abandoned. */
 export const abandonedAfterMillis = 65 * 60_000;

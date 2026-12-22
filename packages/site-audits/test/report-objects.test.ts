@@ -5,7 +5,7 @@ import { type DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocument
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { hex, sha256, utf8 } from "../src/Crypto.ts";
-import { putReportObject, readReportText, reportKey } from "../src/ReportObjects.ts";
+import { putReportObject, readOwnReport, readReportText, reportKey } from "../src/ReportObjects.ts";
 
 /** A memory bucket that keeps the metadata of each write. */
 const recordingBucket = () => {
@@ -137,6 +137,41 @@ describe("a report that is not in the bucket after a refused write", () => {
       const claim = { generation: 1, attempt: 1 };
       const error = yield* Effect.flip(putReportObject(missing, "run_1", claim, "second"));
       expect(error.reason).toBe("missing");
+    }),
+  );
+});
+
+describe("readOwnReport", () => {
+  const claim = { generation: 1, attempt: 2 };
+
+  it.effect("reads only a report that this attempt stored", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      expect(yield* readOwnReport(bucket, "run_1", claim)).toEqual(Option.none());
+      yield* putReportObject(bucket, "run_1", { generation: 1, attempt: 1 }, "first");
+      expect(yield* readOwnReport(bucket, "run_1", claim)).toEqual(Option.none());
+      const stored = yield* putReportObject(bucket, "run_1", claim, "second");
+      expect(yield* readOwnReport(bucket, "run_1", claim)).toEqual(Option.some(stored));
+    }),
+  );
+
+  it.effect("reads nothing for a damaged object or for an object without a number", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      const key = reportKey("run_1", 1);
+      yield* bucket.create(key, utf8("not gzip"), { attempt: "2" });
+      expect(yield* readOwnReport(bucket, "run_1", claim)).toEqual(Option.none());
+      yield* bucket.create(reportKey("run_2", 1), utf8("old"), {});
+      expect(yield* readOwnReport(bucket, "run_2", claim)).toEqual(Option.none());
+    }),
+  );
+
+  it.effect("fails when the bucket does not answer", () =>
+    Effect.gen(function* () {
+      const { bucket } = recordingBucket();
+      const down = new ScanDocumentError({ scanId: "key", reason: "storage", message: "down" });
+      const broken: DocumentBucket["Service"] = { ...bucket, version: () => Effect.fail(down) };
+      expect(yield* Effect.flip(readOwnReport(broken, "run_1", claim))).toEqual(down);
     }),
   );
 });

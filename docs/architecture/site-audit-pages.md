@@ -117,7 +117,7 @@ The audit queue is the object `audits` of the admission Durable Object class of 
 | Sitemaps | 8 documents | the domain crawl |
 | Response body | 2 MB | the pinned transport |
 | Crawl time | 60 minutes from the first step | the domain engine (`auditTimeoutMillis`) |
-| Audit deadline | 62.5 minutes from the claim (crawl time and one page deadline); the run then fails with `timeout` | `auditDeadlineMs` |
+| Audit deadline | 62.5 minutes from the claim (crawl time and one page deadline); the run then finishes with the report that the attempt stored, when it is readable and has a scanned page. Else it fails with `timeout` | `auditDeadlineMs` |
 | Page step | 150 seconds, then the host destroys the container | `pageDeadlineMs` |
 | First step | 180 seconds | `prepareDeadlineMs` |
 | Steps | 520 per attempt; the run then fails | `maxSteps` |

@@ -11,6 +11,7 @@ import { SiteAudits } from "@isagentready/db/SiteAudits";
 import type { AuditRunnerAnswer } from "@isagentready/scan-runner/audit-protocol";
 import { ownerHash } from "@isagentready/site-audits/access";
 import { AuditEngine, localAuditEngine } from "@isagentready/site-audits/engine";
+import { AuditReports } from "@isagentready/site-audits/report-storage";
 import { claimAuditRun, ReportStore } from "@isagentready/site-audits/runs";
 import type { AuditEngineUnavailable, InvalidAuditUrl } from "@isagentready/site-audits/errors";
 import * as Arr from "effect/Array";
@@ -423,6 +424,7 @@ describe("an attempt that writes after the next attempt claimed the run", () => 
           ),
         ),
         Effect.provideService(ReportStore, {
+          readOwn: () => Effect.succeedNone,
           putOnce: (...report) =>
             Effect.andThen(
               Ref.update(stored, (count) => count + 1),
@@ -586,6 +588,78 @@ describe("a step that two events can decide", () => {
     ),
   );
 
+  /** The last attempt stores its report, but the first result does not reach D1. `then` comes next. */
+  const lostResult = (then: "time limit" | "no runner") =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const queued = yield* paidRun();
+        yield* claimAuditRun(queued.id, 1, 0);
+        yield* claimAuditRun(queued.id, 2, 0);
+        const run = Option.getOrThrow(yield* audits.getRunWithOrder(queued.id)).run;
+        const gateway = yield* makeGateway([]);
+        const queue = yield* Ref.make(emptyAdmissionState);
+        const late = yield* Ref.make(false);
+        const lateCalls = yield* Ref.make(0);
+        const inner = yield* Effect.provide(Effect.service(AuditRunnerGateway), gateway.layer);
+        const runner = Layer.succeed(AuditRunnerGateway, {
+          ...inner,
+          runStep: (request: AuditStepRequest) =>
+            Effect.flatMap(Ref.get(late), (isLate) =>
+              isLate
+                ? Effect.andThen(
+                    Ref.update(lateCalls, (count) => count + 1),
+                    Effect.fail(new RunnerNotReady({ reason: "no instance" })),
+                  )
+                : inner.runStep(request),
+            ),
+        });
+        yield* AuditWorkflow.execute(startPayload(run)).pipe(
+          Effect.provide(
+            AuditWorkflow.toLayer(auditPipeline).pipe(
+              Layer.provide(Layer.merge(runner, memoryAdmission(queue))),
+            ),
+          ),
+          Effect.provideService(AuditPipelineConfig, settings),
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              finishRun: (...finish) =>
+                Effect.flatMap(Ref.getAndSet(late, true), (again) =>
+                  again
+                    ? audits.finishRun(...finish)
+                    : Effect.fail(new DatabaseError({ operation: "test", message: "down" })),
+                ),
+              getRunWithOrder: (runId) =>
+                Effect.gen(function* () {
+                  const found = yield* audits.getRunWithOrder(runId);
+                  const isLate = then === "time limit" && (yield* Ref.get(late));
+                  return Option.map(found, (value) =>
+                    isLate ? { ...value, run: { ...value.run, started_at: 0 } } : value,
+                  );
+                }),
+            }),
+          ),
+        );
+        const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+        expect([after.status, after.error, after.attempts]).toEqual(["completed", null, 3]);
+        // The time limit ends the run before the step asks for a runner.
+        expect((yield* Ref.get(lateCalls)) === 0).toBe(then === "time limit");
+        expect(after.report_sha256?.length).toBe(32);
+        const report = yield* (yield* AuditReports).read(run.id, after.generation);
+        expect(Option.map(report, ({ coverage }) => coverage.scanned)).toEqual(Option.some(3));
+      }),
+    );
+
+  it.live("finishes the last attempt with its stored report when the time limit passes", () =>
+    lostResult("time limit"),
+  );
+
+  it.live("finishes the last attempt with its stored report when no runner is ready", () =>
+    lostResult("no runner"),
+  );
+
   const oneSlot = { capacity: 1, leaseMs: 60_000, staleMs: 60_000, maxQueued: 10 };
 
   /** Runs an instance that reaches the longest queue wait. `meanwhile` runs after its last question. */
@@ -739,6 +813,7 @@ describe("review findings of the audit workflow", () => {
           ),
           // The report store fails: the last step dies after the crawl.
           Effect.provideService(ReportStore, {
+            readOwn: () => Effect.succeedNone,
             putOnce: () => Effect.die(new Error("R2 unavailable")),
           }),
           Effect.provideService(AuditPipelineConfig, settings),
@@ -771,6 +846,7 @@ describe("review findings of the audit workflow", () => {
           ),
           // The last step fails. The next attempt asks for the slot before this attempt ends.
           Effect.provideService(ReportStore, {
+            readOwn: () => Effect.succeedNone,
             putOnce: () =>
               Effect.andThen(
                 admission.acquire(nextAttempt, policy, false),

@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { BatchConflict, DatabaseError } from "@isagentready/db/Errors";
 import { DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
+import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -19,11 +20,12 @@ import { ownerHash } from "../src/Access.ts";
 import { AuditEngine, localAuditEngine } from "../src/AuditEngine.ts";
 import { hex, sha256, utf8 } from "../src/Crypto.ts";
 import { AuditEngineUnavailable } from "../src/Errors.ts";
-import { toJson } from "../src/Report.ts";
+import { buildReport, toJson } from "../src/Report.ts";
 import { AuditReports, auditReportsLayer, reportStoreLayer } from "../src/ReportStorage.ts";
 import {
   auditStep,
   claimAuditRun,
+  endAuditRun,
   failAuditRun,
   failUnclaimedRun,
   failureMessage,
@@ -44,6 +46,29 @@ const html = (body: string) => ({
 });
 
 const text = (body: string) => ({ body, contentType: "text/plain" });
+
+/** The text of a report with `scanned` pages in its coverage. */
+const reportText = (scanned: number) =>
+  toJson(
+    buildReport({
+      target: "https://example.com/",
+      requested: "https://example.com/",
+      pages: [],
+      coverage: {
+        scanned,
+        failed: 0,
+        blocked: 0,
+        discovered: 1,
+        limit: 25,
+        truncated: false,
+        reasons: [],
+        scope: "Same origin",
+      },
+      version: methodologyVersion,
+      auditedAt: "2026-12-02T10:00:00Z",
+      infrastructureProbes: [],
+    }),
+  );
 
 /** A paid order for `url` and the id of its first queued run. */
 const purchase = (url = "https://example.com/") =>
@@ -238,6 +263,7 @@ describe("the report of an attempt that loses the run after its last read", () =
       yield* claimAuditRun(runId, 1, 0);
       return yield* auditStep(firstAttempt(runId)).pipe(
         Effect.provideService(ReportStore, {
+          ...store,
           putOnce: (...report) => put(store.putOnce(...report)),
         }),
         Effect.provide(unreachable),
@@ -630,6 +656,73 @@ describe("a database error while a run fails", () => {
       expect((yield* runOf(broken)).status).toBe("failed");
     }).pipe(Effect.provide(layerWith({})));
   });
+});
+
+describe("the end of a run that must stop", () => {
+  const layer = Layer.mergeAll(
+    auditLayer(),
+    reportStoreLayer.pipe(Layer.provide(Layer.succeed(DocumentBucket, memoryBucket(new Map())))),
+  );
+  const attempt = (runId: string, number: number) => ({ runId, generation: 0, attempt: number });
+  const claims = (runId: string, last: number) =>
+    Effect.forEach(Arr.range(1, last), (number) => claimAuditRun(runId, number, 0));
+  const put = (runId: string, number: number, report: string) =>
+    Effect.flatMap(ReportStore, (store) =>
+      store.putOnce(runId, { generation: 0, attempt: number }, report),
+    );
+  /** The run after its end: the status, the error, and if D1 has a digest. */
+  const result = (runId: string) =>
+    Effect.map(runOf(runId), (run) => [run.status, run.error, run.report_sha256 !== null]);
+  const timedOut = ["failed", failureMessage("timeout"), false];
+
+  it.effect("finishes with the report of the attempt, also of the last one", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claims(runId, 3);
+      yield* put(runId, 3, yield* reportText(1));
+      expect(yield* endAuditRun(attempt(runId, 3), "timeout")).toEqual(Option.some("completed"));
+      expect(yield* result(runId)).toEqual(["completed", null, true]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails without a report, or with the report of an earlier attempt", () =>
+    Effect.gen(function* () {
+      const without = yield* purchase();
+      yield* claims(without.runId, 1);
+      expect(yield* endAuditRun(attempt(without.runId, 1), "timeout")).toEqual(
+        Option.some("failed"),
+      );
+      expect(yield* result(without.runId)).toEqual(timedOut);
+      const earlier = yield* purchase();
+      yield* claims(earlier.runId, 2);
+      yield* put(earlier.runId, 1, yield* reportText(1));
+      yield* endAuditRun(attempt(earlier.runId, 2), "timeout");
+      expect(yield* result(earlier.runId)).toEqual(timedOut);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails with a report that its owner cannot read, or that has no scanned page", () =>
+    Effect.gen(function* () {
+      for (const report of ["broken", '{"coverage":{"scanned":1}}', yield* reportText(0)]) {
+        const { runId } = yield* purchase();
+        yield* claims(runId, 1);
+        yield* put(runId, 1, report);
+        yield* endAuditRun(attempt(runId, 1), "timeout");
+        expect(yield* result(runId)).toEqual(timedOut);
+      }
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("changes nothing for a late attempt that lost the run", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claims(runId, 1);
+      yield* put(runId, 1, yield* reportText(1));
+      yield* claimAuditRun(runId, 2, 0);
+      expect(yield* endAuditRun(attempt(runId, 1), "timeout")).toEqual(Option.none());
+      expect(yield* result(runId)).toEqual(["running", null, false]);
+    }).pipe(Effect.provide(layer)),
+  );
 });
 
 describe("the end of an instance that got no slot", () => {
