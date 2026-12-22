@@ -12,6 +12,7 @@
 import * as Str from "effect/String";
 import * as Arr from "effect/Array";
 import { byteSize, downcase } from "./elixir.ts";
+import { trimTrailing, withoutBrackets } from "./text.ts";
 import { isInetAddress, newUri, type Uri } from "./uri.ts";
 
 /** The normalized `{scheme, host, port}` of an HTTP(S) URL. */
@@ -101,11 +102,10 @@ const siteLabelCount = (labels: ReadonlyArray<string>): number => {
     : 2;
 };
 
-const isIpAddress = (host: string): boolean =>
-  isInetAddress(Str.replace(Str.replace(host, /^\[+/, ""), /\]+$/, ""));
+const isIpAddress = (host: string): boolean => isInetAddress(withoutBrackets(host));
 
 const siteDomain = (host: string): string => {
-  const trimmed = Str.replace(host, /\.+$/, "");
+  const trimmed = trimTrailing(host, ".");
   if (isIpAddress(trimmed)) {
     return trimmed;
   }
