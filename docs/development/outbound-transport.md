@@ -205,13 +205,11 @@ The first run found one difference: OTP 28 accepts a port with more than 5 digit
 
 ### DNS answers in a replay
 
-A replay gives the recorded DNS answers of a host and a family in the recorded order. A scanner change can add a request that the recording does not hold. That request also resolves its host, but it must not change the answer of a recorded request:
+A replay uses each recorded DNS answer of a host and a family one time, in the recorded order. A lookup after the last answer is a DNS miss in the report, because the recording does not hold it. The lookup still gets the last answer that finished. A host without such an answer gives no answer.
 
-- When the replay finds no recorded response for a request, it reports an HTTP miss. The DNS answers of that request become free again for the next lookup.
-- When all answers of a host are used, the replay repeats the last answer that finished. The report shows each repeat as a DNS miss.
-- A host that the recording does not hold gives a DNS miss and no answer.
+A scanner change can add a request that the recording does not hold. That request also resolves its host and takes the next recorded answer. So the recorded requests can need more answers than the recording holds, and the repeat gives them one.
 
-One case remains. When the added request takes a recorded DNS failure, it stops before its HTTP attempt. The replay then cannot give the answer back, and the next lookup of the host gets the answer after it.
+The replay sees the host of a lookup, not its request. When the recorded answers of one host differ, an added request can still move an answer to another request.
 
 ### Synthetic recordings
 
