@@ -10,6 +10,7 @@ import { jsonField } from "../../../src/checkers/agent-protocols/support.ts";
 import { repeat } from "../../support/text.ts";
 import { type LiveFetcher, makeLiveFetcher, result, rpcError } from "./live-fetcher.ts";
 import { siteValueLimits, truncationMarker } from "../../../src/site-values.ts";
+import { reasonMessage } from "../../../src/reason-messages.ts";
 
 const session: McpSession = {
   base_url: "https://example.com",
@@ -128,6 +129,7 @@ describe("4.25 MCP Apps UI resources", () => {
         },
         details_bindings: { mime_types: "text/html, text/html;profile=mcp-app" },
       });
+      expect(reasonMessage("mcp_apps_resource_mime_invalid")).toBeDefined();
     }),
   );
 
@@ -167,6 +169,7 @@ describe("4.25 MCP Apps UI resources", () => {
         reason_code: "mcp_apps_resource_read_failed",
         observed: { error: "resource_read_request_failed" },
       });
+      expect(reasonMessage("mcp_apps_resource_read_failed")).toBeDefined();
       live.post("resources/read", rpcError(5, -32_002));
       const errored = yield* check(live, { ...session, resources: [appResource] });
       expect(errored.observed).toMatchObject({ error: "resource_read_resource_read_error" });

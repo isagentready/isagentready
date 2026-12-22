@@ -132,7 +132,8 @@ export const defaultPipelineSettings: PipelineSettings = {
 /**
  * The rules of the scanner queue. A lease covers one run step and one run
  * again after a D1 or R2 error (two deadlines), the container start with a
- * margin, and the wait before a next try. A queued
+ * margin, and the wait before a next try. The run step renews the lease before
+ * each run (`renewSlot`). A queued
  * scan that missed three questions leaves the queue. The queue holds at
  * most 500 scans: with 4 slots and the measured scan times, that is 25 to
  * 45 minutes of scans, so a scan at the end would wait about the longest
@@ -289,6 +290,64 @@ const startStep = (scanId: string) =>
     }),
   });
 
+/** The longest time of one renewal, with its tries. */
+const RENEWAL_LIMIT = "10 seconds";
+
+/**
+ * Renews the slot of the scan before a run. The run step can run five times
+ * after D1 or R2 errors, and one lease does not cover five slow runs. Without a
+ * slot the scan does not run: it goes back to the scanner queue.
+ *
+ * `false`: the scan is no longer running. The check comes after the renewal,
+ * because a cancel frees the slot after it changes the status. A renewal after
+ * that would take the slot again, so this function then frees it.
+ *
+ * A queue that does not answer does not stop the scan: after two more tries on
+ * a new stub, or after 10 seconds, the scan runs on the lease that it has. The
+ * limit keeps the renewal short: the lease must still cover the run.
+ */
+const renewSlot = (scanId: string) =>
+  Effect.gen(function* () {
+    const admission = yield* ScanAdmission;
+    const policy = admissionPolicy(yield* PipelineConfig);
+    const logged = (message: string) => (cause: Cause.Cause<never>) =>
+      Cause.hasInterrupts(cause)
+        ? Effect.failCause(cause)
+        : Effect.as(
+            Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
+            undefined,
+          );
+    const answer = yield* Effect.suspend(() => admission.acquire(scanId, policy, true)).pipe(
+      Effect.sandbox,
+      Effect.retry({
+        times: 2,
+        schedule: Schedule.spaced("1 second"),
+        while: (cause) => !Cause.hasInterrupts(cause),
+      }),
+      Effect.catch(logged("Scanner queue renewal failed")),
+      Effect.timeoutOrElse({
+        duration: RENEWAL_LIMIT,
+        orElse: () =>
+          Effect.as(
+            Effect.logWarning("Scanner queue renewal timed out").pipe(
+              Effect.annotateLogs({ scanId }),
+            ),
+            undefined,
+          ),
+      }),
+    );
+    if (!(yield* (yield* Scanning).isRunning(scanId))) {
+      yield* admission
+        .release(scanId)
+        .pipe(Effect.catchCause(logged("Scanner queue release failed")));
+      return false;
+    }
+    if (answer !== undefined && answer._tag !== "Granted") {
+      return yield* new RunnerNotReady({ reason: "the scan has no slot", slotLost: true });
+    }
+    return true;
+  });
+
 /** Runs the scan and stores its document. Returns the checksum, not the document. */
 const runStep = (
   scanId: string,
@@ -310,7 +369,7 @@ const runStep = (
       const gateway = yield* RunnerGateway;
       const store = yield* ScanDocumentStore;
       const settings = yield* PipelineConfig;
-      if (!(yield* scanning.isRunning(scanId))) {
+      if (!(yield* renewSlot(scanId))) {
         return { _tag: "NotRunning" as const };
       }
       const outcome = yield* gateway.run({ scanId, ...target, deadlineMs: settings.deadlineMs });
@@ -477,6 +536,10 @@ const afterRunnerError = (
   settings: PipelineSettings,
 ): ErrorDecision => {
   if (error._tag === "@isagentready/api/RunnerNotReady") {
+    // The next attempt first waits in the scanner queue for a new slot.
+    if (error.slotLost === true) {
+      return { _tag: "Again", counts };
+    }
     const notReady = counts.notReady + 1;
     return notReady >= settings.maxNotReadyTries
       ? { _tag: "GiveUp", message: crashedMessage("no scanner was ready") }

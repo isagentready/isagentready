@@ -31,6 +31,8 @@ Start the complete local stack without a Cloudflare account:
 tooling/dev-without-credentials.sh --stage local
 ```
 
+The API listens on `http://localhost:1337` and the website on `http://localhost:1338`. When a port is in use, the command takes the next free port. This stack has no monitoring secrets, so the monitoring API answers a write with HTTP 503.
+
 Run a single scan from the command line:
 
 ```bash

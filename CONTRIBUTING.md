@@ -26,6 +26,8 @@ To run the local stack without a Cloudflare account:
 tooling/dev-without-credentials.sh --stage local
 ```
 
+The API listens on `http://localhost:1337` and the website on `http://localhost:1338`. When a port is in use, the command takes the next free port. This stack has no monitoring secrets, so the monitoring API answers a write with HTTP 503.
+
 ## Coding conventions
 
 - Use Effect 4 `Schema.TaggedError` with a namespaced tag (for example `@isagentready/db/DatabaseError`). Do not use `throw`, `try`, or a plain `Error`.

@@ -13,8 +13,10 @@ import {
   methodologyVersion,
 } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
-import * as Str from "effect/String";
+import { hostileText } from "../../report/test/support/hostile-text.ts";
 import type { ScanPageInput } from "../src/build.ts";
+
+export { hostileText };
 
 const checkpoint = (
   fields: Partial<StoredCheckpoint> & { readonly checkpoint_id: string },
@@ -186,19 +188,6 @@ export const olderScan = (): StoredScan => ({
     },
   ],
 });
-
-const longValue = Str.repeat(50_000)("A");
-
-/** Every text a scanned site can control, with markup, a script URL and invisible characters. */
-export const hostileText = {
-  markup: '<img src=x onerror="alert(1)"><script>alert(2)</script>',
-  scriptUrl: "javascript:alert(3)",
-  dataUrl: "data:text/html,<script>alert(4)</script>",
-  long: longValue,
-  controls: "before\u0000\u0007\u001b[31mafter",
-  bidi: "safe‮txt.exe",
-  placeholder: "%{domain} and %{count}",
-} as const;
 
 /** A completed scan whose site-controlled values are hostile. */
 export const hostileScan = (): StoredScan => {

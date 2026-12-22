@@ -1386,21 +1386,42 @@ const make = Effect.gen(function* () {
       );
     });
 
-  /** Claims an unsent outbox row for one sender. `None` when it is sent or held. */
+  /**
+   * Claims an unsent outbox row for one sender. `None` when it is sent or held,
+   * and for a confirmation e-mail also after `OUTBOX_MAX_ATTEMPTS`.
+   * `snapshot_attempts` counts the attempts of the senders that save the
+   * confirmation before they send. The claim removes a count that is not equal
+   * to `attempts`: an older sender had the row. A payload without space for the
+   * count stays the same. The limit of 1000 characters leaves space for a
+   * longer token version.
+   */
   const claimOutbox = (id: string): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const rows = yield* db.run(
         "monitoring.claimOutbox",
-        sql`UPDATE monitoring_outbox SET attempts = attempts + 1, claimed_at = ${now}, updated_at = ${now}
+        sql`UPDATE monitoring_outbox SET attempts = attempts + 1, claimed_at = ${now}, updated_at = ${now},
+              payload = CASE
+                WHEN kind <> 'channel_email' THEN payload
+                WHEN length(json_set(payload, '$.snapshot_attempts', attempts + 1)) <= 1000
+                  AND (json_extract(payload, '$.snapshot_attempts') = attempts
+                      AND json_type(payload, '$.snapshot_attempts') = 'integer'
+                    OR attempts = 0 AND json_type(payload, '$.snapshot_attempts') IS NULL)
+                THEN json_set(payload, '$.snapshot_attempts', attempts + 1)
+                ELSE json_remove(payload, '$.snapshot_attempts') END
             WHERE id = ${id} AND sent_at IS NULL
+              AND (kind <> 'channel_email' OR attempts < ${OUTBOX_MAX_ATTEMPTS})
               AND (claimed_at IS NULL OR claimed_at <= ${now - OUTBOX_LEASE_MS})
             RETURNING *`,
       );
       return Arr.head(yield* db.decodeAll("monitoring.claimOutbox", MonitoringOutboxRow, rows));
     });
 
-  /** Saves the unsigned confirmation before the first provider call for this claim. */
+  /**
+   * Saves the unsigned confirmation before the first provider call for this
+   * claim. The saved digest protects each later attempt, so the count of the
+   * attempts goes away.
+   */
   const saveConfirmation = (
     row: MonitoringOutboxRow,
     confirmation: unknown,
@@ -1409,7 +1430,8 @@ const make = Effect.gen(function* () {
       const encoded = yield* db.json(confirmation);
       const rows = yield* db.run(
         "monitoring.saveConfirmation",
-        sql`UPDATE monitoring_outbox SET payload = json_insert(payload, '$.confirmation', json(${encoded}))
+        sql`UPDATE monitoring_outbox SET payload = json_insert(
+              json_remove(payload, '$.snapshot_attempts'), '$.confirmation', json(${encoded}))
             WHERE id = ${row.id} AND kind = 'channel_email' AND attempts = ${row.attempts}
               AND claimed_at IS NOT NULL AND sent_at IS NULL AND json_type(payload, '$.confirmation') IS NULL
             RETURNING id`,

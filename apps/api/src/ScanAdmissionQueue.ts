@@ -29,10 +29,11 @@ export class ScanAdmissionQueue extends Cloudflare.DurableObject<
   {
     acquire: (request: {
       readonly scanId: string;
+      readonly attempt?: number;
       readonly policy: AdmissionPolicy;
       readonly resume: boolean;
     }) => Effect.Effect<Admission, never, RuntimeContext>;
-    release: (scanId: string) => Effect.Effect<void, never, RuntimeContext>;
+    release: (scanId: string, attempt?: number) => Effect.Effect<void, never, RuntimeContext>;
     holds: (request: {
       readonly scanId: string;
       readonly staleMs: number;
@@ -59,6 +60,7 @@ export const ScanAdmissionQueueLive = ScanAdmissionQueue.make(
       return {
         acquire: (request: {
           readonly scanId: string;
+          readonly attempt?: number;
           readonly policy: AdmissionPolicy;
           readonly resume: boolean;
         }) =>
@@ -68,8 +70,8 @@ export const ScanAdmissionQueueLive = ScanAdmissionQueue.make(
             yield* write(result.state);
             return result.admission;
           }),
-        release: (scanId: string) =>
-          Effect.flatMap(read, (current) => write(release(current, scanId))),
+        release: (scanId: string, attempt?: number) =>
+          Effect.flatMap(read, (current) => write(release(current, scanId, attempt))),
         holds: (request: { readonly scanId: string; readonly staleMs: number }) =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

@@ -6,6 +6,11 @@
  * A Back can restore a page from the back/forward cache. The restored page keeps the theme
  * attributes that it had when the visitor left it. The theme script applies the stored choice
  * again at `pageshow`, before the browser paints the restored page.
+ *
+ * A page that the visitor leaves during the animation of the theme cancels that animation. Chromium
+ * 159 can crash when a page comes back from the back/forward cache with that animation, and the
+ * visitor then changes the theme again. The headless shell of these tests has no back/forward
+ * cache, so a test sends the `pagehide` event.
  */
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -56,6 +61,42 @@ describe("the theme script", () => {
       "dark",
     );
     expect(errors).toEqual([]);
+    await page.close();
+  });
+
+  it.each([
+    { event: "no event", hide: false, running: 1 },
+    { event: "pagehide", hide: true, running: 0 },
+  ])("keeps $running theme animations running after $event", async ({ hide, running }) => {
+    const page = await (browser ?? (await chromium.launch())).newPage({
+      reducedMotion: "no-preference",
+    });
+    await page.setContent(
+      `<!doctype html><html><head><script>${themeScript()}</script></head><body><button id="toggle">Theme</button></body></html>`,
+    );
+    await page.focus("#toggle");
+    // The page checks the animation in the task that sends the event, so the animation cannot end
+    // between the two.
+    const facts = await page.evaluate(async (hidden) => {
+      const reveals = () =>
+        document
+          .getAnimations()
+          .filter(
+            ({ effect }) =>
+              effect instanceof KeyframeEffect &&
+              effect.pseudoElement === "::view-transition-new(root)" &&
+              effect.getTiming().duration === 500,
+          ).length;
+      window.dispatchEvent(new CustomEvent("phx:set-theme", { detail: { value: "dark" } }));
+      while (reveals() === 0) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      if (hidden) {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      }
+      return { running: reveals(), theme: document.documentElement.getAttribute("data-theme") };
+    }, hide);
+    expect(facts).toEqual({ running, theme: "dark" });
     await page.close();
   });
 

@@ -27,6 +27,43 @@ const run = (
   });
 };
 
+describe("the attempts of one audit run", () => {
+  const ask = (state: AdmissionState, attempt: number, now: number, resume = false) =>
+    admit(state, { scanId: "a", attempt, now, policy: { ...policy, capacity: 1 }, resume }).state;
+
+  it("a late release of attempt 1 leaves the slot to attempt 2", () => {
+    const shared = ask(ask(emptyAdmissionState, 1, 0), 2, 1);
+    expect(release(shared, "a", 1)).toEqual(shared);
+    expect(release(shared, "a", 2)).toEqual(emptyAdmissionState);
+  });
+
+  it("a release without an attempt frees the place of each attempt", () => {
+    expect(release(ask(emptyAdmissionState, 2, 0), "a")).toEqual(emptyAdmissionState);
+    expect(release(run([{ scanId: "a", now: 0 }]).state, "a")).toEqual(emptyAdmissionState);
+  });
+
+  it("a late renewal of attempt 1 does not give the slot back to attempt 1", () => {
+    const renewed = ask(ask(emptyAdmissionState, 2, 0), 1, 1, true);
+    expect(release(renewed, "a", 1)).toEqual(renewed);
+  });
+
+  it("a late question of attempt 1 does not renew the slot or the queue entry of attempt 2", () => {
+    const late = (state: AdmissionState) =>
+      admit(state, { scanId: "a", attempt: 1, now: 5, policy: { ...policy, capacity: 1 } });
+    const slot = ask(emptyAdmissionState, 2, 0);
+    expect(late(slot)).toEqual({ state: slot, admission: { _tag: "Inactive" } });
+    const queued = ask(run([{ scanId: "b", now: 0 }]).state, 2, 1);
+    expect(late(queued)).toEqual({ state: queued, admission: { _tag: "Inactive" } });
+  });
+
+  it("a late release of attempt 1 leaves the queue entry to attempt 2", () => {
+    const taken = run([{ scanId: "b", now: 0 }]).state;
+    const queued = ask(ask(taken, 1, 0), 2, 1);
+    expect(Arr.map(release(queued, "a", 1).queue, (entry) => entry.scanId)).toEqual(["a"]);
+    expect(release(queued, "a", 2).queue).toEqual([]);
+  });
+});
+
 describe("admit", () => {
   it("gives free slots in order and queues the next scans first in, first out", () => {
     const { admissions } = run([
