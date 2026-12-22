@@ -5,11 +5,13 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
+import type { ScanTarget } from "../../checker.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
 import { downcase } from "../../elixir.ts";
 import type { Headers } from "../../fetcher.ts";
 import {
   type RobotBlocks,
+  type RobotRule,
   effectiveRobotAccess,
   isValidProductToken,
   parseRobotsBlocks,
@@ -19,7 +21,7 @@ import {
   robotPathMatch,
 } from "../../helpers.ts";
 import { parseDictionary } from "../../structured-fields.ts";
-import { aiUserAgents } from "./robots.ts";
+import { aiUserAgents, decideOnce, newWorkBudget, pageAccess } from "./robots.ts";
 import { discoveryPoints } from "./points.ts";
 
 const why =
@@ -170,10 +172,10 @@ const entriesForAgent = (
 /** `longest_path_entries/2`: the entries whose path matches with the highest specificity. */
 const longestPathEntries = (
   entries: ReadonlyArray<UsageEntry>,
-  path: string,
+  specificityOf: (entry: UsageEntry) => number | undefined,
 ): ReadonlyArray<UsageEntry> => {
   const matched = Arr.flatMap(entries, (entry) => {
-    const specificity = robotPathMatch(entry.path, path);
+    const specificity = specificityOf(entry);
     return specificity === undefined ? [] : [[entry, specificity] as const];
   });
   const longest = Arr.reduce(matched, -1, (max, [, specificity]) => Math.max(max, specificity));
@@ -188,19 +190,41 @@ const strongestState = (states: ReadonlyArray<UsageState>): UsageState =>
     Arr.contains(states, state),
   ).pipe((found) => (found._tag === "Some" ? found.value : "absent"));
 
-/** `robots_content_usage_state/3`: the rules of each AI agent that may fetch the page. */
+/**
+ * `robots_content_usage_state/3`: the rules of each AI agent that may fetch
+ * the page. A page target has a work budget for the matcher, as 1.2 has. When
+ * a limit decides, the state is `unknown`.
+ */
 const robotsUsageState = (
   url: string,
   entries: ReadonlyArray<UsageEntry>,
   blocks: RobotBlocks,
+  target: ScanTarget,
 ): UsageState => {
+  if (entries.length === 0) {
+    return "absent";
+  }
   const path = robotMatchTarget(url);
-  const states = Arr.flatMap(aiUserAgents, (agent) =>
-    effectiveRobotAccess(robotGroupForAgent(blocks, agent)[1], path) === "allow"
-      ? Arr.map(longestPathEntries(entriesForAgent(entries, agent), path), (entry) => entry.state)
-      : [],
+  const budget = newWorkBudget();
+  const accessOf = decideOnce((rules: ReadonlyArray<RobotRule>) =>
+    target === "page" ? pageAccess(rules, [path], budget) : effectiveRobotAccess(rules, path),
   );
-  return strongestState(states);
+  const specificityOf = decideOnce((entry: UsageEntry) => {
+    budget.left -= entry.path.length * (path.length + 1);
+    return target === "page" && budget.left < 0 ? undefined : robotPathMatch(entry.path, path);
+  });
+  let isLimited = false;
+  const states = Arr.flatMap(aiUserAgents, (agent) => {
+    const access = accessOf(robotGroupForAgent(blocks, agent)[1]);
+    isLimited ||= access === "unknown";
+    return access === "allow"
+      ? Arr.map(
+          longestPathEntries(entriesForAgent(entries, agent), specificityOf),
+          (entry) => entry.state,
+        )
+      : [];
+  });
+  return isLimited || (target === "page" && budget.left < 0) ? "unknown" : strongestState(states);
 };
 
 // ── Legacy Content-Signal ─────────────────────────────────────────────────
@@ -341,11 +365,12 @@ export const checkContentUsage = (
   url: string,
   headers: Headers,
   robotsBody: string | null,
+  target: ScanTarget = "site",
 ): Checkpoint => {
   const headerValue = headers["content-usage"];
   const headerState = headerValue === undefined ? "absent" : dictionaryState(headerValue);
   const blocks: RobotBlocks = robotsBody === null ? new Map() : parseRobotsBlocks(robotsBody);
-  const robotsState = robotsUsageState(url, robotsUsageEntries(robotsBody), blocks);
+  const robotsState = robotsUsageState(url, robotsUsageEntries(robotsBody), blocks, target);
   if (headerState === "valid" || robotsState === "valid") {
     return usageCheckpoint(
       "pass",

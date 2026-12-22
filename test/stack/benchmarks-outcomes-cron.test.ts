@@ -19,12 +19,16 @@ import { internalHeaders } from "./support/internal.ts";
  * workerd and Docker:
  * 1. Benchmarks: seed locked cohort + due wave -> sweep enqueues `Rescan` ->
  *    real `BenchmarkJobs` consumer initiates real `ScanWorkflow` on fixture
- *    site -> second sweep finalizes draft snapshot to `ready`.
+ *    site -> second sweep finalizes draft snapshot to `ready`. The real cron
+ *    also runs here. The test fires it before each sweep to show that it does
+ *    not select the seeded wave. A second test shows that the cron does the
+ *    same work for a wave that is due now.
  * 2. Outcomes crawler sources: `refreshCrawlerSources` fetches all 5 official
  *    registry URLs through `OutboundRunnerHost` (`crawler_sources` purpose),
  *    relayed to `gate.ts` in fixture mode, and stores an active snapshot set.
- * 3. Outcomes retention: seeds expired import batch and stale unreferenced
- *    snapshot -> `runOutcomesRetention` deletes both in D1.
+ * 3. Outcomes retention: seeds an import batch and an unreferenced snapshot
+ *    that expire in the future -> `runOutcomesRetention` deletes both in D1,
+ *    with its clock ahead. The daily cron cannot delete them.
  */
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -63,6 +67,22 @@ const getJson = <A>(
     return { status: response.status, data };
   }).pipe(Effect.provide(FetchHttpClient.layer), Effect.orDie);
 
+/**
+ * Fires the real five-minute cron of the API Worker through the trigger route
+ * of the local runtime. The response comes after the cron handler ends. It is
+ * "ok" also when the handler fails or does not exist, so the test of the wave
+ * for the cron shows that the handler works.
+ */
+const fireBenchmarkCron = (apiUrl: string): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const request = HttpClientRequest.post(`${apiUrl}/cdn-cgi/handler/scheduled`).pipe(
+      HttpClientRequest.setUrlParam("cron", "*/5 * * * *"),
+    );
+    const response = yield* (yield* HttpClient.HttpClient).execute(request);
+    expect(response.status).toBe(200);
+    expect(yield* response.text).toBe("ok");
+  }).pipe(Effect.provide(FetchHttpClient.layer), Effect.orDie);
+
 const SeedResponse = Schema.Struct({
   reportId: Schema.String,
   version: Schema.String,
@@ -90,6 +110,21 @@ const WaveStateResponse = Schema.Struct({
     }),
   ),
 });
+
+/** Reads the wave until the scan of its observation is complete. */
+const awaitWaveScan = (apiUrl: string, waveVersion: string): Effect.Effect<void> =>
+  getJson(
+    `${apiUrl}/internal/test/runtime/benchmarks/waves/${waveVersion}`,
+    WaveStateResponse,
+  ).pipe(
+    Effect.filterOrFail(
+      (res) => res.data.observations[0]?.scanStatus === "completed",
+      () => "scan_not_completed" as const,
+    ),
+    Effect.retry({ schedule: Schedule.spaced("1 second"), times: 90 }),
+    Effect.orDie,
+    Effect.asVoid,
+  );
 
 const RefreshSourcesResponse = Schema.Struct({
   activationSetId: Schema.String,
@@ -125,38 +160,39 @@ test(
       `${apiUrl}/internal/test/runtime/benchmarks/seed`,
       {
         domain: "site-911.fixture.test",
+        industry: "stack-hook",
         cohortVersion: "2026-stack-c1",
         waveVersion,
-        dueForFinalize: true,
+        dueFor: "hook",
       },
       SeedResponse,
     );
     expect(seeded.status).toBe(200);
     expect(seeded.data.observationIds).toHaveLength(1);
 
-    // First sweep enqueues the due rescan and sees the wave waiting on pending observations.
+    yield* fireBenchmarkCron(apiUrl);
+
+    // The first sweep enqueues the due rescan. The finalize is not due yet, so a scan that ends
+    // during this sweep changes nothing.
     const firstSweep = yield* postJson(
       `${apiUrl}/internal/test/runtime/benchmarks/sweep`,
-      {},
+      { due: "rescan" },
       SweepResponse,
     );
     expect(firstSweep.status).toBe(200);
     expect(firstSweep.data.rescansEnqueued).toBe(1);
     expect(firstSweep.data.finalized).toBe(0);
-    expect(firstSweep.data.waiting).toBe(1);
+    expect(firstSweep.data.waiting).toBe(0);
     expect(firstSweep.data.failed).toBe(0);
 
     // Poll until the BenchmarkJobs consumer starts the scan and ScanWorkflow completes it.
+    yield* awaitWaveScan(apiUrl, waveVersion);
+
+    // A cron run between the end of the scan and the next read leaves the wave to the test.
+    yield* fireBenchmarkCron(apiUrl);
     const completed = yield* getJson(
       `${apiUrl}/internal/test/runtime/benchmarks/waves/${waveVersion}`,
       WaveStateResponse,
-    ).pipe(
-      Effect.filterOrFail(
-        (res) => res.data.observations[0]?.scanStatus === "completed",
-        () => "scan_not_completed" as const,
-      ),
-      Effect.retry({ schedule: Schedule.spaced("1 second"), times: 90 }),
-      Effect.orDie,
     );
     expect(completed.data.status).toBe("collecting");
     expect(completed.data.observations[0]?.scanId).not.toBeNull();
@@ -164,7 +200,7 @@ test(
     // The browser probe is removed, so the next sweep finalizes the draft snapshot at once.
     const finalSweep = yield* postJson(
       `${apiUrl}/internal/test/runtime/benchmarks/sweep`,
-      {},
+      { due: "finalize" },
       SweepResponse,
     );
     expect(finalSweep.data.finalized).toBe(1);
@@ -178,6 +214,40 @@ test(
     expect(readyWave.data.status).toBe("ready");
     expect(readyWave.data.snapshotPresent).toBe(true);
     expect(readyWave.data.observations[0]?.status).toBe("completed");
+  }),
+  { timeout: 240_000 },
+);
+
+test(
+  "the real cron dispatches the rescan of a due wave and finalizes it",
+  Effect.gen(function* () {
+    const { apiUrl } = yield* context;
+    const waveVersion = "2026-stack-r2";
+    const seeded = yield* postJson(
+      `${apiUrl}/internal/test/runtime/benchmarks/seed`,
+      {
+        domain: "site-912.fixture.test",
+        industry: "stack-cron",
+        cohortVersion: "2026-stack-c2",
+        waveVersion,
+        dueFor: "cron",
+      },
+      SeedResponse,
+    );
+    expect(seeded.status).toBe(200);
+
+    // A scheduled run of the same cron can do a step first. The final state is then the same.
+    yield* fireBenchmarkCron(apiUrl);
+    yield* awaitWaveScan(apiUrl, waveVersion);
+    yield* fireBenchmarkCron(apiUrl);
+
+    const wave = yield* getJson(
+      `${apiUrl}/internal/test/runtime/benchmarks/waves/${waveVersion}`,
+      WaveStateResponse,
+    );
+    expect(wave.data.status).toBe("ready");
+    expect(wave.data.snapshotPresent).toBe(true);
+    expect(wave.data.observations[0]?.status).toBe("completed");
   }),
   { timeout: 240_000 },
 );

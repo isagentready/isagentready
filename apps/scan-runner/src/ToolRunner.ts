@@ -14,5 +14,7 @@ export class ToolRunner extends Cloudflare.Container<
     /** Answers when the program serves. The host calls it before the deadline starts. */
     ready: () => Effect.Effect<true>;
     run: (request: ToolRunRequest) => Effect.Effect<ToolRunOutcome>;
+    /** Answers when the runner sent the counts of its last work. The host calls it before a destroy. */
+    finish: () => Effect.Effect<true>;
   }
 >()("ToolRunner") {}

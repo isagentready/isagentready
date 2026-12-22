@@ -667,7 +667,7 @@ const checkUsagePreference = (
   input: TrainingExposureInput,
   robots: string | null,
 ): TrainingExposureCheck => {
-  const usage = checkContentUsage(input.url, input.headers, robots);
+  const usage = checkContentUsage(input.url, input.headers, robots, input.target);
   const status: TrainingExposureCheck["status"] =
     usage.status === "pass" ? "found" : usage.status === "partial" ? "partial" : "not_found";
   return check("te.6", usageName, status, usage.details, usage.observed ?? null, null);
@@ -693,12 +693,17 @@ const checkTrainingToken = (robots: string | null): TrainingExposureCheck => {
       );
 };
 
+/** A check with the id and the name of its timeout result. */
+type ExposureProbe = readonly [
+  Effect.Effect<TrainingExposureCheck, never, Fetcher>,
+  id: string,
+  name: string,
+];
+
 const usagePreferenceProbes = (
   input: TrainingExposureInput,
   baseUrl: string,
-): ReadonlyArray<
-  readonly [Effect.Effect<TrainingExposureCheck, never, Fetcher>, string, string]
-> => {
+): ReadonlyArray<ExposureProbe> => {
   switch (input.rules.usagePreferences) {
     case "training_exposure":
       return [];
@@ -716,12 +721,44 @@ const usagePreferenceProbes = (
   }
 };
 
-const run = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
+/** The results of the probes in their order, within the time limit of the checker. */
+const runProbes = (
+  probes: ReadonlyArray<ExposureProbe>,
+): Effect.Effect<ReadonlyArray<TrainingExposureCheck>, never, Fetcher> =>
+  Effect.map(
+    runParallel(
+      Arr.map(probes, ([probe]) => probe),
+      trainingExposureTimeout,
+    ),
+    (results) =>
+      Arr.map(probes, ([, id, name], index) => {
+        const result = results[index];
+        return result?._tag === "Ok" ? result.value : timeoutResult(id, name);
+      }),
+  );
+
+/**
+ * The page target: te.6 judges the page after redirects, and each other check
+ * judges the origin. The summary is the text of te.6, which has translations.
+ */
+const runPage = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
+  Effect.map(
+    runProbes(
+      Arr.filter(
+        usagePreferenceProbes(
+          { ...input, url: input.finalUrl ?? input.url },
+          extractBaseUrl(input.url),
+        ),
+        ([, id]) => id === "te.6",
+      ),
+    ),
+    (checks) => ({ checks, summary: checks[0]?.details ?? "" }),
+  );
+
+const runSite = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, never, Fetcher> =>
   Effect.gen(function* () {
     const baseUrl = extractBaseUrl(input.url);
-    const probes: ReadonlyArray<
-      readonly [Effect.Effect<TrainingExposureCheck, never, Fetcher>, string, string]
-    > = [
+    const checks = yield* runProbes([
       [
         input.includeCommonCrawl ? checkCommonCrawl(baseUrl) : Effect.succeed(skippedCommonCrawl),
         "te.1",
@@ -732,16 +769,10 @@ const run = (input: TrainingExposureInput): Effect.Effect<TrainingExposure, neve
       [checkAiTxt(baseUrl), "te.4", aiTxtName],
       [checkWebBotAuth(baseUrl), "te.5", webBotAuthName],
       ...usagePreferenceProbes(input, baseUrl),
-    ];
-    const results = yield* runParallel(
-      Arr.map(probes, ([probe]) => probe),
-      trainingExposureTimeout,
-    );
-    const checks = Arr.map(probes, ([, id, name], index) => {
-      const result = results[index];
-      return result?._tag === "Ok" ? result.value : timeoutResult(id, name);
-    });
+    ]);
     return { checks, summary: summary(checks) };
   });
 
-export const trainingExposureChecker: TrainingExposureChecker = { check: run };
+export const trainingExposureChecker: TrainingExposureChecker = {
+  check: (input) => (input.target === "page" ? runPage(input) : runSite(input)),
+};

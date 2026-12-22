@@ -174,6 +174,7 @@ describe("makeToolRunner", () => {
         expect(second).toEqual({ _tag: "Busy" });
         expect(trace).toEqual(["start"]);
         yield* Fiber.interrupt(first);
+        yield* runner.finish;
         expect(trace).toEqual(["start", "finish"]);
       }).pipe(Effect.provide(tcpLayer)),
     ),
