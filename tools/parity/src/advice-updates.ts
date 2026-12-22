@@ -119,6 +119,31 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     from: "SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
     to: "SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
   },
+  // HSTS: hstspreload.org does not recommend preload for most sites.
+  {
+    id: "5.3",
+    field: "why",
+    from: "AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.",
+    to: "After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+  },
+  {
+    id: "5.3",
+    field: "recommendation",
+    from: "If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
+    to: "Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+  },
+  {
+    id: "5.3",
+    field: "code_example",
+    from: "# Nginx\n",
+    to: '# A domain on the HSTS preload list also keeps "; preload".\n\n# Nginx\n',
+  },
+  {
+    id: "5.3",
+    field: "code_example",
+    from: '; includeSubDomains; preload"',
+    to: '; includeSubDomains"',
+  },
 ];
 
 const updatedText = (updates: ReadonlyArray<AdviceUpdate>, text: string): string =>
