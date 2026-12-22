@@ -204,7 +204,7 @@ A request for a page scan of a target gets one of these plans:
 - **Replace an orphan.** The target has an active page scan without a live workflow. The plan carries the orphan row that the request read. One batch marks the orphan `failed` and creates the new scan. The update of the orphan also checks its `status` and `updated_at`. The batch then fails when the orphan changed after the read, for example when its workflow marked it `running`.
 - **New.** The target has no active page scan and no page scan in the cooldown.
 
-Only the last two plans take quota units.
+Only the last two plans take quota units. A plan only reads. The Worker creates the target of a new page after it has the units, so a denied request writes no row.
 
 ## Checkpoint scopes
 
@@ -472,8 +472,8 @@ A page scan lets a stranger name a path on a third-party origin. The limits boun
 | Private address at connect time, each redirect checked | As today | The runner and the pinned transport | No |
 | Starts per address | 20 per minute, shared with site scans | Rate Limiting binding | No |
 | New scans per address | 100 per hour, shared with site scans (`scan:<ip>`) | `ScanQuotaCounter` | No |
-| New page scans per domain | 60 per hour | `ScanQuotaCounter` | Yes |
-| New page scans per address and domain | 10 per hour | `ScanQuotaCounter` | Yes |
+| New page scans per domain | 60 per hour (`page_scan_site:<domain>`) | `ScanQuotaCounter` | Yes |
+| New page scans per address and domain | 10 per hour (`page_scan_site_ip:<domain>:<ip>`) | `ScanQuotaCounter` | Yes |
 | Active page scans per target | 1 | D1 partial unique index | Yes |
 | Cooldown per target | 1 hour | D1 | Yes |
 | Page scans in the scanner queue | 2 of 4 slots | `admission.ts` | Yes |
