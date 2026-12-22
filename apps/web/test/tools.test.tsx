@@ -328,7 +328,7 @@ describe("a posted form on the server", () => {
     });
     expect(calls[0]?.url).toBe("https://api.internal/internal/tools/robots-txt-tester/fetch");
     expect(calls[0]?.headers.get("cf-connecting-ip")).toBe("203.0.113.9");
-    expect(calls[0]?.headers.get("x-tool-session")).toBe("s");
+    expect(calls[0]?.headers.get("x-tool-session-token")).toBe("s");
     expect(calls[0]?.body).toEqual({ url: "example.com", path: "/a" });
   });
 

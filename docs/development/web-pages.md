@@ -223,7 +223,7 @@ The tool pages (`/:locale/tools`) were the first pages after the shell. These po
 
 ### Sessions
 
-- The shell has no session. The tools set the cookie `iar_session` (a UUID, `HttpOnly`, `SameSite=Lax`) on the first post with `setResponseHeader`, and send it to the API as `x-tool-session`. The scan page needs a session for the scan quota per session. Reuse `sessionFromCookie` and `sessionCookieHeader` of `apps/web/src/server/tools.ts`, or move them to `src/shell` when a second unit needs them.
+- The shell has no session. The tools set the cookie `iar_session` (a UUID, `HttpOnly`, `SameSite=Lax`) on the first post with `setResponseHeader`, and send it to the API as `x-tool-session-token`. The scan page needs a session for the scan quota per session. Reuse `sessionFromCookie` and `sessionCookieHeader` of `apps/web/src/server/tools.ts`, or move them to `src/shell` when a second unit needs them.
 
 ### Comparison with Phoenix
 

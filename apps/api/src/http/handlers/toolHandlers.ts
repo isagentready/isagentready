@@ -4,7 +4,7 @@
  *
  * The caller: `cf-connecting-ip` is the address that Cloudflare saw. On the
  * public network Cloudflare sets it; through the service binding the web
- * Worker sets it to the address of the visitor. `x-tool-session` is the
+ * Worker sets it to the address of the visitor. `x-tool-session-token` is the
  * browser session of the visitor. A caller can choose any session id, but
  * the IP bucket counts each request, as in Phoenix, where a visitor could
  * also drop the session cookie.
@@ -49,14 +49,20 @@ type ToolServices =
   | ToolRunLeases
   | ApiRateLimit;
 
-/** The header of the browser session that the web Worker forwards. */
-const TOOL_SESSION_HEADER = "x-tool-session";
+/**
+ * The header of the browser session that the web Worker forwards. The platform redacts the value
+ * of a header with `token` in its name in the invocation logs.
+ */
+const TOOL_SESSION_HEADER = "x-tool-session-token";
+
+/** The earlier name. A web Worker of the previous release still sends it during a deploy. */
+const EARLIER_TOOL_SESSION_HEADER = "x-tool-session";
 
 /** A session id is a UUID, as `ScanSessionId` makes it. Anything else counts as no session. */
 const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const toolCaller = (headers: Readonly<Record<string, string | undefined>>): ToolCaller => {
-  const session = headers[TOOL_SESSION_HEADER] ?? "";
+  const session = headers[TOOL_SESSION_HEADER] ?? headers[EARLIER_TOOL_SESSION_HEADER] ?? "";
   return {
     clientIp: clientKey(headers["cf-connecting-ip"]),
     sessionId: sessionPattern.test(session) ? session : null,
