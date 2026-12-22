@@ -4,7 +4,7 @@
  * plus the retry and idempotency rules of the Cloudflare design.
  */
 import { describe, expect, it } from "@effect/vitest";
-import { DatabaseError } from "@isagentready/db/Errors";
+import { DatabaseError, ScanDocumentError } from "@isagentready/db/Errors";
 import { Rankings } from "@isagentready/db/Rankings";
 import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
@@ -22,6 +22,7 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
 import { WorkflowEngine } from "effect/workflow";
 import { decodeStoredScan } from "@isagentready/report/stored-scan";
 import { projectionBuilder } from "../src/reports/builder.ts";
@@ -38,6 +39,7 @@ import { initiateScans } from "../src/scans/initiation.ts";
 import {
   admissionPolicy,
   PipelineConfig,
+  defaultPipelineSettings,
   type PipelineSettings,
   RunnerGateway,
   type RunnerOutcome,
@@ -800,6 +802,199 @@ describe("scan workflow with the scanner queue", () => {
         const state = yield* Ref.get(recorder.admission);
         expect(Arr.map(state.slots, (slot) => slot.scanId)).toEqual(["other"]);
         expect(state.queue).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect(
+    "a scan keeps its slot while the run step runs again after R2 errors",
+    () =>
+      withPipeline((recorder) =>
+        Effect.gen(function* () {
+          const admission = yield* ScanAdmission;
+          const store = yield* ScanDocumentStore;
+          const config: PipelineSettings = { ...defaultPipelineSettings, capacity: 1 };
+          const stores = yield* Ref.make(0);
+          // The first four stores fail, so the run step runs five times.
+          const failing = Layer.succeed(ScanDocumentStore, {
+            ...store,
+            put: (scanId, document) =>
+              Effect.flatMap(
+                Ref.updateAndGet(stores, (n) => n + 1),
+                (n) =>
+                  n < 5
+                    ? Effect.fail(
+                        new ScanDocumentError({ scanId, reason: "storage", message: "no answer" }),
+                      )
+                    : store.put(scanId, document),
+              ),
+          });
+          // At the end of each run, another scan asks for the only slot.
+          const answers = yield* Ref.make<ReadonlyArray<string>>([]);
+          const run = Effect.gen(function* () {
+            yield* Effect.sleep(config.deadlineMs - 1_000);
+            const other = yield* admission.acquire("other", admissionPolicy(config), false);
+            yield* Ref.update(answers, Arr.append(other._tag));
+            yield* admission.release("other");
+            return { _tag: "Completed", result: result(10) } as const;
+          });
+          const fiber = yield* Effect.forkChild(
+            runScan(recorder, [run], undefined, config).pipe(Effect.provide(failing)),
+          );
+          yield* TestClock.adjust("1 second").pipe(
+            Effect.andThen(TestClock.withLive(Effect.sleep("1 millis"))),
+            Effect.repeat({ until: () => fiber.pollUnsafe() !== undefined }),
+          );
+          const { scan, calls } = yield* Fiber.join(fiber);
+          expect(calls).toBe(5);
+          expect(scan?.status).toBe("completed");
+          expect(yield* Ref.get(answers)).toEqual(Arr.makeBy(5, () => "Queued"));
+        }),
+      ),
+    30_000,
+  );
+
+  it.live(
+    "a scan that lost its slot does not run again before it has a new one",
+    () =>
+      withPipeline((recorder) =>
+        Effect.gen(function* () {
+          const admission = yield* ScanAdmission;
+          const store = yield* ScanDocumentStore;
+          const other = { scanId: "other", leaseUntil: Number.MAX_SAFE_INTEGER };
+          const failed = yield* Ref.make(false);
+          // The first store fails. Meanwhile the lease ends and another scan takes the slot.
+          const failing = Layer.succeed(ScanDocumentStore, {
+            ...store,
+            put: (scanId, document) =>
+              Effect.flatMap(Ref.getAndSet(failed, true), (again) =>
+                again
+                  ? store.put(scanId, document)
+                  : Effect.andThen(
+                      Ref.set(recorder.admission, { slots: [other], queue: [] }),
+                      new ScanDocumentError({ scanId, reason: "storage", message: "no answer" }),
+                    ),
+              ),
+          });
+          const runs = yield* Ref.make(0);
+          const run = Effect.as(
+            Ref.update(runs, (n) => n + 1),
+            { _tag: "Completed", result: result(10) } as const,
+          );
+          const fiber = yield* Effect.forkChild(
+            runScan(recorder, [run], undefined, single).pipe(Effect.provide(failing)),
+          );
+          yield* Ref.get(recorder.admission).pipe(
+            Effect.repeat({
+              until: ({ queue, slots }) => queue.length > 0 && slots[0]?.scanId === "other",
+              schedule: Schedule.spaced("5 millis"),
+            }),
+            Effect.timeout("10 seconds"),
+          );
+          expect(yield* Ref.get(runs)).toBe(1);
+          yield* admission.release("other");
+          const { scan, calls } = yield* Fiber.join(fiber);
+          expect(calls).toBe(2);
+          expect(scan?.status).toBe("completed");
+        }),
+      ),
+    30_000,
+  );
+
+  it.live("a cancel just before the renewal of the slot stops the run and leaves no slot", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const scanning = yield* Scanning;
+        const canceling = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume) =>
+            Effect.gen(function* () {
+              if (resume) {
+                yield* Effect.orDie(scanning.cancelScan(scanId));
+                yield* admission.release(scanId);
+              }
+              return yield* admission.acquire(scanId, policy, resume);
+            }),
+        });
+        // The release step asks for the end of the container before it frees the slot.
+        const slotsAtEnd = yield* Ref.make<ReadonlyArray<unknown>>(["not read"]);
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+          () =>
+            Effect.flatMap(Ref.get(recorder.admission), ({ queue, slots }) =>
+              Effect.as(Ref.set(slotsAtEnd, [...slots, ...queue]), true),
+            ),
+        ).pipe(Effect.provide(canceling));
+        expect(calls).toBe(0);
+        expect(scan?.status).toBe("canceled");
+        expect(yield* Ref.get(slotsAtEnd)).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("a scan runs when the queue does not answer the renewal", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const asked = yield* Ref.make(0);
+        const broken = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume) =>
+            resume
+              ? Effect.andThen(
+                  Ref.update(asked, (n) => n + 1),
+                  Effect.die("the object was reset"),
+                )
+              : admission.acquire(scanId, policy, resume),
+        });
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          single,
+        ).pipe(Effect.provide(broken));
+        expect(yield* Ref.get(asked)).toBe(3);
+        expect(calls).toBe(1);
+        expect(scan?.status).toBe("completed");
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("a lost slot does not use a try to get a container", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const admission = yield* ScanAdmission;
+        const renewals = yield* Ref.make(0);
+        // The third question with `resume` is the renewal of the second attempt.
+        const losing = Layer.succeed(ScanAdmission, {
+          ...admission,
+          acquire: (scanId, policy, resume) =>
+            Effect.flatMap(
+              resume ? Ref.updateAndGet(renewals, (n) => n + 1) : Effect.succeed(0),
+              (n) =>
+                n === 3
+                  ? Effect.succeed({ _tag: "Queued", position: 1, waitedMs: 0 } as const)
+                  : admission.acquire(scanId, policy, resume),
+            ),
+        });
+        // One more answer "not ready" would be the last try.
+        const { scan, calls } = yield* runScan(
+          recorder,
+          [
+            Effect.fail(new RunnerNotReady({ reason: "no instance" })),
+            Effect.succeed({ _tag: "Completed", result: result(10) }),
+          ],
+          undefined,
+          { ...single, maxNotReadyTries: 2 },
+        ).pipe(Effect.provide(losing));
+        expect(yield* Ref.get(renewals)).toBe(5);
+        expect(calls).toBe(2);
+        expect(scan?.status).toBe("completed");
       }),
     ),
   );
