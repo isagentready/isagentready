@@ -124,7 +124,7 @@ describe("Scanning.createScans", () => {
       const site = yield* website("a.example");
       const orphan = yield* pendingScan(site.id);
       const [replacement] = yield* scanning.createScans(
-        [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
+        [{ kind: "replace", websiteId: site.id, orphan }],
         version,
       );
       expect(replacement?.status).toBe("pending");
@@ -133,12 +133,30 @@ describe("Scanning.createScans", () => {
       expect(old.error_message).toBe("Scan had no executable background job and was replaced.");
 
       const again = yield* Effect.flip(
-        scanning.createScans(
-          [{ kind: "replace", websiteId: site.id, orphanScanId: orphan.id }],
-          version,
-        ),
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
       );
       expect(again._tag).toBe("@isagentready/db/BatchConflict");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // The caller read the orphan as pending, then its workflow marked it running.
+  it.effect("does not replace an orphan that changed after the read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* website("a.example");
+      yield* TestClock.setTime(1_000);
+      const orphan = yield* pendingScan(site.id);
+      yield* TestClock.setTime(90_000);
+      const resumed = Option.getOrThrow(yield* scanning.markRunning(orphan.id));
+      yield* TestClock.setTime(90_001);
+      const error = yield* Effect.flip(
+        scanning.createScans([{ kind: "replace", websiteId: site.id, orphan }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* scanning.getScan(orphan.id))).toEqual(resumed);
+      const rows = yield* sql`SELECT count(*) AS n FROM scans WHERE website_id = ${site.id}`;
+      expect(rows[0]?.["n"]).toBe(1);
     }).pipe(Effect.provide(layer)),
   );
 

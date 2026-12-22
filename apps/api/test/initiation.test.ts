@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
-import { initiateScans, type InitiationSettings } from "../src/scans/initiation.ts";
+import { initiateScans, type InitiationSettings, ScanWorkflows } from "../src/scans/initiation.ts";
 import { defaultScanLimits, type ScanActor } from "../src/scans/quota.ts";
 import {
   makeRecorder,
@@ -216,6 +216,35 @@ describe("active scan integrity", () => {
           },
         ]);
         expect(unitsTaken(recorder, ipBucket)).toBe(2);
+      }),
+    ),
+  );
+
+  // The workflow resumes after the request read the scan and its workflow status.
+  it.effect("a scan that resumes before the replacement stays active", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const first = yield* initiateScans(["resumed.example.com"], actor, settings());
+        const scanId = first.scans[0]?.scan.id ?? "";
+        yield* TestClock.adjust("2 minutes");
+        const scanning = yield* Scanning;
+        const workflows = yield* ScanWorkflows;
+        const second = yield* initiateScans(["resumed.example.com"], actor, settings()).pipe(
+          Effect.provideService(ScanWorkflows, {
+            ...workflows,
+            isLive: (id) => scanning.markRunning(id).pipe(Effect.orDie, Effect.as(false)),
+          }),
+        );
+        expect(second.unitsConsumed).toBe(0);
+        expect(second.scans[0]?.state).toBe("active");
+        expect(second.scans[0]?.scan.id).toBe(scanId);
+        expect(Option.map(yield* scanning.getScan(scanId), (scan) => scan.status)).toEqual(
+          Option.some("running"),
+        );
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+        const updates = yield* Ref.get(recorder.updates);
+        expect(Arr.filter(updates, (entry) => entry.update._tag === "Failed")).toEqual([]);
       }),
     ),
   );

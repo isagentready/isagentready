@@ -195,7 +195,7 @@ const planOf = (item: Prepared): ScanPlan | undefined => {
     case "new":
       return { kind: "new", websiteId: item.website.id };
     case "replace":
-      return { kind: "replace", websiteId: item.website.id, orphanScanId: item.orphan.id };
+      return { kind: "replace", websiteId: item.website.id, orphan: item.orphan };
     default:
       return undefined;
   }

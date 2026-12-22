@@ -92,13 +92,19 @@ export interface ScanCompletion {
  * - `new`: no active scan and no completed scan inside the cooldown.
  * - `fresh`: no active scan (`force_fresh`).
  * - `replace`: fail the orphan active scan first, then start (`replace_scan`).
+ *   `orphan` is the row that the caller read. The plan fails when the orphan
+ *   changed after the read, for example when its workflow marked it running.
  * - `starting`: the newest relevant scan is the expected completed scan, or
  *   there is none (`expected_completed_scan_id`).
  */
 export type ScanPlan =
   | { readonly kind: "new"; readonly websiteId: string }
   | { readonly kind: "fresh"; readonly websiteId: string }
-  | { readonly kind: "replace"; readonly websiteId: string; readonly orphanScanId: string }
+  | {
+      readonly kind: "replace";
+      readonly websiteId: string;
+      readonly orphan: Pick<ScanRow, "id" | "status" | "updated_at">;
+    }
   | {
       readonly kind: "starting";
       readonly websiteId: string;
@@ -369,8 +375,9 @@ const make = Effect.gen(function* () {
           ? [
               sql`UPDATE scans SET status = 'failed', completed_at = ${now}, updated_at = ${now},
                     error_message = ${REPLACED_MESSAGE}
-                  WHERE id = ${plan.orphanScanId} AND website_id = ${plan.websiteId}
-                    AND status IN ('pending', 'running')`,
+                  WHERE id = ${plan.orphan.id} AND website_id = ${plan.websiteId}
+                    AND status IN ('pending', 'running')
+                    AND status = ${plan.orphan.status} AND updated_at = ${plan.orphan.updated_at}`,
               db.assertChanged,
             ]
           : []),
