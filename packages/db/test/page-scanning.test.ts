@@ -430,7 +430,7 @@ describe("PageScanning lifecycle", () => {
       expect(Option.isNone(yield* pageScanning.markRunning(done.id))).toBe(true);
       expect(Option.isNone(yield* pageScanning.failScan(done.id, "late"))).toBe(true);
       expect(Option.isNone(yield* pageScanning.cancelScan(done.id))).toBe(true);
-      expect(Option.isNone(yield* pageScanning.failStaleScan(done.id, 0))).toBe(true);
+      expect(Option.isNone(yield* pageScanning.failStaleScan(done, 0))).toBe(true);
       expect(
         Option.isNone(
           yield* pageScanning.completeScan({
@@ -502,8 +502,8 @@ describe("PageScanning stale scans", () => {
     Effect.gen(function* () {
       const pageScanning = yield* PageScanning;
       const pending = yield* pendingPageScan((yield* target("a.example")).id);
-      const running = yield* pendingPageScan((yield* target("b.example")).id);
-      yield* pageScanning.markRunning(running.id);
+      const started = yield* pendingPageScan((yield* target("b.example")).id);
+      const running = Option.getOrThrow(yield* pageScanning.markRunning(started.id));
       yield* TestClock.setTime(1_000);
       const fresh = yield* pendingPageScan((yield* target("c.example")).id);
 
@@ -521,14 +521,60 @@ describe("PageScanning stale scans", () => {
       expect(
         Arr.map(yield* pageScanning.staleScans({ timeoutMs: 60_000 }), (scan) => scan.id),
       ).toContain(fresh.id);
-      expect(Option.isNone(yield* pageScanning.failStaleScan(fresh.id))).toBe(true);
+      expect(Option.isNone(yield* pageScanning.failStaleScan(fresh))).toBe(true);
 
-      const failed = Option.getOrThrow(yield* pageScanning.failStaleScan(running.id));
+      const failed = Option.getOrThrow(yield* pageScanning.failStaleScan(running));
       expect(failed.status).toBe("failed");
       expect(failed.error_message).toBe(
         "Scan was stuck, timed out, and its background job was cancelled. Try again.",
       );
-      expect(Option.isNone(yield* pageScanning.failStaleScan(running.id))).toBe(true);
+      expect(Option.isNone(yield* pageScanning.failStaleScan(running))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("PageScanning repair", () => {
+  it.effect("lets only one of two sweeps with the same read claim a pending page scan", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const scan = yield* pendingPageScan((yield* target("a.example")).id);
+      yield* TestClock.setTime(120_000);
+      const claimed = Option.getOrThrow(yield* pageScanning.claimRepair(scan));
+      expect(claimed).toEqual({ ...scan, updated_at: 120_000 });
+      yield* TestClock.setTime(180_000);
+      expect(Option.isNone(yield* pageScanning.claimRepair(scan))).toBe(true);
+      expect(Option.getOrThrow(yield* pageScanning.getScan(scan.id))).toEqual(claimed);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("claims no page scan that runs or ended", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const scan = yield* pendingPageScan((yield* target("a.example")).id);
+      const running = Option.getOrThrow(yield* pageScanning.markRunning(scan.id));
+      expect(Option.isNone(yield* pageScanning.claimRepair(running))).toBe(true);
+      const failed = Option.getOrThrow(yield* pageScanning.failScan(scan.id, "test"));
+      expect(Option.isNone(yield* pageScanning.claimRepair(failed))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  // Two readers saw the pending page scan before the repair: another sweep and a request.
+  it.effect("a claim rejects a stale failure and a replacement of an earlier read", () =>
+    Effect.gen(function* () {
+      const pageScanning = yield* PageScanning;
+      const row = yield* target("a.example");
+      const read = yield* pendingPageScan(row.id);
+      // Past the stale timeout.
+      yield* TestClock.setTime(600_000);
+      const claimed = Option.getOrThrow(yield* pageScanning.claimRepair(read));
+      expect(Option.isNone(yield* pageScanning.failStaleScan(read))).toBe(true);
+      const error = yield* Effect.flip(
+        pageScanning.createScans([{ kind: "replace", targetId: row.id, orphan: read }], version),
+      );
+      expect(error._tag).toBe("@isagentready/db/BatchConflict");
+      expect(Option.getOrThrow(yield* pageScanning.getScan(read.id))).toEqual(claimed);
+      // The row of the claim itself can still fail.
+      expect(Option.isSome(yield* pageScanning.failStaleScan(claimed))).toBe(true);
     }).pipe(Effect.provide(layer)),
   );
 });

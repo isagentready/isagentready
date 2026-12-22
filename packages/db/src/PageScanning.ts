@@ -408,9 +408,12 @@ const make = Effect.gen(function* () {
       );
     });
 
-  /** Fails one stale page scan when it is still stale. `None` means it moved on after the read. */
+  /**
+   * Fails one stale page scan when it is still stale. `scan` is the row that
+   * the caller read. `None` means the page scan changed after the read.
+   */
   const failStaleScan = (
-    scanId: string,
+    scan: Pick<PageScanRow, "id" | "status" | "updated_at">,
     timeoutMs: number = STALE_SCAN_TIMEOUT_MS,
   ): Effect.Effect<Option.Option<PageScanRow>, QueryError> =>
     Effect.gen(function* () {
@@ -420,7 +423,28 @@ const make = Effect.gen(function* () {
         PageScanRow,
         sql`UPDATE page_scans SET status = 'failed', error_message = ${STALE_MESSAGE},
               completed_at = ${now}, updated_at = ${now}
-            WHERE id = ${scanId} AND ${staleCondition(now - timeoutMs)} RETURNING *`,
+            WHERE id = ${scan.id} AND ${staleCondition(now - timeoutMs)}
+              AND status = ${scan.status} AND updated_at = ${scan.updated_at} RETURNING *`,
+      );
+    });
+
+  /**
+   * Claims a pending page scan before the sweep starts its lost workflow. The
+   * new `updated_at` rejects a `replace` plan and a stale failure of an
+   * earlier read, and it starts a new grace time for the workflow. `None`
+   * means the page scan changed after the read: do not start its workflow.
+   */
+  const claimRepair = (
+    scan: Pick<PageScanRow, "id" | "updated_at">,
+  ): Effect.Effect<Option.Option<PageScanRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "pageScanning.claimRepair",
+        PageScanRow,
+        sql`UPDATE page_scans SET updated_at = max(${now}, updated_at + 1)
+            WHERE id = ${scan.id} AND status = 'pending' AND updated_at = ${scan.updated_at}
+            RETURNING *`,
       );
     });
 
@@ -457,6 +481,7 @@ const make = Effect.gen(function* () {
     cancelScan,
     staleScans,
     failStaleScan,
+    claimRepair,
     history,
   } as const;
 });
