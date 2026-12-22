@@ -5,6 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { makeRunEnding, readAhead } from "../src/scans/runnerStream.ts";
@@ -95,19 +96,48 @@ describe("makeRunEnding", () => {
     }),
   );
 
-  it.live("abandon leaves no destroy that can hit the container of the next run", () =>
+  it.live("destroys the container when the cancel of its stream hangs", () =>
+    Effect.gen(function* () {
+      const container = fakeContainer();
+      const ending = makeRunEnding({ ...container, endWait: "20 millis" });
+      const hanging = Stream.concat(
+        Stream.make("result"),
+        Stream.fromEffect(Effect.onInterrupt(Effect.never, () => Effect.never)),
+      );
+      const answer = yield* readAhead(hanging);
+      yield* answer.first;
+      yield* ending.begin(answer);
+      yield* ending.settle.pipe(Effect.timeout("2 seconds"));
+      expect(container.trace).toEqual(["destroy"]);
+    }),
+  );
+
+  it.live("counts a stop that comes during the wait, and the stop ends that wait", () =>
     Effect.gen(function* () {
       const container = fakeContainer();
       const end = yield* Deferred.make<void>();
-      // The stream of a destroyed container ends.
       const ending = makeRunEnding({
         running: container.running,
-        destroy: Effect.andThen(container.destroy, Deferred.succeed(end, undefined)).pipe(
-          Effect.asVoid,
-        ),
+        // The stream of a destroyed container ends.
+        destroy: Effect.asVoid(Effect.andThen(container.destroy, Deferred.succeed(end, undefined))),
       });
       yield* ending.begin(yield* readAhead(eventThenWait(end)));
-      yield* ending.abandon;
+      const before = yield* ending.stops;
+      const wait = yield* Effect.forkChild(ending.settle);
+      yield* ending.stop;
+      yield* Fiber.join(wait).pipe(Effect.timeout("2 seconds"));
+      expect(yield* ending.stops).toBe(before + 1);
+    }),
+  );
+
+  it.live("settle leaves no destroy that can hit the container of the next run", () =>
+    Effect.gen(function* () {
+      const container = fakeContainer();
+      const end = yield* Deferred.make<void>();
+      const ending = makeRunEnding(container);
+      yield* ending.begin(yield* readAhead(eventThenWait(end)));
+      yield* Deferred.succeed(end, undefined);
+      yield* ending.settle;
       const before = container.trace.length;
       container.start();
       yield* Effect.sleep("20 millis");

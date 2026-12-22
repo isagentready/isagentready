@@ -16,7 +16,7 @@ interface RunnerAnswer<A, E> {
   readonly first: Effect.Effect<Option.Option<A>, E>;
   /** Waits for the end of the stream. It never fails. */
   readonly ended: Effect.Effect<void>;
-  /** Stops the read of the stream. */
+  /** Stops the read of the stream. It does not wait: the cancel of a broken stream can hang. */
   readonly stop: Effect.Effect<void>;
 }
 
@@ -41,7 +41,7 @@ export const readAhead = <A, E, R>(
     return {
       first: Deferred.await(first),
       ended: Effect.asVoid(Fiber.await(reader)),
-      stop: Fiber.interrupt(reader),
+      stop: Effect.asVoid(Effect.forkDetach(Fiber.interrupt(reader))),
     };
   });
 
@@ -62,11 +62,10 @@ interface RunEnding<R> {
   readonly done: Effect.Effect<void>;
   /** Waits until no container runs. A restarted object knows no end, and its container can still run. */
   readonly settle: Effect.Effect<void, never, R>;
-  /**
-   * Destroys the container at once and waits for the end that runs now: its own destroy must not
-   * hit the container of the next run.
-   */
-  readonly abandon: Effect.Effect<void, never, R>;
+  /** Destroys the container at once, for a scan that must not run on. */
+  readonly stop: Effect.Effect<void, never, R>;
+  /** Counts the calls of `stop`. A run that waited compares it: a stop can come during the wait. */
+  readonly stops: Effect.Effect<number>;
 }
 
 /**
@@ -79,6 +78,7 @@ export const makeRunEnding = <R>({
   endWait = STREAM_END_WAIT,
 }: EndingOptions<R>): RunEnding<R> => {
   let current: Fiber.Fiber<void> | undefined;
+  let stops = 0;
   const done = Effect.suspend(() =>
     current === undefined ? Effect.void : Effect.asVoid(Fiber.await(current)),
   );
@@ -88,8 +88,8 @@ export const makeRunEnding = <R>({
       answer.ended.pipe(
         Effect.timeout(endWait),
         Effect.ignore,
-        Effect.andThen(answer.stop),
         Effect.andThen(destroy),
+        Effect.andThen(answer.stop),
         Effect.forkDetach,
         Effect.map((fiber) => {
           current = fiber;
@@ -97,6 +97,10 @@ export const makeRunEnding = <R>({
       ),
     done,
     settle: Effect.andThen(done, destroyRunning),
-    abandon: Effect.andThen(destroyRunning, done),
+    stop: Effect.suspend(() => {
+      stops += 1;
+      return destroy;
+    }),
+    stops: Effect.sync(() => stops),
   };
 };

@@ -677,14 +677,21 @@ describe("scan workflow with the scanner queue", () => {
   it.live("frees the slot when the wait for the container breaks", () =>
     withPipeline((recorder) =>
       Effect.gen(function* () {
+        let waits = 0;
         const { scan } = yield* runScan(
           recorder,
           [Effect.succeed({ _tag: "Completed", result: result(10) })],
           undefined,
           settings,
-          () => Effect.die("object reset"),
+          () =>
+            Effect.suspend(() => {
+              waits += 1;
+              return Effect.die("object reset");
+            }),
         );
         expect(scan?.status).toBe("completed");
+        // The wait runs again on a new stub before the step gives up.
+        expect(waits).toBe(3);
         expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
       }),
     ),

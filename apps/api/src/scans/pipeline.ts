@@ -31,6 +31,7 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { Activity, DurableClock, Workflow, WorkflowEngine } from "effect/workflow";
 import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
@@ -211,8 +212,8 @@ const admitStep = (scanId: string, name: string, resume: boolean) =>
 
 /**
  * Frees the slot of the scan in the scanner queue, after its container is
- * gone: the next scan needs the instance. A wait or a release that fails only
- * logs: the lease frees the slot later.
+ * gone: the next scan needs the instance. A wait that breaks (an object reset)
+ * runs again on a new stub. A wait or a release that still fails only logs.
  */
 const releaseStep = (scanId: string, name: string) =>
   Activity.make({
@@ -224,7 +225,11 @@ const releaseStep = (scanId: string, name: string) =>
         Effect.catchCause((cause) =>
           Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
         );
-      yield* gateway.settle(scanId).pipe(logged("Runner settle failed"));
+      yield* Effect.suspend(() => gateway.settle(scanId)).pipe(
+        Effect.sandbox,
+        Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
+        logged("Runner settle failed"),
+      );
       yield* admission.release(scanId).pipe(logged("Scanner queue release failed"));
     }),
   });
@@ -605,9 +610,10 @@ export const scanPipeline = ({
       );
       return;
     }
-    const attempt = yield* runAttempts(scanId, start);
     // A D1 or R2 error that is left after the retries must still free the slot.
-    const settled = yield* Effect.result(settleScan(scanId, attempt));
+    const settled = yield* Effect.result(
+      Effect.flatMap(runAttempts(scanId, start), (attempt) => settleScan(scanId, attempt)),
+    );
     yield* withInfraRetry(releaseStep(scanId, "release"), "release/retry");
     yield* Effect.fromResult(settled);
   });

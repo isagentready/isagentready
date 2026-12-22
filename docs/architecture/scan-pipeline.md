@@ -125,7 +125,7 @@ A scanned page is hostile input. JavaScript cannot interrupt synchronous code: a
 5. When the deadline passes, the host destroys the container. Destroy ends the process, also when its event loop is blocked. The result is `DeadlineExceeded`.
 6. The host answers the workflow at the terminal event of the stream (the result or the failure of the scan).
 7. The runner then sends its function counts and its CPU profile to Fallow Cloud, and ends the stream. This send takes at most 10 s.
-8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot.
+8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot. When that wait breaks three times, the step logs it and frees the slot.
 
 When a run ends without a terminal event, the host destroys the container at once.
 
@@ -151,7 +151,7 @@ The container platform has no queue for a free instance. A container start that 
 - One `ScanAdmissionQueue` Durable Object (name `scanner`) holds the slots of the running scans and the queue. It runs one call at a time. `apps/api/src/scans/admission.ts` holds the rules; its unit tests cover the order, the lease and the stale entries.
 - The number of slots is `SCAN_RUNNER_CAPACITY`. The default and the maximum is `SCAN_RUNNER_SLOTS` (4). The container limit `maxInstances` is `SCAN_RUNNER_MAX_INSTANCES` (6), so the slots stay below it. The cost stays bound by the instance limit.
 - The workflow asks for a slot before the `start` step, so a queued scan stays `pending` in D1. Without a slot, the progress shows `queued` with `queue_position`, and the workflow sleeps 10 s and asks again. Only the first scans of the queue can take free slots.
-- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step is the last step: it frees the slot after `complete` or `fail`. A release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
+- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step of a scan that ran is the last step: it frees the slot after `complete` or `fail`. A scan that never got a slot leaves the queue before `fail`. A release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
 - A queued scan that did not ask for 90 s (3 questions and 60 s) leaves the queue, so a stopped workflow does not block the scans behind it.
 - The longest wait in the queue is 30 minutes. Then the scan fails with "The scanner is busy. Try again later.".
 - The queue holds at most 500 scans. A new scan over that limit fails at once with the same text. The limit also bounds the one stored value of the object (about 50 KB, inferred).

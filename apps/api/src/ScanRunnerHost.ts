@@ -60,10 +60,13 @@ type Terminal = Exclude<RunnerEvent, { readonly _tag: "Progress" }>;
 
 const firstLine = (text: string): string => Str.split(text, "\n")[0];
 
+const hostParts = Effect.all([ScanRunner, ScanProgressHub, Cloudflare.DurableObjectState]);
+
 export const ScanRunnerHostLive = ScanRunnerHost.make(
-  Effect.map(Effect.all([ScanRunner, ScanProgressHub]), ([container, hubs]) => {
+  Effect.map(hostParts, ([container, hubs, state]) => {
     const destroy = container.destroy().pipe(Effect.ignore);
-    const running = container.running.pipe(Effect.orElseSucceed(() => false));
+    // An unknown state counts as running: a destroy of a container that is gone does no harm.
+    const running = container.running.pipe(Effect.orElseSucceed(() => true));
     const ending = makeRunEnding({ running, destroy });
     // The text of the container exit after a broken stream, read before the
     // host destroys the container. A container that still runs gives none.
@@ -112,13 +115,24 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
       );
     };
 
+    /** A cancel can come while the run waits for a container. A canceled scan must not run. */
+    const failWhenStopped = (before: number): Effect.Effect<void, RunnerError, RuntimeContext> =>
+      Effect.flatMap(ending.stops, (now) =>
+        now === before
+          ? Effect.void
+          : Effect.andThen(destroy, new RunnerCrashed({ reason: "the scan was stopped" })),
+      );
+
     const runScan = (request: RunScanRequest) =>
       Effect.gen(function* () {
         const startedAt = yield* Clock.currentTimeMillis;
+        const stops = yield* ending.stops;
         // A step that runs again finds the container of the earlier attempt.
-        yield* ending.abandon;
+        yield* ending.settle;
+        yield* failWhenStopped(stops);
         // The port wait of a new instance is not part of the scan deadline.
         yield* startRunner(container, destroy);
+        yield* failWhenStopped(stops);
 
         const readyAt = yield* Clock.currentTimeMillis;
         const hub = hubs.getByName(request.scanId);
@@ -166,8 +180,8 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
           // Only a result leaves the container running: the runner still sends its counts.
           Effect.onExit((exit) =>
             Exit.isSuccess(exit) && Option.isSome(exit.value)
-              ? Effect.andThen(ending.begin(answer), Cloudflare.waitUntil(ending.done))
-              : Effect.andThen(answer.stop, destroy),
+              ? Effect.andThen(ending.begin(answer), state.waitUntil(ending.done))
+              : Effect.andThen(destroy, answer.stop),
           ),
         );
 
@@ -199,6 +213,6 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
         }
       });
 
-    return Effect.succeed({ runScan, settle: () => ending.settle, stop: () => destroy });
+    return Effect.succeed({ runScan, settle: () => ending.settle, stop: () => ending.stop });
   }),
 );
