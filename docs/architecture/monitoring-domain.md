@@ -126,7 +126,7 @@ A presented token with the wrong form gives `None` without a database read (`pre
 4. A quota denial defers the slot by the answer of the quota (1 second to 1 hour). The logical slot (`deferred_scheduled_for`) stays.
 5. A failed batch defers the slot by `failureRetryAt`: as long as the slot is already late, at least 5 minutes and at most 1 hour. A conflict of a site that is still due (for example without a current policy) also defers the slot.
 6. After `scheduled`, the caller sends `{ siteId, runId }` and starts the scan workflow when `scanCreated` is true.
-7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), or the next ownership recheck, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later.
+7. The caller sets the next alarm to `nextAlarmAt`: the slot plus a fixed jitter of the site (under 5 minutes), or the next ownership recheck, whichever comes first. After `recheck: true`, the next recheck is at least 5 minutes later. A late slot of a site with an expired ownership gives no alarm, because it cannot run. After a new proof, the recheck step or the five-minute Cron Trigger sets the alarm again.
 
 The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 
