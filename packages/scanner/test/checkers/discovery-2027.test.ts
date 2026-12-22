@@ -10,6 +10,7 @@ import * as Str from "effect/String";
 import { elixirCheckerRules, probeTimeoutCheckpoint } from "../../src/checker-rules.ts";
 import { linkedPaths } from "../../src/checkers/discovery/linked-paths.ts";
 import { policyRuleBudget } from "../../src/checkers/discovery/robots.ts";
+import { effectiveRobotRule } from "../../src/helpers.ts";
 import { limitCheckpoint } from "../../src/site-values.ts";
 import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 import { checkpoint, robots, robotsOnly, runCheck, text } from "./discovery-support.ts";
@@ -332,14 +333,86 @@ describe("1.2 with linked paths", () => {
     }),
   );
 
-  it.effect("names no rule that the full matcher does not confirm", () =>
+  it.effect("agrees with the full matcher over all rules for each path", () =>
     Effect.gen(function* () {
-      const body = "User-agent: *\nDisallow: /news/\nAllow: /news/a";
-      const [next] = yield* both(page('<a href="/news/%61">A</a>'), robotsOnly(robots(body)));
-      const crawlers = checkpoint(next, "1.2");
-      expect(crawlers.recommendation_bindings ?? {}).not.toHaveProperty("example_rule");
-      expect(observedOf(next)["covered_paths"]).toEqual([
-        { path: null, rule: null, agents: agents },
+      const paths = [
+        "/news/a",
+        "/news/%61",
+        "/%6Eews/a",
+        "/%6eews",
+        "/a%2Fb",
+        "/a/b",
+        "/caf%C3%A9/menu",
+        "/caf%c3%a9",
+        "/50%",
+        "/50%25",
+        "/x%zz",
+        "/%7Euser/x",
+        "/a%20b",
+        "/p?q=%61",
+      ];
+      const patterns = [
+        "/news/",
+        "/news/a",
+        "/%6Eews",
+        "/a/",
+        "/a%2F",
+        "/a%2fb$",
+        "/caf\u00e9",
+        "/caf%C3%A9/",
+        "/50%",
+        "/x%",
+        "/~user",
+        "/*b",
+        "/a b",
+        "/p?q=a",
+      ];
+      for (const path of paths) {
+        for (const pattern of patterns) {
+          const body = `User-agent: *\nDisallow: ${pattern}`;
+          const [next] = yield* both(page(`<a href="${path}">A</a>`), robotsOnly(robots(body)));
+          const [directive] = effectiveRobotRule([["disallow", pattern]], path);
+          expect([path, pattern, checkpoint(next, "1.2").status]).toEqual([
+            path,
+            pattern,
+            directive === "disallow" ? "partial" : "pass",
+          ]);
+        }
+      }
+    }),
+  );
+
+  it.effect("does not spend the work budget on unrelated rules for encoded paths", () =>
+    Effect.gen(function* () {
+      const rules = Arr.makeBy(120, (index) => `Disallow: /private-${index}/`);
+      const links = Arr.makeBy(
+        200,
+        (index) => `<a href="/%70roducts/winter-collection/item-${index}">Item</a>`,
+      );
+      const body = Arr.join(["User-agent: *", ...rules], "\n");
+      const [next] = yield* both(page(Arr.join(links, "")), robotsOnly(robots(body)));
+      expect(checkpoint(next, "1.2").status).toBe("pass");
+    }),
+  );
+
+  it.effect("selects each rule that can match a path with percent-encoded characters", () =>
+    Effect.gen(function* () {
+      const allowed = "User-agent: *\nDisallow: /news/\nAllow: /news/a";
+      const [open] = yield* both(page('<a href="/news/%61">A</a>'), robotsOnly(robots(allowed)));
+      expect(checkpoint(open, "1.2").status).toBe("pass");
+      const blocked = "User-agent: *\nDisallow: /news";
+      const [closed] = yield* both(page('<a href="/%6Eews">A</a>'), robotsOnly(robots(blocked)));
+      expect(checkpoint(closed, "1.2").status).toBe("partial");
+      expect(observedOf(closed)["covered_paths"]).toEqual([
+        { path: "/%6Eews", rule: "disallow /news", agents: agents },
+      ]);
+      const unicode = "User-agent: *\nDisallow: /caf\u00e9";
+      const [accent] = yield* both(
+        page('<a href="/caf%C3%A9/menu">Menu</a>'),
+        robotsOnly(robots(unicode)),
+      );
+      expect(observedOf(accent)["covered_paths"]).toEqual([
+        { path: "/caf%C3%A9/menu", rule: "disallow /caf\u00e9", agents: agents },
       ]);
     }),
   );
