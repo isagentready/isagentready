@@ -6,6 +6,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import type { ScanTarget } from "../../checker.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
 import { byteSize, downcase, round, trim } from "../../elixir.ts";
 import type { Fetcher, Headers, MarkdownResult, TextResult } from "../../fetcher.ts";
@@ -47,7 +48,7 @@ const negotiationRefs = [
 const serveMarkdown =
   "Serve Markdown when AI agents request it via `Accept: text/markdown`. Add a `Vary: Accept` header so CDN caches serve format-appropriate responses.";
 
-const negotiationCodeExample = (domain: string): string => `# Express.js middleware
+const negotiationCodeExample = (exampleUrl: string): string => `# Express.js middleware
 app.get('*', (req, res, next) => {
   if (req.accepts('text/markdown')) {
     res.set('Content-Type', 'text/markdown')
@@ -68,7 +69,7 @@ case get_req_header(conn, "accept") do
   _ -> conn
 end
 
-# Test: curl -H "Accept: text/markdown" https://${domain}/`;
+# Test: curl -H "Accept: text/markdown" ${exampleUrl}`;
 
 // The Elixir patterns use the `m` flag without `u`: a line starts after LF only,
 // and `\S` is any character except ASCII white space.
@@ -101,7 +102,7 @@ const negotiationBase = {
 };
 
 /** `evaluate_content_negotiation/4`. */
-const evaluateNegotiation = (response: MarkdownResult, domain: string): Checkpoint => {
+const evaluateNegotiation = (response: MarkdownResult, exampleUrl: string): Checkpoint => {
   const { content_type: contentType, body, vary } = response;
   const servesMarkdown = isMarkdownContentType(contentType);
   const hasVary = varyIncludesAccept(vary);
@@ -163,7 +164,7 @@ const evaluateNegotiation = (response: MarkdownResult, domain: string): Checkpoi
       details_bindings: { content_type: contentType },
       recommendation:
         "Change your server response Content-Type header to `text/markdown` when serving markdown content via content negotiation.",
-      code_example: negotiationCodeExample(domain),
+      code_example: negotiationCodeExample(exampleUrl),
     };
   }
   return {
@@ -176,14 +177,14 @@ const evaluateNegotiation = (response: MarkdownResult, domain: string): Checkpoi
       "Server returned HTML (content-type: %{content_type}) when Accept: text/markdown was requested. No content negotiation support detected.",
     details_bindings: { content_type: contentType },
     recommendation: serveMarkdown,
-    code_example: negotiationCodeExample(domain),
+    code_example: negotiationCodeExample(exampleUrl),
   };
 };
 
 /** `check_negotiated_markdown/3`: the page fetched with `Accept: text/markdown`. */
 const checkNegotiatedMarkdown = (
   url: string,
-  domain: string,
+  exampleUrl: string,
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.map(markdown(url), (result): Checkpoint => {
     if (!result.ok) {
@@ -195,12 +196,12 @@ const checkNegotiatedMarkdown = (
         observed: {},
         details: "Failed to fetch page with Accept: text/markdown header.",
         recommendation: serveMarkdown,
-        code_example: negotiationCodeExample(domain),
+        code_example: negotiationCodeExample(exampleUrl),
       };
     }
     const status = result.value.status;
     if (Number.isInteger(status) && status >= 200 && status <= 299) {
-      return evaluateNegotiation(result.value, domain);
+      return evaluateNegotiation(result.value, exampleUrl);
     }
     return {
       ...negotiationBase,
@@ -211,7 +212,7 @@ const checkNegotiatedMarkdown = (
       details: "Server returned HTTP %{status} for Accept: text/markdown request.",
       details_bindings: { status: String(status) },
       recommendation: serveMarkdown,
-      code_example: negotiationCodeExample(domain),
+      code_example: negotiationCodeExample(exampleUrl),
     };
   });
 
@@ -242,18 +243,22 @@ const isMarkdownMirror = (response: TextResult): boolean =>
   hasQualityMarkdown(response.body) &&
   !isHtmlDocument(response.body);
 
-/** `check_content_negotiation/5`: checkpoint 1.7. A linked mirror wins over negotiation. */
+/**
+ * `check_content_negotiation/5`: checkpoint 1.7. A linked mirror wins over
+ * negotiation. `exampleUrl` is the URL argument of the example command.
+ */
 export const checkContentNegotiation = (
   url: string,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
+  target: ScanTarget = "site",
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const targets = Arr.dedupe(
       Arr.flatMap(
         Arr.filter(
-          resourceLinks(html, headers),
+          resourceLinks(html, headers, target === "page" ? url : undefined),
           (link) =>
             Arr.contains(link.rels, "alternate") &&
             mediaType(link.params.get("type") ?? "") === "text/markdown",
@@ -264,21 +269,21 @@ export const checkContentNegotiation = (
         },
       ),
     ).slice(0, maxMarkdownMirrors);
-    for (const target of targets) {
-      if (yield* verifiedTarget(url, html, target, isMarkdownMirror)) {
+    for (const mirror of targets) {
+      if (yield* verifiedTarget(url, html, mirror, isMarkdownMirror)) {
         return {
           ...negotiationBase,
           status: "pass",
           score: discoveryPoints["1.7"].max,
-          observed: { markdown_source: "linked_mirror", url: target },
+          observed: { markdown_source: "linked_mirror", url: mirror },
           details: "The page advertises a verified same-origin Markdown mirror at %{url}.",
-          details_bindings: { url: target },
+          details_bindings: { url: mirror },
           recommendation: null,
           code_example: null,
         };
       }
     }
-    return yield* checkNegotiatedMarkdown(url, domain);
+    return yield* checkNegotiatedMarkdown(url, exampleUrl);
   });
 
 // ── 1.11 AGENTS.md ────────────────────────────────────────────────────────

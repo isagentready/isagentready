@@ -19,7 +19,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import type { Checker, CheckerInput } from "../checker.ts";
+import type { Checker, CheckerInput, ScanTarget } from "../checker.ts";
 import { type CheckerRules, elixirCheckerRules } from "../checker-rules.ts";
 import type { CategoryResult, Checkpoint } from "../checkpoint.ts";
 import type { JsonValue } from "../json.ts";
@@ -64,12 +64,14 @@ const identityCheckpoints = (
 /**
  * `StructuredDataChecker.check/4`. `fetcher` is `undefined` where the Elixir
  * checker runs without the `fetcher:` option: checkpoint 2.9 then skips. The
- * scanner always gives a fetcher.
+ * scanner always gives a fetcher. A page target gets no site identity and no
+ * trust pages: both judge the site, not the page.
  */
 export const checkStructuredData = (
   input: Pick<CheckerInput, "url" | "finalUrl" | "html">,
   fetcher: FetcherShape | undefined,
   rules: CheckerRules = elixirCheckerRules("2026-10-30"),
+  target: ScanTarget = "site",
 ): Effect.Effect<CategoryResult> => {
   const html = input.html;
   const blocks = parseJsonLd(html);
@@ -80,17 +82,23 @@ export const checkStructuredData = (
   const pageUrl = input.finalUrl;
   const domain = extractDomain(pageUrl);
   const page = pageSurface(tree, entities, pageUrl);
+  const site = target === "site";
   return Effect.map(
-    trustPagesCheckpoint(pageUrl, html, tree.elements, fetcher, rules),
+    site
+      ? Effect.map(
+          trustPagesCheckpoint(pageUrl, html, tree.elements, fetcher, rules),
+          (checkpoint): ReadonlyArray<Checkpoint> => [checkpoint],
+        )
+      : Effect.succeed<ReadonlyArray<Checkpoint>>([]),
     (trustPages) => {
       const checkpoints = [
-        ...identityCheckpoints(blocks, entities, domain, rules.siteIdentity),
+        ...(site ? identityCheckpoints(blocks, entities, domain, rules.siteIdentity) : []),
         primarySchemaCheckpoint(page),
         entityLinkingCheckpoint(entities, blocks, domain),
         schemaValidationCheckpoint(blocks, entities),
         faqCheckpoint(entities, document),
         authorCheckpoint(entities, page, tree, domain),
-        trustPages,
+        ...trustPages,
       ];
       return {
         category: "structured_data",
@@ -107,6 +115,6 @@ export const structuredDataChecker: Checker = {
   check: (input) =>
     Effect.gen(function* () {
       const fetcher = yield* Fetcher;
-      return yield* checkStructuredData(input, fetcher, input.rules);
+      return yield* checkStructuredData(input, fetcher, input.rules, input.target);
     }),
 };
