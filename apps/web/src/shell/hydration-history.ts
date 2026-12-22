@@ -37,6 +37,11 @@
  *   a navigation, because a redirect or a refused blocker can keep it open. A traversal during
  *   this release drops the navigations that did not start.
  *
+ * A link to a fragment, or a page script, makes an entry without a state. The history of the router
+ * gives such an entry the index 0, and a new key at each read. The router then does not find the
+ * scroll position of the entry, and a blocker gets a wrong distance. So this history writes a key
+ * and the index of its position into the entry at the first read (issue 281).
+ *
  * React hydrates the route below the root route after the root: the `Outlet` of the root route
  * puts it in a Suspense boundary. Each page of the router renders the page layout or an error
  * page, and these call `useHydrationEnd`. Their effects run only after React hydrated that
@@ -147,7 +152,7 @@ const loadedLocation = (win: Window, rendered: PathAndQuery): PathAndQuery => {
   return { pathname: url.pathname, search: url.search };
 };
 
-/** The key of a history entry state. A state that a page script or a fragment link wrote has none. */
+/** The key of a history entry state. The state of a page script has none. */
 const entryKey = (state: unknown): string | undefined => {
   if (typeof state !== "object" || state === null) {
     return undefined;
@@ -188,8 +193,9 @@ type Accepted = {
  * do not get it. `undefined` when the blockers decide.
  * - The visitor came back to the accepted entry.
  * - A change of the fragment only stays on the page: the blockers do not get it.
- * - Without a known distance, the history cannot go back: `go(0)` reloads. So the blockers do not
- *   get a traversal to another page with the same index either.
+ * - An entry of another page can have the same index: a fragment link after a Back takes the place
+ *   of the accepted entry. The history cannot go back then: `go(0)` reloads. So the blockers do
+ *   not get it either.
  */
 const decisionWithoutBlockers = (
   accepted: Accepted,
@@ -245,16 +251,46 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
    * the browser: the router computes the distance of a traversal from the index.
    */
   let renderedEntry: { readonly hash: string; readonly key: string | undefined } | undefined;
+  // The history of the router replaces `replaceState` with a function that tells the router.
+  const replaceState = win.history.replaceState.bind(win.history);
+  /** Writes a key and an index into the entry that the browser shows, when it has no state. */
+  const completeEntry = (index: () => number): void => {
+    if (win.history.state !== null) {
+      return;
+    }
+    const key = Math.random().toString(36).slice(2);
+    replaceState({ key, __TSR_key: key, __TSR_index: index() }, "");
+  };
+  /** The position of the entry in the browser. `undefined` without the Navigation API. */
+  const position = (): number | undefined => win.navigation?.currentEntry?.index;
+  completeEntry(() => position() ?? 0);
+  /**
+   * The distance between the index and the position of an entry. It changes when the browser
+   * removes the oldest entry of a long history. Only the distance for a blocker is wrong then.
+   */
+  const offset = entryIndex(win.history.state) - (position() ?? 0);
+  /**
+   * The index of an entry without a state. When the browser does not give its position, an entry
+   * of the same page is a new entry after the last location. Another entry keeps the index 0 of
+   * the history of the router.
+   */
+  const missingIndex = (): number => {
+    const current = position();
+    if (current !== undefined) {
+      return current + offset;
+    }
+    const { location } = history;
+    return samePathAndQuery(location, win.location) ? location.state.__TSR_index + 1 : 0;
+  };
   const history = createBrowserHistory({
     window: win,
     parseLocation: () => {
+      completeEntry(missingIndex);
       const state: unknown = win.history.state;
       if (isRendering(phase)) {
         renderedEntry ??= { hash: win.location.hash, key: entryKey(state) };
         const { pathname, search } = phase.rendered;
         const { hash, key } = renderedEntry;
-        // An entry of a fragment link has no state. The history of the router gives such an
-        // entry the index 0.
         return parseHref(`${pathname}${search}${hash}`, {
           ...(typeof state === "object" ? state : {}),
           __TSR_index: entryIndex(state),

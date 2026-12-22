@@ -612,7 +612,11 @@ const stageTwo = (context: Context, first: StageOne, budget: number) =>
       ),
       errorResponses: checkpointProbe(
         context.input.rules,
-        context.modules.apiHygiene.errorResponses(context.baseUrl, first.openapi.json),
+        context.modules.apiHygiene.errorResponses(
+          context.baseUrl,
+          first.openapi.json,
+          context.input.rules.evidenceTexts,
+        ),
         budget,
         "4.22",
         timeoutMaxScores.errorResponses,

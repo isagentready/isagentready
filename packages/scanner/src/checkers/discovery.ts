@@ -155,7 +155,13 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
     const body = robotsBody(robots);
-    const robotsCheckpoint = checkRobotsTxt(robots, baseUrl, domain, input.rules.robotsTxt);
+    const robotsCheckpoint = checkRobotsTxt(
+      robots,
+      baseUrl,
+      domain,
+      input.rules.robotsTxt,
+      input.rules.evidenceTexts,
+    );
     const crawlersCheckpoint = checkAiCrawlerDirectives(
       robots,
       crawlerPathsOf(input),
@@ -169,14 +175,22 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
         [checkLinkHeaders(finalUrl, html, headers, domain, hasApiSurface(input.surfaces)), "1.9"],
-        [checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain), "1.3"],
+        [
+          checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain, input.rules.evidenceTexts),
+          "1.3",
+        ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
         [checkContentNegotiation(finalUrl, html, headers, domain), "1.7"],
         [checkAgentsMd(baseUrl, domain), "1.11"],
         [checkContentContracts(baseUrl, html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
         // catch-all that answers 404 under /.well-known/ can still soft-404 at the root.
-        [Effect.map(soft404Probe(baseUrl, html, input.rules.soft404), soft404Checkpoint), "1.13"],
+        [
+          Effect.map(soft404Probe(baseUrl, html, input.rules.soft404), (result) =>
+            soft404Checkpoint(result, input.rules.evidenceTexts),
+          ),
+          "1.13",
+        ],
         [checkDnsAid(domain), "1.14"],
         [checkPricingPage(homepageBaseUrl, html), "1.15"],
       ],

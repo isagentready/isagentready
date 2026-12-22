@@ -32,7 +32,13 @@ describe("soft-404 checkpoint (1.13)", () => {
   });
 
   it("fails on a soft 404 (200 with the home page shell)", () => {
-    const item = soft404Checkpoint({ _tag: "Soft404", url, status: 200, similar_to_home: true });
+    const item = soft404Checkpoint({
+      _tag: "Soft404",
+      url,
+      final_url: url,
+      status: 200,
+      similar_to_home: true,
+    });
     expect(item).toMatchObject({
       status: "fail",
       score: 0,
@@ -149,7 +155,13 @@ describe("verifySoft404", () => {
         [docs]: page(docsBody, { final_url: docs }),
         [`${probe}-control`]: page(docsBody, { final_url: docs }),
       });
-      expect(result).toEqual({ _tag: "Soft404", url: probe, status: 200, similar_to_home: false });
+      expect(result).toEqual({
+        _tag: "Soft404",
+        url: probe,
+        final_url: docs,
+        status: 200,
+        similar_to_home: false,
+      });
     }),
   );
 
