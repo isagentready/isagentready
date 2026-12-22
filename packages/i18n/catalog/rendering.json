@@ -408,16 +408,16 @@
       }
     },
     {
-      "id": "rendering_error_page_79cacf22",
+      "id": "rendering_not_readable_8fdd2ea8",
       "context": null,
-      "msgid": "Error page",
+      "msgid": "Not readable",
       "plural": null,
       "translations": {
         "en": [
-          "Error page"
+          "Not readable"
         ],
         "nl": [
-          "Foutpagina"
+          "Niet leesbaar"
         ]
       }
     },

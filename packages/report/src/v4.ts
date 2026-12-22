@@ -44,6 +44,7 @@ import {
   gateBlocker,
   gateReasonOf,
   remedyMessageOf,
+  withInterstitialFix,
   robotsGroups,
 } from "./access-gate.ts";
 import type { ReportBuilder, ReportDependencies } from "./build.ts";
@@ -416,14 +417,19 @@ const checkpointV4 = (context: Context, rule: VersionCheckpoint): CheckpointV4 |
     return null;
   }
   const catalogId = definitionSource.get(rule.id) ?? rule.id;
-  const result = localizedResult(
-    context.dependencies.catalog.result(
-      { ...stored, id: catalogId, checkpoint_id: catalogId },
-      "2026-10-30",
-    ),
-    context.locale,
-  );
   const reason = stored.reason_code ?? null;
+  const recommendation = textOf(context, stored.recommendation, stored.recommendation_bindings);
+  const result = withInterstitialFix(
+    localizedResult(
+      context.dependencies.catalog.result(
+        { ...stored, id: catalogId, checkpoint_id: catalogId },
+        "2026-10-30",
+      ),
+      context.locale,
+    ),
+    reason,
+    recommendation,
+  );
   return {
     checkpoint_id: rule.stableId,
     legacy_ids: [...rule.legacyIds],
@@ -436,7 +442,7 @@ const checkpointV4 = (context: Context, rule: VersionCheckpoint): CheckpointV4 |
     applicable: score.value.applicable,
     reason_code: safeReason(reason),
     details: textOf(context, stored.details, stored.details_bindings),
-    recommendation: textOf(context, stored.recommendation, stored.recommendation_bindings),
+    recommendation,
     why: textOf(context, stored.why, null),
     ...catalogParts(result, rule.stableId, context.domain),
     failure: failureOf(context, stored, result),

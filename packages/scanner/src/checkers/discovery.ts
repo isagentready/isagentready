@@ -21,6 +21,7 @@ import {
   robotMatchTarget,
   runParallel,
 } from "../helpers.ts";
+import { interstitialHost } from "../interstitial.ts";
 import { isJsonArray } from "../json.ts";
 import { randomToken } from "../nondeterminism.ts";
 import { type MissingPathResult, verifyMissingPath } from "../response-authenticity.ts";
@@ -219,6 +220,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         rules.botAccess,
         input.pageFailure,
         "page",
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       checkAiCrawlerDirectives(
         robots,
@@ -305,6 +307,8 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         exampleUrl,
         input.rules.botAccess,
         input.pageFailure,
+        "site",
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       authenticity[0],
       authenticity[1],

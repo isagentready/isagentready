@@ -7688,6 +7688,62 @@
       }
     },
     {
+      "id": "scanner_the_homepage_redirects_to_a_page_f1e9b4a1",
+      "context": null,
+      "msgid": "The homepage redirects to a page before the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina vóór de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_to_a_page_fe49af35",
+      "context": null,
+      "msgid": "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage verwijst door naar een pagina op %{host} die vóór de site komt, zoals een toestemmings- of inlogpagina. De scanner heeft die pagina gelezen en niet de site."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_5e003ccb",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_the_homepage_at_its_own_6db2aad7",
+      "context": null,
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
       "id": "scanner_some_ai_crawlers_cannot_fetch_this_6bdcde39",
       "context": null,
       "msgid": "Some AI crawlers cannot fetch this page: %{disallowed}. Full access: %{allowed}.",
@@ -8034,6 +8090,48 @@
         ],
         "nl": [
           "robots.txt kan AI-crawlers blokkeren voor deze pagina of voor een pagina waar deze pagina naar linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_to_a_page_a213e44c",
+      "context": null,
+      "msgid": "This page redirects to a page that comes before it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina verwijst door naar een pagina die ervoor komt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_this_page_redirects_to_a_page_33fbf747",
+      "context": null,
+      "msgid": "This page redirects to a page on %{host} that comes before it, such as a consent or login page. The scanner read that page and not this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Deze pagina verwijst door naar een pagina op %{host} die ervoor komt, zoals een toestemmings- of inlogpagina. De scanner heeft die pagina gelezen en niet deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_this_page_at_its_own_f3cba431",
+      "context": null,
+      "msgid": "Serve this page at its own address without a redirect to %{host}. If the other page asks for a login, make this page public. If it asks for consent, show that step on this page itself.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Toon deze pagina op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt de andere pagina om een login, maak deze pagina dan openbaar. Vraagt de andere pagina om toestemming, toon die stap dan op deze pagina zelf."
         ]
       }
     }

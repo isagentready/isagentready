@@ -12,6 +12,7 @@
  * Each blocker and each remedy is a message of the `scanner` catalog with
  * bindings. A test checks that each message has an English and a Dutch text.
  */
+import type { CheckpointResult as CatalogResult } from "@isagentready/scanner/checkpoint-catalog/result";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
@@ -74,7 +75,7 @@ export const remedyMessages = {
   },
 } as const satisfies Readonly<Record<GateRemedy, GateMessage>>;
 
-/** The blocker and the remedy of a homepage that the scanner did not receive, for one cause. */
+/** The blocker and the remedy of a homepage that the scanner could not read, for one cause. */
 interface PageFailureMessages {
   readonly blocker: GateMessage;
   readonly remedy: GateMessage;
@@ -82,12 +83,13 @@ interface PageFailureMessages {
 
 /**
  * The texts of checkpoint 1.8 for a homepage that the scanner did not
- * receive, by the cause in `observed.page_failure`. The blocker is the
+ * receive, or that is a page before the site (`interstitial`), by the cause
+ * in `observed.page_failure`. The blocker is the
  * details text of 1.8; the remedy is its advice with the rescan step. A cause
  * without its own texts ("other"), and a scan from before the cause existed,
  * keep the general messages.
  */
-const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
+export const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
   body_too_large: {
     blocker: {
       id: "scanner_a_response_for_the_homepage_the_eb8bd4f0",
@@ -157,6 +159,18 @@ const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
         "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the site again.",
     },
   },
+  interstitial: {
+    blocker: {
+      id: "scanner_the_homepage_redirects_to_a_page_fe49af35",
+      msgid:
+        "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+    },
+    remedy: {
+      id: "scanner_serve_the_homepage_at_its_own_6db2aad7",
+      msgid:
+        "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
+    },
+  },
 };
 
 const fieldOf = (value: unknown, key: string): unknown =>
@@ -172,16 +186,24 @@ const pageFailureOf = (checkpoint: StoredCheckpoint): PageFailureMessages | unde
     : undefined;
 };
 
-/** The bindings of a page failure message: the body limit when the message names it. */
+/** The bindings that a page failure message can name: the body limit and the host of the page before the site. */
+const failureBindingNames = ["limit", "host"] as const;
+
+/** The bindings of a page failure message: the stored value of each name in the message. */
 const failureBindings = (
   checkpoint: StoredCheckpoint,
   message: GateMessage,
-): Readonly<Record<string, string>> => {
-  const limit =
-    fieldOf(checkpoint.recommendation_bindings, "limit") ??
-    fieldOf(checkpoint.details_bindings, "limit");
-  return Str.includes("%{limit}")(message.msgid) && typeof limit === "string" ? { limit } : {};
-};
+): Readonly<Record<string, string>> =>
+  Rec.fromEntries(
+    Arr.flatMap(failureBindingNames, (name) => {
+      const value =
+        fieldOf(checkpoint.recommendation_bindings, name) ??
+        fieldOf(checkpoint.details_bindings, name);
+      return Str.includes(`%{${name}}`)(message.msgid) && typeof value === "string"
+        ? [[name, value] as const]
+        : [];
+    }),
+  );
 
 /** The remedy message of a failed gate and its bindings. */
 export const remedyMessageOf = (
@@ -193,6 +215,28 @@ export const remedyMessageOf = (
     ? { message: remedyMessages[remedy], bindings: {} }
     : { message: failure.remedy, bindings: failureBindings(checkpoint, failure.remedy) };
 };
+
+/** The expected state of 1.8 for a page before the site. That page itself answers with HTTP 200. */
+const interstitialExpected = "The home page of the site, without a redirect to another site";
+
+/**
+ * The catalog result of 1.8 for a page before the site. The catalog tells how
+ * to unblock bots, which does not help here, so the fix is the advice of the
+ * checkpoint itself, in the locale of the report. Every other result stays.
+ */
+export const withInterstitialFix = (
+  result: CatalogResult | null,
+  reasonCode: unknown,
+  advice: string | null,
+): CatalogResult | null =>
+  result === null || reasonCode !== "homepage_interstitial"
+    ? result
+    : {
+        ...result,
+        fix: { ...result.fix, summary: advice ?? "", steps: [] },
+        failure:
+          result.failure === null ? null : { ...result.failure, expected: interstitialExpected },
+      };
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {
   access_challenge: "allow_verified_agents",

@@ -28,8 +28,9 @@ export interface CheckerRules {
   readonly probeTimeout: "fail" | "not_measured";
   /**
    * 1.8 and the page fetch: `elixir` passes a page that the scanner did not
-   * receive (status 0); `gate` fails it with `page_unreachable` and fetches
-   * the homepage one more time before it concludes a fail.
+   * receive (status 0); `gate` fails it with `page_unreachable`, fails a page
+   * of another site that sends visitors back with `homepage_interstitial`, and
+   * fetches the homepage one more time before it concludes a fail.
    */
   readonly botAccess: "elixir" | "gate";
   /** 1.1: `elixir`, or the status rules of RFC 9309. */

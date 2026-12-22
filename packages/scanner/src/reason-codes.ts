@@ -104,6 +104,7 @@ export const fixedReasonCodes: ReadonlyArray<string> = [
   "headings_missing",
   "high_value_schema_incomplete",
   "high_value_schema_missing",
+  "homepage_interstitial",
   "hsts_max_age_invalid",
   "hsts_max_age_short",
   "hsts_missing",

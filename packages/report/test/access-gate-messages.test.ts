@@ -9,7 +9,7 @@ import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import scannerCatalog from "../../i18n/catalog/scanner.json";
-import { blockerMessages, remedyMessages } from "../src/access-gate.ts";
+import { blockerMessages, pageFailureMessages, remedyMessages } from "../src/access-gate.ts";
 
 const byId = new Map(Arr.map(scannerCatalog.messages, (message) => [message.id, message] as const));
 
@@ -28,6 +28,10 @@ const messages = [
     Rec.toEntries(remedyMessages),
     ([name, message]) => [`remedy ${name}`, message] as const,
   ),
+  ...Arr.flatMap(Rec.toEntries(pageFailureMessages), ([cause, { blocker, remedy }]) => [
+    [`blocker of ${cause}`, blocker] as const,
+    [`remedy of ${cause}`, remedy] as const,
+  ]),
 ];
 
 describe("the messages of the access gate", () => {
