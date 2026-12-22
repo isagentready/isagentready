@@ -148,7 +148,7 @@ describe("the run cache", () => {
     }),
   );
 
-  it.effect("keeps body text up to a total string length of 48 000 000 in one run", () =>
+  it.effect("keeps body text up to a total of 48 000 000 bytes in one run", () =>
     Effect.gen(function* () {
       const cache = newRunCache();
       const full = counted({ body: Str.repeat("x", 48_000_000) });
@@ -161,6 +161,51 @@ describe("the run cache", () => {
       yield* cached(cache, cache.texts, "extra", extra.request);
       expect(extra.runs.count).toBe(2);
       expect(cache.budget).toEqual({ entries: 1, bytes: 48_000_000 });
+    }),
+  );
+
+  it.effect("counts the UTF-8 bytes of body text, not its string length", () =>
+    Effect.gen(function* () {
+      const cache = newRunCache();
+      // One million characters of two bytes each.
+      const body = Str.repeat("\u00e9", 1_000_000);
+      for (let index = 0; index < 25; index += 1) {
+        yield* cached(cache, cache.texts, `page ${index}`, Effect.succeed({ body }));
+      }
+      expect(cache.budget).toEqual({ entries: 24, bytes: 48_000_000 });
+    }),
+  );
+
+  it.effect("counts the size of a parsed JSON answer, and at least 64 bytes", () =>
+    Effect.gen(function* () {
+      const text = Str.repeat("\u00e9", 1_000);
+      const json = { list: [text, { [text]: 1 }] };
+      const response = { status: 200, final_url: "", headers: {}, body: json };
+      const cache = newRunCache();
+      yield* cached(cache, cache.jsons, "value", Effect.succeed(json));
+      // The two texts have 2 000 bytes each. The rest of the JSON text is short.
+      expect(cache.budget.bytes).toBeGreaterThanOrEqual(4_000);
+      expect(cache.budget.bytes).toBeLessThan(4_100);
+      const { bytes } = cache.budget;
+      yield* cached(cache, cache.jsonResponses, "response", Effect.succeed(response));
+      expect(cache.budget.bytes).toBe(2 * bytes);
+      // The key "body" of a site value is not the body of a response.
+      yield* cached(cache, cache.jsons, "body", Effect.succeed({ body: "", rest: json }));
+      expect(cache.budget.bytes).toBeGreaterThan(3 * bytes);
+      const before = cache.budget.bytes;
+      yield* cached(cache, cache.jsons, "empty", Effect.succeed([]));
+      expect(cache.budget.bytes).toBe(before + 64);
+    }),
+  );
+
+  it.effect("counts a JSON answer with a very deep nesting", () =>
+    Effect.gen(function* () {
+      const depth = 900_000;
+      const text = Str.repeat("[", depth) + Str.repeat("]", depth);
+      const json = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Any))(text);
+      const cache = newRunCache();
+      yield* cached(cache, cache.jsons, "deep", Effect.succeed(json));
+      expect(cache.budget).toEqual({ entries: 1, bytes: 2 * depth });
     }),
   );
 

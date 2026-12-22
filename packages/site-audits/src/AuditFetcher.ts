@@ -43,8 +43,11 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Order from "effect/Order";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import { utf8 } from "./Crypto.ts";
 import { maxBodyBytes, normalizeCandidate, type RobotsState } from "./Crawler.ts";
 
 /** The bounds of the cache of one run. A response over them is not kept, and a next use fetches it again. */
@@ -77,6 +80,60 @@ export const newRunCache = (): RunCache => ({
   budget: { entries: 0, bytes: 0 },
 });
 
+/** The least that a result other than a body text counts. */
+const minResultBytes = 64;
+
+/**
+ * The UTF-8 bytes of a JSON value as compact JSON text, without the bytes of escapes. The
+ * loop has no recursion, so a site cannot overflow the stack with a deep nesting.
+ */
+const jsonBytes = (json: unknown): number => {
+  const open: Array<unknown> = [json];
+  let bytes = 0;
+  while (open.length > 0) {
+    const value = open.pop();
+    if (typeof value === "string") {
+      bytes += utf8(value).length + 2;
+    } else if (Arr.isArray(value)) {
+      bytes += 2 + Math.max(0, value.length - 1);
+      for (const item of value) {
+        open.push(item);
+      }
+    } else if (Predicate.isReadonlyObject(value)) {
+      const fields = Record.toEntries(value);
+      bytes += 2 + Math.max(0, fields.length - 1);
+      for (const [key, item] of fields) {
+        bytes += utf8(key).length + 3;
+        open.push(item);
+      }
+    } else {
+      bytes += String(value).length;
+    }
+  }
+  return bytes;
+};
+
+/** The bytes that a result counts: its body text, or its JSON value. A failure counts none. */
+const sizeOf = <A>(
+  cache: RunCache,
+  entries: Entries<A>,
+  exit: Exit.Exit<A, FetchError>,
+): number => {
+  if (Exit.isFailure(exit)) {
+    return 0;
+  }
+  const value: unknown = exit.value;
+  if (entries === cache.jsons) {
+    return Math.max(minResultBytes, jsonBytes(value));
+  }
+  if (typeof value !== "object" || value === null || !("body" in value)) {
+    return minResultBytes;
+  }
+  return typeof value.body === "string"
+    ? utf8(value.body).length
+    : Math.max(minResultBytes, jsonBytes(value.body));
+};
+
 /** Keeps a result in the cache when the bound allows it. */
 const remember = <A>(
   cache: RunCache,
@@ -84,7 +141,7 @@ const remember = <A>(
   key: string,
   exit: Exit.Exit<A, FetchError>,
 ) => {
-  const bytes = Exit.isSuccess(exit) ? sizeOf(exit.value) : 0;
+  const bytes = sizeOf(cache, entries, exit);
   const fits =
     cache.budget.entries < maxCacheEntries && cache.budget.bytes + bytes <= maxCacheBytes;
   if (fits && !entries.has(key)) {
@@ -100,7 +157,7 @@ const forget = <A>(cache: RunCache, entries: Entries<A>, key: string) => {
   if (known !== undefined) {
     entries.delete(key);
     cache.budget.entries -= 1;
-    cache.budget.bytes -= Exit.isSuccess(known) ? sizeOf(known.value) : 0;
+    cache.budget.bytes -= sizeOf(cache, entries, known);
   }
 };
 
@@ -189,12 +246,6 @@ const isResolverQuery = (url: string, auditOrigin: string): boolean => {
   const domain = Str.startsWith(host, "www.") ? Str.slice(host, 4) : host;
   return isAgentQuery(new URLSearchParams(parseUri(url).query ?? ""), domain);
 };
-
-/** The size that a cached response counts: the length of its body text. */
-const sizeOf = (value: unknown): number =>
-  typeof value === "object" && value !== null && "body" in value && typeof value.body === "string"
-    ? value.body.length
-    : 64;
 
 const bodySize = (body: string): number =>
   body.length > maxBodyBytes ? body.length : new TextEncoder().encode(body).length;
