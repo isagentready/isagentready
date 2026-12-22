@@ -6,6 +6,7 @@ import { Button } from "@isagentready/ui/core/button";
 import type { ReactElement } from "react";
 import { failureSuggestions } from "./copy.ts";
 import { cx } from "./cx.ts";
+import { RescanForm, type RescanTarget } from "./rescan-form.tsx";
 
 /** `error_description/2`. A canceled scan has no stored text. */
 const failureText = (page: ScanPage): string => {
@@ -129,11 +130,11 @@ const Outcome = ({
 /** `render_failed/1`. "Try Again" posts the domain to the scan form. */
 export const FailedView = ({
   page,
-  formAction,
+  rescan,
   locale,
 }: {
   readonly page: ScanPage;
-  readonly formAction: string;
+  readonly rescan: RescanTarget;
   readonly locale: string;
 }): ReactElement => (
   <div
@@ -148,9 +149,7 @@ export const FailedView = ({
       <FailureAlert page={page} />
       <Suggestions kind={page.scan.failure_kind} />
       <div className="mt-7 flex flex-wrap items-center gap-2.5">
-        <form action={formAction} method="post" data-rescan-form="">
-          <input type="hidden" name="scan[url]" value={page.domain} />
-          <input type="hidden" name="rescan" value="1" />
+        <RescanForm target={rescan}>
           <Button
             type="submit"
             variant="primary"
@@ -159,7 +158,7 @@ export const FailedView = ({
           >
             {m.web_try_again_79dded10()}
           </Button>
-        </form>
+        </RescanForm>
         <Button href={`/${locale}/`} variant="outline" className="min-h-11">
           {m.web_scan_another_site_6de272d8()}
         </Button>

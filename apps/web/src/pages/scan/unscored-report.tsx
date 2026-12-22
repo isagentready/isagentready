@@ -7,7 +7,7 @@ import type { ScanPage } from "@isagentready/scan-page/model";
 import { BotProtectionNote } from "@isagentready/ui/features/bot-protection-note";
 import { JourneyStrip, type JourneyStep } from "@isagentready/ui/features/journey-strip";
 import { RobotsGroupCard } from "@isagentready/ui/features/robots-group-card";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { currentIdentity } from "../scanner-identity.ts";
 import { cx } from "./cx.ts";
 import { internalDetailHref } from "./paths.ts";
@@ -29,6 +29,7 @@ import {
   sectionNote,
 } from "./report-figures.ts";
 import { outlinePill, pillButton } from "./report-header.tsx";
+import { RescanForm, type RescanTarget } from "./rescan-form.tsx";
 import type { Headline } from "./score-card.tsx";
 
 type RobotsPolicy = NonNullable<PageReport["access_gate"]["robots_policy"]>;
@@ -77,58 +78,53 @@ const chip =
   "inline-flex items-center rounded-full border px-[11px] py-[5px] font-mono text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em]";
 
 /** The outcome in place of the score, with the reason. */
-const Outcome = ({
-  report,
-  headline,
+export const Outcome = ({
+  label,
   blocked,
+  children,
 }: {
-  readonly report: PageReport;
-  readonly headline: Headline;
+  /** The outcome, for example "Not measurable". */
+  readonly label: string;
+  /** The access gate stopped the scan. */
   readonly blocked: boolean;
-}): ReactElement => {
-  const reason = report.access_gate.blocker?.message.text ?? reasonText(report.outcome.reason);
-  return (
-    <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-10">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {blocked && (
-          <p className="flex flex-wrap items-center gap-2">
-            <span
-              className={cx(chip, "border-[var(--field-border)] bg-base-300 text-base-content")}
-            >
-              {headline.missing}
-            </span>
-            <span
-              className={cx(chip, "border-score-low-text bg-score-low-text text-primary-content")}
-            >
-              {m.web_access_gate_failed_f45328e9()}
-            </span>
-          </p>
-        )}
-        <p
-          data-result-outcome=""
-          className="mt-4 font-display text-[44px] font-extrabold leading-[95%] tracking-[-0.04em] text-balance text-base-content sm:text-[72px] lg:mt-6 lg:text-[96px] lg:leading-[92%] lg:tracking-[-0.045em]"
-        >
-          {headline.missing}
+  /** The reason. */
+  readonly children: ReactNode;
+}): ReactElement => (
+  <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-10">
+    <div className="flex min-w-0 flex-1 flex-col">
+      {blocked && (
+        <p className="flex flex-wrap items-center gap-2">
+          <span className={cx(chip, "border-[var(--field-border)] bg-base-300 text-base-content")}>
+            {label}
+          </span>
+          <span
+            className={cx(chip, "border-score-low-text bg-score-low-text text-primary-content")}
+          >
+            {m.web_access_gate_failed_f45328e9()}
+          </span>
         </p>
-        <p className="mt-5 max-w-[660px] text-base leading-[155%] text-muted sm:text-[19px]">
-          {reason !== null && `${reason} `}
-          {blocked && m.web_we_could_not_get_a_fair_68cc1752()}
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3.5 lg:flex-col">
-        <span
-          className="flex size-20 items-center justify-center rounded-full border-4 border-base-content bg-base-200 font-display text-[44px] font-extrabold leading-none tracking-[-0.02em] text-base-content lg:size-[168px] lg:text-[92px]"
-          aria-hidden="true"
-        >
-          ?
-        </span>
-        <p className="text-[13px] leading-[18px] text-muted">
-          {m.web_no_score_no_grade_5b90010a()}
-        </p>
-      </div>
+      )}
+      <p
+        data-result-outcome=""
+        className="mt-4 font-display text-[44px] font-extrabold leading-[95%] tracking-[-0.04em] text-balance text-base-content sm:text-[72px] lg:mt-6 lg:text-[96px] lg:leading-[92%] lg:tracking-[-0.045em]"
+      >
+        {label}
+      </p>
+      <p className="mt-5 max-w-[660px] text-base leading-[155%] text-muted sm:text-[19px]">
+        {children}
+      </p>
     </div>
-  );
-};
+    <div className="flex shrink-0 items-center gap-3.5 lg:flex-col">
+      <span
+        className="flex size-20 items-center justify-center rounded-full border-4 border-base-content bg-base-200 font-display text-[44px] font-extrabold leading-none tracking-[-0.02em] text-base-content lg:size-[168px] lg:text-[92px]"
+        aria-hidden="true"
+      >
+        ?
+      </span>
+      <p className="text-[13px] leading-[18px] text-muted">{m.web_no_score_no_grade_5b90010a()}</p>
+    </div>
+  </div>
+);
 
 /** The bot protection that the scanner detected, named by the evidence of the scan. */
 const BotProtection = ({
@@ -167,15 +163,13 @@ const identityRows: ReadonlyArray<{ readonly label: () => string; readonly value
   ];
 
 /** What the owner of the site can do: let agents in, then rescan. */
-const Remedy = ({
-  report,
-  rescanAction,
-  domain,
+export const Remedy = ({
+  message,
+  rescan,
   locale,
 }: {
-  readonly report: PageReport;
-  readonly rescanAction: string | null;
-  readonly domain: string;
+  readonly message: string | undefined;
+  readonly rescan: RescanTarget | null;
   readonly locale: string;
 }): ReactElement => (
   <div
@@ -193,9 +187,7 @@ const Remedy = ({
         {m.web_let_agents_in_then_rescan_eac1fbfe()}
       </h4>
     </div>
-    <p className="mt-3.5 text-[15px] leading-[155%] text-base-content">
-      {report.access_gate.remedy?.message.text}
-    </p>
+    <p className="mt-3.5 text-[15px] leading-[155%] text-base-content">{message}</p>
     <dl className="mt-4 flex flex-col">
       {identityRows.map((row) => (
         <div
@@ -212,10 +204,8 @@ const Remedy = ({
       ))}
     </dl>
     <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
-      {rescanAction !== null && (
-        <form action={rescanAction} method="post" data-rescan-form="">
-          <input type="hidden" name="scan[url]" value={domain} />
-          <input type="hidden" name="rescan" value="1" />
+      {rescan !== null && (
+        <RescanForm target={rescan}>
           <button
             type="submit"
             className={cx(
@@ -226,7 +216,7 @@ const Remedy = ({
             <span className="ph-arrow-clockwise-bold size-[15px] shrink-0" aria-hidden="true" />
             {m.default_rescan_d0e12027()}
           </button>
-        </form>
+        </RescanForm>
       )}
       <a href={`/${locale}/scanner-identity`} className={outlinePill} data-scanner-identity-link="">
         {m.web_what_to_allowlist_1f48d0d7()}
@@ -262,11 +252,20 @@ const policyText = (policy: RobotsPolicy): string => {
 
 type Fact = { readonly id: string; readonly label: string; readonly value: string };
 
+/** The access gate of a site report or of a page report, and when the scan ended. */
+type GateReport = {
+  readonly gate: Pick<PageReport["access_gate"], "checkpoint" | "blocker" | "robots_policy">;
+  readonly reason: PageReport["outcome"]["reason"];
+  readonly completedAt: string | null;
+  /** The name of the page that the gate read, for example "Homepage". */
+  readonly pageLabel: string;
+};
+
 /** The facts of the access gate that the report holds. */
-const gateFacts = (report: PageReport, page: ScanPage): ReadonlyArray<Fact> => {
-  const { blocker, robots_policy: policy } = report.access_gate;
+const gateFacts = (report: GateReport): ReadonlyArray<Fact> => {
+  const { blocker, robots_policy: policy } = report.gate;
   const status = blocker?.http_status ?? null;
-  const moment = scanMoment(page.scan.completed_at);
+  const moment = scanMoment(report.completedAt);
   return [
     ...(status === null
       ? []
@@ -281,9 +280,9 @@ const gateFacts = (report: PageReport, page: ScanPage): ReadonlyArray<Fact> => {
       ? []
       : [
           {
-            id: "homepage",
-            label: m.web_homepage_90372b2b(),
-            value: gateFailure(report.outcome.reason),
+            id: "page",
+            label: report.pageLabel,
+            value: gateFailure(report.reason),
           },
         ]),
     ...(policy === null ? [] : [{ id: "robots", label: "robots.txt", value: policyText(policy) }]),
@@ -300,19 +299,17 @@ const gateFacts = (report: PageReport, page: ScanPage): ReadonlyArray<Fact> => {
   ];
 };
 
-const GateFacts = ({
+export const GateFacts = ({
   report,
-  page,
   locale,
   className,
 }: {
-  readonly report: PageReport;
-  readonly page: ScanPage;
+  readonly report: GateReport;
   readonly locale: string;
   readonly className?: string | undefined;
 }): ReactElement => {
-  const gate = report.access_gate.checkpoint;
-  const groups = report.access_gate.robots_policy?.groups ?? [];
+  const { checkpoint: gate, robots_policy: policy } = report.gate;
+  const groups = policy?.groups ?? [];
   return (
     <div
       data-robots-summary=""
@@ -330,7 +327,7 @@ const GateFacts = ({
         </span>
       </div>
       <dl className="mt-3.5 flex flex-col">
-        {gateFacts(report, page).map((fact) => (
+        {gateFacts(report).map((fact) => (
           <div key={fact.id} className="flex items-center border-t border-border py-3">
             <dt className="w-[116px] shrink-0 font-mono text-[10px] font-medium uppercase leading-3 tracking-[0.08em] text-muted">
               {fact.label}
@@ -381,7 +378,7 @@ const groupTitle = (group: RobotsGroup): { readonly title: string; readonly subt
 };
 
 /** The robots.txt groups that the AI crawlers follow, as the site wrote them. */
-const RobotsGroups = ({
+export const RobotsGroups = ({
   policy,
   challenged,
   locale,
@@ -443,20 +440,24 @@ export const UnscoredSummary = ({
   report,
   headline,
   page,
-  rescanAction,
+  rescan,
   locale,
 }: {
   readonly report: PageReport;
   readonly headline: Headline;
   readonly page: ScanPage;
-  readonly rescanAction: string | null;
+  readonly rescan: RescanTarget | null;
   readonly locale: string;
 }): ReactElement => {
   const blocked = report.outcome.status === "not_measurable";
   const policy = report.access_gate.robots_policy;
+  const reason = report.access_gate.blocker?.message.text ?? reasonText(report.outcome.reason);
   return (
     <>
-      <Outcome report={report} headline={headline} blocked={blocked} />
+      <Outcome label={headline.missing} blocked={blocked}>
+        {reason !== null && `${reason} `}
+        {blocked && m.web_we_could_not_get_a_fair_68cc1752()}
+      </Outcome>
       <div className="mt-12 flex flex-col gap-3.5">
         <h3 className="text-[15px] font-semibold leading-5 text-base-content">
           {blocked ? m.web_the_scan_stopped_at_the_gate_702b3d2b() : m.web_agent_journey_1d096d1c()}
@@ -476,14 +477,21 @@ export const UnscoredSummary = ({
           <div className="flex min-w-0 flex-col gap-4">
             <BotProtection report={report} domain={page.domain} />
             <Remedy
-              report={report}
-              rescanAction={rescanAction}
-              domain={page.domain}
+              message={report.access_gate.remedy?.message.text}
+              rescan={rescan}
               locale={locale}
             />
           </div>
         )}
-        <GateFacts report={report} page={page} locale={locale} />
+        <GateFacts
+          report={{
+            gate: report.access_gate,
+            reason: report.outcome.reason,
+            completedAt: page.scan.completed_at,
+            pageLabel: m.web_homepage_90372b2b(),
+          }}
+          locale={locale}
+        />
       </div>
       {policy !== null && (
         <RobotsGroups

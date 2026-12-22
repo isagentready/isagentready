@@ -9,6 +9,7 @@ import {
   type PageCategory,
   type PageCheckpoint,
   type PageReport,
+  type ReportResults,
 } from "./report-copy.ts";
 
 /** The heading of a report section. */
@@ -99,11 +100,12 @@ export const listText = (items: ReadonlyArray<string>): string =>
     ? items.join("")
     : `${items.slice(0, -1).join(", ")} ${m.web_and_5f7cbb84()} ${items.at(-1) ?? ""}`;
 
-export const allCheckpoints = (report: PageReport): ReadonlyArray<PageCheckpoint> =>
-  report.categories.flatMap((category) => category.checkpoints);
+export const allCheckpoints = (
+  report: Pick<ReportResults, "categories">,
+): ReadonlyArray<PageCheckpoint> => report.categories.flatMap((category) => category.checkpoints);
 
 /** The line with the number of checkpoints and their results. */
-export const checkpointLine = (report: PageReport): string => {
+export const checkpointLine = (report: Pick<ReportResults, "categories">): string => {
   const checkpoints = allCheckpoints(report);
   const counts = countResults(checkpoints);
   return m.web_count_checkpoint_results_9bd07178({
@@ -128,7 +130,7 @@ export const categoryOutcome = (checkpoints: ReadonlyArray<PageCheckpoint>): str
  * gives the detail and the state of a step from its categories.
  */
 export const passedJourney = (
-  report: PageReport,
+  report: Pick<PageReport, "access_gate"> & Pick<ReportResults, "categories" | "journey">,
   describe: (categories: ReadonlyArray<PageCategory>) => Pick<JourneyStep, "detail" | "state">,
 ): ReadonlyArray<JourneyStep> => [
   {

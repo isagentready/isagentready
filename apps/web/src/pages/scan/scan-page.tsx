@@ -6,11 +6,9 @@
  */
 import { m } from "@isagentready/i18n";
 import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
-import type { ScanPhase } from "@isagentready/scan-progress/client";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Callout } from "@isagentready/ui/atoms/callout";
 import { Flash } from "@isagentready/ui/core/flash";
-import { useRouter } from "@tanstack/react-router";
 import {
   useEffect,
   useRef,
@@ -19,6 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { arrivalText, useArrival } from "./arrival.ts";
 import { scanLimitText } from "./copy.ts";
 import { FailedView } from "./failed-view.tsx";
 import type { LeadFormState } from "./lead-form.tsx";
@@ -146,49 +145,6 @@ type ScanPageViewProps = {
   readonly failure?: PageFailure | null | undefined;
 };
 
-/** The text of the live region when a scan ends while the visitor watches. */
-const arrivalText = (phase: ScanPhase | null): string => {
-  switch (phase) {
-    case "completed":
-      return m.web_the_result_is_ready_14b2096c();
-    case "failed":
-      return m.web_scan_failed_afb22a17();
-    case "canceled":
-      return m.default_scan_canceled_8de1a53d();
-    default:
-      return "";
-  }
-};
-
-/** A scan that ends while the visitor watches: the end state, the reload and the focus. */
-const useArrival = (
-  page: ScanPage,
-): {
-  readonly arrival: ScanPhase | null;
-  readonly reload: () => void;
-  readonly onTerminal: (phase: ScanPhase) => void;
-} => {
-  const router = useRouter();
-  const [arrival, setArrival] = useState<ScanPhase | null>(null);
-  const reload = (): void => {
-    void router.invalidate();
-  };
-  const status = page.scan.status;
-  useEffect(() => {
-    if (arrival === "completed" && status === "completed") {
-      document.getElementById("result-heading")?.focus();
-    }
-  }, [arrival, status, page.scan.id]);
-  return {
-    arrival,
-    reload,
-    onTerminal: (phase) => {
-      setArrival(phase);
-      reload();
-    },
-  };
-};
-
 type ViewProps = Omit<ScanPageViewProps, "model"> & { readonly page: ScanPage };
 
 /** The width and the padding of a state without a header on the page wash. */
@@ -208,7 +164,7 @@ const FinishedView = ({
     return (
       <div className={narrowState}>
         {notice}
-        <FailedView page={page} formAction={action} locale={locale} />
+        <FailedView page={page} rescan={{ action, url: page.domain }} locale={locale} />
       </div>
     );
   }
@@ -220,7 +176,7 @@ const FinishedView = ({
       site={site}
       lens={lens}
       onLens={setLens}
-      rescanAction={page.snapshot ? null : action}
+      rescan={page.snapshot ? null : { action, url: page.domain }}
       leadState={post?.kind === "lead" ? post.state : undefined}
       notice={notice}
     />
@@ -247,7 +203,7 @@ const usePostRescanNotice = (
 
 const ScanView = (props: ViewProps): ReactElement => {
   const { page, post } = props;
-  const arrival = useArrival(page);
+  const arrival = useArrival(page.scan);
   const rescan = useRescan(page.domain, arrival.reload);
   const postNotice = usePostRescanNotice(page.domain, post);
   const notice = rescan.notice ?? postNotice.notice;

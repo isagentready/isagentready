@@ -1149,7 +1149,7 @@ describe("contract 4.0", () => {
           page={model}
           lens={lens}
           onLens={() => undefined}
-          rescanAction="/en/scan"
+          rescan={{ action: "/en/scan", url: "example.com" }}
           notice={null}
         />
       </RouterContextProvider>,
