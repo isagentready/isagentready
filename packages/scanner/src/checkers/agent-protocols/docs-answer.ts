@@ -38,6 +38,7 @@ import { elixirFloatText } from "./extended-support.ts";
 import type { DocsAnswerModule, DocsPage, Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
 import { limitText } from "../../site-values.ts";
+import { trimTrailingSlashes } from "../../text.ts";
 
 const id = "4.30";
 const name = "Docs pages that answer";
@@ -89,7 +90,6 @@ const fetchPage = (url: string, get: PageGet): Probe<DocsPage> =>
   );
 
 /** `String.trim_trailing(path, "/")`: removes every trailing slash. */
-const trimTrailingSlashes = (path: string): string => Str.replace(path, /\/+$/, "");
 
 const normalize = (path: string | undefined): string =>
   path === undefined ? "/" : trimTrailingSlashes(path);

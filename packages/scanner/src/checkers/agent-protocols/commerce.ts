@@ -17,6 +17,7 @@ import { field, isNonEmptyObject } from "./extended-support.ts";
 import { hasFormActionPath } from "./markup-scan.ts";
 import type { CommerceModule, JsonObject, Probe } from "./module.ts";
 import { isNonEmptyString, isValidHttpUrl } from "./support.ts";
+import { trimTrailingSlashes } from "../../text.ts";
 
 // ── Commerce detection ───────────────────────────────────────────────────
 
@@ -408,7 +409,6 @@ const ap2CodeExample =
   '{\n  "name": "My Agent",\n  "extensions": [\n    {\n      "uri": "https://google.github.io/A2A/extensions/ap2",\n      "description": "Supports Agent Payments Protocol",\n      "required": false\n    }\n  ]\n}';
 
 /** `String.trim_trailing(uri, "/")`: removes every trailing slash. */
-const trimTrailingSlashes = (value: string): string => Str.replace(value, /\/+$/, "");
 
 const referenceAp2 = "https://github.com/google-agentic-commerce/ap2/v1";
 const capabilityExample = `{"capabilities":{"extensions":[{"uri":"${referenceAp2}"}]}}`;
