@@ -209,10 +209,12 @@ const Brand = ({ name }: { readonly name: string }): ReactElement => (
   </div>
 );
 
-/** A line between two items of the bottom row. A phone wraps the row, so it shows no line. */
-const Divider = (): ReactElement => (
-  <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border max-sm:hidden" />
-);
+/**
+ * Draws a line before an item of the bottom row, in the middle of the gap. The row clips the
+ * line of an item at the start of a line, so a line never stands alone at a line edge.
+ */
+const dividedClass =
+  "relative before:absolute before:top-1/2 before:-left-[7.5px] before:h-3.5 before:w-px before:-translate-y-1/2 before:bg-border";
 
 /** A hyphenated name, for example "2027-01" or "AGPL-3.0". */
 const hyphenatedName = /([\p{L}\p{N}.]+(?:-[\p{L}\p{N}.]+)+)/u;
@@ -285,19 +287,21 @@ export const Footer = ({
               }),
             )}
           </p>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+          <div className="-m-1 flex flex-wrap items-center gap-x-3.5 gap-y-3 overflow-hidden p-1">
             <LegalLinks locale={locale} extra={legalExtra} />
-            <Divider />
-            <a
-              href={sourceCodeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cx("font-semibold text-base-content", focusClass, touchTarget)}
-            >
-              GitHub
-            </a>
-            <Divider />
-            <span>{keepNamesWhole(m.web_methodology_2027_01_report_4_0_05467b39())}</span>
+            <span className={cx("flex", dividedClass)}>
+              <a
+                href={sourceCodeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cx("font-semibold text-base-content", focusClass, touchTarget)}
+              >
+                GitHub
+              </a>
+            </span>
+            <span className={dividedClass}>
+              {keepNamesWhole(m.web_methodology_2027_01_report_4_0_05467b39())}
+            </span>
           </div>
         </div>
       </div>
