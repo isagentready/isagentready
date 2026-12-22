@@ -12,6 +12,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { noFeatures, type ServerFeatures } from "../config/features.ts";
 import { APP_URI } from "./appView.ts";
 import { SCORECARD_TOOL_URI } from "./scorecard.ts";
 
@@ -470,8 +471,7 @@ export interface McpScope {
   readonly hasBearer: boolean;
   readonly readOnly: boolean;
   readonly toolsets: ReadonlyArray<Toolset> | undefined;
-  /** Whether the server has the app view (`MCP_APP_ENABLED`). */
-  readonly app: boolean;
+  readonly features: ServerFeatures;
 }
 
 const VALID_TOOLSETS: ReadonlyArray<Toolset> = ["scans", "checkpoints", "monitoring", "app"];
@@ -499,15 +499,18 @@ export const isToolInQueryScope = (definition: ToolDefinition, scope: McpScope):
   return true;
 };
 
-/** `tools/1`: the tools of one delivery channel. `app` adds the entry tools of the app view. */
-export const tools = (channel: Channel, app = false): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(app ? [...TOOLS, ...APP_TOOLS] : TOOLS, (definition) =>
+/** `tools/1`: the tools of one delivery channel. `mcpApp` adds the entry tools of the app view. */
+export const tools = (
+  channel: Channel,
+  features: ServerFeatures = noFeatures,
+): ReadonlyArray<ToolDefinition> =>
+  Arr.filter(features.mcpApp ? [...TOOLS, ...APP_TOOLS] : TOOLS, (definition) =>
     Arr.contains(definition._meta["io.isagentready/channels"], channel),
   );
 
 /** The MCP tools visible to a caller after bearer, `read_only`, and `toolsets` scoping. */
 export const scopedMcpTools = (scope: McpScope): ReadonlyArray<ToolDefinition> =>
-  Arr.filter(tools("mcp", scope.app), (definition) => {
+  Arr.filter(tools("mcp", scope.features), (definition) => {
     if (definition._meta["io.isagentready/auth"] === "owner_bearer" && !scope.hasBearer) {
       return false;
     }
@@ -558,9 +561,9 @@ export const mcpInstructions = (enabled: ReadonlyArray<ToolDefinition>): string 
 export const toolOf = (
   name: string,
   channel: Channel,
-  app = false,
+  features: ServerFeatures = noFeatures,
 ): Option.Option<ToolDefinition> =>
-  Arr.findFirst(tools(channel, app), (definition) => definition.name === name);
+  Arr.findFirst(tools(channel, features), (definition) => definition.name === name);
 
 interface Skill {
   readonly name: string;
@@ -728,10 +731,10 @@ export const skillsIndex = (baseUrl: string): Effect.Effect<JsonObject> =>
   );
 
 /** `tools_markdown/0`: one line per MCP tool. */
-export const toolsMarkdown = (app = false): string =>
+export const toolsMarkdown = (features: ServerFeatures = noFeatures): string =>
   Arr.join(
     Arr.map(
-      tools("mcp", app),
+      tools("mcp", features),
       (definition) => `- \`${definition.name}\`: ${definition.description}`,
     ),
     "\n",

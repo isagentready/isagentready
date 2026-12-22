@@ -36,8 +36,8 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import { baseUrlOf, type Site } from "../discovery/sites.ts";
-import { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
+import { baseUrlOf } from "../discovery/sites.ts";
+import type { ApiRateLimit } from "../http/handlers/scanHandlers.ts";
 import {
   checkpointCatalog,
   loadReadableScan,
@@ -45,27 +45,24 @@ import {
   reportBuilder,
 } from "../reports/builder.ts";
 import { type ComparisonOutcome, fetchOrStartComparison } from "../scans/comparison.ts";
-import { type InitiationSettings, initiateScans, type ScanWorkflows } from "../scans/initiation.ts";
+import { initiateScans, type ScanWorkflows } from "../scans/initiation.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
-import { APP_ENTRIES, type McpScope } from "./agentContract.ts";
+import { APP_ENTRIES } from "./agentContract.ts";
 import { monitoringTool } from "./monitoringTools.ts";
 import { rateLimited, reasonedToolError, toolError, toolJson } from "./results.ts";
 import { type Fields, isFields } from "./protocol.ts";
-
-/** What a tool call knows of its request. */
-export interface ToolContext {
-  readonly site: Site;
-  readonly clientIp: string;
-  /** `bearer_token/1`: the token of `Authorization: Bearer <token>`, or `""`. */
-  readonly bearer: string;
-  readonly scope: McpScope;
-  readonly settings: InitiationSettings;
-  /** `_meta["openai/locale"]` of the tool call: the language of the person, when the host gives it. */
-  readonly callLocale?: string | undefined;
-}
+import {
+  BURST_LIMITED,
+  burstAllowed,
+  isFailingStatus,
+  logRefused,
+  parseLocale,
+  parseOnlyFailing,
+  type ToolContext,
+} from "./toolCall.ts";
 
 /** `internal_tool_error/2` with the contracts of `PublicError`. */
 const internalToolError = (code: "scan_failed" | "comparison_failed"): Fields => {
@@ -79,21 +76,6 @@ const internalToolError = (code: "scan_failed" | "comparison_failed"): Fields =>
     isError: true,
   };
 };
-
-const BURST_LIMITED = rateLimited(60);
-
-/**
- * Logs a tool call that a limit refused. The answer to the client is an HTTP 200 with a tool error,
- * so no status shows it. `hourly` is the scan quota of the client address. The line holds no address.
- */
-const logRefused = (tool: "scan_website" | "compare_websites", bucket: "burst" | "hourly") =>
-  Effect.logInfo("MCP call refused").pipe(Effect.annotateLogs({ tool, bucket }));
-
-/** The burst limit of the scan endpoints, with the key of `POST /api/v1/scan`. */
-const burstAllowed = (context: ToolContext) =>
-  Effect.flatMap(Effect.service(ApiRateLimit), (limiter) =>
-    limiter.allow(`scan:${context.clientIp}`),
-  );
 
 /** The `not_found` state of `call_get_scan_results/3`. */
 const notFound = (domain: string): Fields =>
@@ -111,8 +93,6 @@ interface ReportRequestOptions {
   readonly locale: Locale;
   readonly onlyFailing: boolean;
 }
-
-const isFailingStatus = (status: string): boolean => status === "fail" || status === "partial";
 
 const onlyFailingV4 = (report: ReportV4): ReportV4 => ({
   ...report,
@@ -136,18 +116,6 @@ const parseContractVersion = (value: unknown): Result.Result<ContractVersion, st
     ? Result.succeed("4.0")
     : Result.fail("contract_version must be 3.2 or 4.0");
 };
-
-const parseLocale = (value: unknown): Result.Result<Locale, string> => {
-  if (value === undefined || value === "en") {
-    return Result.succeed("en");
-  }
-  return value === "nl" ? Result.succeed("nl") : Result.fail("locale must be en or nl");
-};
-
-const parseOnlyFailing = (value: unknown): Result.Result<boolean, string> =>
-  value === undefined || typeof value === "boolean"
-    ? Result.succeed(value === true)
-    : Result.fail("only_failing must be a boolean");
 
 const reportOptions = (args: Fields): Result.Result<ReportRequestOptions, string> =>
   Result.flatMap(parseContractVersion(args["contract_version"]), (contractVersion) =>

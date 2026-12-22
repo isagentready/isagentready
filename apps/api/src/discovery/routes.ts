@@ -16,11 +16,11 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import type { ServerFeatures } from "../config/features.ts";
 import { notModified } from "../http/frame/conditional.ts";
 import { encodeJson } from "../http/frame/json.ts";
 import { contractDocument } from "../http/contract/document.ts";
 import { notAcceptable, requestAcceptsJson } from "../http/frame/negotiation.ts";
-import type { RouteSettings } from "../http/services.ts";
 import {
   agentCard,
   agentsDirectory,
@@ -156,10 +156,9 @@ const openApi = (pageScans: boolean) =>
  * The discovery routes. `mcpApp` lists the entry tools and the resource of the app view.
  * `pageScans` lists the page scan endpoints in `/openapi.json`.
  */
-export const discoveryRoutes = ({
-  mcpApp,
-  pageScans,
-}: Pick<RouteSettings, "mcpApp" | "pageScans">): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
+export const discoveryRoutes = (
+  features: ServerFeatures,
+): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
   Layer.mergeAll(
     wellKnown("/.well-known/agent.json", (site) => json(agentCard(site), "application/json")),
     wellKnown("/.well-known/agent-card.json", (site) => json(agentCard(site), "application/json")),
@@ -177,12 +176,12 @@ export const discoveryRoutes = ({
     ),
     wellKnown("/.well-known/ai-catalog.json", (site) => json(aiCatalog(site), "application/json")),
     wellKnown("/.well-known/mcp.json", (site) =>
-      json(mcpDocument(site, mcpApp), "application/json"),
+      json(mcpDocument(site, features), "application/json"),
     ),
     skillsIndexRoute("/.well-known/agent-skills/index.json"),
     skillsIndexRoute("/.well-known/skills/index.json"),
     skillRoute,
     markdown("/auth.md", authMarkdown),
-    markdown("/AGENTS.md", (site) => agentsMarkdown(site, mcpApp)),
-    openApi(pageScans),
+    markdown("/AGENTS.md", (site) => agentsMarkdown(site, features)),
+    openApi(features.pageScans),
   );
