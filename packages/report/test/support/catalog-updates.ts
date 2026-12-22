@@ -13,6 +13,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import { isFields } from "../../src/values.ts";
@@ -41,7 +42,7 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       ],
       [
         "/.well-known/agent-card.json | jq -e '.name and .url'",
-        "/.well-known/agent-card.json | jq -e '.name and .description and .version and (.capabilities | length > 0) and any(.supportedInterfaces[]?; .url and .protocolBinding and .protocolVersion)'",
+        '/.well-known/agent-card.json | jq -e \'all(.name, .description, .version; type == "string" and length > 0) and (.capabilities | type == "object" and length > 0) and any(.supportedInterfaces[]?; (.url | type == "string" and startswith("https://")) and (.protocolBinding | IN("JSONRPC", "GRPC", "HTTP+JSON")) and (.protocolVersion | type == "string" and length > 0))\'',
       ],
     ],
   },
@@ -183,7 +184,7 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       ],
       [
         "/.well-known/mcp/server-card.json | jq -e '.serverInfo.name or .name'",
-        "/mcp/server-card | jq -e '.name and .version and (.remotes | length > 0)'",
+        '/mcp/server-card | jq -e \'all(.name, .version; type == "string" and length > 0) and any(.remotes[]?; .type == "streamable-http" and (.url | type == "string" and startswith("https://")))\'',
       ],
       ["https://spec.modelcontextprotocol.io", "https://modelcontextprotocol.io/specification"],
       ["SEP-1649 server card", "SEP-2127 MCP Server Cards"],
@@ -224,7 +225,7 @@ const catalogUpdates: ReadonlyArray<CatalogUpdate> = [
       ],
       [
         "/.well-known/mcp/server-card.json | jq -e '.serverInfo and .transport and .capabilities'",
-        "/mcp/server-card | jq -e '.name and .version and .description and (.remotes | length > 0) and .capabilities and .auth'",
+        '/mcp/server-card | jq -e \'all(.name, .version, .description; type == "string" and length > 0) and any(.remotes[]?; .type == "streamable-http" and (.url | type == "string" and startswith("https://"))) and (.capabilities | type == "object" and length > 0) and .auth != null\'',
       ],
       ["https://spec.modelcontextprotocol.io", "https://modelcontextprotocol.io/specification"],
       ["SEP-1649 server card", "SEP-2127 MCP Server Cards"],
@@ -344,26 +345,56 @@ const codeLines = (code: string): string =>
     "",
   );
 
-/** Each form of `from` in an output, once: the escaped form is often the text itself. */
-const replaced = (text: string, [from, to]: readonly [string, string]): string =>
-  Arr.reduce(
+/** The special characters of a regular expression. */
+const regexSpecial = /[.*+?^${}()|[\]\\]/g;
+
+const literal = (text: string): string => Str.replace(regexSpecial, "\\$&")(text);
+
+/** Each form of each pair, once and longest first: the code block, the escaped text and the text. */
+const formsOf = (pairs: Pairs): Pairs =>
+  Arr.sort(
     Arr.dedupeWith(
-      [
-        [codeLines(from), codeLines(to)],
-        [escaped(from), escaped(to)],
-        [from, to],
-      ] as const,
-      (left, right) => left[0] === right[0],
+      Arr.flatMap(pairs, ([from, to]) => [
+        [codeLines(from), codeLines(to)] as const,
+        [escaped(from), escaped(to)] as const,
+        [from, to] as const,
+      ]),
+      (left: readonly [string, string], right: readonly [string, string]) => left[0] === right[0],
     ),
-    text,
-    (out, [old, current]) => Str.replaceAll(old, current)(out),
+    Order.mapInput(Order.flip(Order.Number), ([from]: readonly [string, string]) => from.length),
   );
+
+/**
+ * One pass over `text`: each found form changes one time. A current text
+ * can hold its old text, so a second pass would change it again.
+ */
+const replacedOnce = (pairs: Pairs, text: string): string => {
+  const forms = formsOf(pairs);
+  if (forms.length === 0) {
+    return text;
+  }
+  const lookup = new Map(forms);
+  // `split` with one capture group gives the text between the forms at even
+  // indexes and each found form at odd indexes.
+  const pattern = new RegExp(
+    `(${Arr.join(
+      Arr.map(forms, ([from]) => literal(from)),
+      "|",
+    )})`,
+  );
+  return Arr.join(
+    Arr.map(Str.split(text, pattern), (part, index) =>
+      index % 2 === 1 ? (lookup.get(part) ?? part) : part,
+    ),
+    "",
+  );
+};
 
 const updatedText = (pairs: Pairs, text: string): string =>
   Option.match(
     Arr.findFirst(pairs, ([from]) => from === text),
     {
-      onNone: () => Arr.reduce(pairs, text, replaced),
+      onNone: () => replacedOnce(pairs, text),
       onSome: ([, to]) => to,
     },
   );
@@ -391,6 +422,10 @@ const isMarkdown = (text: string): boolean => Str.startsWith("# AI Agent Readine
 /** The keys that hold inputs of the oracle. Their texts stay as they are. */
 const inputKeys: ReadonlySet<string> = new Set(["input", "left", "right"]);
 
+/** A stable checkpoint id (`ia.ai-catalog`) or a legacy id (`4.21`, `te.5`). */
+const isCheckpointId = (id: string): boolean =>
+  /^(?:ia\.[a-z0-9-]+|(?:[0-9]+|te)\.[0-9]+)$/.test(id);
+
 const checkpointIdOf = (value: Readonly<Record<string, unknown>>): string | undefined => {
   const id = value["checkpoint_id"] ?? value["id"];
   return typeof id === "string" ? id : undefined;
@@ -406,8 +441,9 @@ const updated = (value: unknown, pairs: Pairs): unknown => {
   if (!isFields(value)) {
     return value;
   }
+  // A checkpoint gets the pairs of its own id only, also inside another checkpoint.
   const id = checkpointIdOf(value);
-  const scoped = id === undefined ? pairs : [...pairs, ...pairsOf(id)];
+  const scoped = id !== undefined && isCheckpointId(id) ? pairsOf(id) : pairs;
   return Rec.fromEntries(
     Arr.map(Rec.toEntries(value), ([key, item]) =>
       inputKeys.has(key) ? ([key, item] as const) : ([key, updated(item, scoped)] as const),

@@ -48,7 +48,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/mcp/server-card | jq -e '.name and .version and .description and (.remotes | length > 0) and .capabilities and .auth'",
+    "command": "curl -sf https://{domain}/mcp/server-card | jq -e 'all(.name, .version, .description; type == \"string\" and length > 0) and any(.remotes[]?; .type == \"streamable-http\" and (.url | type == \"string\" and startswith(\"https://\"))) and (.capabilities | type == \"object\" and length > 0) and .auth != null'",
     "expect": "exit code 0"
   },
   "lifecycle": {

@@ -44,7 +44,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and .description and .version and (.capabilities | length > 0) and any(.supportedInterfaces[]?; .url and .protocolBinding and .protocolVersion)'",
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e 'all(.name, .description, .version; type == \"string\" and length > 0) and (.capabilities | type == \"object\" and length > 0) and any(.supportedInterfaces[]?; (.url | type == \"string\" and startswith(\"https://\")) and (.protocolBinding | IN(\"JSONRPC\", \"GRPC\", \"HTTP+JSON\")) and (.protocolVersion | type == \"string\" and length > 0))'",
     "expect": "exit code 0"
   },
   "lifecycle": {

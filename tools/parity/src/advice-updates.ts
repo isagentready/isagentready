@@ -81,7 +81,7 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     id: "4.4",
     field: "code_example",
     from: '/mcp"},\n  "capabilities": {"tools": {"listChanged": false}}\n}',
-    to: '/mcp"}]\n}',
+    to: '/mcp"}],\n  "capabilities": {"tools": {}},\n  "auth": {"type": "oauth2"}\n}',
   },
   {
     id: "4.11",
@@ -143,6 +143,51 @@ const adviceUpdates: ReadonlyArray<AdviceUpdate> = [
     field: "code_example",
     from: '; includeSubDomains; preload"',
     to: '; includeSubDomains"',
+  },
+  {
+    id: "4.4",
+    field: "recommendation",
+    from: "Migrate to the SEP-1649 server card schema with top-level name/serverInfo, transport object, and capabilities.",
+    to: "Migrate to an SEP-2127 server card with name, version, description and remotes, at the MCP endpoint followed by /server-card.",
+  },
+  {
+    id: "4.4",
+    field: "recommendation",
+    from: "Add a top-level name or serverInfo.name and a transport object per SEP-1649.",
+    to: "Add a top-level name and a remotes entry with a streamable-http URL, as SEP-2127 describes.",
+  },
+  {
+    id: "4.4",
+    field: "recommendation",
+    from: "Create an MCP server card at /.well-known/mcp/server-card.json following SEP-1649 (serverInfo.name, transport, capabilities).",
+    to: "Publish an SEP-2127 server card (name, version, description, remotes) at the MCP endpoint followed by /server-card.",
+  },
+  {
+    id: "4.18",
+    field: "recommendation",
+    from: "Publish a SEP-1649 style server card with serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth metadata, and a short description or usage instructions.",
+    to: "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
+  },
+  {
+    id: "4.11",
+    field: "details",
+    from: "(cloudflare/agent-skills-discovery-rfc index.schema.json)",
+    to: "(https://schemas.agentskills.io/discovery/0.2.0/schema.json)",
+  },
+  {
+    id: "4.11",
+    field: "recommendation",
+    from: "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json",
+    to: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  },
+  // DNS-AID: the index record points to the agent registry. The recorded
+  // texts are templates, so `%{zone}` stays as it is. The code example holds
+  // the real zone and has no fixed text to update.
+  {
+    id: "1.14",
+    field: "recommendation",
+    from: "for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve.",
+    to: "that points to the registry of your agents, for example your AI Catalog.",
   },
 ];
 
