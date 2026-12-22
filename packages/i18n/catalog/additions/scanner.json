@@ -6104,6 +6104,90 @@
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding."
         ]
       }
+    },
+    {
+      "id": "scanner_make_each_response_for_the_homepage_999d0ee1",
+      "context": null,
+      "msgid": "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor de homepage, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_redirect_https_requests_to_an_https_f92b00e2",
+      "context": null,
+      "msgid": "Redirect HTTPS requests to an HTTPS URL. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur HTTPS-verzoeken door naar een HTTPS-URL. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_homepage_answer_after_at_f55c6115",
+      "context": null,
+      "msgid": "Make the homepage answer after at most a few redirects, without a loop. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat de homepage na hooguit een paar doorverwijzingen antwoorden, zonder lus. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_6698c533",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) en de TLS-configuratie van de server. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_sends_the_02c26a1b",
+      "context": null,
+      "msgid": "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat de server de volledige pagina verstuurt, en dat de server, het CDN of de firewall geen verbindingen van geautomatiseerde clients sluit. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_a_valid_content_length_the_5b9f0bac",
+      "context": null,
+      "msgid": "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de site daarna opnieuw."
+        ]
+      }
     }
   ]
 }

@@ -74,39 +74,88 @@ export const remedyMessages = {
   },
 } as const satisfies Readonly<Record<GateRemedy, GateMessage>>;
 
+/** The blocker and the remedy of a homepage that the scanner did not receive, for one cause. */
+interface PageFailureMessages {
+  readonly blocker: GateMessage;
+  readonly remedy: GateMessage;
+}
+
 /**
- * The advice of checkpoint 1.8 for a homepage that the scanner did not
- * receive, by the cause in `observed.page_failure`. A cause without its own
- * advice ("other") keeps the message of the remedy.
+ * The texts of checkpoint 1.8 for a homepage that the scanner did not
+ * receive, by the cause in `observed.page_failure`. The blocker is the
+ * details text of 1.8; the remedy is its advice with the rescan step. A cause
+ * without its own texts ("other"), and a scan from before the cause existed,
+ * keep the general messages.
  */
-const pageFailureMessages: Readonly<Record<string, GateMessage>> = {
+const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
   body_too_large: {
-    id: "scanner_make_each_response_for_the_homepage_3276a315",
-    msgid:
-      "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+    blocker: {
+      id: "scanner_a_response_for_the_homepage_the_eb8bd4f0",
+      msgid:
+        "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+    },
+    remedy: {
+      id: "scanner_make_each_response_for_the_homepage_999d0ee1",
+      msgid:
+        "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files. Then scan the site again.",
+    },
   },
   redirect_downgrade: {
-    id: "scanner_redirect_https_requests_to_an_https_dba399fa",
-    msgid: "Redirect HTTPS requests to an HTTPS URL.",
+    blocker: {
+      id: "scanner_the_homepage_redirects_from_https_to_d9e72537",
+      msgid:
+        "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+    },
+    remedy: {
+      id: "scanner_redirect_https_requests_to_an_https_f92b00e2",
+      msgid: "Redirect HTTPS requests to an HTTPS URL. Then scan the site again.",
+    },
   },
   redirect_limit: {
-    id: "scanner_make_the_homepage_answer_after_at_3db8ee91",
-    msgid: "Make the homepage answer after at most a few redirects, without a loop.",
+    blocker: {
+      id: "scanner_the_homepage_redirects_in_a_loop_33356225",
+      msgid:
+        "The homepage redirects in a loop or too many times, so the scanner did not reach a page.",
+    },
+    remedy: {
+      id: "scanner_make_the_homepage_answer_after_at_f55c6115",
+      msgid:
+        "Make the homepage answer after at most a few redirects, without a loop. Then scan the site again.",
+    },
   },
   tls_error: {
-    id: "scanner_check_the_tls_certificate_valid_not_2c14daff",
-    msgid:
-      "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+    blocker: {
+      id: "scanner_the_tls_connection_to_the_site_fe5b33c3",
+      msgid: "The TLS connection to the site failed, so the scanner did not receive the page.",
+    },
+    remedy: {
+      id: "scanner_check_the_tls_certificate_valid_not_6698c533",
+      msgid:
+        "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server. Then scan the site again.",
+    },
   },
   connection_closed: {
-    id: "scanner_check_that_the_server_sends_the_fd764c67",
-    msgid:
-      "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+    blocker: {
+      id: "scanner_the_server_closed_the_connection_before_f7183482",
+      msgid: "The server closed the connection before the scanner received the complete page.",
+    },
+    remedy: {
+      id: "scanner_check_that_the_server_sends_the_02c26a1b",
+      msgid:
+        "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients. Then scan the site again.",
+    },
   },
   unreadable_response: {
-    id: "scanner_send_a_valid_content_length_the_69a4d90c",
-    msgid:
-      "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
+    blocker: {
+      id: "scanner_the_server_sent_a_response_that_b879c8ec",
+      msgid:
+        "The server sent a response that the scanner cannot read: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+    },
+    remedy: {
+      id: "scanner_send_a_valid_content_length_the_5b9f0bac",
+      msgid:
+        "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the site again.",
+    },
   },
 };
 
@@ -115,26 +164,34 @@ const fieldOf = (value: unknown, key: string): unknown =>
     ? Reflect.get(value, key)
     : undefined;
 
+/** The texts of the page failure of a failed gate, or `undefined` for another failure. */
+const pageFailureOf = (checkpoint: StoredCheckpoint): PageFailureMessages | undefined => {
+  const failure = fieldOf(checkpoint.observed, "page_failure");
+  return typeof failure === "string" && Rec.has(pageFailureMessages, failure)
+    ? pageFailureMessages[failure]
+    : undefined;
+};
+
+/** The bindings of a page failure message: the body limit when the message names it. */
+const failureBindings = (
+  checkpoint: StoredCheckpoint,
+  message: GateMessage,
+): Readonly<Record<string, string>> => {
+  const limit =
+    fieldOf(checkpoint.recommendation_bindings, "limit") ??
+    fieldOf(checkpoint.details_bindings, "limit");
+  return Str.includes("%{limit}")(message.msgid) && typeof limit === "string" ? { limit } : {};
+};
+
 /** The remedy message of a failed gate and its bindings. */
 export const remedyMessageOf = (
   checkpoint: StoredCheckpoint,
   remedy: GateRemedy,
 ): { readonly message: GateMessage; readonly bindings: Readonly<Record<string, string>> } => {
-  const failure = fieldOf(checkpoint.observed, "page_failure");
-  const message =
-    typeof failure === "string" && Rec.has(pageFailureMessages, failure)
-      ? pageFailureMessages[failure]
-      : undefined;
-  if (message === undefined) {
-    return { message: remedyMessages[remedy], bindings: {} };
-  }
-  const limit =
-    fieldOf(checkpoint.recommendation_bindings, "limit") ??
-    fieldOf(checkpoint.details_bindings, "limit");
-  return {
-    message,
-    bindings: Str.includes("%{limit}")(message.msgid) && typeof limit === "string" ? { limit } : {},
-  };
+  const failure = pageFailureOf(checkpoint);
+  return failure === undefined
+    ? { message: remedyMessages[remedy], bindings: {} }
+    : { message: failure.remedy, bindings: failureBindings(checkpoint, failure.remedy) };
 };
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {
@@ -182,13 +239,19 @@ const messageOf = (reason: GateReason, status: number | null): GateMessage => {
 /** The blocker of a failed gate with its outcome reason. */
 export const gateBlocker = (checkpoint: StoredCheckpoint, reason: GateReason): GateBlocker => {
   const status = statusOf(checkpoint);
-  const message = messageOf(reason, status);
+  const failure = reason === "access_error" ? pageFailureOf(checkpoint) : undefined;
+  const message = failure?.blocker ?? messageOf(reason, status);
   return {
     reason,
     reason_code: checkpoint.reason_code ?? null,
     http_status: status,
     message,
-    bindings: Str.includes("%{status}")(message.msgid) ? { status: String(status) } : {},
+    bindings:
+      failure === undefined
+        ? Str.includes("%{status}")(message.msgid)
+          ? { status: String(status) }
+          : {}
+        : failureBindings(checkpoint, message),
     remedy: remedies[reason],
   };
 };
