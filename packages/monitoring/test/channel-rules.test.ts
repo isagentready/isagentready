@@ -21,9 +21,10 @@ import {
   rotateWebhookSecret,
   verifyEmailChannel,
 } from "../src/Channels.ts";
+import { alertsUpdatedEvent } from "../src/EventData.ts";
 import { recheckOwnership } from "../src/OwnershipChecks.ts";
 import { MonitoringSecrets } from "../src/Secrets.ts";
-import { Throttle } from "../src/Services.ts";
+import { MonitoringConfig, Throttle } from "../src/Services.ts";
 import { authorizeManagementToken } from "../src/Sites.ts";
 import { signLink } from "../src/Tokens.ts";
 import { encodedChannelSecret, signedEvent } from "../src/Webhook.ts";
@@ -105,6 +106,28 @@ describe("Channel request", () => {
         code: "invalid_email",
       });
       expect(yield* channelsOf(siteId)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("names the target for a receiver that is no web address", () =>
+    Effect.gen(function* () {
+      const site = yield* owner("channel-target.example.com");
+      const refused = (target: string, allowHttpWebhooks: boolean) =>
+        add(site, "webhook", target).pipe(
+          Effect.provideService(MonitoringConfig, {
+            baseUrl: "https://isagentready.com",
+            allowHttpWebhooks,
+          }),
+          Effect.flip,
+        );
+      const invalid = { field: "target", code: "invalid_url" };
+      expect(yield* refused("no url", false)).toMatchObject(invalid);
+      expect(yield* refused("http://receiver.example/hook", false)).toMatchObject({
+        field: "target",
+        code: "not_https",
+      });
+      expect(yield* refused("ftp://receiver.example/hook", true)).toMatchObject(invalid);
+      expect(yield* channelsOf(site.siteId)).toEqual([]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -215,6 +238,32 @@ describe("Webhook receiver check", () => {
 });
 
 describe("Channel deletion", () => {
+  it.effect("deletes the named channel and records the add and the removal of it", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* owner("delete-named.example.com");
+      const { actor, siteId } = site;
+      const first = (yield* add(site, "email", "a@example.com")).channel;
+      const second = (yield* add(site, "email", "b@example.com")).channel;
+      yield* deleteChannel({ actor, siteId, channelId: second.id });
+      expect(Arr.map(yield* channelsOf(siteId), (channel) => channel.id)).toEqual([first.id]);
+      const events = yield* sql<{ readonly event_key: string }>`SELECT event_key
+        FROM monitoring_events WHERE monitored_site_id = ${siteId} AND kind = 'alerts_updated'`;
+      const key = (channel: typeof first, action: "added" | "removed") =>
+        Effect.map(
+          alertsUpdatedEvent({ ...channel, id: channel.request_id }, action),
+          (event) => event.eventKey,
+        );
+      const expected = [
+        yield* key(first, "added"),
+        yield* key(second, "added"),
+        yield* key(second, "removed"),
+      ];
+      expect(new Set(Arr.map(events, (event) => event.event_key))).toEqual(new Set(expected));
+      expect(events).toHaveLength(expected.length);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("keeps the channel for a malformed id and for a replaced token", () =>
     Effect.gen(function* () {
       const site = yield* owner("delete-refused.example.com");
@@ -261,6 +310,9 @@ describe("Confirmation link of an e-mail channel", () => {
       yield* receiver({ status: 200 });
       const email = (yield* add(site, "email", "a@example.com")).channel;
       const hook = (yield* add(site, "webhook", HOOK)).channel;
+      // A confirmed channel of the site does not confirm another id.
+      const confirmed = (yield* add(site, "email", "b@example.com")).channel;
+      yield* sql`UPDATE monitoring_channels SET status = 'verified', verified_at = 1 WHERE id = ${confirmed.id}`;
       const { linkKeys } = yield* MonitoringSecrets;
       const refused = (subject: string, version = 1) =>
         Effect.gen(function* () {
@@ -339,6 +391,27 @@ describe("Recovery of the management token", () => {
       expect(yield* requestRecovery(siteId)).toBeNull();
       yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_expires_at = ${NOW}
         WHERE id = ${siteId}`;
+      expect(yield* requestRecovery(siteId)).toBeNull();
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("sends the link only to the access address, and never to a webhook", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const site = yield* owner("recovery-target.example.com");
+      const { siteId } = site;
+      yield* receiver({ status: 200 });
+      const hook = (yield* add(site, "webhook", HOOK)).channel;
+      expect(hook.status).toBe("verified");
+      expect(yield* requestRecovery(siteId)).toBeNull();
+
+      const { id } = (yield* add(site, "email", "team@example.com")).channel;
+      yield* sql`UPDATE monitoring_channels SET status = 'verified', verified_at = 1 WHERE id = ${id}`;
+      expect(yield* requestRecovery(siteId)).toMatchObject({ channelId: id });
+      // The site now has an access address, and that address has no channel.
+      yield* sql`UPDATE monitored_sites SET access_email = 'owner@example.com',
+        access_email_key = 'owner@example.com', access_email_digest = ${new Uint8Array(32)},
+        access_email_digest_key_id = 'k1' WHERE id = ${siteId}`;
       expect(yield* requestRecovery(siteId)).toBeNull();
     }).pipe(Effect.provide(flowLayer)),
   );

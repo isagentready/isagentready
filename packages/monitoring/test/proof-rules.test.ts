@@ -12,8 +12,17 @@ import {
   BodyTooLarge,
   CrossOriginRedirect,
   InvalidPort,
+  InvalidRedirect,
+  InvalidScheme,
+  InvalidUrl,
+  MissingHost,
+  PostRedirectNotAllowed,
   PrivateAddress,
+  RedirectDowngrade,
+  RedirectLoop,
+  TooManyRedirects,
   TransportError,
+  UrlHasCredentials,
 } from "@isagentready/outbound-transport/errors";
 import { utf8 } from "../src/Crypto.ts";
 import {
@@ -33,6 +42,7 @@ import {
   recheckChange,
   siteChallenge,
   transportProofFailure,
+  unicodeTrim,
 } from "../src/Ownership.ts";
 import { testSecrets } from "../src/Secrets.ts";
 import { DAY } from "./fixtures.ts";
@@ -88,11 +98,28 @@ describe("Proof file", () => {
     expect(check({ status: 204 })).toBe("invalid_status");
   });
 
+  it("trims all white space at both ends of a proof and none inside it", () => {
+    expect(unicodeTrim("\u2003\n a \u00a0 b\t\u3000 ")).toBe("a \u00a0 b");
+  });
+
   it("tells an unsafe target apart from an outage and a large body", () => {
     expect(transportProofFailure(new BodyTooLarge({ limit: 16_384 }))).toBe("invalid_proof");
-    expect(transportProofFailure(new PrivateAddress())).toBe("unsafe_target");
-    expect(transportProofFailure(new InvalidPort())).toBe("unsafe_target");
-    expect(transportProofFailure(new CrossOriginRedirect())).toBe("unsafe_target");
+    for (const error of [
+      new CrossOriginRedirect(),
+      new InvalidPort(),
+      new InvalidRedirect(),
+      new InvalidScheme(),
+      new InvalidUrl(),
+      new MissingHost(),
+      new PostRedirectNotAllowed(),
+      new PrivateAddress(),
+      new RedirectDowngrade(),
+      new RedirectLoop(),
+      new TooManyRedirects(),
+      new UrlHasCredentials(),
+    ]) {
+      expect([error._tag, transportProofFailure(error)]).toEqual([error._tag, "unsafe_target"]);
+    }
     expect(transportProofFailure(new TransportError({ reason: "timeout" }))).toBe(
       "temporarily_unavailable",
     );
@@ -291,8 +318,8 @@ describe("DNS answers", () => {
     // A number above 255 is no byte: only its first digit is escaped.
     expect(decode('"\\256"')).toEqual(["256"]);
     expect(parseTxtData('"\\255"')).toEqual([Uint8Array.from([255])]);
-    expect(decode('"é😀x"')).toEqual(["é😀x"]);
-    for (const text of ['"open', '"open\\', "bare", '"a" b', '"a\\"']) {
+    expect(decode('"é😀x\uffffy"')).toEqual(["é😀x\uffffy"]);
+    for (const text of ['"open', '"open\\', "bare", '"a" b', '"a\\"', 'bare"']) {
       expect([text, decode(text)]).toEqual([text, undefined]);
     }
   });
