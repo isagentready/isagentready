@@ -4,7 +4,7 @@
  */
 import { addressOf, isSameSite } from "./address.ts";
 import { type Failure, noAnswer, type Report, type SiteResult, siteResultFor } from "./report.ts";
-import { isOver, isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
+import { isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
 import { scanEnd } from "./scan-view.ts";
 import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
@@ -190,8 +190,8 @@ export const scanFlow = (shell: Shell): ScanFlow => {
     showScan(put(shell.state(), screen), screen);
     const { id } = current(shell.state());
     const isCurrent = (): boolean => current(shell.state()).id === id;
-    await shell.whenConnected();
-    if (isCurrent() && isOver(screen)) {
+    const isInTime = await shell.whenConnected();
+    if (isCurrent() && !isInTime) {
       // Too long after the click for a scan.
       setPhase(screen, { kind: "failed", text: null });
     }

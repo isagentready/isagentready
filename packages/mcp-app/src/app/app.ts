@@ -120,8 +120,13 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       connected = resolve;
     });
   let connection = nextAnswer();
-  /** Waits for the answer of the host to the connection. After a refusal, it asks the host again. */
-  const whenConnected = async (): Promise<void> => {
+  /**
+   * Waits for the answer of the host to the connection. After a refusal, it asks
+   * the host again. `false`: the answer took too long. A browser can stop the
+   * timers of a view that nobody sees, so the clock decides, not the timer.
+   */
+  const whenConnected = async (): Promise<boolean> => {
+    const stopAt = Date.now() + CONNECTION_MS;
     if (bridge.status() === "refused") {
       connection = nextAnswer();
       bridge.reconnect();
@@ -132,6 +137,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     });
     await Promise.race([connection, limit]);
     clearTimeout(timer);
+    return Date.now() < stopAt;
   };
 
   const uiOf = (): Ui => {

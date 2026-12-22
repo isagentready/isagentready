@@ -291,14 +291,21 @@ describe("a running scan", () => {
     expect(callsOf(host, SCAN)).toBe(1);
   });
 
-  it("starts no scan when the browser stopped the timers for more than 5 minutes", async () => {
-    const host = startHost();
-    host.type("isagentready.com");
-    await clickButton(host, en.scan);
-    // The clock goes on, and no timer runs before the answer of the host.
-    vi.setSystemTime(Date.now() + 301_000);
-    await host.connect();
-    expect([host.state(), host.calls().length]).toEqual(["scan failed", 0]);
+  it("starts no scan after 30 seconds, also when the browser stopped the timers", async () => {
+    for (const [seconds, calls] of [
+      [29, 1],
+      [31, 0],
+      [301, 0],
+    ] as const) {
+      const host = startHost();
+      host.type("isagentready.com");
+      await clickButton(host, en.scan);
+      // The clock goes on, and no timer runs before the answer of the host.
+      vi.setSystemTime(Date.now() + seconds * 1000);
+      await host.connect();
+      expect(host.state()).toBe(calls === 0 ? "scan failed" : "scan running");
+      expect(host.calls()).toHaveLength(calls);
+    }
   });
 
   it("shows a failed or canceled scan, and scans again after a click", async () => {

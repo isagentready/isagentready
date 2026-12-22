@@ -26,8 +26,8 @@ export interface Shell {
   readonly ui: () => Ui;
   /** Tells the result of a report screen to a screen reader. */
   readonly announce: (result: ReportScreen["result"]) => void;
-  /** Waits for the answer of the host to the connection. */
-  readonly whenConnected: () => Promise<void>;
+  /** Waits for the answer of the host to the connection. `false`: the answer took too long. */
+  readonly whenConnected: () => Promise<boolean>;
   readonly callTool: Bridge["callTool"];
   /** Reads the newest report. `null`: the host ended the view. */
   readonly read: (domain: string, version: "4.0") => Promise<SiteResult | null>;
@@ -49,9 +49,6 @@ export const newWait = (): WaitTimes => ({ startedAt: Date.now(), stopAt: Date.n
 
 /** The same wait with a new limit, for a click on "Check again". */
 export const longerWait = ({ startedAt }: WaitTimes): WaitTimes => ({ ...newWait(), startedAt });
-
-/** A browser can stop the timers of a view that nobody sees, so the limit can be over before its timer runs. */
-export const isOver = ({ stopAt }: WaitTimes): boolean => Date.now() >= stopAt;
 
 export const isSlow = ({ startedAt }: WaitTimes): boolean => Date.now() >= startedAt + SLOW_MS;
 
