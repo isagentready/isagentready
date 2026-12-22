@@ -569,6 +569,23 @@ describe("a step that two events can decide", () => {
     ),
   );
 
+  it.live("counts the stops of the runner for each page", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const crash = new RunnerCrashed({ reason: "container restarted" });
+        const audits = yield* SiteAudits;
+        const lost = yield* Ref.make(0);
+        // Call 3 stops on `/one` and call 4 scans it. The answer of D1 gets lost, so the same
+        // step runs again. Call 5 then stops on `/two` for the first time.
+        const result = yield* runWorkflow(["ok", "ok", crash, "ok", crash]).pipe(
+          Effect.provideService(SiteAudits, losesAnswer(audits, lost)),
+        );
+        expect(yield* Ref.get(lost)).toBeGreaterThan(0);
+        expect(Arr.map(result.pages, statusOf)).toEqual(["completed", "completed", "completed"]);
+      }),
+    ),
+  );
+
   const oneSlot = { capacity: 1, leaseMs: 60_000, staleMs: 60_000, maxQueued: 10 };
 
   /** Runs an instance that reaches the longest queue wait. `meanwhile` runs after its last question. */

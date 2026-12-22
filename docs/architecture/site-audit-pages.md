@@ -132,7 +132,7 @@ The audit queue is the object `audits` of the admission Durable Object class of 
 
 The answer of a step does not wait for the function counts and the CPU profile that the runner sends to Fallow Cloud. The next step waits for that send, for at most 2 seconds.
 
-A page that stopped the runner (a crash, the step deadline or a refused answer) runs one more time; a not-ready wait does not count as a try. Then the page is recorded as failed and the crawl continues.
+A page that stopped the runner (a crash, the step deadline or a refused answer) runs one more time; a not-ready wait does not count as a try. The workflow counts the stops for each page. Then the page is recorded as failed and the crawl continues.
 
 ### Lost workflows
 

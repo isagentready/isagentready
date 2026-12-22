@@ -462,17 +462,22 @@ const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notRead
   Effect.gen(function* () {
     const settings = yield* AuditPipelineConfig;
     let stops = 0;
+    let stoppedAt: number | undefined;
     for (let attempt = 0; ; attempt += 1) {
       const name = `step/${index}/${attempt}`;
       const result = yield* withInfraRetry(runStep(payload, name), `${name}/retry`);
+      if (result._tag === "RunnerLost" && result.position !== stoppedAt) {
+        // An activity that runs again can reach the next page. Each page has its own stops.
+        stops = 0;
+        stoppedAt = result.position;
+      }
       const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
       stops += move === "again" ? 1 : 0;
-      const position = result._tag === "RunnerLost" ? result.position : undefined;
       const outcome = yield* moves[move]({
         payload,
         index,
         attempt,
-        position,
+        position: stoppedAt,
         budget,
         settings,
       });
