@@ -626,7 +626,15 @@ interface Skill {
   readonly name: string;
   readonly description: string;
   readonly body: string;
+  /** The text of the section "Contract". Without it, the skill has the contract of the site reports. */
+  readonly contract?: string;
 }
+
+const SITE_CONTRACT = `${scoringPolicy}
+
+Request \`contract_version: "4.0"\` for the report of this methodology. The default contract 3.2 lists the five evidence categories without a grade per category. A stored scan of an older methodology version keeps its own categories, weights and grade bands.
+
+Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.robots-txt\`) and keeps its legacy \`id\`. The checkpoint contract adds the AR practice ids, the stage (find, read or act), the strength, the evidence type, fix steps, a read-only verify command and aggregate rates. Definitions: \`/api/v2/checkpoints\`. Methodology and changelog: \`/api/v2/methodology\`.`;
 
 const SKILLS: ReadonlyArray<Skill> = [
   {
@@ -729,9 +737,10 @@ const PAGE_SKILL: Skill = {
 4. Then explain the issues. They are in priority order. Each issue has \`checkpoint_id\`, \`fix\` and \`verify\`.
 
 A page report has no letter grade. \`page_score\` is null when the report does not show a score. A page scan runs only the checkpoints that judge a page, so do not compare it with the score of a website. \`site\` holds the newest result of the website, or null.
-
-The page tools take no \`contract_version\`. Their report has its own contract, \`page-1\`.
 `,
+  contract: `The report has its own contract, \`schema_version: "page-1"\`. The page tools take no \`contract_version\`.
+
+Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.https\`). Its fix steps and its verify command are in the issues of the page report. They name the page. \`get_checkpoint\` gives the steps for the website, not for the page.`,
 };
 
 const skillsOf = (features: ServerFeatures): ReadonlyArray<Skill> =>
@@ -758,11 +767,7 @@ ${Str.trim(skill.body)}
 
 ## Contract
 
-${scoringPolicy}
-
-Request \`contract_version: "4.0"\` for the report of this methodology. The default contract 3.2 lists the five evidence categories without a grade per category. A stored scan of an older methodology version keeps its own categories, weights and grade bands.
-
-Each checkpoint has a stable id (\`checkpoint_id\`, for example \`ia.robots-txt\`) and keeps its legacy \`id\`. The checkpoint contract adds the AR practice ids, the stage (find, read or act), the strength, the evidence type, fix steps, a read-only verify command and aggregate rates. Definitions: \`/api/v2/checkpoints\`. Methodology and changelog: \`/api/v2/methodology\`.
+${skill.contract ?? SITE_CONTRACT}
 
 MCP endpoint: \`/mcp\`
 `;

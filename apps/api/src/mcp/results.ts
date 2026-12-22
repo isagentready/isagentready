@@ -143,8 +143,16 @@ const fitIssues = (
   return byteLength(fitted) <= MAX_MCP_TEXT_BYTES ? fitted : undefined;
 };
 
+/** Where the client of a site report finds what the compact text does not have. */
+const SITE_HINT =
+  "Compacted for MCP context limits. Call get_checkpoint with a checkpoint id and domain for full fix steps and verify commands.";
+
 /** Builds a compact scan report projection that fits within `MAX_MCP_TEXT_BYTES`. */
-const compactReportText = (value: Fields, originalBytes: number): string | undefined => {
+const compactReportText = (
+  value: Fields,
+  originalBytes: number,
+  hint: string,
+): string | undefined => {
   const rawCategories = value["categories"];
   const rawIssues = value["issues"];
   if (!Arr.isArray(rawCategories) && !Arr.isArray(rawIssues)) {
@@ -156,8 +164,6 @@ const compactReportText = (value: Fields, originalBytes: number): string | undef
     ...(Arr.isArray(value["panels"]) ? { panels: Arr.map(value["panels"], compactSection) } : {}),
   };
   const allIssues = Arr.isArray(rawIssues) ? Arr.map(rawIssues, compactIssue) : [];
-  const hint =
-    "Compacted for MCP context limits. Call get_checkpoint with a checkpoint id and domain for full fix steps and verify commands.";
 
   const render = (
     issues: ReadonlyArray<unknown>,
@@ -185,14 +191,14 @@ const compactReportText = (value: Fields, originalBytes: number): string | undef
   return fitIssues(allIssues, (issues, truncatedIssues) => render(issues, false, truncatedIssues));
 };
 
-const cappedText = (value: unknown): string => {
+const cappedText = (value: unknown, hint: string): string => {
   const compact = jsonText(stripNulls(value));
   const bytes = byteLength(compact);
   if (bytes <= MAX_MCP_TEXT_BYTES) {
     return compact;
   }
   if (isFields(value)) {
-    const reportText = compactReportText(value, bytes);
+    const reportText = compactReportText(value, bytes, hint);
     if (reportText !== undefined) {
       return reportText;
     }
@@ -206,12 +212,15 @@ const cappedText = (value: unknown): string => {
   });
 };
 
-/** `tool_json/1`: the compact, bounded JSON text and the structured content of a value. */
-export const toolJson = (value: unknown): Fields => {
+/**
+ * `tool_json/1`: the compact, bounded JSON text and the structured content of a value.
+ * `hint` ends the text of a report that is too long.
+ */
+export const toolJson = (value: unknown, hint: string = SITE_HINT): Fields => {
   // `Jason.encode!/1` and `Jason.decode!/1`: only the JSON form of the value stays.
   const structured = Option.getOrNull(Option.flatMap(encodeJson(value), decodeJson));
   return {
-    content: [{ type: "text", text: cappedText(structured) }],
+    content: [{ type: "text", text: cappedText(structured, hint) }],
     structuredContent: structured,
   };
 };

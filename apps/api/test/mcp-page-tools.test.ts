@@ -183,6 +183,37 @@ describe("the page scan tools with PAGE_SCANS_ENABLED off", () => {
   );
 });
 
+describe("the texts of the page scan tools", () => {
+  it.effect("the skill asks for no contract_version, which the tools refuse", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const pageSkill = yield* read("/.well-known/agent-skills/scan-page/SKILL.md", true);
+        expect(pageSkill).toContain("## Contract");
+        expect(pageSkill).toContain('schema_version: "page-1"');
+        expect(pageSkill).not.toContain('contract_version: "');
+        const siteSkill = yield* read("/.well-known/agent-skills/scan-website/SKILL.md", true);
+        expect(siteSkill).toContain('contract_version: "4.0"');
+      }),
+    ),
+  );
+
+  it.effect("a client that can only read gets no advice to start a page scan", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const params = { name: "get_page_results", arguments: { url: DOCS } };
+        const message = (query: string) =>
+          Effect.map(resultOf(true, "tools/call", params, query), (answer) =>
+            textOf(contentOf(answer)["message"]),
+          );
+        expect(yield* message("")).toContain("scan_page");
+        const readOnly = yield* message("?read_only=1");
+        expect(readOnly).toContain("No completed page scan found");
+        expect(readOnly).not.toContain("scan_page");
+      }),
+    ),
+  );
+});
+
 describe("the definitions of the page scan tools", () => {
   it.effect("have the annotations of the site tools, and follow the scope of the caller", () =>
     run(() =>
@@ -229,6 +260,17 @@ describe("the definitions of the page scan tools", () => {
   );
 });
 
+/** The report withholds the page score and each number that shows it. */
+const expectNoScore = (report: Fields) => {
+  expect(report).toMatchObject({ page_score: null, score_bands: null });
+  const categories = Arr.map(listOf(report["categories"]), fieldsOf);
+  const issues = Arr.map(listOf(report["issues"]), fieldsOf);
+  expect(categories.length).toBeGreaterThan(0);
+  expect(issues.length).toBeGreaterThan(0);
+  expect(Arr.filter(categories, ({ percentage }) => percentage !== null)).toEqual([]);
+  expect(Arr.filter(issues, ({ score_impact }) => score_impact !== null)).toEqual([]);
+};
+
 /** The log of an effect. A client that connects in it also sends its requests in it. */
 const logOf = <E, R>(effect: Effect.Effect<void, E, R>) =>
   Effect.suspend(() => {
@@ -270,7 +312,12 @@ describe("scan_page and get_page_results with the SDK client", () => {
 
         yield* completePageScan(id);
         const report = contentOf(yield* call("get_page_results", { url: DOCS }));
-        expect(report).toMatchObject({ schema_version: "page-1", id, page_score: null });
+        expect(report).toMatchObject({ schema_version: "page-1", id });
+        expectNoScore(report);
+        // The text is shorter than the report. It names the source of the steps for this page.
+        const text = answerText(yield* call("get_page_results", { url: DOCS }));
+        expect(text).toContain("issues in structuredContent");
+        expect(text).not.toContain("get_checkpoint");
         expect(contentOf(yield* call("scan_page", { url: DOCS }))).toEqual(report);
         const dutch = contentOf(yield* call("scan_page", { url: DOCS, locale: "nl" }));
         expect(dutch["report_url"]).toContain("/nl/");

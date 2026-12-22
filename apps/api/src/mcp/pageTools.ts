@@ -34,6 +34,10 @@ const targetOf = ({ domain, origin, path }: Page) => ({ url: `${origin}${path}`,
 const invalidUrl = (message: string): Fields =>
   reasonedToolError(`Invalid URL: ${message}`, { code: "invalid_url" });
 
+/** `get_checkpoint` has the steps for the website, so the compact text does not name it. */
+const PAGE_HINT =
+  "Compacted for MCP context limits. The issues in structuredContent have the full fix steps and verify commands for this page.";
+
 const UNREADABLE = toolError("The page scan result is not readable. Try again later.");
 
 /** Keeps the checkpoints that failed or partly passed. */
@@ -58,7 +62,7 @@ const reportResult = (
     loadPageReport(scan, locale),
     Option.match({
       onNone: () => UNREADABLE,
-      onSome: (report) => toolJson(project(report)),
+      onSome: (report) => toolJson(project(report), PAGE_HINT),
     }),
   );
 
@@ -129,7 +133,7 @@ const newestScan = (page: Page) =>
       : Arr.head(yield* pageScanning.history(target.value.id, 1));
   });
 
-const pageResults = (page: Page, locale: Locale, failing: boolean) =>
+const pageResults = (page: Page, locale: Locale, failing: boolean, readOnly: boolean) =>
   Effect.gen(function* () {
     const target = targetOf(page);
     const newest = yield* newestScan(page);
@@ -137,7 +141,7 @@ const pageResults = (page: Page, locale: Locale, failing: boolean) =>
       return toolJson({
         state: "not_found",
         target,
-        message: `No completed page scan found for ${target.url}. Use the scan_page tool to start one.`,
+        message: `No completed page scan found for ${target.url}.${readOnly ? "" : " Use the scan_page tool to start one."}`,
         report_url: null,
       });
     }
@@ -170,7 +174,7 @@ export const scanPage: PageTool = (url, args, context) =>
     onSuccess: (locale) => Effect.catch(startPage(url, locale, context), notRead),
   });
 
-export const getPageResults: PageTool = (url, args) => {
+export const getPageResults: PageTool = (url, args, context) => {
   const options = Result.all({
     locale: parseLocale(args["locale"]),
     failing: parseOnlyFailing(args["only_failing"]),
@@ -181,6 +185,9 @@ export const getPageResults: PageTool = (url, args) => {
   return Result.match(pageOf(url), {
     onFailure: (message) => Effect.succeed(invalidUrl(message)),
     onSuccess: (page) =>
-      Effect.catch(pageResults(page, options.success.locale, options.success.failing), notRead),
+      Effect.catch(
+        pageResults(page, options.success.locale, options.success.failing, context.scope.readOnly),
+        notRead,
+      ),
   });
 };

@@ -450,6 +450,8 @@ The report works without the page score. While the page score is not public, `pa
 - A successful answer has a `state` (`started`, `pending`, `running` or `not_found`) or is a `PageReport`. An active page scan has priority over an older report. A page scan that failed or that a person canceled is not an answer.
 - `only_failing` keeps the checkpoints with the status `fail` or `partial` in each category and each panel. The issues do not change.
 - A refused URL, a limit, an error of the database and a result that is not readable are tool errors (`isError: true`) with only a text. A refused URL has the code `invalid_url`, and a limit has the code `rate_limited`, in `_meta["io.isagentready/error"]`.
+- The text of a long report is a compact form. It refers to the issues in `structuredContent` for the fix steps of the page. `get_checkpoint` has the steps for the website, so the text does not name it.
+- The output schema permits a number in `page_score`, as the `PageReport` contract does. While the page score is not public, each answer has `null`.
 - With the flag off, a call of one of the tools gives the answer for an unknown tool.
 
 The tools are in `apps/api/src/mcp/pageTools.ts`, and their output schemas in `apps/api/src/mcp/pageToolSchemas.ts`. The first request that lists the tools builds the schemas.
