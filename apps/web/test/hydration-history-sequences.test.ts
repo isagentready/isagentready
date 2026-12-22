@@ -1,10 +1,11 @@
 /**
- * Generated sequences of Back, Forward, `go(2)`, router pushes and blocker answers around the end
- * of the hydration, in Chromium. Each sequence starts with a reload of one of four entries. After
- * the sequence, the test answers each open question and checks rules that do not depend on the
- * order of the acts:
+ * Generated sequences of Back, Forward, `go(2)`, reloads, router pushes and blocker answers around
+ * the end of the hydration, in Chromium. Each sequence starts with a reload of one of four entries.
+ * A later reload starts a new hydration on the entry that the browser shows, also while a blocker
+ * decides. After the sequence, the test answers each open question and checks rules that do not
+ * depend on the order of the acts. The rules apply to the acts after the last reload:
  * - The browser and the router history show the same path.
- * - The page did not reload.
+ * - The page did not reload, except for the reloads of the sequence.
  * - When the blocker refuses each traversal and the router made no push, the browser shows the
  *   loaded entry.
  * - When the blocker allows each traversal and the router made no push, the browser shows the
@@ -26,18 +27,27 @@ import {
 
 const pages: Promise<HistoryPages> = startHistoryPages();
 
-// The build of the script and the start of Chromium take long on a loaded machine.
+// The build of the script, and the start and the end of Chromium take long on a loaded machine.
 beforeAll(() => pages, 120_000);
 
 afterAll(async () => {
   await (await pages).close();
-});
+}, 60_000);
 
 const paths = ["/en/a", "/en/b", "/en/c", "/en/d"];
 
 type Policy = "refuse" | "allow" | "mixed";
-type Act = "back" | "forward" | "go2" | "end" | "answer" | "push";
-const acts: ReadonlyArray<Act> = ["back", "forward", "go2", "end", "answer", "answer", "push"];
+type Act = "back" | "forward" | "go2" | "end" | "answer" | "push" | "reload";
+const acts: ReadonlyArray<Act> = [
+  "back",
+  "forward",
+  "go2",
+  "end",
+  "answer",
+  "answer",
+  "push",
+  "reload",
+];
 
 /** A small seeded random number generator (mulberry32), so a failed seed runs again the same. */
 const random = (seed: number): (() => number) => {
@@ -94,41 +104,66 @@ const answerOpen = async (page: Page, run: Run): Promise<boolean> => {
 const isTraversalAct = (chosen: Act): chosen is "back" | "forward" | "go2" =>
   chosen === "back" || chosen === "forward" || chosen === "go2";
 
+/** Marks the document of the page and registers the blocker, after each load of a document. */
+const startDocument = async (page: Page): Promise<void> => {
+  await page.evaluate(() => Reflect.set(window, "sameDocument", true));
+  await registerWaitingBlocker(page);
+};
+
+const isSameDocument = (page: Page): Promise<boolean> =>
+  page.evaluate(() => Reflect.get(window, "sameDocument") === true);
+
+/** Reloads the entry that the browser shows. The open questions end with the old document. */
+const reload = async (page: Page, run: Run): Promise<void> => {
+  await quiet(page);
+  expect(await isSameDocument(page), run.log.join(", ")).toBe(true);
+  await page.reload();
+  await startDocument(page);
+  run.answered.count = 0;
+};
+
+/** Runs a traversal of the visitor. Returns false when the history has no entry there. */
+const visit = async (
+  page: Page,
+  run: Run,
+  chosen: "back" | "forward" | "go2",
+  offset: number,
+): Promise<boolean> => {
+  const { index, last } = await position(page, offset);
+  const distance = { back: -1, forward: 1, go2: index + 2 <= last ? 2 : -2 }[chosen];
+  if (index + distance < 0 || index + distance > last) {
+    return false;
+  }
+  run.log.push(`go ${distance}`);
+  await traverse(page, distance);
+  return true;
+};
+
+const push = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const hydration = Reflect.get(window, "hydration");
+    void hydration.afterHydration(async () => hydration.history.push("/en/e"));
+  });
+
 /** Runs one act of the visitor or of the page. Returns false when the act cannot run now. */
 const act = async (page: Page, run: Run, chosen: Act, offset: number): Promise<boolean> => {
+  if (chosen === "answer") {
+    return answerOpen(page, run);
+  }
   // After the hydration, the history of the router decides each traversal. It applies an old
   // distance or index when the visitor traverses or the router pushes during its question, so the
   // test waits for the answer there.
-  if (
-    chosen !== "answer" &&
-    (await page.evaluate(() => Reflect.get(window, "hydrationDone") === true))
-  ) {
+  if (await page.evaluate(() => Reflect.get(window, "hydrationDone") === true)) {
     await answerAll(page, run);
   }
   if (isTraversalAct(chosen)) {
-    const { index, last } = await position(page, offset);
-    const distance = { back: -1, forward: 1, go2: index + 2 <= last ? 2 : -2 }[chosen];
-    if (index + distance < 0 || index + distance > last) {
-      return false;
-    }
-    run.log.push(`go ${distance}`);
-    await traverse(page, distance);
-    return true;
+    return visit(page, run, chosen, offset);
   }
-  if (chosen === "end") {
-    run.log.push("end");
-    await endHydration(page);
-    return true;
-  }
-  if (chosen === "push") {
-    run.log.push("push");
-    await page.evaluate(() => {
-      const hydration = Reflect.get(window, "hydration");
-      void hydration.afterHydration(async () => hydration.history.push("/en/e"));
-    });
-    return true;
-  }
-  return answerOpen(page, run);
+  run.log.push(chosen);
+  await { reload: () => reload(page, run), end: () => endHydration(page), push: () => push(page) }[
+    chosen
+  ]();
+  return true;
 };
 
 /** Answers the open questions until no new question comes for a while. */
@@ -156,38 +191,43 @@ const traceLog = (page: Page, run: Run, seed: number): void => {
   };
 };
 
+/** What the acts did in the last document of the sequence. */
+type Done = { readonly pushed: boolean; readonly loaded: string; readonly visited: string };
+
 /** The path that the browser must show at the end, or the shown path when no rule applies. */
-const expectedPath = (
-  run: Run,
-  done: { readonly pushed: boolean; readonly loaded: string; readonly visited: string },
-  shown: string,
-): string => {
+const expectedPath = (run: Run, done: Done, shown: string): string => {
   if (done.pushed || run.policy === "mixed") {
     return shown;
   }
   return run.policy === "refuse" ? done.loaded : done.visited;
 };
 
-/** Runs the acts of the sequence. Returns whether the router pushed, and the last visited path. */
-const runActs = async (
-  page: Page,
-  run: Run,
-  offset: number,
-  loaded: string,
-): Promise<{ readonly pushed: boolean; readonly loaded: string; readonly visited: string }> => {
-  let pushed = false;
-  let visited = loaded;
+const shownPath = (page: Page): Promise<string> => page.evaluate(() => window.location.pathname);
+
+/** What the acts did after one more act that ran. */
+const doneAfter = async (page: Page, done: Done, chosen: Act): Promise<Done> => {
+  if (chosen === "reload") {
+    const loaded = await shownPath(page);
+    return { pushed: false, loaded, visited: loaded };
+  }
+  return {
+    ...done,
+    pushed: done.pushed || chosen === "push",
+    visited: isTraversalAct(chosen) ? await shownPath(page) : done.visited,
+  };
+};
+
+/** Runs the acts of the sequence. */
+const runActs = async (page: Page, run: Run, offset: number, loaded: string): Promise<Done> => {
+  let done: Done = { pushed: false, loaded, visited: loaded };
   const steps = 3 + Math.floor(run.next() * 5);
   for (let step = 0; step < steps; step += 1) {
     const chosen = acts[Math.floor(run.next() * acts.length)] ?? "answer";
     if (await act(page, run, chosen, offset)) {
-      pushed ||= chosen === "push";
-      visited = isTraversalAct(chosen)
-        ? await page.evaluate(() => window.location.pathname)
-        : visited;
+      done = await doneAfter(page, done, chosen);
     }
   }
-  return { pushed, loaded, visited };
+  return done;
 };
 
 const runSequence = async (seed: number): Promise<void> => {
@@ -198,8 +238,7 @@ const runSequence = async (seed: number): Promise<void> => {
   await reloadEntry(page, paths, loadedIndex);
   // The first entry of a new tab is `about:blank`. The test does not traverse to it.
   const offset = await page.evaluate((count) => window.history.length - count, paths.length);
-  await page.evaluate(() => Reflect.set(window, "sameDocument", true));
-  await registerWaitingBlocker(page);
+  await startDocument(page);
   const run: Run = {
     log: [`seed ${seed} ${policy} loaded ${loadedIndex}`],
     answered: { count: 0 },
@@ -216,7 +255,7 @@ const runSequence = async (seed: number): Promise<void> => {
     log: run.log.join(", "),
     asked: (await asked(page)).join(", "),
     shown,
-    sameDocument: await page.evaluate(() => Reflect.get(window, "sameDocument") === true),
+    sameDocument: await isSameDocument(page),
   };
   expect(facts).toEqual({
     ...facts,
