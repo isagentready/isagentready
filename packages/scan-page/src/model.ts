@@ -276,9 +276,24 @@ export type ScanState = typeof ScanState.Type;
 export const decodeScanPageModel = Schema.decodeUnknownResult(ScanPageModel);
 export const decodeScanState = Schema.decodeUnknownResult(ScanState);
 
+/** The page of an entered URL that has a path. */
+export const EnteredPage = Schema.Struct({
+  /** The exact URL, without its query and fragment. A form posts it to scan the page. */
+  url: Schema.String,
+  /** The path as text: bounded, on one line. */
+  path_text: Schema.String,
+});
+export type EnteredPage = typeof EnteredPage.Type;
+
 /** The answer of the URL check: `Scanning.validate_scan_url_format/1`. */
 export const ScanTargetCheck = Schema.Union([
-  Schema.Struct({ ok: Schema.Literal(true), url: Schema.String, domain: Schema.String }),
+  Schema.Struct({
+    ok: Schema.Literal(true),
+    url: Schema.String,
+    domain: Schema.String,
+    /** The page of the URL. Absent for a URL without a path, and while page scans are off. */
+    page: Schema.optionalKey(EnteredPage),
+  }),
   Schema.Struct({ ok: Schema.Literal(false), message: Schema.String }),
 ]);
 export type ScanTargetCheck = typeof ScanTargetCheck.Type;
