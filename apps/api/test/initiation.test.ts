@@ -357,6 +357,134 @@ describe("active scan integrity", () => {
   );
 });
 
+describe("scan creation faults", () => {
+  const lost = new DatabaseError({ operation: "test", message: "Network connection lost" });
+  const other: ScanActor = { kind: "ip", ip: "203.0.113.9" };
+  const A = "a.example.com";
+  const B = "b.example.com";
+
+  /** Runs an initiation whose batch commits, but whose answer is lost. */
+  const lostAnswer = (urls: ReadonlyArray<string>, overrides: Partial<Scanning["Service"]> = {}) =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      return yield* initiateScans(urls, actor, settings()).pipe(
+        Effect.provideService(Scanning, {
+          ...scanning,
+          createScans: (plans, options) =>
+            Effect.andThen(scanning.createScans(plans, options), Effect.fail(lost)),
+          ...overrides,
+        }),
+      );
+    });
+
+  it.effect("a lost answer of a committed batch gives the scans and keeps their units", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const result = yield* lostAnswer([A, B]);
+        expect(result.unitsConsumed).toBe(2);
+        expect(Arr.map(result.scans, ({ state, website }) => [state, website.domain])).toEqual([
+          ["created", A],
+          ["created", B],
+        ]);
+        expect(yield* Ref.get(recorder.started)).toEqual(
+          Arr.map(result.scans, ({ scan }) => scan.id),
+        );
+        expect(yield* scanCount).toBe(2);
+        expect(unitsTaken(recorder, ipBucket)).toBe(2);
+      }),
+    ),
+  );
+
+  it.effect("the units stay taken when the result of the batch stays unknown", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(lostAnswer([A], { getScan: () => Effect.fail(lost) }));
+        expect(error).toEqual(lost);
+        expect(yield* scanCount).toBe(1);
+        expect(unitsTaken(recorder, ipBucket)).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("a batch that did not commit gives the units back", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(
+          lostAnswer([A, B], { createScans: () => Effect.fail(lost) }),
+        );
+        expect(error).toEqual(lost);
+        expect(yield* scanCount).toBe(0);
+        expect(unitsTaken(recorder, ipBucket)).toBe(0);
+      }),
+    ),
+  );
+
+  /** Another client replaces the scan of `A` before the read of the lost answer. */
+  const replacedBeforeRead = (urls: ReadonlyArray<string>, cancelReplacement: boolean) =>
+    Effect.gen(function* () {
+      const services = yield* Effect.context<TestServices>();
+      const scanning = yield* Scanning;
+      const replacement = yield* Ref.make(Option.none<string>());
+      const replace = Effect.gen(function* () {
+        yield* TestClock.adjust("61 seconds");
+        const next = yield* initiateScans([A], other, settings());
+        const id = next.scans[0]?.scan.id ?? "";
+        yield* Ref.set(replacement, Option.some(id));
+        if (cancelReplacement) {
+          yield* scanning.cancelScan(id);
+        }
+      }).pipe(Effect.provide(services), Effect.orDie);
+      const result = yield* Effect.result(
+        lostAnswer(urls, {
+          getScan: (scanId) =>
+            Effect.gen(function* () {
+              if (Option.isNone(yield* Ref.get(replacement))) {
+                yield* replace;
+              }
+              return yield* scanning.getScan(scanId);
+            }),
+        }),
+      );
+      return { result, replacementId: Option.getOrThrow(yield* Ref.get(replacement)) };
+    });
+
+  it.effect("a scan that another request replaced before the read is not started", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const { result, replacementId } = yield* replacedBeforeRead([A, B], false);
+        const { scans } = yield* Effect.fromResult(result);
+        expect(Arr.map(scans, ({ state, website }) => [state, website.domain])).toEqual([
+          ["active", A],
+          ["created", B],
+        ]);
+        expect(scans[0]?.scan.id).toBe(replacementId);
+        expect(yield* Ref.get(recorder.started)).toEqual([replacementId, scans[1]?.scan.id]);
+        // The replaced scan, its replacement and the scan of the other website.
+        expect(yield* scanCount).toBe(3);
+        expect(unitsTaken(recorder, ipBucket)).toBe(2);
+      }),
+    ),
+  );
+
+  it.effect("a request whose scan was replaced and ended creates no second scan", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const { result, replacementId } = yield* replacedBeforeRead([A, B], true);
+        expect(yield* Effect.flip(Effect.fromResult(result))).toMatchObject({
+          _tag: "@isagentready/api/ScanCreationFailed",
+          reason: "active_scan_changed",
+        });
+        // The replaced scan, its replacement and the scan of the other website, which starts.
+        expect(yield* scanCount).toBe(3);
+        const started = yield* Ref.get(recorder.started);
+        expect(started).toHaveLength(2);
+        expect(started[0]).toBe(replacementId);
+        expect(unitsTaken(recorder, ipBucket)).toBe(2);
+      }),
+    ),
+  );
+});
+
 describe("scan quota concurrency", () => {
   it.effect("concurrent requests for one domain create and charge exactly one scan", () =>
     withRecorder((recorder) =>

@@ -9,7 +9,9 @@
  * 3. Take one quota unit for each new or replaced scan.
  * 4. Create the scans in one D1 batch. Each insert checks its plan again; a
  *    plan that lost a race fails the batch. The quota then goes back, and
- *    the initiation plans again one time, as the Elixir retry does.
+ *    the initiation plans again one time, as the Elixir retry does. After an
+ *    error without a clear result, the scan ids show whether the batch
+ *    committed.
  * 5. Start one workflow for each new scan. A workflow that does not start
  *    gets started by the cron repair.
  */
@@ -274,24 +276,30 @@ const prepareAll = (
     return prepared;
   });
 
-const unitsOf = (prepared: ReadonlyArray<Prepared>): number =>
-  Arr.filter(prepared, (item) => item.kind === "new" || item.kind === "replace").length;
+/** A website that needs a new scan. */
+type Planned = Extract<Prepared, { readonly kind: "new" | "replace" }>;
 
-const planOf = (item: Prepared): ScanPlan | undefined => {
-  switch (item.kind) {
-    case "new":
-      return { kind: "new", websiteId: item.website.id };
-    case "replace":
-      return { kind: "replace", websiteId: item.website.id, orphan: item.orphan };
-    default:
-      return undefined;
-  }
-};
+const isPlanned = (item: Prepared): item is Planned =>
+  item.kind === "new" || item.kind === "replace";
+
+const planOf = (item: Planned): ScanPlan =>
+  item.kind === "replace"
+    ? { kind: "replace", websiteId: item.website.id, orphan: item.orphan }
+    : { kind: "new", websiteId: item.website.id };
+
+/** The scan of a website that is active or inside the cooldown. It creates nothing. */
+const currentScan = (website: WebsiteRow, settings: InitiationSettings) =>
+  Effect.gen(function* () {
+    const current = yield* prepareWebsite(website, settings);
+    return current.kind === "reuse"
+      ? ({ scan: current.scan, website, state: current.state } satisfies InitiatedScan)
+      : yield* new ScanCreationFailed({ reason: "active_scan_changed" });
+  });
 
 /** `initiation_results/2`: the result of each URL, in order. */
 const resultsOf = (
   prepared: ReadonlyArray<Prepared>,
-  created: ReadonlyArray<ScanRow>,
+  paid: ReadonlyArray<InitiatedScan>,
 ): ReadonlyArray<InitiatedScan> => {
   const byWebsite = new Map<string, InitiatedScan>();
   const results: Array<InitiatedScan> = [];
@@ -310,10 +318,9 @@ const resultsOf = (
       results.push(result);
       continue;
     }
-    const scan = created[index];
+    const result = paid[index];
     index += 1;
-    if (scan !== undefined) {
-      const result = { scan, website: item.website, state: "created" as const };
+    if (result !== undefined) {
       byWebsite.set(item.website.id, result);
       results.push(result);
     }
@@ -337,7 +344,8 @@ const attempt = (
     const workflows = yield* ScanWorkflows;
     const random = yield* SecureRandom.SecureRandom;
     const prepared = yield* prepareAll(targets, settings);
-    const units = unitsOf(prepared);
+    const planned = Arr.filter(prepared, isPlanned);
+    const units = planned.length;
     if (units === 0) {
       return {
         _tag: "Done",
@@ -356,32 +364,37 @@ const attempt = (
         units,
       } satisfies Attempt;
     }
-    const plans = Arr.flatMap(prepared, (item): ReadonlyArray<ScanPlan> => {
-      const plan = planOf(item);
-      return plan === undefined ? [] : [plan];
+    const ids = yield* Effect.forEach(planned, () => random.uuidV4());
+    const created = yield* createPaid({
+      create: scanning.createScans(
+        Arr.zipWith(planned, ids, (item, id) => ({ ...planOf(item), id })),
+        { methodologyVersion },
+      ),
+      // One batch creates all scans or none.
+      stored: Effect.map(Effect.forEach(ids, scanning.getScan), Option.all),
+      refund: refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund")),
     });
-    const created = yield* scanning.createScans(plans, { methodologyVersion }).pipe(
-      Effect.tapError(() => refundUnits(buckets, requestId).pipe(mapUnavailable("quota_refund"))),
-      Effect.result,
-    );
-    if (created._tag === "Failure") {
-      if (created.failure._tag === "@isagentready/db/BatchConflict") {
-        return { _tag: "Replan" } satisfies Attempt;
-      }
-      return yield* created.failure;
+    if (Option.isNone(created)) {
+      return { _tag: "Replan" } satisfies Attempt;
     }
     // `broadcast_replaced_initiations/2`: each replaced scan fails one time.
     yield* Effect.forEach(
-      Arr.filter(prepared, (item) => item.kind === "replace"),
+      planned,
       (item) => (item.kind === "replace" ? publishReplaced(item.orphan.id) : Effect.void),
       { discard: true },
     );
-    yield* Effect.forEach(created.success, (scan) => startWorkflow(workflows, scan.id), {
-      discard: true,
-    });
+    // Each scan starts before the first failure ends the request.
+    const settled = yield* Effect.forEach(
+      Arr.zip(created.value, planned),
+      ([scan, { website }]) => {
+        const paid: InitiatedScan = { scan, website, state: "created" };
+        return Effect.result(startCreated(workflows, paid, currentScan(website, settings)));
+      },
+    );
+    const paid = yield* Effect.forEach(settled, Effect.fromResult);
     return {
       _tag: "Done",
-      result: { scans: resultsOf(prepared, created.success), unitsConsumed: units },
+      result: { scans: resultsOf(prepared, paid), unitsConsumed: units },
     } satisfies Attempt;
   });
 

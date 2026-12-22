@@ -97,7 +97,13 @@ export interface ScanCompletion {
  * - `starting`: the newest relevant scan is the expected completed scan, or
  *   there is none (`expected_completed_scan_id`).
  */
-export type ScanPlan =
+export type ScanPlan = {
+  /**
+   * The id of the new scan. Default: a random UUID. A caller that reads the
+   * scan after a lost answer gives it.
+   */
+  readonly id?: string | undefined;
+} & (
   | { readonly kind: "new"; readonly websiteId: string }
   | { readonly kind: "fresh"; readonly websiteId: string }
   | {
@@ -109,7 +115,8 @@ export type ScanPlan =
       readonly kind: "starting";
       readonly websiteId: string;
       readonly expectedCompletedScanId: string;
-    };
+    }
+);
 
 const ScanWithDomain = Schema.Struct({ ...ScanRow.fields, domain: Schema.String });
 
@@ -361,6 +368,10 @@ const make = Effect.gen(function* () {
    * The quota Durable Object reserves units before this call and confirms them
    * after it. The caller then starts one Workflow per scan id.
    * Port of the scan writes of `initiation_multi/4` and `atomic_scan_multi/4`.
+   *
+   * D1 can commit the batch and still report a `DatabaseError`. A caller that
+   * must know the result gives each plan an `id` and reads the scan with
+   * `getScan`.
    */
   const createScans = (
     plans: ReadonlyArray<ScanPlan>,
@@ -369,7 +380,9 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const cooldownStart = now - (options.cooldownMs ?? SCAN_COOLDOWN_MS);
-      const ids = yield* Effect.forEach(plans, () => random.uuidV4());
+      const ids = yield* Effect.forEach(plans, (plan) =>
+        plan.id === undefined ? random.uuidV4() : Effect.succeed(plan.id),
+      );
       const statements = Arr.flatMap(Arr.zip(plans, ids), ([plan, id]) => [
         ...(plan.kind === "replace"
           ? [
