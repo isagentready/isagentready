@@ -409,5 +409,47 @@
     "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > daily_metrics > items > added",
     "value": ["crawler_identity"],
     "reason": "The same crawler_identity field of OutcomeDailyMetric, in the daily metrics of the outcomes response."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/policies > operations > POST > requestBody > profile > description",
+    "value": {
+      "from": "",
+      "to": "The score that the policy follows. stable_core is the overall score. Each other profile must be applicable in the baseline scan."
+    },
+    "reason": "The policy input explains its profile. Only the text changes."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/policies > operations > POST > requestBody > profile > enum > added",
+    "value": ["stable_core"],
+    "reason": "The API always accepted stable_core, the default profile of the dashboard. The Phoenix baseline does not list it. A new request value does not break a client."
+  },
+  {
+    "difference": "paths > /api/v1/monitoring/sites/{site_id}/policies > operations > POST > requestBody > required_checks > items > id > description",
+    "value": {
+      "from": "",
+      "to": "The legacy id of a core checkpoint, for example 1.1."
+    },
+    "reason": "The policy input explains which id a required check takes. Only the text changes."
+  },
+  {
+    "difference": "components > schemas > MonitoringPolicyInput > profile > description",
+    "value": {
+      "from": "",
+      "to": "The score that the policy follows. stable_core is the overall score. Each other profile must be applicable in the baseline scan."
+    },
+    "reason": "The policy input explains its profile. Only the text changes."
+  },
+  {
+    "difference": "components > schemas > MonitoringPolicyInput > profile > enum > added",
+    "value": ["stable_core"],
+    "reason": "The API always accepted stable_core, the default profile of the dashboard. The Phoenix baseline does not list it. A new request value does not break a client."
+  },
+  {
+    "difference": "components > schemas > MonitoringPolicyInput > required_checks > items > id > description",
+    "value": {
+      "from": "",
+      "to": "The legacy id of a core checkpoint, for example 1.1."
+    },
+    "reason": "The policy input explains which id a required check takes. Only the text changes."
   }
 ]

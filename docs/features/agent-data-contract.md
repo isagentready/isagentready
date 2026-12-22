@@ -6,7 +6,7 @@ Agents that fix websites need more data than the web UI shows. Each machine surf
 
 The methodology and checkpoint pages explain the verification scope and show per-practice limits. Machine data preserves the same distinction.
 
-All definition data comes from `Isagentready.Scanning.CheckpointCatalog` (see [methodology.md](methodology.md)). No surface copies definition text.
+All definition data comes from the checkpoint catalog, `packages/scanner/src/checkpoint-catalog.ts` and `checkpoint-catalog-2027-01.ts` (see [methodology.md](methodology.md)). No surface copies definition text.
 
 ## Rules
 
@@ -21,7 +21,7 @@ All definition data comes from `Isagentready.Scanning.CheckpointCatalog` (see [m
 
 ## Checkpoint fields (v3 report, `contract_version` 3.2)
 
-Each checkpoint in `categories[].checkpoints[]` gains these fields. A diagnostic checkpoint without a catalog definition (for example `1.error`) does not get them.
+Each checkpoint in `categories[].checkpoints[]` gains these fields. A diagnostic checkpoint without a catalog definition (for example `1.error`) does not get them. A checkpoint that is new in `2027-01` (for example `ia.semantic-structure`) also does not get them: its `id` already is the stable id.
 
 | Field | Type | Content |
 |---|---|---|
@@ -84,7 +84,7 @@ The scan endpoint ignores an unknown `checkpoints` or `include` value and return
 - the six `/api/v2/checkpoints` and `/api/v2/methodology` operations,
 - the `checkpoints` and `include` query parameters of `GET /api/v1/scan/{domain}`.
 
-Other parts of the file stay hand-written. `mix isagentready.openapi --check` fails when the file is not up to date, and `test/mix/tasks/isagentready_openapi_test.exs` does the same check. All changes are additive, so oasdiff reports no breaking change.
+The Worker produces the document from its API definition. `pnpm api:contract` compares it with the baseline. All changes are additive, so oasdiff reports no breaking change.
 
 ### MCP
 
@@ -103,8 +103,20 @@ The server-side skill `fix-checkpoints` (in `AgentContract.skills/0`) describes 
 
 ### A2A
 
+- `POST /a2a/v1/message:send` takes a skill request as a data part with `skillId` and `arguments`. A text part starts no skill.
 - Skill `explain_checkpoint` with the arguments `id`, `version` and `domain`. It returns the definition as a data part. An unknown id returns `404`. A domain that is not a bare hostname returns `400` with the code `INVALID_ARGUMENT`.
 - The scan artifact and `get_scan_results` carry the enriched report.
+
+```bash
+curl --fail-with-body --header "Content-Type: application/json" \
+  --data '{
+    "message": {
+      "messageId": "1",
+      "role": "ROLE_USER",
+      "parts": [{"data": {"skillId": "explain_checkpoint", "arguments": {"id": "ia.robots-txt"}}}]
+    }
+  }' https://isagentready.com/a2a/v1/message:send
+```
 
 ### Markdown and prompt
 
@@ -115,7 +127,7 @@ The server-side skill `fix-checkpoints` (in `AgentContract.skills/0`) describes 
 ### llms.txt and llms-full.txt
 
 - `llms.txt` links the methodology, checkpoint and changelog endpoints.
-- `llms-full.txt` lists the endpoints and the tools, and has a generated checkpoint index between the `checkpoint-index:start` and `checkpoint-index:end` markers. `mix isagentready.openapi` writes the index.
+- `llms-full.txt` lists the endpoints and the tools, and has a generated checkpoint index between the `checkpoint-index:start` and `checkpoint-index:end` markers. `node apps/web/scripts/write-checkpoint-index.ts` writes the index.
 - `AGENTS.md` and `/.well-known/agents.json` link the same endpoints.
 
 ## Edge cases
