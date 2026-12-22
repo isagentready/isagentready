@@ -119,7 +119,7 @@ describe("verifyStripeEvent", () => {
     }),
   );
 
-  it.effect("accepts a body and a header at their size limits", () =>
+  it.effect("accepts a body and a header at their size limits and refuses a larger body", () =>
     Effect.gen(function* () {
       const event = '{"id":"evt_paid","type":"checkout.session.completed"}';
       const largest = utf8(event + Str.repeat(" ", maxWebhookBodyBytes - event.length));
@@ -129,6 +129,10 @@ describe("verifyStripeEvent", () => {
       const padded = `${header},${Str.repeat("x", maxSignatureHeaderBytes - header.length - 1)}`;
       expect(padded).toHaveLength(maxSignatureHeaderBytes);
       expect((yield* verify(largest, padded)).id).toBe("evt_paid");
+      const over = utf8(event + Str.repeat(" ", maxWebhookBodyBytes - event.length + 1));
+      expect(yield* Effect.flip(verify(over, yield* signature(over, now)))).toEqual(
+        new InvalidSignature(),
+      );
     }),
   );
 
@@ -197,9 +201,9 @@ describe("classifyEvent rules", () => {
     });
 
   it("keeps a payment intent of 1 to 255 bytes and a text session id only", () => {
-    expect(paidWith({ payment_intent: Str.repeat("p", 255) })).toMatchObject({
-      paymentIntentId: Str.repeat("p", 255),
-    });
+    for (const intent of ["p", Str.repeat("p", 255)]) {
+      expect(paidWith({ payment_intent: intent })).toMatchObject({ paymentIntentId: intent });
+    }
     for (const intent of [Str.repeat("p", 256), "", 7]) {
       expect(paidWith({ payment_intent: intent })).toMatchObject({ paymentIntentId: null });
     }
@@ -255,6 +259,7 @@ describe("checkout session", () => {
     expect(isTrustedCheckoutUrl("https://checkout.stripe.com:443/c/pay/cs_1")).toBe(true);
     for (const url of [
       "http://checkout.stripe.com/c",
+      "http://checkout.stripe.com:443/c",
       "https://checkout.stripe.com:8443/c",
       "https://user@checkout.stripe.com/c",
       "https://checkout.stripe.com.evil.example/c",
