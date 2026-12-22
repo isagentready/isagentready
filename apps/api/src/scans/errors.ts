@@ -9,10 +9,13 @@ import * as Schema from "effect/Schema";
  * No container instance could start: the platform still provisions the
  * application after a deploy, or all instances are busy. The workflow waits
  * and tries again. This does not count as a failed attempt.
+ *
+ * `slotLost`: the scan has no slot in the scanner queue any more, so no
+ * container was asked. This does not count as a try to get a container either.
  */
 export class RunnerNotReady extends Schema.TaggedError<RunnerNotReady>()(
   "@isagentready/api/RunnerNotReady",
-  { reason: Schema.String },
+  { reason: Schema.String, slotLost: Schema.optionalKey(Schema.Literal(true)) },
 ) {}
 
 /** The container stopped or failed after the scan started. */
