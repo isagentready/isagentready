@@ -7,6 +7,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -249,7 +250,12 @@ describe("the recorded DNS answers of a replay", () => {
           Effect.map((addresses) => Arr.join(Arr.map(addresses, format), " ")),
           Effect.catch((error) => Effect.succeed(error.reason)),
           Effect.exit,
-          Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : "stalled")),
+          Effect.map(
+            Exit.match({
+              onSuccess: (outcome) => outcome,
+              onFailure: (cause) => (Cause.hasInterruptsOnly(cause) ? "interrupted" : "defect"),
+            }),
+          ),
         ),
       );
       return { outcomes, report: yield* replay.report };
@@ -260,15 +266,69 @@ describe("the recorded DNS answers of a replay", () => {
     Effect.gen(function* () {
       const { results, report } = yield* replayRequests(withDns([answer(1, "127.0.0.1")]), [
         [`${base}/not-recorded`, "GET"],
-        [`${base}/robots.txt`, "GET"],
+        [`${base}/`, "GET"],
       ]);
       expect(results).toEqual([
         "%Req.TransportError{reason: :replay_miss}",
-        "200 User-agent: *\nAllow:",
+        "200 <!doctype html>\n<htm",
       ]);
+      // The added request gives its answer back, so no lookup of an address runs out.
       expect(Arr.filter(report.misses, (miss) => miss.key !== `${host} inet6`)).toEqual([
         { kind: "http", key: `GET ${base}/not-recorded -` },
       ]);
+    }),
+  );
+
+  it.effect("stay with the recorded requests when the answers of a host differ", () =>
+    Effect.gen(function* () {
+      const dns = [answer(1, "127.0.0.1"), failure, answer(3, "127.0.0.1")];
+      const recorded = [
+        [`${base}/`, "GET"],
+        [`${base}/about`, "GET"],
+        [`${base}/`, "GET"],
+      ] as const;
+      const expected = [
+        "200 <!doctype html>\n<htm",
+        "%Req.TransportError{reason: :nxdomain}",
+        "200 <!doctype html>\n<htm",
+      ];
+      const same = yield* replayRequests(withDns(dns), recorded);
+      expect(same.results).toEqual(expected);
+      const added = yield* replayRequests(withDns(dns), [
+        [`${base}/not-recorded`, "GET"],
+        ...recorded,
+      ]);
+      expect(Arr.drop(added.results, 1)).toEqual(expected);
+    }),
+  );
+
+  it.effect("stay used when only the retry of a recorded request is not in the recording", () =>
+    Effect.gen(function* () {
+      const url = "https://dns.google/resolve?name=_index._agents.site.test&type=SVCB";
+      const google = (entry: DnsEntry): DnsEntry => ({ ...entry, host: "dns.google" });
+      const recording = withDns(
+        Arr.map([answer(1, "127.0.0.1"), answer(4, "127.0.0.1"), failure], google),
+      );
+      const http = Arr.filter(
+        recording.file.http,
+        (entry) => entry.request.url !== url || entry.attempt === 0,
+      );
+      const replay = makeReplay({ ...recording, file: { ...recording.file, http } });
+      yield* Effect.gen(function* () {
+        const transport = yield* OutboundTransport;
+        const options = { trustedAddresses: [loopback] };
+        const request = transport.request(url, "GET", options).pipe(
+          Effect.as("a response"),
+          Effect.catch((error) => Effect.succeed(elixirTerm(error))),
+        );
+        // This lookup takes the first answer, and no HTTP attempt follows it.
+        yield* transport.validateUrl(url, options);
+        expect(yield* request).toBe("%Req.TransportError{reason: :replay_miss}");
+        // The next lookup gets the third answer, the recorded failure.
+        expect(yield* request).toBe("%Req.TransportError{reason: :nxdomain}");
+        const { attempts } = yield* replay.report;
+        expect(Arr.map(attempts, (attempt) => attempt.spec.exchange.attempt)).toEqual([0, 1]);
+      }).pipe(Effect.provide(outboundTransportLayer.pipe(Layer.provide(replay.layer))));
     }),
   );
 
@@ -279,23 +339,29 @@ describe("the recorded DNS answers of a replay", () => {
         5,
       );
       expect(outcomes).toEqual(["192.0.2.1", "timeout", "192.0.2.3", "192.0.2.3", "192.0.2.3"]);
-      expect(report.misses).toEqual([]);
+      // The recording does not hold the two repeated lookups.
+      expect(report.misses).toEqual([
+        { kind: "dns", key: `${host} inet` },
+        { kind: "dns", key: `${host} inet` },
+      ]);
       expect(report.unused.dns).toBe(0);
     }),
   );
 
   it.effect("repeat the last lookup that finished, not a stalled lookup after it", () =>
     Effect.gen(function* () {
-      const { outcomes } = yield* lookups([answer(1, "192.0.2.1"), stalled(2)], 4);
-      expect(outcomes).toEqual(["192.0.2.1", "stalled", "192.0.2.1", "192.0.2.1"]);
+      const { outcomes, report } = yield* lookups([answer(1, "192.0.2.1"), stalled(2)], 4);
+      expect(outcomes).toEqual(["192.0.2.1", "interrupted", "192.0.2.1", "192.0.2.1"]);
+      expect(report.stalled).toEqual(["dns 2"]);
     }),
   );
 
   it.effect("stall each lookup of a host that never answered", () =>
     Effect.gen(function* () {
       const { outcomes, report } = yield* lookups([stalled(1)], 2);
-      expect(outcomes).toEqual(["stalled", "stalled"]);
-      expect(report.misses).toEqual([]);
+      expect(outcomes).toEqual(["interrupted", "interrupted"]);
+      expect(report.stalled).toEqual(["dns 1", "dns 1"]);
+      expect(report.misses).toEqual([{ kind: "dns", key: `${host} inet` }]);
     }),
   );
 

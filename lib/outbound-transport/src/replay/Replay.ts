@@ -94,6 +94,13 @@ export interface Replay {
   readonly report: Effect.Effect<ReplayReport>;
 }
 
+/** A lookup of the replay. `taken` is the ID of the answer, or `None` for a repeated answer. */
+interface OpenLookup {
+  readonly host: string;
+  readonly family: "inet" | "inet6";
+  readonly taken: Option.Option<number>;
+}
+
 const text = (value: RecordedBytes): string => bytesText(recordedBytes(value));
 
 const recordedHeaders = (entry: HttpEntry): ReadonlyArray<RequestHeader> =>
@@ -201,6 +208,10 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
   const usedDns = new Set<number>();
   const usedTcp = new Set<number>();
   const bound = new Map<number, number>();
+  /** The lookups that no HTTP attempt followed yet, with the recorded answer that each took. */
+  const openLookups: Array<OpenLookup> = [];
+  /** The key of the last attempt of each transport request. */
+  const lastKeys = new Map<number, string>();
   const attempts: Array<ReplayedAttempt> = [];
   const misses: Array<ReplayMiss> = [];
   const headerDifferences: Array<HeaderDifference> = [];
@@ -290,6 +301,26 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
     );
   };
 
+  /**
+   * Closes the lookups of an attempt. The resolver does not know the request of a lookup, so
+   * the replay takes the last open lookup of each family of the host. An attempt that the
+   * recording does not hold gives its DNS answers back for the recorded requests. A retry
+   * sends the same request again without a lookup of its own.
+   */
+  const closeLookups = (spec: RequestSpec, key: string, recorded: boolean): void => {
+    const retry = lastKeys.get(spec.exchange.request) === key;
+    lastKeys.set(spec.exchange.request, key);
+    if (retry) return;
+    for (const family of ["inet", "inet6"] as const) {
+      const index = Arr.findLastIndex(
+        openLookups,
+        (lookup) => lookup.host === spec.hostname && lookup.family === family,
+      );
+      const [lookup] = index._tag === "None" ? [] : openLookups.splice(index.value, 1);
+      if (lookup?.taken._tag === "Some" && !recorded) usedDns.delete(lookup.taken.value);
+    }
+  };
+
   const open = (spec: RequestSpec): Effect.Effect<Connection, HttpClientError> =>
     Effect.gen(function* () {
       const bodyHash =
@@ -301,6 +332,7 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
       const key = httpKey(spec.method, requestUrl(spec), bodyHash);
       const entry = choose(spec, key);
       attempts.push({ spec, entry });
+      closeLookups(spec, key, entry !== undefined);
       if (entry === undefined) {
         misses.push({ kind: "http", key });
         return yield* new HttpClientError({
@@ -312,33 +344,42 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
       return yield* opened(entry);
     });
 
+  /** The first unused answer of a host and a family. */
+  const unusedDns = (answers: ReadonlyArray<DnsEntry>): Option.Option<DnsEntry> =>
+    Arr.findFirst(answers, (entry) => !usedDns.has(entry.id));
+
   /**
-   * The first unused answer of the host. After all answers are used, the last answer that
-   * finished repeats: a request that the recording does not hold also resolves its host, so
-   * the answers can run out before the recorded requests do. A host that never answered
-   * stalls again.
+   * The answer of a lookup after all answers are used: the last answer that finished, or the
+   * last lookup when none finished. A recorded request can need it, because an added request
+   * whose lookup fails keeps the answer that it took.
    */
-  const takeDns = (host: string, family: "inet" | "inet6"): DnsEntry | undefined => {
-    const answers = Arr.filter(file.dns, (entry) => entry.host === host && entry.family === family);
-    return Arr.findFirst(answers, (entry) => !usedDns.has(entry.id)).pipe(
-      Option.orElse(() => Arr.findLast(answers, (entry) => entry.result !== null)),
-      Option.orElse(() => Arr.last(answers)),
-      Option.getOrUndefined,
+  const repeatedDns = (answers: ReadonlyArray<DnsEntry>): Option.Option<DnsEntry> =>
+    Option.orElse(
+      Arr.findLast(answers, (entry) => entry.result !== null),
+      () => Arr.last(answers),
     );
-  };
 
   const resolve = (
     host: string,
     family: "inet" | "inet6",
   ): Effect.Effect<ReadonlyArray<IpAddress>, ResolverError> =>
     Effect.suspend(() => {
-      const entry = takeDns(host, family);
-      if (entry === undefined) {
+      const answers = Arr.filter(
+        file.dns,
+        (entry) => entry.host === host && entry.family === family,
+      );
+      const unused = unusedDns(answers);
+      if (unused._tag === "Some") {
+        usedDns.add(unused.value.id);
+      } else {
         misses.push({ kind: "dns", key: `${host} ${family}` });
+      }
+      const answer = Option.orElse(unused, () => repeatedDns(answers));
+      if (answer._tag === "None") {
         return Effect.fail(new ResolverError({ reason: "replay_miss" }));
       }
-      usedDns.add(entry.id);
-      return dnsAnswer(entry.result, stall(`dns ${entry.id}`));
+      openLookups.push({ host, family, taken: Option.map(unused, (entry) => entry.id) });
+      return dnsAnswer(answer.value.result, stall(`dns ${answer.value.id}`));
     });
 
   const takeTcp = (address: string, port: number): TcpEntry | undefined =>
