@@ -3,8 +3,9 @@ Allow: /
 Disallow: /dev/
 Disallow: /health/
 
-# Content Signals (IETF draft draft-romm-aipref-contentsignals)
-# Declare AI content usage preferences for crawlers that respect this signal.
+# AI usage preferences (IETF AIPREF, draft-ietf-aipref-vocab and draft-ietf-aipref-attach)
+Content-Usage: train-ai=y, ai-use=y, search=y
+# Content Signals (expired draft draft-romm-aipref-contentsignals), kept for older crawlers.
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 
 # Agentic Resource Discovery (ARD) capability manifest

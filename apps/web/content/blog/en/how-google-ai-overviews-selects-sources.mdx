@@ -5,6 +5,7 @@ description: "Google says AI Overviews have 'no special requirements'. We analyz
 tags: ["ai-agents","seo","google"]
 author: "Bart Waardenburg"
 publishedAt: "2026-02-06"
+updatedAt: "2026-12-22"
 readingTime: 11
 order: 19
 ---
@@ -197,7 +198,7 @@ order: 19
 
 <ProseList type="ul">
 
-  <li><strong>Google-Extended</strong> is a robots.txt user-agent token used strictly for AI model training data.</li>
+  <li><strong>Google-Extended</strong> is a robots.txt product token, not a separate crawler. It controls whether Google uses your content to train its foundation models and for grounding outside Google Search.</li>
 
   <li><strong>AI Overviews use standard Googlebot</strong> to crawl pages, not Google-Extended.</li>
 
@@ -207,7 +208,7 @@ order: 19
 
 </ProseList>
 
-<ProseText><TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">Playwire's analysis</TextLink> confirms you can block training crawlers without losing AI search visibility. That policy could change, because as of early 2026, Google is <TextLink href="https://searchengineland.com/google-may-give-sites-a-way-to-opt-out-of-ai-search-generative-features-468063" target="_blank">exploring ways to let sites opt out</TextLink> of AI Overviews without leaving standard search.</ProseText>
+<ProseText><TextLink href="https://www.playwire.com/blog/ai-training-vs-ai-search-crawlers-does-blocking-ai-training-crawlers-hurt-your-ai-referral-traffic" target="_blank">Playwire's analysis</TextLink> confirms you can block training crawlers without losing AI search visibility. To keep your content out of grounding for AI Overviews and AI Mode, Google now points to the <TextLink href="https://developers.google.com/crawling/docs/google-extended" target="_blank">Search generative AI control</TextLink> in Google Search Console, not to a robots.txt token.</ProseText>
 
 <ProseHeading level="h2" id="most-cited-domains">Most cited domains in AI Overviews</ProseHeading>
 

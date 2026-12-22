@@ -1,0 +1,19 @@
+{
+  "domain": "default",
+  "messages": [
+    {
+      "id": "default_we_parse_your_robots_txt_for_3e22154c",
+      "context": null,
+      "msgid": "We parse your robots.txt for all 13 major AI user agents, both training crawlers (GPTBot, ClaudeBot, Bytespider) and search and user agents (OAI-SearchBot, ChatGPT-User, PerplexityBot). Each has different crawling behavior and purpose.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "We analyseren je robots.txt voor alle 13 belangrijke AI user agents, zowel trainingscrawlers (GPTBot, ClaudeBot, Bytespider) als zoek- en gebruikersagents (OAI-SearchBot, ChatGPT-User, PerplexityBot). Elk heeft ander crawlgedrag en een ander doel."
+        ]
+      }
+    }
+  ]
+}

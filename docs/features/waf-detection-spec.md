@@ -251,7 +251,7 @@ end
 - [Sucuri WAF](https://docs.sucuri.net/)
 
 ### AI Crawlers & Search
-- [OpenAI Crawlers overzicht](https://platform.openai.com/docs/bots) (GPTBot, OAI-SearchBot, ChatGPT-User)
+- [OpenAI Crawlers overzicht](https://developers.openai.com/api/docs/bots) (GPTBot, OAI-SearchBot, ChatGPT-User)
 - [ChatGPT Search: hoe het Bing's index gebruikt](https://yoast.com/chatgpt-search/)
 - [ChatGPT Shopping Research](https://chatgpt.com/features/shopping-research/)
 - [OpenAI Product Feed Spec](https://developers.openai.com/commerce/specs/feed/)

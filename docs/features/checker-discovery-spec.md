@@ -81,8 +81,10 @@ checkpoints 1.1, 1.2, 1.6, 1.9, and 1.10.
   `Content-Signal` earns partial credit only, while valid current syntax takes
   precedence. Preferences are metadata, not access control.
 
-Primary standards references are RFC 9309 and RFC 9651. The AIPREF
-working-group drafts were published on 2026-08-25:
+Primary standards references are RFC 9309 and RFC 9651. The 1.10 rule
+follows the AIPREF working-group drafts of 2026-08-25. The vocabulary draft -09
+of 2026-12-14 adds a third label, `ai-use`. The scanner does not read it yet,
+so a header with only `ai-use` is not understood:
 
 - <https://www.rfc-editor.org/rfc/rfc9309>
 - <https://ietf-wg-aipref.github.io/drafts/draft-ietf-aipref-attach.html>

@@ -5,6 +5,7 @@ description: "Claude's results overlap 86.7% with Brave Search, so its citations
 tags: ["ai-agents","seo","claude"]
 author: "Bart Waardenburg"
 publishedAt: "2026-02-03"
+updatedAt: "2026-12-22"
 readingTime: 9
 order: 20
 ---
@@ -43,7 +44,7 @@ order: 20
 
 <ProseHeading level="h2" id="three-crawlers">Three crawlers, three purposes</ProseHeading>
 
-<ProseText>Anthropic runs <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">three separate crawlers</TextLink>, each with one job. Anthropic last updated the documentation on February 20, 2026, when it added the newest bot.</ProseText>
+<ProseText>Anthropic runs <TextLink href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" target="_blank">three separate crawlers</TextLink>, each with one job. Anthropic updated the documentation on February 20, 2026, when it added the newest bot.</ProseText>
 
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 not-prose">
 
@@ -55,7 +56,7 @@ order: 20
 
 </div>
 
-<ProseText>Unlike OpenAI, <strong>all three of Anthropic's crawlers still honor <InlineCode>robots.txt</InlineCode></strong>, including <InlineCode>Claude-User</InlineCode>. OpenAI stopped respecting robots.txt for ChatGPT-User in December 2025. Anthropic's bots also support the non-standard <InlineCode>Crawl-delay</InlineCode> directive and do not try to bypass CAPTCHAs.</ProseText>
+<ProseText>Unlike OpenAI, <strong>all three of Anthropic's crawlers still honor <InlineCode>robots.txt</InlineCode></strong>, including <InlineCode>Claude-User</InlineCode>. OpenAI says that robots.txt rules may not apply to ChatGPT-User, because a user starts each fetch. Anthropic's bots also support the non-standard <InlineCode>Crawl-delay</InlineCode> directive and do not try to bypass CAPTCHAs.</ProseText>
 
 <ProseText>As <TextLink href="https://www.searchenginejournal.com/anthropics-claude-bots-make-robots-txt-decisions-more-granular/568253/" target="_blank">Search Engine Journal reported</TextLink>, splitting these roles gives site owners finer control than other AI platforms offer. You can allow search indexing while blocking training, or allow user-triggered fetches while restricting automated crawling.</ProseText>
 
@@ -65,7 +66,7 @@ order: 20
 
 <Callout type="important">
 
-  <ProseText>Unlike OpenAI, Anthropic does <strong>not</strong> publish IP ranges for its crawlers. Because they run on public IPs from service providers, IP blocking is unreliable. Use <InlineCode>robots.txt</InlineCode> user-agent rules instead, and report issues to <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
+  <ProseText>Anthropic publishes the IP addresses of its bots in a <TextLink href="https://claude.com/crawling/bots.json" target="_blank">bots.json list</TextLink>, so you can verify that a request comes from Anthropic. Anthropic also says that an IP block may not work as a reliable opt-out. Use <InlineCode>robots.txt</InlineCode> user-agent rules instead, and report issues to <InlineCode>claudebot@anthropic.com</InlineCode>.</ProseText>
 
 </Callout>
 

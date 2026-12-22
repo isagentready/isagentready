@@ -27,8 +27,8 @@
       "kind": "spec"
     },
     {
-      "title": "OpenAI GPTBot documentation",
-      "url": "https://platform.openai.com/docs/bots/gptbot",
+      "title": "OpenAI crawlers and user agents",
+      "url": "https://developers.openai.com/api/docs/bots",
       "kind": "guide"
     }
   ],
@@ -37,14 +37,14 @@
     "steps": [
       {
         "order": 1,
-        "action": "Find the rules in robots.txt that block AI user agents such as GPTBot, ClaudeBot and PerplexityBot.",
+        "action": "Find the rules in robots.txt that block AI search and user agents such as OAI-SearchBot, Claude-SearchBot, PerplexityBot and ChatGPT-User. A training opt-out for GPTBot or ClaudeBot does not affect this checkpoint.",
         "code_example": null,
         "language": null
       },
       {
         "order": 2,
         "action": "Add an explicit Allow group for each AI user agent that may fetch your public pages.",
-        "code_example": "User-agent: GPTBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /",
+        "code_example": "User-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: Claude-SearchBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /",
         "language": "text"
       },
       {
@@ -61,7 +61,7 @@
   },
   "verify": {
     "command": "curl -sf https://{domain}/robots.txt",
-    "expect": "No Disallow: / rule applies to GPTBot, ClaudeBot or the * group"
+    "expect": "No Disallow: / rule applies to OAI-SearchBot, Claude-SearchBot, PerplexityBot or the * group"
   },
   "lifecycle": {
     "introduced": "2026-08-24",
@@ -78,11 +78,11 @@
       "why": "robots.txt bepaalt welke paden crawlers mogen ophalen. Dit checkpoint meet de toegang voor bekende AI-user-agents. Het zegt niets over toestemming voor training.",
       "fix_summary": "Geef de bekende AI-user-agents in robots.txt toegang tot je publieke pagina's.",
       "steps": [
-        "Zoek de regels in robots.txt die AI-user-agents zoals GPTBot, ClaudeBot en PerplexityBot blokkeren.",
+        "Zoek de regels in robots.txt die AI-zoek- en gebruikersagents zoals OAI-SearchBot, Claude-SearchBot, PerplexityBot en ChatGPT-User blokkeren. Een training-opt-out voor GPTBot of ClaudeBot heeft geen invloed op dit checkpoint.",
         "Voeg een expliciete Allow-groep toe voor elke AI-user-agent die je publieke pagina's mag ophalen.",
         "Houd Disallow-regels alleen voor privepaden, bijvoorbeeld /account."
       ],
-      "verify_expect": "Geen regel Disallow: / geldt voor GPTBot, ClaudeBot of de groep *"
+      "verify_expect": "Geen regel Disallow: / geldt voor OAI-SearchBot, Claude-SearchBot, PerplexityBot of de groep *"
     }
   }
 }
