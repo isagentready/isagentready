@@ -9,8 +9,9 @@
  */
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import type { Fields } from "./fields.ts";
-import { defineHeadlineMethodology } from "./headline-scoring.ts";
+import { defineHeadlineMethodology, type HeadlineVersion } from "./headline-scoring.ts";
 import { checkerRules202701, version202701 } from "./methodology-2027-01.ts";
 import {
   elixirRules,
@@ -18,6 +19,7 @@ import {
   supportedVersions,
   UnsupportedMethodologyVersion,
 } from "./methodology.ts";
+import { type PageScore, scorePage } from "./page-scoring.ts";
 import {
   type ActionImpact,
   actionImpactWithRules,
@@ -87,6 +89,35 @@ export const scoreScanWithMethodology = (
   options: ScoreScanOptions,
 ): Result.Result<MethodologyScore, UnsupportedMethodologyVersion> =>
   methodologyRegistry.scoreScan(categories, options);
+
+/** The versions with a page score: the versions whose checkpoints have a scope. */
+const pageVersions: ReadonlyArray<HeadlineVersion> = [version202701];
+
+/** A methodology version that has no page score. */
+export class PageScoreUnsupported extends Schema.TaggedError<PageScoreUnsupported>()(
+  "@isagentready/scanner/PageScoreUnsupported",
+  { version: Schema.String },
+) {}
+
+/** The version when it has a page score. */
+const pageVersion = (version: string): Result.Result<HeadlineVersion, PageScoreUnsupported> =>
+  Result.fromOption(
+    Arr.findFirst(pageVersions, (spec) => spec.version === version),
+    () => new PageScoreUnsupported({ version }),
+  );
+
+/** The version id, when the version has a page score. */
+export const validatePageVersion = (version: string): Result.Result<string, PageScoreUnsupported> =>
+  Result.map(pageVersion(version), (spec) => spec.version);
+
+/** The page score of the evidence of a page scan under a version (`page-scoring.ts`). */
+export const scorePageWithMethodology = (
+  categories: ReadonlyArray<ScoringCategoryInput>,
+  options: ScoreScanOptions,
+): Result.Result<PageScore, PageScoreUnsupported> =>
+  Result.map(pageVersion(options.methodologyVersion), (spec) =>
+    scorePage(spec, categories, options.surfaces ?? ["website"]),
+  );
 
 /**
  * `Scoring.action_impact/2`: the stable-core headline change when one action

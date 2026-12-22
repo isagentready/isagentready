@@ -52,7 +52,14 @@ import { trainingExposureChecker } from "./checkers/training-exposure.ts";
 import { round } from "./elixir.ts";
 import { currentMethodologyVersion } from "./current-version.ts";
 import { type ProfileScoreError, type ProfileScores, profileScores } from "./methodology.ts";
-import { methodologyRegistry, scoreScanWithMethodology } from "./methodology-registry.ts";
+import {
+  methodologyRegistry,
+  type PageScoreUnsupported,
+  scorePageWithMethodology,
+  scoreScanWithMethodology,
+  validatePageVersion,
+} from "./methodology-registry.ts";
+import type { PageScore } from "./page-scoring.ts";
 import type { HeadlineScore } from "./headline-scoring.ts";
 import type { MethodologyScore } from "./scoring.ts";
 import { classifyWebsite } from "./website-classifier.ts";
@@ -685,9 +692,9 @@ export const isElixirProfiles = (profiles: ScanResult["profiles"]): profiles is 
   "agentic_commerce" in profiles;
 
 /**
- * The options of `scan`. The methodology defaults to the current version.
- * There is no target: `scoreRun` needs each checkpoint of the version, so
- * `scan` always scans a site.
+ * The options of `scan` and `scanPage`. The methodology defaults to the
+ * current version. There is no target: `scan` always scans a site, because
+ * `scoreRun` needs each checkpoint of the version, and `scanPage` a page.
  */
 export interface ScanWithScoreOptions extends Omit<ScanOptions, "methodologyVersion" | "target"> {
   readonly methodologyVersion?: string;
@@ -712,4 +719,48 @@ export const scan = (
       target: "site",
     });
     return yield* Effect.fromResult(scoreRun(run, url));
+  });
+
+/** The result of a page scan: the page score, the evidence and the final URL. */
+export interface PageScanResult {
+  readonly target: "page";
+  readonly url: string;
+  readonly final_url: string;
+  readonly methodology_version: string;
+  readonly score: PageScore;
+  readonly categories: ReadonlyArray<CategoryResult>;
+  readonly training_exposure: TrainingExposure | null;
+  readonly waf_info: WafInfo;
+}
+
+/**
+ * Scans one page and scores it: the page counterpart of `scan`. It rejects a
+ * version without a page score before it fetches the page. The page score is
+ * a proposal, so only the local tools call this function.
+ */
+export const scanPage = (
+  url: string,
+  options: ScanWithScoreOptions = {},
+): Effect.Effect<PageScanResult, ScanFetchFailed | PageScoreUnsupported, Fetcher> =>
+  Effect.gen(function* () {
+    const version = yield* Effect.fromResult(
+      validatePageVersion(options.methodologyVersion ?? currentMethodologyVersion),
+    );
+    const run = yield* runScan(url, { ...options, methodologyVersion: version, target: "page" });
+    const score = yield* Effect.fromResult(
+      scorePageWithMethodology(run.categories, {
+        methodologyVersion: version,
+        surfaces: run.surfaces,
+      }),
+    );
+    return {
+      target: "page",
+      url,
+      final_url: run.page.final_url,
+      methodology_version: version,
+      score,
+      categories: run.categories,
+      training_exposure: run.training_exposure,
+      waf_info: run.waf_info,
+    };
   });
