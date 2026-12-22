@@ -130,7 +130,7 @@ order: 21
 
 </ProseList>
 
-<ProseHeading level="h3" id="agent-interfaces">4. Agent-interfaces (15%, wanneer aangeboden)</ProseHeading>
+<ProseHeading level="h3" id="agent-interfaces">4. Agentinterfaces (15%, wanneer aangeboden)</ProseHeading>
 
 <ProseText>De meeste websites hebben geen openbare API of MCP-server nodig. Deze categorie telt alleen mee wanneer je site een REST-API aanbiedt (via een parseerbaar OpenAPI- of Swagger-document, of een API-catalogus met een <InlineCode>service-desc</InlineCode>-link) of een <TextLink href="/nl/blog/what-is-mcp-model-context-protocol-for-ai-agents">MCP-server</TextLink> (via een MCP-serverkaart, een vermelding in een AI-catalogus of een werkend <InlineCode>/mcp</InlineCode>-endpoint). Bied je geen van beide aan, dan valt dit gewicht weg. Wanneer je wel een interface aanbiedt, controleer ik:</ProseText>
 
@@ -152,13 +152,13 @@ order: 21
 
 </Callout>
 
-<ProseText>Wanneer alle vier categorieën van toepassing zijn, dragen ze met deze gewichten bij aan je totaalscore (als Interactie of Agent-interfaces niet van toepassing is, valt dat gewicht weg):</ProseText>
+<ProseText>Wanneer alle vier categorieën van toepassing zijn, dragen ze met deze gewichten bij aan je totaalscore (als Interactie of Agentinterfaces niet van toepassing is, valt dat gewicht weg):</ProseText>
 
 <div className="my-8 not-prose">
 
   <Card size="md">
 
-    <SegmentedBar id="blog-category-weights" segments={[{"label":"Toegang & vindbaarheid","value":35,"color":"discovery"},{"label":"Leesbare inhoud","value":35,"color":"semantics"},{"label":"Interactie","value":15,"color":"search"},{"label":"Agent-interfaces","value":15,"color":"protocols"}]} showValues={true} showPercent={true} height={40} />
+    <SegmentedBar id="blog-category-weights" segments={[{"label":"Toegang & vindbaarheid","value":35,"color":"discovery"},{"label":"Leesbare inhoud","value":35,"color":"semantics"},{"label":"Interactie","value":15,"color":"search"},{"label":"Agentinterfaces","value":15,"color":"protocols"}]} showValues={true} showPercent={true} height={40} />
 
   </Card>
 

@@ -83,7 +83,7 @@
   },
   {
     "id": "default_a_numeric_stable_core_comparison_is_1e6bd193",
-    "output": "Een numerieke stable-corevergelijking wordt niet getoond omdat een score, methodologie of gedetailleerd bewijs ontbreekt. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
+    "output": "Een vergelijking van de stabiele kernscore in cijfers staat hier niet, omdat een score, methodologie of gedetailleerd bewijs ontbreekt. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -95,7 +95,7 @@
   },
   {
     "id": "default_a_private_site_readiness_report_with_acc67700",
-    "output": "Een privérapport over sitereadiness met gegroepeerde verbeterpunten, bewijs per pagina en een inbegrepen hercontrole.",
+    "output": "Een privérapport over de gereedheid van je site, met gegroepeerde verbeterpunten, bewijs per pagina en een inbegrepen hercontrole.",
     "bindings": {},
     "locale": "nl"
   },
@@ -617,7 +617,7 @@
   },
   {
     "id": "default_ai_readiness_badge_for_domain_707707a6",
-    "output": "AI-readinessbadge voor <domain>",
+    "output": "Badge voor AI-gereedheid van <domain>",
     "bindings": {
       "domain": "<domain>"
     },
@@ -631,7 +631,7 @@
   },
   {
     "id": "default_ai_readiness_guidance_updated_7de640ce",
-    "output": "AI-readinessrichtlijnen bijgewerkt",
+    "output": "AI-richtlijnen bijgewerkt",
     "bindings": {},
     "locale": "nl"
   },
@@ -643,7 +643,7 @@
   },
   {
     "id": "default_ai_readiness_guidance_was_updated_976fea0b",
-    "output": "AI-readinessrichtlijnen zijn bijgewerkt.",
+    "output": "De AI-richtlijnen zijn bijgewerkt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -657,7 +657,7 @@
   },
   {
     "id": "default_ai_readiness_guidance_was_updated_for_bee5b96f",
-    "output": "AI-readinessrichtlijnen zijn bijgewerkt voor <domain>",
+    "output": "AI-richtlijnen bijgewerkt voor <domain>",
     "bindings": {
       "domain": "<domain>"
     },
@@ -707,7 +707,7 @@
   },
   {
     "id": "default_ai_skills_e7dc497d",
-    "output": "AI-vaardigheden",
+    "output": "AI-skills",
     "bindings": {},
     "locale": "nl"
   },
@@ -791,7 +791,7 @@
   },
   {
     "id": "default_all_applicable_checks_265e9cac",
-    "output": "Alle toepasselijke checks",
+    "output": "Alle toepasselijke controles",
     "bindings": {},
     "locale": "nl"
   },
@@ -839,7 +839,7 @@
   },
   {
     "id": "default_all_industries_8d397658",
-    "output": "Alle industrieën",
+    "output": "Alle sectoren",
     "bindings": {},
     "locale": "nl"
   },
@@ -1123,7 +1123,7 @@
   },
   {
     "id": "default_audited_urls_status_and_readiness_score_8b58834e",
-    "output": "Gecontroleerde URL’s, status en readinessscore",
+    "output": "Gecontroleerde URL’s, status en gereedheidsscore",
     "bindings": {},
     "locale": "nl"
   },
@@ -1274,7 +1274,7 @@
   },
   {
     "id": "default_both_websites_measured_score_100_stable_a7c15530",
-    "output": "Beide websites hebben <score>/100 stable-coredekking gemeten onder methodologie <methodology>. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
+    "output": "Beide websites halen <score>/100 aan stabiele kerndekking onder methodologie <methodology>. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "methodology": "<methodology>",
       "score": "<score>"
@@ -1325,7 +1325,7 @@
   },
   {
     "id": "default_built_by_a_practitioner_b9a4f32b",
-    "output": "Gebouwd door een practitioner",
+    "output": "Gebouwd door iemand uit de praktijk",
     "bindings": {},
     "locale": "nl"
   },
@@ -1623,7 +1623,7 @@
   },
   {
     "id": "default_check_multiple_pages_of_your_website_1b7d7822",
-    "output": "Controleer meerdere pagina's van je website op agentreadiness. Bekijk de bevindingen per URL in één rapport met gegroepeerde verbeterpunten.",
+    "output": "Controleer of meerdere pagina's van je website klaar zijn voor agents. Bekijk de bevindingen per URL in één rapport met gegroepeerde verbeterpunten.",
     "bindings": {},
     "locale": "nl"
   },
@@ -1835,7 +1835,7 @@
   },
   {
     "id": "default_checkpoint_58f0eb01",
-    "output": "Controlepunt",
+    "output": "Checkpoint",
     "bindings": {},
     "locale": "nl"
   },
@@ -2161,7 +2161,7 @@
   },
   {
     "id": "default_compare_industry_websites_on_measured_stable_18e749fb",
-    "output": "Vergelijk <industry>-websites op gemeten stable-core-dekking binnen de opgeslagen methodologieversie van elke site.",
+    "output": "Vergelijk <industry>-websites op gemeten stabiele kerndekking binnen de opgeslagen methodologieversie van elke site.",
     "bindings": {
       "industry": "<industry>"
     },
@@ -2175,7 +2175,7 @@
   },
   {
     "id": "default_compare_measured_stable_core_coverage_across_9c694283",
-    "output": "Vergelijk gemeten stable-core-dekking voor vindbaarheid, structured data, semantiek, agentprotocollen en beveiliging binnen de opgeslagen methodologieversie van elke site.",
+    "output": "Vergelijk gemeten stabiele kerndekking voor vindbaarheid, gestructureerde data, semantiek, agentprotocollen en beveiliging binnen de opgeslagen methodologieversie van elke site.",
     "bindings": {},
     "locale": "nl"
   },
@@ -2187,7 +2187,7 @@
   },
   {
     "id": "default_compare_measured_stable_core_coverage_and_46f0965a",
-    "output": "Vergelijk gemeten stable-coredekking en doelprofielen onder één methodologie. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
+    "output": "Vergelijk gemeten stabiele kerndekking en doelprofielen onder één methodologie. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -2199,7 +2199,7 @@
   },
   {
     "id": "default_compare_measured_stable_core_coverage_under_193cc6bd",
-    "output": "Vergelijk gemeten stable-core-dekking binnen de opgeslagen methodologieversie van elke site.",
+    "output": "Vergelijk gemeten stabiele kerndekking binnen de opgeslagen methodologieversie van elke site.",
     "bindings": {},
     "locale": "nl"
   },
@@ -2223,7 +2223,7 @@
   },
   {
     "id": "default_compare_purpose_profiles_and_measured_stable_a889fb5d",
-    "output": "Vergelijk doelprofielen en gemeten stable-coredekking onder één methodologie. Het statische resultaat voorspelt geen citatie- of agenttaakuitkomsten.",
+    "output": "Vergelijk doelprofielen en gemeten stabiele kerndekking onder één methodologie. Het statische resultaat voorspelt niet of een bron wordt geciteerd of een agenttaak slaagt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -3181,7 +3181,7 @@
   },
   {
     "id": "default_count_failed_checkpoint_b202c8b0",
-    "output": "0 checkpoints mislukt",
+    "output": "0 checkpoints gefaald",
     "bindings": {
       "count": 0
     },
@@ -3189,7 +3189,7 @@
   },
   {
     "id": "default_count_failed_checkpoint_b202c8b0",
-    "output": "1 checkpoint mislukt",
+    "output": "1 checkpoint gefaald",
     "bindings": {
       "count": 1
     },
@@ -3197,7 +3197,7 @@
   },
   {
     "id": "default_count_failed_checkpoint_b202c8b0",
-    "output": "2 checkpoints mislukt",
+    "output": "2 checkpoints gefaald",
     "bindings": {
       "count": 2
     },
@@ -3205,7 +3205,7 @@
   },
   {
     "id": "default_count_failed_checkpoint_b202c8b0",
-    "output": "5 checkpoints mislukt",
+    "output": "5 checkpoints gefaald",
     "bindings": {
       "count": 5
     },
@@ -3479,7 +3479,7 @@
   },
   {
     "id": "default_count_partial_checkpoint_b0def36a",
-    "output": "0 checkpoints gedeeltelijk",
+    "output": "0 checkpoints deels geslaagd",
     "bindings": {
       "count": 0
     },
@@ -3487,7 +3487,7 @@
   },
   {
     "id": "default_count_partial_checkpoint_b0def36a",
-    "output": "1 checkpoint gedeeltelijk",
+    "output": "1 checkpoint deels geslaagd",
     "bindings": {
       "count": 1
     },
@@ -3495,7 +3495,7 @@
   },
   {
     "id": "default_count_partial_checkpoint_b0def36a",
-    "output": "2 checkpoints gedeeltelijk",
+    "output": "2 checkpoints deels geslaagd",
     "bindings": {
       "count": 2
     },
@@ -3503,7 +3503,7 @@
   },
   {
     "id": "default_count_partial_checkpoint_b0def36a",
-    "output": "5 checkpoints gedeeltelijk",
+    "output": "5 checkpoints deels geslaagd",
     "bindings": {
       "count": 5
     },
@@ -3995,7 +3995,7 @@
   },
   {
     "id": "default_domain_a_measured_score_a_100_fb36d30f",
-    "output": "<domain_a> heeft <score_a>/100 stable-coredekking gemeten tegenover <domain_b> met <score_b>/100 onder methodologie <methodology>. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
+    "output": "<domain_a> haalt <score_a>/100 aan stabiele kerndekking, <domain_b> haalt <score_b>/100, onder methodologie <methodology>. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "domain_a": "<domain_a>",
       "domain_b": "<domain_b>",
@@ -4168,7 +4168,7 @@
   },
   {
     "id": "default_domain_measured_score_100_stable_core_20767eb2",
-    "output": "<domain> heeft <score>/100 stable-coredekking gemeten met methodologiecijfer <grade> onder methodologie <methodology>. Deze statische scan voorspelt niet of een agenttaak slaagt.",
+    "output": "<domain> haalt <score>/100 aan stabiele kerndekking met methodologiecijfer <grade> onder methodologie <methodology>. Deze statische scan voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "domain": "<domain>",
       "grade": "<grade>",
@@ -4190,7 +4190,7 @@
   },
   {
     "id": "default_domain_measured_score_100_stable_core_ea8e180f",
-    "output": "<domain> heeft <score>/100 stable-coredekking gemeten (methodologiecijfer <grade>, methodologie <methodology>). Deze statische scan voorspelt niet of een agenttaak slaagt.",
+    "output": "<domain> haalt <score>/100 aan stabiele kerndekking (methodologiecijfer <grade>, methodologie <methodology>). Deze statische scan voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "domain": "<domain>",
       "grade": "<grade>",
@@ -4787,7 +4787,7 @@
   },
   {
     "id": "default_emerging_and_informational_checks_are_separate_1eb7868f",
-    "output": "Opkomende en informatieve checks staan los van de kernscore.",
+    "output": "Opkomende en informatieve controles staan los van de kernscore.",
     "bindings": {},
     "locale": "nl"
   },
@@ -4887,7 +4887,7 @@
   },
   {
     "id": "default_enter_a_valid_email_address_a939a944",
-    "output": "Voer een geldig e-mailadres in.",
+    "output": "Vul een geldig e-mailadres in.",
     "bindings": {},
     "locale": "nl"
   },
@@ -4899,7 +4899,7 @@
   },
   {
     "id": "default_enter_a_valid_email_address_and_16e37b03",
-    "output": "Voer een geldig e-mailadres en beheertoken in.",
+    "output": "Vul een geldig e-mailadres en beheertoken in.",
     "bindings": {},
     "locale": "nl"
   },
@@ -4911,7 +4911,7 @@
   },
   {
     "id": "default_enter_two_different_domains_54e2d8f9",
-    "output": "Voer twee verschillende domeinen in",
+    "output": "Vul twee verschillende domeinen in",
     "bindings": {},
     "locale": "nl"
   },
@@ -4923,7 +4923,7 @@
   },
   {
     "id": "default_enter_website_url_ef09c32b",
-    "output": "Voer website-URL in...",
+    "output": "Vul website-URL in...",
     "bindings": {},
     "locale": "nl"
   },
@@ -4935,7 +4935,7 @@
   },
   {
     "id": "default_enter_your_url_and_get_a_1e05e946",
-    "output": "Voer je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 5 categorieën, concrete aanbevelingen.",
+    "output": "Vul je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 5 categorieën, concrete aanbevelingen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -5007,7 +5007,7 @@
   },
   {
     "id": "default_every_failed_checkpoint_comes_with_a_f8b3f69d",
-    "output": "Elk gefaald checkpoint bevat een geprioriteerde aanbeveling en kopieerbare code om het te verhelpen. Je rapport bevat per checkpoint geslaagd/gefaald resultaten, specifieke fixes en een radargrafiek van je vijf categoriescores.",
+    "output": "Bij elk gefaald checkpoint krijg je een aanbeveling met prioriteit en code die je kunt kopiëren. Je rapport toont per checkpoint of het slaagt of faalt, met concrete oplossingen en een radargrafiek van je vijf categoriescores.",
     "bindings": {},
     "locale": "nl"
   },
@@ -5131,7 +5131,7 @@
   },
   {
     "id": "default_explore_the_checks_behind_measured_stable_480dfba3",
-    "output": "Bekijk de controles achter gemeten stable-core-dekking.",
+    "output": "Bekijk de controles achter de gemeten stabiele kerndekking.",
     "bindings": {},
     "locale": "nl"
   },
@@ -5182,7 +5182,7 @@
   },
   {
     "id": "default_failed_failed_partial_partial_772bc47f",
-    "output": "<failed> mislukt, <partial> gedeeltelijk",
+    "output": "<failed> gefaald, <partial> deels geslaagd",
     "bindings": {
       "failed": "<failed>",
       "partial": "<partial>"
@@ -5269,7 +5269,7 @@
   },
   {
     "id": "default_filter_by_industry_affa0600",
-    "output": "Filter op industrie",
+    "output": "Filter op sector",
     "bindings": {},
     "locale": "nl"
   },
@@ -5369,7 +5369,7 @@
   },
   {
     "id": "default_fix_318e315e",
-    "output": "FIXEN",
+    "output": "OPLOSSEN",
     "bindings": {},
     "locale": "nl"
   },
@@ -5381,7 +5381,7 @@
   },
   {
     "id": "default_fix_failing_checks_with_ai_agent_80c12fea",
-    "output": "Herstel falende checks met AI-agentvaardigheden",
+    "output": "Los gefaalde controles op met AI-skills",
     "bindings": {},
     "locale": "nl"
   },
@@ -5393,7 +5393,7 @@
   },
   {
     "id": "default_fix_with_ai_agent_skills_ae8335c9",
-    "output": "FIX MET AI-AGENTVAARDIGHEDEN",
+    "output": "LOS OP MET AI-SKILLS",
     "bindings": {},
     "locale": "nl"
   },
@@ -5405,7 +5405,7 @@
   },
   {
     "id": "default_fix_with_ai_skills_a365450a",
-    "output": "Repareer met AI-vaardigheden",
+    "output": "Los op met AI-skills",
     "bindings": {},
     "locale": "nl"
   },
@@ -5541,7 +5541,7 @@
   },
   {
     "id": "default_free_structured_data_validator_check_the_28112452",
-    "output": "Gratis validator voor gestructureerde data: controleer de JSON-LD op een pagina op Schema.org-types, ontbrekende eigenschappen en parseerfouten, met dezelfde regels als de AI-readiness-scan.",
+    "output": "Gratis validator voor gestructureerde data: controleer de JSON-LD op een pagina op Schema.org-types, ontbrekende eigenschappen en parseerfouten, met dezelfde regels als de AI-gereedheidsscan.",
     "bindings": {},
     "locale": "nl"
   },
@@ -5899,7 +5899,7 @@
   },
   {
     "id": "default_how_can_i_improve_my_ai_b7928039",
-    "output": "Hoe kan ik mijn AI-gereedheidscore verbeteren?",
+    "output": "Hoe kan ik mijn AI-gereedheidsscore verbeteren?",
     "bindings": {},
     "locale": "nl"
   },
@@ -5911,7 +5911,7 @@
   },
   {
     "id": "default_how_is_the_ai_readiness_score_2c67f9ff",
-    "output": "Hoe wordt de AI-gereedheidscore berekend?",
+    "output": "Hoe wordt de AI-gereedheidsscore berekend?",
     "bindings": {},
     "locale": "nl"
   },
@@ -6103,7 +6103,7 @@
   },
   {
     "id": "default_industry_c7d9cec1",
-    "output": "Branche",
+    "output": "Sector",
     "bindings": {},
     "locale": "nl"
   },
@@ -6115,7 +6115,7 @@
   },
   {
     "id": "default_industry_labels_may_be_missing_broad_e62c1c86",
-    "output": "Branchelabels kunnen ontbreken, breed of onnauwkeurig zijn.",
+    "output": "Sectorlabels kunnen ontbreken, te breed zijn of niet kloppen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6167,7 +6167,7 @@
   },
   {
     "id": "default_install_our_mcp_server_to_scan_25e26adf",
-    "output": "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer het met AI-agentvaardigheden om falende checks automatisch te herstellen.",
+    "output": "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer het met AI-skills om gefaalde controles automatisch op te lossen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6179,7 +6179,7 @@
   },
   {
     "id": "default_install_our_open_source_skills_to_337eda36",
-    "output": "Installeer onze open-source skills om elke AI-coderingsagent automatisch falende checks te laten oplossen.",
+    "output": "Installeer onze open-source skills om elke AI-coderingsagent gefaalde controles automatisch te laten oplossen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6347,7 +6347,7 @@
   },
   {
     "id": "default_isagentready_measures_machine_readable_web_signals_f3b4c95d",
-    "output": "IsAgentReady meet machineleesbare websignalen voor discovery, structured data, semantiek, protocollen en beveiliging. Deze statische signalen voorspellen geen citatie- of agenttaakuitkomsten.",
+    "output": "IsAgentReady meet machineleesbare websignalen voor vindbaarheid, gestructureerde data, semantiek, protocollen en beveiliging. Deze statische signalen voorspellen niet of een bron wordt geciteerd of een agenttaak slaagt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6359,7 +6359,7 @@
   },
   {
     "id": "default_isagentready_reports_four_purpose_profiles_and_d0f9f693",
-    "output": "IsAgentReady rapporteert vier doelprofielen en gemeten stable-coredekking in vijf gewogen categorieen. Gewichten en scorebanden zijn expliciete beleidskeuzes per versie. Statische scores voorspellen geen succesvolle agenttaken.",
+    "output": "IsAgentReady rapporteert vier doelprofielen en gemeten stabiele kerndekking in vijf gewogen categorieën. Gewichten en scorebanden zijn expliciete beleidskeuzes per versie. Statische scores voorspellen niet of een agenttaak slaagt.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6715,7 +6715,7 @@
   },
   {
     "id": "default_learn_how_isagentready_measures_ai_agent_f64aaebd",
-    "output": "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 5 gewogen categorieën. Begrijp de scoring van discovery, structured data, semantiek, protocollen en beveiliging.",
+    "output": "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 5 gewogen categorieën. Begrijp de scoring van vindbaarheid, gestructureerde data, semantiek, protocollen en beveiliging.",
     "bindings": {},
     "locale": "nl"
   },
@@ -6995,7 +6995,7 @@
   },
   {
     "id": "default_mean_page_readiness_bd82b5c1",
-    "output": "Gemiddelde readiness",
+    "output": "Gemiddelde gereedheid van de pagina's",
     "bindings": {},
     "locale": "nl"
   },
@@ -7019,7 +7019,7 @@
   },
   {
     "id": "default_measure_published_signals_and_get_recommendations_3963f8a7",
-    "output": "Meet gepubliceerde signalen en krijg aanbevelingen in 5 categorieën. De stabiele-kernscore en methodologiegraad verschijnen alleen bij volledig bewijs.",
+    "output": "Meet gepubliceerde signalen en krijg aanbevelingen in 5 categorieën. De stabiele kernscore en het methodologiecijfer verschijnen alleen bij volledig bewijs.",
     "bindings": {},
     "locale": "nl"
   },
@@ -7043,7 +7043,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_7f8035c4",
-    "output": "Gemeten stable-coredekking",
+    "output": "Gemeten stabiele kerndekking",
     "bindings": {},
     "locale": "nl"
   },
@@ -7055,7 +7055,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_is_unavailable_aefafdde",
-    "output": "Gemeten stable-coredekking is voor minstens een scan niet beschikbaar, daarom wordt geen numeriek oordeel getoond.",
+    "output": "De stabiele kerndekking is voor minstens één scan niet gemeten. Daarom staat hier geen oordeel in cijfers.",
     "bindings": {},
     "locale": "nl"
   },
@@ -7069,7 +7069,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_is_unavailable_daba0a38",
-    "output": "Gemeten stable-coredekking is niet beschikbaar voor <domain>, omdat de scan onvolledig is. De statische methodologie voorspelt geen succesvolle agenttaken.",
+    "output": "De stabiele kerndekking van <domain> is niet beschikbaar, omdat de scan onvolledig is. De statische methodologie voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "domain": "<domain>"
     },
@@ -7083,7 +7083,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_rankings_157cbdb7",
-    "output": "Ranglijsten voor gemeten stable-core-dekking",
+    "output": "Ranglijsten voor gemeten stabiele kerndekking",
     "bindings": {},
     "locale": "nl"
   },
@@ -7095,7 +7095,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_rankings_80c3b9b7",
-    "output": "Ranglijsten voor gemeten stable-core-dekking",
+    "output": "Ranglijsten voor gemeten stabiele kerndekking",
     "bindings": {},
     "locale": "nl"
   },
@@ -7110,7 +7110,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_score_100_0c78cf2c",
-    "output": "Gemeten stable-coredekking: <score>/100 (methodologiescore <grade>)",
+    "output": "Gemeten stabiele kerndekking: <score>/100 (methodologiecijfer <grade>)",
     "bindings": {
       "grade": "<grade>",
       "score": "<score>"
@@ -7161,7 +7161,7 @@
   },
   {
     "id": "default_methodology_grade_f46726d1",
-    "output": "Methodologiescore",
+    "output": "Methodologiecijfer",
     "bindings": {},
     "locale": "nl"
   },
@@ -7175,7 +7175,7 @@
   },
   {
     "id": "default_methodology_grade_grade_c8079421",
-    "output": "Methodologiescore: <grade>",
+    "output": "Methodologiecijfer: <grade>",
     "bindings": {
       "grade": "<grade>"
     },
@@ -7523,7 +7523,7 @@
   },
   {
     "id": "default_new_ai_readiness_guidance_needs_attention_b8563950",
-    "output": "Nieuwe AI-readinessrichtlijnen vragen aandacht voor <domain>",
+    "output": "Nieuwe AI-richtlijnen vragen aandacht voor <domain>",
     "bindings": {
       "domain": "<domain>"
     },
@@ -7709,7 +7709,7 @@
   },
   {
     "id": "default_no_applicable_checks_74fb475e",
-    "output": "Geen toepasselijke checks",
+    "output": "Geen toepasselijke controles",
     "bindings": {},
     "locale": "nl"
   },
@@ -7889,7 +7889,7 @@
   },
   {
     "id": "default_no_measured_stable_core_score_or_20150f22",
-    "output": "Voor deze scanstatus is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar.",
+    "output": "Voor deze scanstatus is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar.",
     "bindings": {},
     "locale": "nl"
   },
@@ -8101,7 +8101,7 @@
   },
   {
     "id": "default_not_comparable_because_a_stable_core_94ed6792",
-    "output": "Niet vergelijkbaar omdat een stable-corescore niet beschikbaar is",
+    "output": "Niet vergelijkbaar, omdat een stabiele kernscore niet beschikbaar is",
     "bindings": {},
     "locale": "nl"
   },
@@ -8381,7 +8381,7 @@
   },
   {
     "id": "default_open_your_monitoring_workspace_123ff6ad",
-    "output": "Open je monitoringworkspace",
+    "output": "Open je monitoringwerkruimte",
     "bindings": {},
     "locale": "nl"
   },
@@ -8619,7 +8619,7 @@
   },
   {
     "id": "default_partial_6fc229a0",
-    "output": "Gedeeltelijk",
+    "output": "Deels",
     "bindings": {},
     "locale": "nl"
   },
@@ -8631,7 +8631,7 @@
   },
   {
     "id": "default_partly_works_ef8fafe3",
-    "output": "Werkt gedeeltelijk",
+    "output": "Werkt deels",
     "bindings": {},
     "locale": "nl"
   },
@@ -8871,7 +8871,7 @@
   },
   {
     "id": "default_please_enter_a_url_45f9d4a9",
-    "output": "Voer een URL in",
+    "output": "Vul een URL in",
     "bindings": {},
     "locale": "nl"
   },
@@ -8883,7 +8883,7 @@
   },
   {
     "id": "default_please_enter_a_valid_domain_bdc07d02",
-    "output": "Voer een geldig domein in",
+    "output": "Vul een geldig domein in",
     "bindings": {},
     "locale": "nl"
   },
@@ -9213,7 +9213,7 @@
   },
   {
     "id": "default_public_rankings_of_measured_stable_core_e3c10d78",
-    "output": "Openbare ranglijsten van gemeten stable-core-dekking voor vindbaarheid, structured data, semantiek, agentprotocollen en beveiliging, met vermelding van de opgeslagen methodologieversie.",
+    "output": "Openbare ranglijsten van gemeten stabiele kerndekking voor vindbaarheid, gestructureerde data, semantiek, agentprotocollen en beveiliging, met vermelding van de opgeslagen methodologieversie.",
     "bindings": {},
     "locale": "nl"
   },
@@ -10061,7 +10061,7 @@
   },
   {
     "id": "default_sampling_by_industry_bd4d583f",
-    "output": "Steekproef per branche",
+    "output": "Steekproef per sector",
     "bindings": {},
     "locale": "nl"
   },
@@ -10085,7 +10085,7 @@
   },
   {
     "id": "default_sampling_frame_by_industry_table_79cc33c2",
-    "output": "Tabel met steekproefkader per branche",
+    "output": "Tabel met steekproefkader per sector",
     "bindings": {},
     "locale": "nl"
   },
@@ -10205,7 +10205,7 @@
   },
   {
     "id": "default_scan_and_fix_from_your_editor_6d530658",
-    "output": "Scan en fix vanuit je editor. Installeer de MCP-server om te scannen en AI-vaardigheden om te fixen.",
+    "output": "Scan en los problemen op vanuit je editor. Installeer de MCP-server om te scannen en AI-skills om problemen op te lossen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -10217,7 +10217,7 @@
   },
   {
     "id": "default_scan_and_fix_from_your_editor_afa76e54",
-    "output": "SCAN EN FIX VANUIT JE EDITOR",
+    "output": "SCAN EN LOS OP VANUIT JE EDITOR",
     "bindings": {},
     "locale": "nl"
   },
@@ -10679,7 +10679,7 @@
   },
   {
     "id": "default_score_unavailable_because_stable_core_evidence_0d5c7fed",
-    "output": "Score niet beschikbaar, omdat het stable-corebewijs onvolledig is.",
+    "output": "Score niet beschikbaar, omdat het bewijs voor de stabiele kern onvolledig is.",
     "bindings": {},
     "locale": "nl"
   },
@@ -10829,7 +10829,7 @@
   },
   {
     "id": "default_see_how_industry_websites_compare_on_cdb74e5c",
-    "output": "Bekijk hoe <industry>-websites zich vergelijken op gemeten stable-core-dekking.",
+    "output": "Bekijk hoe <industry>-websites scoren op gemeten stabiele kerndekking.",
     "bindings": {
       "industry": "<industry>"
     },
@@ -11231,7 +11231,7 @@
   },
   {
     "id": "default_show_the_latest_ranked_grade_and_1b9e26d6",
-    "output": "Toon het laatste rankingcijfer en link lezers naar dit rapport",
+    "output": "Toon het laatste cijfer uit de ranglijst en link lezers naar dit rapport",
     "bindings": {},
     "locale": "nl"
   },
@@ -11321,7 +11321,7 @@
   },
   {
     "id": "default_site_readiness_audit_3fc9d30f",
-    "output": "Readinessaudit voor je website",
+    "output": "Gereedheidsaudit voor je website",
     "bindings": {},
     "locale": "nl"
   },
@@ -11621,7 +11621,7 @@
   },
   {
     "id": "default_stable_checkpoint_outcome_rates_table_d0cdfcb9",
-    "output": "Tabel met uitkomstpercentages van stabiele controlepunten",
+    "output": "Tabel met uitkomstpercentages van stabiele checkpoints",
     "bindings": {},
     "locale": "nl"
   },
@@ -11633,7 +11633,7 @@
   },
   {
     "id": "default_stable_checkpoint_outcomes_5397cd9b",
-    "output": "Uitkomsten van stabiele controlepunten",
+    "output": "Uitkomsten van stabiele checkpoints",
     "bindings": {},
     "locale": "nl"
   },
@@ -11647,7 +11647,7 @@
   },
   {
     "id": "default_stable_core_coverage_for_domain_is_873e1d28",
-    "output": "Stable-coredekking voor <domain> is niet beschikbaar",
+    "output": "Stabiele kerndekking voor <domain> is niet beschikbaar",
     "bindings": {
       "domain": "<domain>"
     },
@@ -11673,7 +11673,7 @@
   },
   {
     "id": "default_stable_core_score_and_grade_when_4a83dd02",
-    "output": "Stabiele-kernscore en graad bij volledig bewijs",
+    "output": "Stabiele kernscore en cijfer bij volledig bewijs",
     "bindings": {},
     "locale": "nl"
   },
@@ -11721,7 +11721,7 @@
   },
   {
     "id": "default_starting_level_partial_9cb3f83c",
-    "output": "Startniveau: gedeeltelijk",
+    "output": "Startniveau: deels geslaagd",
     "bindings": {},
     "locale": "nl"
   },
@@ -11873,7 +11873,7 @@
   },
   {
     "id": "default_structured_data_such_as_json_ld_33ae4c0f",
-    "output": "Structured data zoals JSON-LD met Schema.org-vocabulaire beschrijft wat een pagina voorstelt: product, artikel, organisatie of dienst. IsAgentReady meet of dat machineleesbare signaal aanwezig en geldig is. De statische scan meet of voorspelt geen citatie-uitkomsten.",
+    "output": "Gestructureerde data zoals JSON-LD met Schema.org-vocabulaire beschrijft wat een pagina voorstelt: product, artikel, organisatie of dienst. IsAgentReady meet of dat machineleesbare signaal aanwezig en geldig is. De statische scan meet of voorspelt niet of een bron wordt geciteerd.",
     "bindings": {},
     "locale": "nl"
   },
@@ -11993,7 +11993,7 @@
   },
   {
     "id": "default_technical_readiness_checks_only_no_real_48e3c2df",
-    "output": "Alleen technische readinesschecks. Er zijn geen echte agents uitgevoerd en geslaagde taken zijn niet gemeten.",
+    "output": "Alleen technische controles van de gereedheid. Er zijn geen echte agents uitgevoerd en er is niet gemeten of taken slagen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -12149,7 +12149,7 @@
   },
   {
     "id": "default_the_audit_did_not_complete_the_7945c0a3",
-    "output": "De audit is niet afgerond. De dekking en fouten per pagina hieronder tonen wat er is gebeurd. Dit is geen afgeronde readinessbeoordeling.",
+    "output": "De audit is niet afgerond. De dekking en fouten per pagina hieronder tonen wat er is gebeurd. Dit is geen volledige beoordeling van de gereedheid.",
     "bindings": {},
     "locale": "nl"
   },
@@ -12161,7 +12161,7 @@
   },
   {
     "id": "default_the_badge_shows_the_grade_from_4b0c1476",
-    "output": "De badge toont het cijfer van de laatste gerankte scan. Caches vernieuwen de badge binnen een uur.",
+    "output": "De badge toont het cijfer van de laatste scan in de ranglijst. Caches vernieuwen de badge binnen een uur.",
     "bindings": {},
     "locale": "nl"
   },
@@ -12473,7 +12473,7 @@
   },
   {
     "id": "default_the_scan_failed_so_no_measured_79a7a1ce",
-    "output": "De scan is mislukt, dus er is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar.",
+    "output": "De scan is mislukt, dus er is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar.",
     "bindings": {},
     "locale": "nl"
   },
@@ -12487,7 +12487,7 @@
   },
   {
     "id": "default_the_scan_for_domain_is_still_3ca79eee",
-    "output": "De scan voor <domain> loopt nog. Er is geen gemeten stabiele-kernscore of methodologiegraad beschikbaar totdat de scan klaar is.",
+    "output": "De scan voor <domain> loopt nog. Er is geen gemeten stabiele kernscore of methodologiecijfer beschikbaar totdat de scan klaar is.",
     "bindings": {
       "domain": "<domain>"
     },
@@ -13247,7 +13247,7 @@
   },
   {
     "id": "default_upload_search_console_exports_and_crawler_2ca235ee",
-    "output": "Upload Search Console-exports en crawlerlogs om resultaten te vergelijken met wijzigingen in de readiness. Alleen dagtotalen worden bewaard. De geüploade bestanden worden niet opgeslagen.",
+    "output": "Upload Search Console-exports en crawlerlogs om resultaten te vergelijken met wijzigingen in de gereedheid. Alleen dagtotalen worden bewaard. De geüploade bestanden worden niet opgeslagen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -13429,7 +13429,7 @@
   },
   {
     "id": "default_use_this_link_to_open_your_563d2fa9",
-    "output": "Gebruik deze link om je monitoringworkspace te openen. Deze link verloopt over 30 minuten: <url>",
+    "output": "Gebruik deze link om je monitoringwerkruimte te openen. Deze link verloopt over 30 minuten: <url>",
     "bindings": {
       "url": "<url>"
     },
@@ -13655,7 +13655,7 @@
   },
   {
     "id": "default_view_all_rankings_6fad9464",
-    "output": "Bekijk alle rankings",
+    "output": "Bekijk alle ranglijsten",
     "bindings": {},
     "locale": "nl"
   },
@@ -14269,7 +14269,7 @@
   },
   {
     "id": "default_weight_weight_1c0ec0df",
-    "output": "Weging <weight>%",
+    "output": "Gewicht <weight>%",
     "bindings": {
       "weight": "<weight>"
     },
@@ -14285,7 +14285,7 @@
   },
   {
     "id": "default_weight_weight_baafb98f",
-    "output": "<weight>% weging",
+    "output": "<weight>% gewicht",
     "bindings": {
       "weight": "<weight>"
     },
@@ -14462,7 +14462,7 @@
   },
   {
     "id": "default_winner_measured_winner_score_100_stable_a9ba5ea3",
-    "output": "<winner> heeft <winner_score>/100 stable-coredekking gemeten tegenover <loser> met <loser_score>/100 onder methodologie <methodology>, een verschil van <diff> punten. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
+    "output": "<winner> haalt <winner_score>/100 aan stabiele kerndekking, <loser> haalt <loser_score>/100, onder methodologie <methodology>. Dat is een verschil van <diff> punten. Deze statische vergelijking voorspelt niet of een agenttaak slaagt.",
     "bindings": {
       "diff": "<diff>",
       "loser": "<loser>",
@@ -14523,7 +14523,7 @@
   },
   {
     "id": "default_yes_install_the_isagentready_mcp_server_e457b03e",
-    "output": "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Grok Build, Codex CLI of elke MCP-compatibele editor. Installeer voor het oplossen van problemen onze open-source AI-agentvaardigheden - ze geven je codeeragent stapsgewijze playbooks voor het oplossen van wat de scanner signaleert. Samen vormen ze een scan-fix-verify loop zonder je editor te verlaten.",
+    "output": "Ja. Installeer de IsAgentReady MCP-server om websites direct te scannen vanuit Claude Code, Grok Build, Codex CLI of elke MCP-compatibele editor. Installeer onze open-source AI-skills om problemen op te lossen: ze geven je codeeragent een stappenplan voor wat de scanner signaleert. Samen vormen ze een cyclus van scannen, oplossen en controleren zonder je editor te verlaten.",
     "bindings": {},
     "locale": "nl"
   },
@@ -14535,7 +14535,7 @@
   },
   {
     "id": "default_yes_isagentready_is_completely_free_scan_c4175adc",
-    "output": "Ja, IsAgentReady is volledig gratis. Scan elke website en krijg direct resultaten met gedetailleerde scores, checkpoint-niveau geslaagd/gezakt-resultaten en concrete aanbevelingen met codefragmenten.",
+    "output": "Ja, IsAgentReady is volledig gratis. Scan elke website en krijg direct gedetailleerde scores, per checkpoint of het slaagt of faalt, en concrete aanbevelingen met codefragmenten.",
     "bindings": {},
     "locale": "nl"
   },
@@ -14637,7 +14637,7 @@
   },
   {
     "id": "default_you_re_up_to_date_with_4e5f33de",
-    "output": "Je bent bij met nieuwe AI-readinessrichtlijnen voor <domain>",
+    "output": "Je bent bij met de nieuwe AI-richtlijnen voor <domain>",
     "bindings": {
       "domain": "<domain>"
     },
@@ -14946,7 +14946,7 @@
   },
   {
     "id": "default_your_report_for_domain_is_ready_4244474c",
-    "output": "Je rapport voor <domain> is klaar - Gemeten stable-coredekking: <score>/100",
+    "output": "Je rapport voor <domain> is klaar - Gemeten stabiele kerndekking: <score>/100",
     "bindings": {
       "domain": "<domain>",
       "score": "<score>"
@@ -18503,7 +18503,7 @@
   },
   {
     "id": "scanner_an_ai_catalog_provides_emerging_machine_1489e661",
-    "output": "Een AI-catalogus biedt opkomende machineleesbare ontdekkingsmetadata zonder de stabiele readiness-score te beïnvloeden.",
+    "output": "Een AI-catalogus biedt opkomende machineleesbare ontdekkingsmetadata zonder de stabiele gereedheidsscore te beïnvloeden.",
     "bindings": {},
     "locale": "nl"
   },
@@ -19015,7 +19015,7 @@
   },
   {
     "id": "scanner_breadcrumblist_is_not_applicable_for_homepage_b3df3207",
-    "output": "BreadcrumbList is niet van toepassing voor homepagina-scans.",
+    "output": "BreadcrumbList is niet van toepassing voor homepage-scans.",
     "bindings": {},
     "locale": "nl"
   },
@@ -24669,7 +24669,7 @@
   },
   {
     "id": "scanner_skipped_because_the_live_mcp_check_13c92169",
-    "output": "Overgeslagen omdat de live MCP-check geen endpoint verifieerde.",
+    "output": "Overgeslagen omdat de live MCP-controle geen endpoint verifieerde.",
     "bindings": {},
     "locale": "nl"
   },

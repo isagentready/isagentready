@@ -307,7 +307,7 @@
           "Ranked websites"
         ],
         "nl": [
-          "Gerangschikte websites"
+          "Websites in de ranglijst"
         ]
       }
     },
@@ -447,7 +447,7 @@
           "Earlier methodology, not ranked"
         ],
         "nl": [
-          "Eerdere methodiek, niet gerangschikt"
+          "Eerdere methodologie, niet in de ranglijst"
         ]
       }
     },
@@ -601,7 +601,7 @@
           "A radar chart requires three categories with a score for both sites."
         ],
         "nl": [
-          "Voor een radardiagram zijn drie categorieën met een score voor beide websites nodig."
+          "Voor een radargrafiek zijn drie categorieën met een score voor beide websites nodig."
         ]
       }
     },
@@ -685,7 +685,7 @@
           "Compare the headline scores of websites scanned under methodology 2027-01."
         ],
         "nl": [
-          "Vergelijk de totaalscores van websites die volgens methodiek 2027-01 zijn gescand."
+          "Vergelijk de totaalscores van websites die volgens methodologie 2027-01 zijn gescand."
         ]
       }
     },
@@ -713,7 +713,7 @@
           "Compare headline scores for websites in %{industry} under methodology 2027-01."
         ],
         "nl": [
-          "Vergelijk de totaalscores van websites in de sector %{industry} volgens methodiek 2027-01."
+          "Vergelijk de totaalscores van websites in de sector %{industry} volgens methodologie 2027-01."
         ]
       }
     },
@@ -965,7 +965,7 @@
           "The scanner could not measure enough checkpoints."
         ],
         "nl": [
-          "De scanner kon onvoldoende controlepunten meten."
+          "De scanner kon te weinig checkpoints meten."
         ]
       }
     },
@@ -1175,7 +1175,7 @@
           "Enter your URL and get a detailed AI readiness report in under a minute. 4 categories, actionable recommendations."
         ],
         "nl": [
-          "Voer je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 4 categorieën, concrete aanbevelingen."
+          "Vul je URL in en ontvang een gedetailleerd AI-gereedheidsrapport in minder dan een minuut. 4 categorieën, concrete aanbevelingen."
         ]
       }
     },
@@ -1189,7 +1189,7 @@
           "Every failed checkpoint comes with a prioritized recommendation and copy-paste code to fix it. Your report includes per-checkpoint pass/fail results, specific fixes, and a radar chart of your category scores."
         ],
         "nl": [
-          "Elk gefaald checkpoint bevat een geprioriteerde aanbeveling en kopieerbare code om het te verhelpen. Je rapport bevat per checkpoint geslaagd/gefaald resultaten, specifieke fixes en een radargrafiek van je categoriescores."
+          "Bij elk gefaald checkpoint krijg je een aanbeveling met prioriteit en code die je kunt kopiëren. Je rapport toont per checkpoint of het slaagt of faalt, met concrete oplossingen en een radargrafiek van je categoriescores."
         ]
       }
     },
@@ -1217,7 +1217,7 @@
           "Learn how IsAgentReady measures AI agent readiness across 4 weighted categories. Understand access and discovery, readable content, interaction, and agent interfaces scoring."
         ],
         "nl": [
-          "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 4 gewogen categorieën. Begrijp de scoring van toegang en vindbaarheid, leesbare inhoud, interactie en agent-interfaces."
+          "Ontdek hoe IsAgentReady AI-agentgereedheid meet over 4 gewogen categorieën. Begrijp de scoring van toegang en vindbaarheid, leesbare inhoud, interactie en agentinterfaces."
         ]
       }
     },
@@ -1259,7 +1259,7 @@
           "Scan your website for AI agent readiness across 4 categories. Get actionable recommendations for access and discovery, readable content, interaction, and agent interfaces."
         ],
         "nl": [
-          "Scan je website op AI-agentgereedheid in 4 categorieën. Ontvang concrete aanbevelingen voor toegang en vindbaarheid, leesbare inhoud, interactie en agent-interfaces."
+          "Scan je website op AI-agentgereedheid in 4 categorieën. Ontvang concrete aanbevelingen voor toegang en vindbaarheid, leesbare inhoud, interactie en agentinterfaces."
         ]
       }
     },
@@ -1469,7 +1469,7 @@
           "Weight %{weight}"
         ],
         "nl": [
-          "Weging %{weight}"
+          "Gewicht %{weight}"
         ]
       }
     },
@@ -1623,7 +1623,7 @@
           "Weight %{weight} · %{points} of 100 points"
         ],
         "nl": [
-          "Weging %{weight} · %{points} van 100 punten"
+          "Gewicht %{weight} · %{points} van 100 punten"
         ]
       }
     },
@@ -2099,7 +2099,7 @@
           "Choose another industry or view all ranked websites."
         ],
         "nl": [
-          "Kies een andere sector of bekijk alle gerankte websites."
+          "Kies een andere sector of bekijk alle websites in de ranglijst."
         ]
       }
     },
@@ -2421,7 +2421,7 @@
           "AI skills"
         ],
         "nl": [
-          "AI-vaardigheden"
+          "AI-skills"
         ]
       }
     },
@@ -2449,7 +2449,7 @@
           "Fix with AI skills"
         ],
         "nl": [
-          "Repareer met AI-vaardigheden"
+          "Los op met AI-skills"
         ]
       }
     },
@@ -3531,7 +3531,7 @@
           "Fetchable pages, sitemaps, canonical URLs and llms.txt, reachable without a browser."
         ],
         "nl": [
-          "Ophaalbare pagina's, sitemaps, canonical URL's en llms.txt, bereikbaar zonder browser."
+          "Ophaalbare pagina's, sitemaps, canonieke URL's en llms.txt, bereikbaar zonder browser."
         ]
       }
     },
@@ -6991,7 +6991,7 @@
           "Keep it at %{score}"
         ],
         "nl": [
-          "Houd hem op %{score}"
+          "Houd je score op %{score}"
         ]
       }
     },
@@ -7695,7 +7695,7 @@
           "All of Agent interfaces plus 1.2. Shows only when the site has an interface."
         ],
         "nl": [
-          "Alles van Agent-interfaces plus 1.2. Alleen zichtbaar als de site een interface heeft."
+          "Alles van Agentinterfaces plus 1.2. Alleen zichtbaar als de site een interface heeft."
         ]
       }
     },
@@ -8880,8 +8880,8 @@
           "%{count} checkpoints."
         ],
         "nl": [
-          "%{count} controlepunt.",
-          "%{count} controlepunten."
+          "%{count} checkpoint.",
+          "%{count} checkpoints."
         ]
       }
     },
@@ -9051,7 +9051,7 @@
           "No paired checkpoints in this category."
         ],
         "nl": [
-          "Deze categorie heeft geen gedeelde controlepunten."
+          "Deze categorie heeft geen gedeelde checkpoints."
         ]
       }
     },
@@ -10019,7 +10019,7 @@
           "Checkpoint outcomes in this edition only"
         ],
         "nl": [
-          "Uitkomsten per controlepunt, alleen in deze editie"
+          "Uitkomsten per checkpoint, alleen in deze editie"
         ]
       }
     },
@@ -10062,8 +10062,8 @@
           "%{stage}: %{count} stable checkpoints"
         ],
         "nl": [
-          "%{stage}: %{count} stabiel controlepunt",
-          "%{stage}: %{count} stabiele controlepunten"
+          "%{stage}: %{count} stabiel checkpoint",
+          "%{stage}: %{count} stabiele checkpoints"
         ]
       }
     },
@@ -10077,7 +10077,7 @@
           "Each stratum takes the sites with the lowest SHA-256 of domain plus seed. Scores take no part."
         ],
         "nl": [
-          "Elke branche krijgt de sites met de laagste SHA-256 van domein plus seed. Scores spelen geen rol."
+          "Elke sector krijgt de sites met de laagste SHA-256 van domein plus seed. Scores spelen geen rol."
         ]
       }
     },
@@ -10092,8 +10092,8 @@
           "%{count} industries had fewer eligible sites than requested."
         ],
         "nl": [
-          "%{count} branche had minder geschikte sites dan gevraagd.",
-          "%{count} branches hadden minder geschikte sites dan gevraagd."
+          "%{count} sector had minder geschikte sites dan gevraagd.",
+          "%{count} sectoren hadden minder geschikte sites dan gevraagd."
         ]
       }
     },
@@ -10839,7 +10839,7 @@
           "%{classified} websites have an industry. %{unclassified} are unclassified."
         ],
         "nl": [
-          "%{classified} websites hebben een branche. %{unclassified} zijn niet ingedeeld."
+          "%{classified} websites hebben een sector. %{unclassified} zijn niet ingedeeld."
         ]
       }
     },

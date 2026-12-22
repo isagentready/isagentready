@@ -13,7 +13,7 @@ type Pair = readonly [en: string, nl: string];
 
 const labels = {
   pages: ["Pages", "Pagina's"],
-  rankings: ["Rankings", "Rankings"],
+  rankings: ["Rankings", "Ranglijst"],
   developers: ["Developer hub", "Developer hub"],
   about: ["About and methodology", "Over en methodologie"],
   contact: ["Contact", "Contact"],
@@ -23,17 +23,17 @@ const labels = {
   mcpIntro: ["(Streamable HTTP). Tools available:", "(Streamable HTTP). Beschikbare tools:"],
   scanTool: [
     "submit a URL, get a full readiness report.",
-    "dien een URL in en ontvang een volledig readiness-rapport.",
+    "dien een URL in en ontvang een volledig gereedheidsrapport.",
   ],
   resultsTool: [
     "look up cached results for a domain.",
     "haal gecachte resultaten voor een domein op.",
   ],
-  rankingsTool: ["fetch the public rankings list.", "haal de publieke rankings op."],
+  rankingsTool: ["fetch the public rankings list.", "haal de openbare ranglijst op."],
   faq: ["Frequently asked questions", "Veelgestelde vragen"],
   methodologyBody: [
     "Every scan runs %{count} checkpoints under methodology %{version}. The headline score uses 4 weighted categories. Interaction and Agent interfaces count only when they apply to the site. Bonus, experimental and web security hygiene checks do not change the score. A site that blocks the scanner is not measurable and gets no score.",
-    "Elke scan draait %{count} checkpoints onder methodologie %{version}. De totaalscore gebruikt 4 gewogen categorieën. Interactie en Agent-interfaces tellen alleen als ze op de site van toepassing zijn. Bonus-, experimentele en beveiligingshygiënechecks veranderen de score niet. Een site die de scanner blokkeert, is niet meetbaar en krijgt geen score.",
+    "Elke scan draait %{count} checkpoints onder methodologie %{version}. De totaalscore gebruikt 4 gewogen categorieën. Interactie en Agentinterfaces tellen alleen als ze op de site van toepassing zijn. Bonus-, experimentele en beveiligingshygiënechecks veranderen de score niet. Een site die de scanner blokkeert, is niet meetbaar en krijgt geen score.",
   ],
   weights: ["Category weights", "Categoriegewichten"],
 } as const satisfies Readonly<Record<string, Pair>>;
@@ -100,20 +100,20 @@ export const homeMarkdown = (site: Site, locale: Locale): string => {
   return locale === "nl"
     ? `# ${site.name}
 
-> ${site.name} toont een score, drie purpose profiles en aanbevelingen
+> ${site.name} toont een score, drie doelprofielen en aanbevelingen
 > voor toepasselijke websignalen. De statische score voorspelt geen succesvolle agenttaak.
 
 ## Zo werkt het
 
-Voer een URL in. De scanner scoort 4 gewogen categorieën:
+Vul een URL in. De scanner scoort 4 gewogen categorieën:
 
 - **Toegang en vindbaarheid (35%)**: robots.txt, AI-crawlerregels, meta
   robots, sitemap en soft-404-hygiëne.
-- **Leesbare inhoud (35%)**: server-rendered content, koppen, documenttitel,
+- **Leesbare inhoud (35%)**: door de server gerenderde inhoud, koppen, documenttitel,
   taal, alt-teksten, links, semantische structuur en Schema.org-data.
 - **Interactie (15%)**: formulierlabels, autocomplete, toetsenbordnavigatie,
   knopnamen en widgetstatus. Telt alleen voor een pagina met interactieve elementen.
-- **Agent-interfaces (15%)**: OpenAPI, live API- en MCP-verificatie,
+- **Agentinterfaces (15%)**: OpenAPI, live API- en MCP-verificatie,
   API-fouten en auth-metadata. Telt alleen als de site een interface aanbiedt.
 
 Opkomende bestanden zoals llms.txt, experimentele protocollen en
@@ -121,9 +121,9 @@ webbeveiligingshygiëne staan apart en veranderen de score niet. Een site die de
 scanner een botcontrole, een blokkade of een foutpagina geeft, is niet meetbaar:
 de site krijgt geen score en geen cijfer.
 
-Elke scan geeft een score van 0 tot 100, een cijfer van A tot F, drie purpose
-profiles en aanbevelingen per checkpoint. Gewichten en cijferbanden zijn
-versiegebonden policy choices.
+Elke scan geeft een score van 0 tot 100, een cijfer van A tot F, drie
+doelprofielen en aanbevelingen per checkpoint. Gewichten en cijferbanden zijn
+beleidskeuzes per versie.
 
 ${index(base, "nl")}
 

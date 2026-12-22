@@ -67,7 +67,7 @@ export const changelog202701: ChangelogEntry = {
   i18n: {
     nl: {
       summary:
-        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agent-interfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten.",
+        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agentinterfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten.",
     },
   },
 };

@@ -195,7 +195,7 @@ describe("blog content", () => {
           "Toegang en vindbaarheid (35%)",
           "Leesbare inhoud (35%)",
           "Interactie (15%, wanneer van toepassing)",
-          "Agent-interfaces (15%, wanneer aangeboden)",
+          "Agentinterfaces (15%, wanneer aangeboden)",
           "Experimentele protocollen",
         ],
         [
