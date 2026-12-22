@@ -74,7 +74,7 @@ The endpoints of the page are internal: `openapi.json` leaves them out, and the 
 | `GET /internal/web/scan-page` | The view model | `web_read:<ip>` | 1 200 |
 | `GET /internal/web/scans/{id}/state` | The polling fallback | `web_read:<ip>` | 1 200 |
 | `GET /internal/web/scan-export` | Markdown, prompt | `web_read:<ip>` | 1 200 |
-| `GET /internal/web/scan-target` | The URL check while the visitor types | `web_check:<ip>` | 600 |
+| `GET /internal/web/scan-target` | The URL check while the visitor types. With page scans on, also the page of a URL with a path (see [page scans](page-scans.md#entry)) | `web_check:<ip>` | 600 |
 | `POST /internal/web/report-requests` | The report form | `lead:<ip>` | 20 (`leads_per_ip_per_hour`) |
 | `POST /internal/web/scans` | The scan form: the answer of `POST /api/v1/scan` plus `initiation` (`created` or `active`) for the `Scan requested` event | the limits of `POST /api/v1/scan` | 100 |
 | `GET /internal/web/page-scan` | The view model of a [page scan](page-scans.md) | `web_read:<ip>` | 1 200 |

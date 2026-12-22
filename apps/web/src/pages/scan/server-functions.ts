@@ -4,6 +4,7 @@
  * not the body.
  */
 import type {
+  EnteredPage,
   ReportRequestOutcome,
   ScanPageModel,
   ScanState,
@@ -11,18 +12,24 @@ import type {
 } from "@isagentready/scan-page/model";
 import type { PageScanModel } from "@isagentready/scan-page/page-scan";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
 import {
   createApiClient,
   type ApiResult,
   type PageScanQuery,
   type ScanExport,
   type ScanPageQuery,
-  type ScanStart,
   type Visitor,
 } from "../../server/api-client.ts";
 import { workerEnv } from "../../server/env.ts";
 import { internalApi } from "../../server/internal-api.ts";
+import {
+  checkUrl,
+  enteredPageOf,
+  siteOf,
+  startEnteredScan,
+  type EnteredScanStart,
+} from "./entered-page.ts";
 
 /** The visitor of the current request. The pipeline keeps `cf-connecting-ip` of Cloudflare. */
 const currentVisitor = (): Visitor => ({ ip: getRequestHeader("cf-connecting-ip") ?? null });
@@ -95,13 +102,22 @@ export const loadPageScanPrompt = createServerFn({ method: "GET" })
 export const checkScanUrl = createServerFn({ method: "GET" })
   .validator((input: unknown) => ({ url: text(input, "url") }))
   .handler(async ({ data }): Promise<ApiResult<ScanTargetCheck>> =>
-    api().scanTarget(data.url, currentVisitor()),
+    checkUrl(api(), data.url, currentVisitor(), siteOf(getRequest())),
+  );
+
+/** The page that the visitor entered before the site scan of the domain, or `null`. */
+export const loadEnteredPage = createServerFn({ method: "GET" })
+  .validator((input: unknown) => ({ url: text(input, "url"), domain: text(input, "domain", 300) }))
+  .handler(async ({ data }): Promise<EnteredPage | null> =>
+    enteredPageOf(api(), data, currentVisitor(), siteOf(getRequest())),
   );
 
 /** Starts a scan of the entered URL. */
 export const startScan = createServerFn({ method: "POST" })
   .validator((input: unknown) => ({ url: text(input, "url", 4_096) }))
-  .handler(async ({ data }): Promise<ScanStart> => api().startScan(data.url, currentVisitor()));
+  .handler(async ({ data }): Promise<EnteredScanStart> =>
+    startEnteredScan(api(), data.url, currentVisitor(), siteOf(getRequest())),
+  );
 
 /** The prompt or the Markdown of a completed report, for the copy action. */
 export const loadScanExport = createServerFn({ method: "GET" })

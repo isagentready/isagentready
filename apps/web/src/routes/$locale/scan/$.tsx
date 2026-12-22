@@ -16,7 +16,11 @@ import {
   scanRouteNav,
 } from "../../../pages/scan/route-data.ts";
 import { ScanRouteView } from "../../../pages/scan/route-view.tsx";
-import { loadPageScan, loadScanPage } from "../../../pages/scan/server-functions.ts";
+import {
+  loadEnteredPage,
+  loadPageScan,
+  loadScanPage,
+} from "../../../pages/scan/server-functions.ts";
 import { pageHead } from "../../../shell/head.ts";
 import { PageFooter } from "../../../shell/page-layout.tsx";
 
@@ -49,6 +53,15 @@ const scanPageOf = async (
 ): Promise<Awaited<ReturnType<typeof loadScanPage>> | null> =>
   query === null ? null : loadScanPage({ data: query });
 
+/** The page of `?page=` for the latest scan of a domain, or `null`. */
+const enteredPage = async (
+  query: ReturnType<typeof pageQueryOf>,
+  url: string | undefined,
+): Promise<Awaited<ReturnType<typeof loadEnteredPage>>> =>
+  query === null || query.scanId !== null || url === undefined
+    ? null
+    : loadEnteredPage({ data: { url, domain: query.domain } }).catch(() => null);
+
 /** The data of a page scan path, or `null` for another path. */
 const pageScanOf = async (
   query: ReturnType<typeof pageScanQueryOf>,
@@ -59,18 +72,27 @@ type Search = {
   readonly compare_to?: string;
   /** The page scan of this path was started before, and its result is recent. */
   readonly notice?: "recent";
+  /** The URL of the page that the visitor entered before the scan of its site. */
+  readonly page?: string;
 };
 
 const PageView = (): ReactElement => {
   const context = Route.useRouteContext();
   const data = Route.useLoaderData();
   const { notice } = Route.useSearch();
+  const { entered } = Route.useRouteContext();
   const site: ScanPageSite = context.shell.siteKey;
   const { locale } = context;
   return (
     <>
       {data !== undefined && "model" in data && (
-        <ScanRouteView data={data} locale={locale} site={site} repeated={notice === "recent"} />
+        <ScanRouteView
+          data={data}
+          locale={locale}
+          site={site}
+          repeated={notice === "recent"}
+          entered={entered}
+        />
       )}
       <PageFooter context={context} />
     </>
@@ -81,18 +103,22 @@ export const Route = createFileRoute("/$locale/scan/$")({
   validateSearch: (search: Readonly<Record<string, unknown>>): Search => ({
     ...(typeof search["compare_to"] === "string" ? { compare_to: search["compare_to"] } : {}),
     ...(search["notice"] === "recent" ? { notice: "recent" } : {}),
+    ...(typeof search["page"] === "string" ? { page: search["page"] } : {}),
   }),
   loaderDeps: ({ search }) => ({ compareTo: search.compare_to ?? null }),
   beforeLoad: async ({ params, context, search, ...rest }) => {
     const { locale } = context;
     const site = context.shell.siteKey;
-    const [scanPage, pageScan] = await Promise.all([
-      scanPageOf(pageQueryOf(params._splat, search.compare_to, locale, site)),
+    const query = pageQueryOf(params._splat, search.compare_to, locale, site);
+    const [scanPage, entered, pageScan] = await Promise.all([
+      scanPageOf(query),
+      enteredPage(query, search.page),
       pageScanOf(pageScanQueryOf(params._splat, locale, site)),
     ]);
     return {
       nav: scanRouteNav(scanPage, pageScan !== null, site),
       scanPage,
+      entered,
       pageScan,
       scanPost: postOfServerContext(Reflect.get(rest, "serverContext")),
     };

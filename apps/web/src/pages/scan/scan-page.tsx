@@ -5,7 +5,7 @@
  * data again, so the browser shows the same HTML that the server renders.
  */
 import { m } from "@isagentready/i18n";
-import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
+import type { EnteredPage, ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Callout } from "@isagentready/ui/atoms/callout";
 import { Flash } from "@isagentready/ui/core/flash";
@@ -19,6 +19,7 @@ import {
 } from "react";
 import { arrivalText, useArrival } from "./arrival.ts";
 import { pageScanLimitText, scanLimitText } from "./copy.ts";
+import { EnteredPageCard } from "./entered-page-card.tsx";
 import { FailedView } from "./failed-view.tsx";
 import type { LeadFormState } from "./lead-form.tsx";
 import { latestPath, scanUrl, type ScanPageSite } from "./paths.ts";
@@ -155,6 +156,8 @@ type ScanPageViewProps = {
   readonly locale: string;
   readonly site: ScanPageSite;
   readonly post: ScanPost | null;
+  /** The page of `?page=`: the visitor entered its URL, and the scan is of the whole site. */
+  readonly entered?: EnteredPage | null | undefined;
   /** The API call of the page failed. The page says so, never "Scan Not Found". */
   readonly failure?: PageFailure | null | undefined;
 };
@@ -215,8 +218,8 @@ const usePostRescanNotice = (
   };
 };
 
-const ScanView = (props: ViewProps): ReactElement => {
-  const { page, post } = props;
+const ScanView = ({ entered = null, ...props }: ViewProps): ReactElement => {
+  const { page, post, locale } = props;
   const arrival = useArrival(page.scan);
   const rescan = useRescan(page.domain, arrival.reload);
   const postNotice = usePostRescanNotice(page.domain, post);
@@ -226,6 +229,10 @@ const ScanView = (props: ViewProps): ReactElement => {
     postNotice.dismiss();
   };
   const scanning = page.scan.status === "pending" || page.scan.status === "running";
+  const enteredCard =
+    entered === null || page.snapshot ? null : (
+      <EnteredPageCard page={entered} locale={locale} status={page.scan.status} />
+    );
   // One live region for the whole life of the view: it exists before its text changes, so a
   // screen reader announces the end of a scan.
   return (
@@ -234,13 +241,21 @@ const ScanView = (props: ViewProps): ReactElement => {
         {arrivalText(arrival.arrival)}
       </p>
       {scanning ? (
-        <ScanningView key={page.scan.id} page={page} onTerminal={arrival.onTerminal} />
+        <ScanningView
+          key={page.scan.id}
+          page={page}
+          notice={enteredCard}
+          onTerminal={arrival.onTerminal}
+        />
       ) : (
         <FinishedView
           key={page.scan.id}
           {...props}
           notice={
-            notice === null ? null : <RescanFlash notice={notice} onDismiss={dismissNotice} />
+            <>
+              {enteredCard}
+              {notice !== null && <RescanFlash notice={notice} onDismiss={dismissNotice} />}
+            </>
           }
         />
       )}
@@ -286,6 +301,7 @@ export const ScanPageView = ({
   locale,
   site,
   post,
+  entered,
   failure = null,
 }: ScanPageViewProps): ReactElement => {
   if (failure !== null) {
@@ -308,7 +324,7 @@ export const ScanPageView = ({
   // One element for each state, so the view keeps its state when a scan completes.
   return (
     <>
-      <ScanView page={model} locale={locale} site={site} post={post} />
+      <ScanView page={model} locale={locale} site={site} post={post} entered={entered} />
       {site === "webmcpaudit" && model.result !== null && (
         <CrossLink locale={locale} page={model} />
       )}

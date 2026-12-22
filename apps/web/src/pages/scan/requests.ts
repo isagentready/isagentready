@@ -17,7 +17,8 @@ import { internalApi } from "../../server/internal-api.ts";
 import { isSameSitePost } from "../../server/site-audits.ts";
 import { pageScanLimitText, scanLimitText, scanUrlError } from "./copy.ts";
 import { leadStateOf } from "./lead-form.tsx";
-import { latestPath, pageScanPath } from "./paths.ts";
+import { siteOf, startEnteredScan } from "./entered-page.ts";
+import { enteredPath, pageScanPath } from "./paths.ts";
 import { pageScanQueryOf, parseScanPath } from "./route-data.ts";
 import type { ScanPost } from "./scan-page.tsx";
 
@@ -32,12 +33,6 @@ const visitorOf = (request: Request): Visitor => ({
 });
 
 const localeOf = (params: Params): string => (params.locale === "nl" ? "nl" : "en");
-
-/** The site of the host, as `SiteResolver`. */
-const siteOf = (request: Request): string =>
-  new URL(request.url).hostname.replace(/^www\./, "") === "webmcpaudit.com"
-    ? "webmcpaudit"
-    : "isagentready";
 
 const exportFormats = {
   markdown: { file: "report.md", type: "text/markdown; charset=utf-8" },
@@ -254,9 +249,9 @@ const scanPost = async <R>(
 ): Promise<Response | R> => {
   const value = text(form, "scan[url]", 4_096);
   const rescan = text(form, "rescan", 4) === "1" && parseScanPath(params._splat).kind !== "invalid";
-  const start = await api.startScan(value, visitorOf(request));
+  const start = await startEnteredScan(api, value, visitorOf(request), siteOf(request));
   if (start.kind === "started" || (start.kind === "cooldown" && !rescan)) {
-    return seeOther(latestPath(localeOf(params), start.domain));
+    return seeOther(enteredPath(localeOf(params), start.domain, start.page));
   }
   return render({
     scanPost: scanPostOf(start, value, rescan),

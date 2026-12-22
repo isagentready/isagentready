@@ -438,9 +438,12 @@ export const ProgressCard = ({
   stepSet,
   pollState,
   onTerminal,
+  notice,
   heading,
   intro,
 }: {
+  /** A notice above the card. */
+  readonly notice?: ReactNode;
   readonly scan: { readonly id: string; readonly status: string };
   readonly queuePosition: number;
   readonly stepSet: StepSet;
@@ -462,6 +465,7 @@ export const ProgressCard = ({
   const announcement = useProgressAnnouncement(steps);
   return (
     <section className="content-product px-4 pb-16 pt-16 sm:px-6 sm:pt-24 lg:pb-20">
+      {notice !== undefined && <div className="mx-auto w-full max-w-[744px]">{notice}</div>}
       <div className="mx-auto w-full max-w-[744px] rounded-[24px] border border-border bg-base-200 px-5 pb-8 pt-7 shadow-[0_30px_60px_-36px_#16181f1f] sm:px-9 sm:pb-9 sm:pt-8">
         {heading}
         <p className="mt-2.5 max-w-[560px] text-base leading-[155%] text-muted">{intro}</p>
@@ -524,9 +528,11 @@ export const progressHeading =
 /** `render_scanning/1` with the live progress. */
 export const ScanningView = ({
   page,
+  notice,
   onTerminal,
 }: {
   readonly page: ScanPage;
+  readonly notice?: ReactNode;
   readonly onTerminal: (phase: ScanPhase) => void;
 }): ReactElement => (
   <ProgressCard
@@ -534,6 +540,7 @@ export const ScanningView = ({
     queuePosition={page.queue_position}
     stepSet={page.scan.progress_steps === "reported" ? "site" : "legacy"}
     onTerminal={onTerminal}
+    notice={notice}
     heading={
       <h1 className={progressHeading}>
         <span>{m.default_scanning_e933f5c4()}</span>{" "}

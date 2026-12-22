@@ -98,7 +98,14 @@ describe("the form posts", () => {
         form({ "scan[url]": "https://www.example.com/x" }),
         { locale: "nl" },
         rendered,
-        fakeApi({ startScan: async () => start }),
+        // Page scans are off, so the URL check gives no page.
+        fakeApi({
+          startScan: async () => start,
+          scanTarget: async () => ({
+            ok: true,
+            data: { ok: true, url: "https://example.com/", domain: "example.com" },
+          }),
+        }),
       );
       expect(response).toBeInstanceOf(Response);
       if (response instanceof Response) {
