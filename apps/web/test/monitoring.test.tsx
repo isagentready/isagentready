@@ -664,6 +664,8 @@ describe("the monitoring pages", () => {
       />,
     );
     expect(recovered).toContain("iar_mon_&lt;b&gt;x&lt;/b&gt;");
+    expect(recovered).toContain('data-copy-failure="Could not copy"');
+    expect(recovered).toMatch(/data-copy-error="" aria-hidden="true"/);
   });
 
   it("renders dashboard overview, history, settings and setup progress parity", () => {

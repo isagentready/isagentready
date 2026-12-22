@@ -2,8 +2,9 @@
  * CopyToClipboard: copies `data-copy-text` on click. The button shows the check icon for two
  * seconds. The `[data-copy-status]` live region directly after the button gets the message for a
  * screen reader. Without one, a `[data-copy-feedback]` ancestor can hold the live region. The
- * ancestor can also hold a `[data-copy-error]` message. `data-copy-success` and
- * `data-copy-failure` set the messages.
+ * ancestor can also hold a visible `[data-copy-error]` message, which is hidden from a screen
+ * reader because the live region has the same text. `data-copy-success` and `data-copy-failure` set
+ * the messages.
  * On a click, a button with a `data-copy-snippet` id dispatches the `snippetCopiedEvent` usage
  * event, before the clipboard write. So the event has the consent state and the snippet id of the
  * click. The event carries the id and the install row, never the text. `copyTextFrom` gives the

@@ -13,6 +13,7 @@ import { CommandBlock } from "../src/features/command-block.tsx";
 import { NextFixCard } from "../src/features/next-fix-card.tsx";
 import { DevToolsCard } from "../src/features/platform-install.tsx";
 import { ShareButtons } from "../src/features/share-buttons.tsx";
+import { CopyAction, CopyStatus } from "../src/monitoring/copy-action.tsx";
 
 const platforms = [{ id: "claude-code", label: "Claude Code", command: "example command" }];
 
@@ -102,6 +103,24 @@ describe("the message of a copy button", () => {
     clipboard(() => Promise.reject(new Error("denied")));
     await click(render(<CopyButton text="example" />));
     expect(announced()).toEqual(["Kopiëren is niet gelukt"]);
+  });
+
+  it("announces a failed copy one time next to a visible error", async () => {
+    clipboard(() => Promise.reject(new Error("denied")));
+    await click(
+      render(
+        <div data-copy-feedback="">
+          <CopyAction value="example" copied="Copied" success="Copied" failure="Not copied">
+            Copy
+          </CopyAction>
+          <CopyStatus />
+        </div>,
+      ),
+    );
+    expect(announced()).toEqual(["Not copied"]);
+    const error = document.querySelector("[data-copy-error]");
+    expect(error?.textContent).toBe("Not copied");
+    expect(error?.classList.contains("hidden")).toBe(false);
   });
 
   it("gives each of two buttons in one group its own message", async () => {

@@ -398,9 +398,10 @@ export const knownDifferences: ReadonlyArray<KnownDifference> = [
     story: "*",
     group: "all",
     reason:
-      "Each copy button has its own live region, directly after the button, with a default message for each result. Phoenix has a live region only in some groups, so a screen reader got no message from the other copy buttons.",
+      "Each copy button has its own live region, directly after the button, with a default message for each result. Phoenix has a live region only in some groups, so a screen reader got no message from the other copy buttons. A visible error is hidden from a screen reader, because the live region has the same text.",
     phoenix: (html) =>
       html
+        .replaceAll(/(<span data-copy-error="") role="alert"/g, '$1 aria-hidden="true"')
         .replaceAll(/<(span|p)\b(?=[^>]*\sdata-copy-status\b)[^>]*>\s*<\/\1>/g, "")
         .replaceAll(
           /(<button\b)(?=[^>]*\sdata-copy-text=)([^>]*>)([\s\S]*?<\/button>)/g,

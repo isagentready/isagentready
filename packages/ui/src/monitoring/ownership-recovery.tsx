@@ -69,7 +69,7 @@ const instructionText = (
 };
 
 const Feedback = (): ReactElement => (
-  <span data-copy-error="" role="alert" className="hidden text-xs text-error" />
+  <span data-copy-error="" aria-hidden="true" className="hidden text-xs text-error" />
 );
 
 const CopyValue = ({
