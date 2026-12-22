@@ -12,6 +12,7 @@ import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
 import committedContract from "../contract/openapi.json" with { type: "json" };
 import { compareDifferences, differences } from "../contract/differences.ts";
+import { flagAdditions, flagDifferences } from "../contract/flagAdditions.ts";
 import { includeAnnotationKey } from "../src/http/contract/annotationKeys.ts";
 import { contractDocument } from "../src/http/contract/document.ts";
 import { rawJsonSchema } from "../src/http/contract/jsonSchema.ts";
@@ -156,25 +157,41 @@ describe("toSchema30", () => {
   });
 });
 
-/** The path of each nullable schema with an `enum` that does not list `null`. */
-const nullableEnumsWithoutNull = (value: unknown, path = ""): ReadonlyArray<string> => {
+/** The path of each object in a document that `matches` accepts. */
+const pathsWhere = (
+  matches: (schema: Readonly<Record<string, unknown>>) => boolean,
+  value: unknown,
+  path = "",
+): ReadonlyArray<string> => {
   if (Arr.isArray(value)) {
-    return Arr.flatMap(value, (entry, index) =>
-      nullableEnumsWithoutNull(entry, `${path}/${index}`),
-    );
+    return Arr.flatMap(value, (entry, index) => pathsWhere(matches, entry, `${path}/${index}`));
   }
   if (!Predicate.isObject(value)) {
     return [];
   }
-  const values = value["enum"];
-  const wrong = value["nullable"] === true && Arr.isArray(values) && !Arr.contains(values, null);
+  const schema: Readonly<Record<string, unknown>> = { ...value };
   return [
-    ...(wrong ? [path] : []),
-    ...Arr.flatMap(Record.toEntries(value), ([key, entry]) =>
-      nullableEnumsWithoutNull(entry, `${path}/${key}`),
+    ...(matches(schema) ? [path] : []),
+    ...Arr.flatMap(Record.toEntries(schema), ([key, entry]) =>
+      pathsWhere(matches, entry, `${path}/${key}`),
     ),
   ];
 };
+
+/** The path of each nullable schema with an `enum` that does not list `null`. */
+const nullableEnumsWithoutNull = (document: unknown): ReadonlyArray<string> =>
+  pathsWhere(
+    ({ enum: values, nullable }) =>
+      nullable === true && Arr.isArray(values) && !Arr.contains(values, null),
+    document,
+  );
+
+/** The path of each `enum` with a value two times, which OpenAPI 3.0 does not permit. */
+const enumsWithDuplicates = (document: unknown): ReadonlyArray<string> =>
+  pathsWhere(
+    ({ enum: values }) => Arr.isArray(values) && Arr.dedupe(values).length !== values.length,
+    document,
+  );
 
 describe("the nullable enums (#372)", () => {
   it("finds a nullable enum without null", () => {
@@ -188,7 +205,13 @@ describe("the nullable enums (#372)", () => {
   });
 
   it("list null in the produced document", () => {
-    expect(nullableEnumsWithoutNull(contractDocument())).toEqual([]);
+    expect(nullableEnumsWithoutNull(contractDocument(false))).toEqual([]);
+    expect(nullableEnumsWithoutNull(contractDocument(true))).toEqual([]);
+  });
+
+  it("list each value one time in the produced document", () => {
+    expect(enumsWithDuplicates(contractDocument(false))).toEqual([]);
+    expect(enumsWithDuplicates(contractDocument(true))).toEqual([]);
   });
 
   it("list null in the committed contract", () => {
@@ -197,8 +220,61 @@ describe("the nullable enums (#372)", () => {
   });
 });
 
+describe("the additions of a flag", () => {
+  const without = {
+    openapi: "3.0.3",
+    paths: { "/a": { get: { status: 200 } } },
+    components: { schemas: { A: { type: "string" } }, securitySchemes: { bearer: {} } },
+  };
+  const withFlag = {
+    ...without,
+    paths: { ...without.paths, "/b": { post: { responses: { 202: {}, 503: {} } } } },
+    components: {
+      ...without.components,
+      schemas: { ...without.components.schemas, B: { type: "object" } },
+    },
+  };
+  const committed = flagAdditions(without, withFlag);
+
+  it("are the new paths and schemas in full", () => {
+    expect(committed).toEqual({
+      paths: { "/b": withFlag.paths["/b"] },
+      schemas: { B: { type: "object" } },
+    });
+    expect(flagDifferences(without, withFlag, committed)).toEqual([]);
+  });
+
+  it("differ after a change inside an added path or schema", () => {
+    const paths = { ...withFlag.paths, "/b": { post: { responses: { 202: {} } } } };
+    expect(flagDifferences(without, { ...withFlag, paths }, committed)).toEqual(["paths > /b"]);
+    const schemas = { ...withFlag.components.schemas, B: { type: "integer" } };
+    const components = { ...withFlag.components, schemas };
+    expect(flagDifferences(without, { ...withFlag, components }, committed)).toEqual([
+      "schemas > B",
+    ]);
+  });
+
+  it("differ when an addition is missing", () => {
+    expect(flagDifferences(without, without, committed)).toEqual(["paths > /b", "schemas > B"]);
+  });
+
+  it("differ when the flag changes a part that is public without it", () => {
+    const changed = {
+      ...withFlag,
+      openapi: "3.1.0",
+      paths: { ...withFlag.paths, "/a": {} },
+      components: { ...withFlag.components, securitySchemes: {} },
+    };
+    expect(flagDifferences(without, changed, committed)).toEqual([
+      "paths > /a",
+      "document > openapi",
+      "document > components.securitySchemes",
+    ]);
+  });
+});
+
 describe("contractDocument", () => {
-  const document = contractDocument();
+  const document = contractDocument(false);
   const paths = Predicate.isObject(document["paths"]) ? document["paths"] : {};
   const operations = Arr.flatMap(Record.values(paths), (item) =>
     Predicate.isObject(item) ? Record.values(item) : [],
@@ -329,7 +405,7 @@ describe("hoistSharedParameters", () => {
   });
 
   it("states site_id of /api/v1/monitoring/sites/{site_id} once, with its schema", () => {
-    const paths = contractDocument()["paths"];
+    const paths = contractDocument(false)["paths"];
     expect(paths).toMatchObject({
       "/api/v1/monitoring/sites/{site_id}": { parameters: [siteId] },
     });

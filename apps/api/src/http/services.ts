@@ -33,10 +33,12 @@ import type { ApiNegotiation } from "./frame/negotiation.ts";
 import type { RequestQuota } from "./frame/rateLimit.ts";
 import type { ApiRateLimit } from "./handlers/scanHandlers.ts";
 
-/** The settings of the routes: the scan settings and the switch of the MCP App view. */
+/** The settings of the routes: the scan settings, and the switches of the MCP App view and of page scans. */
 export interface RouteSettings extends InitiationSettings {
   /** `MCP_APP_ENABLED`: the MCP endpoint and the discovery documents list the app view. */
   readonly mcpApp: boolean;
+  /** `PAGE_SCANS_ENABLED`: the page scan endpoints exist, and `/openapi.json` lists them. */
+  readonly pageScans: boolean;
 }
 
 type RequestServices =
@@ -76,15 +78,15 @@ type Requires<R> = R extends unknown ? HttpRouter.Request<"Requires", R> : never
  * Worker provides them around each request (`ApiRuntime.ts`), the tests provide
  * doubles.
  */
-export type GroupLayer<Name extends string> = Layer.Layer<
-  GroupService<Name>,
+export type GroupLayer<Name extends string, Api extends string = "IsAgentReadyApi"> = Layer.Layer<
+  GroupService<Name, Api>,
   never,
   GroupRequirements
 >;
 
 /** The service of each named group; a union of names gives a union of services. */
-type GroupService<Name extends string> = Name extends string
-  ? HttpApiGroup.Service<"IsAgentReadyApi", Name>
+type GroupService<Name extends string, Api extends string> = Name extends string
+  ? HttpApiGroup.Service<Api, Name>
   : never;
 
 /** What a route needs: the request services, which the frame provides per request. */

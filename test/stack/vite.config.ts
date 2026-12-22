@@ -42,8 +42,7 @@ import { buildWebsite } from "./support/webBuild.ts";
  *   serves the web Worker from it, not from the Vite dev server.
  * - `SCAN_PAGE_TEST_SEED=1` adds the route that stores a scan under an older
  *   methodology version (`apps/api/src/scanPage/testSeed.ts`).
- * - `PAGE_SCANS_ENABLED=true` turns page scans on. With `SCAN_PAGE_TEST_SEED`,
- *   test routes start and read a page scan (`apps/api/src/scans/pageTestRoutes.ts`).
+ * - `PAGE_SCANS_ENABLED=true` turns page scans and their endpoints on.
  * - `RENDERING_TEST_HOOKS=1` adds the test routes of the rendering unit, and
  *   `RENDERING_TEST_FAIL_FIRST_PRINT=1` fails the first PDF print, so the
  *   report test sees a retried render step. `REPORT_DOWNLOAD_SECRETS` is a

@@ -4,6 +4,7 @@
 import * as OpenApi from "effect/http-api/OpenApi";
 import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { IsAgentReadyApi } from "../Api.ts";
+import { PageScanGroup } from "../groups/PageScanApi.ts";
 import { fromApiOptions, toOpenApi30 } from "./openApi.ts";
 
 const description = `JSON API for scanning websites for AI agent readiness. Returns scores, letter grades, and actionable recommendations. New scans use methodology ${currentMethodologyVersion}: 4 weighted headline categories behind an access gate (report contract 4.0 at \`/api/v2/scans/{domain}/report\`). The v1 report keeps the 5 evidence categories of contract 3.2.
@@ -27,9 +28,16 @@ const bearerAuth = {
   "x-token-pattern": "^iar_mon_[A-Za-z0-9_-]{43}$",
 };
 
-/** The contract document in OpenAPI 3.0.3. */
-export const contractDocument = (): Record<string, unknown> => {
-  const document = toOpenApi30(OpenApi.fromApi(IsAgentReadyApi, fromApiOptions));
+/**
+ * The contract document in OpenAPI 3.0.3. `pageScans` adds the page scan
+ * endpoints. Without it, the document does not name them.
+ */
+export const contractDocument = (pageScans: boolean): Record<string, unknown> => {
+  const document = toOpenApi30(
+    pageScans
+      ? OpenApi.fromApi(IsAgentReadyApi.add(PageScanGroup), fromApiOptions)
+      : OpenApi.fromApi(IsAgentReadyApi, fromApiOptions),
+  );
   const components = document["components"];
   return {
     ...document,
