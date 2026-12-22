@@ -125,6 +125,10 @@ describe("the authorization of an action on an owned site", () => {
       { ...manage, requirement: "owner", ownershipExpiresAt: NOW },
     ],
     ["fresh_manage with a sign-in at the start of the fresh period", fresh],
+    [
+      "fresh_manage with a sign-in at this moment and no fresh period",
+      { ...fresh, freshSince: undefined, signedInAt: NOW },
+    ],
   ] satisfies ReadonlyArray<readonly [string, OwnedSiteCase]>)("allows %s", ([, input]) =>
     Effect.gen(function* () {
       expect(yield* authorizeCase(input)).toBe("Success");
@@ -138,7 +142,7 @@ describe("the authorization of an action on an owned site", () => {
     ["fresh_manage with an older sign-in", { ...fresh, signedInAt: 499 }],
     [
       "fresh_manage with an earlier sign-in and no fresh period",
-      { ...fresh, freshSince: undefined },
+      { ...fresh, freshSince: undefined, signedInAt: NOW - 1 },
     ],
   ] satisfies ReadonlyArray<readonly [string, OwnedSiteCase]>)("refuses %s", ([, input]) =>
     Effect.gen(function* () {

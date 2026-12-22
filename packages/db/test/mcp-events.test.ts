@@ -178,7 +178,7 @@ describe("McpEvents deliveries", () => {
     return stored.mcpDeliveries;
   });
 
-  it.effect("an evaluation enqueues one delivery per matching subscription, claimed once", () =>
+  it.effect("enqueues one delivery per matching subscription, with one claim per lease", () =>
     Effect.gen(function* () {
       const events = yield* McpEvents;
       const deliveries = yield* evaluated;

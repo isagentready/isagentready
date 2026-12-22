@@ -186,8 +186,8 @@ describe("MonitoringAccessFlows consume", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // A second link of the same setup must not take the visitor back before the proof.
-  it.effect("keeps the state of a setup that already waits for its proof", () =>
+  // The use of a link must not take the visitor back to the step before the proof.
+  it.effect("keeps a setup at the proof step when the visitor uses the link", () =>
     Effect.gen(function* () {
       const { access, flows, sql, newSession, one } = yield* services;
       const web = yield* website("a.example");

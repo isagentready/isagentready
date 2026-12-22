@@ -567,7 +567,7 @@ describe("Monitoring evaluation", () => {
       }).pipe(Effect.provide(layer)),
   );
 
-  it.effect.each([true, false])("stores a changed methodology as %s", (methodologyChanged) =>
+  it.effect.each([true, false])("stores the methodology change flag as %s", (methodologyChanged) =>
     Effect.gen(function* () {
       const monitoring = yield* Monitoring;
       const { run } = yield* evaluatedSetup;

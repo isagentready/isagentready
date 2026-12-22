@@ -90,7 +90,7 @@ describe("parseDigestKeys messages", () => {
 });
 
 describe("digestMatch", () => {
-  // An empty OR list is true in SQL, so an empty list needs its own answer.
+  // `sql.or([])` returns `1=1`, so an empty digest list needs its own condition.
   it.effect("matches no row without a digest", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

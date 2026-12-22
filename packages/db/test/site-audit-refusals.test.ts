@@ -79,7 +79,12 @@ describe("the refusal of a retry", () => {
     ["a refunded order with a failed run", refunded, [failed], "not_paid"],
     ["an order without a run", paid, [], "not_retryable"],
     ["a completed run", paid, [first], "not_retryable"],
-    ["a failed first run before a completed recheck", paid, [failed, second], "not_retryable"],
+    [
+      "the last attempt of a recheck",
+      paid,
+      [first, { ...failed, id: "run-2", sequence: 2, attempts: MAX_ATTEMPTS }],
+      "retry_limit",
+    ],
     ["the last attempt", paid, [{ ...failed, attempts: MAX_ATTEMPTS }], "retry_limit"],
     [
       "more than the last attempt",

@@ -222,9 +222,19 @@ describe("Rankings.pageView", () => {
   it.effect("orders equal results by descending scan identifier in each sort", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
-      // The order of the identifiers is the reverse of the order of the domains.
-      const sites = ["d.example", "c.example", "b.example", "a.example"];
-      yield* Effect.forEach(sites, (domain) => rankedWebsite(domain, 50, 1_000));
+      // The scans start in another order than the websites, so only the scan key gives this order.
+      const [a, b, c, d] = yield* Effect.all([
+        website("a.example"),
+        website("b.example"),
+        website("c.example"),
+        website("d.example"),
+      ]);
+      const expected = yield* Effect.forEach([b, d, a, c], (site) =>
+        Effect.map(
+          completedScan(site.id, { score: 50, at: 1_000, methodologyVersion: "2027-01" }),
+          (scan) => [site.domain, scan.id],
+        ),
+      );
       for (const fields of [
         { sort: "score_desc" },
         { sort: "score_asc" },
@@ -232,7 +242,10 @@ describe("Rankings.pageView", () => {
         { category: "access_discovery" },
       ] satisfies ReadonlyArray<Partial<PageQuery>>) {
         const { rows } = yield* rankings.pageView(query(fields));
-        expect([fields, domains(rows)]).toEqual([fields, sites]);
+        expect([fields, Arr.map(rows, (row) => [row.domain, row.scanId])]).toEqual([
+          fields,
+          expected,
+        ]);
       }
     }).pipe(Effect.provide(descendingLayer)),
   );
