@@ -31,8 +31,8 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
 import {
   createPaid,
   hasLiveWorkflow,
@@ -54,7 +54,7 @@ import {
   reserveUnits,
   type ScanQuota,
 } from "./quota.ts";
-import { pageTarget } from "./target.ts";
+import { findPageTarget, pageOf } from "./pageTargets.ts";
 
 /** The workflow of each page scan, by page scan id. A site scan has its own workflows. */
 export class PageScanWorkflows extends Context.Service<PageScanWorkflows, WorkflowControl>()(
@@ -101,24 +101,17 @@ type Attempt =
       readonly error: PageScanRateLimited | ScanCreationFailed;
     };
 
-const validPage = (url: string): Effect.Effect<Page, ScanValidationFailed> => {
-  const target = pageTarget(url);
-  return target.ok
-    ? Effect.succeed({
-        domain: target.domain,
-        origin: Str.slice(0, -1)(target.url),
-        path: target.path,
-      })
-    : Effect.fail(new ScanValidationFailed({ message: target.message }));
-};
+const validPage = (url: string): Effect.Effect<Page, ScanValidationFailed> =>
+  Effect.fromResult(
+    Result.mapError(pageOf(url), (message) => new ScanValidationFailed({ message })),
+  );
 
 /** The plan of a page. It only reads. */
 const prepare = (page: Page, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const pageScanning = yield* PageScanning;
     const workflows = yield* PageScanWorkflows;
-    const targets = yield* pageScanning.targetsByDomain(page.domain, page.path);
-    const target = Arr.findFirst(targets, ({ origin }) => origin === page.origin);
+    const target = yield* findPageTarget(page);
     if (Option.isNone(target)) {
       return { kind: "new" } satisfies Prepared;
     }

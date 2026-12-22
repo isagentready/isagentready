@@ -21,6 +21,7 @@ import type * as Layer from "effect/Layer";
 import type { LeadActions } from "../reportMail/actions.ts";
 import type { ReportMailer } from "../scanPage/services.ts";
 import type { FaviconFetcher, FaviconStore } from "../favicon/faviconCache.ts";
+import type { ServerFeatures } from "../config/features.ts";
 import type { ScanControl } from "../scans/cancel.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
 import type { InitiationSettings, ScanWorkflows } from "../scans/initiation.ts";
@@ -33,13 +34,8 @@ import type { ApiNegotiation } from "./frame/negotiation.ts";
 import type { RequestQuota } from "./frame/rateLimit.ts";
 import type { ApiRateLimit } from "./handlers/scanHandlers.ts";
 
-/** The settings of the routes: the scan settings, and the switches of the MCP App view and of page scans. */
-export interface RouteSettings extends InitiationSettings {
-  /** `MCP_APP_ENABLED`: the MCP endpoint and the discovery documents list the app view. */
-  readonly mcpApp: boolean;
-  /** `PAGE_SCANS_ENABLED`: the page scan endpoints exist, and `/openapi.json` lists them. */
-  readonly pageScans: boolean;
-}
+/** The settings of the routes: the scan settings and the switches of the public surface. */
+export interface RouteSettings extends InitiationSettings, ServerFeatures {}
 
 type RequestServices =
   | Scanning

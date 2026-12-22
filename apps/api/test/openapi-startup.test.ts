@@ -1,9 +1,11 @@
 /**
  * The OpenAPI text and its raw report schemas build on the first request to `/openapi.json`,
  * not at the start of the Worker: the start of a Worker has a CPU limit of 1 s (cutover
- * runbook, gap 11).
+ * runbook, gap 11). The output schemas of the page scan tools build on the first request that
+ * lists them, for the same reason.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { PageReport } from "@isagentready/report/page/page-report";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { vi } from "vite-plus/test";
@@ -18,6 +20,7 @@ const calls = vi.hoisted(() => ({
   reportV4OpenApi: 0,
   contractComponents: 0,
   toOpenApi: 0,
+  pageReportSchema: 0,
 }));
 
 vi.mock("../src/http/contract/document.ts", (importOriginal) =>
@@ -51,6 +54,10 @@ vi.mock("@isagentready/report/openapi", (importOriginal) =>
 vi.mock("@isagentready/report/json-schema", (importOriginal) =>
   importOriginal<ReportJsonSchemaModule>().then((original) => ({
     ...original,
+    jsonSchemaOf: (schema: Parameters<ReportJsonSchemaModule["jsonSchemaOf"]>[0]) => {
+      calls.pageReportSchema += schema === PageReport ? 1 : 0;
+      return original.jsonSchemaOf(schema);
+    },
     toOpenApi: (value: Parameters<ReportJsonSchemaModule["toOpenApi"]>[0]) => {
       calls.toOpenApi += 1;
       return original.toOpenApi(value);
@@ -75,6 +82,7 @@ describe("the OpenAPI route", () => {
         reportV4OpenApi: 0,
         contractComponents: 0,
         toOpenApi: 0,
+        pageReportSchema: 0,
       });
 
       const app = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
@@ -92,6 +100,7 @@ describe("the OpenAPI route", () => {
         reportV4OpenApi: 0,
         contractComponents: 0,
         toOpenApi: 0,
+        pageReportSchema: 0,
       });
 
       const openApiApp = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
@@ -104,6 +113,17 @@ describe("the OpenAPI route", () => {
       expect(calls.reportV4OpenApi).toBe(1);
       expect(calls.contractComponents).toBe(1);
       expect(calls.toOpenApi).toBeGreaterThan(0);
+      expect(calls.pageReportSchema).toBe(0);
+
+      const pagesApp = HttpRouter.toWebHandler(discoveryRoutes({ ...off, pageScans: true }), {
+        disableLogger: true,
+      });
+      const document = new URL("https://isagentready.com/.well-known/mcp.json");
+      yield* Effect.promise(() => pagesApp.handler(new Request(document))).pipe(
+        Effect.andThen(Effect.promise(() => pagesApp.handler(new Request(document)))),
+        Effect.ensuring(Effect.promise(pagesApp.dispose)),
+      );
+      expect(calls.pageReportSchema).toBe(1);
     }),
   );
 });

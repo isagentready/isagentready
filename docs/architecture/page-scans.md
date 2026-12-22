@@ -446,7 +446,15 @@ The report works without the page score. While the page score is not public, `pa
 - `scan_page` has the annotations of `scan_website` (`readOnlyHint: false`, `openWorldHint: true`). `get_page_results` has the annotations of the read tools.
 - `scan_page` takes the burst limit and the quota, as `scan_website` does.
 - `scan_website`, `get_scan_results` and `compare_websites` do not change. Their input schemas are closed, so a client that validates them sees no difference.
-- The two tools are in the server card, the Agent Skills index and the tool lists of the discovery documents. They are there only when the flag is on.
+- `/.well-known/mcp.json`, `/AGENTS.md` and the server instructions name the two tools. The Agent Skills index has the skill `scan-page`. They are there only when the flag is on. The server card has no tool list, so it does not change.
+- A successful answer has a `state` (`started`, `pending`, `running` or `not_found`) or is a `PageReport`. An active page scan has priority over an older report. A page scan that failed or that a person canceled is not an answer.
+- `only_failing` keeps the checkpoints with the status `fail` or `partial` in each category and each panel. The issues do not change.
+- A refused URL, a limit, an error of the database and a result that is not readable are tool errors (`isError: true`) with only a text. A refused URL has the code `invalid_url`, and a limit has the code `rate_limited`, in `_meta["io.isagentready/error"]`.
+- The text of a long report is a compact form. It refers to `structuredContent` for the fix steps of the page. The issues do not have the failed checkpoints of the panels. These have their own fix steps in the panel. `get_checkpoint` has the steps for the website, so the text does not name it.
+- The output schema permits a number in `page_score`, as the `PageReport` contract does. While the page score is not public, each answer has `null`.
+- With the flag off, a call of one of the tools gives the answer for an unknown tool.
+
+The tools are in `apps/api/src/mcp/pageTools.ts`, and their output schemas in `apps/api/src/mcp/pageToolSchemas.ts`. The first request that lists the tools builds the schemas.
 
 ### CLI and the npm MCP server
 

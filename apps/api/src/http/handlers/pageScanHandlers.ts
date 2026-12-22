@@ -3,7 +3,7 @@
  * page scans are on (`RouteSettings.pageScans`). No log line here holds the
  * URL or the path of a page: a path can hold a token.
  */
-import { type PageScanDetail, PageScanning } from "@isagentready/db/PageScanning";
+import { type Page, type PageScanDetail, PageScanning } from "@isagentready/db/PageScanning";
 import type { PageScanRow, PageTargetRow } from "@isagentready/db/Rows";
 import type { Locale } from "@isagentready/report/routes";
 import * as Arr from "effect/Array";
@@ -12,6 +12,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { loadPageReport } from "../../reports/builder.ts";
 import { issueCancelToken } from "../../scans/cancel.ts";
@@ -19,7 +20,7 @@ import { failureLogFields } from "../../scans/failureLog.ts";
 import type { InitiationSettings } from "../../scans/initiation.ts";
 import { initiatePageScan, type PageInitiationError } from "../../scans/pageInitiation.ts";
 import { POLL_INTERVAL_SECONDS } from "../../scans/report.ts";
-import { pageTarget } from "../../scans/target.ts";
+import { findPageTarget, pageOf } from "../../scans/pageTargets.ts";
 import { PageScansApi } from "../Api.ts";
 import { ParsedBody } from "../frame/body.ts";
 import { clientIp } from "../frame/frame.ts";
@@ -188,27 +189,22 @@ const submittedUrl = Effect.map(
     ).text("url") ?? "",
 );
 
-/** The newest completed page scan of the target of a URL. */
-const latestCompleted = (
-  page: { readonly domain: string; readonly path: string },
-  origin: string,
-) =>
+/** The newest completed page scan of a page. */
+const latestCompleted = (page: Page) =>
   Effect.gen(function* () {
-    const pageScanning = yield* PageScanning;
-    const targets = yield* pageScanning.targetsByDomain(page.domain, page.path);
-    const target = Arr.findFirst(targets, (row) => row.origin === origin);
+    const target = yield* findPageTarget(page);
     return Option.isNone(target)
       ? Option.none()
-      : Arr.head(yield* pageScanning.history(target.value.id, 1));
+      : Arr.head(yield* (yield* PageScanning).history(target.value.id, 1));
   });
 
 const getLatestPageReport = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
-  const page = pageTarget(yield* submittedUrl);
-  if (!page.ok) {
-    return scanProblem(request, 422, "validation_error", page.message);
+  const page = pageOf(yield* submittedUrl);
+  if (Result.isFailure(page)) {
+    return scanProblem(request, 422, "validation_error", page.failure);
   }
-  const latest = yield* latestCompleted(page, Str.slice(0, -1)(page.url));
+  const latest = yield* latestCompleted(page.success);
   return Option.isNone(latest)
     ? scanProblem(
         request,

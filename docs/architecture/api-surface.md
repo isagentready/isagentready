@@ -244,7 +244,7 @@ These endpoints sit under `/internal/web/*` and require `INTERNAL_API_SECRET`. T
 
 | Endpoint | Package function | Auth | Limit | State |
 | --- | --- | --- | --- | --- |
-| `POST /mcp` | `mcp/server.ts`: tool definitions of `mcp/agentContract.ts`, reports of `packages/report`, owner reads and events of `packages/monitoring` | none; bearer management token for owner tools and events | `mcp`; `scan_website` and `compare_websites` take the burst limit and the scan quota of `POST /api/v1/scan` (a comparison takes two burst tokens) | done |
+| `POST /mcp` | `mcp/server.ts`: tool definitions of `mcp/agentContract.ts`, reports of `packages/report`, owner reads and events of `packages/monitoring` | none; bearer management token for owner tools and events | `mcp`; `scan_website`, `scan_page` and `compare_websites` take the burst limit and the scan quota of `POST /api/v1/scan` (a comparison takes two burst tokens) | done |
 | other methods on `/mcp` | `405` with `Allow: POST` (`http/unrouted.ts`, for every method that the router does not route) | none | `mcp` | done |
 | `/a2a/v1/*` | `a2a/a2aRoutes.ts` | none | `api`; `scan_website` takes the burst limit and the scan quota | done |
 | `/.well-known/agent.json`, `/.well-known/agent-card.json` | `agentCard` (`discovery/documents.ts`) | none | `discovery` | done |
@@ -273,6 +273,7 @@ These endpoints sit under `/internal/web/*` and require `INTERNAL_API_SECRET`. T
 
 - The tool list, the skills and the Agent Skills index come from `mcp/agentContract.ts`, a port of `AgentContract`. The output schemas of the report and checkpoint tools are the JSON Schemas of `packages/report`.
 - `scan_website` and `get_scan_results` return contract 3.2 by default. Callers can opt into report contract 4.0 (`contract_version: "4.0"`) and a report locale (`"en"` or `"nl"`) for scans under methodology `2027-01`. Older scans answer with a tool error that names contract 3.2. The tool errors for a rate limit, a refused URL and an older contract have a `code` in `_meta["io.isagentready/error"]`.
+- With `PAGE_SCANS_ENABLED` on, `tools/list` also names `scan_page` and `get_page_results`, and the Agent Skills index has the skill `scan-page`. The default is off. See "MCP" in [page-scans.md](page-scans.md).
 - Tool arguments pass `mcp/inputValidator.ts` (`McpInputValidator`) before a tool runs. One difference: JSON has one number type, so the Worker reads `1.0` as an integer.
 - The text of a tool result is the JSON of its structured content, with the keys of each object in sorted order. Phoenix writes the keys of a map with more than 32 keys in hash order; the replay lane compares such text as JSON.
 - Text of a scanned site reaches a tool result only inside the structured report of `packages/report`, which bounds it.
