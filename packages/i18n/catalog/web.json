@@ -10954,6 +10954,118 @@
           "De scan van %{domain} is gestopt"
         ]
       }
+    },
+    {
+      "id": "web_isagentready_report_0cf56f6f",
+      "context": null,
+      "msgid": "IsAgentReady report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "IsAgentReady report"
+        ],
+        "nl": [
+          "IsAgentReady-rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_waiting_for_the_scan_result_23f10e8e",
+      "context": null,
+      "msgid": "Waiting for the scan result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Waiting for the scan result."
+        ],
+        "nl": [
+          "Wachten op het scanresultaat."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_is_running_ask_for_bcd7ec91",
+      "context": null,
+      "msgid": "The scan is running. Ask for the result again in a few seconds.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan is running. Ask for the result again in a few seconds."
+        ],
+        "nl": [
+          "De scan loopt. Vraag over een paar seconden opnieuw om het resultaat."
+        ]
+      }
+    },
+    {
+      "id": "web_no_scan_of_this_site_yet_ca33ab97",
+      "context": null,
+      "msgid": "No scan of this site yet.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No scan of this site yet."
+        ],
+        "nl": [
+          "Nog geen scan van deze site."
+        ]
+      }
+    },
+    {
+      "id": "web_the_report_could_not_be_loaded_ea58ad6c",
+      "context": null,
+      "msgid": "The report could not be loaded.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The report could not be loaded."
+        ],
+        "nl": [
+          "Het rapport kon niet worden geladen."
+        ]
+      }
+    },
+    {
+      "id": "web_the_tool_call_was_canceled_48375cce",
+      "context": null,
+      "msgid": "The tool call was canceled.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The tool call was canceled."
+        ],
+        "nl": [
+          "De toolaanroep is geannuleerd."
+        ]
+      }
+    },
+    {
+      "id": "web_this_card_cannot_show_this_report_dea2ad0d",
+      "context": null,
+      "msgid": "This card cannot show this report version.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This card cannot show this report version."
+        ],
+        "nl": [
+          "Deze kaart kan deze rapportversie niet tonen."
+        ]
+      }
+    },
+    {
+      "id": "web_a_check_failed_during_the_scan_7287caa6",
+      "context": null,
+      "msgid": "A check failed during the scan, so the site has no score. Scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A check failed during the scan, so the site has no score. Scan the site again."
+        ],
+        "nl": [
+          "Een controle is tijdens de scan mislukt, daarom heeft de site geen score. Scan de site opnieuw."
+        ]
+      }
     }
   ]
 }

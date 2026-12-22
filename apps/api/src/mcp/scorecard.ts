@@ -1,11 +1,16 @@
 /**
- * The MCP App scorecard resource. Port of `IsagentreadyWeb.Mcp.Scorecard`:
- * one fixed HTML document without dependencies that renders a structured
- * scan report sent by the host.
+ * The MCP App scorecard resources.
+ *
+ * - Version 1 (`score-report.html`) is the port of
+ *   `IsagentreadyWeb.Mcp.Scorecard`. It stays readable for a host that cached
+ *   it, but no tool links it.
+ * - Version 2 (`score-report-v2.html`, `scorecardV2.ts`) opens the MCP Apps
+ *   bridge and renders report contract 4.0. The tools link it.
  */
+import { SCORECARD_V2_URI, scorecardV2Html } from "./scorecardV2.ts";
 
-/** The fixed URI of the scorecard. */
-export const SCORECARD_URI = "ui://isagentready/score-report.html";
+/** The fixed URI of version 1 of the scorecard. */
+const SCORECARD_URI = "ui://isagentready/score-report.html";
 
 const MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -84,16 +89,57 @@ const HTML = `<!doctype html>
 </html>
 `;
 
-/** `resource/0`: the resource descriptor. */
-export const scorecardResource = {
+/** `resource/0`: the descriptor of version 1. */
+const scorecardResource = {
   uri: SCORECARD_URI,
   name: "IsAgentReady score report",
   description: "Renders canonical IsAgentReady structured scan reports.",
   mimeType: MIME_TYPE,
 } as const;
 
-/** `read/1`: the content of the fixed URI, or `undefined` for another URI. */
-export const readScorecard = (
-  uri: string,
-): { readonly uri: string; readonly mimeType: string; readonly text: string } | undefined =>
-  uri === SCORECARD_URI ? { uri: SCORECARD_URI, mimeType: MIME_TYPE, text: HTML } : undefined;
+/**
+ * The resource metadata of version 2. It sets no `ui.csp`: the card loads
+ * nothing from the network, so the default policy of the host is enough.
+ */
+const v2Meta = {
+  ui: { prefersBorder: true },
+  "openai/widgetDescription":
+    "Shows the IsAgentReady grade, score, headline categories and first fixes of one website.",
+} as const;
+
+/** The descriptor of version 2. */
+const scorecardV2Resource = {
+  uri: SCORECARD_V2_URI,
+  name: "IsAgentReady score report v2",
+  description:
+    "Renders IsAgentReady scan reports of contract 3.2 and 4.0 through the MCP Apps bridge.",
+  mimeType: MIME_TYPE,
+  _meta: v2Meta,
+} as const;
+
+/** The scorecard resources of `resources/list`, the newest version first. */
+export const scorecardResources = [scorecardV2Resource, scorecardResource] as const;
+
+/** The URI that the scan report tools link. */
+export const SCORECARD_TOOL_URI = SCORECARD_V2_URI;
+
+interface ScorecardContent {
+  readonly uri: string;
+  readonly mimeType: string;
+  readonly text: string;
+  readonly _meta?: typeof v2Meta;
+}
+
+/**
+ * `read/1`: the content of a scorecard URI, or `undefined` for another URI.
+ * Version 2 links the full report on the site at `baseUrl`.
+ */
+export const readScorecard = (uri: string, baseUrl: string): ScorecardContent | undefined => {
+  if (uri === SCORECARD_URI) {
+    return { uri: SCORECARD_URI, mimeType: MIME_TYPE, text: HTML };
+  }
+  if (uri === SCORECARD_V2_URI) {
+    return { uri, mimeType: MIME_TYPE, text: scorecardV2Html(baseUrl), _meta: v2Meta };
+  }
+  return undefined;
+};
