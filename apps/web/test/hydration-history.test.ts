@@ -199,16 +199,18 @@ describe("hydrationHistory", () => {
     expect(window.history.state).toEqual({ __TSR_index: 2, __TSR_key: key, key });
   });
 
-  it("keeps the fields of a page script in the state of an entry without a key", async () => {
-    loadDocument("/en/about");
-    const { history, endHydration } = startHistory();
-    await endHydration();
+  it.each([["panel"], [["panel", 1]], [{ panel: "open" }]])(
+    "does not change the state %j of a page script",
+    async (state) => {
+      loadDocument("/en/about");
+      const { endHydration } = startHistory();
+      await endHydration();
 
-    window.history.pushState({ panel: "open" }, "", `${origin}/en/about#team`);
+      window.history.pushState(state, "", `${origin}/en/about#team`);
 
-    expect(window.history.state).toMatchObject({ panel: "open", __TSR_index: 1 });
-    expect(history.location.state.__TSR_key).toBe(window.history.state.__TSR_key);
-  });
+      expect(window.history.state).toEqual(state);
+    },
+  );
 
   it("does not go back when the visitor traverses again while a blocker refuses a Back", async () => {
     // Issue 234: the history went back by the distance of the refused Back from the entry of the

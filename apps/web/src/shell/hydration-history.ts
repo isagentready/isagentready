@@ -152,7 +152,7 @@ const loadedLocation = (win: Window, rendered: PathAndQuery): PathAndQuery => {
   return { pathname: url.pathname, search: url.search };
 };
 
-/** The key of a history entry state. The entry of a page script or a fragment link has none. */
+/** The key of a history entry state. The state of a page script has none. */
 const entryKey = (state: unknown): string | undefined => {
   if (typeof state !== "object" || state === null) {
     return undefined;
@@ -253,27 +253,21 @@ export const hydrationHistory = (win: Window): HydrationHistory => {
   let renderedEntry: { readonly hash: string; readonly key: string | undefined } | undefined;
   // The history of the router replaces `replaceState` with a function that tells the router.
   const replaceState = win.history.replaceState.bind(win.history);
-  /** Writes a key and an index into the entry that the browser shows, when it has no key. */
+  /** Writes a key and an index into the entry that the browser shows, when it has no state. */
   const completeEntry = (index: () => number): void => {
-    const state: unknown = win.history.state;
-    if (entryKey(state) !== undefined) {
+    if (win.history.state !== null) {
       return;
     }
     const key = Math.random().toString(36).slice(2);
-    replaceState(
-      {
-        ...(typeof state === "object" ? state : {}),
-        key,
-        __TSR_key: key,
-        __TSR_index: index(),
-      },
-      "",
-    );
+    replaceState({ key, __TSR_key: key, __TSR_index: index() }, "");
   };
   /** The position of the entry in the browser. `undefined` without the Navigation API. */
   const position = (): number | undefined => win.navigation?.currentEntry?.index;
   completeEntry(() => position() ?? 0);
-  /** The distance between the index and the position. It is the same for each entry. */
+  /**
+   * The distance between the index and the position of an entry. It changes when the browser
+   * removes the oldest entry of a long history. Only the distance for a blocker is wrong then.
+   */
   const offset = entryIndex(win.history.state) - (position() ?? 0);
   /**
    * The index of an entry without a state. When the browser does not give its position, an entry
