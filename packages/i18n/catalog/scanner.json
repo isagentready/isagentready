@@ -1992,6 +1992,34 @@
       }
     },
     {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_the_168ab65b",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}. Not checked, too many robots.txt rules (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Niet gecontroleerd, te veel robots.txt-regels (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_the_8401dead",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}."
+        ]
+      }
+    },
+    {
       "id": "scanner_ai_systems_often_treat_an_h2_bb06dd1d",
       "context": null,
       "msgid": "AI systems often treat an H2 as a prompt and the paragraph beneath it as the answer. A study of 3M ChatGPT responses found that, among citations tied to questions, 78.4% came from headings, and cited content was about twice as likely to contain a question mark (Kevin Indig / Growth Memo).",
@@ -8613,6 +8641,20 @@
       }
     },
     {
+      "id": "scanner_not_checked_too_many_robots_txt_372dd7d0",
+      "context": null,
+      "msgid": "Not checked, too many robots.txt rules (%{limited_count}): %{limited}. The scan counts these AI crawlers as restricted.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Niet gecontroleerd, te veel robots.txt-regels (%{limited_count}): %{limited}. De scan telt deze AI-crawlers als beperkt."
+        ]
+      }
+    },
+    {
       "id": "scanner_oauth_discovery_64af83d0",
       "context": null,
       "msgid": "OAuth Discovery",
@@ -9773,20 +9815,6 @@
         ],
         "nl": [
           "Verzoek verlopen - de site blokkeert mogelijk geautomatiseerde toegang."
-        ]
-      }
-    },
-    {
-      "id": "scanner_restricted_count_ai_crawlers_cannot_fetch_ea0b1588",
-      "context": null,
-      "msgid": "%{restricted_count} AI crawlers cannot fetch a page that the homepage links, for example %{example_path}: %{restricted}.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "%{restricted_count} AI-crawlers kunnen een pagina waarnaar de homepage linkt niet ophalen, bijvoorbeeld %{example_path}: %{restricted}."
         ]
       }
     },
@@ -10955,16 +10983,58 @@
       }
     },
     {
-      "id": "scanner_some_ai_crawlers_are_disallowed_at_a0c6084f",
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_c1de4e99",
       "context": null,
-      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor een gelinkte pagina (%{restricted_count}): %{restricted}."
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_c6e65c4e",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina, of te veel robots.txt-regels om te controleren (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_cc57ea49",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_ffc7b33e",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina, of te veel robots.txt-regels om te controleren (%{restricted_count}): %{restricted}."
         ]
       }
     },

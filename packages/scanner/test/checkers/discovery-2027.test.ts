@@ -77,14 +77,14 @@ describe("1.1 under RFC 9309", () => {
   );
 });
 
-describe("1.2 records the robots.txt policy", () => {
-  const observedOf = (result: Parameters<typeof checkpoint>[0]): Record<string, unknown> => {
-    const observed: unknown = checkpoint(result, "1.2").observed;
-    return typeof observed === "object" && observed !== null && !Arr.isArray(observed)
-      ? { ...observed }
-      : {};
-  };
+const observedOf = (result: Parameters<typeof checkpoint>[0]): Record<string, unknown> => {
+  const observed: unknown = checkpoint(result, "1.2").observed;
+  return typeof observed === "object" && observed !== null && !Arr.isArray(observed)
+    ? { ...observed }
+    : {};
+};
 
+describe("1.2 records the robots.txt policy", () => {
   it.effect("lists each group with its agents and rules (old rule: no groups)", () =>
     Effect.gen(function* () {
       const [next, old] = yield* both(
@@ -225,17 +225,35 @@ describe("1.2 with linked paths", () => {
         covered_paths: [{ path: "/wp-admin/login", rule: "disallow /wp-admin/" }],
       });
       expect(crawlers.details_bindings).toMatchObject({ example_path: "/wp-admin/login" });
+      expect(crawlers.details).toContain("the homepage or a page that it links");
       // RFC 9309: the longest match wins, so `Allow: /` does not lift `Disallow: /wp-admin/`.
       expect(crawlers.recommendation).not.toContain("Allow: /");
     }),
   );
 
+  const agents = [
+    "ChatGPT-User",
+    "Amazonbot",
+    "Claude-User",
+    "PerplexityBot",
+    "Claude-SearchBot",
+    "OAI-SearchBot",
+    "*",
+    "Perplexity-User",
+  ];
+
   it.effect("does not call path-restricted crawlers blocked in a mixed policy", () =>
     Effect.gen(function* () {
-      const body =
-        "User-agent: Amazonbot\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/\nAllow: /";
+      const body = Arr.join(
+        [
+          "User-agent: Amazonbot\nDisallow: /",
+          "User-agent: ChatGPT-User\nDisallow: /wp-admin/",
+          "User-agent: *\nDisallow: /private/\nAllow: /",
+        ],
+        "\n\n",
+      );
       const [next] = yield* both(
-        page('<a href="/wp-admin/login">Log in</a>'),
+        page('<a href="/wp-admin/login">Log in</a><a href="/about">About</a>'),
         robotsOnly(robots(body)),
       );
       const crawlers = checkpoint(next, "1.2");
@@ -243,8 +261,100 @@ describe("1.2 with linked paths", () => {
         status: "fail",
         reason_code: "ai_crawlers_some_disallowed",
       });
+      // The rule for "*" covers no linked page, so those crawlers have full access.
+      expect(crawlers.observed).toMatchObject({
+        disallowed: ["Amazonbot"],
+        restricted: ["ChatGPT-User"],
+        allowed: Arr.filter(agents, (agent) => agent !== "Amazonbot" && agent !== "ChatGPT-User"),
+      });
       expect(crawlers.details).not.toContain("Effective access");
-      expect(crawlers.details_bindings).toMatchObject({ disallowed: "Amazonbot" });
+      expect(crawlers.details_bindings).toMatchObject({
+        disallowed: "Amazonbot",
+        restricted: "ChatGPT-User",
+        restricted_count: "1",
+      });
+    }),
+  );
+
+  it.effect("leaves out the full access list when no crawler has full access", () =>
+    Effect.gen(function* () {
+      const body = "User-agent: Amazonbot\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/";
+      const [next] = yield* both(
+        page('<a href="/wp-admin/login">Log in</a>'),
+        robotsOnly(robots(body)),
+      );
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers.details).not.toContain("Full access");
+      expect(crawlers.details_bindings).not.toHaveProperty("allowed");
+    }),
+  );
+
+  it.effect("does not say that a rule blocks a crawler that a limit decides", () =>
+    Effect.gen(function* () {
+      const many = Arr.makeBy(5_001, (index) => `Disallow: /unrelated-${index}`);
+      const body = Arr.join(
+        ["User-agent: ChatGPT-User\nDisallow: /news", Arr.join(["User-agent: *", ...many], "\n")],
+        "\n\n",
+      );
+      const [next] = yield* both(page('<a href="/news/today">News</a>'), robotsOnly(robots(body)));
+      const crawlers = checkpoint(next, "1.2");
+      expect(crawlers.status).toBe("partial");
+      expect(crawlers.details_bindings).toMatchObject({
+        restricted_count: "1",
+        restricted: "ChatGPT-User",
+        example_path: "/news/today",
+        limited_count: "7",
+      });
+      expect(crawlers.details).toContain("Not checked");
+    }),
+  );
+
+  it.effect("keeps two covered paths apart when they share their first 64 characters", () =>
+    Effect.gen(function* () {
+      const start = `/${Str.repeat(70)("a")}`;
+      const body = `User-agent: ChatGPT-User\nDisallow: ${start}1\n\nUser-agent: Claude-User\nDisallow: ${start}2`;
+      const [next] = yield* both(
+        page(`<a href="${start}1">a</a><a href="${start}2">b</a>`),
+        robotsOnly(robots(body)),
+      );
+      const covered = observedOf(next)["covered_paths"];
+      expect(Arr.isArray(covered) ? covered.length : 0).toBe(2);
+    }),
+  );
+
+  it.effect("keeps every policy group inside the size limit of the checkpoint", () =>
+    Effect.gen(function* () {
+      const wide = Str.repeat(63)("\u20ac");
+      const body = Arr.join(
+        Arr.map(agents, (agent, group) =>
+          Arr.join(
+            [
+              `User-agent: ${agent}`,
+              `Disallow: /m${group}${Str.repeat(61)("a")}`,
+              ...Arr.makeBy(19, (index) => `Disallow: /${Str.slice(0, 62)(`${index}${wide}`)}`),
+            ],
+            "\n",
+          ),
+        ),
+        "\n\n",
+      );
+      const links = Arr.join(
+        Arr.map(agents, (_, group) => `<a href="/m${group}${Str.repeat(61)("a")}/x">x</a>`),
+        "",
+      );
+      const [next] = yield* both(page(links), robotsOnly(robots(body)));
+      const crawlers = checkpoint(next, "1.2");
+      // The bindings take from the same budget before `observed`.
+      const limited = limitCheckpoint({
+        details_bindings: crawlers.details_bindings ?? null,
+        recommendation_bindings: crawlers.recommendation_bindings ?? null,
+        observed: crawlers.observed ?? null,
+      });
+      const after: unknown =
+        typeof limited.observed === "object" && limited.observed !== null
+          ? Reflect.get(limited.observed, "policy_groups")
+          : undefined;
+      expect(after).toEqual(observedOf(next)["policy_groups"]);
     }),
   );
 

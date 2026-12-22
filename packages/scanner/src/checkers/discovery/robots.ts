@@ -4,6 +4,7 @@
  * share.
  */
 import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type { CheckerRules } from "../../checker-rules.ts";
 import type { Checkpoint } from "../../checkpoint.ts";
@@ -569,7 +570,7 @@ const coversPath = (
   const [directive, pattern] =
     candidates.length > 0 ? effectiveRobotRule(candidates, path) : ["allow", null];
   return directive === "disallow"
-    ? { path: shortened(path), rule: pattern === null ? null : `disallow ${shortened(pattern)}` }
+    ? { path, rule: pattern === null ? null : `disallow ${pattern}` }
     : undefined;
 };
 
@@ -605,7 +606,11 @@ const firstCoveredPath = (
 /** The evidence of one covered path: the crawlers that follow the covering group. */
 type CoveredEvidence = CoveredPath & { readonly agents: ReadonlyArray<string> };
 
-/** The covered paths of `agents`, one entry per path and rule. */
+/**
+ * The covered paths of `agents`, one entry per full path and rule. The
+ * entries group before the path and the rule are shortened, so two paths
+ * with the same start stay two entries.
+ */
 const coveredEvidence = (
   agents: ReadonlyArray<string>,
   linked: LinkedPaths,
@@ -620,7 +625,25 @@ const coveredEvidence = (
       entries.set(key, { ...covered, agents: [...(known?.agents ?? []), agent] });
     }
   }
-  return [...entries.values()];
+  return Arr.map([...entries.values()], (entry) => ({
+    path: entry.path === null ? null : shortened(entry.path),
+    rule: entry.rule === null ? null : shortened(entry.rule),
+    agents: entry.agents,
+  }));
+};
+
+/** True when a rule decides the covered path, false when a limit decides it. */
+const isMatched = (covered: CoveredPath | undefined): boolean =>
+  covered !== undefined && covered.path !== null;
+
+/** The agents that a rule blocks and the agents that a limit decides. */
+const splitCovering = (
+  covering: ReadonlyArray<string>,
+  linked: LinkedPaths,
+): { readonly matched: ReadonlyArray<string>; readonly limited: ReadonlyArray<string> } => {
+  const matched = Arr.filter(covering, (agent) => isMatched(linked.covered(agent)));
+  const limited = Arr.filter(covering, (agent) => !isMatched(linked.covered(agent)));
+  return { matched, limited };
 };
 
 /**
@@ -642,51 +665,62 @@ const linkedRestriction = (classes: AgentClasses, linked: LinkedPaths): Checkpoi
           code_example: null,
         },
       )
-    : linkedPartial(covering, evidence);
+    : linkedPartial(covering, splitCovering(covering, linked), evidence);
+};
+
+/** The details of the partial result: which agents a rule blocks, and which a limit decides. */
+const partialDetails = (matched: ReadonlyArray<string>, limited: ReadonlyArray<string>): string => {
+  if (matched.length === 0) {
+    return "Not checked, too many robots.txt rules (%{limited_count}): %{limited}. The scan counts these AI crawlers as restricted.";
+  }
+  return limited.length === 0
+    ? "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}."
+    : "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}. Not checked, too many robots.txt rules (%{limited_count}): %{limited}.";
 };
 
 /**
  * The partial result of 1.2 under the linked path rule. It names a covered
- * linked page and the rule that blocks it. `Allow: /` does not lift a longer
+ * page and the rule that blocks it. `Allow: /` does not lift a longer
  * `Disallow` rule (RFC 9309: the most specific rule wins), so the advice is
- * to check the rule, not to add `Allow: /`.
+ * to check the rule, not to add `Allow: /`. An agent that a limit decides
+ * counts as restricted, but the text does not say that a rule blocks it.
  */
 const linkedPartial = (
   restricted: ReadonlyArray<string>,
+  agents: { readonly matched: ReadonlyArray<string>; readonly limited: ReadonlyArray<string> },
   evidence: ReadonlyArray<CoveredEvidence>,
 ): Checkpoint => {
+  const { matched, limited } = agents;
   const example = Arr.findFirst(evidence, (entry) => entry.path !== null && entry.rule !== null);
-  const base = {
-    reason_code: "ai_crawlers_path_restricted",
-    observed: { restricted, not_mentioned: [], covered_paths: evidence },
-    code_example: crawlersCodeExample,
-  };
-  const counted = { restricted_count: String(restricted.length), restricted: joined(restricted) };
-  if (example._tag === "None") {
-    return crawlerCheckpoint(
-      "partial",
-      discoveryPoints["1.2"].partial,
-      "%{restricted_count} AI crawlers have targeted path restrictions: %{restricted}.",
-      {
-        ...base,
-        details_bindings: counted,
-        recommendation: "Check that robots.txt allows the pages that AI agents need.",
-      },
-    );
-  }
+  const path = Option.match(example, { onNone: () => "", onSome: (entry) => entry.path ?? "" });
+  const rule = Option.match(example, { onNone: () => "", onSome: (entry) => entry.rule ?? "" });
   return crawlerCheckpoint(
     "partial",
     discoveryPoints["1.2"].partial,
-    "%{restricted_count} AI crawlers cannot fetch a page that the homepage links, for example %{example_path}: %{restricted}.",
+    partialDetails(matched, limited),
     {
-      ...base,
-      details_bindings: { ...counted, example_path: example.value.path ?? "" },
-      recommendation:
-        'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
-      recommendation_bindings: {
-        example_rule: example.value.rule ?? "",
-        example_path: example.value.path ?? "",
+      reason_code: "ai_crawlers_path_restricted",
+      observed: { restricted, not_mentioned: [], covered_paths: evidence },
+      code_example: crawlersCodeExample,
+      details_bindings: {
+        ...(matched.length === 0
+          ? {}
+          : {
+              restricted_count: String(matched.length),
+              restricted: joined(matched),
+              example_path: path,
+            }),
+        ...(limited.length === 0
+          ? {}
+          : { limited_count: String(limited.length), limited: joined(limited) }),
       },
+      ...(matched.length === 0
+        ? { recommendation: "Check that robots.txt allows the pages that AI agents need." }
+        : {
+            recommendation:
+              'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
+            recommendation_bindings: { example_rule: rule, example_path: path },
+          }),
     },
   );
 };
@@ -703,36 +737,59 @@ const linkedMixed = (classes: AgentClasses, linked: LinkedPaths): Checkpoint => 
     ...Arr.filter(classes.restricted, (agent) => !Arr.contains(covering, agent)),
   ];
   const allowed = Arr.filter(readinessAgents, (agent) => Arr.contains(free, agent));
-  const restrictedText =
-    covering.length > 0
-      ? {
-          details:
-            "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from a linked page (%{restricted_count}): %{restricted}.",
-          bindings: { restricted_count: String(covering.length), restricted: joined(covering) },
-        }
-      : {
-          details:
-            "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
-          bindings: {},
-        };
-  return crawlerCheckpoint("fail", 0, restrictedText.details, {
-    reason_code: "ai_crawlers_some_disallowed",
-    observed: {
-      allowed,
-      disallowed: classes.disallowed,
-      restricted: covering,
-      covered_paths: coveredEvidence(covering, linked),
+  const { limited } = splitCovering(covering, linked);
+  return crawlerCheckpoint(
+    "fail",
+    0,
+    mixedDetails(allowed.length > 0, covering.length > 0, limited.length > 0),
+    {
+      reason_code: "ai_crawlers_some_disallowed",
+      observed: {
+        allowed,
+        disallowed: classes.disallowed,
+        restricted: covering,
+        covered_paths: coveredEvidence(covering, linked),
+      },
+      details_bindings: {
+        disallowed: joined(classes.disallowed),
+        ...(allowed.length === 0 ? {} : { allowed: joined(allowed) }),
+        ...(covering.length === 0
+          ? {}
+          : { restricted_count: String(covering.length), restricted: joined(covering) }),
+      },
+      recommendation:
+        "%{disallowed_count} AI crawlers are blocked. Consider allowing them to improve AI discoverability.",
+      recommendation_bindings: { disallowed_count: String(classes.disallowed.length) },
+      code_example: crawlersCodeExample,
     },
-    details_bindings: {
-      disallowed: joined(classes.disallowed),
-      ...restrictedText.bindings,
-      allowed: allowed.length === 0 ? "none" : joined(allowed),
-    },
-    recommendation:
-      "%{disallowed_count} AI crawlers are blocked. Consider allowing them to improve AI discoverability.",
-    recommendation_bindings: { disallowed_count: String(classes.disallowed.length) },
-    code_example: crawlersCodeExample,
-  });
+  );
+};
+
+/**
+ * The details of the mixed result, by which lists are present. Without
+ * restricted agents, some agents have full access: not every agent is
+ * disallowed at the root.
+ */
+const mixedTexts = {
+  allowed: "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
+  allowedRestricted:
+    "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
+  allowedUnchecked:
+    "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
+  restricted:
+    "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
+  unchecked:
+    "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page, or too many robots.txt rules to check (%{restricted_count}): %{restricted}.",
+} as const;
+
+const mixedDetails = (allowed: boolean, restricted: boolean, limited: boolean): string => {
+  if (!restricted) {
+    return mixedTexts.allowed;
+  }
+  if (allowed) {
+    return limited ? mixedTexts.allowedUnchecked : mixedTexts.allowedRestricted;
+  }
+  return limited ? mixedTexts.unchecked : mixedTexts.restricted;
 };
 
 const directiveCheckpoint = (classes: AgentClasses, linked: LinkedPaths | null): Checkpoint => {
@@ -911,15 +968,19 @@ const evaluateDirectives = (
         };
   const checkpoint = directiveCheckpoint(classifyAgents(blocks, readinessAgents), linked);
   const training = classifyAgents(blocks, trainingAgents);
-  const observed = checkpoint.observed;
+  const observed = jsonObjectOf(checkpoint.observed);
+  // `covered_paths` comes last: the size limit of a checkpoint cuts the last
+  // fields first, so this evidence never cuts the policy groups.
+  const { covered_paths: coveredPaths, ...rest } = observed;
   return {
     ...checkpoint,
     observed: {
-      ...jsonObjectOf(observed),
+      ...rest,
       training_disallowed: training.disallowed,
       training_restricted: training.restricted,
       evaluated_access_agents: readinessAgents,
       ...policyEvidence(blocks, evidence),
+      ...(coveredPaths === undefined ? {} : { covered_paths: coveredPaths }),
     },
   };
 };
