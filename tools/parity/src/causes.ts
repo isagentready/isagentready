@@ -23,6 +23,7 @@ import { isJsonArray, isJsonObject, type JsonValue } from "@isagentready/scanner
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import { updatedAdvice } from "./advice-updates.ts";
 import { canonicalJson, type Difference } from "./compare.ts";
 
 type Cause =
@@ -252,6 +253,21 @@ const codedReason = /^\{:(modern_discovery_error|resource_read_error), .*\}$/s;
  * checkpoints and fields only.
  */
 const rules: ReadonlyArray<Rule> = [
+  {
+    matches: (difference) => {
+      const updated =
+        difference.id === null
+          ? undefined
+          : updatedAdvice(difference.id, difference.field, difference.elixir);
+      return (
+        updated !== undefined &&
+        difference.port !== undefined &&
+        canonicalJson(updated) === canonicalJson(difference.port)
+      );
+    },
+    cause: "deliberate correction",
+    note: "the advice text follows the current standard (advice-updates.ts)",
+  },
   {
     matches: (difference) =>
       holdsMarker(difference.port) && isCutOf(difference.elixir, difference.port),

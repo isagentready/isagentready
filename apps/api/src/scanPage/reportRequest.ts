@@ -2,13 +2,14 @@
  * The request of a PDF report from the scan page. Port of
  * `Scanning.ReportRequestFlow.request/3` and the `Lead` changeset: the
  * hourly limit per client address first, then the form check, the lead, the
- * durable request and the e-mail. The response never tells whether an
+ * hourly limit per recipient, the durable request and the e-mail. The response never tells whether an
  * address or a report already exists.
  */
 import type { QueryError } from "@isagentready/db/Errors";
 import { Leads } from "@isagentready/db/Leads";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import * as Base64Url from "effect/encoding/Base64Url";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
@@ -19,6 +20,33 @@ import { ReportMailer } from "./services.ts";
 
 /** `leads_per_ip_per_hour` of `RateLimit`. */
 const LEADS_PER_IP_PER_HOUR = 20;
+
+/** The report e-mails of one mailbox in an hour, from any client. */
+const MAILS_PER_RECIPIENT_PER_HOUR = 5;
+
+const GMAIL_DOMAINS: ReadonlyArray<string> = ["gmail.com", "googlemail.com"];
+
+/**
+ * The mailbox of the key of an address. A `+` tag and the dots of a Gmail
+ * local part give other keys for the same mailbox, so the mailbox drops them.
+ */
+export const mailboxOf = (emailKey: string): string => {
+  // A key has exactly one `@` (`parseEmailAddress`).
+  const [address, domain = ""] = Str.split("@")(emailKey);
+  const [local] = Str.split("+")(address);
+  return GMAIL_DOMAINS.includes(domain)
+    ? `${Str.replaceAll(".", "")(local)}@gmail.com`
+    : `${local}@${domain}`;
+};
+
+/** The bucket key of a mailbox: a SHA-256, so a key holds no e-mail address. */
+const mailboxBucket = (emailKey: string): Effect.Effect<string> =>
+  Effect.map(
+    Effect.promise(() =>
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(mailboxOf(emailKey))),
+    ),
+    (digest) => `lead-mail:${Base64Url.encode(new Uint8Array(digest))}`,
+  );
 
 const EMAIL_MAX = 254;
 const COMPANY_MAX = 255;
@@ -72,6 +100,47 @@ const validateLead = (email: string, companyName: string): ReadonlyArray<FieldEr
 const mailKind = (status: "pending" | "completed"): "verification" | "access" =>
   status === "pending" ? "verification" : "access";
 
+/**
+ * The hourly limit per mailbox, the durable request and the e-mail. A full
+ * bucket gives the same answer, so the answer does not tell that the
+ * address got e-mails.
+ */
+const sendReport = (
+  scanId: string,
+  lead: { readonly id: string; readonly email_key: string },
+  input: ReportRequestInput,
+): Effect.Effect<ReportRequestOutcome, QueryError, RequestQuota | Scanning | ReportMailer> =>
+  Effect.gen(function* () {
+    const recipient = yield* (yield* RequestQuota).hit(
+      yield* mailboxBucket(lead.email_key),
+      MAILS_PER_RECIPIENT_PER_HOUR,
+    );
+    if (recipient._tag === "Denied") {
+      return { status: "verification_sent" } as const;
+    }
+    const request = yield* (yield* Scanning).requestReport({
+      scanId,
+      leadId: lead.id,
+      locale: input.locale,
+      site: input.source,
+    });
+    const sent = yield* (yield* ReportMailer)
+      .send({
+        requestId: request.id,
+        kind: mailKind(request.status),
+        leadId: request.lead_id,
+        locale: request.locale,
+      })
+      .pipe(Effect.result);
+    if (sent._tag === "Failure") {
+      yield* Effect.logError("Could not enqueue report email").pipe(
+        Effect.annotateLogs({ reason: sent.failure.reason }),
+      );
+      return { status: "delivery_failed" } as const;
+    }
+    return { status: "verification_sent" } as const;
+  });
+
 /** Requests the report of one completed scan of the domain. */
 export const requestReport = (
   input: ReportRequestInput,
@@ -115,26 +184,5 @@ export const requestReport = (
     if (found === null) {
       return { status: "invalid", errors: [{ field: "email", code: "format" }] } as const;
     }
-    const request = yield* scanning.requestReport({
-      scanId: scan.value.id,
-      leadId: found.lead.id,
-      locale: input.locale,
-      site: input.source,
-    });
-    const mailer = yield* ReportMailer;
-    const sent = yield* mailer
-      .send({
-        requestId: request.id,
-        kind: mailKind(request.status),
-        leadId: request.lead_id,
-        locale: request.locale,
-      })
-      .pipe(Effect.result);
-    if (sent._tag === "Failure") {
-      yield* Effect.logError("Could not enqueue report email").pipe(
-        Effect.annotateLogs({ reason: sent.failure.reason }),
-      );
-      return { status: "delivery_failed" } as const;
-    }
-    return { status: "verification_sent" } as const;
+    return yield* sendReport(scan.value.id, found.lead, input);
   });

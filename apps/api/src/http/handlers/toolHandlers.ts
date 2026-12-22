@@ -39,6 +39,7 @@ import { IsAgentReadyApi } from "../Api.ts";
 import { ParsedBody } from "../frame/body.ts";
 import type { GroupLayer } from "../services.ts";
 import type { ApiRateLimit } from "./scanHandlers.ts";
+import { clientKey } from "../frame/clientKey.ts";
 
 /** The services of a tool request. */
 type ToolServices =
@@ -57,7 +58,7 @@ const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export const toolCaller = (headers: Readonly<Record<string, string | undefined>>): ToolCaller => {
   const session = headers[TOOL_SESSION_HEADER] ?? "";
   return {
-    clientIp: headers["cf-connecting-ip"] ?? "unknown",
+    clientIp: clientKey(headers["cf-connecting-ip"]),
     sessionId: sessionPattern.test(session) ? session : null,
   };
 };
