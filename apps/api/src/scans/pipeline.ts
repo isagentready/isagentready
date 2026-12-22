@@ -6,11 +6,12 @@
  * 2. `start`: read the scan. Skip a missing or terminal scan. Mark it running.
  * 3. `run/<n>`: run the scan in a container, store the document in R2, and
  *    return its checksum. The quota is not touched: initiation counted it.
- * 4. `release`: free the slot in the scanner queue.
- * 5. `complete`: read the stored document and complete the scan in one D1
+ * 4. `complete`: read the stored document and complete the scan in one D1
  *    batch. The triggers update the ranking projection of the website.
- * 6. `fail`: on a fatal fetch error, when no attempt is left, or after the
+ * 5. `fail`: on a fatal fetch error, when no attempt is left, or after the
  *    longest queue wait.
+ * 6. `release`: wait until the container is gone, then free the slot in the
+ *    scanner queue. It comes last, so no result waits for the container.
  *
  * Each step is an activity. A replay of the workflow skips a finished step.
  * A step that runs again does no harm: R2 keeps the first document, and D1
@@ -74,6 +75,8 @@ export class RunnerGateway extends Context.Service<
       readonly methodologyVersion: string;
       readonly deadlineMs: number;
     }) => Effect.Effect<RunnerOutcome, RunnerError>;
+    /** Waits until the container of the scan is gone. `run` answers before that. */
+    readonly settle: (scanId: string) => Effect.Effect<void>;
   }
 >()("@isagentready/api/RunnerGateway") {}
 
@@ -207,24 +210,23 @@ const admitStep = (scanId: string, name: string, resume: boolean) =>
   });
 
 /**
- * Frees the slot of the scan in the scanner queue. A release that fails only
- * logs: the lease frees the slot later, and the scan result must not wait on
- * the queue.
+ * Frees the slot of the scan in the scanner queue, after its container is
+ * gone: the next scan needs the instance. A wait or a release that fails only
+ * logs: the lease frees the slot later.
  */
 const releaseStep = (scanId: string, name: string) =>
   Activity.make({
     name,
-    execute: Effect.flatMap(Effect.service(ScanAdmission), (admission) =>
-      admission
-        .release(scanId)
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Scanner queue release failed").pipe(
-              Effect.annotateLogs({ scanId, cause }),
-            ),
-          ),
-        ),
-    ),
+    execute: Effect.gen(function* () {
+      const gateway = yield* RunnerGateway;
+      const admission = yield* ScanAdmission;
+      const logged = (message: string) =>
+        Effect.catchCause((cause) =>
+          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
+        );
+      yield* gateway.settle(scanId).pipe(logged("Runner settle failed"));
+      yield* admission.release(scanId).pipe(logged("Scanner queue release failed"));
+    }),
   });
 
 /**
@@ -543,6 +545,29 @@ const runAttempts = (
     }
   });
 
+/** Writes the end of the scan: the completion or the failure. */
+const settleScan = (scanId: string, attempt: AttemptResult) => {
+  if (attempt._tag === "GiveUp") {
+    return withInfraRetry(failStep(scanId, attempt.message), "fail/retry");
+  }
+  const { outcome } = attempt;
+  switch (outcome._tag) {
+    case "Stored":
+      return withInfraRetry(
+        completeStep(scanId, outcome.sha256Hex, outcome.industry),
+        "complete/retry",
+      );
+    case "Failed":
+      return withInfraRetry(failStep(scanId, failureMessage(outcome.reason)), "fail/retry");
+    case "NotRunning":
+      return Effect.void;
+    default: {
+      const exhaustive: never = outcome;
+      return exhaustive;
+    }
+  }
+};
+
 /** The body of the scan workflow. */
 export const scanPipeline = ({
   scanId,
@@ -581,27 +606,8 @@ export const scanPipeline = ({
       return;
     }
     const attempt = yield* runAttempts(scanId, start);
+    // A D1 or R2 error that is left after the retries must still free the slot.
+    const settled = yield* Effect.result(settleScan(scanId, attempt));
     yield* withInfraRetry(releaseStep(scanId, "release"), "release/retry");
-    if (attempt._tag === "GiveUp") {
-      yield* withInfraRetry(failStep(scanId, attempt.message), "fail/retry");
-      return;
-    }
-    const { outcome } = attempt;
-    switch (outcome._tag) {
-      case "Stored":
-        yield* withInfraRetry(
-          completeStep(scanId, outcome.sha256Hex, outcome.industry),
-          "complete/retry",
-        );
-        return;
-      case "Failed":
-        yield* withInfraRetry(failStep(scanId, failureMessage(outcome.reason)), "fail/retry");
-        return;
-      case "NotRunning":
-        return;
-      default: {
-        const exhaustive: never = outcome;
-        return exhaustive;
-      }
-    }
+    yield* Effect.fromResult(settled);
   });

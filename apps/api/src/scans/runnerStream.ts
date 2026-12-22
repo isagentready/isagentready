@@ -1,0 +1,102 @@
+/**
+ * The event stream of a runner container. The runner sends its terminal event, and then it can
+ * still send its function counts to Fallow Cloud before it ends the stream. No scan waits for
+ * that: the host answers at the terminal event and reads the rest of the stream meanwhile.
+ */
+import * as Deferred from "effect/Deferred";
+import type * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+interface RunnerAnswer<A, E> {
+  /** The first event, as soon as it comes. `None`: the stream ended without an event. */
+  readonly first: Effect.Effect<Option.Option<A>, E>;
+  /** Waits for the end of the stream. It never fails. */
+  readonly ended: Effect.Effect<void>;
+  /** Stops the read of the stream. */
+  readonly stop: Effect.Effect<void>;
+}
+
+/** Reads a stream to its end in the background. The read does not stop with the calling fiber. */
+export const readAhead = <A, E, R>(
+  events: Stream.Stream<A, E, R>,
+): Effect.Effect<RunnerAnswer<A, E>, never, R> =>
+  Effect.gen(function* () {
+    const first = yield* Deferred.make<Option.Option<A>, E>();
+    const reader = yield* events.pipe(
+      Stream.runForEach((event) => Deferred.succeed(first, Option.some(event))),
+      Effect.exit,
+      // After the first event this changes nothing.
+      Effect.flatMap((exit) =>
+        Deferred.done(
+          first,
+          Exit.map(exit, () => Option.none<A>()),
+        ),
+      ),
+      Effect.forkDetach,
+    );
+    return {
+      first: Deferred.await(first),
+      ended: Effect.asVoid(Fiber.await(reader)),
+      stop: Fiber.interrupt(reader),
+    };
+  });
+
+/** The longest wait for the end of the stream after the result. The runner stops its send after 10 seconds. */
+const STREAM_END_WAIT = "15 seconds";
+
+interface EndingOptions<R> {
+  readonly running: Effect.Effect<boolean, never, R>;
+  readonly destroy: Effect.Effect<void, never, R>;
+  /** Tests shorten the wait. */
+  readonly endWait?: Duration.Input;
+}
+
+interface RunEnding<R> {
+  /** Starts the end of a run that gave its answer. */
+  readonly begin: <A, E>(answer: RunnerAnswer<A, E>) => Effect.Effect<void, never, R>;
+  /** Waits for the end that runs now. */
+  readonly done: Effect.Effect<void>;
+  /** Waits until no container runs. A restarted object knows no end, and its container can still run. */
+  readonly settle: Effect.Effect<void, never, R>;
+  /**
+   * Destroys the container at once and waits for the end that runs now: its own destroy must not
+   * hit the container of the next run.
+   */
+  readonly abandon: Effect.Effect<void, never, R>;
+}
+
+/**
+ * The end of a run after its answer: wait for the end of the stream, then destroy the container.
+ * It runs in the background.
+ */
+export const makeRunEnding = <R>({
+  running,
+  destroy,
+  endWait = STREAM_END_WAIT,
+}: EndingOptions<R>): RunEnding<R> => {
+  let current: Fiber.Fiber<void> | undefined;
+  const done = Effect.suspend(() =>
+    current === undefined ? Effect.void : Effect.asVoid(Fiber.await(current)),
+  );
+  const destroyRunning = Effect.flatMap(running, (runs) => (runs ? destroy : Effect.void));
+  return {
+    begin: (answer) =>
+      answer.ended.pipe(
+        Effect.timeout(endWait),
+        Effect.ignore,
+        Effect.andThen(answer.stop),
+        Effect.andThen(destroy),
+        Effect.forkDetach,
+        Effect.map((fiber) => {
+          current = fiber;
+        }),
+      ),
+    done,
+    settle: Effect.andThen(done, destroyRunning),
+    abandon: Effect.andThen(destroyRunning, done),
+  };
+};

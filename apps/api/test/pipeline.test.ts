@@ -107,8 +107,15 @@ type Script = ReadonlyArray<
   >
 >;
 
+/** The wait for the end of the container. The default container is gone at once. */
+type Settle = (scanId: string) => Effect.Effect<void, never, ScriptServices>;
+
 /** A gateway that answers each call with the next scripted answer. */
-const scriptedGateway = (script: Script, calls: Ref.Ref<number>) =>
+const scriptedGateway = (
+  script: Script,
+  calls: Ref.Ref<number>,
+  settle: Settle = () => Effect.void,
+) =>
   Layer.effect(
     RunnerGateway,
     Effect.map(Effect.context<ScriptServices>(), (context) =>
@@ -121,6 +128,7 @@ const scriptedGateway = (script: Script, calls: Ref.Ref<number>) =>
                 () => script[Math.min(n, script.length - 1)] ?? Effect.die("no script"),
               ).pipe(Effect.provideContext(context)),
           ),
+        settle: (scanId) => settle(scanId).pipe(Effect.provideContext(context)),
       }),
     ),
   );
@@ -141,6 +149,7 @@ const runScan = (
   script: Script,
   domain = "site.example.com",
   config: PipelineSettings = settings,
+  settle: Settle = () => Effect.void,
 ) =>
   Effect.gen(function* () {
     const calls = yield* Ref.make(0);
@@ -155,7 +164,9 @@ const runScan = (
     const scanId = initiated.scans[0]?.scan.id ?? "";
     yield* ScanWorkflow.execute({ scanId }).pipe(
       Effect.provide(
-        ScanWorkflow.toLayer(scanPipeline).pipe(Layer.provide(scriptedGateway(script, calls))),
+        ScanWorkflow.toLayer(scanPipeline).pipe(
+          Layer.provide(scriptedGateway(script, calls, settle)),
+        ),
       ),
       Effect.provideService(PipelineConfig, config),
     );
@@ -635,6 +646,49 @@ describe("scan workflow with the methodology scoring", () => {
 
 describe("scan workflow with the scanner queue", () => {
   const single: PipelineSettings = { ...settings, capacity: 1 };
+
+  it.live("completes the scan before the container is gone, and frees the slot after that", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const seen: Array<unknown> = [];
+        const { scanId } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          settings,
+          (id) =>
+            Effect.gen(function* () {
+              const scan = yield* Effect.orDie((yield* Scanning).getScan(id));
+              const { slots } = yield* Ref.get(recorder.admission);
+              seen.push(
+                Option.getOrUndefined(scan)?.status,
+                Arr.map(slots, (slot) => slot.scanId),
+              );
+            }),
+        );
+        // While the container still stops, the visitor has the result and the slot stays taken.
+        expect(seen).toEqual(["completed", [scanId]]);
+        expect(yield* updatesOf(recorder, scanId)).toEqual(["Running", "Starting", "Completed"]);
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("frees the slot when the wait for the container breaks", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const { scan } = yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          settings,
+          () => Effect.die("object reset"),
+        );
+        expect(scan?.status).toBe("completed");
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
 
   const queuedPositions = (recorder: Recorder) =>
     Effect.map(Ref.get(recorder.updates), (all) =>
