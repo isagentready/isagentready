@@ -17,13 +17,14 @@
    Browse: https://phosphoricons.com */
 @plugin "./phosphor-icons.ts";
 
-/* The shared rule of the icons. An icon class gives only `--ph-icon`, its SVG.
+/* The shared rule of the icons. An icon class gives only `--ph-icon`, its SVG. An icon without an
+   SVG stays transparent.
    The rule has no specificity, so each utility class on an icon wins (`size-4`, `hidden`).
    It is in the utilities layer, so it wins over the daisyUI rules, which are in a sublayer. */
 @layer utilities {
   :where([class^="ph-"], [class*=" ph-"]) {
-    -webkit-mask: var(--ph-icon);
-    mask: var(--ph-icon);
+    -webkit-mask: var(--ph-icon, linear-gradient(transparent));
+    mask: var(--ph-icon, linear-gradient(transparent));
     mask-repeat: no-repeat;
     background-color: currentColor;
     vertical-align: middle;

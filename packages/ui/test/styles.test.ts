@@ -86,7 +86,7 @@ describe("the built stylesheet", () => {
   it("writes the paint of the icons once, and only the SVG of each icon", () => {
     // Each visitor loads the stylesheet before the first paint, so a declaration that each of the
     // icon classes repeats makes every page slower.
-    expect(sharedIconRule(css)).toMatch(/mask:\s*var\(--ph-icon\)/);
+    expect(sharedIconRule(css)).toMatch(/mask:\s*var\(--ph-icon, /);
     const icons = [...css.matchAll(/\.ph-[a-z0-9-]+ \{([^}]*)\}/g)].map(([, body]) => body ?? "");
     expect(icons.length).toBeGreaterThan(50);
     for (const body of icons) {
