@@ -4,6 +4,7 @@
  * checkpoint queries of the agent surfaces.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -546,7 +547,7 @@ describe("checkpoint queries", () => {
     const list = Result.getOrThrow(
       listCheckpoints(catalog, { stage: "find", include_retired: false }),
     );
-    expect(list.methodology_version).toBe(methodologyVersion);
+    expect(list.methodology_version).toBe(currentMethodologyVersion);
     expect(list.count).toBe(list.checkpoints.length);
     expect(
       Arr.every(
@@ -573,6 +574,21 @@ describe("checkpoint queries", () => {
     const missing = getCheckpoint(catalog, { id: `9.9${Str.repeat(500)("x")}` });
     expect(missing).toMatchObject({ failure: { reason: "not_found" } });
     expect(Result.isFailure(missing) ? missing.failure.message.length : 0).toBeLessThan(220);
+  });
+
+  it("names the version that does not have a checkpoint", () => {
+    expect(getCheckpoint(catalog, { id: "ia.soft-404", version: "2026-08-24" })).toMatchObject({
+      failure: {
+        reason: "not_found",
+        message: 'The checkpoint "ia.soft-404" is not part of version 2026-08-24.',
+      },
+    });
+  });
+
+  it("refuses a version that is not a string", () => {
+    expect(getCheckpoint(catalog, { id: "1.1", version: ["2026-10-30"] })).toMatchObject({
+      failure: { reason: "invalid_argument" },
+    });
   });
 
   it("refuses an unknown version and an unknown document", () => {

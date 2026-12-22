@@ -42,15 +42,16 @@ const run = <A, E>(body: Effect.Effect<A, E, Layer.Success<ReturnType<typeof ser
     return yield* body.pipe(Effect.provide(services(recorder, open)));
   });
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+const parseJson = (text: string): unknown =>
+  Option.getOrNull(Schema.decodeOption(Schema.fromJsonString(Schema.Unknown))(text));
+
 const get = (path: string) =>
   Effect.gen(function* () {
     const response = yield* serve(new Request(`${BASE}${path}`));
     const text = yield* Effect.promise(() => response.text());
-    const body = Option.getOrElse(
-      Schema.decodeOption(Schema.fromJsonString(Schema.Unknown))(text),
-      () => null,
-    );
-    return { status: response.status, body };
+    return { status: response.status, body: parseJson(text) };
   });
 
 const field = (value: unknown, key: string): unknown =>
@@ -181,6 +182,137 @@ describe("the methodology documents of 2027-01", () => {
         expect(ids).not.toContain("ia.json-ld");
         const older = yield* get("/api/v2/methodology/2026-10-30/scoring");
         expect(older.status).toBe(200);
+      }),
+    ),
+  );
+});
+
+const post = (path: string, payload: unknown) =>
+  Effect.gen(function* () {
+    const response = yield* serve(
+      new Request(`${BASE}${path}`, {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: yield* encodeJson(payload),
+      }),
+    );
+    return parseJson(yield* Effect.promise(() => response.text()));
+  });
+
+const rpc = (method: string, params: unknown) =>
+  Effect.map(post("/mcp", { jsonrpc: "2.0", id: 1, method, params }), (body) =>
+    field(body, "result"),
+  );
+
+const mcpTool = (name: string, args: unknown) =>
+  Effect.map(rpc("tools/call", { name, arguments: args }), (result) =>
+    field(result, "structuredContent"),
+  );
+
+const listed = (body: unknown): ReadonlyArray<unknown> => {
+  const list = field(body, "checkpoints");
+  return Arr.map(Arr.isArray(list) ? list : [], (entry) => field(entry, "id"));
+};
+
+describe("the agent surfaces give the methodology of the JSON API", () => {
+  it.live("the MCP tools default to 2027-01 and take it as a version", () =>
+    run(
+      Effect.gen(function* () {
+        const rest = yield* get("/api/v2/checkpoints");
+        for (const args of [{}, { version: "2027-01" }]) {
+          const list = yield* mcpTool("list_checkpoints", args);
+          expect(field(list, "methodology_version")).toBe("2027-01");
+          expect(listed(list)).toEqual(listed(rest.body));
+          const scoring = yield* mcpTool("get_methodology", { ...args, document: "scoring" });
+          const published = yield* get("/api/v2/methodology/2027-01/scoring");
+          expect(scoring).toEqual(published.body);
+        }
+        const spec = yield* mcpTool("get_methodology", {});
+        expect(field(spec, "version")).toBe("2027-01");
+        const stats = yield* mcpTool("get_checkpoint_stats", {});
+        expect(field(stats, "methodology_version")).toBe("2027-01");
+        const changelog = yield* mcpTool("get_methodology", { document: "changelog" });
+        expect(changelog).toEqual((yield* get("/api/v2/methodology/changelog")).body);
+      }),
+    ),
+  );
+
+  it.live("the MCP tools keep the older versions", () =>
+    run(
+      Effect.gen(function* () {
+        const rest = yield* get("/api/v2/checkpoints?version=2026-10-30");
+        const list = yield* mcpTool("list_checkpoints", { version: "2026-10-30" });
+        expect(field(list, "methodology_version")).toBe("2026-10-30");
+        expect(listed(list)).toEqual(listed(rest.body));
+      }),
+    ),
+  );
+
+  it.live("every checkpoint surface resolves the ids of 2027-01", () =>
+    run(
+      Effect.gen(function* () {
+        for (const id of ["ia.semantic-structure", "ia.robots-txt", "1.1", "ia.json-ld"]) {
+          const rest = (yield* get(`/api/v2/checkpoints/${id}`)).body;
+          expect(field(rest, "id")).toEqual(expect.any(String));
+          expect(yield* mcpTool("get_checkpoint", { id })).toEqual(rest);
+          const contents = field(
+            yield* rpc("resources/read", { uri: `isagentready://checkpoints/${id}` }),
+            "contents",
+          );
+          const text = field(Arr.isArray(contents) ? contents[0] : null, "text");
+          expect(parseJson(typeof text === "string" ? text : "")).toEqual(rest);
+          const a2a = yield* post("/a2a/v1/message:send", {
+            message: {
+              messageId: "m1",
+              role: "ROLE_USER",
+              parts: [{ data: { skillId: "explain_checkpoint", arguments: { id } } }],
+            },
+          });
+          const parts = field(field(a2a, "message"), "parts");
+          expect(field(Arr.isArray(parts) ? parts[0] : null, "data")).toEqual(rest);
+        }
+      }),
+    ),
+  );
+
+  it.live("the stats of a retired checkpoint stay available", () =>
+    run(
+      Effect.gen(function* () {
+        const ids = (value: unknown) => {
+          const rows = field(value, "checkpoints");
+          return Arr.map(Arr.isArray(rows) ? rows : [], (row) => field(row, "checkpoint_id"));
+        };
+        for (const args of [{ version: "2026-10-30" }, { include_retired: true }]) {
+          const stats = yield* mcpTool("get_checkpoint_stats", { id: "ia.json-ld", ...args });
+          expect(ids(stats)).toEqual(["ia.json-ld"]);
+        }
+      }),
+    ),
+  );
+
+  it.live("the text of the methodology names its version", () =>
+    run(
+      Effect.gen(function* () {
+        const result = yield* rpc("tools/call", { name: "get_methodology", arguments: {} });
+        const content = field(result, "content");
+        const text = field(Arr.isArray(content) ? content[0] : null, "text");
+        expect(field(parseJson(typeof text === "string" ? text : ""), "version")).toBe("2027-01");
+      }),
+    ),
+  );
+
+  it.live("the methodology resource resolves current and 2027-01", () =>
+    run(
+      Effect.gen(function* () {
+        const rest = (yield* get("/api/v2/methodology")).body;
+        for (const version of ["current", "2027-01"]) {
+          const contents = field(
+            yield* rpc("resources/read", { uri: `isagentready://methodology/${version}` }),
+            "contents",
+          );
+          const text = field(Arr.isArray(contents) ? contents[0] : null, "text");
+          expect(parseJson(typeof text === "string" ? text : "")).toEqual(rest);
+        }
       }),
     ),
   );

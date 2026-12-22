@@ -34,7 +34,8 @@ export interface Definition extends Omit<RawDefinition, "verify"> {
 export const detailUrl = (host: string, id: string, locale = "en"): string =>
   `https://${host}/${locale}/methodology/checkpoints/${id}`;
 
-const rescanCommand = (id: string): string => `isagentready results {domain} --checkpoint ${id}`;
+export const rescanCommand = (id: string): string =>
+  `isagentready results {domain} --checkpoint ${id}`;
 
 const strengthSource = (raw: RawDefinition): Definition["strength_source"] =>
   raw.strength === null ? null : raw.ar_mapping === "full" ? "agentready" : "isagentready_policy";
