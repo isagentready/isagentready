@@ -551,7 +551,7 @@ const failsGate = (url: string, fetched: Result.Result<PageResult, FetchError>):
     ? fatalReason(fetched.failure) === undefined
     : fetched.success.status >= 400 ||
       detectWaf(fetched.success).detected ||
-      interstitialHost(url, fetched.success) !== undefined;
+      interstitialHost(url, fetched.success.final_url) !== undefined;
 
 /** Whether the fetch gave a page that passes the gate. */
 const passesGate = (url: string, fetched: Result.Result<PageResult, FetchError>): boolean =>

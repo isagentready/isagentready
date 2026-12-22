@@ -10,16 +10,13 @@ import * as Str from "effect/String";
 import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
 import type { ScanTarget } from "../src/checker.ts";
 import { discoveryChecker } from "../src/checkers/discovery.ts";
-import { interstitialHost as hostOf } from "../src/interstitial.ts";
+import { interstitialHost } from "../src/interstitial.ts";
 import { runScan } from "../src/scanner.ts";
 import { makeStubFetcher, page } from "./support/stub-fetcher.ts";
 
 const url = "https://example.com";
 const back = encodeURIComponent("https://example.com/confirm?to=%2F");
 const wall = `https://privacy.consent.test/consent?key=1&callbackUrl=${back}`;
-
-const interstitialHost = (requested: string, final: string, body = "<p>Continue?</p>") =>
-  hostOf(requested, { body, final_url: final });
 
 const gateUnder = (
   version: string,
@@ -122,6 +119,10 @@ describe("the host of an interstitial page", () => {
       "a return address with the dot of the DNS root",
       "https://host.test/login?return=https://example.com./",
     ],
+    ["a step in the subdomain", `https://consent.host.test/m?continue=${back}`],
+    ["a step on the root page of a subdomain", `https://login.host.test/?return=${back}`],
+    ["a step name with a separator", `https://host.test/en/Sign-In?return=${back}`],
+    ["a step name with a file extension", `https://host.test/wp-login.php?redirect_to=${back}`],
     ["a broken escape beside it", `https://host.test/login?next=%E0%A4%A&continue=${back}`],
   ])("finds %s", (_name, final) => {
     expect(interstitialHost(url, final)).toBe(new URL(final).hostname);
@@ -132,46 +133,39 @@ describe("the host of an interstitial page", () => {
     ["a subdomain of the site", "https://login.example.com/in?next=https://example.com/"],
     ["a move without a query", "https://new.test/home"],
     ["a move to a root page", "https://new.test/?redirect=https://example.com/"],
-    ["the old address as a source", "https://new.test/home?from=https://example.com/"],
+    ["the old address as a source", "https://new.test/login?from=https://example.com/"],
     ["the old address as a campaign", "https://new.test/home?utm_source=https://example.com/"],
     ["a return address of the new site", "https://new.test/login?next=https://new.test/account"],
     ["a longer host", "https://new.test/login?next=https://example.com.other.test/"],
     ["a host name without a URL", "https://new.test/login?next=example.com"],
     [
       "the old address inside the return address",
-      `https://new.test/home?next=${encodeURIComponent(`https://new.test/cart?ref=${encodeURIComponent("https://example.com/")}`)}`,
+      `https://new.test/login?next=${encodeURIComponent(`https://new.test/cart?ref=${encodeURIComponent("https://example.com/")}`)}`,
     ],
     [
       "the old address inside a relative address",
-      "https://new.test/home?next=/a%3Fref=https://example.com",
+      "https://new.test/login?next=/a%3Fref=https://example.com",
     ],
     ["the root page of a language", "https://new.test/nl?back=https://example.com/"],
     ["the root page of a country", "https://new.test/nl-be/?back=https://example.com/"],
     [
       "the old address as the page to share",
-      `https://new.test/shop?next=${encodeURIComponent(`/share?url=${encodeURIComponent("https://example.com/")}`)}`,
+      `https://new.test/login?next=${encodeURIComponent(`/share?url=${encodeURIComponent("https://example.com/")}`)}`,
     ],
-    ["the host as user name", "https://new.test/home?next=https://example.com:443@other.test/"],
-    ["a port that does not exist", "https://new.test/home?next=https://example.com:99999/"],
-    ["a URL of another scheme", "https://new.test/home?next=ftp://example.com/"],
+    ["a shop with a link back", "https://new.test/shop?back=https://example.com/"],
+    ["a step name inside a word", "https://new.test/accessories?back=https://example.com/"],
+    ["a step name inside a name", "https://new.test/authors/blogin?back=https://example.com/"],
+    ["a brand with a step name", "https://consent.test/home?back=https://example.com/"],
+    ["the host as user name", "https://new.test/login?next=https://example.com:443@other.test/"],
+    ["a port that does not exist", "https://new.test/login?next=https://example.com:99999/"],
+    ["a URL of another scheme", "https://new.test/login?next=ftp://example.com/"],
     ["a URL that does not parse", "not a url"],
   ])("does not take %s", (_name, final) => {
     expect(interstitialHost(url, final)).toBeUndefined();
   });
 
-  it("does not take a page with content of its own", () => {
-    const shop = "https://new.test/shop?back=https://example.com/";
-    const words = (count: number): string => `<main>${Str.repeat(count)("word ")}</main>`;
-    expect(interstitialHost(url, shop, words(300))).toBeUndefined();
-    expect(interstitialHost(url, shop, words(100))).toBe("new.test");
-    // Scripts and styles are not content.
-    expect(interstitialHost(url, shop, `<script>${Str.repeat(300)("word ")}</script>`)).toBe(
-      "new.test",
-    );
-  });
-
   it("takes a subdomain of a short domain as the site", () => {
-    const shop = "https://nl.abc.nl/shop?back=https://abc.nl/";
+    const shop = "https://nl.abc.nl/login?back=https://abc.nl/";
     expect(interstitialHost("https://abc.nl/", shop)).toBeUndefined();
     expect(interstitialHost("https://www.abc.nl/", shop)).toBeUndefined();
   });

@@ -220,7 +220,7 @@ const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         rules.botAccess,
         input.pageFailure,
         "page",
-        interstitialHost(input.requestedUrl, { body: html, final_url: input.finalUrl }),
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       checkAiCrawlerDirectives(
         robots,
@@ -308,7 +308,7 @@ const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fe
         input.rules.botAccess,
         input.pageFailure,
         "site",
-        interstitialHost(input.requestedUrl, { body: html, final_url: input.finalUrl }),
+        interstitialHost(input.requestedUrl, input.finalUrl),
       ),
       authenticity[0],
       authenticity[1],

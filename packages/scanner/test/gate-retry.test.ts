@@ -73,7 +73,7 @@ describe("the homepage retry of the gate", () => {
     Effect.gen(function* () {
       const wall = page("<title>Consent</title>", {
         status: 203,
-        final_url: "https://consent.test/ask?next=https://example.com/",
+        final_url: "https://host.test/consent?next=https://example.com/",
       });
       expect(yield* statusUnder("2027-01", [wall, ok])).toEqual({ status: 200, fetches: 2 });
       expect(yield* statusUnder("2027-01", [challenge, wall])).toMatchObject({ status: 403 });
