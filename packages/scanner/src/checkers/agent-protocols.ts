@@ -587,7 +587,13 @@ const stageOne = (context: Context, budget: number) => {
         budget,
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
-      externalJs: externalScripts(input, scriptUrls(input.html, baseUrl), budget),
+      externalJs: externalScripts(
+        input,
+        rules.scriptUrls === "document"
+          ? documentScriptUrls(context.doc, pageUrl)
+          : scriptUrls(input.html, baseUrl),
+        budget,
+      ),
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.map(({ documents, ...rest }) => ({ ...rest, ...documents })));

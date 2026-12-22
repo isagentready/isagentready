@@ -548,6 +548,7 @@ export const checkerRules202701: CheckerRules = {
   mcpDiscovery: "catalog",
   ap2Extension: "capabilities",
   webMcpLabels: "explainer",
+  scriptUrls: "document",
   mcpCardAuth: "known_scheme",
   taskAccessWithoutSurface: "skip",
   webMcpScope: "webmcp_signal",

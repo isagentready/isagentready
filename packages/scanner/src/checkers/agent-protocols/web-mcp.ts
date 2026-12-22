@@ -544,20 +544,47 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
   );
 
 /**
+ * The script types that hold data and not a program: JSON, an import map,
+ * speculation rules, a template or plain text (a script that waits for
+ * consent). An unknown type stays: a loader such as Rocket Loader changes the
+ * type and runs the script later.
+ */
+const dataBlockType =
+  /^(?:[a-z]+\/(?:[a-z.-]+\+)?json|importmap|speculationrules|text\/(?:plain|html|template|(?:x|ng)-[a-z-]*))$/iu;
+
+/** A browser does not fetch the source of a data block, or of a classic `nomodule` script. */
+const isFetchedScript = (script: HtmlElement): boolean => {
+  const type = trim(getAttribute(script, "type") ?? "");
+  return (
+    !dataBlockType.test(type) &&
+    (getAttribute(script, "nomodule") === undefined || /^module$/iu.test(type))
+  );
+};
+
+/**
  * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
  * at most five. Each source resolves against the base URL of the page, as a
  * browser resolves it. Scripts and base elements inside a `<template>` do not
  * run, so they do not count. An empty source, a source that does not
- * resolve, and a repeated URL are left out.
+ * resolve, a data block and a repeated URL are left out. A browser fetches a
+ * script when it reads the element, so a base element changes only the
+ * scripts after it.
  */
 export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
   const pageOrigin = URL.parse(pageUrl)?.origin;
   const live = filterOut(doc, "template");
-  const baseUrl = documentBaseUrl(live, pageUrl);
+  let base: string | undefined;
   const seen = new Set<string>();
   const urls: Array<string> = [];
-  for (const script of find(live, "script[src]")) {
-    const url = resolveUrlAttribute(getAttribute(script, "src") ?? "", baseUrl);
+  for (const element of find(live, "base[href], script[src]")) {
+    if (element.tag === "base") {
+      base ??= documentBaseUrl([element], pageUrl);
+      continue;
+    }
+    if (!isFetchedScript(element)) {
+      continue;
+    }
+    const url = resolveUrlAttribute(getAttribute(element, "src") ?? "", base ?? pageUrl);
     const key = url === undefined ? undefined : `${url.origin}${url.pathname}${url.search}`;
     if (url !== undefined && key !== undefined && url.origin === pageOrigin && !seen.has(key)) {
       seen.add(key);

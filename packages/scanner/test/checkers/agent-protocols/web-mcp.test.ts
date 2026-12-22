@@ -17,6 +17,7 @@ import {
   externalJs,
   isCurrentDeclarative,
   mergeExternalJs,
+  documentScriptUrls,
   scriptSources,
   scriptUrls,
   webMcpDeclarative,
@@ -790,6 +791,10 @@ describe("4.9 interactive surface coverage", () => {
 });
 
 describe("same-origin script selection", () => {
+  it("keeps the Elixir result for a relative source without a slash", () => {
+    // Elixir joins "app.js" to the origin as "https://example.comapp.js", another host.
+    expect(scriptUrls('<script src="app.js"></script>', "https://example.com")).toEqual([]);
+  });
   it.effect("reads a script of the site that redirects to another origin", () =>
     Effect.gen(function* () {
       const tool =
@@ -853,4 +858,184 @@ describe("same-origin script selection", () => {
     },
     heavyTestTimeout,
   );
+});
+
+describe("same-origin script selection from the parsed page", () => {
+  const urlsOf = (html: string, pageUrl = "https://example.com/shop/index.html") =>
+    documentScriptUrls(parseHtml(html) ?? [], pageUrl);
+
+  it("resolves a relative script source against the page URL", () => {
+    const html = [
+      '<script src="app.js"></script>',
+      '<script src="../up.js"></script>',
+      '<script src="./here.js"></script>',
+      '<script src="//example.com/scheme-relative.js"></script>',
+    ];
+    expect(urlsOf(Arr.join(html, "\n"))).toEqual([
+      "https://example.com/shop/app.js",
+      "https://example.com/up.js",
+      "https://example.com/shop/here.js",
+      "https://example.com/scheme-relative.js",
+    ]);
+  });
+
+  it("resolves a source against the first base element with an href", () => {
+    const html =
+      '<head><base target="_top"><base href="/assets/"><base href="/other/"></head><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/assets/app.js"]);
+  });
+
+  it("does not apply a base element to the scripts before it", () => {
+    const html =
+      '<script src="early.js"></script><base href="/assets/"><script src="late.js"></script>';
+    expect(urlsOf(html)).toEqual([
+      "https://example.com/shop/early.js",
+      "https://example.com/assets/late.js",
+    ]);
+  });
+
+  it("uses the first base element, also when it gives no HTTP(S) URL", () => {
+    const html = '<base href="data:,x"><base href="/other/"><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/shop/app.js"]);
+  });
+
+  it("skips a data block with a source, so it takes no slot", () => {
+    const types = [
+      "application/json",
+      "application/ld+json",
+      "importmap",
+      "speculationrules",
+      " text/plain ",
+      "text/x-handlebars-template",
+      "text/ng-template",
+    ];
+    const blocks = Arr.map(types, (type) => `<script type="${type}" src="/data.js"></script>`);
+    expect(urlsOf(`${Arr.join(blocks, "")}<script src="/app.js"></script>`)).toEqual([
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("keeps a script with a JavaScript type, a module, and a type that a loader runs", () => {
+    const types = [
+      "",
+      "text/javascript",
+      "MODULE",
+      "a1b2c3-text/javascript",
+      "text/lazyloadscript",
+    ];
+    const scripts = Arr.map(
+      types,
+      (type, index) => `<script type="${type}" src="/${index}.js"></script>`,
+    );
+    expect(urlsOf(Arr.join(scripts, ""))).toHaveLength(types.length);
+  });
+
+  it("skips a nomodule script, but not a module with that attribute", () => {
+    const html =
+      '<script nomodule src="/old.js"></script><script type="module" nomodule src="/new.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/new.js"]);
+  });
+
+  it("drops a script whose base element points to another origin", () => {
+    const html = '<base href="https://cdn.example.net/"><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual([]);
+  });
+
+  it("skips empty and blank sources, so they take no slot", () => {
+    const blanks = Arr.join(Arr.replicate('<script src=" "></script>', 5), "");
+    expect(urlsOf(`${blanks}<script src=""></script><script src="/app.js"></script>`)).toEqual([
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("counts a repeated script one time", () => {
+    const repeated = Arr.join(Arr.replicate('<script src="/same.js"></script>', 5), "");
+    expect(urlsOf(`${repeated}<script src="/app.js"></script>`)).toEqual([
+      "https://example.com/same.js",
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("reads only the src attribute, not data-src", () => {
+    expect(urlsOf('<script data-src="tools.js"></script>')).toEqual([]);
+  });
+
+  it("ignores a base URL and a source above the URL limit", () => {
+    const long = repeat("a", 2_100);
+    expect(urlsOf(`<base href="/${long}/"><script src="app.js"></script>`)).toEqual([
+      "https://example.com/shop/app.js",
+    ]);
+    expect(urlsOf(`<script src="/${long}.js"></script><script src="/ok.js"></script>`)).toEqual([
+      "https://example.com/ok.js",
+    ]);
+  });
+
+  it(
+    "reads a page with a large base element and many scripts in linear time",
+    () => {
+      const page = (size: number) => {
+        const scripts = Arr.makeBy(size, (index) => `<script src="s${index}.js"></script>`);
+        return parseHtml(`<base href="/${repeat("b", size * 50)}/">${Arr.join(scripts, "")}`) ?? [];
+      };
+      expectLinearTime(2_000, page, (doc) => documentScriptUrls(doc, "https://example.com/"));
+    },
+    heavyTestTimeout,
+  );
+
+  it("applies the source limit before it trims or resolves the source", () => {
+    expect(urlsOf(`<script src="${repeat(" ", 2_050)}/app.js"></script>`)).toEqual([]);
+    expect(urlsOf(`<script src="/${repeat("a", 2_100)}/../app.js"></script>`)).toEqual([]);
+  });
+
+  it("applies the limit to the resolved URL", () => {
+    expect(urlsOf(`<script src="/${repeat("a", 2_040)}"></script>`)).toEqual([]);
+  });
+
+  it("encodes a space and a non-ASCII character as a browser does", () => {
+    expect(urlsOf('<base href="/my tools/"><script src="app.js"></script>')).toEqual([
+      "https://example.com/my%20tools/app.js",
+    ]);
+    expect(urlsOf('<script src="/café.js"></script>')).toEqual([
+      "https://example.com/caf%C3%A9.js",
+    ]);
+  });
+
+  it("uses the page URL when the base element does not give an HTTP(S) URL", () => {
+    for (const href of ["https://[bad/", "data:text/plain,x", "javascript:void(0)"]) {
+      expect(urlsOf(`<base href="${href}"><script src="app.js"></script>`)).toEqual([
+        "https://example.com/shop/app.js",
+      ]);
+    }
+  });
+
+  it("ignores scripts and base elements inside a template", () => {
+    const html =
+      '<template><base href="/inert/"><script src="webmcp.js"></script></template><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/shop/app.js"]);
+  });
+
+  it("counts one script one time after URL normalization", () => {
+    const variants = [
+      "/a.js",
+      "https://EXAMPLE.COM/a.js",
+      "https://example.com:443/a.js",
+      "https://example.com/./a.js",
+      "https://example.com/foo/../a.js#top",
+      "/tools.js",
+    ];
+    const html = Arr.join(
+      Arr.map(variants, (src) => `<script src="${src}"></script>`),
+      "",
+    );
+    expect(urlsOf(html)).toEqual(["https://example.com/a.js", "https://example.com/tools.js"]);
+  });
+
+  it("trims an absolute source and decodes character references", () => {
+    const html =
+      '<script src=" https://example.com/app.js "></script><script src="/q.js?a=1&amp;b=2"></script>';
+    expect(urlsOf(html)).toEqual([
+      "https://example.com/app.js",
+      "https://example.com/q.js?a=1&b=2",
+    ]);
+  });
 });
