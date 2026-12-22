@@ -97,7 +97,11 @@ export const checkStructuredData = (
         primarySchemaCheckpoint(page),
         entityLinkingCheckpoint(entities, blocks, domain),
         schemaValidationCheckpoint(blocks, entities),
-        faqCheckpoint(entities, document, { rule: rules.faqMatch, pageUrl }),
+        faqCheckpoint(entities, document, {
+          rule: rules.faqMatch,
+          answers: rules.faqAnswers,
+          pageUrl,
+        }),
         authorCheckpoint(entities, page, tree, domain),
         ...trustPages,
       ];

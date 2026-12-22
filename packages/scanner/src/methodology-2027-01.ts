@@ -543,6 +543,7 @@ export const checkerRules202701: CheckerRules = {
   soft404: "retry",
   pageSurface: "schema_first",
   faqMatch: "items",
+  faqAnswers: "own_question",
   siteIdentity: "merged",
   trustPages: "own_deadline",
   semanticsReading: "document",
