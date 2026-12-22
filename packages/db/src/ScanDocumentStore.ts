@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { ScanDocumentError } from "./Errors.ts";
 
@@ -117,9 +118,22 @@ const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+/**
+ * A failed read of the bucket runs 2 more times, after about 100 and 200 ms. A read changes
+ * nothing, and R2 asks the client to retry an internal error. A missing object is no failure.
+ */
+const STORAGE_READ_RETRIES = 2;
+
+const readRetry = {
+  schedule: Schedule.jittered(Schedule.exponential("100 millis")),
+  times: STORAGE_READ_RETRIES,
+  while: (error: ScanDocumentError) => error.reason === "storage",
+};
+
 const makeStore = (bucket: DocumentBucket["Service"]): ScanDocumentStore["Service"] => {
   const read = (scanId: string) =>
     bucket.get(scanDocumentKey(scanId)).pipe(
+      Effect.retry(readRetry),
       Effect.flatMap(
         Option.match({
           onNone: () =>
