@@ -44,7 +44,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and (.supportedInterfaces | length > 0)'",
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '.name and .description and .version and (.capabilities | length > 0) and any(.supportedInterfaces[]?; .url and .protocolBinding and .protocolVersion)'",
     "expect": "exit code 0"
   },
   "lifecycle": {
@@ -65,5 +65,5 @@
       "verify_expect": "exitcode 0"
     }
   },
-  "expected": "JSON document with name, description, url, capabilities"
+  "expected": "JSON document with name, description, version, capabilities and a supportedInterfaces entry with url, protocolBinding and protocolVersion"
 }

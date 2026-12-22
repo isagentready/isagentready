@@ -185,7 +185,7 @@ const missing = (zone: string): Checkpoint => ({
     "No DNS-AID records found: _index._agents, _mcp._agents and _a2a._agents under %{zone} return no SVCB, HTTPS or TXT answers.",
   details_bindings: { zone },
   recommendation:
-    "Publish an SVCB record under `_index._agents.%{zone}` for your agent index, and let it point to your AI Catalog or to the record of each agent that you serve. An index TXT fallback may coexist with a direct SVCB record.",
+    "Publish an SVCB record under `_index._agents.%{zone}` that points to the registry of your agents, for example your AI Catalog. An index TXT fallback may coexist with a direct SVCB record.",
   recommendation_bindings: { zone },
   why,
   code_example: codeExample(zone),

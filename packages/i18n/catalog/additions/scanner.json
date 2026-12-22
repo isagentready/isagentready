@@ -5994,30 +5994,16 @@
       }
     },
     {
-      "id": "scanner_publish_an_svcb_record_under_index_6e298114",
+      "id": "scanner_publish_an_svcb_record_under_index_d6aa4f5d",
       "context": null,
-      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` for your agent index, and let it point to your AI Catalog or to the record of each agent that you serve. An index TXT fallback may coexist with a direct SVCB record.",
+      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` that points to the registry of your agents, for example your AI Catalog. An index TXT fallback may coexist with a direct SVCB record.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Publiceer een SVCB-record onder `_index._agents.%{zone}` voor je agent-index, en laat het verwijzen naar je AI Catalog of naar het record van elke agent die je aanbiedt. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
-        ]
-      }
-    },
-    {
-      "id": "scanner_publish_a_bounded_same_origin_ai_e9958fbc",
-      "context": null,
-      "msgid": "Publish a bounded same-origin AI Catalog at /.well-known/ai-catalog.json (Content-Type application/ai-catalog+json) with specVersion and entries that each carry a urn:air identifier, a media type and exactly one url or inline data value.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Publiceer een begrensde AI Catalog op dezelfde origin op /.well-known/ai-catalog.json (Content-Type application/ai-catalog+json) met specVersion en entries die elk een urn:air-identifier, een mediatype en precies één url of inline data-waarde bevatten."
+          "Publiceer een SVCB-record onder `_index._agents.%{zone}` dat verwijst naar het register van je agents, bijvoorbeeld je AI Catalog. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
         ]
       }
     }

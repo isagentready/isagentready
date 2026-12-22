@@ -15,7 +15,7 @@
     "title": "agentready.org AR-ACT-03",
     "url": "https://www.agentready.org/#act"
   },
-  "why": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.",
+  "why": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
   "references": [
     {
       "title": "Model Context Protocol",
@@ -28,23 +28,23 @@
       "kind": "spec"
     },
     {
-      "title": "SEP-1649 server card",
-      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+      "title": "SEP-2127 MCP Server Cards",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
       "kind": "guide"
     }
   ],
   "fix": {
-    "summary": "Publish an MCP server card with serverInfo and a transport object.",
+    "summary": "Publish an MCP server card with a name, a version and a remote endpoint.",
     "steps": [
       {
         "order": 1,
-        "action": "Create /.well-known/mcp/server-card.json with serverInfo.name and a transport.",
-        "code_example": "{\n  \"serverInfo\": {\"name\": \"Example MCP\", \"version\": \"1.0.0\"},\n  \"transport\": {\"type\": \"streamable-http\", \"endpoint\": \"https://example.com/mcp\"}\n}",
+        "action": "Publish the server card at the MCP endpoint followed by /server-card, for example https://example.com/mcp/server-card.",
+        "code_example": "{\n  \"$schema\": \"https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json\",\n  \"name\": \"com.example/docs\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Search and read product docs.\",\n  \"remotes\": [{\"type\": \"streamable-http\", \"url\": \"https://example.com/mcp\"}]\n}",
         "language": "json"
       },
       {
         "order": 2,
-        "action": "Link the MCP endpoint from llms.txt and the AI Catalog.",
+        "action": "List the server card in the AI Catalog of the site and link the MCP endpoint from llms.txt.",
         "code_example": null,
         "language": null
       }
@@ -55,7 +55,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/mcp/server-card.json | jq -e '.serverInfo.name or .name'",
+    "command": "curl -sf https://{domain}/mcp/server-card | jq -e '.name and .version and (.remotes | length > 0)'",
     "expect": "exit code 0"
   },
   "lifecycle": {
@@ -68,10 +68,10 @@
     "nl": {
       "name": "MCP-discovery",
       "why": "Het Model Context Protocol (MCP) is de standaard om AI-assistenten met externe tools en data te verbinden. Een discoverydocument laat AI-systemen je MCP-server vinden en verbinden.",
-      "fix_summary": "Publiceer een MCP-servercard met serverInfo en een transport-object.",
+      "fix_summary": "Publiceer een MCP-servercard met een naam, een versie en een remote endpoint.",
       "steps": [
-        "Maak /.well-known/mcp/server-card.json met serverInfo.name en een transport.",
-        "Link het MCP-endpoint vanuit llms.txt en de AI Catalog."
+        "Publiceer de servercard op het MCP-endpoint gevolgd door /server-card, bijvoorbeeld https://example.com/mcp/server-card.",
+        "Vermeld de servercard in de AI Catalog van de site en link het MCP-endpoint vanuit llms.txt."
       ],
       "verify_expect": "exitcode 0"
     }

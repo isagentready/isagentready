@@ -27,18 +27,18 @@
       "kind": "spec"
     },
     {
-      "title": "SEP-1649 server card",
-      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+      "title": "SEP-2127 MCP Server Cards",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
       "kind": "guide"
     }
   ],
   "fix": {
-    "summary": "Add serverInfo, a description, a transport, capabilities and auth to the server card.",
+    "summary": "Give the server card a name, a version, a description, a remote endpoint, capabilities and auth.",
     "steps": [
       {
         "order": 1,
-        "action": "Complete the server card with all SEP-1649 fields.",
-        "code_example": "{\n  \"serverInfo\": {\"name\": \"Example MCP\", \"version\": \"1.0.0\"},\n  \"description\": \"Search and read product docs.\",\n  \"transport\": {\"type\": \"streamable-http\", \"endpoint\": \"https://example.com/mcp\"},\n  \"capabilities\": {\"tools\": {}},\n  \"auth\": {\"type\": \"oauth2\"}\n}",
+        "action": "Complete the server card with the SEP-2127 fields. Also add capabilities and auth: this checkpoint reads them, but SEP-2127 does not define them.",
+        "code_example": "{\n  \"$schema\": \"https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json\",\n  \"name\": \"com.example/docs\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Search and read product docs.\",\n  \"remotes\": [{\"type\": \"streamable-http\", \"url\": \"https://example.com/mcp\"}],\n  \"capabilities\": {\"tools\": {}},\n  \"auth\": {\"type\": \"oauth2\"}\n}",
         "language": "json"
       }
     ],
@@ -48,7 +48,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/mcp/server-card.json | jq -e '.serverInfo and .transport and .capabilities'",
+    "command": "curl -sf https://{domain}/mcp/server-card | jq -e '.name and .version and .description and (.remotes | length > 0) and .capabilities and .auth'",
     "expect": "exit code 0"
   },
   "lifecycle": {
@@ -61,9 +61,9 @@
     "nl": {
       "name": "Kwaliteit van de MCP-servercard",
       "why": "Een MCP-servercard moet bruikbaar zijn, niet alleen vindbaar. Agents hebben identiteit, transport, capabilities en auth-metadata nodig voordat ze veilig verbinden.",
-      "fix_summary": "Voeg serverInfo, een beschrijving, een transport, capabilities en auth toe aan de servercard.",
+      "fix_summary": "Geef de servercard een naam, een versie, een beschrijving, een remote endpoint, capabilities en auth.",
       "steps": [
-        "Vul de servercard aan met alle SEP-1649-velden."
+        "Vul de servercard aan met de SEP-2127-velden. Voeg ook capabilities en auth toe: dit checkpoint leest ze, maar SEP-2127 definieert ze niet."
       ],
       "verify_expect": "exitcode 0"
     }

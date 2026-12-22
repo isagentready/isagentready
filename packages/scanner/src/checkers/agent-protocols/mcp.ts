@@ -50,7 +50,7 @@ const mcpReferences: ReadonlyArray<CheckpointReference> = [
 ];
 
 const sep1649Example = (domain: string): string =>
-  `{\n  "$schema": "https://modelcontextprotocol.io/schema/server-card.json",\n  "name": "My Server",\n  "serverInfo": {"name": "My Server", "version": "1.0.0"},\n  "transport": {"type": "streamable-http", "endpoint": "https://${domain}/mcp"},\n  "capabilities": {"tools": {"listChanged": false}}\n}`;
+  `{\n  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",\n  "name": "com.example/my-server",\n  "version": "1.0.0",\n  "description": "Search and read product docs.",\n  "remotes": [{"type": "streamable-http", "url": "https://${domain}/mcp"}]\n}`;
 
 const nestedValue = (json: JsonObject, outer: string, inner: string): JsonValue | undefined => {
   const nested = jsonField(json, outer);

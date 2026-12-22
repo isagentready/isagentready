@@ -36,7 +36,7 @@ const references = [
 ];
 
 const codeExample =
-  '{\n  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:abc123..."\n    }\n  ]\n}';
+  '{\n  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",\n  "skills": [\n    {\n      "name": "search-products",\n      "type": "skill-md",\n      "description": "Search the product catalog",\n      "url": "https://example.com/.well-known/agent-skills/search-products/SKILL.md",\n      "digest": "sha256:<64 hex>"\n    }\n  ]\n}';
 
 const v020Schema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 const validTypes: ReadonlyArray<string> = ["skill-md", "archive"];
