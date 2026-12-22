@@ -314,6 +314,28 @@ describe("the site of a token", () => {
     ),
   );
 
+  it.effect("runs the alarm of the site after a schedule change, and not after a refused one", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const setup = yield* verifiedSite("alarm.example.com");
+        const token = setup.token;
+        const path = `${sites}/${setup.site.id}`;
+        const refused = yield* call("PATCH", path, { token, body: { schedule: "hourly" } });
+        expect(refused.status).toBe(422);
+        expect(yield* Ref.get(recorder.sent)).toEqual([]);
+        const changed = yield* call("PATCH", path, { token, body: { schedule: "weekly" } });
+        expect(changed.status).toBe(200);
+        expect(yield* Ref.get(recorder.sent)).toEqual([
+          { message: { _tag: "SiteAlarm", siteId: setup.site.id }, delaySeconds: 0 },
+        ]);
+        // The change is stored, so a lost message does not fail the request.
+        yield* Ref.set(recorder.queueDown, true);
+        const paused = yield* call("PATCH", path, { token, body: { status: "paused" } });
+        expect(paused).toMatchObject({ status: 200, body: { status: "paused" } });
+      }),
+    ),
+  );
+
   it.effect("answers the status of the latest run with the status code of Phoenix", () =>
     run(() =>
       Effect.gen(function* () {
