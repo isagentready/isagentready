@@ -127,7 +127,19 @@ describe("Channel request", () => {
         code: "not_https",
       });
       expect(yield* refused("ftp://receiver.example/hook", true)).toMatchObject(invalid);
+      expect(yield* refused("https://private.example/hook", false)).toMatchObject({
+        field: "target",
+        code: "not_allowed",
+      });
       expect(yield* channelsOf(site.siteId)).toEqual([]);
+      // Only a test setup permits a receiver without TLS.
+      const { channel } = yield* add(site, "webhook", "http://receiver.example/hook").pipe(
+        Effect.provideService(MonitoringConfig, {
+          baseUrl: "https://isagentready.com",
+          allowHttpWebhooks: true,
+        }),
+      );
+      expect(channel.target).toBe("http://receiver.example/hook");
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -403,16 +415,19 @@ describe("Recovery of the management token", () => {
       yield* receiver({ status: 200 });
       const hook = (yield* add(site, "webhook", HOOK)).channel;
       expect(hook.status).toBe("verified");
-      expect(yield* requestRecovery(siteId)).toBeNull();
+      const request = requestRecovery(siteId).pipe(
+        Effect.provideService(Throttle, { admit: () => Effect.succeed(true) }),
+      );
+      expect(yield* request).toBeNull();
 
       const { id } = (yield* add(site, "email", "team@example.com")).channel;
       yield* sql`UPDATE monitoring_channels SET status = 'verified', verified_at = 1 WHERE id = ${id}`;
-      expect(yield* requestRecovery(siteId)).toMatchObject({ channelId: id });
+      expect(yield* request).toMatchObject({ channelId: id });
       // The site now has an access address, and that address has no channel.
       yield* sql`UPDATE monitored_sites SET access_email = 'owner@example.com',
         access_email_key = 'owner@example.com', access_email_digest = ${new Uint8Array(32)},
         access_email_digest_key_id = 'k1' WHERE id = ${siteId}`;
-      expect(yield* requestRecovery(siteId)).toBeNull();
+      expect(yield* request).toBeNull();
     }).pipe(Effect.provide(flowLayer)),
   );
 
