@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   CheckoutUnavailable,
   NoticeFlash,
-  noticeOf,
   orderRequest,
   progressKey,
 } from "../src/pages/site-audit.tsx";
@@ -376,7 +375,7 @@ describe("the order page", () => {
   });
 
   it("renders audit notices inline with alert role instead of a fixed toast behind the header", () => {
-    const html = renderToString(<NoticeFlash notice="checkout_unavailable" />);
+    const html = renderToString(<NoticeFlash page="order" notice="checkout_unavailable" />);
     expect(html).toContain('role="alert"');
     expect(html).toContain("This checkout is no longer available.");
     expect(html).not.toContain("toast-top");
@@ -412,9 +411,7 @@ describe("the order page", () => {
     "tells a limited visitor to come back later (%s, %s)",
     (locale, value, title, text) => {
       overwriteGetLocale(() => locale);
-      const notice = noticeOf(value);
-      expect(notice).toBe(value);
-      const html = renderToString(<NoticeFlash notice={notice} />);
+      const html = renderToString(<NoticeFlash page="acquisition" notice={value} />);
       expect(html).toContain('role="alert"');
       expect(html).toContain(title);
       expect(html).toContain(text);
@@ -423,10 +420,29 @@ describe("the order page", () => {
     },
   );
 
-  it("links a failed checkout to the form and ignores an unknown notice", () => {
-    expect(renderToString(<NoticeFlash notice="checkout_failed" />)).toContain("#audit-checkout");
-    expect(noticeOf("toString")).toBeNull();
-    expect(noticeOf(["checkout_limited"])).toBeNull();
+  it("links a failed checkout to the form", () => {
+    expect(renderToString(<NoticeFlash page="acquisition" notice="checkout_failed" />)).toContain(
+      "#audit-checkout",
+    );
+  });
+
+  // The router keeps the raw query value of a notice, so each value can reach the component.
+  it.each([undefined, "bogus", "toString", ["checkout_limited"], { a: 1 }])(
+    "shows nothing for the unknown notice %j",
+    (notice) => {
+      expect(renderToString(<NoticeFlash page="acquisition" notice={notice} />)).toBe("");
+      expect(renderToString(<NoticeFlash page="order" notice={notice} />)).toBe("");
+    },
+  );
+
+  it.each([
+    ["order", "checkout_failed"],
+    ["order", "checkout_limited"],
+    ["order", "access_limited"],
+    ["acquisition", "checkout_unavailable"],
+    ["acquisition", "run_refused"],
+  ] as const)("shows nothing on the %s page for a notice of the other page, %s", (page, notice) => {
+    expect(renderToString(<NoticeFlash page={page} notice={notice} />)).toBe("");
   });
 
   it("uses h2 headings for top-level order and report cards and shows the action links as buttons", () => {
@@ -616,15 +632,13 @@ describe("the audit server routes", () => {
       "resume",
     );
     expect(gone.headers.get("location")).toBe(`${path}?notice=checkout_unavailable`);
+    // The order page answers 404, so Back does not ask to send the form again.
     const missing = fakeApi(() => Response.json({ error: "not_found" }, { status: 404 }));
-    const notFound = await routes.orderPost(
-      missing.api,
-      formPost(`${path}/retry`, ""),
-      "en",
-      orderId,
-      "retry",
-    );
-    expect([notFound.status, await notFound.text()]).toEqual([404, "Report not found"]);
+    for (const action of ["recheck", "retry", "resume"] as const) {
+      const post = formPost(`${path}/${action}`, "");
+      const notFound = await routes.orderPost(missing.api, post, "en", orderId, action);
+      expect([notFound.status, notFound.headers.get("location")]).toEqual([303, path]);
+    }
   });
 
   it("opens an order from a valid access link and refuses another", async () => {

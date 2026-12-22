@@ -120,7 +120,10 @@ export const orderPost = async (
   return actionAnswer(result, action, `/${locale}/audits/${encodeURIComponent(id)}`);
 };
 
-/** The redirect after a run action: the order, the hosted checkout, a notice, or `404`. */
+/**
+ * The redirect after a run action: the order, the hosted checkout, or a notice. Without access or
+ * without an order, the order page gives the `404`, so the visitor leaves the result of the post.
+ */
 const actionAnswer = (
   result: Awaited<ReturnType<typeof orderAction>>,
   action: "recheck" | "retry" | "resume",
@@ -128,7 +131,9 @@ const actionAnswer = (
 ): Response => {
   if (!result.ok) {
     const notice = action === "resume" ? "checkout_unavailable" : "run_refused";
-    return result.status === 404 ? reportNotFound() : redirect(`${orderPath}?notice=${notice}`);
+    return result.status === 404
+      ? redirect(orderPath, 303)
+      : redirect(`${orderPath}?notice=${notice}`);
   }
   return redirect(result.data ?? orderPath);
 };

@@ -69,6 +69,8 @@ A redirect goes only to `https://checkout.stripe.com/`; the web app checks the U
 
 The web app answers a limit of the API Worker (`429`) with a `303` redirect to `/:locale/audits` and a notice. After a form post, Back then does not ask to send the form again. After an access link, the URL of the page does not hold the token. The API Worker refuses a limited link before the exchange, so the link stays unspent.
 
+A recheck, a retry or a resume without access to the order (`404`) gets a `303` redirect to the order page, and that page answers `404`. Each notice belongs to one page. An unknown notice, or a notice of the other page, shows nothing.
+
 ## Endpoints
 
 The API Worker serves these routes. They are not in `openapi.json`; the web app calls them through its service binding.

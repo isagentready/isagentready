@@ -65,33 +65,41 @@ export const planLabel = (plan: Plan): string =>
     price: price(plan.amountCents),
   });
 
+/** The page that a notice belongs to: `/:locale/audits` or `/:locale/audits/:id`. */
+type NoticePage = "acquisition" | "order";
+
 /** The notices of a redirect after a refused action, by the `notice` query value. */
 const notices = {
   checkout_failed: {
+    page: "acquisition",
     tone: "danger",
     title: m.web_checkout_failed_62ff290c,
     text: m.default_checkout_could_not_start_check_the_b0efcaad,
     retry: true,
   },
   checkout_limited: {
+    page: "acquisition",
     tone: "danger",
     title: m.web_checkout_limit_reached_da17fdde,
     text: m.web_too_many_checkout_attempts_in_a_73f31cf9,
     retry: false,
   },
   checkout_unavailable: {
+    page: "order",
     tone: "danger",
     title: m.web_checkout_failed_62ff290c,
     text: m.default_this_checkout_is_no_longer_available_29effd19,
     retry: false,
   },
   access_limited: {
+    page: "acquisition",
     tone: "danger",
     title: m.web_private_link_not_opened_e747a56c,
     text: m.web_the_limit_for_opening_private_links_a85e4a77,
     retry: false,
   },
   run_refused: {
+    page: "order",
     tone: "quiet",
     title: m.default_your_private_audit_92018c14,
     text: m.default_this_run_cannot_start_check_the_fee8e96e,
@@ -100,6 +108,7 @@ const notices = {
 } as const satisfies Record<
   string,
   {
+    readonly page: NoticePage;
     readonly tone: CardTone;
     readonly title: () => string;
     readonly text: () => string;
@@ -113,7 +122,11 @@ export type Notice = keyof typeof notices;
 const isNotice = (value: unknown): value is Notice =>
   typeof value === "string" && Object.hasOwn(notices, value);
 
-export const noticeOf = (value: unknown): Notice | null => (isNotice(value) ? value : null);
+/** The search of an audit page. A missing notice stays out, so the page keeps its URL. */
+export const noticeSearch = (
+  search: Readonly<Record<string, unknown>>,
+): { readonly notice?: unknown } =>
+  search["notice"] === undefined ? {} : { notice: search["notice"] };
 
 const cardTones = {
   plain: "border-border bg-base-200",
@@ -147,15 +160,20 @@ export const StateCard = ({
 /** The title of a state card. */
 export const stateTitleClass = "text-base leading-5 font-bold";
 
-/** The alert of a redirect after a refused checkout, run or access link. */
+/**
+ * The alert of a redirect after a refused checkout, run or access link. `notice` is the raw query
+ * value: an unknown value, or a notice of the other page, shows nothing.
+ */
 export const NoticeFlash = ({
+  page,
   notice,
   className = "",
 }: {
-  readonly notice: Notice | null;
+  readonly page: NoticePage;
+  readonly notice: unknown;
   readonly className?: string;
 }): ReactElement | null => {
-  if (notice === null) {
+  if (!isNotice(notice) || notices[notice].page !== page) {
     return null;
   }
   const { tone, title, text, retry } = notices[notice];
