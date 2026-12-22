@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
@@ -200,6 +201,56 @@ describe("Rankings.pageView", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  // Without a last key, two pages can show one website twice and hide another one.
+  it.effect("orders equal results by scan, newest identifier first, in each sort", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      const sites = yield* Effect.forEach(Arr.range(1, 7), (index) =>
+        rankedWebsite(`site${index}.example`, 50, 1_000),
+      );
+      const expected = Arr.reverse(
+        Arr.sort(
+          Arr.map(sites, ({ scan }) => scan.id),
+          Order.String,
+        ),
+      );
+      for (const fields of [
+        { sort: "score_desc" },
+        { sort: "score_asc" },
+        { sort: "newest" },
+        { category: "access_discovery" },
+      ] satisfies ReadonlyArray<Partial<PageQuery>>) {
+        const { rows } = yield* rankings.pageView(query(fields));
+        expect([fields, Arr.map(rows, (row) => row.scanId)]).toEqual([fields, expected]);
+      }
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("puts the newest of two equal results first in the category sort", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("a-old.example", 50, 1_000);
+      yield* rankedWebsite("b-new.example", 50, 2_000);
+      const view = yield* rankings.pageView(query({ category: "access_discovery" }));
+      expect(domains(view.rows)).toEqual(["b-new.example", "a-old.example"]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("adds the first domains of the default list, with and without a search", () =>
+    Effect.gen(function* () {
+      const rankings = yield* Rankings;
+      yield* rankedWebsite("low.example", 30, 1_000);
+      yield* rankedWebsite("high.example", 90, 1_000);
+      yield* rankedWebsite("middle.example", 60, 1_000);
+      const top = ["high.example", "middle.example"];
+      const lowest = query({ sort: "score_asc" });
+      expect((yield* rankings.pageView(lowest, 2)).topDomains).toEqual(top);
+      const search = yield* rankings.pageView(query({ search: "low.example" }), 2);
+      expect([search.searchTotal, search.topDomains]).toEqual([1, top]);
+      expect((yield* rankings.pageView(lowest)).topDomains).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("finds a substring with the trigram index and a short text as a prefix", () =>
     Effect.gen(function* () {
       const rankings = yield* Rankings;
@@ -355,6 +406,19 @@ describe("Rankings.listSizes", () => {
       expect(yield* rankings.listSizes).toEqual({
         industries: [{ industry: "Finance", websites: 2 }],
         unranked: { "not-measurable": 1, incomplete: 0, historical: 0 },
+      });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE unranked_results SET result_group = 'incomplete'`;
+      expect((yield* rankings.listSizes).unranked).toEqual({
+        "not-measurable": 0,
+        incomplete: 1,
+        historical: 0,
+      });
+      yield* sql`UPDATE unranked_results SET result_group = 'historical'`;
+      expect((yield* rankings.listSizes).unranked).toEqual({
+        "not-measurable": 0,
+        incomplete: 0,
+        historical: 1,
       });
     }).pipe(Effect.provide(layer)),
   );

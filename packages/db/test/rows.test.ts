@@ -5,6 +5,7 @@ import * as Order from "effect/Order";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Str from "effect/String";
 import * as Rows from "../src/Rows.ts";
 import { databaseLayer } from "./support/layers.ts";
 
@@ -62,6 +63,17 @@ const tables: ReadonlyArray<
   ["trigram_counts", Rows.TrigramCountRow],
 ];
 
+/** Each column and value of the `CHECK (column IN (...))` constraints in the SQL of a table. */
+const checkedValues = (sql: string): ReadonlyArray<readonly [string, string | number]> =>
+  Arr.flatMap(
+    [...Str.matchAll(/CHECK\s*\((?:\w+ IS NULL OR )?(\w+)\s+IN\s*\(([^)]*)\)/gu)(sql)],
+    ([, column = "", list = ""]) =>
+      Arr.map([...Str.matchAll(/'([^']*)'|(\d+)/gu)(list)], ([, text, number]) => [
+        column,
+        text ?? Number(number),
+      ]),
+  );
+
 describe("row schemas", () => {
   // A migration that adds or renames a column must change the row schema too.
   it.effect("list the columns of their table, and every table has a schema", () =>
@@ -101,5 +113,38 @@ describe("row schemas", () => {
         expect([table, Arr.map(mismatches, (column) => column["name"])]).toEqual([table, []]);
       }
     }).pipe(Effect.provide(databaseLayer)),
+  );
+
+  // A read fails on a status that its row schema does not list.
+  it.effect("accept each value that a CHECK constraint of the column lists", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const checked: Array<string> = [];
+      const refused: Array<string> = [];
+      for (const [table, schema] of tables) {
+        const rows = yield* sql`SELECT sql FROM sqlite_schema WHERE name = ${table}`;
+        for (const [column, value] of checkedValues(String(rows[0]?.["sql"]))) {
+          const field = schema.fields[column];
+          const name = `${table}.${column}=${value}`;
+          checked.push(name);
+          if (field === undefined || !Schema.is(Schema.toEncoded(field))(value)) {
+            refused.push(name);
+          }
+        }
+      }
+      expect(refused).toEqual([]);
+      expect(checked).toContain("scans.status=canceled");
+      expect(checked).toContain("monitoring_access_requests.purpose=change_email");
+    }).pipe(Effect.provide(databaseLayer)),
+  );
+
+  it.effect("read a BLOB as bytes from D1 (an array) and from SQLite (a Uint8Array)", () =>
+    Effect.gen(function* () {
+      const bytes = new Uint8Array([0, 1, 255]);
+      const decode = Schema.decodeEffect(Rows.Blob);
+      expect(yield* decode([0, 1, 255])).toEqual(bytes);
+      expect(yield* decode(bytes)).toEqual(bytes);
+      expect(yield* Schema.encodeEffect(Rows.Blob)(bytes)).toEqual(bytes);
+    }),
   );
 });
