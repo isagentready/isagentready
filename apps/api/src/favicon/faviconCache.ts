@@ -19,9 +19,10 @@
  * policy (`faviconFetch.ts`): three fixed URL templates, HTTPS only, no IP
  * literal, at most 3 redirects with the same rules, 5 seconds, 100 000 bytes.
  */
+import { unicodeHost } from "@isagentready/report/dns-host";
 import { Scanning } from "@isagentready/db/Scanning";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
-import { toAsciiHost, unicodeHost } from "../scans/asciiHost.ts";
+import { toAsciiHost } from "../scans/asciiHost.ts";
 import type { QueryError } from "@isagentready/db/Errors";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";

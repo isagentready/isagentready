@@ -303,3 +303,27 @@ export const toOpenApi = (value: JsonSchemaValue): JsonSchemaValue => {
   }
   return converted;
 };
+
+/**
+ * Makes `null` valid where the schema allows it. In OpenAPI 3.0, a nullable
+ * enum must list `null`, and there is no type `null`. `toOpenApi` keeps the
+ * form of the Elixir contract, which the site reports have.
+ */
+export const withNulls = (value: JsonSchemaValue): JsonSchemaValue => {
+  if (isList(value)) {
+    return Arr.map(value, withNulls);
+  }
+  if (!isJsonSchema(value)) {
+    return value;
+  }
+  const { enum: values, ...schema } = Rec.map(value, withNulls);
+  if (schema["type"] === "null") {
+    return { ...schema, type: "integer", nullable: true, enum: [null] };
+  }
+  return values === undefined
+    ? schema
+    : {
+        ...schema,
+        enum: schema["nullable"] === true && isList(values) ? [...values, null] : values,
+      };
+};

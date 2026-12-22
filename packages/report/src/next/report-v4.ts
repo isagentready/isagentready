@@ -32,8 +32,8 @@ import {
   Verify,
 } from "../schema.ts";
 
-const percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
-const points = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+export const points = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const stableId = Schema.String.check(Schema.isPattern(/^ia\.[a-z0-9-]+$|^te\.[0-9]+$/));
 
 export const GradeV4 = Schema.Literals(["A", "B", "C", "D", "F"]);

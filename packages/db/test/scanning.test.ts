@@ -448,6 +448,26 @@ describe("Scanning reads", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("gives the newest completed site result, also when a newer scan is active", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { website: site } = yield* rankedWebsite("a.example", 64, 1_000);
+      yield* completedScan(site.id, { score: 78, at: 5 * HOUR });
+      yield* TestClock.setTime(10 * HOUR);
+      yield* pendingScan(site.id);
+      expect(Option.getOrThrow(yield* scanning.latestSiteResult("a.example"))).toMatchObject({
+        domain: "a.example",
+        url: site.url,
+        completed_at: 5 * HOUR,
+        ranking_overall_score: 78,
+        ranking_letter_grade: "B",
+      });
+      yield* website("b.example");
+      expect(Option.isNone(yield* scanning.latestSiteResult("b.example"))).toBe(true);
+      expect(Option.isNone(yield* scanning.latestSiteResult("none.example"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("gives the latest scan and the headline by domain", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;

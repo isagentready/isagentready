@@ -146,6 +146,17 @@ const Headline = Schema.Struct({
   ranking_letter_grade: Schema.NullOr(Schema.String),
 });
 
+const SiteResult = Schema.Struct({
+  domain: Schema.String,
+  url: Schema.String,
+  methodology_version: Schema.NullOr(Schema.String),
+  completed_at: Schema.NullOr(Schema.Int),
+  ranking_overall_score: Schema.NullOr(Schema.Int),
+  ranking_letter_grade: Schema.NullOr(Schema.String),
+});
+/** The public result of a completed site scan, with the URL of the site. */
+export type SiteResult = typeof SiteResult.Type;
+
 const HistoryEntry = Schema.Struct({
   id: Schema.String,
   methodology_version: Schema.NullOr(Schema.String),
@@ -825,6 +836,21 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /**
+   * The newest completed site scan of a domain, also when a newer scan is
+   * active or failed. A page report shows it next to the result of the page.
+   */
+  const latestSiteResult = (domain: string): Effect.Effect<Option.Option<SiteResult>, QueryError> =>
+    db.first(
+      "scanning.latestSiteResult",
+      SiteResult,
+      sql`SELECT w.domain, w.url, s.methodology_version, s.completed_at, s.ranking_overall_score,
+            s.ranking_letter_grade
+          FROM websites AS w JOIN scans AS s ON s.website_id = w.id
+          WHERE w.domain = ${domain} AND s.status = 'completed'
+          ORDER BY s.completed_at DESC, s.inserted_at DESC, s.id DESC LIMIT 1`,
+    );
+
   /** Port of `latest_completed_scan_id_by_domain/1`. */
   const latestCompletedScanIdByDomain = (
     domain: string,
@@ -1129,6 +1155,7 @@ const make = Effect.gen(function* () {
     latestScanByDomain,
     latestScanHeadlineByDomain,
     latestCompletedScanIdByDomain,
+    latestSiteResult,
     scanForDomain,
     publicScanHistory,
     latestScanForWebsite,
