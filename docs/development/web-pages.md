@@ -105,7 +105,7 @@ export const Route = createFileRoute("/$locale/example")({
 
 Rules:
 
-- The browser bundle does not import Effect. Route files, components and `src/shell` must not import `effect`. Server-only modules under `src/server` may use Effect when the API contract moves to a package.
+- The browser bundle does not import Effect. Route files, components and `src/shell` must not import `effect`. Server-only modules under `src/server` may use Effect when the API contract moves to a package. A shared module that the browser uses, for example `packages/report/src/domain.ts`, can import the small data modules (`effect/Option`, `effect/String`, `effect/Array`). It must not import `effect/Schema` or `effect/Effect`. `apps/web/scripts/build-check.ts` fails when a browser file contains one of them.
 - `workerEnv()` reads the bindings. Call it inside a handler, never at the top level of a module.
 - A loader that streams can return a promise in its data. Render it with `<Await>` and a `Suspense` fallback that keeps the height of the content, so the page does not shift.
 

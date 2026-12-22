@@ -1,7 +1,8 @@
 /**
  * Runs the production build of the web app without a deploy, and checks that the client output
  * contains each static file of `static-files.ts` and each self-hosted font file of the design system
- * (`packages/ui/src/styles/fonts/`) with the same bytes:
+ * (`packages/ui/src/styles/fonts/`) with the same bytes. It also checks that no browser file contains
+ * the schema modules or the runtime of Effect:
  *
  *     node apps/web/scripts/build-check.ts
  *
@@ -18,9 +19,36 @@ import { staticFiles } from "./static-files.ts";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// The small data modules of Effect (`Option`, `String`, `Array`) are allowed. These modules bring the
+// schema compiler or the fiber runtime to each visitor.
+const heavyEffectModule =
+  /\/node_modules\/effect\/(?:dist|src)\/(?:Schema\w*|Effect|internal\/effect)\.[jt]s$/;
+const heavyBrowserModules: Array<string> = [];
+
+/** The rendered modules of a browser chunk. */
+interface BrowserChunk {
+  readonly fileName: string;
+  readonly modules: Readonly<Record<string, { readonly renderedLength: number }>>;
+}
+
+const heavyModulesOf = ({ fileName, modules }: BrowserChunk): ReadonlyArray<string> =>
+  Object.entries(modules)
+    .filter(([id, { renderedLength }]) => renderedLength > 0 && heavyEffectModule.test(id))
+    .map(([id]) => `${fileName} contains ${id.split("/node_modules/").at(-1)}`);
+
 const builder = await createBuilder({
   root: app,
   configFile: join(app, "vite.config.ts"),
+  plugins: [
+    {
+      name: "isagentready:browser-effect-check",
+      applyToEnvironment: (environment) => environment.name === "client",
+      generateBundle(_options, bundle) {
+        const chunks = Object.values(bundle).filter((output) => output.type === "chunk");
+        heavyBrowserModules.push(...chunks.flatMap(heavyModulesOf));
+      },
+    },
+  ],
   environments: { ssr: { build: { rolldownOptions: { external: [/^cloudflare:/] } } } },
 });
 await builder.buildApp();
@@ -65,4 +93,9 @@ console.log(
   ].join("\n"),
 );
 const fontsMatch = fonts.every(({ asset }) => asset !== undefined) && unknownAssets.length === 0;
-process.exitCode = missing.length === 0 && fontsMatch ? 0 : 1;
+console.log(
+  heavyBrowserModules.length === 0
+    ? "no schema module and no runtime of Effect in dist/client"
+    : heavyBrowserModules.map((line) => `unexpected: dist/client/${line}`).join("\n"),
+);
+process.exitCode = missing.length === 0 && fontsMatch && heavyBrowserModules.length === 0 ? 0 : 1;

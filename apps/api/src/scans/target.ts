@@ -11,9 +11,8 @@
 import { parseUri } from "@isagentready/scanner/uri";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import { normalizeDomain } from "@isagentready/report/routes";
+import { publicDomainOf } from "@isagentready/report/domain";
 import { canonicalHost } from "./asciiHost.ts";
 
 type ScanTarget =
@@ -334,14 +333,12 @@ export const compareTarget = (input: string): CompareTarget => {
  * leading `www.` labels), canonicalized with the same rule as `scanTarget`. Each
  * IDNA label separator counts as a dot.
  */
-export const publicDomain = (input: string): string | undefined =>
-  Result.getOrUndefined(
-    Result.map(normalizeDomain(input), (domain) => {
-      // `normalizeDomain` removed one trailing dot. A second one stays, as on a route of Phoenix.
-      if (TRAILING_LABEL_SEPARATOR.test(domain)) {
-        return domain;
-      }
-      const canonical = canonicalHost(Str.replaceAll(IDNA_LABEL_SEPARATOR, ".")(domain));
-      return canonical._tag === "Public" ? canonical.domain : domain;
-    }),
-  );
+export const publicDomain = (input: string): string | undefined => {
+  const domain = publicDomainOf(input);
+  // `publicDomainOf` removed one trailing dot. A second one stays, as on a route of Phoenix.
+  if (domain === undefined || TRAILING_LABEL_SEPARATOR.test(domain)) {
+    return domain;
+  }
+  const canonical = canonicalHost(Str.replaceAll(IDNA_LABEL_SEPARATOR, ".")(domain));
+  return canonical._tag === "Public" ? canonical.domain : domain;
+};
