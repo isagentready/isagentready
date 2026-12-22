@@ -46,8 +46,8 @@ export class ScanRunnerHost extends Cloudflare.DurableObject<
   ScanRunnerHost,
   {
     runScan: (request: RunScanRequest) => Effect.Effect<RunnerOutcome, RunnerError, RuntimeContext>;
-    /** Waits until the container of the last run is gone. */
-    settle: () => Effect.Effect<void, never, RuntimeContext>;
+    /** Waits until the container of the last run is gone. `false`: it still runs. */
+    settle: () => Effect.Effect<boolean, never, RuntimeContext>;
     stop: () => Effect.Effect<void, never, RuntimeContext>;
   }
 >()("ScanRunnerHost", {
@@ -128,7 +128,9 @@ export const ScanRunnerHostLive = ScanRunnerHost.make(
         const startedAt = yield* Clock.currentTimeMillis;
         const stops = yield* ending.stops;
         // A step that runs again finds the container of the earlier attempt.
-        yield* ending.settle;
+        if (!(yield* ending.settle)) {
+          return yield* new RunnerNotReady({ reason: "the previous container still runs" });
+        }
         yield* failWhenStopped(stops);
         // The port wait of a new instance is not part of the scan deadline.
         yield* startRunner(container, destroy);

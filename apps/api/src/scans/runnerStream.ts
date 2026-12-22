@@ -48,11 +48,15 @@ export const readAhead = <A, E, R>(
 /** The longest wait for the end of the stream after the result. The runner stops its send after 10 seconds. */
 const STREAM_END_WAIT = "15 seconds";
 
+/** The longest wait for one destroy. A destroy that hangs must not hold the object. */
+const DESTROY_WAIT = "10 seconds";
+
 interface EndingOptions<R> {
   readonly running: Effect.Effect<boolean, never, R>;
   readonly destroy: Effect.Effect<void, never, R>;
-  /** Tests shorten the wait. */
+  /** Tests shorten the waits. */
   readonly endWait?: Duration.Input;
+  readonly destroyWait?: Duration.Input;
 }
 
 interface RunEnding<R> {
@@ -60,8 +64,11 @@ interface RunEnding<R> {
   readonly begin: <A, E>(answer: RunnerAnswer<A, E>) => Effect.Effect<void, never, R>;
   /** Waits for the end that runs now. */
   readonly done: Effect.Effect<void>;
-  /** Waits until no container runs. A restarted object knows no end, and its container can still run. */
-  readonly settle: Effect.Effect<void, never, R>;
+  /**
+   * Waits for the end that runs now, then destroys a container that still runs: a restarted object
+   * knows no end, and a destroy can fail. `false`: the container still runs.
+   */
+  readonly settle: Effect.Effect<boolean, never, R>;
   /** Destroys the container at once, for a scan that must not run on. */
   readonly stop: Effect.Effect<void, never, R>;
   /** Counts the calls of `stop`. A run that waited compares it: a stop can come during the wait. */
@@ -76,19 +83,24 @@ export const makeRunEnding = <R>({
   running,
   destroy,
   endWait = STREAM_END_WAIT,
+  destroyWait = DESTROY_WAIT,
 }: EndingOptions<R>): RunEnding<R> => {
+  const boundedDestroy = destroy.pipe(Effect.timeout(destroyWait), Effect.ignore);
   let current: Fiber.Fiber<void> | undefined;
   let stops = 0;
   const done = Effect.suspend(() =>
     current === undefined ? Effect.void : Effect.asVoid(Fiber.await(current)),
   );
-  const destroyRunning = Effect.flatMap(running, (runs) => (runs ? destroy : Effect.void));
+  const stopped = Effect.map(running, (runs) => !runs);
+  const destroyRunning = Effect.flatMap(stopped, (gone) =>
+    gone ? Effect.succeed(true) : Effect.andThen(boundedDestroy, stopped),
+  );
   return {
     begin: (answer) =>
       answer.ended.pipe(
         Effect.timeout(endWait),
         Effect.ignore,
-        Effect.andThen(destroy),
+        Effect.andThen(boundedDestroy),
         Effect.andThen(answer.stop),
         Effect.forkDetach,
         Effect.map((fiber) => {

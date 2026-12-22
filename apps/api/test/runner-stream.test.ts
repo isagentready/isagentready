@@ -88,6 +88,26 @@ describe("makeRunEnding", () => {
     }),
   );
 
+  it.live("settle tells that a destroy failed or hangs, and the next settle tries again", () =>
+    Effect.gen(function* () {
+      const container = fakeContainer();
+      let tries = 0;
+      const ending = makeRunEnding({
+        running: container.running,
+        destroyWait: "20 millis",
+        // The first destroy fails without an effect, the second one hangs.
+        destroy: Effect.suspend(() => {
+          tries += 1;
+          return tries === 1 ? Effect.void : tries === 2 ? Effect.never : container.destroy;
+        }),
+      });
+      yield* ending.begin(yield* readAhead(Stream.make("result")));
+      expect(yield* ending.settle).toBe(false);
+      expect(yield* ending.settle).toBe(true);
+      expect(tries).toBe(3);
+    }),
+  );
+
   it.live("settle destroys a container that runs without a known end", () =>
     Effect.gen(function* () {
       const container = fakeContainer();

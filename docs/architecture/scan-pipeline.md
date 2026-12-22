@@ -126,7 +126,7 @@ A scanned page is hostile input. JavaScript cannot interrupt synchronous code: a
 5. When the deadline passes, the host destroys the container. Destroy ends the process, also when its event loop is blocked. The result is `DeadlineExceeded`.
 6. The host answers the workflow at the terminal event of the stream (the result or the failure of the scan).
 7. The runner then sends its function counts and its CPU profile to Fallow Cloud, and ends the stream. This send takes at most 10 s.
-8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot. When that wait breaks three times, the step logs it and frees the slot.
+8. The host destroys the container at the end of the stream, or 15 s after the terminal event. The `release` step waits for this destroy before it frees the slot. When that wait breaks or the container still runs after three tries, the step logs it and frees the slot.
 
 When a run ends without a terminal event, the host destroys the container at once.
 

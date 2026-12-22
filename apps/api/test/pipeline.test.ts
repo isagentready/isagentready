@@ -108,13 +108,13 @@ type Script = ReadonlyArray<
 >;
 
 /** The wait for the end of the container. The default container is gone at once. */
-type Settle = (scanId: string) => Effect.Effect<void, never, ScriptServices>;
+type Settle = (scanId: string) => Effect.Effect<boolean, never, ScriptServices>;
 
 /** A gateway that answers each call with the next scripted answer. */
 const scriptedGateway = (
   script: Script,
   calls: Ref.Ref<number>,
-  settle: Settle = () => Effect.void,
+  settle: Settle = () => Effect.succeed(true),
 ) =>
   Layer.effect(
     RunnerGateway,
@@ -149,7 +149,7 @@ const runScan = (
   script: Script,
   domain = "site.example.com",
   config: PipelineSettings = settings,
-  settle: Settle = () => Effect.void,
+  settle: Settle = () => Effect.succeed(true),
 ) =>
   Effect.gen(function* () {
     const calls = yield* Ref.make(0);
@@ -664,6 +664,7 @@ describe("scan workflow with the scanner queue", () => {
                 Option.getOrUndefined(scan)?.status,
                 Arr.map(slots, (slot) => slot.scanId),
               );
+              return true;
             }),
         );
         // While the container still stops, the visitor has the result and the slot stays taken.
@@ -692,6 +693,37 @@ describe("scan workflow with the scanner queue", () => {
         expect(scan?.status).toBe("completed");
         // The wait runs again on a new stub before the step gives up.
         expect(waits).toBe(3);
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("asks again while the container still runs", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        let waits = 0;
+        yield* runScan(
+          recorder,
+          [Effect.succeed({ _tag: "Completed", result: result(10) })],
+          undefined,
+          settings,
+          () =>
+            Effect.sync(() => {
+              waits += 1;
+              return waits === 2;
+            }),
+        );
+        expect(waits).toBe(2);
+        expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
+      }),
+    ),
+  );
+
+  it.live("frees the slot when a step dies with a defect", () =>
+    withPipeline((recorder) =>
+      Effect.gen(function* () {
+        const exit = yield* Effect.exit(runScan(recorder, [Effect.die("defect")]));
+        expect(exit._tag).toBe("Failure");
         expect((yield* Ref.get(recorder.admission)).slots).toEqual([]);
       }),
     ),
