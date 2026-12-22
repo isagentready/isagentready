@@ -336,8 +336,11 @@ export const makeDatabase: Effect.Effect<Database, never, SqlClient.SqlClient | 
     const first: Database["first"] = (operation, schema, statement) =>
       Effect.map(all(operation, schema, statement), Arr.head);
 
-    const checkedBatch: Database["checkedBatch"] = (operation, statements) =>
-      Effect.forEach(statements, (statement) => checkLimits(operation, statement), {
+    const checkedBatch: Database["checkedBatch"] = (operation, input) => {
+      // One copy for the checks, the read decision and the run: a later change of the caller's
+      // array cannot add a write to a batch that retries.
+      const statements = Arr.copy(input);
+      return Effect.forEach(statements, (statement) => checkLimits(operation, statement), {
         discard: true,
       }).pipe(
         Effect.andThen(
@@ -349,6 +352,7 @@ export const makeDatabase: Effect.Effect<Database, never, SqlClient.SqlClient | 
             ),
         ),
       );
+    };
 
     const batch: Database["batch"] = (operation, statements) =>
       checkedBatch(operation, statements).pipe(

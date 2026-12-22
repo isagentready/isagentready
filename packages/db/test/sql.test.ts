@@ -94,9 +94,11 @@ describe("the errors of a row that does not match its schema", () => {
  * each statement that reaches it.
  */
 const faultyDatabase = (message: string, failures: number) => {
-  const state = { calls: 0 };
-  const fail = (_sql: string) => {
+  const executed: Array<string> = [];
+  const state = { calls: 0, executed };
+  const fail = (sql: string) => {
     state.calls += 1;
+    executed.push(sql);
     return state.calls <= failures
       ? Effect.fail(
           new SqlError.SqlError({
@@ -242,6 +244,22 @@ describe("a transient D1 failure of a read", () => {
         ),
       );
       expect(state.calls).toBe(1);
+    }),
+  );
+
+  it.effect("runs the statements of a batch as they were when the batch was made", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase(overloaded, 1);
+      const db = yield* database;
+      const statements = [db.sql`SELECT 1 AS n`];
+      const pending = db.batch("test.batch", statements);
+      // A caller changes its array after it made the batch: the batch must not see the write.
+      statements.push(db.sql`INSERT INTO batch_assertions (id, ok) VALUES (2, 1)`);
+      const fiber = yield* Effect.forkChild(pending);
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(fiber);
+      expect(Arr.filter(state.executed, Str.includes("INSERT"))).toEqual([]);
+      expect(state.calls).toBe(2);
     }),
   );
 
