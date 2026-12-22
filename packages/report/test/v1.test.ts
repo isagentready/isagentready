@@ -8,10 +8,15 @@ import { jsonSchemaOf } from "../src/json-schema.ts";
 import { CheckpointDefinition, FixStep } from "../src/schema.ts";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "@effect/vitest";
 import { buildV1, legacyScan, type V1Options, type V1Report, type V1Timing } from "../src/v1.ts";
-import { builder } from "./support/builder.ts";
+import type { ReportV4 } from "../src/next/report-v4.ts";
+import { buildV4 } from "../src/v4.ts";
+import { builder, catalog } from "./support/builder.ts";
+import { catalogTexts } from "./support/texts.ts";
+import { scan2027 } from "./support/scan-2027.ts";
 import { category, checkpoint, contractScan, reportScan } from "./support/scans.ts";
 import type { StoredScan } from "../src/stored-scan.ts";
 
@@ -272,6 +277,99 @@ describe("serialize_scan", () => {
     expect(
       duration({ ...timing, scan_duration_ms: null, started_at: "2026-08-24T10:00:05.000000Z" }),
     ).toBe(0);
+  });
+});
+
+describe("the applicability of a checkpoint under 2027-01", () => {
+  const failedOpenApi = (surfaces: ReadonlyArray<string>): StoredScan => ({
+    ...scan2027({ "4.5": { status: "fail" }, "1.3": { status: "fail" } }),
+    surface_classification: { surfaces },
+  });
+  const reportV4 = (scan: StoredScan): ReportV4 =>
+    Result.getOrThrow(buildV4(builder, { texts: catalogTexts, catalog }, scan, "example.com"));
+  const openApi = (scan: StoredScan, options: V1Options = {}): Fields | undefined =>
+    withId(checkpointsOf(build(scan, options)), "4.5");
+  const issueIds = (scan: StoredScan): ReadonlyArray<unknown> => {
+    const issues = build(scan)["issues"];
+    return Arr.isArray(issues)
+      ? Arr.map(issues, (issue) => (Predicate.hasProperty(issue, "id") ? issue.id : null))
+      : [];
+  };
+
+  it("does not apply a check of an interface to a site without that interface", () => {
+    const website = failedOpenApi(["website"]);
+    expect(openApi(website)).toMatchObject({ status: "fail", applicable: false });
+    expect(openApi(website, { includeContract: true })).toMatchObject({
+      applicable: false,
+      contract: { applicable: false },
+    });
+    expect(issueIds(website)).toEqual(["1.3"]);
+  });
+
+  it("applies the check to a site with that interface", () => {
+    const api = failedOpenApi(["website", "api"]);
+    expect(openApi(api)).toMatchObject({ status: "fail", applicable: true });
+    expect(Arr.contains(issueIds(api), "4.5")).toBe(true);
+  });
+
+  it("corrects a scan whose stored report has the old value", () => {
+    // The stored report of a scan with an API: the check applies, and it is an issue.
+    const old: StoredScan = {
+      ...failedOpenApi(["website"]),
+      public_snapshot: Result.getOrThrow(
+        builder.snapshotBundle(failedOpenApi(["website", "api"]), "example.com"),
+      ),
+    };
+    expect(openApi(old)).toMatchObject({ status: "fail", applicable: false });
+    // The checks and the issues are the same as without a stored report.
+    const fresh = build(failedOpenApi(["website"]));
+    expect(build(old).categories).toEqual(fresh.categories);
+    expect(build(old)["issues"]).toEqual(fresh["issues"]);
+    expect(build(old)["stage_summary"]).toEqual(fresh["stage_summary"]);
+  });
+
+  it("makes no claim about the interface checks when the access gate failed", () => {
+    const blocked: StoredScan = {
+      ...scan2027({ "1.8": { status: "fail" }, "4.5": { status: "fail" } }),
+      surface_classification: { surfaces: ["website"] },
+    };
+    const known: StoredScan = {
+      ...blocked,
+      surface_classification: { surfaces: ["website", "api", "mcp", "auth"] },
+    };
+    const stored = (scan: StoredScan): StoredScan => ({
+      ...scan,
+      public_snapshot: Result.getOrThrow(builder.snapshotBundle(scan, "example.com")),
+    });
+    expect(build(blocked).categories).toEqual(build(known).categories);
+    expect(build(stored(blocked)).categories).toEqual(build(stored(known)).categories);
+  });
+
+  it("counts the check as skipped in the stage summary of report 4.0, also in a stored one", () => {
+    const website = failedOpenApi(["website"]);
+    const fresh = reportV4(website).stage_summary;
+    const applied = reportV4(failedOpenApi(["website", "api"])).stage_summary;
+    expect(applied?.act.fail).toBe(1);
+    expect(fresh?.act.fail).toBe(0);
+    // The check stays in the summary: the total of the stage is the same.
+    const total = (summary: typeof fresh): number =>
+      summary === undefined
+        ? 0
+        : Arr.reduce(Rec.values(summary.act), 0, (sum, count) => sum + count);
+    expect(total(applied)).toBeGreaterThan(1);
+    expect(total(fresh)).toBe(total(applied));
+    const old = Result.getOrThrow(
+      builder.snapshotBundle(failedOpenApi(["website", "api"]), "example.com"),
+    );
+    expect(reportV4({ ...website, public_snapshot: old }).stage_summary).toEqual(fresh);
+  });
+
+  it("keeps the stored stage summary of report 4.0 when the access gate failed", () => {
+    const blocked = scan2027({ "1.8": { status: "fail" }, "4.5": { status: "fail" } });
+    const stored = Result.getOrThrow(builder.snapshotBundle(blocked, "example.com"));
+    expect(reportV4({ ...blocked, public_snapshot: stored }).stage_summary).toEqual(
+      reportV4(blocked).stage_summary,
+    );
   });
 });
 
