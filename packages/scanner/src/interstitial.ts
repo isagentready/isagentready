@@ -10,11 +10,10 @@ import * as Str from "effect/String";
 /**
  * The query parameters that hold a return address, in lower case and without
  * separators. A name that can hold the source of a visit (`from`, `ref`,
- * `url`) is not in the list: a move to a new domain can carry the old address.
+ * `url`) or a link back (`back`) is not in the list: a move to a new domain
+ * can carry the old address.
  */
 const returnParameters: ReadonlySet<string> = new Set([
-  "back",
-  "backurl",
   "callback",
   "callbackurl",
   "continue",
@@ -47,7 +46,6 @@ const bareHost = (host: string): string => Str.replace(/^www\.|\.$/gu, "")(host)
 const stepNames: ReadonlySet<string> = new Set([
   "auth",
   "authenticate",
-  "authentication",
   "authorize",
   "consent",
   "cookieconsent",
@@ -66,27 +64,58 @@ const stepNames: ReadonlySet<string> = new Set([
   "wplogin",
 ]);
 
+/** Names above a login step, such as `/accounts/login`. In the same form as the step names. */
+const entryNames: ReadonlySet<string> = new Set([
+  "account",
+  "accounts",
+  "common",
+  "customer",
+  "identity",
+  "members",
+  "session",
+  "u",
+  "user",
+  "users",
+]);
+
+/** A language, a language with a country, or a version: `en`, `nl-be`, `v2.0`. */
+const localeOrVersion = /^(?:[a-z]{2}(?:-[a-z]{2})?|v?\d+(?:\.\d+)*)$/u;
+
 const decodeSegment = Option.liftThrowable(decodeURIComponent);
 
-/** The last part of a path as a step name: `/en/Sign-In.html` gives `signin`. */
-const lastName = (pathname: string): string =>
-  Arr.findLast(Str.split(pathname, "/"), (segment) => segment !== "").pipe(
-    Option.flatMap(decodeSegment),
-    Option.map((segment) => Str.replace(/\.[a-z0-9]+$|[-_]/gu, "")(Str.toLowerCase(segment))),
-    Option.getOrElse(() => ""),
-  );
+/** The parts of a path that say something about the page, as names: `/en/Sign-In.html` gives `signin`. */
+const pageNames = (url: URL): ReadonlyArray<string> =>
+  Arr.flatMap(Str.split(url.pathname, "/"), (segment) => {
+    const part = Str.toLowerCase(Option.getOrElse(decodeSegment(segment), () => segment));
+    const name = Str.replace(/\.[a-z0-9]+$|[-_]/gu, "")(part);
+    return part === "" || localeOrVersion.test(part) || entryNames.has(name) ? [] : [name];
+  });
 
 /**
- * The path of the URL ends at a login or a consent step. Only the complete
- * name counts: `/informed-consent` is an article, and `/accessories` a shop.
+ * The complete path is a login or a consent step. Another part makes it a
+ * page of its own: `/guides/login` is documentation, and `/ethics/consent` an
+ * article. A wrong hit removes a correct score, and a missed step does not.
  */
-const isStepPath = (url: URL): boolean => stepNames.has(lastName(url.pathname));
+const isStepPath = (url: URL): boolean => {
+  const names = pageNames(url);
+  return Arr.isReadonlyArrayNonEmpty(names) && Arr.every(names, (name) => stepNames.has(name));
+};
 
-/** A subdomain is a step. The domain itself does not count, because it can be a brand name. */
-const isStepHost = (url: URL): boolean =>
-  Arr.some(Arr.dropRight(Str.split(bareHost(url.hostname), "."), 2), (label) =>
-    stepNames.has(Str.replace(/-/gu, "")(label)),
+/** A suffix with two labels, such as `co.uk`. */
+const countrySuffix = /\.(?:ac|co|com|edu|gov|net|org)\.[a-z]{2}$/u;
+
+/**
+ * A subdomain is a step, and the path has at most one more part. The domain
+ * itself does not count, because it can be a brand name.
+ */
+const isStepHost = (url: URL): boolean => {
+  const host = bareHost(url.hostname);
+  const subdomains = Arr.dropRight(Str.split(host, "."), countrySuffix.test(host) ? 3 : 2);
+  return (
+    Arr.some(subdomains, (label) => stepNames.has(Str.replace(/-/gu, "")(label))) &&
+    Arr.filter(pageNames(url), (name) => !stepNames.has(name)).length <= 1
   );
+};
 
 /**
  * A return address can go to a step of the same host first, such as

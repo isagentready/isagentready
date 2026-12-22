@@ -129,6 +129,16 @@ describe("the host of an interstitial page", () => {
       "a return through three steps",
       `https://host.test/login?next=${encodeURIComponent(`/a?next=${encodeURIComponent(`/b?next=${encodeURIComponent(`/c?next=${back}`)}`)}`)}`,
     ],
+    [
+      "a step below a version and an account part",
+      `https://host.test/v2/accounts/login?next=${back}`,
+    ],
+    ["a step below another step", `https://host.test/oauth2/v2.0/authorize?redirect_uri=${back}`],
+    [
+      "a step below a login host",
+      `https://login.host.test/common/oauth2/authorize?redirect_uri=${back}`,
+    ],
+    ["a login host with a country suffix", `https://login.host.co.uk/in?return=${back}`],
     ["a broken escape beside it", `https://host.test/login?next=%E0%A4%A&continue=${back}`],
   ])("finds %s", (_name, final) => {
     expect(interstitialHost(url, final)).toBe(new URL(final).hostname);
@@ -152,35 +162,45 @@ describe("the host of an interstitial page", () => {
       "the old address inside a relative address",
       "https://new.test/login?next=/a%3Fref=https://example.com",
     ],
-    ["the root page of a language", "https://new.test/nl?back=https://example.com/"],
-    ["the root page of a country", "https://new.test/nl-be/?back=https://example.com/"],
+    ["the root page of a language", "https://new.test/nl?next=https://example.com/"],
+    ["the root page of a country", "https://new.test/nl-be/?next=https://example.com/"],
     [
       "the old address as the page to share",
       `https://new.test/login?next=${encodeURIComponent(`/share?url=${encodeURIComponent("https://example.com/")}`)}`,
     ],
-    ["a shop with a link back", "https://new.test/shop?back=https://example.com/"],
-    ["a step name inside a word", "https://new.test/accessories?back=https://example.com/"],
-    ["a step name inside a name", "https://new.test/authors/blogin?back=https://example.com/"],
+    ["a shop with a link back", "https://new.test/shop?next=https://example.com/"],
+    ["a step name inside a word", "https://new.test/accessories?next=https://example.com/"],
+    ["a step name inside a name", "https://new.test/authors/blogin?next=https://example.com/"],
     [
       "an article about consent",
-      "https://new.test/posts/informed-consent-in-medicine?back=https://example.com/",
+      "https://new.test/posts/informed-consent-in-medicine?next=https://example.com/",
     ],
     [
       "a product with a step name",
-      "https://new.test/products/cookie-consent-kit?back=https://example.com/",
+      "https://new.test/products/cookie-consent-kit?next=https://example.com/",
     ],
-    ["a page below a step name", "https://new.test/consent/research?back=https://example.com/"],
-    ["a step name with another letter", "https://new.test/consent\u00e9?back=https://example.com/"],
-    ["a broken escape in the path", "https://new.test/%E0%A4%A?back=https://example.com/"],
+    ["a page below a step name", "https://new.test/consent/research?next=https://example.com/"],
+    ["a step name with another letter", "https://new.test/consent\u00e9?next=https://example.com/"],
+    ["a broken escape in the path", "https://new.test/%E0%A4%A?next=https://example.com/"],
     [
       "the old address as the page to share on a login host",
       `https://login.new.test/in?next=${encodeURIComponent(`/share?url=${encodeURIComponent("https://example.com/")}`)}`,
     ],
     [
       "a subdomain that holds a step name",
-      "https://consent-blog.new.test/?back=https://example.com/",
+      "https://consent-blog.new.test/?next=https://example.com/",
     ],
-    ["a brand with a step name", "https://consent.test/home?back=https://example.com/"],
+    ["a page of a documentation", `https://docs.new.test/guides/authentication?return_url=${back}`],
+    [
+      "an article with a step as its name",
+      `https://new.test/ethics/consent.html?return_url=${back}`,
+    ],
+    ["a product with a step as its name", `https://new.test/products/cookie-consent?next=${back}`],
+    ["a link back on a page with a step name", `https://new.test/consent?back=${back}`],
+    ["a brand below a country suffix", `https://consent.co.uk/news?next=${back}`],
+    ["a brand below a country suffix with www", `https://www.consent.co.uk/news?next=${back}`],
+    ["a page of a project with a step name", `https://auth.new.test/docs/start?next=${back}`],
+    ["a brand with a step name", "https://consent.test/home?next=https://example.com/"],
     ["the host as user name", "https://new.test/login?next=https://example.com:443@other.test/"],
     ["a port that does not exist", "https://new.test/login?next=https://example.com:99999/"],
     ["a URL of another scheme", "https://new.test/login?next=ftp://example.com/"],
@@ -190,7 +210,7 @@ describe("the host of an interstitial page", () => {
   });
 
   it("takes a subdomain of a short domain as the site", () => {
-    const shop = "https://nl.abc.nl/login?back=https://abc.nl/";
+    const shop = "https://nl.abc.nl/login?next=https://abc.nl/";
     expect(interstitialHost("https://abc.nl/", shop)).toBeUndefined();
     expect(interstitialHost("https://www.abc.nl/", shop)).toBeUndefined();
   });
