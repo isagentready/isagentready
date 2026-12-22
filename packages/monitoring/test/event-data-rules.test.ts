@@ -193,6 +193,30 @@ describe("Baseline options", () => {
     ).toEqual([]);
   });
 
+  it("selects the score checks and the access gate of 2027-01, and only offers the hygiene checks", () => {
+    const ids = ["ia.semantic-structure", "5.1", "1.8", "1.1", "1.4", "2.1"];
+    const choices = (version: string) =>
+      Arr.map(
+        checkOptions(
+          Arr.map(ids, (id) => checkpoint(id, "pass")),
+          version,
+        ),
+        (option) => [option.id, option.eligible, option.selected],
+      );
+    expect(choices("2027-01")).toEqual([
+      ["1.1", true, true],
+      ["1.8", true, true],
+      ["5.1", true, false],
+      ["ia.semantic-structure", true, true],
+    ]);
+    expect(choices("2026-10-30")).toEqual([
+      ["1.1", true, true],
+      ["1.8", true, true],
+      ["2.1", true, true],
+      ["5.1", true, true],
+    ]);
+  });
+
   it.effect("marks a baseline as old after 30 days, not at 30 days", () =>
     Effect.gen(function* () {
       const setup = yield* verifiedSite("old-baseline.example.com");

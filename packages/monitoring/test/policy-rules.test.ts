@@ -230,6 +230,11 @@ describe("Policy profiles", () => {
     expect(required("1.11", "ai_search_visibility", "2027-01")).toEqual(refused);
     expect(required("2.1", "stable_core", "2026-10-30")).toEqual([]);
     expect(required("2.1", "stable_core", "2027-01")).toEqual(refused);
+    // The overall score takes the checks that give the score, the access gate and the hygiene checks.
+    expect(required("ia.semantic-structure", "stable_core", "2027-01")).toEqual([]);
+    expect(required("1.8", "stable_core", "2027-01")).toEqual([]);
+    expect(required("5.1", "stable_core", "2027-01")).toEqual([]);
+    expect(required("1.4", "stable_core", "2027-01")).toEqual(refused);
     // 1.2 is new in the profile. The semantic structure is a new checkpoint.
     expect(required("1.2", "browser_agent_usability", "2026-10-30")).toEqual(refused);
     expect(required("1.2", "browser_agent_usability", "2027-01")).toEqual([]);
