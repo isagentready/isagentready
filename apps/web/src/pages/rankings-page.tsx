@@ -70,7 +70,10 @@ const Stats = ({ stats }: { readonly stats: RankingsView["stats"] }): ReactEleme
   </p>
 );
 
-/** The share of each grade, from the lowest to the highest. A phone does not show it. */
+/**
+ * The share of each grade, from the lowest to the highest, with its letter below it. A small share
+ * keeps the width of its letter. A phone does not show the bar.
+ */
 const GradeMixBar = ({ mix }: { readonly mix: GradeMix }): ReactElement => (
   <div
     role="img"
@@ -79,18 +82,18 @@ const GradeMixBar = ({ mix }: { readonly mix: GradeMix }): ReactElement => (
   >
     <span className="uppercase tracking-[0.08em]">{m.web_grade_mix_9f54b324()}</span>
     <span className="flex gap-[3px]">
-      {mix.map(({ grade, websites }) => (
-        <span
-          key={grade}
-          className={`h-2.5 basis-0 rounded-[2px] ${gradeFills[grade] ?? "bg-base-300"}`}
-          style={{ flexGrow: websites }}
-        />
-      ))}
-    </span>
-    <span className="flex justify-between">
-      {mix.map(({ grade }) => (
-        <span key={grade}>{grade}</span>
-      ))}
+      {mix
+        .filter(({ websites }) => websites > 0)
+        .map(({ grade, websites }) => (
+          <span
+            key={grade}
+            className="flex min-w-2.5 basis-0 flex-col items-center gap-2"
+            style={{ flexGrow: websites }}
+          >
+            <span className={`h-2.5 w-full rounded-[2px] ${gradeFills[grade] ?? "bg-base-300"}`} />
+            {grade}
+          </span>
+        ))}
     </span>
   </div>
 );
