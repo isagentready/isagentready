@@ -88,6 +88,16 @@ export type OutcomeStatus = "scored" | "not_measurable" | "incomplete";
 /** How a checkpoint was measured in one scan. */
 export type Measurement = "measured" | "not_measured" | "not_applicable";
 
+/**
+ * What a checkpoint judges:
+ *
+ * - `page`: the scanned page, from its HTML, its headers or its status.
+ * - `origin`: a fixed location of the origin or a DNS record. The scanned page
+ *   can still decide whether the checkpoint applies.
+ * - `site`: a fact about the site that the checker reads from the home page.
+ */
+export type CheckpointScope = "page" | "origin" | "site";
+
 /** One checkpoint of a version. */
 export interface VersionCheckpoint {
   /** The id that the checker writes: the legacy id, or the stable id of a merged checkpoint. */
@@ -96,6 +106,7 @@ export interface VersionCheckpoint {
   /** The ids of the earlier versions that this checkpoint covers. */
   readonly legacyIds: ReadonlyArray<string>;
   readonly evidence: EvidenceCategory;
+  readonly scope: CheckpointScope;
   readonly role: CheckpointRole;
   /** The headline category, for a `headline` checkpoint only. */
   readonly category: HeadlineCategoryId | null;
