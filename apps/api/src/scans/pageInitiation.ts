@@ -149,8 +149,7 @@ const planOf = (
  * Units go back only when no page scan exists. D1 can commit a batch and
  * still report an error, so a read of the page scan id decides. When that
  * read fails too, the units stay taken: the error costs the client one unit,
- * never a free scan. When another request already replaced the stored page
- * scan, its units stay taken and the plan counts as lost.
+ * never a free scan. A page scan from that read can have ended already.
  */
 const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUnavailable, R>) =>
   Effect.gen(function* () {
@@ -170,10 +169,7 @@ const create = <R>(plan: PageScanPlan, refund: Effect.Effect<void, ScanServiceUn
     }
     const stored = yield* pageScanning.getScanDetail(scanId).pipe(Effect.mapError(() => error));
     if (Option.isSome(stored)) {
-      return Option.filter(
-        stored,
-        ({ scan }) => scan.status === "pending" || scan.status === "running",
-      );
+      return stored;
     }
     yield* refund;
     return yield* error;
@@ -216,7 +212,18 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
     if (prepared.kind === "replace") {
       yield* publishReplaced(prepared.orphan.id);
     }
-    yield* startWorkflow(workflows, created.value.scan.id);
+    const { scan } = created.value;
+    if (scan.status !== "pending" && scan.status !== "running") {
+      // The read came late: another request replaced this page scan. This request already
+      // paid for one page scan, so it reuses the current one and never creates a second one.
+      const current = yield* prepare(page, settings);
+      return current.kind === "reuse"
+        ? ({ _tag: "Done", result: current.result } satisfies Attempt)
+        : yield* new ScanCreationFailed({ reason: "active_page_scan_changed" });
+    }
+    // A page scan can still end before this start. Its workflow then finds a row that is not
+    // active and does nothing, as for a site scan.
+    yield* startWorkflow(workflows, scan.id);
     return { _tag: "Done", result: { ...created.value, state: "created" } } satisfies Attempt;
   });
 

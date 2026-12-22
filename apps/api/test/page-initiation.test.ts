@@ -426,6 +426,39 @@ describe("page scan faults", () => {
     ),
   );
 
+  it.effect("a request whose page scan was replaced and ended creates no second page scan", () =>
+    withRecorder((recorder) =>
+      Effect.gen(function* () {
+        const orphanId = yield* orphanOf(recorder);
+        const services = yield* Effect.context<TestServices>();
+        const pageScanning = yield* PageScanning;
+        const error = yield* Effect.flip(
+          lostAnswer({
+            getScanDetail: (scanId) =>
+              Effect.gen(function* () {
+                yield* TestClock.adjust("61 seconds");
+                const next = yield* Effect.orDie(initiatePageScan(DOCS, other, settings()));
+                yield* pageScanning.cancelScan(next.scan.id);
+                return yield* pageScanning.getScanDetail(scanId);
+              }).pipe(Effect.provide(services)),
+          }),
+        );
+        expect(error).toMatchObject({
+          _tag: "@isagentready/api/ScanCreationFailed",
+          reason: "active_page_scan_changed",
+        });
+        // The first page scan, its replacement by this request, and the one of the other client.
+        expect(yield* countOf("page_scans")).toBe(3);
+        expect(unitsTaken(recorder, ipBucket)).toBe(2);
+        expect(unitsTaken(recorder, siteBucket)).toBe(3);
+        // The subscribers of each replaced page scan see one failure.
+        const failed = yield* Ref.get(recorder.updates);
+        expect(failed).toHaveLength(2);
+        expect(Arr.map(failed, (entry) => entry.scanId)).toContain(orphanId);
+      }),
+    ),
+  );
+
   it.effect("the units stay taken when the result of the batch stays unknown", () =>
     withRecorder((recorder) =>
       Effect.gen(function* () {
