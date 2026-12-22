@@ -7266,6 +7266,34 @@
           "het antwoord is geen 4xx-antwoord met een JSON-contenttype en leesbare JSON"
         ]
       }
+    },
+    {
+      "id": "scanner_the_api_catalog_names_an_api_a0fb0805",
+      "context": null,
+      "msgid": "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus noemt een API-beschrijving op een andere origin. De scanner leest alleen documenten op de gescande origin, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_names_only_web_1adf1d35",
+      "context": null,
+      "msgid": "the OpenAPI document names only web files, not an API path",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het OpenAPI-document noemt alleen webbestanden, geen API-pad"
+        ]
+      }
     }
   ]
 }

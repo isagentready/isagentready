@@ -173,8 +173,7 @@ const documentedPaths = (spec: JsonObject): ReadonlyArray<ReadonlyArray<string>>
 /**
  * `common_path_prefix/1`: the longest common directory prefix of the
  * largest group of documented paths that share a first segment, shortened
- * until no route has a path parameter right after it. `undefined` stands
- * for the raise of `Map.keys/1` on a `paths` value that is not a map.
+ * until no route has a path parameter right after it.
  */
 const commonPathPrefix = (segmentLists: ReadonlyArray<ReadonlyArray<string>>): string => {
   const groups = new Map<string | undefined, Array<ReadonlyArray<string>>>();

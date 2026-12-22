@@ -287,6 +287,7 @@ export const reasonCodeFamilies: ReadonlyArray<ReasonCodeFamily> = [
       "cross_origin_api_server",
       "invalid_server_url",
       "json_without_error_fields_or_wrong_status",
+      "no_api_path",
       "non_json_error",
       "paths_not_a_map",
     ],

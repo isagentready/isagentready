@@ -269,6 +269,7 @@ const causeMessages: Readonly<Record<string, string>> = {
   modern_discovery_error: "the discovery request returned an error",
   modern_protocol_header_mismatch: "the protocol header does not match",
   modern_session_header_not_allowed: "the server sends a session header that is not allowed",
+  no_api_path: "the OpenAPI document names only web files, not an API path",
   no_safe_unauthenticated_get: "the API has no safe GET request without authentication",
   non_json_error: "the response is not a 4xx response with a JSON content type and readable JSON",
   not_advertised: "the catalog is not advertised",
