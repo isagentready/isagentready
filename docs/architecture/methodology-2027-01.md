@@ -60,7 +60,7 @@ A fatal page fetch error (timeout, DNS failure, refused connection, an open port
 | 2.4 | `ia.entity-linking` | kept | 5 | when the page has JSON-LD | Same rule. | P |
 | 2.6 | `ia.schema-validation` | kept | 5 | when the page has JSON-LD | Same rule. | P |
 | 2.7 | `ia.faq-schema` | changed | 5 | when the page shows a FAQ or has FAQPage | The text match ignores quote styles and invisible characters. The schema covers the FAQ when it has at least as many different questions as the FAQ region. It can leave out a heading around the items that ends with a question mark, on a level that no item has: the title above the first item, or a few headings. A heading that only links to another page is no FAQ. | P |
-| 2.8 | `ia.author-attribution` | kept | 5 | editorial pages | Same rule, with the page kind of 2.3. | P |
+| 2.8 | `ia.author-attribution` | changed | 5 | editorial pages | Same rule. The page kind comes from the corrected rule of 2.3. | P |
 | 2.9 | `ia.trust-pages` | changed | 5 | always | Same rule. The page fetches run at the same time with a deadline of 5 seconds that does not depend on another probe. A fetch past that deadline leaves the judged pages; when no fetch completes, the result is `skip` with `not_measured_timeout`. | P, O for the judged pages. |
 
 ### 1.5 Interaction (headline, weight 15)
@@ -129,7 +129,7 @@ None of these parts has points or a percentage. The report shows the status of e
 | 4.1 | `ia.webmcp-declarative` | informational | changed | Accept `execute` as a method of the tool object. Identify a Shopify adapter separately from a verified tool definition. Identify declarative form annotations as part of the explainer. The script sources resolve as in a browser: against the page URL, or against a `<base>` element before the script. A data block, a `nomodule` script and a script inside a `<template>` do not count. | P, O for the script sources |
 | 4.7 | `ia.webmcp-form-quality` | informational | kept | The 10-character minimum stays a hint. | P |
 | 4.9 | `ia.interactive-surface-coverage` | informational | changed | Applies only when the page has a WebMCP signal (4.1 or 4.7 not skip). Else skip. | P |
-| 5.10 | `ia.tool-definition-security` | informational | kept | Same rule. | P |
+| 5.10 | `ia.tool-definition-security` | informational | changed | Same rule. A tool with `execute` as a method counts, as in 4.1. | P |
 | 5.11 | `ia.auto-submit-risk` | informational | changed | Applies only when the page has a WebMCP signal. Else skip. | O. Evidence: 165 recorded scans pass 5.11 and only 13 of them have a WebMCP tool; the rule rewarded a fact that does not apply (PR 154). |
 | 4.12 to 4.15, 4.27 | commerce ids | informational | kept | Same rule. | P |
 | 4.16 | `ia.ap2` | informational | changed | Read the AP2 reference URI from `capabilities.extensions[].uri`. Identify older top-level declarations as legacy. | P |

@@ -64,6 +64,8 @@ export const changelog202701: ChangelogEntry = {
     "ia.aria-hidden",
     "ia.widget-state",
     "ia.api-errors",
+    "ia.author-attribution",
+    "ia.tool-definition-security",
   ],
   retired: [
     "ia.agents-md",
