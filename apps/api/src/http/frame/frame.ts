@@ -20,13 +20,13 @@ import * as HttpServerError from "effect/http/HttpServerError";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { linkHeader } from "../../discovery/agentResources.ts";
 import { baseUrlOf, siteForHost } from "../../discovery/sites.ts";
 import { ParsedBody, parseBody } from "./body.ts";
+import { defectLogFields } from "./defect.ts";
 import { errorFormat } from "./negotiation.ts";
 import { isUnroutedApiPath, unroutedAnswer } from "../unrouted.ts";
 import { apiNotFound, endpointError } from "./problem.ts";
@@ -101,20 +101,12 @@ const route = <E, R>(
     Effect.catchDefect((defect) =>
       Effect.as(
         Effect.logError("Request failed").pipe(
-          Effect.annotateLogs({ defect: defectKind(defect), path: redactPath(path) }),
+          Effect.annotateLogs({ ...defectLogFields(defect), path: redactPath(path) }),
         ),
         internalError(request),
       ),
     ),
   );
-
-/** The tag or the class name of a defect: never its message, which can hold request data. */
-const defectKind = (defect: unknown): string => {
-  if (Predicate.isObject(defect) && Predicate.isString(defect["_tag"])) {
-    return defect["_tag"];
-  }
-  return defect instanceof Error ? defect.name : typeof defect;
-};
 
 type Headers = Readonly<Record<string, string>>;
 

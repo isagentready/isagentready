@@ -5,7 +5,10 @@
  * `ProblemController` fallback.
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
+import * as References from "effect/References";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -487,6 +490,35 @@ describe("review findings", () => {
         expect(asJson.headers.get("x-request-id")).not.toBeNull();
         const asHtml = yield* get(path, { accept: "*/*" });
         expect(yield* text(asHtml)).toBe("Internal Server Error");
+      }),
+    ),
+  );
+
+  it.effect("the log of a database defect names the operation and the kind of failure", () =>
+    run(
+      Effect.gen(function* () {
+        const lines: Array<Readonly<Record<string, unknown>>> = [];
+        const capture = Logger.layer([
+          Logger.make(({ message, fiber }) => {
+            lines.push({
+              message: Arr.join(Arr.map(Arr.ensure(message), String), " "),
+              ...fiber.getRef(References.CurrentLogAnnotations),
+            });
+          }),
+        ]);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DROP TABLE monitored_sites`;
+        const path = "/api/v1/monitoring/sites/00000000-0000-4000-8000-000000000000";
+        yield* get(path, { accept: "application/json" }).pipe(Effect.provide(capture));
+        expect(Arr.filter(lines, (line) => line["message"] === "Request failed")).toEqual([
+          {
+            message: "Request failed",
+            defect: "@isagentready/db/DatabaseError",
+            operation: expect.any(String),
+            failure: "other",
+            path,
+          },
+        ]);
       }),
     ),
   );

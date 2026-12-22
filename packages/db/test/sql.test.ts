@@ -2,9 +2,22 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import type * as SqlConnection from "effect/sql/SqlConnection";
+import * as SqlError from "effect/sql/SqlError";
+import type * as Statement from "effect/sql/Statement";
 import * as Str from "effect/String";
-import { makeDatabase, MAX_STATEMENT_BYTES, SCHEMA_MISMATCH_MESSAGE } from "../src/Sql.ts";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { DatabaseError } from "../src/Errors.ts";
+import {
+  databaseFailureKind,
+  makeDatabase,
+  MAX_STATEMENT_BYTES,
+  SCHEMA_MISMATCH_MESSAGE,
+  sqliteContext,
+} from "../src/Sql.ts";
 import { databaseLayer } from "./support/layers.ts";
 
 const Count = Schema.Struct({ n: Schema.Int });
@@ -73,4 +86,136 @@ describe("the errors of a row that does not match its schema", () => {
       ]);
     }).pipe(Effect.provide(databaseLayer)),
   );
+});
+
+/**
+ * A connection whose first `failures` statements fail with the D1 text `message`. It counts
+ * each statement that reaches it.
+ */
+const faultyDatabase = (message: string, failures: number) => {
+  const state = { calls: 0 };
+  const fail = (_sql: string) => {
+    state.calls += 1;
+    return state.calls <= failures
+      ? Effect.fail(
+          new SqlError.SqlError({
+            reason: new SqlError.UnknownError({
+              cause: new Error(message),
+              message: "Failed to execute statement",
+              operation: "execute",
+            }),
+          }),
+        )
+      : Effect.succeed([{ n: 1 }]);
+  };
+  const connection: SqlConnection.Connection = {
+    execute: fail,
+    executeRaw: fail,
+    executeStream: () => Stream.empty,
+    executeValues: (sql) => Effect.map(fail(sql), () => [[1]]),
+    executeValuesUnprepared: (sql) => Effect.map(fail(sql), () => [[1]]),
+    executeUnprepared: fail,
+  };
+  const batch = {
+    run: (statements: ReadonlyArray<Statement.Statement<unknown>>) =>
+      Effect.map(
+        Effect.forEach(statements, (statement) => fail(statement.compile()[0])),
+        (results) => results,
+      ),
+  };
+  return {
+    state,
+    database: Effect.flatMap(sqliteContext({ connection, batch, driver: "test" }), (context) =>
+      Effect.provide(makeDatabase, context),
+    ),
+  };
+};
+
+const overloaded = "D1 DB is overloaded. Requests queued for too long.";
+
+describe("a transient D1 failure of a read", () => {
+  it.effect("runs the read again after a short delay and returns its rows", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase(overloaded, 2);
+      const db = yield* database;
+      const fiber = yield* Effect.forkChild(db.all("test.read", Count, db.sql`SELECT 1 AS n`));
+      yield* TestClock.adjust("5 seconds");
+      const rows = yield* Fiber.join(fiber);
+      expect(rows).toEqual([{ n: 1 }]);
+      expect(state.calls).toBe(3);
+    }),
+  );
+
+  it.effect("gives up after three more attempts and keeps the D1 text in the error", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase("Network connection lost.", 10);
+      const db = yield* database;
+      const fiber = yield* Effect.forkChild(
+        Effect.flip(db.first("test.read", Count, db.sql`SELECT 1 AS n`)),
+      );
+      yield* TestClock.adjust("1 minute");
+      const error = yield* Fiber.join(fiber);
+      expect(state.calls).toBe(4);
+      expect(error).toMatchObject({
+        _tag: "@isagentready/db/DatabaseError",
+        operation: "test.read",
+      });
+      expect(databaseFailureKind(error)).toBe("connection_lost");
+    }),
+  );
+
+  it.effect("retries a batch of reads, but never a write", () =>
+    Effect.gen(function* () {
+      const reads = faultyDatabase(overloaded, 1);
+      const readDb = yield* reads.database;
+      const fiber = yield* Effect.forkChild(
+        readDb.batch("test.batch", [readDb.sql`SELECT 1 AS n`, readDb.sql`SELECT 2 AS n`]),
+      );
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(fiber);
+      expect(reads.state.calls).toBe(3);
+
+      const writes = faultyDatabase(overloaded, 1);
+      const writeDb = yield* writes.database;
+      const failed = yield* Effect.flip(
+        writeDb.run("test.write", writeDb.sql`UPDATE batch_assertions SET ok = 1 RETURNING ok`),
+      );
+      expect(failed._tag).toBe("@isagentready/db/DatabaseError");
+      expect(writes.state.calls).toBe(1);
+
+      const mixed = faultyDatabase(overloaded, 1);
+      const mixedDb = yield* mixed.database;
+      yield* Effect.flip(
+        mixedDb.batch("test.batch", [
+          mixedDb.sql`SELECT 1 AS n`,
+          mixedDb.sql`DELETE FROM batch_assertions WHERE id = 2`,
+        ]),
+      );
+      expect(mixed.state.calls).toBe(1);
+    }),
+  );
+
+  it.effect("does not retry a failure that is not transient", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase("D1_ERROR: no such table: missing", 10);
+      const db = yield* database;
+      const error = yield* Effect.flip(db.all("test.read", Count, db.sql`SELECT 1 AS n`));
+      expect(state.calls).toBe(1);
+      expect(databaseFailureKind(error)).toBe("other");
+    }),
+  );
+});
+
+describe("the kind of a database failure", () => {
+  it("names each transient D1 failure and nothing else", () => {
+    const kind = (message: string) =>
+      databaseFailureKind(new DatabaseError({ operation: "test", message }));
+    expect(kind(`Failed to execute statement: D1_ERROR: ${overloaded}`)).toBe("overloaded");
+    expect(kind("D1 DB is overloaded. Too many requests queued.")).toBe("overloaded");
+    expect(kind("Network connection lost.")).toBe("connection_lost");
+    expect(kind("Internal error in D1 DB storage caused object to be reset.")).toBe("reset");
+    expect(kind("D1 DB reset because its code was updated.")).toBe("reset");
+    expect(kind("UNIQUE constraint failed: websites.domain")).toBe("other");
+    expect(kind(SCHEMA_MISMATCH_MESSAGE)).toBe("other");
+  });
 });
