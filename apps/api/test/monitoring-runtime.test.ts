@@ -9,6 +9,7 @@ import { sha256 } from "@isagentready/monitoring/Crypto";
 import { describe, expect, it } from "@effect/vitest";
 import { Monitoring } from "@isagentready/db/Monitoring";
 import { MonitoringSecrets, testSecrets } from "@isagentready/monitoring/Secrets";
+import { RECHECK_INTERVAL_MS } from "@isagentready/monitoring/Schedule";
 import { MonitoringConfig } from "@isagentready/monitoring/Services";
 import { HttpClientError, TransportError } from "effect/http/HttpClientError";
 import * as HttpClient from "effect/http/HttpClient";
@@ -619,6 +620,80 @@ describe("the monitoring queue consumer", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("counts one failed recheck for repeated alarms, and each recheck of the owner", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("repeated.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      const expiry = (yield* siteNow).ownership_expires_at ?? 0;
+      yield* TestClock.setTime(expiry - 6 * DAY);
+      yield* Ref.set(harness.dns, new Map());
+      const alarm: MonitoringMessage = { _tag: "SiteAlarm", siteId: setup.site.id };
+      yield* Effect.forEach([alarm, alarm, alarm], (message) => run(message, layer));
+      const queued = Arr.filter(
+        Arr.map(yield* Ref.get(ports.sent), (send) => send.message),
+        (message) => message._tag === "Recheck",
+      );
+      expect(queued).toHaveLength(3);
+      yield* Effect.forEach(queued, (message) => run(message, layer));
+      expect(yield* siteNow).toMatchObject({ status: "verified", ownership_failure_count: 1 });
+      // The next recheck of the alarm is due after the pause.
+      yield* TestClock.adjust(RECHECK_INTERVAL_MS);
+      yield* Effect.forEach(queued, (message) => run(message, layer));
+      expect(yield* siteNow).toMatchObject({ status: "verified", ownership_failure_count: 2 });
+      // A recheck that the owner asks for runs at once.
+      yield* run({ _tag: "Recheck", siteId: setup.site.id, attempt: 1 }, layer);
+      expect(yield* siteNow).toMatchObject({ status: "ownership_lost" });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("counts one failure when the site pauses before its queued rechecks run", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const setup = yield* verifiedSite("paused.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      const before = yield* siteNow;
+      yield* TestClock.setTime((before.ownership_expires_at ?? 0) - 6 * DAY);
+      yield* Ref.set(harness.dns, new Map());
+      const alarm: MonitoringMessage = { _tag: "SiteAlarm", siteId: setup.site.id };
+      yield* Effect.forEach([alarm, alarm, alarm], (message) => run(message, layer));
+      const queued = Arr.map(yield* Ref.get(ports.sent), (send) => send.message);
+      yield* monitoring.changeSite(yield* siteNow, { status: "paused" }, []);
+      yield* Effect.forEach(queued, (message) => run(message, layer));
+      expect(yield* siteNow).toMatchObject({ status: "paused", ownership_failure_count: 1 });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("runs a recheck again that the queue delivers again", () =>
+    Effect.gen(function* () {
+      const { ports, layer } = yield* portsOf;
+      const harness = yield* Harness;
+      const dead = Layer.succeed(DeadLetters, { send: () => Effect.void });
+      const setup = yield* verifiedSite("redelivered.example.com");
+      const monitoring = yield* Monitoring;
+      const siteNow = Effect.map(monitoring.getSite(setup.site.id), Option.getOrThrow);
+      yield* TestClock.setTime(((yield* siteNow).ownership_expires_at ?? 0) - 6 * DAY);
+      yield* Ref.set(harness.dns, new Map());
+      const body = { _tag: "Recheck", siteId: setup.site.id, attempt: 1, ifDue: true };
+      const deliver = (attempts: number) => {
+        const stream = Stream.make({ body, attempts, ack: () => {}, retry: () => {} });
+        return consumeBatch(stream, handleBody).pipe(Effect.provide(Layer.merge(layer, dead)));
+      };
+      yield* deliver(1);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 1 });
+      // Another message of the same pause does nothing. A redelivery follows a failure, so it runs.
+      yield* deliver(1);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 1 });
+      yield* deliver(2);
+      expect(yield* siteNow).toMatchObject({ ownership_failure_count: 2 });
+      expect(yield* Ref.get(ports.sent)).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect(
     "re-enqueues stranded ownership_lost deliveries on Recheck retry and fiveMinuteSweep",
     () =>
@@ -667,6 +742,16 @@ describe("the monitoring queue consumer", () => {
         // Retrying Recheck after ownership_lost must still emit the unsent delivery.
         yield* run({ _tag: "Recheck", siteId: setup.site.id, attempt: 1 }, layer);
         expect(tags(yield* Ref.get(ports.sent))).toContain("EmailDelivery");
+        // The repeated message of an alarm does the same.
+        yield* Ref.set(ports.sent, []);
+        const repeated = {
+          _tag: "Recheck",
+          siteId: setup.site.id,
+          attempt: 2,
+          ifDue: true,
+        } as const;
+        yield* run(repeated, layer);
+        expect(tags(yield* Ref.get(ports.sent))).toContain("EmailDelivery");
         // If that message were also lost, fiveMinuteSweep picks up unsent pending deliveries.
         yield* Ref.set(ports.sent, []);
         yield* TestClock.adjust(11 * 60_000);
@@ -681,6 +766,7 @@ describe("the monitoring queue consumer", () => {
       const seen: Array<string> = [];
       const makeItem = (id: string) => ({
         body: { _tag: id },
+        attempts: 1,
         ack: () => outcomes.push(`ack:${id}`),
         retry: () => outcomes.push(`retry:${id}`),
       });
