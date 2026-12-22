@@ -49,13 +49,27 @@ const listNull = (node: Json): Json => {
     : node;
 };
 
-/** Adds `nullable: true`, except when an `enum` without `null` already excludes `null`. */
-const markNullable = (node: Json): Json => {
-  const values = node["enum"];
-  return Arr.isArray(values) && !Arr.contains(values, null) ? node : { ...node, nullable: true };
+/** Whether the `type` and the `enum` of a 3.1 schema permit `null`. An absent keyword does. */
+const permitsNull = (node: Json): boolean => {
+  const { type, enum: values } = node;
+  const typePermits =
+    type === undefined || type === "null" || (Arr.isArray(type) && Arr.contains(type, "null"));
+  return typePermits && (!Arr.isArray(values) || Arr.contains(values, null));
 };
 
-/** `anyOf: [X, {type: "null"}]` to X with `nullable: true`, and `null` in the `enum` of X. */
+/** Moves the only branch besides `null` into the schema that holds the union. */
+const mergeBranch = (branch: unknown, outer: Json): Json => {
+  if (!Predicate.isObject(branch)) {
+    return outer;
+  }
+  return "$ref" in branch ? { ...outer, allOf: [branch] } : { ...branch, ...outer };
+};
+
+/**
+ * `anyOf: [X, {type: "null"}]` to X with `nullable: true`, and `null` in the
+ * `enum` of X. The keywords next to `anyOf` also apply: when they exclude
+ * `null`, the result is not nullable.
+ */
 const liftNullable = (node: Json): Json => {
   const key = unionKey(node);
   const members = key === undefined ? [] : node[key];
@@ -64,27 +78,26 @@ const liftNullable = (node: Json): Json => {
   }
   const rest = Arr.filter(members, (member) => !isNullSchema(member));
   const { [key]: _members, ...outer } = node;
-  const [only] = rest;
-  if (rest.length !== 1) {
-    return markNullable({ ...outer, [key]: rest });
+  const merged = rest.length === 1 ? mergeBranch(rest[0], outer) : { ...outer, [key]: rest };
+  if (permitsNull(outer)) {
+    return listNull({ ...merged, nullable: true });
   }
-  if (!Predicate.isObject(only)) {
-    return markNullable(outer);
-  }
-  return markNullable(
-    "$ref" in only ? { ...outer, allOf: [only] } : { ...listNull(only), ...outer },
-  );
+  const { nullable: _nullable, ...notNullable } = merged;
+  return notNullable;
 };
 
-/** `type: ["string", "null"]` to `type: "string"` with `nullable: true`. */
+/** `type: ["string", "null"]` to `type: "string"`, with `nullable: true` when `null` is permitted. */
 const liftTypeArray = (node: Json): Json => {
   const type = node["type"];
   if (!Arr.isArray(type)) {
     return node;
   }
   const rest = Arr.filter(type, (entry) => entry !== "null");
-  const converted = { ...node, type: rest.length === 1 ? rest[0] : rest };
-  return rest.length < type.length ? markNullable(converted) : converted;
+  return {
+    ...node,
+    type: rest.length === 1 ? rest[0] : rest,
+    ...(permitsNull(node) ? { nullable: true } : {}),
+  };
 };
 
 const applyMarkers = (node: Json): Json => {
