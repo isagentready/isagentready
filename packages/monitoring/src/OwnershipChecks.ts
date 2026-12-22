@@ -46,9 +46,11 @@ import {
   proofUrl,
   type RecheckOutcome,
   inRecheckPause,
+  proofStillCounts,
   recheckChange,
   siteChallenge,
   transportProofFailure,
+  verifiedChange,
 } from "./Ownership.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { issueToken } from "./Tokens.ts";
@@ -174,19 +176,6 @@ const siteProofOutcome = (
       : fileOutcome(yield* fileProof(input));
   });
 
-/**
- * Checks the stored proof of a site and records the outcome: a pass renews
- * the ownership for 30 days, the third exact failure loses it (with the
- * `ownership_lost` event and alert), an operational failure moves only the
- * check time. Port of `verify_ownership/2`.
- *
- * Trigger: the site Durable Object alarm at `Schedule.ownershipRecheckAt`,
- * an owner request (`requestOwnedRecheck`), or the API `verify` endpoint, as
- * a queue message `{ siteId }`. Retry: an `operational` outcome may retry 3
- * times (`OwnershipVerificationJob`, `max_attempts: 3`); every outcome is
- * safe to repeat, because the batch fails when the site changed after the
- * read (`changed`).
- */
 /** The unsent alert deliveries of a site that already lost ownership. */
 const unsentAlert = (
   site: MonitoredSiteRow | null,
@@ -208,6 +197,50 @@ const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError,
     return { kind: "changed", deliveries: yield* unsentAlert(site) };
   });
 
+/** A valid proof tries its write again at most this many times after a conflict. */
+const RENEWAL_RETRIES = 3;
+
+/**
+ * Stores a valid proof after its write lost the compare-and-set, for example
+ * to a check that got a temporary fault. It reads the site again and decides
+ * again for that row. The write checks each field of that row, so a change
+ * after the read gives a new conflict. `checked` is the row of the proof
+ * request: a proof that does not count for the new row is not stored.
+ */
+const renewAfterConflict = (
+  checked: MonitoredSiteRow,
+  retries: number,
+): Effect.Effect<RecheckResult, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    if (retries === 0) {
+      return yield* changedResult(checked.id);
+    }
+    const monitoring = yield* Monitoring;
+    const current = Option.getOrNull(yield* monitoring.getSite(checked.id));
+    const now = yield* Clock.currentTimeMillis;
+    if (current === null || !proofStillCounts(checked, current, now)) {
+      return { kind: "changed", deliveries: yield* unsentAlert(current) };
+    }
+    const { changes, events } = yield* verifiedChange(current, now);
+    return yield* monitoring
+      .changeSite(
+        current,
+        changes,
+        Arr.map(events, (event) => ({ ...event, occurredAt: now })),
+      )
+      .pipe(
+        Effect.map((site): RecheckResult => ({
+          kind: "checked",
+          outcome: { kind: "verified" },
+          site,
+          deliveries: [],
+        })),
+        Effect.catchTag("@isagentready/db/BatchConflict", () =>
+          renewAfterConflict(checked, retries - 1),
+        ),
+      );
+  });
+
 /**
  * True when a repeated message must not check the site again. The site can
  * pause or expire while its message waits, so the status does not count.
@@ -217,6 +250,20 @@ const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError,
 const isEarly = (site: MonitoredSiteRow, now: number): boolean =>
   site.status !== "ownership_lost" && inRecheckPause(site.ownership_checked_at, now);
 
+/**
+ * Checks the stored proof of a site and records the outcome: a pass renews
+ * the ownership for 30 days, the third exact failure loses it (with the
+ * `ownership_lost` event and alert), an operational failure moves only the
+ * check time. Port of `verify_ownership/2`.
+ *
+ * Trigger: the site Durable Object alarm at `Schedule.ownershipRecheckAt`,
+ * an owner request (`requestOwnedRecheck`), or the API `verify` endpoint, as
+ * a queue message `{ siteId }`. Retry: an `operational` outcome may retry 3
+ * times (`OwnershipVerificationJob`, `max_attempts: 3`); every outcome is
+ * safe to repeat, because the batch fails when the site changed after the
+ * read. A failure then gives `changed`. A valid proof goes to
+ * `renewAfterConflict`.
+ */
 export const recheckOwnership = (
   siteId: string,
   { ifDue = false }: { readonly ifDue?: boolean } = {},
@@ -274,7 +321,11 @@ export const recheckOwnership = (
           });
     return yield* written.pipe(
       Effect.map((result): RecheckResult => ({ kind: "checked", outcome, ...result })),
-      Effect.catchTag("@isagentready/db/BatchConflict", () => changedResult(siteId)),
+      Effect.catchTag("@isagentready/db/BatchConflict", () =>
+        outcome.kind === "verified"
+          ? renewAfterConflict(site, RENEWAL_RETRIES)
+          : changedResult(siteId),
+      ),
     );
   });
 
