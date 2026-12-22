@@ -121,15 +121,31 @@ describe("the host context", () => {
         locale: "nl-NL",
         styles: { variables: { "--font-sans": "Inter" } },
         containerDimensions: { maxWidth: 400, maxHeight: "600" },
+        safeAreaInsets: { top: 12, bottom: "8", left: -4 },
       },
     });
     host.say({
       method: "ui/notifications/host-context-changed",
       params: { theme: "sepia", containerDimensions: { width: 300 } },
     });
+    const safeArea = { top: 12, right: 0, bottom: 0, left: 0 };
     expect(host.contexts).toEqual([
-      { theme: "dark", locale: "nl-NL", fontSans: "Inter", maxWidth: 400, maxHeight: null },
-      { theme: null, locale: "nl-NL", fontSans: "Inter", maxWidth: null, maxHeight: null },
+      {
+        theme: "dark",
+        locale: "nl-NL",
+        fontSans: "Inter",
+        maxWidth: 400,
+        maxHeight: null,
+        safeArea,
+      },
+      {
+        theme: null,
+        locale: "nl-NL",
+        fontSans: "Inter",
+        maxWidth: null,
+        maxHeight: null,
+        safeArea,
+      },
     ]);
   });
 });

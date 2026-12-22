@@ -1,0 +1,311 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from "@effect/vitest";
+import { type Fields, fieldsOf, listOf } from "../src/values.ts";
+import { config, contentOf, results, startHost } from "./support/app-host.ts";
+
+const { en, nl } = config.copy;
+
+const olderError = {
+  content: [{ type: "text", text: "The latest scan uses another report contract." }],
+  isError: true,
+};
+
+/** The view with a report on the screen. */
+const withReport = async (result: unknown = results["v4"], hostContext: Fields = {}) => {
+  const host = startHost();
+  await host.connect(hostContext);
+  await host.openSite("isagentready.com");
+  await host.answer(result);
+  return host;
+};
+
+beforeEach(() => {
+  document.documentElement.removeAttribute("data-theme");
+  document.documentElement.removeAttribute("style");
+});
+
+describe("Home", () => {
+  it("opens without a tool call, also after the result of an entry tool", async () => {
+    const host = startHost();
+    expect(host.state()).toBe("home");
+    await host.connect();
+    await host.say({
+      method: "ui/notifications/tool-result",
+      params: { content: [], structuredContent: { entry: "global" } },
+    });
+    expect(host.state()).toBe("home");
+    expect(host.text("h1")).toBe(en.headline);
+    expect(host.calls()).toEqual([]);
+  });
+
+  it("refuses a bad address with a text at the field, and keeps the input", async () => {
+    const host = startHost();
+    await host.connect();
+    await host.openSite("not a site");
+    const field = host.root.querySelector("input");
+    expect(field?.value).toBe("not a site");
+    expect(field?.getAttribute("aria-invalid")).toBe("true");
+    const described = field?.getAttribute("aria-describedby") ?? "";
+    expect(host.text(`#${described}`)).toBe(en.badAddress);
+    expect(document.activeElement).toBe(field);
+    expect(host.calls()).toEqual([]);
+  });
+
+  it("reads a report with Enter, but not while an input method composes a text", async () => {
+    const host = startHost();
+    await host.connect();
+    host.type("https://isagentready.com/en");
+    const field = host.root.querySelector("input");
+    field?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true }));
+    expect(host.calls()).toEqual([]);
+    await host.press("Enter", field);
+    expect(host.state()).toBe("report loading");
+    expect(host.calls()).toMatchObject([
+      {
+        name: "get_scan_results",
+        args: { domain: "isagentready.com", contract_version: "4.0", locale: "en" },
+      },
+    ]);
+  });
+
+  it("lists each opened site with its score, and opens it again", async () => {
+    const host = await withReport();
+    await host.click(".back");
+    expect(host.state()).toBe("home");
+    const report = contentOf("v4");
+    expect(host.all(".site-name")).toEqual(["isagentready.com"]);
+    expect(host.text(".site-score")).toBe(`${String(report["overall_score"])}`);
+    expect(host.text(".site .tile")).toBe(report["letter_grade"]);
+    await host.click(".site");
+    expect(host.state()).toBe("report loading");
+    expect(host.calls()).toHaveLength(2);
+  });
+
+  it("waits for the connection before it asks the host", async () => {
+    const host = startHost();
+    await host.openSite("isagentready.com");
+    expect(host.state()).toBe("report loading");
+    expect(host.calls()).toEqual([]);
+    await host.connect();
+    expect(host.calls()).toHaveLength(1);
+  });
+});
+
+describe("Report", () => {
+  it("shows each number of the tool result as it is", async () => {
+    const report = contentOf("v4");
+    const host = await withReport();
+    expect(host.state()).toBe("report report");
+    expect(host.text(".score-value")).toBe(String(report["overall_score"]));
+    expect(host.text(".score-card .tile")).toBe(report["letter_grade"]);
+
+    const categories = listOf(report["categories"]).map(fieldsOf);
+    expect(host.all(".categories .row-title")).toEqual(categories.map((item) => item["label"]));
+    expect(host.all(".percentage")).toEqual(
+      categories
+        .filter((item) => item["state"] === "scored")
+        .map((item) => `${String(item["percentage"])}%`),
+    );
+    const checkpoints = categories.flatMap((item) => listOf(item["checkpoints"]).map(fieldsOf));
+    const points = checkpoints.map((item) =>
+      typeof item["score"] === "number" && typeof item["max_score"] === "number"
+        ? `${item["score"]}/${item["max_score"]}`
+        : en.notApplicable,
+    );
+    expect(host.all(".check-points").toSorted()).toEqual(points.toSorted());
+
+    const issues = listOf(report["issues"]).map(fieldsOf).slice(0, 5);
+    expect(host.all(".fixes .row-title")).toEqual(issues.map((item) => item["name"]));
+    expect(host.all(".gain")).toEqual(
+      issues.map((item) => `+${String(fieldsOf(item["score_impact"])["score_delta"])}`),
+    );
+
+    // No other number is in the page: each one is in the tool result or in a text of the catalog.
+    const known = `${JSON.stringify(report)} /100 ${host.text(".meta")} ${host.all(".row-meta").join(" ")}`;
+    const texts = [...host.root.querySelectorAll("*")]
+      .filter((node) => node.childElementCount === 0)
+      .flatMap((node) => (node.textContent ?? "").match(/\d+(?:\.\d+)?/gu) ?? []);
+    expect(texts.length).toBeGreaterThan(20);
+    for (const number of texts) {
+      expect(known).toContain(number);
+    }
+  });
+
+  it("puts the pin and the bars at the values of the report", async () => {
+    const report = contentOf("v4");
+    const host = await withReport();
+    expect(host.root.querySelector<HTMLElement>(".pin")?.style.left).toBe(
+      `${String(report["overall_score"])}%`,
+    );
+    const widths = [...host.root.querySelectorAll<HTMLElement>(".bar > span")].map(
+      (bar) => bar.style.width,
+    );
+    expect(widths).toEqual(host.all(".percentage"));
+  });
+
+  it("shows a text of a site as a text", async () => {
+    const hostile = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
+    const report = contentOf("v4");
+    const issues = listOf(report["issues"]).map((item) => ({
+      ...fieldsOf(item),
+      name: hostile,
+      evidence: hostile,
+      fix: { summary: hostile, steps: [{ action: hostile, code_example: hostile }] },
+    }));
+    const host = await withReport({ structuredContent: { ...report, issues } });
+    expect(host.text(".fixes .row-title")).toBe(hostile);
+    expect(host.text(".fixes pre")).toBe(hostile);
+    expect(host.root.querySelector("script, [onerror], .fixes img")).toBeNull();
+  });
+
+  it("shows no score for a site that cannot be measured", async () => {
+    const host = await withReport(results["blocked"]);
+    expect(host.text(".notice h2")).toBe(en.notMeasurable);
+    expect(host.root.querySelector(".score-value, .tile, .percentage")).toBeNull();
+    expect(host.status()).toContain(en.notMeasurable);
+  });
+
+  it("shows no score for an incomplete scan", async () => {
+    const outcome = { status: "incomplete" };
+    const host = await withReport({ structuredContent: { ...contentOf("v4"), outcome } });
+    expect(host.text(".notice h2")).toBe(en.incomplete);
+    expect(host.root.querySelector(".score-value")).toBeNull();
+  });
+
+  it("asks for contract 3.2 after an error for contract 4.0, and shows no categories", async () => {
+    const host = await withReport(olderError);
+    expect(host.calls().map((call) => call.args["contract_version"])).toEqual(["4.0", "3.2"]);
+    await host.answer(results["v3"]);
+    expect(host.state()).toBe("report report");
+    expect(host.text(".notice h2")).toBe(en.older);
+    expect(host.text(".score-value")).toBe(String(contentOf("v3")["overall_score"]));
+    expect(host.root.querySelector(".categories")).toBeNull();
+  });
+
+  it("shows the text of the tool when both contracts give an error, and tries again", async () => {
+    const host = await withReport(olderError);
+    await host.answer({ content: [{ type: "text", text: "Second error" }], isError: true });
+    expect(host.state()).toBe("report failed");
+    expect(host.text(".message p")).toBe(olderError.content[0]?.text);
+    await host.click(".message-actions .button");
+    expect(host.state()).toBe("report loading");
+    await host.answer(results["v4"]);
+    expect(host.state()).toBe("report report");
+  });
+
+  it("shows the states without a report", async () => {
+    const host = await withReport(results["notFound"]);
+    expect([host.state(), host.text("h2")]).toEqual(["report not_found", en.noScan]);
+    expect(host.status()).toBe(en.noScan);
+    const running = await withReport(results["started"]);
+    expect([running.state(), running.text("h2")]).toEqual(["report running", en.running]);
+    const other = await withReport({ structuredContent: { some: "value" } });
+    expect([other.state(), other.text(".message p")]).toEqual(["report failed", en.noAnswer]);
+  });
+
+  it("opens a report that the host sends", async () => {
+    const host = startHost();
+    await host.connect();
+    await host.say({ method: "ui/notifications/tool-result", params: fieldsOf(results["v4"]) });
+    expect(host.state()).toBe("report report");
+    expect(host.calls()).toEqual([]);
+    await host.click(".back");
+    expect(host.all(".site-name")).toEqual(["isagentready.com"]);
+  });
+});
+
+describe("navigation", () => {
+  it("moves the focus to the heading, and goes back with the button and with Escape", async () => {
+    const host = await withReport();
+    expect(document.activeElement?.textContent).toBe("isagentready.com");
+    await host.press("Escape");
+    expect(host.state()).toBe("home");
+    expect(document.activeElement?.textContent).toBe(en.headline);
+    await host.press("Escape");
+    expect(host.state()).toBe("home");
+  });
+
+  it("ignores the answer for a screen that the person left", async () => {
+    const host = startHost();
+    await host.connect();
+    await host.openSite("isagentready.com");
+    await host.click(".back");
+    await host.answer(results["v4"]);
+    expect(host.state()).toBe("home");
+    expect(host.all(".site-name")).toEqual([]);
+    expect(host.status()).toBe("");
+  });
+
+  it("announces a report one time, in one polite live region", async () => {
+    const host = await withReport();
+    expect(host.root.querySelectorAll("[aria-live], [role=status], [role=alert]")).toHaveLength(1);
+    expect(host.status()).toContain("isagentready.com");
+    expect(host.status()).toContain(String(contentOf("v4")["overall_score"]));
+    await host.click(".back");
+    expect(host.status()).toBe("");
+  });
+
+  it("does nothing after the teardown", async () => {
+    const host = startHost();
+    await host.connect();
+    await host.openSite("isagentready.com");
+    const call = host.calls()[0];
+    await host.say({ id: 9, method: "ui/resource-teardown" });
+    const count = host.sent.length;
+    await host.say({ id: call?.id, result: fieldsOf(results["v4"]) });
+    expect(host.state()).toBe("report loading");
+    expect(host.sent).toHaveLength(count);
+  });
+});
+
+describe("the host", () => {
+  it("gives the theme, the font and the safe area", async () => {
+    const host = startHost();
+    await host.connect({
+      theme: "dark",
+      styles: { variables: { "--font-sans": "Host Sans" } },
+      safeAreaInsets: { top: 12, right: 0, bottom: 34, left: 0 },
+    });
+    const { dataset, style } = document.documentElement;
+    expect(dataset["theme"]).toBe("dark");
+    expect(style.getPropertyValue("--font")).toBe("Host Sans");
+    expect(style.getPropertyValue("--safe-top")).toBe("12px");
+    expect(style.getPropertyValue("--safe-bottom")).toBe("34px");
+  });
+
+  it("changes the language of the texts, and asks for the report in that language", async () => {
+    const host = await withReport(results["v4"], { locale: "nl-NL" });
+    expect(document.documentElement.lang).toBe("nl");
+    expect(host.calls()[0]?.args["locale"]).toBe("nl");
+    expect(host.text(".fixes h2")).toBe(nl.fixFirst);
+    await host.say({
+      method: "ui/notifications/host-context-changed",
+      params: { locale: "en-US" },
+    });
+    expect(host.text(".fixes h2")).toBe(en.fixFirst);
+    expect(host.calls().at(-1)?.args["locale"]).toBe("en");
+  });
+
+  it("opens a link of the site, and shows its address when it cannot", async () => {
+    const host = await withReport();
+    const link = host.root.querySelector<HTMLAnchorElement>("a.button");
+    expect(new URL(link?.href ?? "").origin).toBe(config.base);
+    await host.click("a.button");
+    const request = host.sent.at(-1);
+    expect(request).toMatchObject({ method: "ui/open-link", params: { url: link?.href } });
+    await host.say({ id: request?.["id"], error: { code: -32_000, message: "denied" } });
+    expect(host.text(".link-text")).toBe(link?.href);
+  });
+
+  it("links no other origin, also when the report names one", async () => {
+    for (const url of [
+      "//evil.isagentready.com/x",
+      "https://isagentready.com.evil/x",
+      "javascript:1",
+    ]) {
+      const host = await withReport({ structuredContent: { ...contentOf("v4"), report_url: url } });
+      const links = [...host.root.querySelectorAll("a")].map((link) => link.href);
+      expect(links).toEqual(["https://isagentready.com/en/scan/isagentready.com"]);
+    }
+  });
+});

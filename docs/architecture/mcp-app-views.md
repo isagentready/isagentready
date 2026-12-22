@@ -1,11 +1,16 @@
 # MCP App views
 
-`packages/mcp-app` holds the views that an MCP Apps host shows in an iframe. At this time there is one view: version 2 of the scorecard, `ui://isagentready/score-report-v2.html`.
+`packages/mcp-app` holds the views that an MCP Apps host shows in an iframe. There are two views:
+
+- The scorecard, version 2: `ui://isagentready/score-report-v2.html`. It shows the result of one tool call.
+- The app view: `ui://isagentready/app-v1.html`. A person opens it from the sidebar or from a tab of a conversation.
 
 | Part | Files |
 | --- | --- |
 | The bridge client | `src/bridge.ts` |
 | The scorecard | `src/scorecard/` |
+| The app view | `src/app/` |
+| The code that both views use | `src/config.ts`, `src/dom.ts`, `src/format.ts`, `src/size.ts`, `src/values.ts`, `src/tokens.css` |
 | The HTML for the Worker | `src/views.ts` and the generated `src/views.json` |
 | The build | `scripts/views.ts`, `scripts/build.ts`, `scripts/vite-plugin.ts` |
 | The fake host | `fake-host/` |
@@ -33,9 +38,48 @@ The HTML has one slot for a JSON config. The Worker fills the slot for each requ
 
 The package does not use the SDK `@modelcontextprotocol/ext-apps`. Measured on 2026-12-22 with version 2.2.0 and esbuild: a minimal view with the SDK is 220 KB minified (59 KB with gzip). The complete scorecard is 17 KB (7 KB with gzip). The size limit of a host is not known. The license of the SDK (MIT, in transition to Apache-2.0) is not the reason.
 
+## The app view
+
+The variable `MCP_APP_ENABLED` turns the app view on. The default is off. With the variable off, the server has no entry tool and no resource of the app view, and no public document names them. `apps/api/test/mcp-app-view.test.ts` checks this.
+
+With the variable on, the tool list has two entry tools. Both open the same resource:
+
+| Tool | Entry point (`_meta["openai/ui"].entrypoints`) |
+| --- | --- |
+| `open_scanner` | `global` |
+| `open_scanner_in_chat` | `thread` |
+
+An entry tool takes no arguments, reads no data and starts no scan. Its text is for a client that shows no views.
+
+The view has two screens:
+
+- **Home** has the address field and the sites that the person opened in this instance.
+- **Report** shows the report of one domain, or its state: loading, not found, running, failed, incomplete or not measurable.
+
+| Module | Task |
+| --- | --- |
+| `app.ts` | Connects the bridge, the state and the screens |
+| `state.ts` | The state: the screens from Home to the current one, and the opened sites |
+| `report.ts` | Reads a tool result into the data of a screen |
+| `home.ts`, `report-view.ts`, `ui.ts` | Draw a screen |
+
+Rules of the view:
+
+- All data comes from the tools of the server, through the host. The view shows each number as the tool gives it, and computes no score, percentage or grade.
+- Each text of a scanned site goes into the page as `textContent`, never as HTML.
+- The view asks for report contract 4.0. When the tool answers with an error, the view asks one time for contract 3.2. A scan of an older methodology then shows without categories.
+- The state is in memory only. The view writes no storage and no cookie.
+- An answer names its screen with a number. The view ignores an answer for a screen that is gone.
+- The address field is no `form`. A host gives the iframe no `allow-forms`, and the browser then drops the submit event.
+- "Back" and Escape go to the screen before. The focus goes to the heading of the new screen. One polite live region announces a result.
+
+The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
+
+The app view is not verified in ChatGPT. The tests use the fake host.
+
 ## The fake host
 
-`fakeHostPage` of `@isagentready/mcp-app/fake-host` gives a page that acts as a host for one view. The iframe has the sandbox `allow-scripts` and the default content security policy of the specification. A strict host sends nothing before `ui/notifications/initialized`. The setup gives the tool result, the host context, the capabilities and the answer to each request, with a delay or without an answer.
+`fakeHostPage` of `@isagentready/mcp-app/fake-host` gives a page that acts as a host for one view. The iframe has the sandbox `allow-scripts` and the content security policy of the specification, with the `resourceDomains` of the setup. A strict host sends nothing before `ui/notifications/initialized`. The setup gives the tool result, the host context, the capabilities and the answer to each request, with a delay or without an answer. A `sequence` gives each call its own answer.
 
 `test/fixtures/tool-results.json` holds one recorded tool result for each state, for domains of the product only. `apps/api/test/mcp-view-fixtures.test.ts` fails when a field of the current results is not in the recording, or the reverse. The header of that test has the command for a new recording.
 

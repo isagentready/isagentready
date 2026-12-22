@@ -50,7 +50,7 @@ import type { ProgressSink } from "../scans/pipeline.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import { publicDomain } from "../scans/target.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
-import type { McpScope } from "./agentContract.ts";
+import { APP_ENTRIES, type McpScope } from "./agentContract.ts";
 import { monitoringTool } from "./monitoringTools.ts";
 import { toolError, toolJson } from "./results.ts";
 import { type Fields, isFields } from "./protocol.ts";
@@ -509,6 +509,23 @@ const withReportOptions =
       : run(args, options.success, context);
   };
 
+/**
+ * An entry tool of the app view. It reads no data and takes no quota. The text
+ * is for a client that shows no views.
+ */
+const openApp =
+  (name: keyof typeof APP_ENTRIES): Tool =>
+  (_args, context) =>
+    Effect.succeed({
+      content: [
+        {
+          type: "text",
+          text: `IsAgentReady measures how well AI agents can find, read and use a website. This client shows no view, so use the tools scan_website and get_scan_results, or open ${baseUrlOf(context.site)}.`,
+        },
+      ],
+      structuredContent: { entry: APP_ENTRIES[name] },
+    });
+
 /** `dispatch_tool/4`: each tool of the MCP channel. */
 const TOOLS: Readonly<Record<string, Tool>> = {
   scan_website: withReportOptions((args, options, context) =>
@@ -524,6 +541,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   get_rankings: (args) => getRankings(args),
   compare_websites: (args, context) =>
     compareWebsites(text(args, "url_a"), text(args, "url_b"), context),
+  open_scanner: openApp("open_scanner"),
+  open_scanner_in_chat: openApp("open_scanner_in_chat"),
   get_monitoring_history: ownerTool("get_monitoring_history"),
   get_monitoring_diff: ownerTool("get_monitoring_diff"),
   get_monitoring_policy: ownerTool("get_monitoring_policy"),

@@ -52,7 +52,19 @@ export interface HostContext {
   readonly fontSans: string | null;
   readonly maxWidth: number | null;
   readonly maxHeight: number | null;
+  /** The edges in pixels that the host covers. */
+  readonly safeArea: Readonly<Record<"top" | "right" | "bottom" | "left", number>>;
 }
+
+/** The context before the host gives one. */
+export const emptyContext: HostContext = {
+  theme: null,
+  locale: null,
+  fontSans: null,
+  maxWidth: null,
+  maxHeight: null,
+  safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+};
 
 /** One text block of the model context. */
 interface ContextBlock {
@@ -199,12 +211,20 @@ const readContext = (context: Fields): HostContext => {
   const theme = context["theme"];
   const variables = fieldsOf(fieldsOf(context["styles"])["variables"]);
   const limits = fieldsOf(context["containerDimensions"]);
+  const insets = fieldsOf(context["safeAreaInsets"]);
+  const inset = (side: string): number => Math.max(0, numberOf(insets[side]) ?? 0);
   return {
     theme: theme === "light" || theme === "dark" ? theme : null,
     locale: stringOf(context["locale"]),
     fontSans: stringOf(variables["--font-sans"]) || null,
     maxWidth: numberOf(limits["maxWidth"]),
     maxHeight: numberOf(limits["maxHeight"]),
+    safeArea: {
+      top: inset("top"),
+      right: inset("right"),
+      bottom: inset("bottom"),
+      left: inset("left"),
+    },
   };
 };
 

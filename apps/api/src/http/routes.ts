@@ -19,12 +19,11 @@ import { benchmarkPageRoutes } from "../pages/benchmarkRoute.ts";
 import { comparePageRoute } from "../pages/compareRoute.ts";
 import { rankingsPageRoutes } from "../pages/rankingsRoute.ts";
 import { seedRoute } from "../scanPage/testSeed.ts";
-import type { InitiationSettings } from "../scans/initiation.ts";
 import type { TestRoutes } from "../config/testLane.ts";
 import { IsAgentReadyApi } from "./Api.ts";
 import { ApiNegotiation } from "./frame/negotiation.ts";
 import { apiHandlers } from "./handlers/apiHandlers.ts";
-import type { RouteRequirements } from "./services.ts";
+import type { RouteRequirements, RouteSettings } from "./services.ts";
 
 /**
  * Router options shared by the Worker and its HTTP tests.
@@ -37,7 +36,7 @@ export const workerRouterConfig: Partial<FindMyWay.RouterConfig> = {
 
 /** The routes of the Worker. `testRoutes` adds the routes of a test lane. */
 export const workerRoutes = (
-  settings: InitiationSettings,
+  settings: RouteSettings,
   testRoutes: TestRoutes,
 ): Layer.Layer<
   never,
@@ -52,7 +51,7 @@ export const workerRoutes = (
   Layer.mergeAll(
     HttpApiBuilder.layer(IsAgentReadyApi).pipe(Layer.provide(apiHandlers(settings))),
     badgeRoute,
-    discoveryRoutes,
+    discoveryRoutes(settings.mcpApp),
     faviconRoute,
     a2aRoutes(settings),
     rankingsPageRoutes,

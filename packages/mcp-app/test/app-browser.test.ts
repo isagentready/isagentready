@@ -1,0 +1,263 @@
+/** The app view in Chromium, in the fake host: layout, accessibility, keyboard and motion. */
+import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { type Browser, chromium, type Frame, type Page } from "playwright";
+import { fakeHostPage, type FakeHostSetup, type HostReply } from "../fake-host/page.ts";
+import { type Fields, fieldsOf, listOf } from "../src/values.ts";
+import { appHtml } from "../src/views.ts";
+import recorded from "./fixtures/tool-results.json" with { type: "json" };
+
+const SITE = "https://isagentready.com";
+const READ = "tools/call get_scan_results";
+const WAIT = { timeout: 10_000 };
+const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+const results = fieldsOf(recorded);
+const result = (name: string): HostReply => ({ kind: "result", result: fieldsOf(results[name]) });
+const toolError: HostReply = {
+  kind: "result",
+  result: { content: [{ type: "text", text: "Another contract" }], isError: true },
+};
+
+/** What the host answers, and the state that the view then shows. */
+interface Scenario {
+  readonly reply: HostReply;
+  readonly state: string;
+}
+
+const SCENARIOS: Readonly<Record<string, Scenario>> = {
+  report: { reply: result("v4"), state: "report" },
+  older: { reply: { kind: "sequence", replies: [toolError, result("v3")] }, state: "report" },
+  "not measurable": { reply: result("blocked"), state: "report" },
+  "not found": { reply: result("notFound"), state: "not_found" },
+  running: { reply: result("started"), state: "running" },
+  loading: { reply: { kind: "silent" }, state: "loading" },
+  failed: { reply: { kind: "error", code: -32_000, message: "x" }, state: "failed" },
+};
+
+const setupOf = (reply: HostReply, hostContext: Fields = {}, before = ""): FakeHostSetup => ({
+  view: appHtml(SITE),
+  protocol: {
+    mode: "strict",
+    toolInput: {},
+    toolResult: { content: [], structuredContent: { entry: "global" } },
+  },
+  hostContext: { theme: "light", locale: "en-US", ...hostContext },
+  hostCapabilities: { openLinks: {} },
+  resourceDomains: [SITE],
+  replies: { [READ]: reply },
+  before,
+});
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await chromium.launch();
+}, 60_000);
+afterAll(() => browser.close());
+
+interface View {
+  readonly page: Page;
+  readonly frame: Frame;
+  /** Each script error, and each error text of the console except a missing favicon. */
+  readonly errors: ReadonlyArray<string>;
+}
+
+const openView = async (
+  setup: FakeHostSetup,
+  options: { readonly width?: number; readonly reducedMotion?: "reduce" } = {},
+): Promise<View> => {
+  const context = await browser.newContext({
+    viewport: { width: 820, height: 860 },
+    reducedMotion: options.reducedMotion ?? "no-preference",
+  });
+  const page = await context.newPage();
+  const errors: Array<string> = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("Failed to load resource")) {
+      errors.push(message.text());
+    }
+  });
+  // The tests use no network. Without the image, the favicon stays a letter.
+  await page.route(`${SITE}/**`, (route) => route.abort());
+  await page.setContent(fakeHostPage(setup));
+  await page.evaluate(
+    (width) => document.body.style.setProperty("--view-width", `${width}px`),
+    options.width ?? 400,
+  );
+  const frame = await (await page.waitForSelector("iframe")).contentFrame();
+  if (frame === null) {
+    return Promise.reject(new Error("The host has no view"));
+  }
+  await frame.waitForSelector("html[data-theme]", WAIT);
+  return { page, frame, errors };
+};
+
+const waitForState = (frame: Frame, state: string): Promise<unknown> =>
+  frame.waitForSelector(`#app[data-state="${state}"]`, WAIT);
+
+const openSite = async (frame: Frame, state: string): Promise<void> => {
+  await frame.fill("#website", "isagentready.com");
+  await frame.click(".address button");
+  await waitForState(frame, state);
+};
+
+/** The rules that axe finds broken, with the element. */
+const violations = async (frame: Frame): Promise<ReadonlyArray<string>> => {
+  await frame.evaluate(axe);
+  const report: unknown = await frame.evaluate(() =>
+    Reflect.apply(Reflect.get(Reflect.get(window, "axe"), "run"), undefined, [document]),
+  );
+  return listOf(fieldsOf(report)["violations"]).map((item) => {
+    const { id, nodes } = fieldsOf(item);
+    return `${String(id)}: ${listOf(nodes)
+      .map((node) => String(fieldsOf(node)["html"]))
+      .join(", ")}`;
+  });
+};
+
+const closeView = (view: View): Promise<void> => view.page.context().close();
+
+describe("each state of the app view", () => {
+  const themes = ["light", "dark"] as const;
+  const locales = ["en-US", "nl-NL"] as const;
+
+  /** Checks the screen at each width: no overflow, no broken rule of axe. */
+  const checkScreen = async ({ page, frame }: View, name: string): Promise<void> => {
+    for (const width of [320, 400, 760]) {
+      await page.evaluate(
+        (value) => document.body.style.setProperty("--view-width", `${value}px`),
+        width,
+      );
+      await frame.waitForFunction((value) => document.documentElement.clientWidth === value, width);
+      const overflow = await frame.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${name} at ${width}`).toBe(0);
+      if (width !== 400) {
+        expect(await violations(frame), `${name} at ${width}`).toEqual([]);
+      }
+    }
+  };
+
+  for (const theme of themes) {
+    for (const locale of locales) {
+      it.concurrent(`fits and passes axe in ${theme}, ${locale}`, async () => {
+        const names = Object.keys(SCENARIOS);
+        await Promise.all(
+          names.map(async (name) => {
+            const scenario = SCENARIOS[name];
+            if (scenario === undefined) {
+              return;
+            }
+            const view = await openView(setupOf(scenario.reply, { theme, locale }), {
+              reducedMotion: "reduce",
+            });
+            if (name === "report") {
+              await checkScreen(view, "home");
+              await view.frame.fill("#website", "not a site");
+              await view.frame.click(".address button");
+              await checkScreen(view, "home with a refused address");
+            }
+            await openSite(view.frame, scenario.state);
+            await view.frame.evaluate(() =>
+              document.querySelectorAll("details").forEach((details) => {
+                details.open = true;
+              }),
+            );
+            await checkScreen(view, name);
+            if (name === "report") {
+              await view.frame.click(".back");
+              await checkScreen(view, "home with a site");
+            }
+            expect(view.errors, name).toEqual([]);
+            await closeView(view);
+          }),
+        );
+      }, 90_000);
+    }
+  }
+});
+
+describe("the app view", () => {
+  it("works with the keyboard only, in a sandbox that allows no forms", async () => {
+    const view = await openView(setupOf(result("v4")));
+    const { page, frame } = view;
+    await frame.focus("#website");
+    await page.keyboard.type("isagentready.com");
+    await page.keyboard.press("Enter");
+    await waitForState(frame, "report");
+    const focused = (): Promise<string> =>
+      frame.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    expect(await focused()).toBe("isagentready.com");
+
+    await page.keyboard.press("Tab");
+    expect(await frame.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
+    const outline = await frame.evaluate(() => {
+      const style = getComputedStyle(document.activeElement ?? document.body);
+      return [style.outlineStyle, style.outlineWidth];
+    });
+    expect(outline).toEqual(["solid", "2px"]);
+    await page.keyboard.press("Enter");
+    expect(await frame.locator("details[open]").count()).toBe(1);
+
+    await page.keyboard.press("Escape");
+    await frame.waitForSelector('#app[data-screen="home"]', WAIT);
+    expect(await focused()).toBe("Is this site ready for AI agents?");
+    await frame.focus(".site");
+    await page.keyboard.press("Enter");
+    await waitForState(frame, "report");
+    await page.keyboard.press("Shift+Tab");
+    expect(await focused()).toBe("Back");
+    await page.keyboard.press("Enter");
+    await frame.waitForSelector('#app[data-screen="home"]', WAIT);
+    await closeView(view);
+  }, 30_000);
+
+  it("moves nothing when the person asks for less motion", async () => {
+    const animations = async (reducedMotion?: "reduce"): Promise<number> => {
+      const view = await openView(
+        setupOf({ kind: "silent" }),
+        reducedMotion === undefined ? {} : { reducedMotion },
+      );
+      await openSite(view.frame, "loading");
+      const count = await view.frame.evaluate(() => document.getAnimations().length);
+      await closeView(view);
+      return count;
+    };
+    expect(await animations()).toBeGreaterThan(0);
+    expect(await animations("reduce")).toBe(0);
+  }, 30_000);
+
+  it("writes no storage and no cookie", async () => {
+    // The sandbox throws on each access. The view must work, and must not try.
+    const before = `window.touched = [];
+      for (const name of ["localStorage", "sessionStorage", "indexedDB"]) {
+        Object.defineProperty(window, name, { get() { window.touched.push(name); return undefined; } });
+      }
+      Object.defineProperty(document, "cookie", {
+        get() { window.touched.push("cookie"); return ""; }, set() { window.touched.push("cookie"); } });`;
+    const view = await openView(setupOf(result("v4"), {}, before));
+    await openSite(view.frame, "report");
+    await view.frame.click(".back");
+    expect(await view.frame.evaluate(() => Reflect.get(window, "touched"))).toEqual([]);
+    await closeView(view);
+  }, 30_000);
+
+  it("shows the favicon of the site, and the first letter without an image", async () => {
+    const view = await openView(setupOf(result("v4")));
+    await openSite(view.frame, "report");
+    expect(await view.frame.textContent(".favicon")).toBe("I");
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await view.page.route(`${SITE}/favicon/isagentready.com`, (route) =>
+      route.fulfill({ body: png, contentType: "image/png" }),
+    );
+    await view.frame.click(".back");
+    await view.frame.waitForSelector(".favicon img", WAIT);
+    await closeView(view);
+  }, 30_000);
+});

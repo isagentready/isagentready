@@ -9,13 +9,20 @@
  *   the reason, not a score.
  * - It follows the theme of the host.
  */
-import { connectBridge, type HostContext, type HostPort, parseToolResult } from "../bridge.ts";
+import {
+  connectBridge,
+  emptyContext,
+  type HostContext,
+  type HostPort,
+  parseToolResult,
+} from "../bridge.ts";
 import { languageOf } from "../config.ts";
+import { showAddress } from "../dom.ts";
 import { sizeReporter } from "../size.ts";
 import { type Fields, fieldsOf, isFields, stringOf } from "../values.ts";
 import { type Card, cardOf } from "./card.ts";
 import type { ScorecardConfig } from "./config.ts";
-import { cardView, type RenderContext, showAddress, text } from "./render.ts";
+import { cardView, type RenderContext, text } from "./render.ts";
 
 /** Starts the scorecard in `root` with the messages of `port`. */
 export const startScorecard = (
@@ -24,13 +31,7 @@ export const startScorecard = (
   port: HostPort,
 ): void => {
   const page = document.documentElement;
-  let context: HostContext = {
-    theme: null,
-    locale: null,
-    fontSans: null,
-    maxWidth: null,
-    maxHeight: null,
-  };
+  let context: HostContext = emptyContext;
   /** The locale of the tool call or of the report. It wins from the locale of the host. */
   let reportLocale: string | null = null;
   let card: Card = { kind: "waiting" };

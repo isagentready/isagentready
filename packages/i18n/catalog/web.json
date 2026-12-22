@@ -11080,6 +11080,258 @@
           "Geen problemen met prioriteit."
         ]
       }
+    },
+    {
+      "id": "web_is_this_site_ready_for_ai_fa2d1579",
+      "context": null,
+      "msgid": "Is this site ready for AI agents?",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Is this site ready for AI agents?"
+        ],
+        "nl": [
+          "Is deze site klaar voor AI-agents?"
+        ]
+      }
+    },
+    {
+      "id": "web_see_the_grade_of_a_website_169d22a4",
+      "context": null,
+      "msgid": "See the grade of a website and what to fix first.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "See the grade of a website and what to fix first."
+        ],
+        "nl": [
+          "Bekijk het cijfer van een website en wat je eerst moet verbeteren."
+        ]
+      }
+    },
+    {
+      "id": "web_show_report_9a11e2a8",
+      "context": null,
+      "msgid": "Show report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Show report"
+        ],
+        "nl": [
+          "Toon rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_enter_a_website_address_for_example_8a154473",
+      "context": null,
+      "msgid": "Enter a website address, for example example.com.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Enter a website address, for example example.com."
+        ],
+        "nl": [
+          "Vul het adres van een website in, bijvoorbeeld example.com."
+        ]
+      }
+    },
+    {
+      "id": "web_sites_you_opened_65c229b7",
+      "context": null,
+      "msgid": "Sites you opened",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Sites you opened"
+        ],
+        "nl": [
+          "Geopende sites"
+        ]
+      }
+    },
+    {
+      "id": "web_reading_the_report_d3960b08",
+      "context": null,
+      "msgid": "Reading the report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Reading the report"
+        ],
+        "nl": [
+          "Het rapport wordt gelezen"
+        ]
+      }
+    },
+    {
+      "id": "web_report_of_domain_is_ready_45b5d4f2",
+      "context": null,
+      "msgid": "Report of %{domain} is ready.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Report of %{domain} is ready."
+        ],
+        "nl": [
+          "Het rapport van %{domain} is klaar."
+        ]
+      }
+    },
+    {
+      "id": "web_this_site_has_no_report_at_1bab7d48",
+      "context": null,
+      "msgid": "This site has no report at this moment.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This site has no report at this moment."
+        ],
+        "nl": [
+          "Deze site heeft op dit moment geen rapport."
+        ]
+      }
+    },
+    {
+      "id": "web_a_scan_of_this_site_is_05320ca6",
+      "context": null,
+      "msgid": "A scan of this site is running",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A scan of this site is running"
+        ],
+        "nl": [
+          "Er loopt een scan van deze site"
+        ]
+      }
+    },
+    {
+      "id": "web_the_report_shows_here_after_the_391bd1f1",
+      "context": null,
+      "msgid": "The report shows here after the scan is complete.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The report shows here after the scan is complete."
+        ],
+        "nl": [
+          "Het rapport staat hier zodra de scan klaar is."
+        ]
+      }
+    },
+    {
+      "id": "web_the_app_got_no_usable_answer_4534f79b",
+      "context": null,
+      "msgid": "The app got no usable answer. Try again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The app got no usable answer. Try again."
+        ],
+        "nl": [
+          "De app kreeg geen bruikbaar antwoord. Probeer het opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_open_on_isagentready_com_47ff8feb",
+      "context": null,
+      "msgid": "Open on isagentready.com",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Open on isagentready.com"
+        ],
+        "nl": [
+          "Open op isagentready.com"
+        ]
+      }
+    },
+    {
+      "id": "web_open_the_full_report_7a0587fd",
+      "context": null,
+      "msgid": "Open the full report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Open the full report"
+        ],
+        "nl": [
+          "Open het volledige rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_older_methodology_f4063f64",
+      "context": null,
+      "msgid": "Older methodology",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Older methodology"
+        ],
+        "nl": [
+          "Oudere methodologie"
+        ]
+      }
+    },
+    {
+      "id": "web_this_scan_used_an_older_methodology_873da36a",
+      "context": null,
+      "msgid": "This scan used an older methodology, so its score has no categories here.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This scan used an older methodology, so its score has no categories here."
+        ],
+        "nl": [
+          "Deze scan gebruikte een oudere methodologie. Daarom heeft de score hier geen categorieën."
+        ]
+      }
+    },
+    {
+      "id": "web_gain_up_to_points_points_a1a35f69",
+      "context": null,
+      "msgid": "Gain: up to %{points} points",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Gain: up to %{points} points"
+        ],
+        "nl": [
+          "Winst: tot %{points} punten"
+        ]
+      }
+    },
+    {
+      "id": "web_count_to_improve_a3346fae",
+      "context": null,
+      "msgid": "%{count} to improve",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{count} to improve"
+        ],
+        "nl": [
+          "%{count} te verbeteren"
+        ]
+      }
+    },
+    {
+      "id": "web_all_checks_passed_65533d2d",
+      "context": null,
+      "msgid": "All checks passed",
+      "plural": null,
+      "translations": {
+        "en": [
+          "All checks passed"
+        ],
+        "nl": [
+          "Alle controles geslaagd"
+        ]
+      }
     }
   ]
 }
