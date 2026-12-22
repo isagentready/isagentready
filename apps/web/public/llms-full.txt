@@ -83,6 +83,8 @@ This site implements several agent discovery surfaces that it reports, so it als
 - Methodology changelog: https://isagentready.com/api/v2/methodology/changelog
 - Checkpoint definitions: https://isagentready.com/api/v2/checkpoints
 - Scan with only the failing checkpoints and the full contract: https://isagentready.com/api/v1/scan/example.com?checkpoints=failing&include=contract
+- Page scan: POST https://isagentready.com/api/v2/page-scans with {"url": "https://example.com/docs/"}
+- Newest report of a page: https://isagentready.com/api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F
 - Agent guide: https://isagentready.com/AGENTS.md
 - Authentication: https://isagentready.com/auth.md
 - Developer hub: https://isagentready.com/en/developers
@@ -91,6 +93,8 @@ This site implements several agent discovery surfaces that it reports, so it als
 
 - scan_website(url): scan a website for AI agent readiness
 - get_scan_results(domain, only_failing?): retrieve the latest cached scan for a domain
+- scan_page(url, locale?): scan one page of a website
+- get_page_results(url, locale?, only_failing?): retrieve the latest report of a page
 - get_rankings(industry?, grade_range?, limit?): list ranked sites
 - compare_websites(url_a, url_b): start missing scans and compare methodology-compatible results
 - list_checkpoints(stage?, strength?, category?, ar?, version?, include_retired?): list checkpoint definitions
@@ -101,6 +105,19 @@ This site implements several agent discovery surfaces that it reports, so it als
 - get_monitoring_diff(site_id, run_id): inspect one readiness or standards change
 - get_monitoring_policy(site_id): read the expected baseline and requirements
 - get_monitoring_status(site_id): read the latest outcome and required action
+
+## Page scans
+
+A page scan checks one page of a website, for example a documentation page or a product page. Send the full URL of the page with its scheme. The scan removes the query and the fragment.
+
+1. Start the scan with `scan_page` or with `POST /api/v2/page-scans`. A page with a recent result gives its report at once.
+2. Poll with `get_page_results`, or request the `poll_url` of the answer. Wait the `Retry-After` seconds between two requests.
+3. Read `access_gate` first. When it is not null, the scanner could not read the page. Fix that problem first.
+4. Then read `issues`. Each issue has the stable `checkpoint_id`, `fix` and `verify`.
+
+A page report runs only the checkpoints that judge a page. It has no letter grade, and it does not change the result, the rank or the badge of the website. `site` holds the newest result of the website, or null. The report has its own contract, `schema_version: "page-1"`.
+
+Everyone who knows the URL of the page can read its report. Do not send a URL with a token or a private link in its path.
 
 ## Authentication
 

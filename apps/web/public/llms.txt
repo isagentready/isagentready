@@ -12,13 +12,14 @@ Use IsAgentReady when a task involves any of these jobs:
 
 - Auditing how ready a specific website or domain is for AI agents, AI search engines, or AI crawlers, and what to fix first.
 - Checking whether a site publishes agent discovery files (robots.txt AI rules, llms.txt, sitemap, Link headers, Content Signals, MCP server card, A2A agent card, Agent Skills, API catalog, OpenAPI).
+- Checking one page of a website, for example a documentation page or a product page, and what to fix on that page.
 - Comparing two domains, or ranking sites in an industry, on AI agent readiness.
 - Monitoring a domain you own for both readiness regressions and newly relevant standards or best practices, with email or webhook updates.
 - Getting a machine-readable readiness report to feed into a coding agent that will implement the fixes.
 
 Do not use it for: rendering-dependent accessibility audits, performance testing, security penetration testing, or scanning sites you do not have a legitimate interest in. Scans only fetch public pages and never submit forms.
 
-How to call it: use the MCP server (`scan_website`, `get_scan_results`, `get_rankings`, `get_checkpoint`, `list_checkpoints`, and owner-authorized read-only monitoring tools), the JSON API (`POST /api/v1/scan`, then poll the returned URL and wait the `Retry-After` seconds between polls), the A2A interface, or the CLI (`npx isagentready scan example.com`). Prefer `get_scan_results` before starting a new scan; results are cached.
+How to call it: use the MCP server (`scan_website`, `get_scan_results`, `get_rankings`, `get_checkpoint`, `list_checkpoints`, and owner-authorized read-only monitoring tools), the JSON API (`POST /api/v1/scan`, then poll the returned URL and wait the `Retry-After` seconds between polls), the A2A interface, or the CLI (`npx isagentready scan example.com`). Prefer `get_scan_results` before starting a new scan; results are cached. For one page, use the MCP tools `scan_page` and `get_page_results`, or `POST /api/v2/page-scans` with the full URL of the page.
 
 ## Creator
 
@@ -78,6 +79,7 @@ Separate panels do not change the score: emerging practices (llms.txt, Markdown 
 - [OpenAPI 3.0 spec](https://isagentready.com/openapi.json)
 - [Methodology (versioned spec, JSON)](https://isagentready.com/api/v2/methodology): Find, Read and Act stages, agentready.org practice mapping, no scoring weights
 - [Checkpoint definitions (JSON)](https://isagentready.com/api/v2/checkpoints): stable ids, strength, evidence type, fix steps and read-only verify commands
+- Page scans (JSON): `POST https://isagentready.com/api/v2/page-scans` with `{"url": "https://example.com/docs/"}` starts a scan of one page. Then poll the `poll_url` of the answer. `GET https://isagentready.com/api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F` gives the newest report of the page
 - [Methodology changelog (JSON)](https://isagentready.com/api/v2/methodology/changelog)
 - [Developer hub](https://isagentready.com/en/developers)
 - [Authentication guide (auth.md)](https://isagentready.com/auth.md)
