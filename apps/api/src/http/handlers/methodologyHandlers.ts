@@ -134,7 +134,7 @@ const listCheckpoints = Effect.gen(function* () {
       count: definitions.length,
       checkpoints: Arr.map(definitions, (definition) => ({
         ...definition,
-        aggregate: current.aggregate(definition.id),
+        aggregate: current.aggregate(definition),
       })),
     },
     { headers: { "cache-control": CHECKPOINT_CACHE } },
@@ -160,7 +160,7 @@ const getCheckpoint = (id: string) =>
     return Result.match(current.lookup(id, version.success), {
       onSuccess: (definition) =>
         jsonResponse(
-          { ...definition, aggregate: current.aggregate(definition.id) },
+          { ...definition, aggregate: current.aggregate(definition) },
           { headers: { "cache-control": CHECKPOINT_CACHE } },
         ),
       onFailure: (error) => {

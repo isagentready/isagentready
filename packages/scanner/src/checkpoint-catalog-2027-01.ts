@@ -15,6 +15,7 @@ import * as Str from "effect/String";
 import {
   arPractices,
   arSpecVersion,
+  CatalogLookupFailed,
   catalogVersions,
   type ChangelogEntry,
   changelog,
@@ -238,16 +239,17 @@ export const methodology202701Document = (
     checkpoints: definitions202701(base),
   });
 
-/** The id of each checkpoint in a benchmark snapshot, by stable id. */
-const rowIds: ReadonlyMap<string, string> = new Map(
-  Arr.map(version202701.checkpoints, (rule) => [rule.stableId, rule.id] as const),
-);
-
 /** The catalog queries that the public surfaces answer. */
-export type PublishedCatalog = Pick<
+export interface PublishedCatalog extends Pick<
   CheckpointCatalog,
-  "list" | "lookup" | "methodology" | "scoring" | "aggregate"
->;
+  "list" | "lookup" | "methodology" | "scoring"
+> {
+  /**
+   * The benchmark rates of a definition. Two versions can share a stable id
+   * and measure different things. The legacy id names the row of one of them.
+   */
+  readonly aggregate: (definition: Definition) => ReturnType<CheckpointCatalog["aggregate"]>;
+}
 
 /**
  * The catalog of the public surfaces: `2027-01` and every older version. A
@@ -265,15 +267,20 @@ export const publishedCatalog = (base: CheckpointCatalog): PublishedCatalog => {
           )
         : base.list(options),
     lookup: (id, version) => {
-      if (!isCurrent(version)) {
-        return base.lookup(id, version);
-      }
       const found = Arr.findFirst(
         definitions202701(base, true),
         (definition) => definition.id === id || definition.legacy_id === id,
       );
-      // An id that `2027-01` does not list resolves as in the version before it.
-      return found._tag === "Some" ? Result.succeed(found.value) : base.lookup(id);
+      if (isCurrent(version)) {
+        // An id that `2027-01` does not list resolves as in the version before it.
+        return found._tag === "Some" ? Result.succeed(found.value) : base.lookup(id);
+      }
+      // The older catalog does not know the ids that `2027-01` introduced.
+      return Result.mapError(base.lookup(id, version), (error) =>
+        error.reason === "not_found" && found._tag === "Some"
+          ? new CatalogLookupFailed({ reason: "not_in_version" })
+          : error,
+      );
     },
     methodology: (version) =>
       isCurrent(version)
@@ -281,7 +288,7 @@ export const publishedCatalog = (base: CheckpointCatalog): PublishedCatalog => {
         : base.methodology(version),
     scoring: (version) =>
       isCurrent(version) ? Result.succeed(scoring202701(base)) : base.scoring(version),
-    aggregate: (id) => base.aggregate(rowIds.get(id) ?? id),
+    aggregate: (definition) => base.aggregate(definition.legacy_id),
   };
 };
 

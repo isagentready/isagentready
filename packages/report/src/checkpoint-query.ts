@@ -103,7 +103,7 @@ const withAggregate = (
   definition: Definition,
 ): DefinitionWithAggregate => ({
   ...definition,
-  aggregate: catalog.aggregate(definition.id),
+  aggregate: catalog.aggregate(definition),
 });
 
 /** `list/1`: definitions with the filters stage, strength, category, ar, version and include_retired. */
