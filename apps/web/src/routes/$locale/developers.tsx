@@ -14,7 +14,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { useFragmentDetails } from "../../pages/fragment-details.ts";
 import { InkCode, InkCommand } from "../../pages/ink-code.tsx";
 import { MetaBar } from "../../pages/meta-bar.tsx";
-import { developerPage } from "../../pages/page-copy.ts";
+import { developerPage, pageScanDocs } from "../../pages/page-copy.ts";
 import { PageIntro, productPageClass, SectionIntro } from "../../pages/page-intro.tsx";
 import { shellSite, type PageContext } from "../../shell/context.ts";
 import { mcpPlatforms, skillPlatforms } from "../../shell/dev-tools.ts";
@@ -23,6 +23,8 @@ import { PageFooter } from "../../shell/page-layout.tsx";
 import { localeUrl } from "../../shell/site.ts";
 
 type DeveloperPage = ReturnType<typeof developerPage>;
+
+type PageScanDocs = ReturnType<typeof pageScanDocs>;
 
 const textClass = "text-sm leading-[22px] text-muted";
 
@@ -245,7 +247,25 @@ const Disclosure = ({
   </details>
 );
 
-const ReferenceList = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
+const PageScans = ({ docs }: { readonly docs: NonNullable<PageScanDocs> }): ReactElement => (
+  <Disclosure id="developer-page-scans" task="page-scans" title={docs.heading}>
+    <p>{docs.body}</p>
+    <InkCommand command={docs.startCommand} />
+    <p>{docs.poll}</p>
+    <p>{docs.latest}</p>
+    <InkCommand command={docs.latestCommand} />
+    <p>{docs.mcp}</p>
+    <p>{docs.privacy}</p>
+  </Disclosure>
+);
+
+const ReferenceList = ({
+  page,
+  pageScans,
+}: {
+  readonly page: DeveloperPage;
+  readonly pageScans: PageScanDocs;
+}): ReactElement => {
   const { copy } = page;
   return (
     <div className={`min-w-0 flex-1 divide-y divide-border px-5 py-2 sm:px-6 ${cardClass}`}>
@@ -267,6 +287,7 @@ const ReferenceList = ({ page }: { readonly page: DeveloperPage }): ReactElement
           ))}
         </dl>
       </Disclosure>
+      {pageScans === null ? null : <PageScans docs={pageScans} />}
       <Disclosure id="developer-protocols" task="protocols" title={copy.protocol_heading}>
         <p>{copy.protocol_body}</p>
       </Disclosure>
@@ -336,7 +357,8 @@ const CiCard = ({ page }: { readonly page: DeveloperPage }): ReactElement => {
 export const DevelopersView = ({ context }: { readonly context: PageContext }): ReactElement => {
   useFragmentDetails();
   const { locale } = context;
-  const page = developerPage(shellSite(context.shell).key, locale);
+  const site = shellSite(context.shell).key;
+  const page = developerPage(site, locale);
   const { copy } = page;
   return (
     <>
@@ -383,7 +405,7 @@ export const DevelopersView = ({ context }: { readonly context: PageContext }): 
             leadWidth="fit"
           />
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-            <ReferenceList page={page} />
+            <ReferenceList page={page} pageScans={pageScanDocs(site, locale)} />
             <CiCard page={page} />
           </div>
         </section>

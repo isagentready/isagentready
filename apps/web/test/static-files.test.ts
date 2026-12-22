@@ -27,6 +27,22 @@ describe("static files", () => {
     expect(text).not.toMatch(/A\+|\(30%\)|5 categories|stable-core headline/u);
   });
 
+  it.each(ownedFiles)("%s names the endpoints and the tools of a page scan that exist", (file) => {
+    const text = readFileSync(join(root, "apps/web/public", file), "utf8");
+    const contract = readFileSync(join(root, "apps/api/contract/page-scans.json"), "utf8");
+    const tools = readFileSync(join(root, "apps/api/src/mcp/pageTools.ts"), "utf8");
+    for (const path of ["/api/v2/page-scans", "/api/v2/page-scans/latest"]) {
+      expect(text).toContain(path);
+      expect(contract).toContain(`"${path}"`);
+    }
+    for (const tool of ["scan_page", "get_page_results"]) {
+      expect(text).toContain(tool);
+      expect(tools).toContain(tool);
+    }
+    // The page score is not public.
+    expect(text).not.toMatch(/page_score|page score/iu);
+  });
+
   it("lists the checkpoints of the methodology of new scans in the index of llms-full.txt", () => {
     const text = readFileSync(join(root, "apps/web/public/llms-full.txt"), "utf8");
     const start = text.indexOf(indexStart);

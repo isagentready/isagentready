@@ -6,6 +6,7 @@ import { ReadingProgress } from "../src/blog/reading-progress.tsx";
 import { BlogIndexView } from "../src/routes/$locale/blog/index.tsx";
 import { isNotFound } from "@tanstack/react-router";
 import { BlogPostView, Route as BlogPostRoute } from "../src/routes/$locale/blog/$slug.tsx";
+import { pageScanDocs } from "../src/pages/page-copy.ts";
 import { DevelopersView } from "../src/routes/$locale/developers.tsx";
 import { defaultShellConfig, type PageContext } from "../src/shell/context.ts";
 
@@ -201,5 +202,25 @@ describe("developers hub UX", () => {
     expect(html.match(/&quot;request_id&quot;: &quot;&lt;UUID&gt;&quot;/g)).toHaveLength(2);
     expect(html).toContain('id="developer-webhooks"');
     expect(html).toContain("x-isagentready-signature");
+  });
+
+  it("shows how to scan one page, on IsAgentReady only", () => {
+    const html = renderToStaticMarkup(<DevelopersView context={context} />);
+    const section = html.slice(html.indexOf('id="developer-page-scans"'));
+    const positions = [
+      "Scan one page",
+      "/api/v2/page-scans",
+      "poll_url",
+      "Retry-After",
+      "/api/v2/page-scans/latest",
+      "scan_page",
+      "get_page_results",
+      "Everyone who knows the URL of the page can read its report.",
+      'id="developer-protocols"',
+    ].map((text) => section.indexOf(text));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    expect(pageScanDocs("isagentready", "nl")?.heading).toBe("Eén pagina scannen");
+    expect(pageScanDocs("webmcpaudit", "en")).toBeNull();
   });
 });
