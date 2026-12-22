@@ -46,6 +46,14 @@ describe("exportEntrypoints", () => {
     }),
   );
 
+  it.effect("ignores a name that `exportEntrypoints` only inherits", () =>
+    Effect.gen(function* () {
+      const whole = entrypointOf({ toString: "whole export" });
+      const entrypoint = Object.assign(whole.entrypoint, { exportEntrypoints: {} });
+      expect(yield* resolve(entrypoint, "toString")).toBe("whole export");
+    }),
+  );
+
   it.effect("runs the init of the Worker for each export without an entrypoint of its own", () =>
     Effect.gen(function* () {
       const whole = entrypointOf({ Counter: "whole counter" });

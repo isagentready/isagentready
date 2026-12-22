@@ -19,17 +19,18 @@ index 5255142a606dae23b750a52e3674906bb8e61025..3fb9fbd8711145ad16c07e64b7bff84e
          return mapPlainData(value, ancestors, (child) => _stripEffects(child, ancestors));
      }
 diff --git a/lib/Workers/Worker.js b/lib/Workers/Worker.js
-index 5e31a455825f51766462167d808dfd8814e00667..9d1a8bb2808bc797609c90aea4b34f6930880cf1 100644
+index 5e31a455825f51766462167d808dfd8814e00667..54380e4420a2faaffa1a58e36a89495f1f24cd0b 100644
 --- a/lib/Workers/Worker.js
 +++ b/lib/Workers/Worker.js
-@@ -99,7 +99,9 @@ export const getWorkerExport = ({ entrypoint, stack, exportName, }, options) =>
+@@ -99,7 +99,10 @@ export const getWorkerExport = ({ entrypoint, stack, exportName, }, options) =>
      const exported = runtimeContext.pipe(Effect.flatMap((context) => context.exports), Effect.flatMap((exports) => Effect.isEffect(exports[exportName])
          ? exports[exportName]
          : Effect.succeed(exports[exportName])));
 -    const sharedBuild = getSharedBuild(entrypoint, stack, options);
 +    // The entrypoint can name a smaller entrypoint for one of its exports. An isolate that hosts only
 +    // that export then does not run the init of the whole Worker.
-+    const sharedBuild = getSharedBuild(entrypoint.exportEntrypoints?.[exportName] ?? entrypoint, stack, options);
++    const { exportEntrypoints = {} } = entrypoint;
++    const sharedBuild = getSharedBuild(Object.hasOwn(exportEntrypoints, exportName) ? exportEntrypoints[exportName] : entrypoint, stack, options);
      let built;
      const build = (pin) => {
          const promise = (built ??= sharedBuild(pin)
@@ -56,7 +57,7 @@ index 2d6c9cf9b2085802032b65257120087d9870808d..5832163f8493283c337b4ee1cb1b62cb
      return mapPlainData(value, ancestors, (child) => _stripEffects(child, ancestors));
    }
 diff --git a/src/Workers/Worker.ts b/src/Workers/Worker.ts
-index 364c8a87641ab4fcf6714a74279049a0de78e5dc..09e1eb9b882bad8af36136dcbc32aa41b02d7ff3 100644
+index 364c8a87641ab4fcf6714a74279049a0de78e5dc..f9f97507da2759cb2e013d7e12f5f2704ed75ce6 100644
 --- a/src/Workers/Worker.ts
 +++ b/src/Workers/Worker.ts
 @@ -219,7 +219,16 @@ export const getWorkerExport = <Export = any, Runtime = WorkerRuntimeContextLike
@@ -66,11 +67,11 @@ index 364c8a87641ab4fcf6714a74279049a0de78e5dc..09e1eb9b882bad8af36136dcbc32aa41
 -  const sharedBuild = getSharedBuild(entrypoint, stack, options);
 +  // The entrypoint can name a smaller entrypoint for one of its exports. An isolate that hosts only
 +  // that export then does not run the init of the whole Worker.
-+  const { exportEntrypoints } = entrypoint as {
++  const { exportEntrypoints = {} } = entrypoint as {
 +    readonly exportEntrypoints?: Readonly<Record<string, object>>;
 +  };
 +  const sharedBuild = getSharedBuild(
-+    exportEntrypoints?.[exportName] ?? entrypoint,
++    Object.hasOwn(exportEntrypoints, exportName) ? exportEntrypoints[exportName]! : entrypoint,
 +    stack,
 +    options,
 +  );

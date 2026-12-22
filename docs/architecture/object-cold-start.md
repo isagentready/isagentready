@@ -13,10 +13,14 @@ A new isolate loads the code of the API Worker before it answers the first call.
 
 ## Rules
 
-- A module that `ObjectRuntime.ts` imports must not import a module of the HTTP API. `test/stack/api-bundle.test.ts` checks this.
+- `ObjectRuntime.ts` must not load a module of the HTTP API or a workspace package other than `packages/scan-progress`. `test/stack/api-bundle.test.ts` reads the source maps of the bundle to check this.
 - `ApiRuntime.ts` must provide the same layer for each of these classes. If not, the deploy does not create the class or its bindings.
-- To add a class, add its layer to `ObjectRuntime.ts` and its name to `exportEntrypoints`.
+- To add a class, add its layer to `ObjectRuntime.ts` and its name to `exportEntrypoints`. The same test compares the two lists.
 - After an update of Alchemy, `tooling/patches/test/export-entrypoints.test.ts` checks the patch.
+
+## Runtime coverage
+
+Only the API Worker sends its coverage counters. An isolate that hosts only objects sends none, before and after this split. In an isolate that hosts both, the two inits share the modules of the objects, so each function has one counter.
 
 ## Measurements
 
