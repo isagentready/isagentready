@@ -49,6 +49,12 @@ export interface CheckerRules {
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
   readonly trustPages: "shared_deadline" | "own_deadline";
   /** 3.3 and 3.4, or the merged semantic structure checkpoint. */
+  /**
+   * How 3.5, 3.6, 3.10, 3.12, 3.14, 3.15 and the main region read the page:
+   * with the patterns of the Elixir checker on the source text, or as a
+   * browser reads the parsed document.
+   */
+  readonly semanticsReading: "patterns" | "document";
   readonly semanticStructure: "split" | "merged";
   /**
    * The budgets of the agent protocol stages: the time that the category has
@@ -97,6 +103,7 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   soft404: "single",
   siteIdentity: "split",
   trustPages: "shared_deadline",
+  semanticsReading: "patterns",
   semanticStructure: "split",
   protocolBudgets: "time_left",
   surfaces: "passed_evidence",

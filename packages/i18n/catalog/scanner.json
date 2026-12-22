@@ -15442,6 +15442,34 @@
       }
     },
     {
+      "id": "scanner_the_scanner_found_fewer_aria_state_4a01b4f7",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert)."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_679fc498",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_scanner_found_no_mcp_server_d0d9d8ba",
       "msgid": "The scanner found no MCP server card in a catalog or at a known card location.",
       "context": null,

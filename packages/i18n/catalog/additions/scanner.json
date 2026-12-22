@@ -8134,6 +8134,34 @@
           "Toon deze pagina op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt de andere pagina om een login, maak deze pagina dan openbaar. Vraagt de andere pagina om toestemming, toon die stap dan op deze pagina zelf."
         ]
       }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_679fc498",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_found_fewer_aria_state_4a01b4f7",
+      "context": null,
+      "msgid": "The scanner found fewer ARIA state attributes (%{states}) than dynamic widgets (%{widgets}) in the server HTML, and no live region (aria-live, or a role such as status or alert).",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert)."
+        ]
+      }
     }
   ]
 }

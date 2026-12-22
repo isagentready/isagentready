@@ -203,17 +203,22 @@ export interface SemanticElementInputs {
   readonly usableMain: boolean;
 }
 
-export const measureSemanticElements = (page: SemanticsPage): SemanticElementInputs => ({
-  meaningfulTags: Arr.dedupe(
-    Arr.flatMap(page.tree.elements, (info) =>
-      semanticTags.has(info.tag) && isMeaningful(info) ? [info.tag] : [],
+export const measureSemanticElements = (page: SemanticsPage): SemanticElementInputs => {
+  // An element with `role="main"` is the main region, as the landmarks of 3.4 read it.
+  const tagOf = (info: ElementInfo): string =>
+    page.reading === "document" && explicitRole(info) === "main" ? "main" : info.tag;
+  return {
+    meaningfulTags: Arr.dedupe(
+      Arr.flatMap(page.tree.elements, (info) =>
+        semanticTags.has(tagOf(info)) && isMeaningful(info) ? [tagOf(info)] : [],
+      ),
     ),
-  ),
-  usableMain: Arr.some(
-    page.tree.elements,
-    (info) => info.tag === "main" && isMeaningful(info) && info.hasExposedHeadingBelow,
-  ),
-});
+    usableMain: Arr.some(
+      page.tree.elements,
+      (info) => tagOf(info) === "main" && isMeaningful(info) && info.hasExposedHeadingBelow,
+    ),
+  };
+};
 
 export type SemanticElementOutcome = keyof typeof rules.semanticElements.outcomes;
 
