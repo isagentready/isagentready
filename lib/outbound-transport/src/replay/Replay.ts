@@ -23,7 +23,6 @@ import { format, type IpAddress } from "../IpAddress.ts";
 import { Resolver, ResolverError } from "../Resolver.ts";
 import { TcpProbe, TcpProbeError } from "../TcpProbe.ts";
 import {
-  type DnsEntry,
   type HttpEntry,
   type RecordedBytes,
   type RecordedEvent,
@@ -311,24 +310,31 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
       return yield* opened(entry);
     });
 
-  const takeDns = (host: string, family: "inet" | "inet6"): DnsEntry | undefined =>
-    Arr.findFirst(
-      file.dns,
-      (entry) => !usedDns.has(entry.id) && entry.host === host && entry.family === family,
-    ).pipe((found) => (found._tag === "Some" ? found.value : undefined));
-
+  /**
+   * The answer of a lookup. Each recorded answer of a host and a family is used one time, in
+   * the recorded order. A lookup after the last one is a miss, because the recording does not
+   * hold it. It still gets the last answer that finished: a request that the recording does not
+   * hold also resolves its host, so the answers can run out before the recorded requests do.
+   */
   const resolve = (
     host: string,
     family: "inet" | "inet6",
   ): Effect.Effect<ReadonlyArray<IpAddress>, ResolverError> =>
     Effect.suspend(() => {
-      const entry = takeDns(host, family);
-      if (entry === undefined) {
-        misses.push({ kind: "dns", key: `${host} ${family}` });
-        return Effect.fail(new ResolverError({ reason: "replay_miss" }));
+      const answers = Arr.filter(
+        file.dns,
+        (entry) => entry.host === host && entry.family === family,
+      );
+      const unused = Arr.findFirst(answers, (entry) => !usedDns.has(entry.id));
+      if (unused._tag === "Some") {
+        usedDns.add(unused.value.id);
+        return dnsAnswer(unused.value.result, stall(`dns ${unused.value.id}`));
       }
-      usedDns.add(entry.id);
-      return dnsAnswer(entry.result, stall(`dns ${entry.id}`));
+      misses.push({ kind: "dns", key: `${host} ${family}` });
+      const finished = Arr.findLast(answers, (entry) => entry.result !== null);
+      return finished._tag === "Some"
+        ? dnsAnswer(finished.value.result, stall(`dns ${finished.value.id}`))
+        : Effect.fail(new ResolverError({ reason: "replay_miss" }));
     });
 
   const takeTcp = (address: string, port: number): TcpEntry | undefined =>

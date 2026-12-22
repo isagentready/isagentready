@@ -7,7 +7,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Str from "effect/String";
@@ -16,8 +18,15 @@ import { bytesText } from "../src/Bytes.ts";
 import { elixirTerm } from "../src/Errors.ts";
 import { OutboundTransport, outboundTransportLayer } from "../src/OutboundTransport.ts";
 import { callerHeaders, compareRecording } from "../src/replay/Parity.ts";
-import { type HttpEntry, loadRecording, type Recording } from "../src/replay/Recording.ts";
+import {
+  type DnsEntry,
+  type HttpEntry,
+  loadRecording,
+  type Recording,
+} from "../src/replay/Recording.ts";
 import { makeReplay, type ReplayReport } from "../src/replay/Replay.ts";
+import { format } from "../src/IpAddress.ts";
+import { Resolver } from "../src/Resolver.ts";
 import { address } from "./support/fakes.ts";
 
 const directory = (name: string): string =>
@@ -203,6 +212,115 @@ describe("the replay seams", () => {
       ]);
       expect(results).toEqual(["%Req.TransportError{reason: :closed}"]);
       expect(report.attempts.length).toBe(2);
+    }),
+  );
+});
+
+/** The fixture site with other recorded DNS answers. */
+const withDns = (dns: ReadonlyArray<DnsEntry>): Recording => ({
+  ...fixtureSite,
+  file: { ...fixtureSite.file, dns },
+});
+
+describe("the recorded DNS answers of a replay", () => {
+  const base = Str.slice(fixtureSite.file.url, 0, -1);
+  const host = "site.test";
+  const answer = (id: number, ...addresses: ReadonlyArray<string>): DnsEntry => ({
+    id,
+    host,
+    family: "inet",
+    result: { result: "ok", addresses },
+  });
+  const failure: DnsEntry = {
+    id: 2,
+    host,
+    family: "inet",
+    result: { result: "error", error: { module: null, reason: "timeout", inspect: ":timeout" } },
+  };
+  /** A lookup that the deadline of the recorded scan stopped. */
+  const stalled = (id: number): DnsEntry => ({ id, host, family: "inet", result: null });
+
+  /** The outcome of `count` lookups of `name`, and the report of the replay. */
+  const lookups = (dns: ReadonlyArray<DnsEntry>, count: number, name = host) => {
+    const replay = makeReplay(withDns(dns), { stall: "interrupt" });
+    return Effect.gen(function* () {
+      const resolver = yield* Resolver;
+      const outcomes = yield* Effect.forEach(Arr.range(1, count), () =>
+        resolver.resolve(name, "inet").pipe(
+          Effect.map((addresses) => Arr.join(Arr.map(addresses, format), " ")),
+          Effect.catch((error) => Effect.succeed(error.reason)),
+          Effect.exit,
+          Effect.map(
+            Exit.match({
+              onSuccess: (outcome) => outcome,
+              onFailure: (cause) => (Cause.hasInterruptsOnly(cause) ? "interrupted" : "defect"),
+            }),
+          ),
+        ),
+      );
+      return { outcomes, report: yield* replay.report };
+    }).pipe(Effect.provide(replay.layer));
+  };
+
+  it.effect("answer a recorded request after a request that the recording does not hold", () =>
+    Effect.gen(function* () {
+      const { results, report } = yield* replayRequests(withDns([answer(1, "127.0.0.1")]), [
+        [`${base}/not-recorded`, "GET"],
+        [`${base}/`, "GET"],
+      ]);
+      expect(results).toEqual([
+        "%Req.TransportError{reason: :replay_miss}",
+        "200 <!doctype html>\n<htm",
+      ]);
+      // The report shows the added request, and the lookup that the recording does not hold.
+      expect(Arr.filter(report.misses, (miss) => miss.key !== `${host} inet6`)).toEqual([
+        { kind: "http", key: `GET ${base}/not-recorded -` },
+        { kind: "dns", key: `${host} inet` },
+      ]);
+    }),
+  );
+
+  it.effect("come in the recorded order, and the last answer repeats", () =>
+    Effect.gen(function* () {
+      const { outcomes, report } = yield* lookups(
+        [answer(1, "192.0.2.1"), failure, answer(3, "192.0.2.3")],
+        5,
+      );
+      expect(outcomes).toEqual(["192.0.2.1", "timeout", "192.0.2.3", "192.0.2.3", "192.0.2.3"]);
+      // The recording does not hold the two repeated lookups.
+      expect(report.misses).toEqual([
+        { kind: "dns", key: `${host} inet` },
+        { kind: "dns", key: `${host} inet` },
+      ]);
+      expect(report.unused.dns).toBe(0);
+    }),
+  );
+
+  it.effect("repeat the last lookup that finished, not a stalled lookup after it", () =>
+    Effect.gen(function* () {
+      const { outcomes, report } = yield* lookups([answer(1, "192.0.2.1"), stalled(2)], 4);
+      expect(outcomes).toEqual(["192.0.2.1", "interrupted", "192.0.2.1", "192.0.2.1"]);
+      expect(report.stalled).toEqual(["dns 2"]);
+    }),
+  );
+
+  it.effect("miss after the lookups of a host that never answered", () =>
+    Effect.gen(function* () {
+      const { outcomes, report } = yield* lookups([stalled(1)], 2);
+      expect(outcomes).toEqual(["interrupted", "replay_miss"]);
+      expect(report.stalled).toEqual(["dns 1"]);
+      expect(report.misses).toEqual([{ kind: "dns", key: `${host} inet` }]);
+    }),
+  );
+
+  it.effect("miss for a host that the recording does not hold", () =>
+    Effect.gen(function* () {
+      const { outcomes, report } = yield* lookups([answer(1, "192.0.2.1")], 2, "other.test");
+      expect(outcomes).toEqual(["replay_miss", "replay_miss"]);
+      expect(report.misses).toEqual([
+        { kind: "dns", key: "other.test inet" },
+        { kind: "dns", key: "other.test inet" },
+      ]);
     }),
   );
 });
