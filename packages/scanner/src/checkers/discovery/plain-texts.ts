@@ -53,7 +53,7 @@ export const robotsFailureTexts: Readonly<Record<PageFetchFailure, PlainText>> =
 /** 1.3 with more than one reason: only the checks of the entries can fail together. */
 export const sitemapEntryTexts: PlainText = {
   details:
-    "The sitemap at %{url} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
+    "The sitemap at %{url} has more than one problem with its entries: entries without a valid full URL on this origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
   recommendation:
     "Keep sitemap URLs same-origin, use valid lastmod values, and ensure sampled pages return successful responses.",
 };
@@ -62,13 +62,13 @@ export const sitemapEntryTexts: PlainText = {
 export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   unsafe_xml_declaration: {
     details:
-      "The response at %{url} is an HTML page, or XML with a DOCTYPE or ENTITY declaration, so it does not count as a sitemap.",
+      "The response at %{url} is an HTML page, or it contains a DOCTYPE or ENTITY declaration (also in a comment), so it does not count as a sitemap.",
     recommendation:
       "Serve sitemap XML without a DOCTYPE at the sitemap URL. When no sitemap exists at this URL, answer with HTTP 404.",
   },
   sitemap_entry_limit_exceeded: {
     details:
-      "The response at %{url} has more than 1,000 sitemap entries, which is the limit of this scanner.",
+      "The response at %{url} has more than 1,000 url or sitemap elements, comments included. That is the limit of this scanner.",
     recommendation:
       "The sitemap protocol allows 50,000 URLs in one file, but this scanner reads at most 1,000. To pass this check, use a sitemap index with sitemaps of at most 1,000 URLs.",
   },
@@ -85,7 +85,7 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
       "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
   },
   empty_sitemap: {
-    details: "The sitemap or sitemap index at %{url} has no entries.",
+    details: "The sitemap or sitemap index at %{url} has no entries with a URL.",
     recommendation: "Add page URLs to a sitemap, or sitemap URLs to a sitemap index.",
   },
   invalid_sitemap_root: {
@@ -94,9 +94,9 @@ export const sitemapReasonTexts: Readonly<Record<SitemapReason, PlainText>> = {
   },
   cross_origin_url: {
     details:
-      "The sitemap at %{url} redirects to another origin, or it has an entry with no URL, a relative URL or a URL on another origin.",
+      "The sitemap at %{url} redirects to another origin, or it has an entry without a valid full URL on this origin.",
     recommendation:
-      "List full URLs with the same scheme and host as the sitemap, for example the www host in both.",
+      "List valid full URLs with the same scheme, host and port as the sitemap, for example the www host in both.",
   },
   invalid_lastmod: {
     details: "The sitemap at %{url} has a lastmod value that is not a valid date.",

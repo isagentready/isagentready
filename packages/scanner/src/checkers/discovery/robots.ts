@@ -270,7 +270,7 @@ const robotsFoundRfc9309 = (response: TextResult, baseUrl: string, domain: strin
     observed: { url: robotsUrl, content_type: response.content_type },
     details:
       trim(response.content_type) === ""
-        ? "robots.txt has valid groups, but the response has no Content-Type header. Crawlers parse it anyway."
+        ? "robots.txt has valid groups, but the Content-Type header is missing or empty. Crawlers parse it anyway."
         : "robots.txt has valid groups, but its content type is %{content_type}; crawlers parse it anyway.",
     details_bindings: { content_type: response.content_type },
     recommendation: "Ensure your web server serves /robots.txt with Content-Type: text/plain.",

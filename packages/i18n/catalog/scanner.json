@@ -254,16 +254,16 @@
       }
     },
     {
-      "id": "scanner_a_randomized_unknown_path_url_redirected_7a92c333",
+      "id": "scanner_a_randomized_unknown_path_url_redirected_1d8f4e57",
       "context": null,
-      "msgid": "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
+      "msgid": "A randomized unknown path (%{url}) redirected to another URL on this origin, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Een willekeurig onbekend pad (%{url}) stuurde door naar %{final_url}, dat HTTP %{status} teruggaf. Het uiteindelijke antwoord voor een ontbrekende pagina moet HTTP 404 of 410 zijn (soft 404)."
+          "Een willekeurig onbekend pad (%{url}) stuurde door naar een andere URL op deze origin, die HTTP %{status} teruggaf. Het uiteindelijke antwoord voor een ontbrekende pagina moet HTTP 404 of 410 zijn (soft 404)."
         ]
       }
     },
@@ -2704,6 +2704,20 @@
         ],
         "nl": [
           "Annoteer betaalde operaties in je OpenAPI-document met de x-payment-info-extensie volgens het Merchant Payments Protocol."
+        ]
+      }
+    },
+    {
+      "id": "scanner_answer_a_path_that_does_not_833cf066",
+      "context": null,
+      "msgid": "Answer a path that does not exist with HTTP 404 or 410, not with a redirect to a page that returns HTTP 200. Check it with `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: the last status line must read 404 or 410.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Antwoord voor een pad dat niet bestaat met HTTP 404 of 410, niet met een doorverwijzing naar een pagina die HTTP 200 teruggeeft. Controleer dit met `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: de laatste statusregel moet 404 of 410 zijn."
         ]
       }
     },
@@ -6771,20 +6785,6 @@
       }
     },
     {
-      "id": "scanner_list_full_urls_with_the_same_4fe79cb6",
-      "context": null,
-      "msgid": "List full URLs with the same scheme and host as the sitemap, for example the www host in both.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Gebruik volledige URL's met hetzelfde schema en dezelfde host als de sitemap, bijvoorbeeld in beide de www-host."
-        ]
-      }
-    },
-    {
       "id": "scanner_list_only_sitemaps_not_another_sitemap_af87b419",
       "context": null,
       "msgid": "List only sitemaps, not another sitemap index, in the sitemap index.",
@@ -6795,6 +6795,20 @@
         ],
         "nl": [
           "Neem in de sitemapindex alleen sitemaps op, geen andere sitemapindex."
+        ]
+      }
+    },
+    {
+      "id": "scanner_list_valid_full_urls_with_the_5ba95043",
+      "context": null,
+      "msgid": "List valid full URLs with the same scheme, host and port as the sitemap, for example the www host in both.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Gebruik geldige volledige URL's met hetzelfde schema, dezelfde host en dezelfde poort als de sitemap, bijvoorbeeld in beide de www-host."
         ]
       }
     },
@@ -10807,16 +10821,16 @@
       }
     },
     {
-      "id": "scanner_robots_txt_has_valid_groups_but_9acdb4bf",
+      "id": "scanner_robots_txt_has_valid_groups_but_841e1bed",
       "context": null,
-      "msgid": "robots.txt has valid groups, but the response has no Content-Type header. Crawlers parse it anyway.",
+      "msgid": "robots.txt has valid groups, but the Content-Type header is missing or empty. Crawlers parse it anyway.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "robots.txt heeft geldige groepen, maar het antwoord heeft geen Content-Type-header. Crawlers lezen het bestand toch."
+          "robots.txt heeft geldige groepen, maar de Content-Type-header ontbreekt of is leeg. Crawlers lezen het bestand toch."
         ]
       }
     },
@@ -14384,30 +14398,30 @@
       }
     },
     {
-      "id": "scanner_the_response_at_url_has_more_127e1e86",
+      "id": "scanner_the_response_at_url_has_more_58a4dd35",
       "context": null,
-      "msgid": "The response at %{url} has more than 1,000 sitemap entries, which is the limit of this scanner.",
+      "msgid": "The response at %{url} has more than 1,000 url or sitemap elements, comments included. That is the limit of this scanner.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Het antwoord op %{url} heeft meer dan 1.000 sitemapitems. Dat is de limiet van deze scanner."
+          "Het antwoord op %{url} heeft meer dan 1.000 url- of sitemap-elementen, inclusief commentaar. Dat is de limiet van deze scanner."
         ]
       }
     },
     {
-      "id": "scanner_the_response_at_url_is_an_bb6ab942",
+      "id": "scanner_the_response_at_url_is_an_ca5051b4",
       "context": null,
-      "msgid": "The response at %{url} is an HTML page, or XML with a DOCTYPE or ENTITY declaration, so it does not count as a sitemap.",
+      "msgid": "The response at %{url} is an HTML page, or it contains a DOCTYPE or ENTITY declaration (also in a comment), so it does not count as a sitemap.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Het antwoord op %{url} is een HTML-pagina, of XML met een DOCTYPE- of ENTITY-declaratie, en telt daarom niet als sitemap."
+          "Het antwoord op %{url} is een HTML-pagina, of bevat een DOCTYPE- of ENTITY-declaratie (ook in commentaar), en telt daarom niet als sitemap."
         ]
       }
     },
@@ -14479,16 +14493,16 @@
       }
     },
     {
-      "id": "scanner_the_response_is_not_a_4xx_d5c5c9ba",
+      "id": "scanner_the_response_is_not_a_4xx_38f2636d",
       "context": null,
-      "msgid": "the response is not a 4xx response with readable JSON",
+      "msgid": "the response is not a 4xx response with a JSON content type and readable JSON",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "het antwoord is geen 4xx-antwoord met leesbare JSON"
+          "het antwoord is geen 4xx-antwoord met een JSON-contenttype en leesbare JSON"
         ]
       }
     },
@@ -15302,30 +15316,30 @@
       }
     },
     {
-      "id": "scanner_the_sitemap_at_url_has_more_361a55fb",
+      "id": "scanner_the_sitemap_at_url_has_more_e9d2136e",
       "context": null,
-      "msgid": "The sitemap at %{url} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
+      "msgid": "The sitemap at %{url} has more than one problem with its entries: entries without a valid full URL on this origin, invalid lastmod values, or pages without a complete HTTP 2xx response.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De sitemap op %{url} heeft meer dan één probleem met de items: ontbrekende of relatieve URL's, URL's op een andere origin, ongeldige lastmod-waarden of pagina's zonder volledig HTTP 2xx-antwoord."
+          "De sitemap op %{url} heeft meer dan één probleem met de items: items zonder geldige volledige URL op deze origin, ongeldige lastmod-waarden of pagina's zonder volledig HTTP 2xx-antwoord."
         ]
       }
     },
     {
-      "id": "scanner_the_sitemap_at_url_redirects_to_e051d197",
+      "id": "scanner_the_sitemap_at_url_redirects_to_64280656",
       "context": null,
-      "msgid": "The sitemap at %{url} redirects to another origin, or it has an entry with no URL, a relative URL or a URL on another origin.",
+      "msgid": "The sitemap at %{url} redirects to another origin, or it has an entry without a valid full URL on this origin.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De sitemap op %{url} stuurt door naar een andere origin, of heeft een item zonder URL, met een relatieve URL of met een URL op een andere origin."
+          "De sitemap op %{url} stuurt door naar een andere origin, of heeft een item zonder geldige volledige URL op deze origin."
         ]
       }
     },
@@ -15344,16 +15358,16 @@
       }
     },
     {
-      "id": "scanner_the_sitemap_or_sitemap_index_at_910d71f9",
+      "id": "scanner_the_sitemap_or_sitemap_index_at_7fac4a11",
       "context": null,
-      "msgid": "The sitemap or sitemap index at %{url} has no entries.",
+      "msgid": "The sitemap or sitemap index at %{url} has no entries with a URL.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "De sitemap of sitemapindex op %{url} heeft geen items."
+          "De sitemap of sitemapindex op %{url} heeft geen items met een URL."
         ]
       }
     },

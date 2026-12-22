@@ -77,7 +77,7 @@ describe("1.1 without a response", () => {
   it.effect("says that the Content-Type header is absent", () =>
     Effect.gen(function* () {
       const [next] = yield* both(robotsOnly(text("User-agent: *\nAllow: /", "")));
-      expect(shown(checkpoint(next, "1.1"))).toContain("no Content-Type header");
+      expect(shown(checkpoint(next, "1.1"))).toContain("Content-Type header is missing or empty");
     }),
   );
 });
@@ -92,11 +92,14 @@ describe("1.3 for a sitemap that fails a check", () => {
   });
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["<!DOCTYPE html><html></html>", "HTML page"],
-    [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 sitemap entries"],
+    [urlset(repeat(entry(`${url}/`), 1_001)), "more than 1,000 url or sitemap elements"],
     ["\u001f\u008b", ".gz"],
-    [urlset(""), "no entries"],
-    [urlset(entry("https://other.example/")), "another origin"],
-    [urlset("<url></url>"), "an entry with no URL"],
+    [urlset(""), "no entries with a URL"],
+    [urlset(entry("https://other.example/")), "without a valid full URL on this origin"],
+    [urlset("<url></url>"), "without a valid full URL on this origin"],
+    [urlset(entry(`${url}/bad path`)), "without a valid full URL on this origin"],
+    ["<sitemapindex><sitemap><loc/></sitemap></sitemapindex>", "no entries with a URL"],
+    [`<!-- <!DOCTYPE -->${urlset(entry(`${url}/`))}`, "also in a comment"],
     [urlset(entry(`${url}/`, "<lastmod>soon</lastmod>")), "lastmod"],
     [urlset(entry(`${url}/gone`)), "did not give a complete HTTP 2xx response"],
   ];
@@ -121,7 +124,7 @@ describe("1.3 for a sitemap that fails a check", () => {
         ),
       );
       expect(shown(checkpoint(next, "1.3"))).toBe(
-        `The sitemap at ${sitemapUrl} has more than one problem with its entries: missing or relative URLs, URLs on another origin, invalid lastmod values, or pages without a complete HTTP 2xx response.`,
+        `The sitemap at ${sitemapUrl} has more than one problem with its entries: entries without a valid full URL on this origin, invalid lastmod values, or pages without a complete HTTP 2xx response.`,
       );
     }),
   );
@@ -130,43 +133,44 @@ describe("1.3 for a sitemap that fails a check", () => {
 describe("1.13 for a redirect", () => {
   const missing = `${url}/isagentready-missing-tok`;
 
-  it.effect("names the redirect target and does not say that the path returned 200", () =>
+  const redirects = [
+    `${url}/`,
+    `${url}/login/alice@example.org;session=secret?state=secret#secret`,
+    `${missing}?state=secret`,
+  ];
+
+  it.effect.each(redirects)("names the redirect but not its target (%#)", (finalUrl) =>
     Effect.gen(function* () {
       const [next, old] = yield* both(
-        { [missing]: { status: 200, body: home, final_url: `${url}/` } },
+        { [missing]: { status: 200, body: home, final_url: finalUrl } },
         { token: "tok" },
       );
       const plain = checkpoint(next, "1.13");
-      expect(shown(plain)).toContain(`(${missing}) redirected to ${url}/, which returned HTTP 200`);
-      expect(shown(checkpoint(old, "1.13"))).toContain(`(${missing}) returned HTTP 200`);
-      expect(verdict(plain)).toEqual(verdict(checkpoint(old, "1.13")));
+      expect(shown(plain)).toBe(
+        `A randomized unknown path (${missing}) redirected to another URL on this origin, which returned HTTP 200. The final response for a missing page must be HTTP 404 or 410 (soft 404).`,
+      );
+      expect(plain.recommendation).toContain("the last status line must read 404 or 410");
+      expect(plain).toEqual({
+        ...checkpoint(old, "1.13"),
+        details: plain.details,
+        recommendation: plain.recommendation,
+      });
     }),
   );
 
-  it.effect("shows no query or fragment of the redirect target", () =>
-    Effect.gen(function* () {
-      const final = "https://example.com/sign-in?state=secret&next=%2F#frag";
-      const [next] = yield* both(
-        { [missing]: { status: 200, body: home, final_url: final } },
-        { token: "tok" },
-      );
-      const plain = checkpoint(next, "1.13");
-      expect(shown(plain)).toContain(`redirected to ${url}/sign-in, which returned HTTP 200`);
-      expect(plain.details_bindings).toMatchObject({ final_url: `${url}/sign-in` });
-      expect(plain.observed).toEqual({ url: missing, http_status: 200, similar_to_home: true });
-    }),
-  );
-
-  it.effect("names no redirect when only the query of the path changes", () =>
+  it.effect("sees no redirect when only the case of the host differs", () =>
     Effect.gen(function* () {
       const [next] = yield* both(
-        { [missing]: { status: 200, body: home, final_url: `${missing}?state=secret` } },
+        {
+          [missing]: {
+            status: 200,
+            body: home,
+            final_url: "https://EXAMPLE.com/isagentready-missing-tok",
+          },
+        },
         { token: "tok" },
       );
-      const plain = checkpoint(next, "1.13");
-      expect(shown(plain)).toContain(`(${missing}) returned HTTP 200`);
-      expect(plain.details_bindings).not.toHaveProperty("final_url");
-      expect(plain.observed).toEqual({ url: missing, http_status: 200, similar_to_home: true });
+      expect(shown(checkpoint(next, "1.13"))).toContain(`(${missing}) returned HTTP 200`);
     }),
   );
 

@@ -20,7 +20,6 @@ import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { authenticResource, sameOriginLinks, sanitizeToken } from "../../response-authenticity.ts";
 import { UnsupportedFetcherOperation } from "../../fetch-errors.ts";
-import { limitText } from "../../site-values.ts";
 import { parseUri } from "../../uri.ts";
 import { detectWaf } from "../../waf.ts";
 import { retryAfterEvidence, type RetryAfterEvidence } from "./http-status.ts";
@@ -279,21 +278,21 @@ const soft404 = (url: string, status: number, similarToHome: boolean): Checkpoin
   code_example: codeExample,
 });
 
-/**
- * A redirect target as the report shows it: the origin and the path. The
- * query and the fragment can hold a token or an e-mail address.
- */
-const shownTarget = (finalUrl: string): string | undefined => {
-  const parsed = URL.parse(finalUrl);
-  return parsed === null ? undefined : limitText(`${parsed.origin}${parsed.pathname}`, "url");
-};
+/** Whether two URLs differ after normalization. A redirect can change only the query. */
+const isRedirect = (url: string, finalUrl: string): boolean =>
+  URL.parse(url)?.href !== URL.parse(finalUrl)?.href;
 
-/** A soft 404 after a redirect: the status is that of the redirect target, so the text names both. */
-const redirectedSoft404 = (checkpoint: Checkpoint, target: string): Checkpoint => ({
+/**
+ * A soft 404 after a redirect: the status is that of the redirect target. The
+ * text does not show the target, because its path and its query can hold a
+ * token or an e-mail address.
+ */
+const redirectedSoft404 = (checkpoint: Checkpoint): Checkpoint => ({
   ...checkpoint,
   details:
-    "A randomized unknown path (%{url}) redirected to %{final_url}, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
-  details_bindings: { ...checkpoint.details_bindings, final_url: target },
+    "A randomized unknown path (%{url}) redirected to another URL on this origin, which returned HTTP %{status}. The final response for a missing page must be HTTP 404 or 410 (soft 404).",
+  recommendation:
+    "Answer a path that does not exist with HTTP 404 or 410, not with a redirect to a page that returns HTTP 200. Check it with `curl -sL -D - -o /dev/null https://yourdomain.com/some-missing-path`: the last status line must read 404 or 410.",
 });
 
 const unexpectedStatus = (status: number): Checkpoint => ({
@@ -371,9 +370,8 @@ export const soft404Checkpoint = (
       };
     case "Soft404": {
       const checkpoint = soft404(result.url, result.status, result.similar_to_home);
-      const target = shownTarget(result.final_url);
-      return texts === "plain" && target !== undefined && target !== result.url
-        ? redirectedSoft404(checkpoint, target)
+      return texts === "plain" && isRedirect(result.url, result.final_url)
+        ? redirectedSoft404(checkpoint)
         : checkpoint;
     }
     case "UnexpectedStatus":
