@@ -33,7 +33,7 @@ export const changelog202701: ChangelogEntry = {
   version: methodology202701,
   date: "2027-01-01",
   summary:
-    "Four headline categories (Access and discovery, Readable content, Interaction, Agent interfaces), an access gate, five grade bands, and security headers in a hygiene panel. Three merges and six retirements. A timeout of a probe is not measured.",
+    "Four headline categories (Access and discovery, Readable content, Interaction, Agent interfaces), an access gate, five grade bands, and security headers in a hygiene panel. Three merges and six retirements. A timeout of a probe is not measured. In API v1, the grade of a purpose profile now uses the five grade bands, as report contract 4.0 does. It can be one letter lower than before for the same score.",
   introduced: [
     "ia.site-identity-schema",
     "ia.semantic-structure",
@@ -74,7 +74,7 @@ export const changelog202701: ChangelogEntry = {
   i18n: {
     nl: {
       summary:
-        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agentinterfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten.",
+        "Vier hoofdcategorieën (Toegang en vindbaarheid, Leesbare inhoud, Interactie, Agentinterfaces), een toegangspoort, vijf cijferbanden en beveiligingsheaders in een hygiënepaneel. Drie samenvoegingen en zes beëindigingen. Een time-out van een probe is niet gemeten. In API v1 gebruikt het cijfer van een doelprofiel nu de vijf cijferbanden, net als rapportcontract 4.0. Het kan bij dezelfde score één letter lager zijn dan eerst.",
     },
   },
 };

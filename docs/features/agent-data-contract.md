@@ -56,6 +56,18 @@ Each item in `issues[]` gains `checkpoint_id`, `ar_practice_ids`, `stage`, `stre
 | `stage_summary` | Status counts per stage: `{"find": {"pass", "partial", "fail", "skip"}, "read": ..., "act": ...}`. A checkpoint that does not apply to the detected surfaces counts as `skip`. |
 | `spec_alignment` | `agentready_spec`, `url`, `license`, `methodology_version`, and links to the methodology, scoring, checkpoint and changelog endpoints. |
 
+## Purpose profiles in API v1
+
+`GET /api/v1/scan/:domain`, the full answer of `GET /api/v1/rankings`, and `POST /api/v1/scan` for an existing scan give `profiles`. For a scan under `2027-01`, these values changed. API v1 and report contract 4.0 now agree.
+
+| Field | Before | Now |
+|---|---|---|
+| `grade` | The bands of the older methodologies (`A+` from 95, A from 80, B from 70, C from 40, D from 20). | The bands of `2027-01`: A from 90, B from 75, C from 60, D from 40, F below 40. |
+| `applicable` | `false` for each profile. | `true` for a profile with a score. |
+| `completeness` | `legacy_unknown` for a profile without a score. | `not_applicable` or `incomplete`. |
+
+A `grade` can be one letter lower than before for the same `score`. The `score` of a profile, `overall_score` and `letter_grade` did not change. Scans of older methodologies keep their values.
+
 ## Surfaces
 
 ### REST
