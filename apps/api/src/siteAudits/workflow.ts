@@ -14,8 +14,9 @@
  * 5. `end`: free the slot and stop the container.
  *
  * Every step is safe to repeat: the domain functions compare and set on
- * the run status, the generation and the stored crawl position. Two
- * instances of one run cannot both write a step.
+ * the run status, the generation, the attempt and the stored crawl
+ * position. Two instances of one run cannot both write a step. A repeated
+ * `skip` after a lost answer of D1 skips the next page (issue 403).
  */
 import type { BatchError, QueryError } from "@isagentready/db/Errors";
 import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
@@ -23,6 +24,7 @@ import { SiteAudits } from "@isagentready/db/SiteAudits";
 import { auditTimeoutMillis } from "@isagentready/site-audits/engine";
 import {
   auditStep,
+  type ClaimedRun,
   claimAuditRun,
   failAuditRun,
   ReportStore,
@@ -139,6 +141,13 @@ type AuditWorkflowPayload = typeof AuditWorkflow.payloadSchema.Type;
 /** The attempt that the instance runs, without the other fields of its payload. */
 const attemptOf = ({ runId, attempt }: AuditWorkflowPayload): AuditAttempt => ({ runId, attempt });
 
+/** The run and the attempt that claimed it, for each write to the database. */
+const claimedOf = ({ runId, generation, attempt }: AuditWorkflowPayload): ClaimedRun => ({
+  runId,
+  generation,
+  attempt,
+});
+
 /** A `BatchConflict` of a fail means that another writer finished the run first. */
 const asQueryError = <A, R>(
   effect: Effect.Effect<A, BatchError, R>,
@@ -245,7 +254,7 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
     success: StepResult,
     error: InfraError,
     execute: Effect.gen(function* () {
-      const { runId, generation } = payload;
+      const claimed = claimedOf(payload);
       const run = attemptOf(payload);
       const settings = yield* AuditPipelineConfig;
       const slot = yield* (yield* AuditAdmission).acquire(
@@ -259,11 +268,11 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
       if (slot._tag !== "Granted") {
         return { _tag: "Requeue" as const };
       }
-      if (yield* pastDeadline(runId, settings.auditDeadlineMs)) {
-        yield* asQueryError(failAuditRun(runId, "timeout", generation));
+      if (yield* pastDeadline(claimed.runId, settings.auditDeadlineMs)) {
+        yield* asQueryError(failAuditRun(claimed, "timeout"));
         return { _tag: "Finished" as const, status: "failed" as const };
       }
-      return yield* auditStep(runId).pipe(
+      return yield* auditStep(claimed).pipe(
         Effect.map(outcomeOf),
         Effect.catchTags({
           "@isagentready/site-audits/AuditEngineUnavailable": (error) =>
@@ -281,12 +290,12 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
     }),
   });
 
-const skipStep = (runId: string, index: number) =>
+const skipStep = (claimed: ClaimedRun, index: number) =>
   Activity.make({
     name: `skip/${index}`,
     success: StepResult,
     error: InfraError,
-    execute: skipAuditPage(runId, "runner_stopped").pipe(
+    execute: skipAuditPage(claimed, "runner_stopped").pipe(
       Effect.map(outcomeOf),
       Effect.catchTag("@isagentready/db/BatchConflict", () =>
         Effect.succeed({ _tag: "Continue" as const }),
@@ -294,11 +303,11 @@ const skipStep = (runId: string, index: number) =>
     ),
   });
 
-const failStep = (runId: string, reason: string, generation: number) =>
+const failStep = (claimed: ClaimedRun, reason: string) =>
   Activity.make({
     name: `fail/${reason}`,
     error: InfraError,
-    execute: Effect.asVoid(asQueryError(failAuditRun(runId, reason, generation))),
+    execute: Effect.asVoid(asQueryError(failAuditRun(claimed, reason))),
   });
 
 /**
@@ -425,7 +434,10 @@ const moves: Readonly<
     }),
   skip: (context) =>
     Effect.map(
-      withInfraRetry(skipStep(context.payload.runId, context.index), `skip/${context.index}/retry`),
+      withInfraRetry(
+        skipStep(claimedOf(context.payload), context.index),
+        `skip/${context.index}/retry`,
+      ),
       (skipped): TryEnd => (skipped._tag === "Continue" ? next : end(null)),
     ),
 };
@@ -499,9 +511,6 @@ const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
     // A run that waited the longest wait still fails visibly, so its owner can retry it.
     const failure = slot === "Busy" ? "queue_timeout" : yield* runSteps(payload);
     if (failure !== null) {
-      yield* withInfraRetry(
-        failStep(payload.runId, failure, payload.generation),
-        `fail/${failure}/retry`,
-      );
+      yield* withInfraRetry(failStep(claimedOf(payload), failure), `fail/${failure}/retry`);
     }
   });

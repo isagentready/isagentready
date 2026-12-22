@@ -73,6 +73,17 @@ export const retryRefusal = ({
   return Option.none();
 };
 
+/**
+ * The attempt that works on a run. A rescue starts the next attempt in the same
+ * generation, so a write checks both numbers: a late write of an earlier
+ * attempt then changes nothing.
+ */
+export interface RunClaim {
+  readonly generation: number;
+  /** The number that the claim gave to the run (`attempts`). */
+  readonly attempt: number;
+}
+
 /** Why a claim is refused. Port of the conditions of `claim_execution/3`. */
 export const claimRefusal = (
   run: SiteAuditRunRow,
@@ -85,6 +96,7 @@ export const claimRefusal = (
   | "already_completed"
   | "already_failed"
   | "already_running"
+  | "attempt_replaced"
   | "retry_limit"
 > => {
   if (run.generation !== generation) return Option.some("stale_generation");
@@ -92,6 +104,7 @@ export const claimRefusal = (
   if (run.status === "completed") return Option.some("already_completed");
   if (run.status === "failed") return Option.some("already_failed");
   if (run.status === "running" && jobAttempt === 1) return Option.some("already_running");
+  if (run.attempts >= jobAttempt) return Option.some("attempt_replaced");
   if (run.attempts >= MAX_ATTEMPTS) return Option.some("retry_limit");
   return Option.none();
 };
@@ -299,7 +312,8 @@ const make = Effect.gen(function* () {
 
   /**
    * Starts one attempt of a run in one statement: the generation, the order
-   * status, the run status and the attempt limit. `None` means refused: read
+   * status, the run status, the attempt number and the attempt limit. The
+   * number after the claim is `jobAttempt`. `None` means refused: read
    * the run and the order and call `claimRefusal`. Port of `claim_execution/3`.
    */
   const claimRun = (
@@ -316,7 +330,7 @@ const make = Effect.gen(function* () {
               attempts = attempts + 1, updated_at = ${now}
             WHERE id = ${runId} AND generation = ${generation}
               AND (status = 'queued' OR (status = 'running' AND ${jobAttempt} > 1))
-              AND attempts < ${MAX_ATTEMPTS}
+              AND attempts = ${jobAttempt - 1} AND attempts < ${MAX_ATTEMPTS}
               AND EXISTS (SELECT 1 FROM site_audit_orders
                 WHERE id = site_audit_runs.order_id AND status = 'paid')
             RETURNING *`,
@@ -363,8 +377,8 @@ const make = Effect.gen(function* () {
 
   /**
    * Finishes a running run. The Workflow writes the report to R2 first. A
-   * completed first run opens the recheck window once. A stale generation or
-   * a run that is not running fails with `BatchConflict`.
+   * completed first run opens the recheck window once. A stale claim or a run
+   * that is not running fails with `BatchConflict`.
    * Port of `finish_run/3`, `complete_run/2` and `fail_run/3`.
    */
   const finishRun = (
@@ -376,7 +390,7 @@ const make = Effect.gen(function* () {
           readonly error: string;
           readonly reportSha256: Uint8Array | null;
         },
-    generation?: number,
+    claim?: RunClaim,
   ): Effect.Effect<SiteAuditRunRow, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -385,7 +399,8 @@ const make = Effect.gen(function* () {
         sql`UPDATE site_audit_runs SET status = ${outcome.status}, report_sha256 = ${outcome.reportSha256},
               error = ${error}, completed_at = ${now}, updated_at = ${now}
             WHERE id = ${runId} AND status = 'running'
-              AND (${generation ?? null} IS NULL OR generation = ${generation ?? null})`,
+              AND (${claim?.generation ?? null} IS NULL
+                OR (generation = ${claim?.generation ?? null} AND attempts = ${claim?.attempt ?? null}))`,
         db.assertChanged,
         sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
             WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
@@ -419,13 +434,14 @@ const make = Effect.gen(function* () {
   /**
    * Stores one crawl step in one batch: the new state, the progress, the
    * page of the step and the newly discovered URLs. The step writes only
-   * while the run is running in `generation` at `position`; otherwise the
+   * while `attempt` runs the run in `generation` at `position`; otherwise the
    * batch fails with `BatchConflict`, and the step reads the crawl again.
    * The first step (position 0) stores no page.
    */
   const saveCrawlStep = (input: {
     readonly runId: string;
     readonly generation: number;
+    readonly attempt: number;
     readonly position: number;
     readonly state: unknown;
     readonly progress: unknown;
@@ -442,7 +458,7 @@ const make = Effect.gen(function* () {
         sql`UPDATE site_audit_runs SET crawl_state = ${state}, crawl_position = crawl_position + 1,
               progress = ${progress}, updated_at = ${now}
             WHERE id = ${input.runId} AND status = 'running' AND generation = ${input.generation}
-              AND crawl_position = ${input.position}`,
+              AND attempts = ${input.attempt} AND crawl_position = ${input.position}`,
         db.assertChanged,
         ...(page === null
           ? []

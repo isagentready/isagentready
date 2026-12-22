@@ -113,6 +113,24 @@ describe("the app view with MCP_APP_ENABLED off", () => {
       expect(resource).toEqual(unknown);
     }).pipe(Effect.provide(services)),
   );
+
+  it.effect("treats the toolset `app` as an unknown name", () =>
+    Effect.gen(function* () {
+      for (const [query, unknown] of [
+        ["?toolsets=app", "?toolsets=none"],
+        ["?toolsets=app,scans", "?toolsets=none,scans"],
+      ] as const) {
+        for (const [method, params] of [
+          ["initialize", INITIALIZE],
+          ["tools/list", {}],
+        ] as const) {
+          expect(yield* rpc(false, method, params, query)).toEqual(
+            yield* rpc(false, method, params, unknown),
+          );
+        }
+      }
+    }).pipe(Effect.provide(services)),
+  );
 });
 
 describe("the app view with MCP_APP_ENABLED on", () => {

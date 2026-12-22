@@ -11,15 +11,18 @@
  *   `auditStep` until it returns `finished` or `stop`. Each call is one
  *   workflow step.
  * - Every function is safe to repeat and safe when two run at the same
- *   time: each write is a compare-and-set on the run status, the generation
- *   and the stored crawl position. A repeated step reads the stored crawl
- *   and continues from it.
+ *   time: each write is a compare-and-set on the run status, the generation,
+ *   the attempt and the stored crawl position. A repeated step reads the
+ *   stored crawl and continues from it. So a repeated skip after a lost
+ *   answer of D1 skips the next page (issue 403).
+ * - An attempt that is late, because the next attempt claimed the run, writes
+ *   nothing and stops.
  * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
  *   whose attempts are spent and returns the runs to start again.
  */
 import type { BatchError, QueryError } from "@isagentready/db/Errors";
 import type { SiteAuditRunRow } from "@isagentready/db/Rows";
-import { claimRefusal, MAX_ATTEMPTS, SiteAudits } from "@isagentready/db/SiteAudits";
+import { claimRefusal, MAX_ATTEMPTS, type RunClaim, SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -54,31 +57,34 @@ import { AuditPage } from "./ReportWire.ts";
  */
 export interface ReportStoreShape {
   /**
-   * Stores the report of a run generation when no report is stored yet, and
-   * returns the SHA-256 of the stored report. Two racing last steps so agree
-   * on one object and one digest.
+   * Stores the report of an attempt when its generation has no report yet, or
+   * has the report of an earlier attempt. Returns the SHA-256 of the stored
+   * report. Two racing last steps so agree on one object and one digest.
    */
-  readonly putOnce: (
-    runId: string,
-    generation: number,
-    report: string,
-  ) => Effect.Effect<Uint8Array>;
+  readonly putOnce: (runId: string, claim: RunClaim, report: string) => Effect.Effect<Uint8Array>;
 }
 
 export class ReportStore extends Context.Service<ReportStore, ReportStoreShape>()(
   "@isagentready/site-audits/ReportStore",
 ) {}
 
+interface StoredReport {
+  readonly attempt: number;
+  readonly report: string;
+}
+
 /** An in-memory report store for tests. */
 export const memoryReportStore: Layer.Layer<ReportStore> = Layer.effect(
   ReportStore,
-  Effect.map(Ref.make(new Map<string, string>()), (reports) => ({
-    putOnce: (runId: string, generation: number, report: string) =>
+  Effect.map(Ref.make(new Map<string, StoredReport>()), (reports) => ({
+    putOnce: (runId: string, { generation, attempt }: RunClaim, report: string) =>
       Effect.flatMap(
-        Ref.modify(reports, (known): readonly [string, Map<string, string>] => {
+        Ref.modify(reports, (known): readonly [string, Map<string, StoredReport>] => {
           const key = `${runId}/${generation}`;
           const stored = known.get(key);
-          return stored === undefined ? [report, new Map(known).set(key, report)] : [stored, known];
+          return stored === undefined || stored.attempt < attempt
+            ? [report, new Map(known).set(key, { attempt, report })]
+            : [stored.report, known];
         }),
         (stored) => sha256(utf8(stored)),
       ),
@@ -166,13 +172,36 @@ export type ClaimOutcome =
   | { readonly kind: "claimed"; readonly run: SiteAuditRunRow }
   | { readonly kind: "stop"; readonly reason: string };
 
+/** A run and the attempt that claimed it. Each step names it, so that a late attempt writes nothing. */
+export interface ClaimedRun extends RunClaim {
+  readonly runId: string;
+}
+
+/** The attempt that runs the run at the time of the read. */
+const claimOf = (run: SiteAuditRunRow): ClaimedRun => ({
+  runId: run.id,
+  generation: run.generation,
+  attempt: run.attempts,
+});
+
+/** Why a step of `claimed` must stop, or `None` when its attempt still runs the run. */
+const stopReason = (
+  run: SiteAuditRunRow,
+  { generation, attempt }: RunClaim,
+): Option.Option<"not_running" | "attempt_replaced"> => {
+  if (run.status !== "running") return Option.some("not_running");
+  return run.generation === generation && run.attempts === attempt
+    ? Option.none()
+    : Option.some("attempt_replaced");
+};
+
 /**
  * `perform/1` up to the claim: starts attempt `attempt` of a run. A workflow
  * instance claims one attempt: the attempt count of the run when the
  * instance starts, plus one (see `workflowStart`). A repeated claim of the
  * same attempt returns the claimed run again and counts nothing, so a
  * retried claim step is safe. A run with spent attempts fails. An unpaid,
- * finished or stale run stops the workflow without a change.
+ * finished or stale run, or a late attempt, stops the workflow without a change.
  */
 export const claimAuditRun = (
   runId: string,
@@ -185,13 +214,8 @@ export const claimAuditRun = (
     if (Option.isNone(before)) {
       return { kind: "stop", reason: "not_found" };
     }
-    const current = before.value.run;
-    if (
-      current.status === "running" &&
-      current.generation === generation &&
-      current.attempts === attempt &&
-      before.value.order.status === "paid"
-    ) {
+    const { run: current, order } = before.value;
+    if (order.status === "paid" && Option.isNone(stopReason(current, { generation, attempt }))) {
       return { kind: "claimed", run: current };
     }
     const claimed = yield* audits.claimRun(runId, attempt, generation);
@@ -204,7 +228,10 @@ export const claimAuditRun = (
       () => "not_claimable" as const,
     );
     if (reason === "retry_limit") {
-      yield* Effect.ignore(failAuditRun(runId, "retry_limit"));
+      // All attempts are used, so the last one is the attempt of the run.
+      yield* Effect.ignore(
+        failAuditRun({ runId, generation, attempt: MAX_ATTEMPTS }, "retry_limit"),
+      );
     }
     return { kind: "stop", reason };
   });
@@ -229,22 +256,39 @@ export type StepOutcome =
   | { readonly kind: "finished"; readonly status: "completed" | "failed" }
   | { readonly kind: "stop"; readonly reason: string };
 
+/** The stored crawl of a claimed run, or the reason to stop. */
+const loadClaimed = (claimed: ClaimedRun) =>
+  Effect.gen(function* () {
+    const loaded = yield* (yield* SiteAudits).loadCrawl(claimed.runId);
+    if (Option.isNone(loaded)) {
+      return { kind: "stop", reason: "not_running" } as const;
+    }
+    const reason = stopReason(loaded.value.run, claimed);
+    return Option.isSome(reason)
+      ? ({ kind: "stop", reason: reason.value } as const)
+      : ({ kind: "loaded", ...loaded.value } as const);
+  });
+
 const finishWithReport = (
   run: SiteAuditRunRow,
   report: AuditReport,
 ): Effect.Effect<StepOutcome, QueryError, SiteAudits | ReportStore> =>
   Effect.gen(function* () {
-    const digest = yield* (yield* ReportStore).putOnce(
-      run.id,
-      run.generation,
-      yield* toJson(report),
+    // A late attempt stops here. When it loses the run after this read, the store keeps the report
+    // of the later attempt, or that attempt replaces the report of this one.
+    const current = Option.flatMap(yield* (yield* SiteAudits).getRunWithOrder(run.id), (found) =>
+      stopReason(found.run, claimOf(run)),
     );
+    if (Option.isSome(current)) {
+      return { kind: "stop", reason: current.value };
+    }
+    const digest = yield* (yield* ReportStore).putOnce(run.id, claimOf(run), yield* toJson(report));
     const outcome =
       report.coverage.scanned === 0
         ? ({ status: "failed", error: failureMessage("no_pages"), reportSha256: digest } as const)
         : ({ status: "completed", reportSha256: digest } as const);
     const finished = yield* Effect.result(
-      (yield* SiteAudits).finishRun(run.id, outcome, run.generation),
+      (yield* SiteAudits).finishRun(run.id, outcome, claimOf(run)),
     );
     if (finished._tag === "Failure" && finished.failure._tag !== "@isagentready/db/BatchConflict") {
       return yield* finished.failure;
@@ -263,8 +307,7 @@ const saveStep = (
   Effect.gen(function* () {
     const saved = yield* Effect.result(
       (yield* SiteAudits).saveCrawlStep({
-        runId: run.id,
-        generation: run.generation,
+        ...claimOf(run),
         position: run.crawl_position,
         state: storedOf(context, crawl),
         progress: coverage(crawl),
@@ -287,19 +330,18 @@ const saveStep = (
  * report and finishes the run.
  */
 export const auditStep = (
-  runId: string,
+  claimed: ClaimedRun,
 ): Effect.Effect<
   StepOutcome,
   QueryError | BatchError | AuditEngineUnavailable,
   SiteAudits | ReportStore | AuditEngine
 > =>
   Effect.gen(function* () {
-    const audits = yield* SiteAudits;
-    const loaded = yield* audits.loadCrawl(runId);
-    if (Option.isNone(loaded) || loaded.value.run.status !== "running") {
-      return { kind: "stop", reason: "not_running" };
+    const loaded = yield* loadClaimed(claimed);
+    if (loaded.kind === "stop") {
+      return loaded;
     }
-    const { run, urls } = loaded.value;
+    const { run, urls } = loaded;
     return run.crawl_position === 0
       ? yield* firstStep(run)
       : yield* pageStep(run, urls, (input) =>
@@ -314,17 +356,17 @@ export const auditStep = (
  * run fails with the reason.
  */
 export const skipAuditPage = (
-  runId: string,
+  claimed: ClaimedRun,
   reason: string,
 ): Effect.Effect<StepOutcome, QueryError | BatchError, SiteAudits | ReportStore> =>
   Effect.gen(function* () {
-    const loaded = yield* (yield* SiteAudits).loadCrawl(runId);
-    if (Option.isNone(loaded) || loaded.value.run.status !== "running") {
-      return { kind: "stop", reason: "not_running" };
+    const loaded = yield* loadClaimed(claimed);
+    if (loaded.kind === "stop") {
+      return loaded;
     }
-    const { run, urls } = loaded.value;
+    const { run, urls } = loaded;
     if (run.crawl_position === 0) {
-      yield* Effect.ignore(failAuditRun(run.id, reason, run.generation));
+      yield* Effect.ignore(failAuditRun(claimed, reason));
       return { kind: "finished", status: "failed" };
     }
     return yield* pageStep(run, urls, (input) => Effect.succeed(skipNextPage(input.crawl, reason)));
@@ -354,7 +396,7 @@ const firstStep = (
       if (prepared.failure._tag === "@isagentready/site-audits/AuditEngineUnavailable") {
         return yield* prepared.failure;
       }
-      yield* Effect.ignore(failAuditRun(run.id, "invalid_audit_url", run.generation));
+      yield* Effect.ignore(failAuditRun(claimOf(run), "invalid_audit_url"));
       return { kind: "finished", status: "failed" };
     }
     return prepared.success.kind === "failed"
@@ -374,7 +416,7 @@ const pageStep = <E, R>(
   Effect.gen(function* () {
     const stored = decodeStored(run.crawl_state);
     if (Option.isNone(stored)) {
-      yield* Effect.ignore(failAuditRun(run.id, "invalid_crawl_state", run.generation));
+      yield* Effect.ignore(failAuditRun(claimOf(run), "invalid_crawl_state"));
       return { kind: "finished", status: "failed" };
     }
     const context = stored.value.context;
@@ -389,18 +431,17 @@ const pageStep = <E, R>(
     return yield* finishWithReport(run, yield* finishAudit({ context, crawl: step.crawl, pages }));
   });
 
-/** `fail_run/3`: fails a running run with the message of its reason, only in its generation. */
+/** `fail_run/3`: fails a running run with the message of its reason, only for the attempt that runs it. */
 export const failAuditRun = (
-  runId: string,
+  { runId, ...claim }: ClaimedRun,
   reason: string,
-  generation?: number,
 ): Effect.Effect<void, BatchError, SiteAudits> =>
   Effect.flatMap(Effect.service(SiteAudits), (audits) =>
     Effect.asVoid(
       audits.finishRun(
         runId,
         { status: "failed", error: failureMessage(reason), reportSha256: null },
-        generation,
+        claim,
       ),
     ),
   );
@@ -434,7 +475,7 @@ export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits> = Ef
       const idle = now - run.updated_at;
       if (run.status === "running" && idle >= abandonedAfterMillis) {
         if (run.attempts >= MAX_ATTEMPTS) {
-          yield* Effect.ignore(failAuditRun(run.id, "abandoned", run.generation));
+          yield* Effect.ignore(failAuditRun(claimOf(run), "abandoned"));
           failed.push(run.id);
         } else {
           restart.push(workflowStart(run));

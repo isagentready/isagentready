@@ -5818,6 +5818,62 @@
       }
     },
     {
+      "id": "web_checkout_limit_reached_da17fdde",
+      "context": null,
+      "msgid": "Checkout limit reached",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checkout limit reached"
+        ],
+        "nl": [
+          "Limiet voor afrekenen bereikt"
+        ]
+      }
+    },
+    {
+      "id": "web_too_many_checkout_attempts_in_a_73f31cf9",
+      "context": null,
+      "msgid": "Too many checkout attempts in a short time. No payment was started. Try again later.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Too many checkout attempts in a short time. No payment was started. Try again later."
+        ],
+        "nl": [
+          "Te vaak geprobeerd af te rekenen in korte tijd. Er is geen betaling gestart. Probeer het later opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_private_link_not_opened_e747a56c",
+      "context": null,
+      "msgid": "Private link not opened",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Private link not opened"
+        ],
+        "nl": [
+          "Privélink niet geopend"
+        ]
+      }
+    },
+    {
+      "id": "web_the_limit_for_opening_private_links_a85e4a77",
+      "context": null,
+      "msgid": "The limit for opening private links is reached. Open your link again later.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The limit for opening private links is reached. Open your link again later."
+        ],
+        "nl": [
+          "De limiet voor het openen van privélinks is bereikt. Open je link later opnieuw."
+        ]
+      }
+    },
+    {
       "id": "web_of_limit_pages_checked_ba652445",
       "context": null,
       "msgid": "of %{limit} pages checked",
@@ -11614,58 +11670,324 @@
       }
     },
     {
-      "id": "web_checkout_limit_reached_da17fdde",
+      "id": "web_compare_d78c5032",
       "context": null,
-      "msgid": "Checkout limit reached",
+      "msgid": "Compare",
       "plural": null,
       "translations": {
         "en": [
-          "Checkout limit reached"
+          "Compare"
         ],
         "nl": [
-          "Limiet voor afrekenen bereikt"
+          "Vergelijk"
         ]
       }
     },
     {
-      "id": "web_too_many_checkout_attempts_in_a_73f31cf9",
+      "id": "web_compare_two_websites_ad30c5be",
       "context": null,
-      "msgid": "Too many checkout attempts in a short time. No payment was started. Try again later.",
+      "msgid": "Compare two websites",
       "plural": null,
       "translations": {
         "en": [
-          "Too many checkout attempts in a short time. No payment was started. Try again later."
+          "Compare two websites"
         ],
         "nl": [
-          "Te vaak geprobeerd af te rekenen in korte tijd. Er is geen betaling gestart. Probeer het later opnieuw."
+          "Vergelijk twee websites"
         ]
       }
     },
     {
-      "id": "web_private_link_not_opened_e747a56c",
+      "id": "web_a_website_without_a_recent_scan_8c1a1909",
       "context": null,
-      "msgid": "Private link not opened",
+      "msgid": "A website without a recent scan gets a new scan.",
       "plural": null,
       "translations": {
         "en": [
-          "Private link not opened"
+          "A website without a recent scan gets a new scan."
         ],
         "nl": [
-          "Privélink niet geopend"
+          "Een website zonder recente scan krijgt een nieuwe scan."
         ]
       }
     },
     {
-      "id": "web_the_limit_for_opening_private_links_a85e4a77",
+      "id": "web_first_website_1b7c8d4a",
       "context": null,
-      "msgid": "The limit for opening private links is reached. Open your link again later.",
+      "msgid": "First website",
       "plural": null,
       "translations": {
         "en": [
-          "The limit for opening private links is reached. Open your link again later."
+          "First website"
         ],
         "nl": [
-          "De limiet voor het openen van privélinks is bereikt. Open je link later opnieuw."
+          "Eerste website"
+        ]
+      }
+    },
+    {
+      "id": "web_second_website_34fe588e",
+      "context": null,
+      "msgid": "Second website",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Second website"
+        ],
+        "nl": [
+          "Tweede website"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_and_compare_8bb6a40c",
+      "context": null,
+      "msgid": "Scan and compare",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan and compare"
+        ],
+        "nl": [
+          "Scan en vergelijk"
+        ]
+      }
+    },
+    {
+      "id": "web_enter_two_different_websites_26e77078",
+      "context": null,
+      "msgid": "Enter two different websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Enter two different websites."
+        ],
+        "nl": [
+          "Vul twee verschillende websites in."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_cannot_compare_these_addresses_ad8682fb",
+      "context": null,
+      "msgid": "The scanner cannot compare these addresses. Enter two different public websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner cannot compare these addresses. Enter two different public websites."
+        ],
+        "nl": [
+          "De scanner kan deze adressen niet vergelijken. Vul twee verschillende openbare websites in."
+        ]
+      }
+    },
+    {
+      "id": "web_comparison_ab0aaa52",
+      "context": null,
+      "msgid": "Comparison",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Comparison"
+        ],
+        "nl": [
+          "Vergelijking"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_ready_865760f5",
+      "context": null,
+      "msgid": "Scan ready",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan ready"
+        ],
+        "nl": [
+          "Scan klaar"
+        ]
+      }
+    },
+    {
+      "id": "web_score_gap_587e41f7",
+      "context": null,
+      "msgid": "Score gap",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Score gap"
+        ],
+        "nl": [
+          "Scoreverschil"
+        ]
+      }
+    },
+    {
+      "id": "web_domain_has_the_higher_score_156102b4",
+      "context": null,
+      "msgid": "%{domain} has the higher score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{domain} has the higher score."
+        ],
+        "nl": [
+          "%{domain} heeft de hogere score."
+        ]
+      }
+    },
+    {
+      "id": "web_both_websites_have_the_same_score_17f32639",
+      "context": null,
+      "msgid": "Both websites have the same score.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Both websites have the same score."
+        ],
+        "nl": [
+          "Beide websites hebben dezelfde score."
+        ]
+      }
+    },
+    {
+      "id": "web_scores_by_area_183149a6",
+      "context": null,
+      "msgid": "Scores by area",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scores by area"
+        ],
+        "nl": [
+          "Scores per onderdeel"
+        ]
+      }
+    },
+    {
+      "id": "web_these_results_use_different_methodologies_and_98fc4c05",
+      "context": null,
+      "msgid": "These results use different methodologies and cannot be compared.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "These results use different methodologies and cannot be compared."
+        ],
+        "nl": [
+          "Deze resultaten gebruiken verschillende methodologieën en kunnen niet worden vergeleken."
+        ]
+      }
+    },
+    {
+      "id": "web_a_comparison_needs_a_score_for_b8158157",
+      "context": null,
+      "msgid": "A comparison needs a score for both websites.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "A comparison needs a score for both websites."
+        ],
+        "nl": [
+          "Voor een vergelijking hebben beide websites een score nodig."
+        ]
+      }
+    },
+    {
+      "id": "web_these_results_do_not_have_the_49ecde7e",
+      "context": null,
+      "msgid": "These results do not have the same checks and cannot be compared.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "These results do not have the same checks and cannot be compared."
+        ],
+        "nl": [
+          "Deze resultaten hebben niet dezelfde controles en kunnen niet worden vergeleken."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_both_again_0e979075",
+      "context": null,
+      "msgid": "Scan both again",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan both again"
+        ],
+        "nl": [
+          "Scan beide opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_the_comparison_is_ready_6bc151e4",
+      "context": null,
+      "msgid": "The comparison is ready.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The comparison is ready."
+        ],
+        "nl": [
+          "De vergelijking is klaar."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scanner_has_no_result_for_c46048f6",
+      "context": null,
+      "msgid": "The scanner has no result for at least one website.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scanner has no result for at least one website."
+        ],
+        "nl": [
+          "De scanner heeft voor minstens één website geen resultaat."
+        ]
+      }
+    },
+    {
+      "id": "web_the_scans_can_still_finish_check_0b647973",
+      "context": null,
+      "msgid": "The scans can still finish. Check again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scans can still finish. Check again."
+        ],
+        "nl": [
+          "De scans kunnen nog worden afgerond. Controleer de status opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_both_scans_are_ready_57062417",
+      "context": null,
+      "msgid": "Both scans are ready.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Both scans are ready."
+        ],
+        "nl": [
+          "Beide scans zijn klaar."
+        ]
+      }
+    },
+    {
+      "id": "web_the_methodology_of_at_least_one_f112a77d",
+      "context": null,
+      "msgid": "The methodology of at least one scan is not known, so the results cannot be compared.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The methodology of at least one scan is not known, so the results cannot be compared."
+        ],
+        "nl": [
+          "De methodologie van minstens één scan is niet bekend. De resultaten kunnen daarom niet worden vergeleken."
         ]
       }
     }

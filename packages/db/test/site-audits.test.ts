@@ -200,12 +200,12 @@ describe("SiteAudits runs", () => {
         const audits = yield* SiteAudits;
         const { order, run } = yield* paidOrder();
         for (const generation of [0, 1, 2]) {
-          const claimed = yield* audits.claimRun(run.id, 1, generation);
+          const claimed = yield* audits.claimRun(run.id, generation + 1, generation);
           expect(Option.isSome(claimed)).toBe(true);
           yield* audits.finishRun(
             run.id,
             { status: "failed", error: "timeout", reportSha256: null },
-            generation,
+            { generation, attempt: generation + 1 },
           );
           const retried = yield* audits.retryRun(order.id, owner);
           if (generation < 2) {
@@ -228,12 +228,38 @@ describe("SiteAudits runs", () => {
       yield* audits.claimRun(run.id, 1, 0);
       yield* audits.finishRun(run.id, { status: "failed", error: "x", reportSha256: null });
       yield* audits.retryRun(order.id, owner);
-      yield* audits.claimRun(run.id, 1, 1);
-      const stale = yield* Effect.flip(
-        audits.finishRun(run.id, { status: "completed", reportSha256: report }, 0),
-      );
-      expect(stale._tag).toBe("@isagentready/db/BatchConflict");
+      yield* audits.claimRun(run.id, 2, 1);
+      // The second claim names the attempt of the run, so only its generation is stale.
+      for (const attempt of [1, 2]) {
+        const stale = yield* Effect.flip(
+          audits.finishRun(
+            run.id,
+            { status: "completed", reportSha256: report },
+            { generation: 0, attempt },
+          ),
+        );
+        expect(stale._tag).toBe("@isagentready/db/BatchConflict");
+      }
       expect(Arr.map(yield* audits.unfinishedRuns, (row) => row.id)).toEqual([run.id]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a late attempt of the same generation cannot claim or finish the run", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      expect(Option.isSome(yield* audits.claimRun(run.id, 2, 0))).toBe(true);
+      expect(Option.isNone(yield* audits.claimRun(run.id, 2, 0))).toBe(true);
+      const outcome = { status: "failed", error: "x", reportSha256: null } as const;
+      const late = audits.finishRun(run.id, outcome, { generation: 0, attempt: 1 });
+      expect((yield* Effect.flip(late))._tag).toBe("@isagentready/db/BatchConflict");
+      const detail = Option.getOrThrow(yield* audits.getRunWithOrder(run.id));
+      expect([detail.run.status, detail.run.attempts]).toEqual(["running", 2]);
+      expect(Option.getOrNull(claimRefusal(detail.run, detail.order, 2, 0))).toBe(
+        "attempt_replaced",
+      );
+      yield* audits.finishRun(run.id, outcome, { generation: 0, attempt: 2 });
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -246,11 +272,13 @@ describe("SiteAudits crawl steps", () => {
     page: unknown,
     urls: ReadonlyArray<string>,
     from = 0,
+    attempt = generation + 1,
   ) =>
     Effect.flatMap(SiteAudits, (audits) =>
       audits.saveCrawlStep({
         runId,
         generation,
+        attempt,
         position,
         state: { position },
         progress: { scanned: position },
@@ -302,6 +330,20 @@ describe("SiteAudits crawl steps", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("refuses a step of a late attempt of the same generation", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { run } = yield* paidOrder();
+      yield* audits.claimRun(run.id, 1, 0);
+      yield* step(run.id, 0, 0, null, ["https://a.example/"]);
+      yield* audits.claimRun(run.id, 2, 0);
+      const late = step(run.id, 0, 1, { url: "late" }, [], 1, 1);
+      expect((yield* Effect.flip(late))._tag).toBe("@isagentready/db/BatchConflict");
+      yield* step(run.id, 0, 1, { url: "https://a.example/" }, [], 1, 2);
+      expect(yield* audits.crawlPages(run.id, 0)).toEqual([{ url: "https://a.example/" }]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("refuses a step of a finished run or an old generation, and a retry starts over", () =>
     Effect.gen(function* () {
       const audits = yield* SiteAudits;
@@ -313,10 +355,12 @@ describe("SiteAudits crawl steps", () => {
         "@isagentready/db/BatchConflict",
       );
       yield* audits.retryRun(order.id, owner);
-      yield* audits.claimRun(run.id, 1, 1);
-      expect((yield* Effect.flip(step(run.id, 0, 0, null, [])))._tag).toBe(
-        "@isagentready/db/BatchConflict",
-      );
+      yield* audits.claimRun(run.id, 2, 1);
+      for (const attempt of [1, 2]) {
+        expect((yield* Effect.flip(step(run.id, 0, 0, null, [], 0, attempt)))._tag).toBe(
+          "@isagentready/db/BatchConflict",
+        );
+      }
       const fresh = Option.getOrThrow(yield* audits.loadCrawl(run.id));
       expect([fresh.run.crawl_state, fresh.run.crawl_position, fresh.urls]).toEqual([null, 0, []]);
       yield* step(run.id, 1, 0, null, ["https://a.example/new"]);
