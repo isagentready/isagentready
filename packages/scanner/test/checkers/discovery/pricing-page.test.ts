@@ -6,6 +6,7 @@ import { checkPricingPage } from "../../../src/checkers/discovery/pricing-page.t
 import type { Checkpoint } from "../../../src/checkpoint.ts";
 import type { PageResult } from "../../../src/fetcher.ts";
 import { makeStubFetcher } from "../../support/stub-fetcher.ts";
+import { reasonMessage } from "../../../src/reason-messages.ts";
 
 const base = "https://example.com";
 
@@ -78,6 +79,7 @@ describe("pricing page (1.15)", () => {
         reason_code: "pricing_page_unreachable",
       });
       expect(item.observed).toMatchObject({ http_status: 404 });
+      expect(reasonMessage("pricing_page_unreachable")).toBeDefined();
       expect(item.details_bindings).toEqual({ url: "https://example.com/plans", status: "404" });
     }),
   );
