@@ -38,14 +38,40 @@ describe("the page kind of 2.3", () => {
     expect(old).toMatchObject({ status: "fail", observed: { surface: "editorial" } });
   });
 
-  it.each(["/", "", "/nl/", "/pt-br", "/en_us/"])(
-    "gives no page kind to a homepage with one article element: %s",
+  it.each([
+    ["/", "en"],
+    ["", "en"],
+    ["/nl/", "nl"],
+    ["/nl", "nl-NL"],
+    ["/pt-br", "pt-BR"],
+    ["/en_us/", "en"],
+  ])("gives no page kind to a homepage with one article element: %s in %s", (path, lang) => {
+    const html = `<!doctype html><html lang="${lang}"><body>${article}</body></html>`;
+    const { next, old } = both("2.3", html, `https://example.com${path}`);
+    expect(next?.status).toBe("skip");
+    expect(old?.status).toBe("fail");
+  });
+
+  it.each(["/qr", "/ai/", "/en-interesting-post", "/english"])(
+    "still fails an article on the short path %s",
     (path) => {
-      const { next, old } = both("2.3", pageHtml([], article), `https://example.com${path}`);
-      expect(next?.status).toBe("skip");
-      expect(old?.status).toBe("fail");
+      const html = `<!doctype html><html lang="en"><body>${article}</body></html>`;
+      const url = `https://example.com${path}`;
+      expect(both("2.3", html, url).next?.status).toBe("fail");
+      expect(both("2.8", html, url).next?.status).toBe("fail");
     },
   );
+
+  it.each([
+    ["one product", 1, "fail"],
+    ["a list of products", 2, "skip"],
+  ])("reads the microdata of a homepage with %s", (_name, count, status) => {
+    const item =
+      '<div itemscope itemtype="https://schema.org/Product"><h2 itemprop="name">Shoe</h2></div>';
+    const { next, old } = both("2.3", pageHtml([], `<main>${Str.repeat(count)(item)}</main>`));
+    expect(next?.status).toBe(status);
+    expect(old?.status).toBe("fail");
+  });
 
   it("evaluates no author on a homepage with one article element", () => {
     const { next, old } = both("2.8", pageHtml([], article));
@@ -148,9 +174,35 @@ describe("the FAQ match of 2.7", () => {
   });
 
   it.each([
+    ["h4", "pass"],
+    ["h3", "fail"],
+    ["summary", "fail"],
+  ])("reads one more question in the tag %s below the items", (tag, status) => {
+    const body = faq(
+      "FAQ",
+      `<h3>How?</h3><p>Online.</p><h3>When?</h3><p>Today.</p><${tag}>Still have questions?</${tag}><p>Call us.</p>`,
+    );
+    const entity = faqSchema(["How?", "Online."], ["When?", "Today."]);
+    const { next, old } = both("2.7", pageHtml([entity], body));
+    expect(next?.status).toBe(status);
+    expect(old?.status).toBe("fail");
+  });
+
+  it("reads a question with an item number in front of it", () => {
+    const body = faq(
+      "Any questions?",
+      "<button><span>1</span>How?</button><p>Online.</p><button>2. When?</button><p>Today.</p>",
+    );
+    const entity = faqSchema(["How?", "Online."], ["When?", "Today."]);
+    expect(both("2.7", pageHtml([entity], body)).next?.status).toBe("pass");
+  });
+
+  it.each([
     ["a curly apostrophe", "What is the student\u2019s fee?", "What is the student's fee?"],
     ["curly quotes", "What is \u201Cbasic\u201D?", 'What is "basic"?'],
     ["a zero-width space", "What is\u200B it?", "What is it?"],
+    ["a direction mark", "Is it \u206610\u2069 euro?", "Is it 10 euro?"],
+    ["single angle quotes", "What is \u2039basic\u203A?", "What is 'basic'?"],
     ["a soft hyphen", "What is agri\u00ADculture?", "What is agriculture?"],
   ])("ignores %s in the page text", (_name, shown, declared) => {
     const body = faq("FAQ", `<h3>${shown}</h3><p>Answer.</p>`);
@@ -176,6 +228,35 @@ describe("the FAQ match of 2.7", () => {
     expect(both("2.7", repeated).next).toMatchObject({ reason_code: "faq_schema_mismatch" });
   });
 
+  it("still fails a schema that shows two questions and declares one of them twice", () => {
+    const body = faq("FAQ", "<h3>How?</h3><p>Online.</p><h3>When?</h3><p>Today.</p>");
+    const same = ["How?", "Online."] as const;
+    const { next } = both("2.7", pageHtml([faqSchema(same, same)], body));
+    expect(next).toMatchObject({ reason_code: "faq_schema_mismatch" });
+  });
+
+  it.each([
+    ["h3", "summary"],
+    ["h3", "h3"],
+    ["h3", "h4"],
+    ["summary", "button"],
+  ])("still fails when the schema has the %s question and not the %s question", (first, second) => {
+    const body = faq(
+      "FAQ",
+      `<${first}>How?</${first}><p>Online.</p><${second}>When?</${second}><p>Today.</p>`,
+    );
+    const { next } = both("2.7", pageHtml([faqSchema(["How?", "Online."])], body));
+    expect(next).toMatchObject({ reason_code: "faq_schema_mismatch" });
+  });
+
+  it("accepts a page that shows each question two times", () => {
+    const items = "<h3>How?</h3><p>Online.</p>";
+    const body = faq("FAQ", `${items}${items}`);
+    const { next, old } = both("2.7", pageHtml([faqSchema(["How?", "Online."])], body));
+    expect(next?.status).toBe("pass");
+    expect(old?.status).toBe("fail");
+  });
+
   it("still fails a schema with another answer than the page", () => {
     const body = faq("FAQ", "<h3>How?</h3><p>Online.</p>");
     const { next } = both("2.7", pageHtml([faqSchema(["How?", "By phone."])], body));
@@ -186,11 +267,15 @@ describe("the FAQ match of 2.7", () => {
     ["/faq", "skip"],
     ["https://example.com/faq", "skip"],
     ["#faq", "fail"],
+    ["/#faq", "fail"],
+    ["https://example.com/#faq", "fail"],
   ])("reads an FAQ heading that links to %s", (href, status) => {
-    const body = `<main><section><h2><a href="${href}">FAQ</a></h2><h3>Ready to start?</h3></section></main>`;
-    const { next, old } = both("2.7", pageHtml([], body));
-    expect(next?.status).toBe(status);
-    expect(old?.status).toBe("fail");
+    for (const link of [`<a href="${href}">FAQ</a>`, `<span> <a href="${href}">FAQ</a></span>`]) {
+      const body = `<main><section><h2>${link}</h2><h3>Ready to start?</h3></section></main>`;
+      const { next, old } = both("2.7", pageHtml([], body));
+      expect(next?.status).toBe(status);
+      expect(old?.status).toBe("fail");
+    }
   });
 
   it(
@@ -202,7 +287,7 @@ describe("the FAQ match of 2.7", () => {
           parseDocument(
             `<main class="faq">${Str.repeat(size)("<div><h3>How?</h3>")}${Str.repeat(size)("</div>")}</main>`,
           ),
-        (document) => visibleFaq(document, "items"),
+        (document) => visibleFaq(document, { rule: "items", pageUrl: home }),
       );
     },
     heavyTestTimeout,

@@ -51,7 +51,7 @@ export interface CheckerRules {
   /**
    * 2.7: `exact` compares the plain text and counts every question heading.
    * `items` ignores quote styles and invisible characters, and lets the
-   * schema leave out headings that are no FAQ item.
+   * schema leave out the section titles above the FAQ items.
    */
   readonly faqMatch: "exact" | "items";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */

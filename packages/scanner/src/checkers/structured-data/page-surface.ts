@@ -141,7 +141,7 @@ const comparableUri = (uri: Uri): Comparable => {
 };
 
 /** `same_document_url?/2`. */
-const sameDocumentUrl = (reference: string, pageUrl: string): boolean => {
+export const sameDocumentUrl = (reference: string, pageUrl: string): boolean => {
   const page = absoluteHttpUri(pageUrl, pageUrl);
   const candidate = page === undefined ? undefined : absoluteHttpUri(reference, pageUrl);
   if (page === undefined || candidate === undefined) {
@@ -273,14 +273,27 @@ const elixirPageSurface = (
     : htmlPageSurface(surface, entities, pageUrl);
 };
 
-// The root, or the root of a language such as `/nl/` or `/pt-br/`.
-const homepagePath = /^\/?(?:[a-z]{2}(?:[-_][a-z]{2,4})?\/?)?$/i;
+/** The root, or the root of the language of the page, such as `/nl/` or `/pt-br/`. */
+const isHomepage = (tree: TextTree, pageUrl: string): boolean => {
+  const path = downcase(Str.slice(trimTrailingSlashes(parseUri(pageUrl).path ?? ""), 1));
+  const root = Arr.findFirst(tree.elements, (element) => element.tag === "html");
+  const lang = root._tag === "Some" ? downcase(trim(getAttribute(root.value, "lang") ?? "")) : "";
+  const [language] = Str.split(lang, /[-_]/);
+  return (
+    path === "" || (language !== "" && Str.split(path, /[-_]/)[0] === language && path.length <= 7)
+  );
+};
 
-const isHomepage = (pageUrl: string): boolean => homepagePath.test(parseUri(pageUrl).path ?? "");
-
-/** An `article` element or an `og:type` does not make a homepage an article or a product page. */
-const isWeakSurface = (surface: Surface, pageUrl: string): boolean =>
-  (surface === "editorial" || surface === "product") && isHomepage(pageUrl);
+/**
+ * The page kind that the microdata of a homepage declares. An `article`
+ * element or an `og:type` does not make a homepage an article or a product
+ * page, and a list of products is no product page.
+ */
+const homepageSurface = (tree: TextTree): Surface | null => {
+  const declared = Arr.flatMap(attributeValues(tree, "itemtype"), itemtypeSurface);
+  const surface = oneSurface(declared);
+  return surface === "product" && declared.length > 1 ? null : surface;
+};
 
 /** The page surface with the declared types of the entities that got a base type. */
 const withShownTypes = (page: PageSurface, declared: ReadonlySet<JsonObject>): PageSurface => ({
@@ -315,9 +328,10 @@ const schemaFirstPageSurface = (
   if (described._tag === "Some") {
     return withShownTypes(described.value, new Set(entities));
   }
-  return surface === null || isWeakSurface(surface, pageUrl)
-    ? emptySurface
-    : { surface, pageEntities: [] };
+  return {
+    surface: isHomepage(tree, pageUrl) ? homepageSurface(tree) : surface,
+    pageEntities: [],
+  };
 };
 
 /** `page_surface/3`. `tree` is the parsed page with the text summary of each element. */
