@@ -2,55 +2,23 @@
  * The flow of a scan: the start, the wait for the report, and each way in which
  * a scan ends. Only `start` starts a scan.
  */
-import type { Bridge } from "../bridge.ts";
 import { type Failure, noAnswer, type Report, type SiteResult, siteResultFor } from "./report.ts";
-import { elapsedText, scanEnd } from "./scan-view.ts";
-import { watchScan } from "./scan-watch.ts";
+import { runClock, type Shell, showSlow, slowAfter } from "./scan-shell.ts";
+import { scanEnd } from "./scan-view.ts";
+import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
   type AppState,
   current,
   finishScan,
   goBack,
-  markSlow,
   open,
   replace,
   type ScanScreen,
   type Screen,
   type Site,
 } from "./state.ts";
-import type { Ui } from "./ui.ts";
 
 const SCAN_TOOL = "scan_website";
-/** A scan that takes longer gets a line about it. */
-const SLOW_MS = 120_000;
-
-/** What the flow uses of the app. */
-interface Shell {
-  readonly state: () => AppState;
-  /** Changes the state without a new screen. */
-  readonly update: (next: AppState) => void;
-  /** Shows a new screen. This stops each timer of the screen before. */
-  readonly show: (next: AppState) => void;
-  /** Runs `stop` when the current screen goes away, and at the teardown. */
-  readonly whileShown: (stop: () => void) => void;
-  /** Tells a text to a screen reader. */
-  readonly say: (text: string) => void;
-  readonly find: (selector: string) => HTMLElement | null;
-  /** Moves the focus to a control of the screen, when the view has the focus. */
-  readonly focus: (selector: string) => void;
-  readonly ui: () => Ui;
-  readonly announceReport: (report: Report) => void;
-  /** Waits for the answer of the host to the connection. */
-  readonly whenConnected: () => Promise<void>;
-  readonly callTool: Bridge["callTool"];
-  /** Reads the newest report. `null`: the host ended the view. */
-  readonly read: (domain: string, version: "4.0") => Promise<SiteResult | null>;
-  readonly withOlder: (
-    domain: string,
-    newest: SiteResult | null,
-    isShown: () => boolean,
-  ) => Promise<SiteResult | null>;
-}
 
 interface ScanFlow {
   /** Starts a scan. Call it only for a click on a button with the word "Scan". */
@@ -60,6 +28,23 @@ interface ScanFlow {
   /** Reads the report again after the wait ended. It starts no scan. */
   readonly checkAgain: (screen: ScanScreen) => void;
 }
+
+/** The end of a scan is its report, or `null` for a scan without one. */
+const stepOf = (result: SiteResult | null): WatchStep<Report | null> | null => {
+  switch (result?.kind) {
+    case undefined:
+      return null;
+    case "report":
+      return { kind: "end", end: result.report };
+    case "not_found":
+      // The scan was there, so no result means that it failed or that someone canceled it.
+      return { kind: "end", end: null };
+    case "running":
+      return { kind: "running" };
+    case "failed":
+      return { kind: "no_answer" };
+  }
+};
 
 const newScan = ({ domain, url }: Site): ScanScreen => ({
   kind: "scan",
@@ -83,13 +68,7 @@ export const scanFlow = (shell: Shell): ScanFlow => {
       return;
     }
     shell.say(`${ui.t("scanning")}: ${screen.domain}`);
-    const clock = setInterval(() => {
-      const node = shell.find(".elapsed");
-      if (node !== null) {
-        node.textContent = elapsedText(screen.startedAt, Date.now());
-      }
-    }, 1000);
-    shell.whileShown(() => clearInterval(clock));
+    runClock(shell, screen.startedAt);
   };
 
   const setPhase = (screen: ScanScreen, phase: ScanScreen["phase"]): void => {
@@ -102,26 +81,18 @@ export const scanFlow = (shell: Shell): ScanFlow => {
     shell.announceReport(report);
   };
 
-  /** Adds the line to the screen that is there, so the focus stays where it is. */
-  const showSlow = (): void => {
-    shell.update(markSlow(shell.state()));
-    const text = shell.ui().t("scanSlow");
-    const line = shell.find(".slow");
-    if (line !== null) {
-      line.textContent = text;
-    }
-    shell.say(text);
-  };
-
   /** Reads the report until the scan of the current screen ends. */
   const wait = (screen: ScanScreen): void =>
     shell.whileShown(
       watchScan({
-        read: () => shell.read(screen.domain, "4.0"),
-        slowAfterMs: Math.max(0, screen.startedAt + SLOW_MS - Date.now()),
-        onSlow: showSlow,
-        onEnd: (end) =>
-          end.kind === "report" ? showReport(screen, end.report, false) : setPhase(screen, end),
+        read: async () => stepOf(await shell.read(screen.domain, "4.0")),
+        slowAfterMs: slowAfter(screen.startedAt),
+        onSlow: () => showSlow(shell),
+        onEnd: (report) =>
+          report === null
+            ? setPhase(screen, { kind: "unfinished" })
+            : showReport(screen, report, false),
+        onStop: () => setPhase(screen, { kind: "stopped" }),
       }),
     );
 

@@ -1,26 +1,28 @@
-/** Reads the report of a running scan until the scan ends. It starts no scan. */
-import type { Report, SiteResult } from "./report.ts";
+/** Reads the state of a running scan until it ends. It starts no scan. */
 
 const POLL_MS = 4000;
 const LIMIT_MS = 300_000;
 /** The view stops after this number of reads without a usable answer in a row. */
 const FAILURE_LIMIT = 3;
 
-type WatchEnd =
-  | { readonly kind: "report"; readonly report: Report }
-  | { readonly kind: "unfinished" }
-  | { readonly kind: "stopped" };
+export type WatchStep<End> =
+  | { readonly kind: "running" }
+  /** No usable answer. The scan can still run. */
+  | { readonly kind: "no_answer" }
+  | { readonly kind: "end"; readonly end: End };
 
-interface WatchOptions {
-  /** Reads the newest result. `null`: the host ended the view. */
-  readonly read: () => Promise<SiteResult | null>;
+interface WatchOptions<End> {
+  /** Reads the newest state. `null`: the host ended the view. */
+  readonly read: () => Promise<WatchStep<End> | null>;
   readonly slowAfterMs: number;
   readonly onSlow: () => void;
-  readonly onEnd: (end: WatchEnd) => void;
+  readonly onEnd: (end: End) => void;
+  /** The view waits no longer. The scan can still finish. */
+  readonly onStop: () => void;
 }
 
-/** Starts to read. The result stops it: `onSlow` and `onEnd` then never run. */
-export const watchScan = (options: WatchOptions): (() => void) => {
+/** Starts to read. The result stops it: no callback runs after that. */
+export const watchScan = <End>(options: WatchOptions<End>): (() => void) => {
   let timers: ReadonlyArray<ReturnType<typeof setTimeout>> = [];
   let isOpen = true;
   let failures = 0;
@@ -29,27 +31,27 @@ export const watchScan = (options: WatchOptions): (() => void) => {
     isOpen = false;
     timers.forEach(clearTimeout);
   };
-  const end = (result: WatchEnd): void => {
+  const giveUp = (): void => {
     stop();
-    options.onEnd(result);
+    options.onStop();
   };
   const later = (run: () => void, delayMs: number): void => {
     timers = [...timers, setTimeout(run, delayMs)];
   };
 
   const poll = async (): Promise<void> => {
-    const result = await options.read();
-    if (!isOpen || result === null) {
+    const step = await options.read();
+    if (!isOpen || step === null) {
       return;
     }
-    failures = result.kind === "failed" ? failures + 1 : 0;
-    if (result.kind === "report") {
-      end({ kind: "report", report: result.report });
-    } else if (result.kind === "not_found") {
-      // The scan was there, so no result means that it failed or that someone canceled it.
-      end({ kind: "unfinished" });
-    } else if (failures >= FAILURE_LIMIT) {
-      end({ kind: "stopped" });
+    if (step.kind === "end") {
+      stop();
+      options.onEnd(step.end);
+      return;
+    }
+    failures = step.kind === "no_answer" ? failures + 1 : 0;
+    if (failures >= FAILURE_LIMIT) {
+      giveUp();
     } else {
       later(next, POLL_MS);
     }
@@ -58,6 +60,6 @@ export const watchScan = (options: WatchOptions): (() => void) => {
 
   later(next, POLL_MS);
   later(options.onSlow, options.slowAfterMs);
-  later(() => end({ kind: "stopped" }), LIMIT_MS);
+  later(giveUp, LIMIT_MS);
   return stop;
 };
