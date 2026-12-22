@@ -9,7 +9,7 @@ import {
   type JsonSchema,
   type JsonSchemaValue,
   toOpenApi,
-  withNulls,
+  withoutNullType,
 } from "./json-schema.ts";
 import {
   ChangelogDocument,
@@ -158,7 +158,7 @@ export const reportV4OpenApi = (): JsonSchema =>
 /** The OpenAPI schema of a page report (`PageReport`). */
 export const pageReportOpenApi = (): JsonSchema =>
   objectAt(
-    withNulls(
+    withoutNullType(
       component(
         PageReport,
         "The report of one page scan: the outcome, the page checkpoints in their categories and panels, and the newest site scan of the domain. A page has no letter grade.",
