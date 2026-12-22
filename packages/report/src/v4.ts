@@ -29,6 +29,7 @@ import {
   type VersionCheckpoint,
 } from "@isagentready/scanner/headline-scoring";
 import { localizeDefinition } from "@isagentready/scanner/checkpoint-catalog/definition";
+import { changelog202701 } from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import { titleText } from "@isagentready/scanner/html/parser";
 import { translate } from "@isagentready/scanner/messages";
 import { reasonTermCause } from "@isagentready/scanner/reason-codes";
@@ -77,25 +78,6 @@ const definitionSource: ReadonlyMap<string, string> = new Map([
   ["te.6", "1.10"],
   ["te.7", "te.2"],
 ]);
-
-/** The checkpoint ids of 2027-01 whose rule changed against 2026-10-30. */
-const revisedIds: ReadonlyArray<string> = [
-  "1.1",
-  "1.2",
-  "1.3",
-  "1.8",
-  "1.13",
-  "2.9",
-  "4.1",
-  "4.4",
-  "4.5",
-  "4.9",
-  "4.16",
-  "4.18",
-  "4.20",
-  "4.29",
-  "5.11",
-];
 
 const decodeStoredV4 = Schema.decodeUnknownOption(ReportV4);
 const isLanguage = Schema.is(FixStep.fields.language);
@@ -403,7 +385,7 @@ const lifecycleOf = (
   introduced: definitionSource.has(rule.id)
     ? methodology202701
     : (result?.lifecycle.introduced ?? methodology202701),
-  revised: Arr.contains(revisedIds, rule.id) ? [methodology202701] : [],
+  revised: Arr.contains(changelog202701.revised, rule.stableId) ? [methodology202701] : [],
   retired: null,
   replaced_by: null,
 });

@@ -49,6 +49,9 @@ export const changelog202701: ChangelogEntry = {
     "ia.mcp-live",
     "ia.agent-task-access",
     "ia.auto-submit-risk",
+    "ia.webmcp-declarative",
+    "ia.mcp-discovery",
+    "ia.ap2",
   ],
   retired: [
     "ia.agents-md",
