@@ -6261,7 +6261,7 @@
           ""
         ],
         "nl": [
-          "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer het met AI-skills om gefaalde controles automatisch op te lossen."
+          "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer de server met AI-skills om gefaalde controles automatisch op te lossen."
         ]
       }
     },
@@ -7269,7 +7269,7 @@
           "Measured stable-core coverage is unavailable for at least one scan, so no numeric verdict is shown."
         ],
         "nl": [
-          "De stabiele kerndekking is voor minstens één scan niet gemeten. Daarom staat hier geen oordeel in cijfers."
+          "De gemeten stabiele kerndekking is voor minstens één scan niet beschikbaar. Daarom staat hier geen oordeel in cijfers."
         ]
       }
     },
@@ -15711,7 +15711,7 @@
           ""
         ],
         "nl": [
-          "Ja, IsAgentReady is volledig gratis. Scan elke website en krijg direct gedetailleerde scores, per checkpoint of het slaagt of faalt, en concrete aanbevelingen met codefragmenten."
+          "Ja, IsAgentReady is volledig gratis. Scan elke website. Je krijgt direct gedetailleerde scores, resultaten per checkpoint en concrete aanbevelingen met codefragmenten."
         ]
       }
     },

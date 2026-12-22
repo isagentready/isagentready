@@ -6167,7 +6167,7 @@
   },
   {
     "id": "default_install_our_mcp_server_to_scan_25e26adf",
-    "output": "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer het met AI-skills om gefaalde controles automatisch op te lossen.",
+    "output": "Installeer onze MCP-server om elke website te scannen vanuit je terminal. Combineer de server met AI-skills om gefaalde controles automatisch op te lossen.",
     "bindings": {},
     "locale": "nl"
   },
@@ -7055,7 +7055,7 @@
   },
   {
     "id": "default_measured_stable_core_coverage_is_unavailable_aefafdde",
-    "output": "De stabiele kerndekking is voor minstens één scan niet gemeten. Daarom staat hier geen oordeel in cijfers.",
+    "output": "De gemeten stabiele kerndekking is voor minstens één scan niet beschikbaar. Daarom staat hier geen oordeel in cijfers.",
     "bindings": {},
     "locale": "nl"
   },
@@ -14535,7 +14535,7 @@
   },
   {
     "id": "default_yes_isagentready_is_completely_free_scan_c4175adc",
-    "output": "Ja, IsAgentReady is volledig gratis. Scan elke website en krijg direct gedetailleerde scores, per checkpoint of het slaagt of faalt, en concrete aanbevelingen met codefragmenten.",
+    "output": "Ja, IsAgentReady is volledig gratis. Scan elke website. Je krijgt direct gedetailleerde scores, resultaten per checkpoint en concrete aanbevelingen met codefragmenten.",
     "bindings": {},
     "locale": "nl"
   },

@@ -33,7 +33,7 @@ const labels = {
   faq: ["Frequently asked questions", "Veelgestelde vragen"],
   methodologyBody: [
     "Every scan runs %{count} checkpoints under methodology %{version}. The headline score uses 4 weighted categories. Interaction and Agent interfaces count only when they apply to the site. Bonus, experimental and web security hygiene checks do not change the score. A site that blocks the scanner is not measurable and gets no score.",
-    "Elke scan draait %{count} checkpoints onder methodologie %{version}. De totaalscore gebruikt 4 gewogen categorieën. Interactie en Agentinterfaces tellen alleen als ze op de site van toepassing zijn. Bonus-, experimentele en beveiligingshygiënechecks veranderen de score niet. Een site die de scanner blokkeert, is niet meetbaar en krijgt geen score.",
+    "Elke scan draait %{count} checkpoints onder methodologie %{version}. De totaalscore gebruikt 4 gewogen categorieën. Interactie en Agentinterfaces tellen alleen als ze op de site van toepassing zijn. Bonuscontroles, experimentele controles en controles op beveiligingshygiëne veranderen de score niet. Een site die de scanner blokkeert, is niet meetbaar en krijgt geen score.",
   ],
   weights: ["Category weights", "Categoriegewichten"],
 } as const satisfies Readonly<Record<string, Pair>>;
