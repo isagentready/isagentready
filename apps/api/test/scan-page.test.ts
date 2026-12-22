@@ -31,7 +31,7 @@ import {
 } from "../../../packages/scan-page/test/fixtures.ts";
 import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
-import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
+import { scanPageLimits } from "../src/http/handlers/webReads.ts";
 import { loadScanPage } from "../src/scanPage/load.ts";
 import { mailboxOf, requestReport } from "../src/scanPage/reportRequest.ts";
 import { ReportDeliveryFailed, ReportMailer } from "../src/scanPage/services.ts";
