@@ -2,6 +2,7 @@
 import { m } from "@isagentready/i18n";
 import type { ScanPage } from "@isagentready/scan-page/model";
 import { CodeBlock } from "@isagentready/ui/atoms/code-block";
+import { CommandText } from "@isagentready/ui/atoms/command-text";
 import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import { ResultDisclosure } from "@isagentready/ui/features/result-disclosure";
 import { useState, type ReactElement, type ReactNode } from "react";
@@ -140,8 +141,8 @@ const ConnectCommand = (): ReactElement | null => {
         })}
       </div>
       <div className="mt-3 flex items-center gap-3 rounded-[12px] bg-base-300 py-2 pr-2 pl-[18px]">
-        <code className="min-w-0 flex-1 font-mono text-[13px] leading-5 break-words text-base-content">
-          {platform.command}
+        <code className="min-w-0 flex-1 font-mono text-[13px] leading-5 text-base-content">
+          <CommandText command={platform.command} />
         </code>
         <CopyButton
           key={platform.id}
@@ -291,8 +292,8 @@ const StepCards = ({
           text={m.web_install_the_isagentready_skills_in_claude_09ec130f()}
         >
           <div className="mt-1.5 flex items-start justify-between gap-2">
-            <code className="min-w-0 font-mono text-xs leading-[18px] break-words text-base-content">
-              {skills.command}
+            <code className="min-w-0 font-mono text-xs leading-[18px] text-base-content">
+              <CommandText command={skills.command} />
             </code>
             <CopyButton
               text={skills.command}

@@ -1,6 +1,7 @@
 /** Commands and code on the ink surface, with the copy action as a word. */
 import { m } from "@isagentready/i18n";
 import { CodeBlock, type CodeBlockProps } from "@isagentready/ui/atoms/code-block";
+import { CommandText } from "@isagentready/ui/atoms/command-text";
 import { CopyButton } from "@isagentready/ui/atoms/copy-button";
 import type { SnippetId } from "@isagentready/ui/usage-events";
 import type { ReactElement } from "react";
@@ -41,11 +42,11 @@ export const InkCommand = ({
       data-copy-feedback=""
       className={`flex items-start justify-between gap-3 text-base-content ${box}`}
     >
-      <code className={`min-w-0 flex-1 font-mono text-[13px] wrap-anywhere ${code}`}>
+      <code className={`min-w-0 flex-1 font-mono text-[13px] ${code}`}>
         <span className="text-primary select-none" aria-hidden="true">
           {"$ "}
         </span>
-        {command}
+        <CommandText command={command} />
       </code>
       <CopyButton
         text={command}
