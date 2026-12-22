@@ -19,10 +19,12 @@
  */
 import type { CheckpointCatalog } from "@isagentready/scanner/checkpoint-catalog";
 import { round, trim } from "@isagentready/scanner/elixir";
+import { requirementsHold } from "@isagentready/scanner/headline-scoring";
 import type { MessageDomain } from "@isagentready/scanner/messages";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { translate } from "@isagentready/scanner/messages";
 import { blockerAccessTitle, failedGate, isVisibleBehindFailedGate } from "./access-gate.ts";
-import { headlineProjection, isContractV4Scan } from "./generation.ts";
+import { headlineProjection, isContractV4Scan, storedSurfaces } from "./generation.ts";
 import { buildV4 } from "./v4.ts";
 import {
   checkpointMetadata,
@@ -368,7 +370,11 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   };
 
   /** `checkpoint_applicable?/2`. */
-  const isCheckpointApplicable = (scan: StoredScan, checkpoint: StoredCheckpoint): boolean => {
+  const isCheckpointApplicable = (
+    scan: StoredScan,
+    checkpoint: StoredCheckpoint,
+    missing: ReadonlySet<string>,
+  ): boolean => {
     const version = scan.methodology_version;
     if (isSupportedVersion(version)) {
       if (!isActiveCheckpoint(checkpoint.checkpoint_id, version)) {
@@ -379,7 +385,11 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
         metadata !== undefined && isApplicable(metadata, detectedSurfaces(scan), checkpoint.status)
       );
     }
-    return checkpoint.status !== "skip" && checkpoint.max_score > 0;
+    return (
+      checkpoint.status !== "skip" &&
+      checkpoint.max_score > 0 &&
+      !missing.has(checkpoint.checkpoint_id)
+    );
   };
 
   interface CategoryApplicability {
@@ -398,12 +408,13 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   const checkpointApplicability = (
     scan: StoredScan,
     category: StoredCategory,
+    missing: ReadonlySet<string>,
   ): ReadonlyMap<string, boolean> =>
     new Map(
       Arr.map(
         category.checkpoints,
         (checkpoint) =>
-          [checkpoint.checkpoint_id, isCheckpointApplicable(scan, checkpoint)] as const,
+          [checkpoint.checkpoint_id, isCheckpointApplicable(scan, checkpoint, missing)] as const,
       ),
     );
 
@@ -433,8 +444,9 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   const applicabilityOf = (scan: StoredScan): Applicability => {
     const categories = new Map<string, CategoryApplicability>();
     const perCategory = new Map<string, ReadonlyMap<string, boolean>>();
+    const missing = checkpointsWithoutSurface(scan);
     for (const category of scan.categories) {
-      const checkpoints = checkpointApplicability(scan, category);
+      const checkpoints = checkpointApplicability(scan, category, missing);
       categories.set(category.category, categoryApplicability(scan, category, checkpoints));
       perCategory.set(category.category, checkpoints);
     }
@@ -1466,6 +1478,43 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
     return sanitizeUnavailable(withDiagnostics, unavailable);
   };
 
+  /**
+   * Corrects the stored report of a scan under 2027-01. Older code stored a
+   * check of an interface as applicable, also for a site without that interface.
+   */
+  const withoutMissingSurfaces = (report: ReportV3, scan: StoredScan, locale: Locale): ReportV3 => {
+    const missing = checkpointsWithoutSurface(scan);
+    if (missing.size === 0) {
+      return report;
+    }
+    const applicability = applicabilityOf(scan);
+    const categories = Arr.map(report.categories, (category) => {
+      const own = category.available ? applicability.categories.get(category.id) : undefined;
+      return {
+        ...category,
+        ...(own === undefined
+          ? {}
+          : {
+              applicable: own.applicable,
+              applicable_score: own.score,
+              applicable_max_score: own.maxScore,
+            }),
+        checkpoints: Arr.map(category.checkpoints, (checkpoint) =>
+          missing.has(checkpoint.id) ? { ...checkpoint, applicable: false } : checkpoint,
+        ),
+      };
+    });
+    // The impact of the other issues counted the points of the removed ones.
+    const stored = new Set(Arr.map(report.issues, (issue) => issue.id));
+    return {
+      ...report,
+      categories,
+      issues: Arr.filter(prioritizedIssues(locale, scan, applicability, categories), (issue) =>
+        stored.has(issue.id),
+      ),
+    };
+  };
+
   /** `persisted_or_build/5` for v3. */
   const persistedOrBuildV3 = (scan: StoredScan, domain: string, locale: Locale): ReportV3 => {
     const stored = persistedReport(scan, locale, "3") ?? persistedReport(scan, locale, "2");
@@ -1477,7 +1526,7 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
           stored["methodology_version"] === scan.methodology_version))
     ) {
       const upgraded = upgradeToV3(stored, scan);
-      if (upgraded !== null) return upgraded;
+      if (upgraded !== null) return withoutMissingSurfaces(upgraded, scan, locale);
     }
     return buildFreshV3(scan, domain, locale);
   };
@@ -1674,6 +1723,23 @@ export const makeReportBuilder = (dependencies: ReportDependencies): ReportBuild
   };
 
   return builder;
+};
+
+/**
+ * The checkpoints of a scan under `2027-01` that need a surface that the scan
+ * did not detect. After a failed gate the surfaces are unknown, so the set is
+ * empty.
+ */
+const checkpointsWithoutSurface = (scan: StoredScan): ReadonlySet<string> => {
+  if (!isContractV4Scan(scan) || failedGate(scan) !== undefined) {
+    return new Set();
+  }
+  const surfaces = storedSurfaces(scan);
+  return new Set(
+    Arr.flatMap(version202701.checkpoints, (rule) =>
+      requirementsHold(rule, surfaces) ? [] : [rule.id],
+    ),
+  );
 };
 
 /** A value between two limits. */

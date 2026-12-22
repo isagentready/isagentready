@@ -230,7 +230,12 @@ const enrichCheckpoint = (
     outcome.reason_code,
     checkpoint.recommendation,
   );
-  const filled: CatalogResult = { ...result, verify: fillVerify(result.verify, context.domain) };
+  const filled: CatalogResult = {
+    ...result,
+    // The catalog does not know the detected surfaces. The report does.
+    ...(context.scanVersion === methodology202701 ? { applicable: checkpoint.applicable } : {}),
+    verify: fillVerify(result.verify, context.domain),
+  };
   return { ...checkpoint, ...contractFields(filled, context.full) };
 };
 

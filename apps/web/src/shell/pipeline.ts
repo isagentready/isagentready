@@ -29,7 +29,7 @@ import {
   isMonitoringTokenPath,
   monitoringHeaders,
 } from "./monitoring-private.ts";
-import { isPageScanPath, pageScanHeaders } from "./page-scan-private.ts";
+import { type PagePath, scanPrivateHeaders } from "./page-scan-private.ts";
 import type { ApiFetcher } from "../server/internal-api.ts";
 import { outcomeImportPost, outcomeImportTarget } from "../server/monitoring-outcomes.ts";
 import {
@@ -565,7 +565,8 @@ const auditRoute = async (context: Context): Promise<Response> => {
 };
 
 /** Applies sensitive headers for audit, monitoring, lead token and page scan routes. */
-const withSensitiveHeaders = (response: Response, pathname: string, nonce?: string): Response => {
+const withSensitiveHeaders = (response: Response, url: PagePath, nonce?: string): Response => {
+  const { pathname } = url;
   if (isAuditPath(pathname)) {
     return withHeaders(response, auditHeaders);
   }
@@ -580,7 +581,8 @@ const withSensitiveHeaders = (response: Response, pathname: string, nonce?: stri
         : []),
     ]);
   }
-  return isPageScanPath(pathname) ? withHeaders(response, pageScanHeaders) : response;
+  const scanHeaders = scanPrivateHeaders(url);
+  return scanHeaders.length === 0 ? response : withHeaders(response, scanHeaders);
 };
 
 /** The routes of the router and the paths of the shell, after the forward to the API Worker. */
@@ -593,7 +595,7 @@ const routed = async (context: Context): Promise<Response> => {
   }
   const route = context.dependencies.route(context.url.pathname);
   const response = await (route.kind === "plain" ? plainRoute : browserRoute)(context, route);
-  return withSensitiveHeaders(response, context.url.pathname, context.nonce);
+  return withSensitiveHeaders(response, context.url, context.nonce);
 };
 
 /**
@@ -619,11 +621,11 @@ const dispatch = async (context: Context): Promise<Response> => {
       context.request,
       upload,
     );
-    return withSensitiveHeaders(response, pathname, context.nonce);
+    return withSensitiveHeaders(response, context.url, context.nonce);
   }
   const request = await boundedRequest(context.request);
   if (request === null) {
-    return withSensitiveHeaders(tooLarge(), pathname, context.nonce);
+    return withSensitiveHeaders(tooLarge(), context.url, context.nonce);
   }
   return shellRoutes({ ...context, request });
 };
@@ -648,7 +650,10 @@ export const handleRequest = async (
   const original = new URL(request.url);
   const host = hostRedirect(original);
   if (host !== null) {
-    return withSensitiveHeaders(redirectResponse(host), original.pathname.replace(/\/{2,}/g, "/"));
+    return withSensitiveHeaders(redirectResponse(host), {
+      pathname: original.pathname.replace(/\/{2,}/g, "/"),
+      searchParams: original.searchParams,
+    });
   }
   const url = new URL(original);
   url.pathname = normalizedPath(original.pathname);
@@ -697,7 +702,7 @@ export const handleRequest = async (
           headers: { "content-type": "text/html; charset=utf-8" },
         }),
       ),
-      url.pathname,
+      url,
       nonce,
     ),
   );

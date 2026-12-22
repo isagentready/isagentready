@@ -325,6 +325,7 @@ it("replaces the result with the form when a rescan has a refused URL", async ()
     renderToString(
       <RouterContextProvider router={router}>
         <ScanRouteView
+          entered={null}
           data={pageScanData({ ok: true, data: page }, post)}
           locale="en"
           site="isagentready"

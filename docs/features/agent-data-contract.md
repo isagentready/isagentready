@@ -68,6 +68,21 @@ Each item in `issues[]` gains `checkpoint_id`, `ar_practice_ids`, `stage`, `stre
 
 A `grade` can be one letter lower than before for the same `score`. The `score` of a profile, `overall_score` and `letter_grade` did not change. Scans of older methodologies keep their values.
 
+## Checks of an interface in contract 3.2
+
+Some checks of `2027-01` need an API, an MCP server or another surface, for example `ia.openapi`. For a site without that surface, contract 3.2 and API v1 now agree with contract 4.0:
+
+| Value | Before | Now |
+|---|---|---|
+| `applicable` of the check, also in `contract` | `true` | `false` |
+| `issues` | The check was an issue. | The check is not an issue. |
+| `stage_summary`, also in contract 4.0 | The check counted as `fail`, `partial` or `pass`. | The check counts as `skip`. |
+| `applicable_score` and `applicable_max_score` of the category | They included the points of the check. | They do not include them. The `score_impact` of the other issues follows. |
+
+A check that is new in `2027-01`, for example `ia.agent-auth-metadata`, has no `contract` and no `stage`. For such a check, `contract` and `stage_summary` do not change.
+
+The `status` of the check does not change. `checkpoints=failing` selects on `status`, so it still returns a check that failed and does not apply. Read `applicable` to leave it out. The score and the grade of the site do not change. A stored scan gives the new values too.
+
 ## Surfaces
 
 ### REST

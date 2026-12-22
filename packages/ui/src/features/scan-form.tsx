@@ -1,5 +1,5 @@
 import { m } from "@isagentready/i18n";
-import type { ComponentPropsWithoutRef, ReactElement } from "react";
+import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 import { Button } from "../core/button.tsx";
 import { FaviconPreview, useFaviconPreview } from "../forms/favicon-preview.tsx";
 import { fieldAria, fieldFocusClass, FormError } from "../forms/shared.tsx";
@@ -38,7 +38,19 @@ export type ScanFormProps = Omit<ComponentPropsWithoutRef<"form">, "className" |
   /** The WebMCP tool name. A page declares each tool one time, so a second form passes null. */
   readonly toolName?: string | null | undefined;
   readonly toolDescription?: string | undefined;
+  /**
+   * Content below the field and its button. A button in it comes after the scan button, so Enter
+   * in the field still scans the site.
+   */
+  readonly hint?: ReactNode;
 };
+
+/** The tool attributes of a form of the page. A form without a tool name has none. */
+const toolAttributes = ({
+  toolName = null,
+  toolDescription = "",
+}: Pick<ScanFormProps, "toolName" | "toolDescription">): Readonly<Record<string, string>> =>
+  webmcpToolAttributes(toolName, toolDescription);
 
 const pillButtonClass =
   "h-14 !min-h-0 w-full shrink-0 gap-2 px-7 text-base font-semibold leading-5 sm:h-[54px] sm:w-auto [&_[class^=ph-]]:size-[17px]";
@@ -124,6 +136,7 @@ const DefaultForm = ({
   id,
   toolName,
   toolDescription,
+  hint,
   ...rest
 }: ScanFormProps & {
   readonly leadingIcon: string | undefined;
@@ -133,8 +146,12 @@ const DefaultForm = ({
     id={id}
     noValidate
     aria-busy={submitting ? "true" : undefined}
-    className={cx("flex flex-col sm:flex-row gap-3 w-full max-w-xl", className)}
-    {...webmcpToolAttributes(toolName ?? null, toolDescription ?? "")}
+    className={cx(
+      "flex flex-col sm:flex-row gap-3 w-full max-w-xl",
+      hint !== undefined && "sm:flex-wrap",
+      className,
+    )}
+    {...toolAttributes({ toolName, toolDescription })}
     {...rest}
   >
     <div className="flex-1 min-w-0">
@@ -164,6 +181,7 @@ const DefaultForm = ({
     >
       {buttonText}
     </Button>
+    {hint}
   </form>
 );
 
@@ -189,6 +207,7 @@ const PillForm = ({
   id,
   toolName,
   toolDescription,
+  hint,
   ...rest
 }: Omit<ScanFormProps, "variant" | "size" | "buttonIcon" | "buttonTrailingIcon"> & {
   readonly tone: keyof typeof pillTones;
@@ -201,7 +220,7 @@ const PillForm = ({
     data-theme={tone === "dark" ? "dark" : undefined}
     aria-busy={submitting ? "true" : undefined}
     className={cx("w-full max-w-[760px] bg-transparent", className)}
-    {...webmcpToolAttributes(toolName ?? null, toolDescription ?? "")}
+    {...toolAttributes({ toolName, toolDescription })}
     {...rest}
   >
     <div
@@ -233,6 +252,7 @@ const PillForm = ({
       </Button>
     </div>
     <FormError id={inputId} error={error} className="mt-2 px-5" />
+    {hint}
   </form>
 );
 

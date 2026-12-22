@@ -174,7 +174,7 @@ The body is JSON. `event` holds the kind and `event_id` holds the ID of the even
 | `verification` | A new channel or a new secret. |
 | `regression` | The first run fails the policy, a run fails after a run that did not fail, or the severity of a failure increases. |
 | `recovery` | A run passes the policy after a run that failed. |
-| `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. The next run gives no event when it has the same cause. After a run with another result, the event can come again. |
+| `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. Or only checks with a corrected rule lost their minimum status. The next run gives no event when it has the same cause. After a run with another result, the event can come again. |
 | `ownership_lost` | The ownership proof failed in three counted checks in a row (see [Edge cases](#edge-cases-1)). The schedule stops. |
 
 The events of a run also hold the result of the run, with the fields of `GET /sites/{site_id}/status`: `run_id`, `conclusion`, `severity`, `baseline`, `current`, `changes` and `violations`.

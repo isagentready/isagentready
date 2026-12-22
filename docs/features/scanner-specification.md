@@ -420,7 +420,7 @@ Supplemental evidence, such as optional owner-provided outcome observations, is 
 
 Each scheduled run points to an append-only policy version, its baseline scan, and the current persisted scan evidence. A policy selects one methodology profile, stable required checkpoint IDs, minimum statuses, and optional owner-approved exceptions. Exceptions must name a required check, include a reason, and expire within 90 days. Experimental evidence cannot be required by schema version `1`.
 
-The evaluator compares only persisted evidence with the same methodology version. A methodology version change produces a neutral `methodology_changed` result with both scan IDs and versions. It does not produce a readiness regression or a failing CI response. Selecting a reviewed new baseline requires an explicit new policy version.
+The evaluator compares only persisted evidence with the same methodology version. A methodology version change produces a neutral `methodology_changed` result with both scan IDs and versions. It does not produce a readiness regression or a failing CI response. A correction of a rule inside one version gives the same neutral result when the scan has a score and only checks with a corrected rule lost their minimum status. Selecting a reviewed new baseline requires an explicit new policy version.
 
 Monitoring status responses map persisted conclusions to HTTP status:
 

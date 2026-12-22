@@ -19,6 +19,7 @@ import {
   methodologyRegistry,
   validatePageVersion,
 } from "@isagentready/scanner/methodology-registry";
+import { ruleRevisionOf } from "@isagentready/scanner/rule-revisions";
 import { runScan, ScanProgress, type ScanRun } from "@isagentready/scanner/scanner";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -62,6 +63,7 @@ const toResult = (
     training_exposure: run.training_exposure,
     waf_info: run.waf_info,
     methodology_version: run.methodology_version,
+    rule_revision: ruleRevisionOf(run.methodology_version),
     page_status: run.page.status,
     final_url: run.page.final_url,
     scores,

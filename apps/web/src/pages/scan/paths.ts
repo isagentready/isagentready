@@ -19,6 +19,15 @@ export const baseUrl = (site: ScanPageSite): string => baseUrls[site];
 /** `PublicScanRoutes.latest_path/2`. */
 export const latestPath = (locale: string, domain: string): string => `/${locale}/scan/${domain}`;
 
+/**
+ * The latest scan of a domain for a visitor who entered the URL of a page. `?page=` keeps the URL,
+ * so the scan page can offer a scan of that page.
+ */
+export const enteredPath = (locale: string, domain: string, page: string | undefined): string =>
+  page === undefined
+    ? latestPath(locale, domain)
+    : `${latestPath(locale, domain)}?${new URLSearchParams({ page })}`;
+
 /** `PublicScanRoutes.snapshot_path/3`. */
 export const snapshotPath = (locale: string, domain: string, scanId: string): string =>
   `${latestPath(locale, domain)}/snapshots/${scanId}`;
