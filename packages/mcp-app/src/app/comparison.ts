@@ -50,18 +50,23 @@ type CompareResult =
   | { readonly kind: "running"; readonly sides: Sides }
   | Failure;
 
+/** `null`: the server tells that the site has no score. `undefined`: the answer lacks the score or its grade. */
+const scoreOf = (site: Fields): Report["score"] | undefined => {
+  const value = integerOf(site["overall_score"]);
+  const grade = stringOf(site["letter_grade"]);
+  if (value !== null && grade !== null) {
+    return { value, grade };
+  }
+  return site["overall_score"] === null ? null : undefined;
+};
+
 const siteOf = (value: unknown): ComparedSite | null => {
   const site = fieldsOf(value);
   const domain = stringOf(site["domain"]);
-  const score = integerOf(site["overall_score"]);
-  const grade = stringOf(site["letter_grade"]);
-  return domain === null
+  const score = scoreOf(site);
+  return domain === null || score === undefined
     ? null
-    : {
-        domain,
-        score: score === null || grade === null ? null : { value: score, grade },
-        methodology: stringOf(site["methodology_version"]),
-      };
+    : { domain, score, methodology: stringOf(site["methodology_version"]) };
 };
 
 const areaOf = (item: unknown): ReadonlyArray<AreaDelta> => {
@@ -87,6 +92,10 @@ const WINNERS = ["left", "right", "tie"] as const;
 
 type Pair = { readonly left: ComparedSite; readonly right: ComparedSite };
 
+/** Whether each area is valid and comes one time. Only the server knows which areas a methodology has. */
+const isUsable = (areas: ReadonlyArray<AreaDelta>, count: number): boolean =>
+  count > 0 && areas.length === count && new Set(areas.map(({ id }) => id)).size === count;
+
 /** The numbers of a comparison. `null`: the answer lacks a part of them, or has no usable part. */
 const numbersOf = (pair: Pair, content: Fields): Comparison | null => {
   const winner = WINNERS.find((side) => side === content["winner"]);
@@ -94,10 +103,7 @@ const numbersOf = (pair: Pair, content: Fields): Comparison | null => {
   const deltas = listOf(content["category_deltas"]);
   const areas = deltas.flatMap(areaOf);
   const isComplete =
-    pair.left.score !== null &&
-    pair.right.score !== null &&
-    areas.length > 0 &&
-    areas.length === deltas.length;
+    pair.left.score !== null && pair.right.score !== null && isUsable(areas, deltas.length);
   return winner === undefined || gap === null || !isComplete
     ? null
     : {
@@ -118,6 +124,9 @@ const comparisonOf = (content: Fields): Comparison | null => {
   }
   if (content["comparable"] === true) {
     return numbersOf({ left, right }, content);
+  }
+  if (content["comparable"] !== false) {
+    return null;
   }
   const obstacle = OBSTACLES[stringOf(content["reason"]) ?? ""];
   return obstacle === undefined ? null : { left, right, comparable: false, obstacle };

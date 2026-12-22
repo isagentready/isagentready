@@ -130,6 +130,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   let callLocale: string | null = null;
   /** The last text for the assistant that the view sent. `null`: the host has not accepted the last one. */
   let told: string | null = null;
+  /** The number of the last text. Two visits to one report give an equal text, so the text is no key. */
+  let revision = 0;
   let stopRetry: () => void = () => undefined;
   /** Stops each timer of the current screen. */
   let stops: ReadonlyArray<() => void> = [];
@@ -264,8 +266,10 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     const blocks = contextOf(current(state).screen, config.base);
     const text = JSON.stringify(blocks);
     if (bridge.status() === "connected" && text !== told) {
+      stopRetry();
       told = text;
-      void sendContext(blocks, text, CONTEXT_RETRIES);
+      revision += 1;
+      void sendContext(blocks, revision, CONTEXT_RETRIES);
     }
   };
 
@@ -275,12 +279,11 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
    */
   const sendContext = async (
     blocks: ReturnType<typeof contextOf>,
-    text: string,
+    sent: number,
     retries: number,
   ): Promise<void> => {
-    stopRetry();
     const reply = await bridge.updateModelContext(blocks);
-    if (reply.ok || told !== text || !canRepeat(reply.failure)) {
+    if (reply.ok || sent !== revision || !canRepeat(reply.failure)) {
       return;
     }
     if (retries === 0) {
@@ -288,7 +291,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       told = null;
       return;
     }
-    const timer = setTimeout(() => void sendContext(blocks, text, retries - 1), CONTEXT_RETRY_MS);
+    const timer = setTimeout(() => void sendContext(blocks, sent, retries - 1), CONTEXT_RETRY_MS);
     stopRetry = () => clearTimeout(timer);
   };
 

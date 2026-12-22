@@ -87,6 +87,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -156,6 +157,14 @@ describe("a comparison", () => {
       String(left["overall_score"]),
       String(right["overall_score"]),
     ]);
+    const grades = [left, right].map((site) => String(site["letter_grade"]));
+    expect(grades).toEqual(["C", "B"]);
+    expect(host.all(".sides .tile")).toEqual(grades);
+    for (const [index, site] of [left, right].entries()) {
+      expect(lastText(host).split("\n")[index + 2]).toContain(
+        `${String(site["domain"])}: Grade ${grades[index]}, score ${String(site["overall_score"])} of`,
+      );
+    }
     expect(host.text(".gap .score-value")).toBe(String(content["score_gap"]));
     expect(host.text(".gap p:last-child")).toContain("fallow.tools");
     const deltas = listOf(content["category_deltas"]).map(fieldsOf);
@@ -183,26 +192,36 @@ describe("a comparison", () => {
     expect(host.all(".lead")).toEqual(["+40", "", "", "+20", "", "+10"]);
     expect(host.text(".gap .score-value")).toBe("33");
     expect(host.text(".gap p:last-child")).toContain("isagentready.com");
+    expect(lastText(host)).toContain("Comparable: yes. Score gap: 33.");
 
     const tie = await withComparison({
       structuredContent: { ...content, winner: "tie", score_gap: 0 },
     });
     expect(tie.text(".gap .score-value")).toBe("0");
     expect(tie.text(".gap p:last-child")).toBe(en.sameScore);
+    expect(lastText(tie)).toContain("Comparable: yes. Score gap: 0.");
   });
 
   it("shows no comparison and tells the assistant nothing when a part is missing", async () => {
     const content = contentOf("compared");
     const { category_deltas: areas, ...withoutAreas } = content;
     const [area] = listOf(areas).map(fieldsOf);
+    const noScore = { overall_score: null, letter_grade: null };
+    // A server that has no score says so with `null`.
+    const withoutScore = { domain: "isagentready.com", methodology_version: "2026-10-30" };
     for (const part of [
       withoutAreas,
       { ...content, category_deltas: [] },
       { ...content, category_deltas: [area, { ...area, left: null }] },
       { ...content, left: { domain: "isagentready.com" } },
       { ...content, right: { ...fieldsOf(content["right"]), letter_grade: null } },
+      { ...content, left: { ...fieldsOf(content["left"]), ...noScore } },
+      { ...content, right: { ...fieldsOf(content["right"]), ...noScore } },
       { ...content, winner: "both" },
       { ...content, comparable: false, reason: "new_reason" },
+      { ...content, comparable: undefined, reason: "methodology_changed" },
+      { ...content, category_deltas: [area, area] },
+      { ...content, comparable: false, reason: "methodology_changed", left: withoutScore },
     ]) {
       const host = await withComparison({ structuredContent: part });
       expect([host.state(), host.text(".message p")]).toEqual(["compare failed", en.noAnswer]);
@@ -516,6 +535,53 @@ describe("the text for the assistant", () => {
     await host.say({ id: first?.["id"], error: { code: -32_000, message: "Busy" } });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(contexts(host)).toHaveLength(2);
+  });
+
+  it.each(["refused", "silent"])(
+    "stays empty on Home after two visits to one report with a %s host",
+    async (kind) => {
+      const host = startHost({ acceptsContext: false });
+      const requests = (): ReadonlyArray<Fields> =>
+        host.sent.filter((message) => message["method"] === "ui/update-model-context");
+      const accept = (request?: Fields): Promise<void> =>
+        host.say({ id: request?.["id"], result: {} });
+      await host.connect();
+      await accept(requests().at(-1));
+      await host.openSite("isagentready.com");
+      await host.answer(results["v4"]);
+      await clickButton(host, en.compare);
+      await accept(requests().at(-1));
+      await host.press("Escape");
+      const visits = requests().filter((_, index) => (contexts(host)[index] ?? []).length > 0);
+      expect(visits).toHaveLength(2);
+      if (kind === "silent") {
+        await vi.advanceTimersByTimeAsync(10_000);
+      } else {
+        for (const { id } of visits) {
+          await host.say({ id, error: { code: -32_000, message: "Busy" } });
+          await vi.advanceTimersByTimeAsync(100);
+        }
+      }
+      await host.press("Escape");
+      expect(host.state()).toBe("home");
+      const count = requests().length;
+      await accept(requests().at(-1));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(contexts(host).at(-1)).toEqual([]);
+      expect(requests()).toHaveLength(count);
+    },
+  );
+
+  it("has the day that the screen shows, also when it is another day in UTC", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const host = startHost();
+    await host.connect();
+    await host.openSite("isagentready.com");
+    await host.answer({
+      structuredContent: { ...contentOf("v4"), scanned_at: "2026-12-22T23:30:00Z" },
+    });
+    expect(host.root.textContent).toContain("Dec 23, 2026");
+    expect(lastText(host)).toContain("scanned 2026-12-23");
   });
 
   it("sends a text one time to a host that has no model context, and four times to a silent one", async () => {

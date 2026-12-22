@@ -5,7 +5,7 @@
  * can come from the scanned site, because such a text can hold an instruction
  * for the assistant. The person can read the text too.
  */
-import { siteUrl } from "../format.ts";
+import { isoDay, siteUrl } from "../format.ts";
 import type { ComparedSite, Comparison } from "./comparison.ts";
 import type { Report } from "./report.ts";
 import type { Screen } from "./state.ts";
@@ -29,7 +29,7 @@ const methodologyText = (methodology: string | null): string =>
   methodology === null ? "" : `, methodology ${part(methodology)}`;
 
 const reportText = (report: Report, base: string): string => {
-  const day = /^\d{4}-\d{2}-\d{2}/u.exec(report.scannedAt ?? "")?.[0];
+  const day = isoDay(report.scannedAt);
   const categories = report.categories.map(
     ({ label, percentage }) => `${part(label)} ${percentage ?? "not scored"}`,
   );
@@ -40,7 +40,7 @@ const reportText = (report: Report, base: string): string => {
   return [
     `IsAgentReady report in view: ${report.domain}`,
     `${scoreLine(report.score)}, outcome ${report.outcome}${methodologyText(report.methodology)}${
-      day === undefined ? "" : `, scanned ${day}`
+      day === null ? "" : `, scanned ${day}`
     }.`,
     ...(url === null ? [] : [`Full report: ${url}`]),
     ...(categories.length === 0 ? [] : [`Categories: ${categories.join(", ")}.`]),

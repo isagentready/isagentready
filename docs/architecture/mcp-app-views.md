@@ -120,7 +120,7 @@ The view sends one text block with `ui/update-model-context` when the screen cha
 
 The text has no evidence, detail or other text of the scanned site, because such a text can hold an instruction for the assistant. The view never sends `ui/message`.
 
-When the host does not accept a text, the view sends it again after 2 seconds, three times at most. A newer text ends these repeats. A host that answers `Method not found` gets no repeat.
+When the host does not accept a text, the view sends it again after 2 seconds, three times at most. A newer text ends these repeats, also when it is equal to an older one. A host that answers `Method not found` gets no repeat.
 
 The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
 
