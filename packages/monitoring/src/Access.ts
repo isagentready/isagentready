@@ -243,6 +243,30 @@ export const requestRecoveryLink = (input: {
   | SecureRandom.SecureRandom
 > => requestAccess({ ...input, purpose: "recovery" });
 
+/** What a link request asks for: a pending setup with its purpose, or the access to a proven site. */
+type AccessTarget =
+  | { readonly kind: "setup"; readonly purpose: "setup" | "recovery" }
+  | { readonly kind: "site"; readonly site: MonitoredSiteRow };
+
+const accessTarget = (
+  websiteId: string,
+  purpose: "setup" | "recovery",
+): Effect.Effect<AccessTarget, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    if (purpose === "recovery") {
+      return { kind: "setup", purpose } as const;
+    }
+    const site = Option.getOrNull(yield* (yield* Monitoring).getSiteByWebsite(websiteId));
+    if (site === null) {
+      return { kind: "setup", purpose } as const;
+    }
+    // A pending site has no current proof. The setup continues as a recovery,
+    // so the proof of the visitor activates the site.
+    return site.status === "pending"
+      ? ({ kind: "setup", purpose: "recovery" } as const)
+      : ({ kind: "site", site } as const);
+  });
+
 const requestAccess = (input: {
   readonly url: unknown;
   readonly email: unknown;
@@ -262,11 +286,8 @@ const requestAccess = (input: {
     const access = yield* MonitoringAccess;
     const now = yield* Clock.currentTimeMillis;
     const token = yield* issueToken("access");
-    const site =
-      input.purpose === "setup"
-        ? Option.getOrNull(yield* (yield* Monitoring).getSiteByWebsite(website.id))
-        : null;
-    if (site === null) {
+    const target = yield* accessTarget(website.id, input.purpose);
+    if (target.kind === "setup") {
       const { request } = yield* access
         .issueSetupRequest({
           websiteId: website.id,
@@ -274,7 +295,7 @@ const requestAccess = (input: {
           emailDigest: digests.write,
           readDigests: digests.read,
           locale,
-          purpose: input.purpose,
+          purpose: target.purpose,
           setupExpiresAt: now + PENDING_SETUP_LIFETIME_MS,
           tokenDigest: token.digest,
           requestExpiresAt: now + ACCESS_REQUEST_LIFETIME_MS,
@@ -286,6 +307,7 @@ const requestAccess = (input: {
         );
       return issued(request, token.raw, locale);
     }
+    const { site } = target;
     const eligible =
       accessEmailMatches(site, digests.read) || (yield* legacyChannelMatches(site, address.key));
     if (!eligible) {
