@@ -7,7 +7,13 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import type { Locale } from "@isagentready/i18n";
-import { accessEmail, alertEmail, channelVerificationEmail, recoveryEmail } from "../src/Emails.ts";
+import {
+  accessEmail,
+  accessEmailChanged,
+  alertEmail,
+  channelVerificationEmail,
+  recoveryEmail,
+} from "../src/Emails.ts";
 import { MonitoringConfig } from "../src/Services.ts";
 
 const methodologyEmail = (
@@ -187,6 +193,20 @@ describe("Link e-mails", () => {
         "Confirm monitoring access recovery. This link expires in 30 minutes",
         "Confirm this email for monitoring alerts. This link expires in 24 hours",
       ]);
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
+});
+
+describe("Security notice", () => {
+  it.effect("tells the previous address about the change, without a link to the site", () =>
+    Effect.gen(function* () {
+      const email = yield* accessEmailChanged({ to: "old@example.com", locale: "en" });
+      expect(email.to).toBe("old@example.com");
+      expect(email.subject).toBe("Your monitoring access email changed");
+      expect(email.html).toContain(email.subject);
+      expect(email.html).toContain("Security notice");
+      expect(email.html).toContain(email.text);
+      expect(email.text).not.toContain("/monitoring");
     }).pipe(Effect.provide(MonitoringConfig.test)),
   );
 });

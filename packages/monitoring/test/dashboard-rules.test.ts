@@ -387,6 +387,25 @@ describe("Dashboard history", () => {
     expect(title({ conclusion: "neutral" })).toEqual([]);
   });
 
+  it("gives the history items their next step", () => {
+    const steps = (fields: Partial<DashboardSnapshot>) =>
+      Arr.map(items(fields), (item) => [item.titleKey, item.action]);
+    const alerts = { action: "added", delivery_method: "email" };
+    expect([
+      ...steps({ runs: [run("r", { methodology_changed: true })] }),
+      ...steps({ runs: [run("r")], alerts: [alert("a", "r", "recovery")] }),
+      ...steps({ events: [event("alerts_updated", alerts)] }),
+      ...steps({ events: [event("monitoring_paused")] }),
+      ...steps({ events: [event("monitoring_resumed")] }),
+    ]).toEqual([
+      ["readiness_measurement_updated", "review_changes"],
+      ["selected_checks_recovered", "review_history"],
+      ["notification_settings_changed", "review_notification_settings"],
+      ["monitoring_paused", "resume_monitoring"],
+      ["monitoring_resumed", null],
+    ]);
+  });
+
   it("shows a run and its alert as one item with the delivery of the alert", () => {
     const runs = [run("r", { conclusion: "failure" })];
     const alerts = [alert("a", "r", "regression")];
