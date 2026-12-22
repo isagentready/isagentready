@@ -70,9 +70,9 @@ Rules of the view:
 - The view asks for report contract 4.0. When the tool answers with the reason `report_contract`, the view asks for contract 3.2. A scan of an older methodology then shows without categories.
 - The state is in memory only. The view writes no storage and no cookie.
 - Each request has a number. The view ignores an answer to an earlier request, and an answer for a screen that is gone. A screen that is gone sends no request.
-- An answer that lacks a part of a report is an error. This includes a category without its checks. An empty list then never means "no issues" by accident.
-- A report of another site than the one of the request is an error. `www.example.com` and `example.com` are the same site, as on the server.
-- When the host refused the connection, the next request of the person asks for it again.
+- An answer that lacks a part of a report is an error. This includes a category with a score and no checks. An empty list then never means "no issues" by accident.
+- A report or a state of another site than the one of the request is an error. `www.example.com` and `example.com` are the same site, as on the server.
+- When the host refused the connection, the next request of the person asks for it again. A request waits 30 seconds for the connection, and then shows an error. A slow host can still connect after that.
 - A host can send a report to the view. That report can lack checks or have another language, so the view takes only its domain, also from an incomplete report, and reads the report itself.
 - The language comes from the locale of the host context. Without one, the view uses `openai/locale` of the call that opened it, and then English. A report in another language than the view stays on the screen until the view has read it again. When that read fails, the report stays. The open rows and the place of the focus stay too.
 - The address field is no `form`. A host gives the iframe no `allow-forms`, and the browser then drops the submit event.

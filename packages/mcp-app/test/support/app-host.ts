@@ -16,6 +16,12 @@ export const results = fieldsOf(recorded);
 export const contentOf = (name: string): Fields =>
   fieldsOf(fieldsOf(results[name])["structuredContent"]);
 
+/** A recorded result with the name of another site. */
+export const resultFor = (name: string, domain = "isagentready.com"): Fields => ({
+  ...fieldsOf(results[name]),
+  structuredContent: { ...contentOf(name), domain },
+});
+
 interface ToolCall {
   readonly id: unknown;
   readonly name: unknown;

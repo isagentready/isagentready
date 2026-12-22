@@ -39,6 +39,8 @@ import { button, icon, scoreText, type Ui } from "./ui.ts";
 
 const PRODUCT = "IsAgentReady";
 const REPORT_TOOL = "get_scan_results";
+/** A request waits this time for the connection. A slow host can still connect later. */
+const CONNECTION_MS = 30_000;
 
 /** The page of the view: the bar, the screen and the text for a screen reader. */
 interface Frame {
@@ -97,12 +99,17 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     });
   let connection = nextAnswer();
   /** Waits for the answer of the host to the connection. After a refusal, it asks the host again. */
-  const whenConnected = (): Promise<void> => {
+  const whenConnected = async (): Promise<void> => {
     if (bridge.status() === "refused") {
       connection = nextAnswer();
       bridge.reconnect();
     }
-    return connection;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, CONNECTION_MS);
+    });
+    await Promise.race([connection, limit]);
+    clearTimeout(timer);
   };
 
   const uiOf = (): Ui => {
@@ -354,7 +361,10 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     applyLocale(() => {
       context = next;
     });
-    connected();
+    // A host can send its context before it answers the connection.
+    if (bridge.status() === "connected") {
+      connected();
+    }
     reportSize();
   };
 

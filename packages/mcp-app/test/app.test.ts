@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "@effect/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import { type Fields, fieldsOf, listOf } from "../src/values.ts";
-import { config, contentOf, results, startHost } from "./support/app-host.ts";
+import { config, contentOf, resultFor, results, startHost } from "./support/app-host.ts";
 
 const { en, nl } = config.copy;
 
@@ -25,6 +25,13 @@ const withoutChecks = (): Fields => {
   const [first, ...rest] = listOf(report["categories"]).map(fieldsOf);
   const { checkpoints: _, ...category } = first ?? {};
   return { ...report, categories: [category, ...rest] };
+};
+
+/** The recorded report with an empty list of checks for its first category, which has a score. */
+const withEmptyChecks = (): Fields => {
+  const report = contentOf("v4");
+  const [first, ...rest] = listOf(report["categories"]).map(fieldsOf);
+  return { ...report, categories: [{ ...first, checkpoints: [] }, ...rest] };
 };
 
 const olderError = {
@@ -224,10 +231,10 @@ describe("Report", () => {
   });
 
   it("shows the states without a report", async () => {
-    const host = await withReport(results["notFound"]);
+    const host = await withReport(resultFor("notFound"));
     expect([host.state(), host.text("h2")]).toEqual(["report not_found", en.noScan]);
     expect(host.status()).toBe(en.noScan);
-    const running = await withReport(results["started"]);
+    const running = await withReport(resultFor("started"));
     expect([running.state(), running.text("h2")]).toEqual(["report running", en.running]);
     const other = await withReport({ structuredContent: { some: "value" } });
     expect([other.state(), other.text(".message p")]).toEqual(["report failed", en.noAnswer]);
@@ -242,6 +249,7 @@ describe("Report", () => {
       { issues, categories },
       { outcome: { status: "new_outcome" }, issues, categories },
       { outcome, issues, categories: withoutChecks()["categories"] },
+      { outcome, issues, categories: withEmptyChecks()["categories"] },
     ]) {
       const host = await withReport({ structuredContent: { ...rest, ...part } });
       expect(host.state()).toBe("report failed");
@@ -253,6 +261,10 @@ describe("Report", () => {
     const host = await withReport(results["blocked"]);
     expect([host.state(), host.text("h1")]).toEqual(["report failed", "isagentready.com"]);
     expect(host.text(".message p")).toBe(en.noAnswer);
+    for (const name of ["notFound", "started"]) {
+      const other = await withReport(results[name]);
+      expect([other.state(), other.text(".message p")]).toEqual(["report failed", en.noAnswer]);
+    }
     // The server answers for `www.` with the domain of the site.
     const canonical = startHost();
     await canonical.connect();
@@ -449,6 +461,17 @@ describe("the host", () => {
     expect(host.state()).toBe("report report");
   });
 
+  it("waits for the connection also when the host sends its context first", async () => {
+    const host = startHost();
+    await host.openSite("isagentready.com");
+    await speak(host, "nl");
+    expect(host.state()).toBe("report loading");
+    await host.connect({ locale: "nl" });
+    expect(host.calls()).toHaveLength(1);
+    await host.answer(results["v4Dutch"]);
+    expect(host.state()).toBe("report report");
+  });
+
   it("changes the language of the texts, and asks for the report in that language", async () => {
     const host = await withReport(results["v4Dutch"], { locale: "nl-NL" });
     expect(document.documentElement.lang).toBe("nl");
@@ -460,7 +483,7 @@ describe("the host", () => {
   });
 
   it("keeps no text of the earlier language for a screen reader", async () => {
-    const host = await withReport(results["notFound"]);
+    const host = await withReport(resultFor("notFound"));
     expect(host.status()).toBe(en.noScan);
     await speak(host, "nl");
     expect(host.text("h2")).toBe(nl.noScan);
@@ -475,7 +498,7 @@ describe("the host", () => {
     expect(host.text(".categories .row-title")).toBe("Access and discovery");
     // A second read that fails keeps the report on the screen.
     await speak(host, "nl");
-    await host.answer(results["notFound"]);
+    await host.answer(resultFor("notFound"));
     expect(host.state()).toBe("report report");
   });
 
@@ -610,5 +633,33 @@ describe("the host", () => {
       const links = [...host.root.querySelectorAll("a")].map((link) => link.href);
       expect(links).toEqual(["https://isagentready.com/en/scan/isagentready.com"]);
     }
+  });
+});
+
+describe("a host that does not answer the connection", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives an error after 30 seconds, and can still connect", async () => {
+    const host = startHost();
+    host.type("isagentready.com");
+    host.root.querySelector<HTMLElement>(".address button")?.click();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(host.state()).toBe("report loading");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(host.state()).toBe("report failed");
+    const connecting = host.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    await connecting;
+    // The late connection sends nothing for the request that ended.
+    expect(host.calls()).toEqual([]);
+    host.root.querySelector<HTMLElement>(".message-actions .button")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(host.calls()).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(1);
   });
 });

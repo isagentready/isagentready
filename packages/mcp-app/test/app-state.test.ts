@@ -45,6 +45,8 @@ describe("addressOf", () => {
       "example.",
       "https://user@example.com/",
       "https://user:secret@example.com/",
+      "https://:@isagentready.com/",
+      "@isagentready.com",
     ]) {
       expect(addressOf(input), input).toBeNull();
     }

@@ -171,11 +171,14 @@ const scoreOf = (report: Fields): Report["score"] => {
 const isListOf = (value: unknown, isItem: (item: Fields) => boolean): boolean =>
   Array.isArray(value) && value.every((item) => isFields(item) && isItem(item));
 
+/** A category with a score has at least one check. Without it, "all checks passed" can be wrong. */
+const hasChecks = ({ checkpoints, state }: Fields): boolean =>
+  isListOf(checkpoints, () => true) && (state !== "scored" || listOf(checkpoints).length > 0);
+
 /** Whether the answer has each part of a report. Without a list, "no issues" can be wrong. */
 const isComplete = (report: Fields, isCurrentContract: boolean): boolean =>
   isListOf(report["issues"], () => true) &&
-  (!isCurrentContract ||
-    isListOf(report["categories"], (category) => isListOf(category["checkpoints"], () => true)));
+  (!isCurrentContract || isListOf(report["categories"], hasChecks));
 
 /** `null`: the answer lacks a part of a report. */
 const reportOf = (domain: string, report: Fields): Report | null => {
@@ -281,8 +284,9 @@ export const siteResultOf = (result: ToolResult): SiteResult => {
   return ACTIVE_STATES.includes(content["state"]) ? { kind: "running" } : noAnswer;
 };
 
-/** The result for `domain`. The report of another site is no answer, so a person never sees it under this name. */
+/** The result for `domain`. A report or a state of another site is no answer, so a person never sees it under this name. */
 export const siteResultFor = (domain: string, result: ToolResult): SiteResult => {
-  const answer = siteResultOf(result);
-  return answer.kind === "report" && !isSameSite(domain, answer.report.domain) ? noAnswer : answer;
+  const answered = stringOf(fieldsOf(result.structuredContent)["domain"]);
+  const isOther = answered !== null && !isSameSite(domain, answered);
+  return isOther ? noAnswer : siteResultOf(result);
 };
