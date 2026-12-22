@@ -106,7 +106,8 @@ const CategoryCard = ({
 export const Categories = ({ view }: { readonly view: CompareResult }): ReactElement => {
   const count = Math.abs(points(view.a) - points(view.b));
   // The legend shows no color of a category without a bar.
-  const visible = view.categories.filter((pair) => (pair.a ?? 0) > 0);
+  const bars = view.categories.filter((pair) => (pair.a ?? 0) > 0);
+  const hasOther = view.categories.some((pair) => (pair.b ?? 0) > 0);
   return (
     <section
       id="compare-results"
@@ -124,7 +125,7 @@ export const Categories = ({ view }: { readonly view: CompareResult }): ReactEle
         </h2>
         <SiteLegend
           view={view}
-          tones={[[...new Set(visible.map((pair) => categoryBar(pair.id)))], [OTHER]]}
+          tones={[[...new Set(bars.map((pair) => categoryBar(pair.id)))], hasOther ? [OTHER] : []]}
         />
       </div>
       <LegacyRadar view={view} />

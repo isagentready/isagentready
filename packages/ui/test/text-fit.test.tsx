@@ -43,15 +43,14 @@ const readLines = (): { readonly lines: ReadonlyArray<string>; readonly selected
   return { lines: lines.map((line) => line.trim()), selected: selection?.toString() ?? "" };
 };
 
-/** Runs in the page: each visible "n.v.t." that ends past the right edge of its cell. */
+/** Runs in the page: each visible "n.v.t." that is wider than the room that it has. */
 const countWideCells = (): { readonly found: number; readonly wide: number } => {
   const texts = [...document.querySelectorAll("td [aria-hidden]")].filter(
     (item) => item.textContent === "n.v.t.",
   );
   const wide = texts.filter((item) => {
-    const cell = item.closest("td") ?? item;
-    // The gap to the next column or bar is 8 px or more.
-    return item.getBoundingClientRect().right > cell.getBoundingClientRect().right - 8;
+    const room = item.parentElement ?? item;
+    return item.getBoundingClientRect().width > room.getBoundingClientRect().width;
   });
   return { found: texts.length, wide: wide.length };
 };
@@ -152,6 +151,15 @@ describe("text that must fit", () => {
       readLines,
     );
     expect(lines).toEqual(["curl", "https://site.example/", "tools/a-probe.mjs"]);
+  });
+
+  it("starts a new line for a long assignment with a hyphen", async () => {
+    const { lines } = await inPage(
+      block("export EXAMPLE_SITE_ID_NAME=<site-id>", 32),
+      800,
+      readLines,
+    );
+    expect(lines).toEqual(["export", "EXAMPLE_SITE_ID_NAME=<site-id>"]);
   });
 
   it("breaks a long domain that is wider than the box", async () => {

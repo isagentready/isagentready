@@ -189,14 +189,13 @@ describe("the compare page", () => {
       expect(cards).toContain(`${colors[0] ?? ""}" style="width:90%"`);
     });
 
-    it("shows no legend color of a category without a bar", async () => {
-      const { categories } = board();
-      const [first] = categories;
-      expect(first).toBeDefined();
-      const view = { ...board(), categories: categories.map((pair) => ({ ...pair, a: null })) };
-      const { html } = await render(view, "en");
+    it("shows no legend color of a site without a bar", async () => {
+      const categories = board().categories.map((pair) => ({ ...pair, a: null, b: null }));
+      expect(categories.length).toBeGreaterThan(0);
+      const { html } = await render({ ...board(), categories }, "en");
       const legend = html.split('id="compare-results"')[1]?.split("<details")[0] ?? "";
-      expect(legend.split("<li")[1]?.split("first.example")[0]).not.toMatch(/\bbg-/u);
+      expect(legend).toContain("second.example");
+      expect(legend.split("<ul")[1]).not.toMatch(/\bbg-/u);
     });
 
     it("writes each domain in lower case in the HTML", async () => {
