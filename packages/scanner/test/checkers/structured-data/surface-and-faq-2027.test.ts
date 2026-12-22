@@ -10,6 +10,8 @@ import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/s
 import { elixirCheckerRules } from "../../../src/checker-rules.ts";
 import { checkStructuredData } from "../../../src/checkers/structured-data.ts";
 import { visibleFaq } from "../../../src/checkers/structured-data/faq.ts";
+import { pageSurface } from "../../../src/checkers/structured-data/page-surface.ts";
+import { buildTextTree } from "../../../src/checkers/structured-data/text-tree.ts";
 import { parseDocument } from "../../../src/html/parser.ts";
 import type { JsonValue } from "../../../src/json.ts";
 import { checkerRules202701 } from "../../../src/methodology-2027-01.ts";
@@ -100,6 +102,24 @@ describe("the page kind of 2.3", () => {
     expect(next?.status).toBe("pass");
     expect(old?.status).toBe("pass");
   });
+
+  it(
+    "reads an entity with many types in linear time",
+    () => {
+      expectLinearTime(
+        500,
+        (size) => {
+          const types = Arr.makeBy(size, (index) => `Type${index}`);
+          return {
+            tree: buildTextTree(parseDocument("<main><h1>Page</h1></main>")),
+            entities: [{ "@type": ["Dentist", ...types], name: "Practice", url: home }],
+          };
+        },
+        ({ tree, entities }) => pageSurface(tree, entities, home, "schema_first"),
+      );
+    },
+    heavyTestTimeout,
+  );
 
   it("does not know a type outside schema.org", () => {
     const { next } = both("2.3", pageHtml([schema("constructor", { name: "x", url: home })]));

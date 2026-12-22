@@ -11,7 +11,7 @@ import { getAttribute } from "../../html/query.ts";
 import { isJsonArray, isJsonObject, type JsonValue } from "../../json.ts";
 import { mergeUri, newUri, parseUri, type Uri } from "../../uri.ts";
 import { getTypes, type JsonObject, prop } from "./json-ld.ts";
-import { subtypesOf, withBaseTypes } from "./schema-subtypes.ts";
+import { firstSubtypes, withBaseTypes } from "./schema-subtypes.ts";
 import { hasText, preOrder, type TextTree } from "./text-tree.ts";
 
 export type Surface = "editorial" | "product" | "local_business" | "service";
@@ -282,17 +282,13 @@ const isHomepage = (pageUrl: string): boolean => homepagePath.test(parseUri(page
 const isWeakSurface = (surface: Surface, pageUrl: string): boolean =>
   (surface === "editorial" || surface === "product") && isHomepage(pageUrl);
 
-const shownSubtypes = (entity: JsonObject): ReadonlyArray<readonly [string, string]> =>
-  Arr.flatMap(getTypes(entity), (base): ReadonlyArray<readonly [string, string]> => {
-    const [subtype] = subtypesOf(entity, base);
-    return subtype === undefined ? [] : [[base, subtype]];
-  });
-
 /** The page surface with the declared types of the entities that got a base type. */
 const withShownTypes = (page: PageSurface, declared: ReadonlySet<JsonObject>): PageSurface => ({
   ...page,
   shownTypes: new Map(
-    Arr.flatMap(page.pageEntities, (entity) => (declared.has(entity) ? [] : shownSubtypes(entity))),
+    Arr.flatMap(page.pageEntities, (entity) =>
+      declared.has(entity) ? [] : [...firstSubtypes(entity)],
+    ),
   ),
 });
 

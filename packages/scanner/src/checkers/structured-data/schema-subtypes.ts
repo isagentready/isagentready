@@ -224,13 +224,21 @@ const baseTypeOf: ReadonlyMap<string, string> = new Map(
   ),
 );
 
-/** The declared subtypes of an entity that stand for one primary type. */
-export const subtypesOf = (entity: JsonObject, base: string): ReadonlyArray<string> =>
-  Arr.filter(getTypes(entity), (type) => baseTypeOf.get(type) === base);
-
 const baseTypes = (type: string): ReadonlyArray<string> => {
   const base = baseTypeOf.get(type);
   return base === undefined ? [] : [base];
+};
+
+/** The first declared subtype for each primary type that the entity stands for, in one pass. */
+export const firstSubtypes = (entity: JsonObject): ReadonlyMap<string, string> => {
+  const found = new Map<string, string>();
+  for (const type of getTypes(entity)) {
+    const base = baseTypeOf.get(type);
+    if (base !== undefined && !found.has(base)) {
+      found.set(base, type);
+    }
+  }
+  return found;
 };
 
 /** The entity with the primary type of each of its subtypes: a `Dentist` is also a `LocalBusiness`. */
