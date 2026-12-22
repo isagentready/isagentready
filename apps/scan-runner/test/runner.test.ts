@@ -497,7 +497,7 @@ describe("makeScanRunner", () => {
     }),
   );
 
-  it.live("runs work hooks inside the scan permit, before Completed, and skips them for Busy", () =>
+  it.live("runs work hooks inside the scan permit, one time each, and skips them for Busy", () =>
     Effect.gen(function* () {
       const entered = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
@@ -555,9 +555,40 @@ describe("makeScanRunner", () => {
       const firstEvents = yield* Fiber.join(first);
       const last = Arr.last(firstEvents);
       expect(last._tag === "Some" && last.value._tag).toBe("Completed");
-      // Finish ran exactly once, before the terminal event was emitted.
-      expect(trace).toEqual(["start", "finish", "event:Completed"]);
+      // Finish ran one time, and the stream ended after it.
+      expect([...trace].sort()).toEqual(["event:Completed", "finish", "start"]);
+      expect(trace[0]).toBe("start");
     }),
+  );
+
+  it.live(
+    "sends the terminal event while onWorkFinish still runs, and ends the stream after it",
+    () =>
+      Effect.gen(function* () {
+        const allowFlush = yield* Deferred.make<void>();
+        const answered = yield* Deferred.make<string>();
+        const ended = yield* Deferred.make<void>();
+        const runner = yield* makeScanRunner({
+          trustedAddresses: [loopback],
+          checkers,
+          trainingExposure,
+          onWorkFinish: Deferred.await(allowFlush),
+        }).pipe(Effect.provide(memoryLayer));
+        const reading = yield* Effect.forkChild(
+          runner
+            .scan({ scanId: "early", url: "http://ready.fixture.test/", methodologyVersion })
+            .pipe(
+              Stream.runForEach((event) =>
+                event._tag === "Progress" ? Effect.void : Deferred.succeed(answered, event._tag),
+              ),
+              Effect.andThen(Deferred.succeed(ended, undefined)),
+            ),
+        );
+        expect(yield* Deferred.await(answered).pipe(Effect.timeout("5 seconds"))).toBe("Completed");
+        expect(yield* Deferred.isDone(ended)).toBe(false);
+        yield* Deferred.succeed(allowFlush, undefined);
+        yield* Fiber.join(reading);
+      }),
   );
 
   it.live(

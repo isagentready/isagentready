@@ -16,6 +16,7 @@ Workers Observability replaces Sentry for the TypeScript stack (decision of 2026
 - The Website Worker keeps no invocation log and no trace. Cloudflare stores the request URL in both (the message of the invocation log, `url.full` and `url.path` of the fetch span). The URL of a report download, an e-mail verification, a monitoring access link and a site audit access link holds a token.
 - Both Workers set `redactQueryString`: Cloudflare removes the query string of each request URL in logs and traces.
 - The API Worker receives no token in a URL. The Website Worker sends the report download token in the `x-report-download-token` header (`RenderRoutes.ts`).
+- The invocation logs hold the request headers. Cloudflare redacts the value of `cookie`, `set-cookie` and each header with `auth`, `jwt`, `key`, `secret` or `token` in its name. Give a header that carries a token or a session one of these words, for example `x-monitoring-session-token`. [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 
 ## Alerts
 
@@ -32,6 +33,7 @@ A log line never holds a secret, a token, an e-mail address or a query string. T
 
 - The request log of the API Worker writes the method and the path after `redactPath` (`apps/api/src/http/frame/privacy.ts`). The path of a signed token keeps only its route prefix.
 - The scanner writes the scheme, the host and the path of a scanned URL, without the query, the fragment and the user info (`logUrl` in `packages/scanner/src/scanner.ts`).
+- The API Worker writes `MCP call refused` when a limit refuses `scan_website` or `compare_websites`. The line holds the `tool` and the `bucket` (`burst` or `hourly`), not the client address.
 - An error annotation holds a tag or a reason code, not the error message of a dependency.
 - A secret error names the secret, never its value (`packages/monitoring/src/Secrets.ts`).
 

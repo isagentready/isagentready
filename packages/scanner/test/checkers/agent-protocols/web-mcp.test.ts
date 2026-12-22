@@ -790,6 +790,17 @@ describe("4.9 interactive surface coverage", () => {
 });
 
 describe("same-origin script selection", () => {
+  it.effect("reads a script of the site that redirects to another origin", () =>
+    Effect.gen(function* () {
+      const tool =
+        'document.modelContext.registerTool({ name: "search", description: "Search", execute: async () => {} })';
+      const checkpoint = yield* declarativeOf('<script src="/tools.js"></script>', {
+        [`${baseUrl}/tools.js`]: { ...js(tool), final_url: "https://cdn.example.net/tools.js" },
+      });
+      expect(checkpoint.status).toBe("pass");
+    }),
+  );
+
   it("keeps scripts on the page origin and drops other ports and schemes", () => {
     const html = [
       '<script src="/app.js"></script>',
