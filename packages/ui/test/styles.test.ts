@@ -30,6 +30,13 @@ const ruleOf = (block: string, selector: RegExp): string => {
   return match?.[1] ?? "";
 };
 
+/** The elements with an icon class, as Lightning CSS writes the selector. */
+const iconSelector = '[class^="ph-"], [class*=" ph-"]';
+
+/** The declarations that all icon classes share. */
+const sharedIconRule = (css: string): string =>
+  css.split(`:where(${iconSelector}) {`)[1]?.split("}")[0] ?? "";
+
 describe("the built stylesheet", () => {
   let css = "";
 
@@ -57,23 +64,34 @@ describe("the built stylesheet", () => {
     // text around it. The rules have equal specificity, so the later rule wins: a disabled
     // control is gray, also in a link.
     const block = mediaBlocks(css, "(forced-colors: active)").find((found) =>
-      found.includes(".ph-scan-duotone"),
+      found.includes(iconSelector),
     );
-    const rules = [...(block ?? "").matchAll(/([^{}]*\.ph-scan-duotone)\s*\{([^}]*)\}/g)].map(
+    const rules = [...(block ?? "").matchAll(/([^{}]*)\{([^}]*)\}/g)].map(
       ([, selector, body]) =>
-        `${selector?.trim()} => ${/color:\s*([a-z]+) !important/i.exec(body ?? "")?.[1]?.toLowerCase()}`,
+        `${selector?.trim().replace(iconSelector, "icon")} => ${/color:\s*([a-z]+) !important/i.exec(body ?? "")?.[1]?.toLowerCase()}`,
     );
     expect(rules).toEqual([
-      ".ph-scan-duotone => canvastext",
-      ":where(:any-link, summary) .ph-scan-duotone => linktext",
-      ":where(button, input, select, textarea) .ph-scan-duotone => buttontext",
-      ":where(:disabled, :disabled ~ *) .ph-scan-duotone => graytext",
+      ":is(icon) => canvastext",
+      ":where(:any-link, summary) :is(icon) => linktext",
+      ":where(button, input, select, textarea) :is(icon) => buttontext",
+      ":where(:disabled, :disabled ~ *) :is(icon) => graytext",
     ]);
-    expect(ruleOf(block ?? "", /\.ph-scan-duotone/)).toMatch(/forced-color-adjust:\s*none/);
+    expect(block).toMatch(/forced-color-adjust:\s*none/);
     // No forced colors rule replaces the background that paints the icon.
     expect(block).not.toMatch(/background/);
     // The mask shows the background, so the background paints the forced color.
-    expect(ruleOf(css, /\.ph-scan-duotone/)).toMatch(/background-color:\s*currentColor/i);
+    expect(sharedIconRule(css)).toMatch(/background-color:\s*currentColor/i);
+  });
+
+  it("writes the paint of the icons once, and only the SVG of each icon", () => {
+    // Each visitor loads the stylesheet before the first paint, so a declaration that each of the
+    // icon classes repeats makes every page slower.
+    expect(sharedIconRule(css)).toMatch(/mask:\s*var\(--ph-icon\)/);
+    const icons = [...css.matchAll(/\.ph-[a-z0-9-]+ \{([^}]*)\}/g)].map(([, body]) => body ?? "");
+    expect(icons.length).toBeGreaterThan(50);
+    for (const body of icons) {
+      expect(body.trim()).toMatch(/^--ph-icon: url\("data:image\/svg\+xml,[^"]+"\);$/);
+    }
   });
 
   it("collapses every transition and animation with reduced motion", () => {

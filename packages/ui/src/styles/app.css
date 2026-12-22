@@ -17,6 +17,45 @@
    Browse: https://phosphoricons.com */
 @plugin "./phosphor-icons.ts";
 
+/* The shared rule of the icons. An icon class gives only `--ph-icon`, its SVG.
+   The rule has no specificity, so each utility class on an icon wins (`size-4`, `hidden`).
+   It is in the utilities layer, so it wins over the daisyUI rules, which are in a sublayer. */
+@layer utilities {
+  :where([class^="ph-"], [class*=" ph-"]) {
+    -webkit-mask: var(--ph-icon);
+    mask: var(--ph-icon);
+    mask-repeat: no-repeat;
+    background-color: currentColor;
+    vertical-align: middle;
+    display: inline-block;
+    width: --spacing(6);
+    height: --spacing(6);
+  }
+
+  /* A forced colors mode resets the background to the page color, and the mask then shows
+     nothing. The icon keeps its own paint in the system color that the browser gives the text
+     around it: `CanvasText` in text, `LinkText` in a link or a summary, `ButtonText` in a form
+     control and `GrayText` in a disabled control or next to it (the caret of a disabled select
+     is a sibling of the select). The author color does not apply, because it can match the
+     forced background. A class such as `.btn` does not change the system color of the text, so
+     no rule uses a class. */
+  @media (forced-colors: active) {
+    :is([class^="ph-"], [class*=" ph-"]) {
+      forced-color-adjust: none;
+      color: CanvasText !important;
+    }
+    :where(:any-link, summary) :is([class^="ph-"], [class*=" ph-"]) {
+      color: LinkText !important;
+    }
+    :where(button, input, select, textarea) :is([class^="ph-"], [class*=" ph-"]) {
+      color: ButtonText !important;
+    }
+    :where(:disabled, :disabled ~ *) :is([class^="ph-"], [class*=" ph-"]) {
+      color: GrayText !important;
+    }
+  }
+}
+
 /* daisyUI Tailwind Plugin. You can update this file by fetching the latest version with:
    curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui.js
    Make sure to look at the daisyUI changelog: https://daisyui.com/docs/changelog/ */
