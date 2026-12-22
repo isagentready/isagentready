@@ -302,6 +302,50 @@ describe("GET /internal/web/page-scan", () => {
   );
 });
 
+describe("GET /internal/web/scan-target", () => {
+  const check = (url: string, pageScans = true) =>
+    Effect.map(
+      send(`/internal/web/scan-target?${new URLSearchParams({ url })}`, undefined, pageScans),
+      ({ body }) => body,
+    );
+  const site = { ok: true, url: "https://example.com/", domain: "example.com" };
+
+  it.effect("gives the page of a URL with a path, without its query", () =>
+    run(() =>
+      Effect.gen(function* () {
+        expect(yield* check(` Example.com/docs/${SECRET}?token=1#top`)).toEqual({
+          ...site,
+          page: { url: DOCS, path_text: `/docs/${SECRET}` },
+        });
+        const long = yield* check(`example.com/${Str.repeat("a", 900)}`);
+        expect(long).toMatchObject({
+          page: { url: `https://example.com/${Str.repeat("a", 900)}` },
+        });
+        expect(long).not.toMatchObject({ page: { path_text: `/${Str.repeat("a", 900)}` } });
+      }),
+    ),
+  );
+
+  it.effect("gives only the site for a URL without a path and for a path that is refused", () =>
+    run(() =>
+      Effect.gen(function* () {
+        for (const url of ["example.com", "https://example.com/?a=/b", "example.com/#/route"]) {
+          expect(yield* check(url), url).toEqual(site);
+        }
+        expect(yield* check(`example.com/${Str.repeat("a", 1_100)}`)).toEqual(site);
+      }),
+    ),
+  );
+
+  it.effect("gives no page while page scans are off", () =>
+    run(() =>
+      Effect.gen(function* () {
+        expect(yield* check(DOCS, false)).toEqual(site);
+      }),
+    ),
+  );
+});
+
 describe("GET /internal/web/page-scans/{id}/state", () => {
   it.effect("gives the status and the failure text, and 404 for an unknown id", () =>
     run(() =>

@@ -13,6 +13,8 @@
  */
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import type { ScanTargetCheck } from "@isagentready/scan-page/model";
+import { urlText } from "@isagentready/scan-page/page-scan-build";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -26,7 +28,8 @@ import {
   type ScanPageQuery,
 } from "../../scanPage/load.ts";
 import { requestReport } from "../../scanPage/reportRequest.ts";
-import { scanTarget } from "../../scans/target.ts";
+import { PageScansEnabled } from "../../scans/kind.ts";
+import { pageTarget, scanTarget } from "../../scans/target.ts";
 import { IsAgentReadyApi } from "../Api.ts";
 import { ParsedBody, readParams } from "../frame/body.ts";
 import { clientIp } from "../frame/frame.ts";
@@ -75,6 +78,21 @@ const submitLeadAction = (action: LeadAction) =>
     );
   });
 
+/**
+ * The URL check of the scan form. With page scans on, it also gives the page of a URL with a path.
+ * A path that a page scan refuses gives no page: the site scan of the URL stays possible.
+ */
+const urlCheck = (url: string, pageScans: boolean): ScanTargetCheck => {
+  const site = scanTarget(url);
+  if (!pageScans || !site.ok) {
+    return site;
+  }
+  const page = pageTarget(url);
+  return page.ok && page.path !== "/"
+    ? { ...site, page: { url: page.targetUrl, path_text: urlText(page.path) } }
+    : site;
+};
+
 /** The handlers of the scan page group. */
 export const scanPageHandlers: GroupLayer<"scanPage"> = HttpApiBuilder.group(
   IsAgentReadyApi,
@@ -104,7 +122,9 @@ export const scanPageHandlers: GroupLayer<"scanPage"> = HttpApiBuilder.group(
         withLimit(
           "web_check",
           scanPageLimits.check,
-          Effect.map(searchParams, (params) => jsonResponse(scanTarget(params.get("url") ?? ""))),
+          Effect.map(Effect.all([searchParams, PageScansEnabled]), ([params, pageScans]) =>
+            jsonResponse(urlCheck(params.get("url") ?? "", pageScans)),
+          ),
         ),
       )
       .handle("scanExport", () =>

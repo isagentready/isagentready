@@ -98,7 +98,14 @@ describe("the form posts", () => {
         form({ "scan[url]": "https://www.example.com/x" }),
         { locale: "nl" },
         rendered,
-        fakeApi({ startScan: async () => start }),
+        // Page scans are off, so the URL check gives no page.
+        fakeApi({
+          startScan: async () => start,
+          scanTarget: async () => ({
+            ok: true,
+            data: { ok: true, url: "https://example.com/", domain: "example.com" },
+          }),
+        }),
       );
       expect(response).toBeInstanceOf(Response);
       if (response instanceof Response) {
@@ -106,6 +113,21 @@ describe("the form posts", () => {
         expect(response.headers.get("location")).toBe("/nl/scan/example.com");
       }
     }
+  });
+
+  it("redirects to the encoded path of a domain with a Unicode name", async () => {
+    const domain = "例子.测试";
+    const response = await postResponse(
+      form({ "scan[url]": domain }),
+      { locale: "en" },
+      rendered,
+      fakeApi({
+        startScan: async () => ({ kind: "started", domain, scanId: "id", created: true }),
+      }),
+    );
+    expect(response instanceof Response && response.headers.get("location")).toBe(
+      `/en/scan/${encodeURIComponent(domain)}`,
+    );
   });
 
   it("renders a refused URL and the scan limit with their status", async () => {
