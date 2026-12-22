@@ -1,17 +1,19 @@
 /**
  * Port of `PublicReport.CheckpointQuery`: the read-only checkpoint queries of
  * the agent surfaces (MCP tools and A2A skills). The arguments are the
- * untrusted JSON object of a tool call. The shapes equal those of
- * `GET /api/v2/checkpoints` and `GET /api/v2/checkpoints/:id`.
+ * untrusted JSON object of a tool call. The shapes and the default version
+ * equal those of `GET /api/v2/checkpoints` and `GET /api/v2/checkpoints/:id`.
  */
+import type { CheckpointCatalog } from "@isagentready/scanner/checkpoint-catalog";
 import {
-  type CheckpointCatalog,
-  catalogVersions,
-  changelog,
-  isKnownVersion,
-} from "@isagentready/scanner/checkpoint-catalog";
+  changelogWith202701,
+  isPublishedVersion,
+  type PublishedCatalog,
+  publishedCatalog,
+  versionsWith202701,
+} from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import type { Definition } from "@isagentready/scanner/checkpoint-catalog/definition";
-import { methodologyVersion } from "@isagentready/scanner/methodology";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -57,14 +59,14 @@ const filterValues = (args: Arguments): ReadonlyArray<string | null> | null => {
 const versionOf = (args: Arguments): Result.Result<string, CheckpointQueryFailed> => {
   const version = fieldOf(args, "version");
   if (typeof version !== "string") {
-    return Result.succeed(methodologyVersion);
+    return Result.succeed(currentMethodologyVersion);
   }
-  return isKnownVersion(version)
+  return isPublishedVersion(version)
     ? Result.succeed(version)
     : Result.fail(
         new CheckpointQueryFailed({
           reason: "invalid_argument",
-          message: `Unknown methodology version ${echo(version)}. Supported versions: ${Arr.join(catalogVersions, ", ")}`,
+          message: `Unknown methodology version ${echo(version)}. Supported versions: ${Arr.join(versionsWith202701, ", ")}`,
         }),
       );
 };
@@ -97,7 +99,7 @@ export interface CheckpointListResult {
 }
 
 const withAggregate = (
-  catalog: CheckpointCatalog,
+  catalog: PublishedCatalog,
   definition: Definition,
 ): DefinitionWithAggregate => ({
   ...definition,
@@ -106,9 +108,10 @@ const withAggregate = (
 
 /** `list/1`: definitions with the filters stage, strength, category, ar, version and include_retired. */
 export const listCheckpoints = (
-  catalog: CheckpointCatalog,
+  base: CheckpointCatalog,
   input: unknown,
 ): Result.Result<CheckpointListResult, CheckpointQueryFailed> => {
+  const catalog = publishedCatalog(base);
   const args: Arguments = isFields(input) ? input : {};
   return Result.map(versionOf(args), (version) => {
     const filters = filterValues(args);
@@ -137,9 +140,10 @@ export const listCheckpoints = (
  * hostname, because `verify.command` and `verify.rescan` are shell commands.
  */
 export const getCheckpoint = (
-  catalog: CheckpointCatalog,
+  base: CheckpointCatalog,
   input: unknown,
 ): Result.Result<DefinitionWithAggregate, CheckpointQueryFailed> => {
+  const catalog = publishedCatalog(base);
   const args: Arguments = isFields(input) ? input : {};
   const id = fieldOf(args, "id");
   if (typeof id !== "string") {
@@ -167,9 +171,10 @@ export const getCheckpoint = (
 
 /** `methodology/1`: the `spec` (default), `scoring` or `changelog` document. */
 export const methodologyDocument = (
-  catalog: CheckpointCatalog,
+  base: CheckpointCatalog,
   input: unknown,
 ): Result.Result<unknown, CheckpointQueryFailed> => {
+  const catalog = publishedCatalog(base);
   const args: Arguments = isFields(input) ? input : {};
   return Result.flatMap(
     versionOf(args),
@@ -188,7 +193,10 @@ export const methodologyDocument = (
         case "scoring":
           return Result.mapError(catalog.scoring(version), notFound);
         case "changelog":
-          return Result.succeed({ current_version: methodologyVersion, versions: changelog() });
+          return Result.succeed({
+            current_version: currentMethodologyVersion,
+            versions: changelogWith202701(),
+          });
         default:
           return Result.fail(
             new CheckpointQueryFailed({

@@ -4,6 +4,7 @@
  * checkpoint queries of the agent surfaces.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -546,7 +547,7 @@ describe("checkpoint queries", () => {
     const list = Result.getOrThrow(
       listCheckpoints(catalog, { stage: "find", include_retired: false }),
     );
-    expect(list.methodology_version).toBe(methodologyVersion);
+    expect(list.methodology_version).toBe(currentMethodologyVersion);
     expect(list.count).toBe(list.checkpoints.length);
     expect(
       Arr.every(

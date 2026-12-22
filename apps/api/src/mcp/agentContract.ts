@@ -177,7 +177,7 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
   const version = {
     type: "string",
     description: "Methodology version. The default is the current version.",
-    pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+    pattern: "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$",
   };
   return [
     tool(
