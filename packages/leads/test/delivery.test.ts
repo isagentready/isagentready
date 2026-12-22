@@ -235,3 +235,135 @@ it.effect("discards verification mail when the recipient disappears after the re
     expect(yield* scans.getReportRequest(request.id)).toEqual(Option.none());
   }).pipe(Effect.provide(services)),
 );
+
+it.effect("checks the recipient again before it sends a verification e-mail", () =>
+  Effect.gen(function* () {
+    const leads = yield* Leads;
+    const scans = yield* Scanning;
+    const sql = yield* SqlClient.SqlClient;
+    const messages = yield* Ref.make<ReadonlyArray<OutgoingEmail>>([]);
+    const send = (prepared: Parameters<typeof deliverLeadMail>[0]) =>
+      deliverLeadMail(prepared).pipe(Effect.provide(Mailer.recording(messages)));
+    const verificationFor = (email: string) =>
+      Effect.gen(function* () {
+        const lead = (yield* leads.findOrCreate({ email })).lead;
+        const scan = yield* pendingScan((yield* website(`${lead.id}.example`)).id);
+        const request = yield* scans.requestReport({
+          leadId: lead.id,
+          scanId: scan.id,
+          locale: "en",
+        });
+        const input = {
+          kind: "verification",
+          requestId: request.id,
+          leadId: lead.id,
+          locale: "en",
+          issuedAt: 0,
+        };
+        return { lead, input, prepared: yield* prepareLeadMail(input) };
+      });
+    const optedOut = yield* verificationFor("opted-out@example.com");
+    yield* leads.unsubscribe(optedOut.lead.id);
+    yield* send(optedOut.prepared);
+    const moved = yield* verificationFor("moved@example.com");
+    yield* sql`UPDATE leads SET email = 'new-address@example.com' WHERE id = ${moved.lead.id}`;
+    yield* send(moved.prepared);
+    expect(yield* Ref.get(messages)).toEqual([]);
+    const other = (yield* leads.findOrCreate({ email: "other@example.com" })).lead;
+    const fresh = yield* verificationFor("fresh@example.com");
+    expect(yield* prepareLeadMail({ ...fresh.input, leadId: other.id })).toBeNull();
+    yield* send(null);
+    yield* send(fresh.prepared);
+    expect(Arr.map(yield* Ref.get(messages), (mail) => mail.to)).toEqual(["fresh@example.com"]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("refuses a malformed job and a download path outside the report locale", () =>
+  Effect.gen(function* () {
+    const lead = (yield* (yield* Leads).findOrCreate({ email: "paths@example.com" })).lead;
+    const scans = yield* Scanning;
+    const scan = yield* pendingScan((yield* website("paths.example")).id);
+    const request = yield* scans.requestReport({ leadId: lead.id, scanId: scan.id, locale: "en" });
+    yield* scans.completeReportRequest(request.id, { filePath: "example.pdf", fileSizeBytes: 10 });
+    const input = {
+      kind: "ready",
+      requestId: request.id,
+      leadId: lead.id,
+      locale: "en",
+      issuedAt: 0,
+    };
+    for (const job of [{ ...input, kind: "other" }, { ...input, issuedAt: -1 }, null]) {
+      expect((yield* Effect.flip(prepareLeadMail(job)))._tag).toBe(
+        "@isagentready/leads/InvalidMailJob",
+      );
+    }
+    for (const downloadPath of [
+      "/nl/reports/example",
+      "/en/reports/example?next=https://other.example",
+      "/en/reports/example/../../other",
+    ]) {
+      const refused = yield* prepareLeadMail(input).pipe(
+        Effect.provideService(LeadMailContent, {
+          origin: "https://reports.example",
+          report: () =>
+            Effect.succeed({ domain: "paths.example", score: 85, grade: "A", downloadPath }),
+        }),
+        Effect.flip,
+      );
+      expect(refused._tag).toBe("@isagentready/leads/InvalidMailJob");
+    }
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("sends a report once, resends access mail, and ends the window after one day", () =>
+  Effect.gen(function* () {
+    const lead = (yield* (yield* Leads).findOrCreate({ email: "window@example.com" })).lead;
+    const scans = yield* Scanning;
+    const scan = yield* pendingScan((yield* website("window.example")).id);
+    const request = yield* scans.requestReport({ leadId: lead.id, scanId: scan.id, locale: "en" });
+    yield* scans.completeReportRequest(request.id, { filePath: "example.pdf", fileSizeBytes: 10 });
+    const messages = yield* Ref.make<ReadonlyArray<OutgoingEmail>>([]);
+    const deliver = (kind: "ready" | "access", issuedAt: number) =>
+      Effect.gen(function* () {
+        const prepared = yield* prepareLeadMail({
+          kind,
+          requestId: request.id,
+          leadId: lead.id,
+          locale: "en",
+          issuedAt,
+        });
+        yield* deliverLeadMail(prepared).pipe(Effect.provide(Mailer.recording(messages)));
+        return prepared;
+      });
+    yield* deliver("ready", 0);
+    yield* TestClock.adjust(120_000);
+    yield* deliver("ready", 120_000);
+    expect(yield* Ref.get(messages)).toHaveLength(1);
+    const access = yield* deliver("access", 120_000);
+    expect(yield* Ref.get(messages)).toHaveLength(2);
+    yield* TestClock.adjust(86_400_001);
+    const expired = yield* deliverLeadMail(access).pipe(
+      Effect.provide(Mailer.recording(messages)),
+      Effect.flip,
+    );
+    expect(expired._tag).toBe("@isagentready/leads/MailWindowExpired");
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("refuses an unsubscribe or a legacy confirmation without a known lead", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(1_798_761_600_000);
+    const links = yield* LeadLinks;
+    const unknown = "0d9f7c1e-8a52-4f0e-9a43-5b1c2f6e7d80";
+    for (const refused of [
+      unsubscribe("not-a-token"),
+      unsubscribe(yield* links.issue({ purpose: "unsubscribe", leadId: unknown })),
+      verifyLegacyEmail(phoenix.verification),
+    ]) {
+      expect(yield* Effect.flip(refused)).toMatchObject({
+        _tag: "@isagentready/leads/LeadLinkRefused",
+        reason: "invalid",
+      });
+    }
+  }).pipe(Effect.provide(services)),
+);

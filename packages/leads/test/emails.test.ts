@@ -46,7 +46,14 @@ it("adds the one-click URL and reports only complete score evidence", () => {
     "List-Unsubscribe": "<https://reports.example/unsubscribe/optout>",
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   });
+  expect(mail.html).toContain(">85/100</p>");
+  expect(mail.html).toMatch(/<title>[^<]*85[^<]*<\/title>/);
+  expect(incomplete.html).toMatch(/<title>[^<\d]*<\/title>/);
+  expect(incomplete.html).toMatch(
+    /<p style="[^"]*">\s*<\/p>\s*<p style="[^"]*">Score unavailable<\/p>/,
+  );
   for (const [score, band] of [
+    [100, "success"],
     [70, "success"],
     [69, "warning"],
     [40, "warning"],
