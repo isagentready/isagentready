@@ -90,6 +90,8 @@ export interface ReplayOptions {
   readonly trustedAddresses?: ReadonlyArray<IpAddress>;
   /** The body limit of the fetcher, when the recorded scan used another limit. */
   readonly maxBodySize?: number;
+  /** The `exactHeaders` of the replay seams. */
+  readonly exactHeaders?: ReadonlyArray<string>;
 }
 
 /**
@@ -141,6 +143,7 @@ export const replaySession = (
     const replay = makeReplay(recording, {
       stall: "interrupt",
       bodyMatch: { key: jsonBodyKey, recorded },
+      ...(options.exactHeaders === undefined ? {} : { exactHeaders: options.exactHeaders }),
     });
     return {
       url: recording.file.url,

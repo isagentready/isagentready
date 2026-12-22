@@ -7,6 +7,7 @@
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Str from "effect/String";
 import { bytesText } from "../Bytes.ts";
 import {
   type ClientReason,
@@ -83,6 +84,12 @@ export interface BodyMatch {
 export interface ReplayOptions {
   readonly stall?: StallMode;
   readonly bodyMatch?: BodyMatch;
+  /**
+   * Lower case names of headers that a request and its recorded request must
+   * have with the same values. Without them, a request can get the answer of
+   * a recorded request with other headers, and the report shows the difference.
+   */
+  readonly exactHeaders?: ReadonlyArray<string>;
 }
 
 export interface Replay {
@@ -106,6 +113,16 @@ const sameHeaders = (
     left,
     ([name, value], index) => right[index]?.[0] === name && right[index]?.[1] === value,
   );
+
+/** The headers with one of `names`, in lower case. */
+const headersNamed = (
+  headers: ReadonlyArray<RequestHeader>,
+  names: ReadonlyArray<string>,
+): ReadonlyArray<RequestHeader> =>
+  Arr.flatMap(headers, ([name, value]): ReadonlyArray<RequestHeader> => {
+    const lower = Str.toLowerCase(name);
+    return Arr.contains(names, lower) ? [[lower, value]] : [];
+  });
 
 /** `scheme://` + the host header + the path: the `url` field of an HTTP entry. */
 export const requestUrl = (spec: RequestSpec): string => {
@@ -253,11 +270,13 @@ export const makeReplay = (recording: Recording, options: ReplayOptions = {}): R
   const choose = (spec: RequestSpec, key: string): HttpEntry | undefined => {
     const group = bound.get(spec.exchange.request);
     const sent = spec.headers;
+    const exact = options.exactHeaders ?? [];
     const allowed = Arr.filter(
       file.http,
       (entry) =>
         !usedHttp.has(entry.id) &&
         httpKey(entry.request.method, entry.request.url, recordedBodyKey(entry)) === key &&
+        sameHeaders(headersNamed(recordedHeaders(entry), exact), headersNamed(sent, exact)) &&
         (spec.exchange.attempt === 0 || group === undefined
           ? entry.attempt === 0
           : entry.request_number === group),

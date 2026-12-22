@@ -15,6 +15,44 @@ pnpm scan https://example.com --methodology 2026-10-30
 pnpm scan https://example.com --min-grade A
 ```
 
+## One page
+
+`--page` scans the URL as one page. The scan runs only the checkpoints with the scope `page`, and it prints the page score, without a letter grade:
+
+```bash
+pnpm scan https://example.com/docs/start --page
+pnpm scan https://example.com/docs/start --page --json
+```
+
+- The page score is a proposal. Only the local tools show it. See "The page score" in [page-scans.md](../architecture/page-scans.md).
+- A page that the scanner cannot reach has no score. The first line then shows the outcome and its reason, for example `Page score: not_measurable (access_error)` for a 404.
+- `--page` needs a methodology with checkpoint scopes: `2027-01`, the default.
+- A page score has no grade, so the command refuses `--page` together with `--min-grade`.
+- `--json` and `--out` give the page result: the target, the two URLs, the score, and the evidence categories with their page checkpoints. This form is not a public contract.
+
+### Measure the page score rule
+
+`pnpm page-score:measure` runs the rule on the home page of each scan recording in a folder. It replays each recording two times under the current methodology: as a site scan and as a page scan.
+
+```bash
+pnpm page-score:measure /path/to/recordings --out /tmp/page-scores.json
+```
+
+The console shows Markdown tables with totals and statistics. It shows no site name:
+
+- the outcomes of the site scans and the page scans;
+- the distribution of the site score, of the page score, and of the alternative rule without Access and discovery;
+- the rank correlation (Spearman) of both rules with the site score;
+- for each category, the number of scored pages and the number of pages with 100 percent.
+
+A gap is a request of the scan that the recording does not hold. A recording of an older scanner has no second fetch of a home page that failed. The first answer of the page then stays.
+
+The command compares the `Accept` header of each request with the recording. `parity:scan` does not. Without that comparison, the replay gives the recorded Markdown answer to the second fetch of the page, and a site that failed gets a score.
+
+The recordings are home pages. The measurement does not show how the score behaves on a page below the root.
+
+The values of each recording go to `--out`. They are site data, so the command refuses a path in the repository and a symbolic link.
+
 ## What it runs
 
 The command runs `scan` of `packages/scanner` with the fetcher of the scanner, on the pinned transport of `lib/outbound-transport`, through the adapter of the scan runner (`apps/scan-runner/src/scan/transportAdapter.ts`). This is the code of the scan runner container.
