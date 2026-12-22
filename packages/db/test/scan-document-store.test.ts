@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import { ScanDocumentError } from "../src/Errors.ts";
 import {
   DocumentBucket,
   memoryBucket,
@@ -86,6 +89,70 @@ describe("ScanDocumentStore", () => {
         crypto.subtle.digest("SHA-256", new TextEncoder().encode('{"a":1}')),
       );
       expect(stored.sha256).toEqual(new Uint8Array(expected));
+    }),
+  );
+});
+
+/** A bucket whose first `failures` reads fail as an R2 internal error. It counts each read. */
+const flakyBucket = (objects: Map<string, Uint8Array>, failures: number) => {
+  const state = { reads: 0 };
+  const memory = memoryBucket(objects);
+  const bucket: DocumentBucket["Service"] = {
+    ...memory,
+    get: (key) =>
+      Effect.suspend(() => {
+        state.reads += 1;
+        return state.reads <= failures
+          ? Effect.fail(
+              new ScanDocumentError({
+                scanId: key,
+                reason: "storage",
+                message: "We encountered an internal error. Please try again.",
+              }),
+            )
+          : memory.get(key);
+      }),
+  };
+  return {
+    state,
+    layer: ScanDocumentStore.layer.pipe(Layer.provide(Layer.succeed(DocumentBucket, bucket))),
+  };
+};
+
+describe("a failed read of the bucket", () => {
+  it.effect("runs again and returns the document", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const stored = yield* (yield* storeFrom(withBucket(objects))).put(scanId, document);
+      const flaky = flakyBucket(objects, 2);
+      const store = yield* storeFrom(flaky.layer);
+      const fiber = yield* Effect.forkChild(store.get(scanId, stored.sha256));
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* Fiber.join(fiber)).toEqual(document);
+      expect(flaky.state.reads).toBe(3);
+    }),
+  );
+
+  it.effect("fails after two more attempts", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const stored = yield* (yield* storeFrom(withBucket(objects))).put(scanId, document);
+      const flaky = flakyBucket(objects, 10);
+      const store = yield* storeFrom(flaky.layer);
+      const fiber = yield* Effect.forkChild(Effect.flip(store.get(scanId, stored.sha256)));
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Fiber.join(fiber)).toMatchObject({ reason: "storage" });
+      expect(flaky.state.reads).toBe(3);
+    }),
+  );
+
+  it.effect("does not run again for a missing document", () =>
+    Effect.gen(function* () {
+      const flaky = flakyBucket(new Map(), 0);
+      const store = yield* storeFrom(flaky.layer);
+      const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
+      expect(error).toMatchObject({ reason: "missing" });
+      expect(flaky.state.reads).toBe(1);
     }),
   );
 });
