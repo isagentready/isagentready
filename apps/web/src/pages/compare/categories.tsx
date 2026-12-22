@@ -25,7 +25,7 @@ const ScoreBar = ({
     <Bar score={score ?? 0} tone={tone} className="min-w-0 grow" />
     <span
       className={cx(
-        "min-w-7 shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-[14px]",
+        "w-11 shrink-0 whitespace-nowrap text-right font-mono text-xs font-bold leading-[14px]",
         score === null ? "text-muted" : "text-base-content",
       )}
     >
@@ -120,7 +120,10 @@ export const Categories = ({ view }: { readonly view: CompareResult }): ReactEle
             ? m.web_where_the_points_come_from_c6a356e4()
             : m.web_where_the_count_point_comes_from_8fb96ed2({ count })}
         </h2>
-        <SiteLegend view={view} tones={["bg-base-content", OTHER]} />
+        <SiteLegend
+          view={view}
+          tones={[[...new Set(view.categories.map((pair) => categoryBar(pair.id)))], [OTHER]]}
+        />
       </div>
       <LegacyRadar view={view} />
       <div className="flex flex-col gap-3">
