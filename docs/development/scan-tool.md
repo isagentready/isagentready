@@ -15,6 +15,33 @@ pnpm scan https://example.com --methodology 2026-10-30
 pnpm scan https://example.com --min-grade A
 ```
 
+`--min-score <n>` does the same with a number from 0 to 100. For a page scan, use `--min-page-score <n>`. The command prints the result first, then it checks the minimum. A scan without a score does not reach any minimum, also not 0.
+
+```bash
+pnpm scan https://example.com --min-score 85
+pnpm scan https://example.com/docs/start --page --min-page-score 85
+```
+
+`--json` together with `--out` writes the file and prints only the JSON. The logs of the scan go to the error output. When a command fails, pnpm adds an error line to the standard output. For a program that reads the output, use `pnpm --silent`:
+
+```bash
+pnpm --silent scan https://example.com --json --min-score 85 > scan.json
+```
+
+## A site on a private network
+
+The command refuses a private or loopback address. `--allow-private-network` accepts it, for example for a preview in a CI job:
+
+```bash
+pnpm scan http://localhost:3000 --allow-private-network
+```
+
+- The flag exists only in the local tool. The command prints a warning on the error output.
+- The flag trusts one address: the address of the host in the URL. The scan can send requests to each port of that address. The transport refuses a redirect or a link to another private address.
+- The system resolves the host, so `localhost` and the names of the hosts file work. When the host has more than one address, the scan uses the first address that accepts a connection.
+- The transport still checks the certificate of an `https` site. A self-signed certificate fails unless the system trusts it.
+- Scan only a site that you trust. The answer of the site decides which URLs the scan requests.
+
 ## One page
 
 `--page` scans the URL as one page. The scan runs only the checkpoints with the scope `page`, and it prints the page score, without a letter grade:
@@ -27,7 +54,7 @@ pnpm scan https://example.com/docs/start --page --json
 - The page score is a proposal. Only the local tools show it. See "The page score" in [page-scans.md](../architecture/page-scans.md).
 - A page that the scanner cannot reach has no score. The first line then shows the outcome and its reason, for example `Page score: not_measurable (access_error)` for a 404.
 - `--page` needs a methodology with checkpoint scopes: `2027-01`, the default.
-- A page score has no grade, so the command refuses `--page` together with `--min-grade`.
+- A page score has no grade, so the command refuses `--page` together with `--min-grade`. Use `--min-page-score`.
 - `--json` and `--out` give the page result: the target, the two URLs, the score, and the evidence categories with their page checkpoints. This form is not a public contract.
 
 ### Measure the page score rule
@@ -57,7 +84,7 @@ The values of each recording go to `--out`. They are site data, so the command r
 
 The command runs `scan` of `packages/scanner` with the fetcher of the scanner, on the pinned transport of `lib/outbound-transport`, through the adapter of the scan runner (`apps/scan-runner/src/scan/transportAdapter.ts`). This is the code of the scan runner container.
 
-- The transport refuses private and loopback addresses. The command checks the URL first, as `Scanning.validate_scan_url/1` does. A private or loopback address stops the command with "Cannot scan local or private addresses". A malformed URL stops it with "Please enter a valid domain". The Mix task skips this check and prints the score of an empty page.
+- Without `--allow-private-network`, the transport refuses private and loopback addresses. The command checks the URL first, as `Scanning.validate_scan_url/1` does. A private or loopback address stops the command with "Cannot scan local or private addresses". A malformed URL stops it with "Please enter a valid domain". The Mix task skips this check and prints the score of an empty page.
 - A DNS failure passes the check. The page fetch then fails with `nxdomain`, and the command prints `Scan failed for <url>: {:fetch_failed, nxdomain}`, as the Mix task does.
 - The transport trusts the system certificate store and the bundled store of Node together. On macOS, the system store alone misses intermediate certificates that some sites do not send.
 
