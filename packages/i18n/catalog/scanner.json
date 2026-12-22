@@ -11641,30 +11641,30 @@
       }
     },
     {
-      "id": "scanner_serve_the_homepage_at_its_own_27b505d6",
+      "id": "scanner_serve_the_homepage_at_its_own_5e003ccb",
       "context": null,
-      "msgid": "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself. Then scan the site again.",
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Zet een login van de host uit voor openbare pagina's en toon een toestemmingsstap op de pagina zelf. Scan de site daarna opnieuw."
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf."
         ]
       }
     },
     {
-      "id": "scanner_serve_the_homepage_at_its_own_82e1f1b6",
+      "id": "scanner_serve_the_homepage_at_its_own_6db2aad7",
       "context": null,
-      "msgid": "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself.",
+      "msgid": "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
       "plural": null,
       "translations": {
         "en": [
           ""
         ],
         "nl": [
-          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Zet een login van de host uit voor openbare pagina's en toon een toestemmingsstap op de pagina zelf."
+          "Toon de homepage op het eigen adres, zonder doorverwijzing naar %{host}. Vraagt die pagina om een login, maak de homepage dan openbaar. Vraagt die pagina om toestemming, toon die stap dan op de homepage zelf. Scan de site daarna opnieuw."
         ]
       }
     },

@@ -493,7 +493,7 @@ const interstitialPage = (status: number, host: string): Checkpoint => ({
     "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
   details_bindings: { host },
   recommendation:
-    "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself.",
+    "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
   recommendation_bindings: { host },
   code_example: null,
 });
@@ -592,9 +592,11 @@ export const checkBotAccess = (
   failure?: PageFailure,
   interstitial?: string,
 ): Checkpoint => {
-  const gated = rule === "gate" ? gateFailure(status, failure, interstitial) : undefined;
-  const checkpoint = attachThrottling(gated ?? botHttpAccess(status, domain), status, headers);
   const waf = detectWaf({ status, body: html, headers });
+  // A bot challenge has its own advice, so it does not carry the evidence of a page before the site.
+  const pageBefore = waf.detected ? undefined : interstitial;
+  const gated = rule === "gate" ? gateFailure(status, failure, pageBefore) : undefined;
+  const checkpoint = attachThrottling(gated ?? botHttpAccess(status, domain), status, headers);
   if (!waf.detected) {
     return checkpoint;
   }

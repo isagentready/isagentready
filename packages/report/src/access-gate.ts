@@ -88,7 +88,7 @@ interface PageFailureMessages {
  * without its own texts ("other"), and a scan from before the cause existed,
  * keep the general messages.
  */
-const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
+export const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
   body_too_large: {
     blocker: {
       id: "scanner_a_response_for_the_homepage_the_eb8bd4f0",
@@ -165,9 +165,9 @@ const pageFailureMessages: Readonly<Record<string, PageFailureMessages>> = {
         "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
     },
     remedy: {
-      id: "scanner_serve_the_homepage_at_its_own_27b505d6",
+      id: "scanner_serve_the_homepage_at_its_own_6db2aad7",
       msgid:
-        "Serve the homepage at its own address without a redirect to %{host}. Turn off a login of the host for public pages, and show a consent step on the page itself. Then scan the site again.",
+        "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself. Then scan the site again.",
     },
   },
 };

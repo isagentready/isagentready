@@ -164,7 +164,7 @@ export const renderTexts = (locale: RenderLocale): RenderTexts => {
       accessShort: {
         access_challenge: t("Bot challenge"),
         access_blocked: t("Access refused"),
-        access_error: t("Error page"),
+        access_error: t("Not readable"),
         passed: t("Accessible"),
       },
       remedyTitle: t("Let agents in, then rescan"),

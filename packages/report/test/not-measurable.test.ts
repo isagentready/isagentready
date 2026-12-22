@@ -460,6 +460,9 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
       expect(gate.remedy?.message.text).toContain("privacy.consent.test");
       expect(gate.remedy?.message.text).not.toContain("HTTP 200");
     }
+    const dutch = v4(wall, "nl").access_gate;
+    expect(dutch.blocker?.message.text).toContain("De homepage verwijst door");
+    expect(dutch.remedy?.message.text).toContain("Scan de site daarna opnieuw.");
     expect(Result.isSuccess(decode(v4(wall)))).toBe(true);
   });
 
