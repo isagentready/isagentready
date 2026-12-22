@@ -58,6 +58,8 @@ export const ScanResult = Schema.Struct({
   training_exposure: Schema.NullOr(TrainingExposure),
   waf_info: WafInfo,
   methodology_version: Schema.String,
+  /** The revision of the rules of the version. A runner of an older release does not send it. */
+  rule_revision: Schema.optionalKey(Schema.Int),
   page_status: Schema.Int,
   final_url: Schema.String,
   scores: ScanScores,

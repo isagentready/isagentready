@@ -48,12 +48,18 @@ export const runWithScan = (
   at: number,
   checkpoints: ReadonlyArray<readonly [string, "pass" | "partial" | "fail" | "skip"]>,
   score = 80,
+  ruleRevision?: number,
 ): Effect.Effect<MonitoringRunRow, unknown, Flow> =>
   Effect.gen(function* () {
     const monitoring = yield* Monitoring;
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE monitored_sites SET next_run_at = ${at}, schedule = 'daily' WHERE id = ${setup.site.id}`;
-    const scan = yield* completedScan(setup.website, { at, score, checkpoints });
+    const scan = yield* completedScan(setup.website, {
+      at,
+      score,
+      checkpoints,
+      ...(ruleRevision === undefined ? {} : { ruleRevision }),
+    });
     const site = Option.getOrThrow(yield* monitoring.getSite(setup.site.id));
     const { run } = yield* monitoring.scheduleSite({
       site,

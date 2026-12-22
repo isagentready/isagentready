@@ -60,6 +60,32 @@ describe("Evaluation", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("gives one neutral notice after a correction of the rule of a required check", () =>
+    Effect.gen(function* () {
+      const setup = yield* verifiedSite("corrected.example.com");
+      yield* channels(setup.site.id);
+      const runs = yield* Effect.forEach([2, 3], (day) =>
+        Effect.gen(function* () {
+          const run = yield* runWithScan(setup, day * DAY, [["1.1", "fail"]], 80, 2);
+          return yield* evaluateRun({ siteId: setup.site.id, runId: run.id });
+        }),
+      );
+      expect(
+        Arr.map(runs, (run) =>
+          run.kind === "evaluated"
+            ? [run.run.conclusion, run.run.methodology_changed, run.deliveries.length]
+            : [],
+        ),
+      ).toEqual([
+        ["neutral", true, 2],
+        ["neutral", true, 0],
+      ]);
+      const ids = Arr.flatMap(runs, (run) => (run.kind === "evaluated" ? [run.run.id] : []));
+      const alerts = yield* (yield* Monitoring).alertsForRuns(setup.site.id, ids);
+      expect(Arr.map(alerts, (alert) => alert.kind)).toEqual(["methodology_changed"]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   // Port of "later terminal runs defer until earlier schedules are evaluated".
   it.effect("waits for an active scan and for an earlier waiting run", () =>
     Effect.gen(function* () {

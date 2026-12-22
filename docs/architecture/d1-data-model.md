@@ -862,6 +862,7 @@ Content:
     "url": "https://example.com/",
     "status": "completed",
     "methodology_version": "2026-10-30",
+    "rule_revision": 1,
     "overall_score": 72,
     "letter_grade": "B",
     "scan_duration_ms": 10033,

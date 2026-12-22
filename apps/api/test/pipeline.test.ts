@@ -252,7 +252,7 @@ describe("scan workflow", () => {
     withPipeline((recorder) =>
       Effect.gen(function* () {
         const { scanId, scan } = yield* runScan(recorder, [
-          Effect.succeed({ _tag: "Completed", result: result(10) }),
+          Effect.succeed({ _tag: "Completed", result: { ...result(10), rule_revision: 2 } }),
         ]);
         expect(scan).toMatchObject({ status: "completed", overall_score: 100, letter_grade: "A+" });
         expect(scan?.stable_core_score).toBe(100);
@@ -268,7 +268,7 @@ describe("scan workflow", () => {
         const document = yield* store.get(scanId, scan?.document_sha256 ?? new Uint8Array());
         expect(document).toMatchObject({
           schema: "scan-document/1",
-          scan: { id: scanId, status: "completed" },
+          scan: { id: scanId, status: "completed", rule_revision: 2 },
         });
         const rows = yield* checkpointRows(scanId);
         expect(rows).toHaveLength(5);

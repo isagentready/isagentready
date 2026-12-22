@@ -169,6 +169,23 @@ The jitter never changes `scheduled_for`. The Durable Object belongs to the app.
 20. **The recheck button.** `requestOwnedRecheck` checks the session with a read, not in a batch, because it writes nothing. A session that ends between the read and the queue message still causes one recheck.
 21. **Time precision.** D1 stores milliseconds. Times in event data and payloads have six fraction digits, of which the last three are zero.
 
+## Corrected rules inside one methodology version
+
+The Elixir evaluator compares two scans when their methodology versions are equal. The port also compares their rule revisions (`packages/scanner/src/rule-revisions.ts`). When the revisions differ, the evaluator treats a required check with a corrected rule as follows:
+
+| Result of the current scan | Conclusion |
+|---|---|
+| Only corrected checks lost their minimum status | `neutral` with `methodology_changed`, and a `standards_update` with the corrected checks that need work. `changes` holds each check with another status |
+| Another check also lost its minimum status | `failure`. `violations` holds the other checks only, and `standards_update` holds the corrected checks |
+| No check lost its minimum status | `success` |
+
+- A scan without `rule_revision` has the first rules. The comparison works in both directions: a baseline with a revision and a scan without one also have other rules, for example after a rollback.
+- `from_version` and `to_version` of this `standards_update` are equal.
+- A corrected check does not raise the severity. The score does not raise it either when a corrected check has another status, because the correction can be the cause.
+- A corrected check that was below its minimum status in the baseline stays a violation.
+- The neutral result ends when the check has its minimum status again, or when the owner selects a baseline with the new rules. Until then, a real loss of a corrected check also gives the neutral result.
+- A scan without a score gives `error` with `score_unavailable`, as before, also when a corrected access gate (1.8) is the cause. It gives no alert.
+
 ## Data layer additions
 
 All in `packages/db`, each with a test:

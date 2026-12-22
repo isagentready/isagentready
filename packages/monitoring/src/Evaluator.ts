@@ -1,12 +1,17 @@
 /**
  * The comparison of a current scan with the baseline of a policy. Port of
- * `Isagentready.Monitoring.Evaluator`. The function is pure: it takes the
+ * `Isagentready.Monitoring.Evaluator`, plus the corrections of a rule inside
+ * one methodology version. The function is pure: it takes the
  * policy, two scans and the evaluation time, and returns the stored result
  * object of the run. `test/evaluator-reference.test.ts` compares it with the
  * Elixir answers for generated inputs.
  */
 import * as Arr from "effect/Array";
 import { updatesBetween } from "@isagentready/scanner/methodology";
+import {
+  checkpointsCorrectedBetween,
+  firstRuleRevision,
+} from "@isagentready/scanner/rule-revisions";
 import { type ScoredScan, storedScore } from "./PolicyProfiles.ts";
 import { fieldOf, isInteger, isoMicros, parseIsoMicros, type JsonObject } from "./Values.ts";
 
@@ -37,6 +42,8 @@ export interface EvaluatedScan extends ScoredScan {
   readonly id: string;
   readonly status: "pending" | "running" | "completed" | "failed" | "canceled";
   readonly methodologyVersion: string | null;
+  /** The revision of the rules of the version. A scan without one has the first rules. */
+  readonly ruleRevision?: number | undefined;
   /** The checkpoints of every category, in document order. */
   readonly checkpoints: ReadonlyArray<EvaluatedCheckpoint>;
 }
@@ -177,53 +184,6 @@ const severityOf = (
   return worsened || (delta !== null && delta < 0) ? "info" : "none";
 };
 
-const comparable = (
-  policy: EvaluatedPolicy,
-  baseline: EvaluatedScan,
-  current: EvaluatedScan,
-  evaluatedAt: number,
-): Evaluation => {
-  const baselineStatuses = statusById(baseline);
-  const currentStatuses = statusById(current);
-  const allChanges = changes(baselineStatuses, currentStatuses);
-  const violations = Arr.flatMap(policy.requiredChecks, (requirement) => {
-    const found = violation(requirement, currentStatuses, policy.exceptions, evaluatedAt);
-    return found === null ? [] : [found];
-  });
-  const unsuppressed = Arr.filter(violations, (item) => item["excepted"] !== true);
-  const exceptedIds = new Set(
-    Arr.map(
-      Arr.filter(violations, (item) => item["excepted"] === true),
-      (item) => item["checkpoint_id"],
-    ),
-  );
-  const unsuppressedChanges = Arr.filter(
-    allChanges,
-    (change) => !exceptedIds.has(change["checkpoint_id"]),
-  );
-  const baselineScore = profileScore(baseline, policy.profile);
-  const currentScore = profileScore(current, policy.profile);
-  const delta =
-    isInteger(baselineScore) && isInteger(currentScore) ? currentScore - baselineScore : null;
-  const severity = severityOf(unsuppressed, unsuppressedChanges, delta);
-  const conclusion = Arr.isReadonlyArrayEmpty(unsuppressed) ? "success" : "failure";
-  return {
-    conclusion,
-    severity,
-    methodologyChanged: false,
-    result: {
-      ...baseResult(policy, baseline, current, evaluatedAt),
-      comparison: "comparable",
-      conclusion,
-      severity,
-      methodology_changed: false,
-      profile_delta: delta,
-      changes: allChanges,
-      violations,
-    },
-  };
-};
-
 const checkpointIds = (scan: EvaluatedScan): ReadonlyArray<string> =>
   Arr.map(scan.checkpoints, (checkpoint) => checkpoint.checkpointId);
 
@@ -249,6 +209,26 @@ const projectPractice = (
   ];
 };
 
+const needsAction = (practices: ReadonlyArray<JsonObject>): boolean =>
+  Arr.some(
+    practices,
+    (practice) => practice["status"] === "fail" || practice["status"] === "partial",
+  );
+
+/** The update of a correction inside one methodology version. */
+const correctedUpdate = (current: EvaluatedScan, ids: ReadonlySet<unknown>): JsonObject => {
+  const practices = Arr.flatMap(current.checkpoints, (checkpoint) =>
+    ids.has(checkpoint.checkpointId) ? projectPractice(checkpoint, "revised") : [],
+  );
+  return {
+    action_required: needsAction(practices),
+    from_version: current.methodologyVersion,
+    to_version: current.methodologyVersion,
+    practices,
+    retired_checkpoint_ids: [],
+  };
+};
+
 const standardsUpdate = (baseline: EvaluatedScan, current: EvaluatedScan): JsonObject => {
   const declared = updatesBetween(baseline.methodologyVersion, current.methodologyVersion);
   const currentById = new Map<string, EvaluatedCheckpoint>();
@@ -264,10 +244,7 @@ const standardsUpdate = (baseline: EvaluatedScan, current: EvaluatedScan): JsonO
     ...Arr.flatMap(declared.revised, (id) => projectPractice(currentById.get(id), "revised")),
   ];
   return {
-    action_required: Arr.some(
-      practices,
-      (practice) => practice["status"] === "fail" || practice["status"] === "partial",
-    ),
+    action_required: needsAction(practices),
     from_version: baseline.methodologyVersion,
     to_version: current.methodologyVersion,
     practices,
@@ -297,6 +274,133 @@ const failure = (
   },
 });
 
+/** The neutral result of a scan with other rules than the baseline. */
+const reviewNeeded = (
+  policy: EvaluatedPolicy,
+  baseline: EvaluatedScan,
+  current: EvaluatedScan,
+  evaluatedAt: number,
+  update: JsonObject,
+  changed: ReadonlyArray<JsonObject> = [],
+): Evaluation => {
+  const severity = update["action_required"] === true ? "warning" : "info";
+  return {
+    conclusion: "neutral",
+    severity,
+    methodologyChanged: true,
+    result: {
+      ...baseResult(policy, baseline, current, evaluatedAt),
+      comparison: "methodology_changed",
+      conclusion: "neutral",
+      severity,
+      methodology_changed: true,
+      standards_update: update,
+      changes: changed,
+      violations: [],
+    },
+  };
+};
+
+/**
+ * The required checks that lost their level after a correction of their rule.
+ * The rule can be the cause, so they are no evidence of a worse site. A check
+ * that was below its minimum in the baseline does not count.
+ */
+const lostToCorrection = (
+  violations: ReadonlyArray<JsonObject>,
+  corrected: ReadonlySet<unknown>,
+  baseline: ReadonlyMap<string, string>,
+): ReadonlySet<unknown> =>
+  new Set(
+    Arr.flatMap(violations, (item) => {
+      const id = item["checkpoint_id"];
+      return typeof id === "string" &&
+        item["excepted"] !== true &&
+        corrected.has(id) &&
+        rank(baseline.get(id)) >= rank(item["minimum_status"])
+        ? [id]
+        : [];
+    }),
+  );
+
+/** The checkpoints whose rule differs between two scans of one methodology version. */
+const correctedChecks = (baseline: EvaluatedScan, current: EvaluatedScan): ReadonlySet<unknown> =>
+  checkpointsCorrectedBetween(
+    current.methodologyVersion,
+    baseline.ruleRevision ?? firstRuleRevision,
+    current.ruleRevision ?? firstRuleRevision,
+  );
+
+const scoreDelta = (
+  baseline: EvaluatedScan,
+  current: EvaluatedScan,
+  profile: string,
+): number | null => {
+  const before = profileScore(baseline, profile);
+  const after = profileScore(current, profile);
+  return isInteger(before) && isInteger(after) ? after - before : null;
+};
+
+const comparable = (
+  policy: EvaluatedPolicy,
+  baseline: EvaluatedScan,
+  current: EvaluatedScan,
+  evaluatedAt: number,
+): Evaluation => {
+  const baselineStatuses = statusById(baseline);
+  const currentStatuses = statusById(current);
+  const allChanges = changes(baselineStatuses, currentStatuses);
+  const belowMinimum = Arr.flatMap(policy.requiredChecks, (requirement) => {
+    const found = violation(requirement, currentStatuses, policy.exceptions, evaluatedAt);
+    return found === null ? [] : [found];
+  });
+  const corrected = correctedChecks(baseline, current);
+  const lost = lostToCorrection(belowMinimum, corrected, baselineStatuses);
+  const violations = Arr.filter(belowMinimum, (item) => !lost.has(item["checkpoint_id"]));
+  const unsuppressed = Arr.filter(violations, (item) => item["excepted"] !== true);
+  const exceptedIds = new Set(
+    Arr.map(
+      Arr.filter(violations, (item) => item["excepted"] === true),
+      (item) => item["checkpoint_id"],
+    ),
+  );
+  if (lost.size > 0 && Arr.isReadonlyArrayEmpty(unsuppressed)) {
+    return reviewNeeded(
+      policy,
+      baseline,
+      current,
+      evaluatedAt,
+      correctedUpdate(current, lost),
+      allChanges,
+    );
+  }
+  const unsuppressedChanges = Arr.filter(
+    allChanges,
+    ({ checkpoint_id: id }) => !exceptedIds.has(id) && !corrected.has(id),
+  );
+  const delta = scoreDelta(baseline, current, policy.profile);
+  // A corrected check with another status also moves the score. The score then says nothing about the site.
+  const scoreMoved = Arr.some(allChanges, ({ checkpoint_id: id }) => corrected.has(id));
+  const severity = severityOf(unsuppressed, unsuppressedChanges, scoreMoved ? null : delta);
+  const conclusion = Arr.isReadonlyArrayEmpty(unsuppressed) ? "success" : "failure";
+  return {
+    conclusion,
+    severity,
+    methodologyChanged: false,
+    result: {
+      ...baseResult(policy, baseline, current, evaluatedAt),
+      comparison: "comparable",
+      conclusion,
+      severity,
+      methodology_changed: false,
+      profile_delta: delta,
+      ...(lost.size > 0 ? { standards_update: correctedUpdate(current, lost) } : {}),
+      changes: allChanges,
+      violations,
+    },
+  };
+};
+
 /**
  * Evaluates the current scan against the baseline of the policy at
  * `evaluatedAt` (milliseconds). Port of `evaluate/4`.
@@ -317,23 +421,7 @@ export const evaluate = (
     return failure(policy, baseline, current, evaluatedAt, { reason: "score_unavailable" });
   }
   if (baseline.methodologyVersion !== current.methodologyVersion) {
-    const update = standardsUpdate(baseline, current);
-    const severity = update["action_required"] === true ? "warning" : "info";
-    return {
-      conclusion: "neutral",
-      severity,
-      methodologyChanged: true,
-      result: {
-        ...baseResult(policy, baseline, current, evaluatedAt),
-        comparison: "methodology_changed",
-        conclusion: "neutral",
-        severity,
-        methodology_changed: true,
-        standards_update: update,
-        changes: [],
-        violations: [],
-      },
-    };
+    return reviewNeeded(policy, baseline, current, evaluatedAt, standardsUpdate(baseline, current));
   }
   return comparable(policy, baseline, current, evaluatedAt);
 };
