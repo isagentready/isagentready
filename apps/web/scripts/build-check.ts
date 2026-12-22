@@ -22,7 +22,7 @@ const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The small data modules of Effect (`Option`, `String`, `Array`) are allowed. These modules bring the
 // schema compiler or the fiber runtime to each visitor.
 const heavyEffectModule =
-  /\/node_modules\/effect\/(?:dist|src)\/(?:Schema\w*|Effect|internal\/effect)\.[jt]s$/;
+  /\/node_modules\/effect\/(?:dist|src)\/(?:.*schema.*|Effect|internal\/effect)\.[jt]s$/i;
 const heavyBrowserModules: Array<string> = [];
 
 /** The rendered modules of a browser chunk. */
@@ -33,7 +33,10 @@ interface BrowserChunk {
 
 const heavyModulesOf = ({ fileName, modules }: BrowserChunk): ReadonlyArray<string> =>
   Object.entries(modules)
-    .filter(([id, { renderedLength }]) => renderedLength > 0 && heavyEffectModule.test(id))
+    .filter(
+      ([id, { renderedLength }]) =>
+        renderedLength > 0 && heavyEffectModule.test(id.split("?")[0] ?? id),
+    )
     .map(([id]) => `${fileName} contains ${id.split("/node_modules/").at(-1)}`);
 
 const builder = await createBuilder({
@@ -42,7 +45,7 @@ const builder = await createBuilder({
   plugins: [
     {
       name: "isagentready:browser-effect-check",
-      applyToEnvironment: (environment) => environment.name === "client",
+      applyToEnvironment: (environment) => environment.config.consumer === "client",
       generateBundle(_options, bundle) {
         const chunks = Object.values(bundle).filter((output) => output.type === "chunk");
         heavyBrowserModules.push(...chunks.flatMap(heavyModulesOf));

@@ -1,7 +1,7 @@
 /**
  * Port of `Isagentready.PublicScanRoutes.normalize_domain/1`: the canonical public domain of a
- * scan. The browser bundle uses this module, so it must not import `effect/Schema`. `routes.ts`
- * gives the same rule with a typed error.
+ * scan. The browser loads a module that imports this one, so this module must not import
+ * `effect/Schema`. `routes.ts` gives the same rule with a typed error.
  */
 import { trim } from "@isagentready/scanner/elixir";
 import { canonicalSiteDomain } from "@isagentready/scanner/site-domain";
