@@ -32,7 +32,7 @@
     "steps": [
       {
         "order": 1,
-        "action": "Add an entry with the AP2 extension URI to capabilities.extensions.",
+        "action": "Add an entry with the AP2 extension URI to capabilities.extensions. Methodology 2026-10-30 and older read only the legacy top-level extensions entry.",
         "code_example": "\"capabilities\": {\"extensions\": [{\"uri\": \"https://github.com/google-agentic-commerce/ap2/v1\", \"required\": false}]}",
         "language": "json"
       }
@@ -43,7 +43,7 @@
     }
   },
   "verify": {
-    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '[.capabilities.extensions[]?.uri | test(\"ap2\")] | any'",
+    "command": "curl -sf https://{domain}/.well-known/agent-card.json | jq -e '[.capabilities.extensions[]?.uri | sub(\"/+$\"; \"\")] | index(\"https://github.com/google-agentic-commerce/ap2/v1\") != null'",
     "expect": "exit code 0"
   },
   "lifecycle": {
@@ -58,7 +58,7 @@
       "why": "Het Agent Payments Protocol (AP2) declareert betaalmogelijkheden via de A2A Agent Card. De AP2-extensie in capabilities.extensions vertelt agents dat je service kan afrekenen.",
       "fix_summary": "Voeg de AP2-extensie toe aan capabilities.extensions van de A2A Agent Card.",
       "steps": [
-        "Voeg een entry met de URI van de AP2-extensie toe aan capabilities.extensions."
+        "Voeg een entry met de URI van de AP2-extensie toe aan capabilities.extensions. Methodologie 2026-10-30 en ouder lezen alleen de oude extensions-entry op het hoogste niveau."
       ],
       "verify_expect": "exitcode 0"
     }

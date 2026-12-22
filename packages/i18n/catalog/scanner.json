@@ -1217,6 +1217,20 @@
       }
     },
     {
+      "id": "scanner_add_the_strict_transport_security_header_10137fc8",
+      "context": null,
+      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je domein op de HSTS-preloadlijst staat (hstspreload.org), behoud dan ook de preload-directive: zonder die directive kan de lijst je domein verwijderen."
+        ]
+      }
+    },
+    {
       "id": "scanner_add_the_strict_transport_security_header_168e25d9",
       "context": null,
       "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
@@ -1227,20 +1241,6 @@
         ],
         "nl": [
           "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Als je site op de HSTS-preloadlijst staat (hstspreload.org), wordt de header nog steeds aanbevolen voor bescherming bij het eerste bezoek."
-        ]
-      }
-    },
-    {
-      "id": "scanner_add_the_strict_transport_security_header_19b6cd7e",
-      "context": null,
-      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), keep sending the header: the list requires it.",
-      "plural": null,
-      "translations": {
-        "en": [
-          ""
-        ],
-        "nl": [
-          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je site op de HSTS-preloadlijst staat (hstspreload.org), blijf de header dan sturen: de lijst vereist dat."
         ]
       }
     },
@@ -5824,6 +5824,20 @@
         ],
         "nl": [
           "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. AI-agents die redirects volgen profiteren van HSTS omdat het onveilige initiële verbindingen elimineert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_hsts_prevents_protocol_downgrade_attacks_by_60ea4b2e",
+      "context": null,
+      "msgid": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. Na de eerste HTTPS-response slaan clients met HSTS-ondersteuning onveilige verbindingen naar de site over. Alleen de HSTS-preloadlijst beschermt ook het eerste bezoek."
         ]
       }
     },

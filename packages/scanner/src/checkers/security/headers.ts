@@ -99,7 +99,7 @@ export const checkHttps = (fetchResult: FetchResultSummary, domain: string): Che
 // ── 5.3 HSTS ──────────────────────────────────────────────────────────────
 
 const hstsWhy =
-  "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. AI agents that follow redirects benefit from HSTS as it eliminates insecure initial connections.";
+  "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.";
 
 const hstsReferences: ReadonlyArray<CheckpointReference> = [
   {
@@ -109,7 +109,9 @@ const hstsReferences: ReadonlyArray<CheckpointReference> = [
   { title: "HSTS Preload List", url: "https://hstspreload.org/" },
 ];
 
-const hstsCodeExample = `# Nginx
+const hstsCodeExample = `# A domain on the HSTS preload list also keeps "; preload".
+
+# Nginx
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 
 # Apache (.htaccess)
@@ -142,7 +144,7 @@ export const checkHsts = (headers: Headers): Checkpoint => {
       details:
         "Strict-Transport-Security header is not set. Note: sites on the HSTS preload list may not send this header but are still protected via browser preloading.",
       recommendation:
-        "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), keep sending the header: the list requires it.",
+        "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
       why: hstsWhy,
       code_example: hstsCodeExample,
       references: hstsReferences,

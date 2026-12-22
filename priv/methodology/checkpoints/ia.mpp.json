@@ -27,8 +27,8 @@
     "steps": [
       {
         "order": 1,
-        "action": "Add an x-payment-info object to each paid operation in the OpenAPI document.",
-        "code_example": "\"x-payment-info\": {\"price\": \"0.01\", \"currency\": \"USD\", \"protocols\": [\"x402\"]}",
+        "action": "Add an x-payment-info object with offers to each paid operation in the OpenAPI document, and describe its 402 response. Give each amount in base units.",
+        "code_example": "\"x-payment-info\": {\n  \"offers\": [\n    {\"amount\": \"100\", \"currency\": \"usd\", \"description\": \"Generate a report\", \"intent\": \"charge\", \"method\": \"stripe\"}\n  ]\n},\n\"responses\": {\n  \"200\": {\"description\": \"Successful response\"},\n  \"402\": {\"description\": \"Payment Required\"}\n}",
         "language": "json"
       }
     ],
@@ -53,7 +53,7 @@
       "why": "Het Machine Payments Protocol (MPP) voegt x-payment-info toe aan OpenAPI-operaties, zodat agents weten welke calls betaald zijn en hoe ze afrekenen.",
       "fix_summary": "Annoteer betaalde OpenAPI-operaties met x-payment-info.",
       "steps": [
-        "Voeg een x-payment-info-object toe aan elke betaalde operatie in het OpenAPI-document."
+        "Voeg een x-payment-info-object met offers toe aan elke betaalde operatie in het OpenAPI-document, en beschrijf de 402-response. Geef elk bedrag in basiseenheden."
       ],
       "verify_expect": "exitcode 0"
     }
