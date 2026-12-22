@@ -10,7 +10,7 @@ import { build } from "vite-plus";
 import { expect } from "vite-plus/test";
 
 /** The made-up origin of the test pages. */
-const origin = "http://history.test";
+export const origin = "http://history.test";
 
 /** A browser with the script of the test pages. */
 export type HistoryPages = {
@@ -20,8 +20,13 @@ export type HistoryPages = {
   readonly close: () => Promise<void>;
 };
 
-/** Builds the script of the test pages and launches Chromium. */
-export const startHistoryPages = async (): Promise<HistoryPages> => {
+/**
+ * Builds the script of the test pages and launches Chromium. `page.ts` has only the history.
+ * `router-page.ts` has the router with two pages.
+ */
+export const startHistoryPages = async (
+  script: "page.ts" | "router-page.ts" = "page.ts",
+): Promise<HistoryPages> => {
   const cache = path.join(import.meta.dirname, "../../../node_modules/.cache");
   await mkdir(cache, { recursive: true });
   const root = await mkdtemp(path.join(cache, "hydration-history-"));
@@ -34,7 +39,7 @@ export const startHistoryPages = async (): Promise<HistoryPages> => {
       emptyOutDir: true,
       minify: false,
       lib: {
-        entry: path.join(import.meta.dirname, "page.ts"),
+        entry: path.join(import.meta.dirname, script),
         formats: ["iife"],
         name: "page",
         fileName: () => "page.js",
