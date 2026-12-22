@@ -178,7 +178,7 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
   const version = {
     type: "string",
     description: "Methodology version. The default is the current version.",
-    pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+    pattern: "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$",
   };
   return [
     tool(
@@ -234,6 +234,8 @@ const checkpointTools = (): ReadonlyArray<ToolDefinition> => {
       "Get benchmark pass, partial, fail, and skip rates per checkpoint. Prefer over list_checkpoints when you only need aggregate rates.",
       objectSchema({
         ...idFilters,
+        version,
+        include_retired: { type: "boolean" },
         id: { type: "string", description: "Stable id or legacy id." },
       }),
       "none",
@@ -601,7 +603,7 @@ Call \`get_scan_results\` with the bare domain. If the scan is still pending, re
 
 1. Call \`get_scan_results\` with the bare domain and \`only_failing: true\`.
 2. Start with the issues. They are in priority order. Each issue has \`checkpoint_id\`, \`stage\`, \`strength\`, \`fix\` and \`verify\`.
-3. Call \`get_checkpoint\` with the \`checkpoint_id\` and the domain when you need the full definition: \`why\`, \`references\`, \`evidence_source\` and \`expected\`.
+3. Call \`get_checkpoint\` with the \`checkpoint_id\`, the domain and the \`methodology_version\` of the report as \`version\` when you need the full definition: \`why\`, \`references\`, \`evidence_source\` and \`expected\`.
 4. Apply the \`fix.steps\` in order. Use \`code_example\` as a start, then change it to fit the site.
 5. Run \`verify.command\` only when the user agrees. It is a read-only \`curl\` and \`jq\` check. Compare the result with \`verify.expect\`.
 6. When \`verify.command\` is null, no shell check exists. Ask for a new scan with \`verify.rescan\` or \`scan_website\`.

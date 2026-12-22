@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import { OutcomeDailyMetric } from "../src/http/contract/schemas/Outcomes.ts";
 import * as Predicate from "effect/Predicate";
 import * as Record from "effect/Record";
+import committedContract from "../contract/openapi.json" with { type: "json" };
 import { compareDifferences, differences } from "../contract/differences.ts";
 import { includeAnnotationKey } from "../src/http/contract/annotationKeys.ts";
 import { contractDocument } from "../src/http/contract/document.ts";
@@ -24,6 +25,56 @@ describe("toSchema30", () => {
       nullable: true,
     });
     expect(toSchema30({ type: ["integer", "null"] })).toEqual({ type: "integer", nullable: true });
+  });
+
+  it("lists null in the enum of a nullable schema, one time", () => {
+    const expected = { type: "string", enum: ["a", "b", null], nullable: true };
+    const values = { type: "string", enum: ["a", "b"] };
+    expect(toSchema30({ anyOf: [values, { type: "null" }] })).toEqual(expected);
+    expect(toSchema30({ oneOf: [{ type: "null" }, values] })).toEqual(expected);
+    expect(toSchema30({ type: ["string", "null"], enum: ["a", "b", null] })).toEqual(expected);
+    expect(toSchema30({ anyOf: [{ type: "string", const: "a" }, { type: "null" }] })).toEqual({
+      type: "string",
+      enum: ["a", null],
+      nullable: true,
+    });
+    expect(toSchema30(values)).toEqual(values);
+  });
+
+  it("is not nullable when an enum outside the null branch excludes null", () => {
+    expect(toSchema30({ anyOf: [{ type: "string" }, { type: "null" }], enum: ["x"] })).toEqual({
+      type: "string",
+      enum: ["x"],
+    });
+    expect(
+      toSchema30({ anyOf: [{ type: "string", enum: ["x", "y"] }, { type: "null" }], enum: ["x"] }),
+    ).toEqual({ type: "string", enum: ["x"] });
+    expect(
+      toSchema30({ anyOf: [{ $ref: "#/components/schemas/X" }, { type: "null" }], enum: ["x"] }),
+    ).toEqual({ allOf: [{ $ref: "#/components/schemas/X" }], enum: ["x"] });
+    expect(
+      toSchema30({
+        anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }],
+        enum: ["x"],
+      }),
+    ).toEqual({ anyOf: [{ type: "string" }, { type: "integer" }], enum: ["x"] });
+    expect(toSchema30({ type: ["string", "null"], enum: ["x"] })).toEqual({
+      type: "string",
+      enum: ["x"],
+    });
+    expect(
+      toSchema30({ anyOf: [{ type: ["string", "null"] }, { type: "null" }], enum: ["x"] }),
+    ).toEqual({ type: "string", enum: ["x"] });
+  });
+
+  it("is not nullable when a type outside the null branch excludes null", () => {
+    const anyOf = [{ type: "string", enum: ["x"] }, { type: "null" }];
+    expect(toSchema30({ type: "string", anyOf })).toEqual({ type: "string", enum: ["x"] });
+    expect(toSchema30({ type: ["string", "null"], anyOf })).toEqual({
+      type: "string",
+      enum: ["x", null],
+      nullable: true,
+    });
   });
 
   it("keeps a nullable reference as allOf, with the type that the contract states", () => {
@@ -102,6 +153,47 @@ describe("toSchema30", () => {
       type: "string",
       pattern: "^/",
     });
+  });
+});
+
+/** The path of each nullable schema with an `enum` that does not list `null`. */
+const nullableEnumsWithoutNull = (value: unknown, path = ""): ReadonlyArray<string> => {
+  if (Arr.isArray(value)) {
+    return Arr.flatMap(value, (entry, index) =>
+      nullableEnumsWithoutNull(entry, `${path}/${index}`),
+    );
+  }
+  if (!Predicate.isObject(value)) {
+    return [];
+  }
+  const values = value["enum"];
+  const wrong = value["nullable"] === true && Arr.isArray(values) && !Arr.contains(values, null);
+  return [
+    ...(wrong ? [path] : []),
+    ...Arr.flatMap(Record.toEntries(value), ([key, entry]) =>
+      nullableEnumsWithoutNull(entry, `${path}/${key}`),
+    ),
+  ];
+};
+
+describe("the nullable enums (#372)", () => {
+  it("finds a nullable enum without null", () => {
+    expect(
+      nullableEnumsWithoutNull({
+        a: [{ type: "string", nullable: true, enum: ["x"] }],
+        b: { type: "string", nullable: true, enum: ["x", null] },
+        c: { type: "string", enum: ["x"] },
+      }),
+    ).toEqual(["/a/0"]);
+  });
+
+  it("list null in the produced document", () => {
+    expect(nullableEnumsWithoutNull(contractDocument())).toEqual([]);
+  });
+
+  it("list null in the committed contract", () => {
+    expect(committedContract).toHaveProperty(["openapi"], "3.0.3");
+    expect(nullableEnumsWithoutNull(committedContract)).toEqual([]);
   });
 });
 

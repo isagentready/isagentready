@@ -233,8 +233,10 @@ export const monitoringPagesRuntime = (
       input.monitoring.jobsQueue,
       { ...input.monitoring.consumer, batchSize: 10 },
       (stream) =>
-        consumeBatch(stream, (body) =>
-          handleBody(body).pipe(Effect.provide(Layer.merge(transport(purposeOf(body)), services))),
+        consumeBatch(stream, (body, redelivered) =>
+          handleBody(body, redelivered).pipe(
+            Effect.provide(Layer.merge(transport(purposeOf(body)), services)),
+          ),
         ),
     );
 

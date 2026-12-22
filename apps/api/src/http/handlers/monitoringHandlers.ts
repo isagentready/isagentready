@@ -255,6 +255,8 @@ const changeSite = (siteId: string) =>
             updateSite({ actor, siteId: site.id, params: yield* readParams }),
           );
           if (updated._tag === "Success") {
+            // The alarm run arms the next slot. After a lost message, the sweep finds the late site.
+            yield* sendQuietly({ _tag: "SiteAlarm", siteId: site.id });
             return jsonResponse(yield* siteBody(updated.success));
           }
           switch (updated.failure._tag) {

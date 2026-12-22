@@ -169,7 +169,10 @@ const optionMatches = (expected: string | null | undefined, actual: unknown): bo
   expected === undefined || expected === null || actual === expected;
 
 /** `matches?/2`. */
-const matchesOptions = (raw: RawDefinition, options: ListOptions): boolean =>
+export const matchesOptions = (
+  raw: Pick<Definition, "stage" | "strength" | "category" | "ar_practice_ids">,
+  options: ListOptions,
+): boolean =>
   optionMatches(options.stage, raw.stage) &&
   optionMatches(options.strength, raw.strength) &&
   optionMatches(options.category, raw.category) &&
@@ -368,8 +371,8 @@ export const makeCheckpointCatalog = (options: CatalogOptions): CheckpointCatalo
         : Result.fail(new CatalogLookupFailed({ reason: "unknown_version" }));
     },
     aggregate: (id) => {
-      const raw = rawDefinition(id);
-      return raw === undefined ? null : aggregateOf(raw.legacy_id);
+      // A later version can introduce an id that these files do not hold. Its row has that id.
+      return aggregateOf(rawDefinition(id)?.legacy_id ?? id);
     },
   };
 };
