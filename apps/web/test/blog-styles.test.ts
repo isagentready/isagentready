@@ -6,34 +6,14 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import tailwindcss from "@tailwindcss/vite";
-import { build, type Rolldown } from "vite-plus";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { buildCss, siteStylesheetEntry } from "../../../packages/ui/test/build-css.ts";
 
 const webRoot = path.join(import.meta.dirname, "..");
-const entry = path.join(webRoot, "src/styles.css");
 const contentRoot = path.join(webRoot, "content/blog");
 
 /** Classes without a rule in both applications. The posts use them only as markers. */
 const markerClasses = new Set(["not-prose"]);
-
-const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
-  typeof value === "object" && value !== null && "output" in value;
-
-const buildCss = async (): Promise<string> => {
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    root: webRoot,
-    plugins: [tailwindcss()],
-    build: { write: false, minify: false, cssMinify: false, rollupOptions: { input: entry } },
-  });
-  return (Array.isArray(result) ? result : [result])
-    .filter(isOutput)
-    .flatMap((output) => output.output)
-    .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
-    .join("\n");
-};
 
 /** The MDX files of every locale. */
 const postFiles = (): ReadonlyArray<string> =>
@@ -56,7 +36,7 @@ describe("the stylesheet of the blog posts", () => {
   let css = "";
 
   beforeAll(async () => {
-    css = await buildCss();
+    css = await buildCss(siteStylesheetEntry);
   }, 120_000);
 
   it("has a rule for each class and icon that a post uses", () => {

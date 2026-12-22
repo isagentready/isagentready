@@ -2,13 +2,10 @@
  * The evidence of a failed checkpoint stands next to a code example only when the panel has room for
  * both. In a narrow panel the code goes below the text, so the evidence never wraps inside words.
  */
-import path from "node:path";
 import { buildScanPage } from "@isagentready/scan-page/build";
-import tailwindcss from "@tailwindcss/vite";
 import { chromium, type Browser } from "playwright";
 import * as Result from "effect/Result";
 import { renderToStaticMarkup } from "react-dom/server";
-import { build, type Rolldown } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
 import { currentScan, pageInput } from "../../../packages/scan-page/test/fixtures.ts";
@@ -16,33 +13,9 @@ import type { StoredScan } from "../../../packages/report/src/stored-scan.ts";
 import { completeResult } from "../../api/test/support/results.ts";
 import { CheckpointDetail } from "../src/pages/scan/checkpoint-detail.tsx";
 import type { PageCheckpoint } from "../src/pages/scan/report-copy.ts";
+import { buildCss, siteStylesheetEntry } from "../../../packages/ui/test/build-css.ts";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
-
-const webRoot = path.join(import.meta.dirname, "..");
-
-const isOutput = (value: unknown): value is Rolldown.RolldownOutput =>
-  typeof value === "object" && value !== null && "output" in value;
-
-const buildCss = async (): Promise<string> => {
-  const result = await build({
-    configFile: false,
-    logLevel: "silent",
-    root: webRoot,
-    plugins: [tailwindcss()],
-    build: {
-      write: false,
-      minify: false,
-      cssMinify: false,
-      rollupOptions: { input: path.join(webRoot, "src/styles.css") },
-    },
-  });
-  return (Array.isArray(result) ? result : [result])
-    .filter(isOutput)
-    .flatMap((output) => output.output)
-    .map((file) => (file.type === "asset" && typeof file.source === "string" ? file.source : ""))
-    .join("\n");
-};
 
 /** A long evidence text, as a real checker writes it. */
 const evidence =
@@ -122,7 +95,7 @@ let browser: Browser | null = null;
 
 describe("the evidence of a failed checkpoint", () => {
   beforeAll(async () => {
-    css = await buildCss();
+    css = await buildCss(siteStylesheetEntry);
     browser = await chromium.launch();
   }, 120_000);
 
