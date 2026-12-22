@@ -10,14 +10,21 @@ export const fill = (text: string, bindings: Readonly<Record<string, string>> = 
   );
 
 /** The date of an ISO time, or `null` for another value. */
-export const formatDate = (language: Language, value: unknown): string | null => {
+export const formatDate = (
+  language: Language,
+  value: unknown,
+  timeStyle?: "short",
+): string | null => {
   const date = new Date(stringOf(value) ?? Number.NaN);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
   // A fixed locale: a malformed locale of the host would make Intl throw.
   const locale = language === "nl" ? "nl-NL" : "en-US";
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    ...(timeStyle === undefined ? {} : { timeStyle }),
+  }).format(date);
 };
 
 /** The absolute URL of a page on the site at `base`, or `null` for another origin. */

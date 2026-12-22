@@ -10,6 +10,7 @@ import {
   initialState,
   open,
   replace,
+  type ReportScreen,
   settle,
 } from "../src/app/state.ts";
 import type { Fields } from "../src/values.ts";
@@ -19,7 +20,19 @@ const siteResult = (structuredContent: Fields) =>
   siteResultOf({ isError: false, text: "", structuredContent, meta: {} });
 
 const openSite = (state: AppState, domain: string): AppState =>
-  open(state, { kind: "report", domain, result: { kind: "loading" } });
+  open(state, {
+    kind: "report",
+    domain,
+    url: `https://${domain}`,
+    recent: false,
+    result: { kind: "loading" },
+  });
+
+/** A result as the Report screen takes it. */
+const reportOf = (structuredContent: Fields): ReportScreen["result"] => {
+  const result = siteResult(structuredContent);
+  return result.kind === "running" ? noAnswer : result;
+};
 
 describe("addressOf", () => {
   it("reads a host name and a complete URL", () => {
@@ -82,7 +95,7 @@ describe("the state", () => {
   it("drops an answer for a screen that is gone or replaced", () => {
     const first = openSite(initialState, "isagentready.com");
     const { id, screen } = current(first);
-    const answer = siteResult(contentOf("v4"));
+    const answer = reportOf(contentOf("v4"));
     expect(settle(goBack(first), id, answer).sites).toEqual([]);
     const second = replace(first, screen);
     expect(settle(second, id, answer)).toBe(second);
@@ -93,7 +106,7 @@ describe("the state", () => {
     const domains = Array.from({ length: 12 }, (_, index) => `s${index}.isagentready.com`);
     const state = [...domains, "s5.isagentready.com"].reduce((before, domain) => {
       const next = openSite(before, domain);
-      return settle(next, current(next).id, siteResult({ ...contentOf("v4"), domain }));
+      return settle(next, current(next).id, reportOf({ ...contentOf("v4"), domain }));
     }, initialState);
     const listed = state.sites.map((site) => site.domain);
     expect(listed).toHaveLength(10);

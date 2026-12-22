@@ -10,6 +10,7 @@ import recorded from "./fixtures/tool-results.json" with { type: "json" };
 
 const SITE = "https://isagentready.com";
 const READ = "tools/call get_scan_results";
+const SCAN = "tools/call scan_website";
 const WAIT = { timeout: 10_000 };
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -40,6 +41,8 @@ interface Scenario {
   readonly state: string;
   /** The site that the person asks for. The default is `isagentready.com`. */
   readonly site?: string;
+  /** The button of Home that the test uses. */
+  readonly button?: "Scan";
 }
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
@@ -60,6 +63,14 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   running: { reply: result("started"), state: "running", site: "docs.isagentready.com" },
   loading: { reply: { kind: "silent" }, state: "loading" },
   "long error": { reply: toolError("x".repeat(300), {}), state: "failed" },
+  "recent scan": { reply: result("v4"), state: "report", button: "Scan" },
+  "scan limit": {
+    reply: toolError("Limit", { code: "rate_limited", retry_after_seconds: 1440 }),
+    state: "limit",
+    button: "Scan",
+  },
+  "scan without a result": { reply: result("notFound"), state: "unfinished", button: "Scan" },
+  "scan that does not start": { reply: toolError("Error", {}), state: "failed", button: "Scan" },
   failed: { reply: { kind: "error", code: -32_000, message: "x" }, state: "failed" },
 };
 
@@ -73,7 +84,7 @@ const setupOf = (reply: HostReply, hostContext: Fields = {}, before = ""): FakeH
   hostContext: { theme: "light", locale: "en-US", ...hostContext },
   hostCapabilities: { openLinks: {} },
   resourceDomains: [SITE],
-  replies: { [READ]: reply },
+  replies: { [READ]: reply, [SCAN]: reply },
   before,
 });
 
@@ -124,9 +135,12 @@ const openView = async (
 const waitForState = (frame: Frame, state: string): Promise<unknown> =>
   frame.waitForSelector(`#app[data-state="${state}"]`, WAIT);
 
-const openSite = async (frame: Frame, state: string, site = "isagentready.com"): Promise<void> => {
-  await frame.fill("#website", site);
-  await frame.click(".address button");
+const openSite = async (
+  frame: Frame,
+  { state, site, button }: Omit<Scenario, "reply">,
+): Promise<void> => {
+  await frame.fill("#website", site ?? "isagentready.com");
+  await frame.click(`.address button:nth-child(${button === undefined ? 1 : 2})`);
   await waitForState(frame, state);
 };
 
@@ -187,7 +201,7 @@ describe("each state of the app view", () => {
               await view.frame.click(".address button");
               await checkScreen(view, "home with a refused address");
             }
-            await openSite(view.frame, scenario.state, scenario.site);
+            await openSite(view.frame, scenario);
             await view.frame.evaluate(() =>
               document.querySelectorAll("details").forEach((details) => {
                 details.open = true;
@@ -219,6 +233,8 @@ describe("the app view", () => {
       frame.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
     expect(await focused()).toBe("isagentready.com");
 
+    await page.keyboard.press("Tab");
+    expect(await focused()).toBe("Scan again");
     await page.keyboard.press("Tab");
     expect(await frame.evaluate(() => document.activeElement?.tagName)).toBe("SUMMARY");
     const outline = await frame.evaluate(() => {
@@ -258,18 +274,22 @@ describe("the app view", () => {
   }, 30_000);
 
   it("moves nothing when the person asks for less motion", async () => {
-    const animations = async (reducedMotion?: "reduce"): Promise<number> => {
+    const animations = async (screen: Scenario, reducedMotion?: "reduce"): Promise<number> => {
       const view = await openView(
-        setupOf({ kind: "silent" }),
+        setupOf(screen.reply),
         reducedMotion === undefined ? {} : { reducedMotion },
       );
-      await openSite(view.frame, "loading");
+      await openSite(view.frame, screen);
       const count = await view.frame.evaluate(() => document.getAnimations().length);
       await closeView(view);
       return count;
     };
-    expect(await animations()).toBeGreaterThan(0);
-    expect(await animations("reduce")).toBe(0);
+    const loading: Scenario = { reply: { kind: "silent" }, state: "loading" };
+    const scanning: Scenario = { reply: result("started"), state: "running", button: "Scan" };
+    for (const screen of [loading, scanning]) {
+      expect(await animations(screen)).toBeGreaterThan(0);
+      expect(await animations(screen, "reduce")).toBe(0);
+    }
   }, 30_000);
 
   it("writes no storage and no cookie", async () => {
@@ -281,7 +301,7 @@ describe("the app view", () => {
       Object.defineProperty(document, "cookie", {
         get() { window.touched.push("cookie"); return ""; }, set() { window.touched.push("cookie"); } });`;
     const view = await openView(setupOf(result("v4"), {}, before));
-    await openSite(view.frame, "report");
+    await openSite(view.frame, { state: "report" });
     await view.frame.click(".back");
     expect(await view.frame.evaluate(() => Reflect.get(window, "touched"))).toEqual([]);
     await closeView(view);
@@ -289,7 +309,7 @@ describe("the app view", () => {
 
   it("shows the favicon of the site, and the first letter without an image", async () => {
     const view = await openView(setupOf(result("v4")));
-    await openSite(view.frame, "report");
+    await openSite(view.frame, { state: "report" });
     expect(await view.frame.textContent(".favicon")).toBe("I");
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",

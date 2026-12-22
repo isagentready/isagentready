@@ -219,7 +219,7 @@ export type SiteResult =
   | { readonly kind: "running" }
   | Failure;
 
-interface Failure {
+export interface Failure {
   readonly kind: "failed";
   /** The text of the tool, or `null` when the host gave no usable answer. */
   readonly text: string | null;

@@ -47,6 +47,23 @@ export type AppText =
   | "failed"
   | "skipped"
   | "notMeasured"
-  | "someNotMeasured";
+  | "someNotMeasured"
+  | "scan"
+  | "scanAgain"
+  | "scanning"
+  | "scanTime"
+  | "elapsed"
+  | "scanSlow"
+  | "scanStopped"
+  | "scanStoppedBody"
+  | "checkAgain"
+  | "scanUnfinished"
+  | "scanUnfinishedBody"
+  | "scanFailed"
+  | "scanLimit"
+  | "scanLimitBody"
+  | "refusedAddress"
+  | "recentScan"
+  | "recentScanBody";
 
 export type AppConfig = ViewConfig<AppText>;
