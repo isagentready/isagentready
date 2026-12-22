@@ -28,6 +28,8 @@ describe("addressOf", () => {
       "isagentready.com",
       " ISAGENTREADY.com/en?a=1 ",
       "https://isagentready.com/x",
+      "https://isagentready.com/@user",
+      "https://isagentready.com?to=@user",
     ]) {
       expect(addressOf(input), input).toEqual(expected);
     }
@@ -46,6 +48,10 @@ describe("addressOf", () => {
       "https://user@example.com/",
       "https://user:secret@example.com/",
       "https://:@isagentready.com/",
+      "https:///user@example.com/",
+      "https:///:@isagentready.com/",
+      "https:\\\\@isagentready.com/",
+      "//user@example.com",
       "@isagentready.com",
     ]) {
       expect(addressOf(input), input).toBeNull();

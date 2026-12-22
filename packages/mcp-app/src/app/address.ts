@@ -14,10 +14,11 @@ export const addressOf = (input: string): Address | null => {
   if (text === "" || !URL.canParse(href)) {
     return null;
   }
-  const { protocol, hostname, origin } = new URL(href);
+  const { protocol, hostname, origin, username, password } = new URL(href);
   const isWeb = protocol === "https:" || protocol === "http:";
   // The scanner refuses user information, also when it is empty. The view sends no password to a host.
-  const hasUser = /^[^/]*\/\/[^/?#\\]*@/u.test(href);
+  // The parser skips extra slashes, and gives empty user information as no user information.
+  const hasUser = `${username}${password}` !== "" || /^[^:]*:[/\\]*[^/?#\\]*@/u.test(href);
   return isWeb && !hasUser && /^[^.].*\.[^.]+$/u.test(hostname)
     ? { domain: hostname, url: origin }
     : null;
