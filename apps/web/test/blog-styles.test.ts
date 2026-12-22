@@ -51,11 +51,10 @@ describe("the stylesheet of the blog posts", () => {
     expect(missing).toEqual([]);
   });
 
-  it("gives the icon of the article link its own size in the copy button", () => {
-    // The button sets the size of each icon in it. These classes are more specific, so they win.
-    const icon = String.raw`\.\\\[\\&_\\\[data-copy-icon\\\]\\\]\\:`;
-    expect(css).toMatch(new RegExp(`${icon}size-6 \\[data-copy-icon\\] \\{`));
-    expect(css).toMatch(new RegExp(`${icon}inline-block \\[data-copy-icon\\] \\{`));
+  it("gives the icon of the article link the size of the large copy button", () => {
+    // The icon rule has no specificity in its size, so the size class of the button wins.
+    expect(css).toMatch(/\.\\\[\\&_span\\\]\\:size-5 span \{/);
+    expect(css).toMatch(/\.ph-link[ ,:{]/);
   });
 
   it("gives each element of a post its classes in `className`, which React renders", () => {

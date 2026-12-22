@@ -56,7 +56,6 @@ export const InkCommand = ({
         data-copy-success={m.default_command_copied_6727b774()}
         data-copy-failure={m.default_could_not_copy_command_6592a397()}
       />
-      <span data-copy-status="" role="status" aria-live="polite" className="sr-only" />
       <span
         data-copy-error=""
         aria-hidden="true"
