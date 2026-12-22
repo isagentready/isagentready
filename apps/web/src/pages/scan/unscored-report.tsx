@@ -81,12 +81,15 @@ const chip =
 export const Outcome = ({
   label,
   blocked,
+  note = m.web_no_score_no_grade_5b90010a(),
   children,
 }: {
   /** The outcome, for example "Not measurable". */
   readonly label: string;
   /** The access gate stopped the scan. */
   readonly blocked: boolean;
+  /** The text below the question mark. */
+  readonly note?: string | undefined;
   /** The reason. */
   readonly children: ReactNode;
 }): ReactElement => (
@@ -121,7 +124,7 @@ export const Outcome = ({
       >
         ?
       </span>
-      <p className="text-[13px] leading-[18px] text-muted">{m.web_no_score_no_grade_5b90010a()}</p>
+      <p className="text-[13px] leading-[18px] text-muted">{note}</p>
     </div>
   </div>
 );
@@ -164,10 +167,15 @@ const identityRows: ReadonlyArray<{ readonly label: () => string; readonly value
 
 /** What the owner of the site can do: let agents in, then rescan. */
 export const Remedy = ({
+  title = m.web_let_agents_in_then_rescan_eac1fbfe(),
+  identity = true,
   message,
   rescan,
   locale,
 }: {
+  readonly title?: string | undefined;
+  /** Shows how to allow the scanner. A page that does not exist needs no allowlist. */
+  readonly identity?: boolean | undefined;
   readonly message: string | undefined;
   readonly rescan: RescanTarget | null;
   readonly locale: string;
@@ -183,26 +191,28 @@ export const Remedy = ({
       >
         <span className="ph-warning-bold size-5" />
       </span>
-      <h4 className="font-display text-[22px] font-extrabold leading-[110%] tracking-[-0.015em] text-base-content">
-        {m.web_let_agents_in_then_rescan_eac1fbfe()}
-      </h4>
+      <h3 className="font-display text-[22px] font-extrabold leading-[110%] tracking-[-0.015em] text-base-content">
+        {title}
+      </h3>
     </div>
     <p className="mt-3.5 text-[15px] leading-[155%] text-base-content">{message}</p>
-    <dl className="mt-4 flex flex-col">
-      {identityRows.map((row) => (
-        <div
-          key={row.label()}
-          className="flex flex-col gap-1 border-t border-score-low/25 py-2 sm:flex-row sm:items-center sm:gap-0"
-        >
-          <dt className="w-[110px] shrink-0 font-mono text-[10px] font-semibold uppercase leading-3 tracking-[0.06em] text-score-low-text">
-            {row.label()}
-          </dt>
-          <dd className="min-w-0 font-mono text-xs leading-4 break-words text-base-content">
-            {row.value()}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    {identity && (
+      <dl className="mt-4 flex flex-col">
+        {identityRows.map((row) => (
+          <div
+            key={row.label()}
+            className="flex flex-col gap-1 border-t border-score-low/25 py-2 sm:flex-row sm:items-center sm:gap-0"
+          >
+            <dt className="w-[110px] shrink-0 font-mono text-[10px] font-semibold uppercase leading-3 tracking-[0.06em] text-score-low-text">
+              {row.label()}
+            </dt>
+            <dd className="min-w-0 font-mono text-xs leading-4 break-words text-base-content">
+              {row.value()}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )}
     <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
       {rescan !== null && (
         <RescanForm target={rescan}>
@@ -218,10 +228,16 @@ export const Remedy = ({
           </button>
         </RescanForm>
       )}
-      <a href={`/${locale}/scanner-identity`} className={outlinePill} data-scanner-identity-link="">
-        {m.web_what_to_allowlist_1f48d0d7()}
-        <span className="ph-arrow-right-bold size-[15px] shrink-0" aria-hidden="true" />
-      </a>
+      {identity && (
+        <a
+          href={`/${locale}/scanner-identity`}
+          className={outlinePill}
+          data-scanner-identity-link=""
+        >
+          {m.web_what_to_allowlist_1f48d0d7()}
+          <span className="ph-arrow-right-bold size-[15px] shrink-0" aria-hidden="true" />
+        </a>
+      )}
     </div>
   </div>
 );

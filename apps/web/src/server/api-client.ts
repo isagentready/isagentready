@@ -16,6 +16,7 @@ import {
   ScanState,
   ScanTargetCheck,
 } from "@isagentready/scan-page/model";
+import { PageScanModel } from "@isagentready/scan-page/page-scan";
 import * as Schema from "effect/Schema";
 import type { BenchmarkView } from "@isagentready/rankings-page/benchmark-model";
 import type { CompareView } from "@isagentready/rankings-page/compare-model";
@@ -69,6 +70,21 @@ export type ScanStart =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "failed" };
 
+/** The answer of `POST /internal/web/page-scans`. */
+export type PageScanStart =
+  | ScanStart
+  /** The hourly page scans of the site are used up. */
+  | { readonly kind: "site-limit"; readonly retryAfterSeconds: number }
+  /** The API Worker has no page scans. */
+  | { readonly kind: "not-found" };
+
+/** The query of the page of a page scan. */
+export type PageScanQuery = {
+  readonly domain: string;
+  readonly scanId: string;
+  readonly locale: string;
+};
+
 type ReportForm = {
   readonly scanId: string;
   readonly domain: string;
@@ -100,6 +116,18 @@ export type ApiClient = {
    * initiation state.
    */
   readonly startScan: (url: string, visitor: Visitor) => Promise<ScanStart>;
+  /** The view model of the page of a page scan. */
+  readonly pageScan: (query: PageScanQuery, visitor: Visitor) => Promise<ApiResult<PageScanModel>>;
+  /** The state of one page scan, for the polling fallback of the progress. */
+  readonly pageScanState: (scanId: string, visitor: Visitor) => Promise<ApiResult<ScanState>>;
+  /** The Markdown or the prompt of a completed page report. */
+  readonly pageScanExport: (
+    query: PageScanQuery,
+    format: "markdown" | "prompt",
+    visitor: Visitor,
+  ) => Promise<ApiResult<PageScanExport>>;
+  /** Starts a scan of one page. The URL of the page travels in the body. */
+  readonly startPageScan: (url: string, visitor: Visitor) => Promise<PageScanStart>;
   /** Requests the PDF report of a completed scan. */
   readonly requestReport: (
     form: ReportForm,
@@ -233,6 +261,8 @@ const field = (value: unknown, key: string): unknown =>
 
 const isExport = Schema.is(Schema.Struct({ text: Schema.String, path: Schema.String }));
 
+const isPageScanExport = Schema.is(Schema.Struct({ text: Schema.String }));
+
 const isScannedDomains = Schema.is(
   Schema.Array(
     Schema.Struct({
@@ -244,6 +274,9 @@ const isScannedDomains = Schema.is(
 
 /** An export of a report and the canonical path of the report. */
 export type ScanExport = { readonly text: string; readonly path: string };
+
+/** An export of a page report. */
+type PageScanExport = Pick<ScanExport, "text">;
 
 const textField = (body: unknown, key: string): string | null => {
   const value = field(body, key);
@@ -260,7 +293,7 @@ const acceptedStart = (status: number, body: unknown): ScanStart | null => {
       kind: "started",
       domain,
       scanId: id,
-      created: textField(body, "initiation") === "created",
+      created: (textField(body, "initiation") ?? textField(body, "state")) === "created",
     };
   }
   return status === 200 && domain !== null ? { kind: "cooldown", domain, scanId: id } : null;
@@ -285,6 +318,31 @@ const scanStartOf = async (response: Response | null): Promise<ScanStart> => {
   const body = await readJson(response);
   return acceptedStart(response.status, body) ?? refusedStart(response, body);
 };
+
+/** The answer of `POST /internal/web/page-scans`. */
+const pageScanStartOf = async (response: Response | null): Promise<PageScanStart> => {
+  if (response === null) {
+    return { kind: "failed" };
+  }
+  if (response.status === 404) {
+    return { kind: "not-found" };
+  }
+  const body = await readJson(response);
+  return response.status === 429 && textField(body, "reason") === "page_scan_budget"
+    ? { kind: "site-limit", retryAfterSeconds: retryAfterOf(response) }
+    : (acceptedStart(response.status, body) ?? refusedStart(response, body));
+};
+
+/** A form post with the URL to scan. */
+const startRequest = (path: string, url: string, visitor: Visitor): Request =>
+  new Request(`${internalOrigin}${path}`, {
+    method: "POST",
+    headers: { ...headersFor(visitor), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ url }),
+  });
+
+const pageScanParams = (query: PageScanQuery): URLSearchParams =>
+  new URLSearchParams({ domain: query.domain, scan_id: query.scanId, locale: query.locale });
 
 export const createApiClient = (api: ApiFetcher): ApiClient => ({
   health: () => getJson(api, "/health", isHealth),
@@ -312,16 +370,28 @@ export const createApiClient = (api: ApiFetcher): ApiClient => ({
   sitemapDomains: (visitor) =>
     getJson(api, "/internal/web/sitemap-domains", isScannedDomains, visitor),
   startScan: async (url, visitor) =>
-    scanStartOf(
-      await send(
-        api,
-        new Request(`${internalOrigin}/internal/web/scans`, {
-          method: "POST",
-          headers: { ...headersFor(visitor), "content-type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ url }),
-        }),
-      ),
+    scanStartOf(await send(api, startRequest("/internal/web/scans", url, visitor))),
+  pageScan: (query, visitor) =>
+    getJson(
+      api,
+      `/internal/web/page-scan?${pageScanParams(query)}`,
+      Schema.is(PageScanModel),
+      visitor,
     ),
+  pageScanState: (scanId, visitor) =>
+    getJson(
+      api,
+      `/internal/web/page-scans/${encodeURIComponent(scanId)}/state`,
+      Schema.is(ScanState),
+      visitor,
+    ),
+  pageScanExport: (query, format, visitor) => {
+    const params = pageScanParams(query);
+    params.set("format", format);
+    return getJson(api, `/internal/web/page-scan-export?${params}`, isPageScanExport, visitor);
+  },
+  startPageScan: async (url, visitor) =>
+    pageScanStartOf(await send(api, startRequest("/internal/web/page-scans", url, visitor))),
   requestReport: (form, visitor) =>
     postForm(
       api,

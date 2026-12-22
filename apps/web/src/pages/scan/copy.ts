@@ -132,9 +132,13 @@ export const trainingSummary = (exposure: TrainingExposure): string => {
     : status;
 };
 
+/** What a scan reads: the whole site, or one page. */
+export type ScanTarget = "site" | "page";
+
 /** `failure_suggestions/1`. */
 export const failureSuggestions = (
   kind: FailureKind | null,
+  target: ScanTarget,
 ): ReadonlyArray<{ readonly title: string; readonly text: string | null }> => {
   switch (kind) {
     case "blocked":
@@ -153,7 +157,13 @@ export const failureSuggestions = (
       ];
     default:
       return [
-        { title: m.default_check_if_the_domain_is_correct_e64cd621(), text: null },
+        {
+          title:
+            target === "page"
+              ? m.web_check_the_url_of_the_page_2eadf752()
+              : m.default_check_if_the_domain_is_correct_e64cd621(),
+          text: null,
+        },
         {
           title: m.web_allow_our_scanner_287402bc(),
           text: m.web_let_the_isagentready_scanner_through_your_8f608c93(),
@@ -204,16 +214,28 @@ export const scanUrlError = (message: string): string => {
       return m.default_url_must_not_contain_credentials_e7efae46();
     case "URL is too long (max 2048 characters)":
       return m.default_url_is_too_long_max_2048_5e446427();
+    case "URL has an invalid path":
+      return m.web_url_has_an_invalid_path_7e4651b3();
+    case "Path is too long (max 1024 characters)":
+      return m.web_path_is_too_long_max_1024_41294fbe();
     default:
       return m.default_please_enter_a_valid_domain_bdc07d02();
   }
 };
 
+/** The minutes of `retry_after`, at least 1. */
+const retryMinutes = (retryAfterSeconds: number): number =>
+  Math.max(Math.floor(retryAfterSeconds / 60), 1);
+
 /** The scan limit text with the minutes of `retry_after`, at least 1. */
 export const scanLimitText = (retryAfterSeconds: number): string =>
   m.default_you_ve_reached_the_scan_limit_e8994697({
-    count: Math.max(Math.floor(retryAfterSeconds / 60), 1),
+    count: retryMinutes(retryAfterSeconds),
   });
+
+/** The text of the hourly page scans of one site, with the minutes to wait. */
+export const pageScanLimitText = (retryAfterSeconds: number): string =>
+  m.web_too_many_page_scans_for_this_c73979b1({ count: retryMinutes(retryAfterSeconds) });
 
 /** `translate_error/1` of the lead form fields. */
 export const leadFieldError = (error: LeadFieldError): string => {

@@ -4,11 +4,12 @@
  */
 import { m } from "@isagentready/i18n";
 import { OG_CARD_VERSION } from "@isagentready/rendering/keys";
-import type { ScanPage, ScanPageModel } from "@isagentready/scan-page/model";
+import type { ScanPage } from "@isagentready/scan-page/model";
+import type { PageScanView } from "@isagentready/scan-page/page-scan";
 import type { JsonLdNode } from "../../shell/head.ts";
-import { baseUrl, latestPath, scanUrl, type ScanPageSite } from "./paths.ts";
+import { baseUrl, latestPath, pageScanPath, scanUrl, type ScanPageSite } from "./paths.ts";
 import { scanHeadline, reportOutcome } from "./report-copy.ts";
-import type { PageFailure } from "./route-data.ts";
+import type { HeadInput, PageFailure } from "./route-data.ts";
 
 type ScanSeo = {
   readonly title: string;
@@ -218,17 +219,37 @@ const failureHead = (failure: PageFailure): ScanHead => {
   return { pageTitle: title, seo: { title, description: title, robots: noindex, jsonLd: [] } };
 };
 
+/**
+ * The head of a page scan. No text of it holds the path of the page: a path can hold a token, and
+ * the title goes to the analytics and to the browser history. The page has no score image.
+ */
+const pageScanHead = (site: ScanPageSite, locale: string, page: PageScanView): ScanHead => {
+  const title = m.web_page_scan_of_domain_b2b21359({ domain: page.domain });
+  return {
+    pageTitle: title,
+    seo: {
+      title,
+      description: m.web_the_result_of_a_scan_of_6fbb2148({ domain: page.domain }),
+      url: `${baseUrl(site)}${pageScanPath(locale, page.domain, page.scan.id)}`,
+      robots: noindex,
+      jsonLd: [],
+    },
+  };
+};
+
 /** The head of the route for its model. */
 export const routeHead = (
   site: ScanPageSite,
   locale: string,
-  model: ScanPageModel | null,
-  failure: PageFailure | null = null,
+  { model, pageScan = null, failure = null }: HeadInput,
 ): ScanHead => {
   if (failure !== null) {
     return failureHead(failure);
   }
-  if (model === null || (model.kind === "missing" && model.domain === null)) {
+  if (pageScan !== null) {
+    return pageScanHead(site, locale, pageScan);
+  }
+  if (model === undefined || (model.kind === "missing" && model.domain === null)) {
     return missingHead();
   }
   return model.kind === "missing"

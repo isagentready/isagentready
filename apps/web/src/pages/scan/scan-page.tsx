@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { arrivalText, useArrival } from "./arrival.ts";
-import { scanLimitText } from "./copy.ts";
+import { pageScanLimitText, scanLimitText } from "./copy.ts";
 import { FailedView } from "./failed-view.tsx";
 import type { LeadFormState } from "./lead-form.tsx";
 import { latestPath, scanUrl, type ScanPageSite } from "./paths.ts";
@@ -28,23 +28,35 @@ import type { PageFailure } from "./route-data.ts";
 import { FailureView, MissingView, ScanFormView, ScanningView } from "./state-views.tsx";
 
 /** A notice after a rescan that started no scan. */
-type RescanNotice =
+export type RescanNotice =
   | { readonly kind: "recent" }
   | { readonly kind: "limit"; readonly retryAfterSeconds: number }
+  /** The hourly page scans of the site are used up. */
+  | { readonly kind: "site-limit"; readonly retryAfterSeconds: number }
   | { readonly kind: "error" };
 
 /** The outcome of a form post without JavaScript that the page renders. */
 export type ScanPost =
-  | { readonly kind: "form"; readonly value: string; readonly error: string }
+  | {
+      readonly kind: "form";
+      readonly value: string;
+      readonly error: string;
+      /** The form scans one page. Without it, the form scans the site. */
+      readonly target?: "page";
+    }
   | { readonly kind: "rescan"; readonly notice: RescanNotice }
   | { readonly kind: "lead"; readonly state: LeadFormState };
 
-const noticeText = (notice: RescanNotice): string => {
+const noticeText = (notice: RescanNotice, target: "site" | "page"): string => {
   switch (notice.kind) {
     case "recent":
-      return m.default_this_site_was_scanned_recently_try_a3b05910();
+      return target === "page"
+        ? m.web_this_page_was_scanned_recently_888c6ddd()
+        : m.default_this_site_was_scanned_recently_try_a3b05910();
     case "limit":
       return scanLimitText(notice.retryAfterSeconds);
+    case "site-limit":
+      return pageScanLimitText(notice.retryAfterSeconds);
     case "error":
       return m.default_could_not_start_scan_please_try_97dd34f3();
     default: {
@@ -54,11 +66,13 @@ const noticeText = (notice: RescanNotice): string => {
   }
 };
 
-const RescanFlash = ({
+export const RescanFlash = ({
   notice,
+  target = "site",
   onDismiss,
 }: {
   readonly notice: RescanNotice;
+  readonly target?: "site" | "page" | undefined;
   readonly onDismiss: () => void;
 }): ReactElement => (
   <Flash
@@ -68,7 +82,7 @@ const RescanFlash = ({
     className="mb-6"
     onClear={onDismiss}
   >
-    {noticeText(notice)}
+    {noticeText(notice, target)}
   </Flash>
 );
 
@@ -148,7 +162,7 @@ type ScanPageViewProps = {
 type ViewProps = Omit<ScanPageViewProps, "model"> & { readonly page: ScanPage };
 
 /** The width and the padding of a state without a header on the page wash. */
-const narrowState = "content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-24 sm:pb-12";
+export const narrowState = "content-product px-4 sm:px-6 pt-16 pb-8 sm:pt-24 sm:pb-12";
 
 /** The completed result with its announcement, or the failure. */
 const FinishedView = ({
@@ -282,7 +296,7 @@ export const ScanPageView = ({
     );
   }
   if (post?.kind === "form") {
-    return <ScanFormView locale={locale} value={post.value} error={post.error} />;
+    return <ScanFormView locale={locale} {...post} />;
   }
   if (model.kind === "missing") {
     return (

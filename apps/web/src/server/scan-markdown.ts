@@ -23,7 +23,8 @@ const scanReportRoute = (pathname: string): ScanReportRoute | null => {
   const locale = match[1] ?? "en";
   const splat = match[2] ?? "";
   const path = parseScanPath(splat.split("/").map(decodeSegment).join("/"));
-  if (path.kind === "invalid") {
+  // A page scan has its Markdown at `?export=markdown` only.
+  if (path.kind === "invalid" || path.kind === "page") {
     return null;
   }
   return {

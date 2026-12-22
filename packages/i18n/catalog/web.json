@@ -11990,6 +11990,684 @@
           "De methodologie van minstens één scan is niet bekend. De resultaten kunnen daarom niet worden vergeleken."
         ]
       }
+    },
+    {
+      "id": "web_this_page_was_scanned_recently_888c6ddd",
+      "context": null,
+      "msgid": "This page was scanned recently.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "This page was scanned recently."
+        ],
+        "nl": [
+          "Deze pagina is onlangs gescand."
+        ]
+      }
+    },
+    {
+      "id": "web_url_has_an_invalid_path_7e4651b3",
+      "context": null,
+      "msgid": "URL has an invalid path",
+      "plural": null,
+      "translations": {
+        "en": [
+          "URL has an invalid path"
+        ],
+        "nl": [
+          "De URL heeft een ongeldig pad"
+        ]
+      }
+    },
+    {
+      "id": "web_path_is_too_long_max_1024_41294fbe",
+      "context": null,
+      "msgid": "Path is too long (max 1024 characters)",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Path is too long (max 1024 characters)"
+        ],
+        "nl": [
+          "Het pad is te lang (maximaal 1024 tekens)"
+        ]
+      }
+    },
+    {
+      "id": "web_too_many_page_scans_for_this_c73979b1",
+      "context": null,
+      "msgid": "Too many page scans for this site this hour. Try again in %{count} minute.",
+      "plural": "Too many page scans for this site this hour. Try again in %{count} minutes.",
+      "translations": {
+        "en": [
+          "Too many page scans for this site this hour. Try again in %{count} minute.",
+          "Too many page scans for this site this hour. Try again in %{count} minutes."
+        ],
+        "nl": [
+          "Te veel paginascans voor deze site dit uur. Probeer het over %{count} minuut opnieuw.",
+          "Te veel paginascans voor deze site dit uur. Probeer het over %{count} minuten opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_a_page_bb259134",
+      "context": null,
+      "msgid": "Scan a page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan a page"
+        ],
+        "nl": [
+          "Scan een pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_scan_this_page_5dd98b21",
+      "context": null,
+      "msgid": "Scan this page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan this page"
+        ],
+        "nl": [
+          "Scan deze pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_page_scan_of_domain_b2b21359",
+      "context": null,
+      "msgid": "Page scan of %{domain}",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page scan of %{domain}"
+        ],
+        "nl": [
+          "Paginascan van %{domain}"
+        ]
+      }
+    },
+    {
+      "id": "web_the_result_of_a_scan_of_6fbb2148",
+      "context": null,
+      "msgid": "The result of a scan of one page of %{domain}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The result of a scan of one page of %{domain}."
+        ],
+        "nl": [
+          "Het resultaat van een scan van één pagina van %{domain}."
+        ]
+      }
+    },
+    {
+      "id": "web_robots_txt_for_this_page_and_6974d405",
+      "context": null,
+      "msgid": "robots.txt for this page and its robots meta tag.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "robots.txt for this page and its robots meta tag."
+        ],
+        "nl": [
+          "robots.txt voor deze pagina en de robots-metatag."
+        ]
+      }
+    },
+    {
+      "id": "web_fetchable_html_headings_and_structured_data_1b167625",
+      "context": null,
+      "msgid": "Fetchable HTML, headings and structured data of this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fetchable HTML, headings and structured data of this page."
+        ],
+        "nl": [
+          "Ophaalbare HTML, koppen en gestructureerde data van deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "web_page_scan_12181581",
+      "context": null,
+      "msgid": "Page scan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page scan"
+        ],
+        "nl": [
+          "Paginascan"
+        ]
+      }
+    },
+    {
+      "id": "web_scanned_date_at_time_19ac3947",
+      "context": null,
+      "msgid": "Scanned %{date} at %{time}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanned %{date} at %{time}."
+        ],
+        "nl": [
+          "Gescand op %{date} om %{time}."
+        ]
+      }
+    },
+    {
+      "id": "web_everyone_with_this_link_can_read_2704f7e6",
+      "context": null,
+      "msgid": "Everyone with this link can read the result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Everyone with this link can read the result."
+        ],
+        "nl": [
+          "Iedereen met deze link kan het resultaat lezen."
+        ]
+      }
+    },
+    {
+      "id": "web_open_the_page_02ee3f47",
+      "context": null,
+      "msgid": "Open the page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Open the page"
+        ],
+        "nl": [
+          "Open de pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_redirected_to_c336c3fb",
+      "context": null,
+      "msgid": "Redirected to",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Redirected to"
+        ],
+        "nl": [
+          "Doorgestuurd naar"
+        ]
+      }
+    },
+    {
+      "id": "web_the_result_is_for_a_page_e8d9a677",
+      "context": null,
+      "msgid": "The result is for a page on another host: %{host}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The result is for a page on another host: %{host}."
+        ],
+        "nl": [
+          "Het resultaat is van een pagina op een andere host: %{host}."
+        ]
+      }
+    },
+    {
+      "id": "web_good_60fabaa2",
+      "context": null,
+      "msgid": "Good",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Good"
+        ],
+        "nl": [
+          "Goed"
+        ]
+      }
+    },
+    {
+      "id": "web_fair_2c963ad1",
+      "context": null,
+      "msgid": "Fair",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fair"
+        ],
+        "nl": [
+          "Redelijk"
+        ]
+      }
+    },
+    {
+      "id": "web_poor_f8eef2df",
+      "context": null,
+      "msgid": "Poor",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Poor"
+        ],
+        "nl": [
+          "Zwak"
+        ]
+      }
+    },
+    {
+      "id": "web_page_score_4f5767ea",
+      "context": null,
+      "msgid": "Page score",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Page score"
+        ],
+        "nl": [
+          "Paginascore"
+        ]
+      }
+    },
+    {
+      "id": "web_of_count_check_passes_696dd9e9",
+      "context": null,
+      "msgid": "of %{count} check passes",
+      "plural": "of %{count} checks pass",
+      "translations": {
+        "en": [
+          "of %{count} check passes",
+          "of %{count} checks pass"
+        ],
+        "nl": [
+          "van %{count} controle geslaagd",
+          "van %{count} controles geslaagd"
+        ]
+      }
+    },
+    {
+      "id": "web_url_scanned_date_b6cefcb8",
+      "context": null,
+      "msgid": "%{url}, scanned %{date}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "%{url}, scanned %{date}."
+        ],
+        "nl": [
+          "%{url}, gescand op %{date}."
+        ]
+      }
+    },
+    {
+      "id": "web_the_site_scan_used_another_scheme_c44a94d1",
+      "context": null,
+      "msgid": "The site scan used another scheme than this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The site scan used another scheme than this page."
+        ],
+        "nl": [
+          "De sitescan gebruikte een ander schema dan deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "web_no_site_scan_yet_da64bb9e",
+      "context": null,
+      "msgid": "No site scan yet",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No site scan yet"
+        ],
+        "nl": [
+          "Nog geen sitescan"
+        ]
+      }
+    },
+    {
+      "id": "web_the_whole_site_fa034e00",
+      "context": null,
+      "msgid": "The whole site",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The whole site"
+        ],
+        "nl": [
+          "De hele site"
+        ]
+      }
+    },
+    {
+      "id": "web_site_wide_checks_such_as_robots_38b28aa2",
+      "context": null,
+      "msgid": "Site-wide checks, such as robots.txt, the sitemap and agent interfaces, are in the site report.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Site-wide checks, such as robots.txt, the sitemap and agent interfaces, are in the site report."
+        ],
+        "nl": [
+          "Controles voor de hele site, zoals robots.txt, de sitemap en agentinterfaces, staan in het siterapport."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_the_whole_site_53dbc77d",
+      "context": null,
+      "msgid": "Scan the whole site",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan the whole site"
+        ],
+        "nl": [
+          "Scan de hele site"
+        ]
+      }
+    },
+    {
+      "id": "web_open_the_site_report_4903fafb",
+      "context": null,
+      "msgid": "Open the site report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Open the site report"
+        ],
+        "nl": [
+          "Open het siterapport"
+        ]
+      }
+    },
+    {
+      "id": "web_check_the_url_then_rescan_77cb7dd4",
+      "context": null,
+      "msgid": "Check the URL, then rescan",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Check the URL, then rescan"
+        ],
+        "nl": [
+          "Controleer de URL en scan opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_view_result_0da61e7b",
+      "context": null,
+      "msgid": "View result",
+      "plural": null,
+      "translations": {
+        "en": [
+          "View result"
+        ],
+        "nl": [
+          "Bekijk resultaat"
+        ]
+      }
+    },
+    {
+      "id": "web_earlier_scans_of_this_page_488218ef",
+      "context": null,
+      "msgid": "Earlier scans of this page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Earlier scans of this page"
+        ],
+        "nl": [
+          "Eerdere scans van deze pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_the_last_scan_53e2f267",
+      "context": null,
+      "msgid": "The last scan",
+      "plural": "The last %{count} scans",
+      "translations": {
+        "en": [
+          "The last scan",
+          "The last %{count} scans"
+        ],
+        "nl": [
+          "De laatste scan",
+          "De laatste %{count} scans"
+        ]
+      }
+    },
+    {
+      "id": "web_give_the_findings_to_your_coding_965b7923",
+      "context": null,
+      "msgid": "Give the findings to your coding assistant, or download the report.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Give the findings to your coding assistant, or download the report."
+        ],
+        "nl": [
+          "Geef de bevindingen aan je codeassistent of download het rapport."
+        ]
+      }
+    },
+    {
+      "id": "web_fix_it_with_a_coding_assistant_de2695c0",
+      "context": null,
+      "msgid": "Fix it with a coding assistant",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Fix it with a coding assistant"
+        ],
+        "nl": [
+          "Los het op met een codeassistent"
+        ]
+      }
+    },
+    {
+      "id": "web_the_prompt_holds_each_finding_of_ff5e8c45",
+      "context": null,
+      "msgid": "The prompt holds each finding of this page with its fix.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The prompt holds each finding of this page with its fix."
+        ],
+        "nl": [
+          "De prompt bevat elke bevinding van deze pagina met de oplossing."
+        ]
+      }
+    },
+    {
+      "id": "web_download_the_report_5279ab36",
+      "context": null,
+      "msgid": "Download the report",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Download the report"
+        ],
+        "nl": [
+          "Download het rapport"
+        ]
+      }
+    },
+    {
+      "id": "web_markdown_to_read_or_to_share_304de597",
+      "context": null,
+      "msgid": "Markdown to read or to share, JSON for your own tools.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Markdown to read or to share, JSON for your own tools."
+        ],
+        "nl": [
+          "Markdown om te lezen of te delen, JSON voor je eigen tools."
+        ]
+      }
+    },
+    {
+      "id": "web_they_help_you_plan_ahead_and_b2d19234",
+      "context": null,
+      "msgid": "They help you plan ahead and never change the result of this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "They help you plan ahead and never change the result of this page."
+        ],
+        "nl": [
+          "Ze helpen je vooruit te plannen en veranderen het resultaat van deze pagina nooit."
+        ]
+      }
+    },
+    {
+      "id": "web_we_fetch_this_page_the_way_9a7a2e6f",
+      "context": null,
+      "msgid": "We fetch this page the way crawlers do: plain HTTP, no browser, no cookies.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We fetch this page the way crawlers do: plain HTTP, no browser, no cookies."
+        ],
+        "nl": [
+          "We halen deze pagina op zoals crawlers dat doen: gewone HTTP, geen browser, geen cookies."
+        ]
+      }
+    },
+    {
+      "id": "web_we_cannot_read_this_result_30e5df1b",
+      "context": null,
+      "msgid": "We cannot read this result",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We cannot read this result"
+        ],
+        "nl": [
+          "We kunnen dit resultaat niet lezen"
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_completed_but_its_stored_107cc798",
+      "context": null,
+      "msgid": "The scan completed, but its stored result is not readable. Scan the page again to get a new result.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan completed, but its stored result is not readable. Scan the page again to get a new result."
+        ],
+        "nl": [
+          "De scan is voltooid, maar het opgeslagen resultaat is niet leesbaar. Scan de pagina opnieuw voor een nieuw resultaat."
+        ]
+      }
+    },
+    {
+      "id": "web_scan_the_page_again_14632d38",
+      "context": null,
+      "msgid": "Scan the page again",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scan the page again"
+        ],
+        "nl": [
+          "Scan de pagina opnieuw"
+        ]
+      }
+    },
+    {
+      "id": "web_labelled_forms_semantic_buttons_and_machine_1588e8f5",
+      "context": null,
+      "msgid": "Labelled forms, semantic buttons and machine actions of this page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Labelled forms, semantic buttons and machine actions of this page."
+        ],
+        "nl": [
+          "Gelabelde formulieren, semantische knoppen en machine-acties van deze pagina."
+        ]
+      }
+    },
+    {
+      "id": "web_scanning_this_page_509a1563",
+      "context": null,
+      "msgid": "Scanning this page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Scanning this page"
+        ],
+        "nl": [
+          "We scannen deze pagina"
+        ]
+      }
+    },
+    {
+      "id": "web_no_result_7d289551",
+      "context": null,
+      "msgid": "No result",
+      "plural": null,
+      "translations": {
+        "en": [
+          "No result"
+        ],
+        "nl": [
+          "Geen resultaat"
+        ]
+      }
+    },
+    {
+      "id": "web_we_could_not_reach_this_page_a98f3a7b",
+      "context": null,
+      "msgid": "We could not reach this page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "We could not reach this page"
+        ],
+        "nl": [
+          "We konden deze pagina niet bereiken"
+        ]
+      }
+    },
+    {
+      "id": "web_the_scan_of_this_page_stopped_b43a2dd6",
+      "context": null,
+      "msgid": "The scan of this page stopped",
+      "plural": null,
+      "translations": {
+        "en": [
+          "The scan of this page stopped"
+        ],
+        "nl": [
+          "De scan van deze pagina is gestopt"
+        ]
+      }
+    },
+    {
+      "id": "web_check_the_url_of_the_page_2eadf752",
+      "context": null,
+      "msgid": "Check the URL of the page",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Check the URL of the page"
+        ],
+        "nl": [
+          "Controleer de URL van de pagina"
+        ]
+      }
     }
   ]
 }

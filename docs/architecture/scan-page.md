@@ -27,6 +27,7 @@ The API Worker builds the view model with `packages/report`: the v3 report, the 
 | --- | --- |
 | `/:locale/scan/<domain>` | The latest scan of the domain. The API normalizes the domain (`PublicScanRoutes.normalize_domain/1`). |
 | `/:locale/scan/<domain>/snapshots/<scan id>` | One completed scan of the domain. Another domain gives the missing state. |
+| `/:locale/scan/<domain>/pages/<page scan id>` | A scan of one page. See [page scans](page-scans.md#the-page-scan-route). |
 | `?compare_to=<scan id>` | The comparison with a completed scan of the same domain |
 | `?export=markdown`, `?export=prompt` | The Markdown or the prompt of a completed report, as a download |
 | `POST /:locale/scan`, `POST /:locale/scan/<domain>` | The scan form and the report form without JavaScript |
@@ -76,6 +77,10 @@ The endpoints of the page are internal: `openapi.json` leaves them out, and the 
 | `GET /internal/web/scan-target` | The URL check while the visitor types | `web_check:<ip>` | 600 |
 | `POST /internal/web/report-requests` | The report form | `lead:<ip>` | 20 (`leads_per_ip_per_hour`) |
 | `POST /internal/web/scans` | The scan form: the answer of `POST /api/v1/scan` plus `initiation` (`created` or `active`) for the `Scan requested` event | the limits of `POST /api/v1/scan` | 100 |
+| `GET /internal/web/page-scan` | The view model of a [page scan](page-scans.md) | `web_read:<ip>` | 1 200 |
+| `GET /internal/web/page-scans/{id}/state` | The polling fallback of a page scan | `web_read:<ip>` | 1 200 |
+| `GET /internal/web/page-scan-export` | Markdown, prompt of a page report | `web_read:<ip>` | 1 200 |
+| `POST /internal/web/page-scans` | The form that scans one page | the limits of `POST /api/v2/page-scans` | See [page scans](page-scans.md#abuse-limits) |
 | `POST /internal/test/scans` | Stores a scan from a document | none | Only in a test lane. See "Test-only switches". |
 
 The page also uses the pipeline: `POST /internal/web/scans` to start a scan with the same checks and limits as `POST /api/v1/scan` (URL check, burst limit 20 a minute, hourly quota 100 per address, the `api` request bucket 100 per hour), and the progress socket `GET /api/v1/scans/{id}/progress` (the scan must exist, burst limit). A browser scan of Phoenix also counted a session bucket of 20 an hour. The port does not: a visitor can drop the cookie, so only the address bucket limits a client.
@@ -239,6 +244,8 @@ The server HTML of a completed scan with all checkpoints of the current methodol
 | `packages/scan-page/test/build.test.ts` | The model of each state, the lenses, the comparison, the WebMCP audit site, the bounds of hostile text |
 | `apps/api/test/scan-page.test.ts` | The endpoints of each state, a snapshot of another domain, the export, the report request, the limits |
 | `apps/web/test/scan-page.test.tsx` | The server HTML of each state, the head, the path forms, the hostile scan |
+| `apps/web/test/page-scan-page.test.tsx` | The server HTML of each state of a page scan, the head without the path, the hostile path |
+| `apps/web/test/page-scan-live.test.tsx` | The live progress of a page scan, the reload at the end and the focus |
 | `test/stack/scan-page.test.ts` | In local workerd and Docker: the form without JavaScript to the result with the progress and the badge, the same with JavaScript in Chromium, a scan that waits for a container with two visitors, a queued scan, failed scans, a canceled scan, a refused URL and a foreign post, a scan under an older methodology |
 | `apps/api/test/test-lane.test.ts` | The seed route answers 404 without the switch, and a switch outside a test lane stops the deploy |
 

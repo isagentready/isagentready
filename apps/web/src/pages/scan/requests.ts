@@ -7,16 +7,17 @@ import { m } from "@isagentready/i18n";
 import {
   createApiClient,
   type ApiClient,
+  type PageScanStart,
   type ScanStart,
   type Visitor,
 } from "../../server/api-client.ts";
 import { workerEnv } from "../../server/env.ts";
 import { internalApi } from "../../server/internal-api.ts";
 import { isSameSitePost } from "../../server/site-audits.ts";
-import { scanLimitText, scanUrlError } from "./copy.ts";
+import { pageScanLimitText, scanLimitText, scanUrlError } from "./copy.ts";
 import { leadStateOf } from "./lead-form.tsx";
-import { latestPath } from "./paths.ts";
-import { parseScanPath } from "./route-data.ts";
+import { latestPath, pageScanPath } from "./paths.ts";
+import { pageScanQueryOf, parseScanPath } from "./route-data.ts";
 import type { ScanPost } from "./scan-page.tsx";
 
 /** The route parameters that the handlers read. */
@@ -71,17 +72,23 @@ export const scanExportResponse = async <R>(
   if (format === null || path.kind === "invalid") {
     return next();
   }
-  const result = await api.scanExport(
-    {
-      domain: path.domain,
-      scanId: path.kind === "snapshot" ? path.scanId : null,
-      compareTo: null,
-      locale: localeOf(params),
-      site: siteOf(request),
-    },
-    format,
-    visitorOf(request),
-  );
+  const locale = localeOf(params);
+  const site = siteOf(request);
+  const query = pageScanQueryOf(params._splat, locale, site);
+  const result =
+    query === null
+      ? await api.scanExport(
+          {
+            domain: path.domain,
+            scanId: path.kind === "snapshot" ? path.scanId : null,
+            compareTo: null,
+            locale,
+            site,
+          },
+          format,
+          visitorOf(request),
+        )
+      : await api.pageScanExport(query, format, visitorOf(request));
   return result.ok ? download(result.data.text, format) : next();
 };
 
@@ -114,7 +121,7 @@ const statuses: Partial<Record<ScanStart["kind"], number>> = { invalid: 422, "ra
 export const statusOf = (start: ScanStart): number => statuses[start.kind] ?? 200;
 
 /** The page that the router renders with the outcome of a post, and its status. */
-export type PostContext = { readonly scanPost: ScanPost; readonly scanPostStatus: number };
+export type PostContext = { readonly scanPost: ScanPost | null; readonly scanPostStatus: number };
 
 type Render<R> = (context: PostContext) => R | PromiseLike<R>;
 
@@ -153,6 +160,51 @@ const reportPost = async <R>(
   return render({ scanPost: { kind: "lead", state }, scanPostStatus: 200 });
 };
 
+/** The page outcome of a page scan that did not start, and its status. */
+const pageScanPostOf = (start: PageScanStart, value: string, rescan: boolean): PostContext => {
+  if (start.kind === "not-found") {
+    return { scanPost: null, scanPostStatus: 404 };
+  }
+  if (start.kind === "site-limit") {
+    const { retryAfterSeconds } = start;
+    return {
+      scanPost: rescan
+        ? { kind: "rescan", notice: { kind: "site-limit", retryAfterSeconds } }
+        : { kind: "form", target: "page", value, error: pageScanLimitText(retryAfterSeconds) },
+      scanPostStatus: 429,
+    };
+  }
+  const post = scanPostOf(start, value, rescan);
+  return {
+    scanPost: post.kind === "form" ? { ...post, target: "page" } : post,
+    scanPostStatus: statusOf(start),
+  };
+};
+
+/**
+ * The form that scans one page. A started scan and a recent result redirect to the page of the
+ * scan, so its URL is the same for each way to start it.
+ */
+const pageScanPost = async <R>(
+  request: Request,
+  params: Params,
+  form: FormData,
+  render: Render<R>,
+  api: ApiClient,
+): Promise<Response | R> => {
+  if (siteOf(request) === "webmcpaudit") {
+    return render(pageScanPostOf({ kind: "not-found" }, "", false));
+  }
+  const value = text(form, "scan[url]", 4_096);
+  const rescan = text(form, "rescan", 4) === "1" && parseScanPath(params._splat).kind === "page";
+  const start = await api.startPageScan(value, visitorOf(request));
+  if ((start.kind === "started" || start.kind === "cooldown") && start.scanId !== null) {
+    const path = pageScanPath(localeOf(params), start.domain, start.scanId);
+    return seeOther(start.kind === "cooldown" ? `${path}?notice=recent` : path);
+  }
+  return render(pageScanPostOf(start, value, rescan));
+};
+
 /** The scan form and the rescan form. A rescan is a post from a scan page. */
 const scanPost = async <R>(
   request: Request,
@@ -170,7 +222,7 @@ const scanPost = async <R>(
   return render({ scanPost: scanPostOf(start, value, rescan), scanPostStatus: statusOf(start) });
 };
 
-/** `POST /:locale/scan` and `POST /:locale/scan/<domain>`: the scan form and the report form. */
+/** `POST /:locale/scan` and `POST /:locale/scan/<path>`: the scan forms and the report form. */
 export const postResponse = async <R>(
   request: Request,
   params: Params,
@@ -182,9 +234,11 @@ export const postResponse = async <R>(
     return forbidden();
   }
   const form = await request.formData().catch(() => new FormData());
-  return text(form, "intent", 16) === "report"
-    ? reportPost(request, params, form, render, api)
-    : scanPost(request, params, form, render, api);
+  if (text(form, "intent", 16) === "report") {
+    return reportPost(request, params, form, render, api);
+  }
+  const start = text(form, "scan[target]", 16) === "page" ? pageScanPost : scanPost;
+  return start(request, params, form, render, api);
 };
 
 /**

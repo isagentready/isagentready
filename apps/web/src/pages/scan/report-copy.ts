@@ -25,7 +25,10 @@ export const reportGradeBand = (grade: string | undefined | null): ScoreBand | u
 
 export type PageReport = Extract<NonNullable<ScanPage["result"]>, { contract_version: "4.0" }>;
 /** A category of a site report or of a page report. A page report has no letter. */
-export type PageCategory = Omit<PageReport["categories"][number], "grade" | "points_lost">;
+export type PageCategory = Omit<
+  PageReport["categories"][number],
+  "grade" | "points_lost" | "score" | "max_score"
+>;
 export type PageCheckpoint = PageCategory["checkpoints"][number];
 export type PageIssue = PageReport["issues"][number];
 /** The results that a site report and a page report share. */

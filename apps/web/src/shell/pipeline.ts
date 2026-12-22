@@ -29,6 +29,7 @@ import {
   isMonitoringTokenPath,
   monitoringHeaders,
 } from "./monitoring-private.ts";
+import { isPageScanPath, pageScanHeaders } from "./page-scan-private.ts";
 import type { ApiFetcher } from "../server/internal-api.ts";
 import { outcomeImportPost, outcomeImportTarget } from "../server/monitoring-outcomes.ts";
 import {
@@ -563,7 +564,7 @@ const auditRoute = async (context: Context): Promise<Response> => {
   return result;
 };
 
-/** Applies sensitive headers for audit, monitoring or lead token routes. */
+/** Applies sensitive headers for audit, monitoring, lead token and page scan routes. */
 const withSensitiveHeaders = (response: Response, pathname: string, nonce?: string): Response => {
   if (isAuditPath(pathname)) {
     return withHeaders(response, auditHeaders);
@@ -579,7 +580,7 @@ const withSensitiveHeaders = (response: Response, pathname: string, nonce?: stri
         : []),
     ]);
   }
-  return response;
+  return isPageScanPath(pathname) ? withHeaders(response, pageScanHeaders) : response;
 };
 
 /** The routes of the router and the paths of the shell, after the forward to the API Worker. */

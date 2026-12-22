@@ -107,6 +107,10 @@ const ResultSummary = ({
   );
 };
 
+/** The report with the profiles that filter the checkpoints. The WebMCP Audit site has no filter. */
+const profilesOf = (report: PageReport, site: ScanPageSite): PageReport | null =>
+  site !== "webmcpaudit" && report.outcome.status === "scored" ? report : null;
+
 /** The report of contract 4.0, from the header to the signals outside the score. */
 export const ReportDetails = ({
   report,
@@ -143,7 +147,7 @@ export const ReportDetails = ({
           report={report}
           domain={page.domain}
           view={view}
-          profiles={site !== "webmcpaudit" && report.outcome.status === "scored" ? report : null}
+          profiles={profilesOf(report, site)}
           className={compact ? "mt-4 lg:mt-[82px]" : "mt-12 lg:mt-[82px]"}
         />
         <Signals

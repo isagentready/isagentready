@@ -4,12 +4,16 @@ import type { FailureKind, ScanPage } from "@isagentready/scan-page/model";
 import { TextLink } from "@isagentready/ui/atoms/text-link";
 import { Button } from "@isagentready/ui/core/button";
 import type { ReactElement } from "react";
-import { failureSuggestions } from "./copy.ts";
+import { failureSuggestions, type ScanTarget } from "./copy.ts";
 import { cx } from "./cx.ts";
+import { PageKind } from "./page-scan/page-kind.tsx";
 import { RescanForm, type RescanTarget } from "./rescan-form.tsx";
 
+/** The scan of a site or of a page. */
+type FailedScan = Pick<ScanPage, "domain" | "scan">;
+
 /** `error_description/2`. A canceled scan has no stored text. */
-const failureText = (page: ScanPage): string => {
+const failureText = (page: FailedScan): string => {
   if (page.scan.error_message !== null) return page.scan.error_message;
   return page.scan.status === "canceled"
     ? m.default_scan_canceled_8de1a53d()
@@ -27,7 +31,19 @@ const failureLead = (kind: FailureKind | null): string => {
   }
 };
 
-const scanRef = (page: ScanPage): string => {
+/** What did not work, for the site or for the page. */
+const failureTitle = ({ domain, scan }: FailedScan, pageUrl: string | null): string => {
+  if (scan.status === "canceled") {
+    return pageUrl === null
+      ? m.web_the_scan_of_domain_stopped_98768c6e({ domain })
+      : m.web_the_scan_of_this_page_stopped_b43a2dd6();
+  }
+  return pageUrl === null
+    ? m.web_we_could_not_reach_domain_475cb6eb({ domain })
+    : m.web_we_could_not_reach_this_page_a98f3a7b();
+};
+
+const scanRef = (page: FailedScan): string => {
   const short = `scan_${page.scan.id.slice(0, 6)}`;
   const completed = page.scan.completed_at;
   return completed === null ? short : `${short}, ${completed.slice(0, 16).replace("T", " ")} UTC`;
@@ -35,7 +51,13 @@ const scanRef = (page: ScanPage): string => {
 
 const card = "w-full rounded-[24px] border border-border bg-base-200";
 
-const FailureAlert = ({ page }: { readonly page: ScanPage }): ReactElement => (
+const FailureAlert = ({
+  page,
+  pageUrl,
+}: {
+  readonly page: FailedScan;
+  readonly pageUrl: string | null;
+}): ReactElement => (
   <div className="mt-[22px] flex w-full flex-col gap-3.5 rounded-[18px] border border-score-low/45 bg-score-low-tint p-[18px] sm:p-[22px]">
     <div className="flex items-center gap-3.5">
       <span
@@ -45,9 +67,7 @@ const FailureAlert = ({ page }: { readonly page: ScanPage }): ReactElement => (
         <span className="ph-warning-bold size-5" />
       </span>
       <h3 className="min-w-0 text-[20px] font-bold leading-[26px] text-base-content hyphens-none wrap-anywhere">
-        {page.scan.status === "canceled"
-          ? m.web_the_scan_of_domain_stopped_98768c6e({ domain: page.domain })
-          : m.web_we_could_not_reach_domain_475cb6eb({ domain: page.domain })}
+        {failureTitle(page, pageUrl)}
       </h3>
     </div>
     <p className="text-sm leading-[155%] text-base-content">
@@ -61,20 +81,26 @@ const FailureAlert = ({ page }: { readonly page: ScanPage }): ReactElement => (
         <span className="text-[#f58a7c]">error</span> {failureText(page)}
       </p>
       <p>
-        <span className="text-[#a3aab9]">url</span> {`https://${page.domain}/`}
+        <span className="text-[#a3aab9]">url</span> {pageUrl ?? `https://${page.domain}/`}
       </p>
       <p>{`ref ${scanRef(page)}`}</p>
     </div>
   </div>
 );
 
-const Suggestions = ({ kind }: { readonly kind: FailureKind | null }): ReactElement => (
+const Suggestions = ({
+  kind,
+  target,
+}: {
+  readonly kind: FailureKind | null;
+  readonly target: ScanTarget;
+}): ReactElement => (
   <>
     <h3 className="mt-[26px] text-[13px] font-bold leading-4 tracking-[0.01em] text-base-content">
       {m.web_what_you_can_try_622bd795()}
     </h3>
     <ol className="mt-3.5 flex w-full flex-col gap-4">
-      {failureSuggestions(kind).map((suggestion, index) => (
+      {failureSuggestions(kind, target).map((suggestion, index) => (
         <li key={suggestion.title} className="flex w-full items-start gap-3">
           <span
             className="flex size-[26px] shrink-0 items-center justify-center rounded-full border border-border bg-base-200 font-mono text-[11px] font-semibold leading-[14px] text-base-content"
@@ -130,10 +156,13 @@ const Outcome = ({
 /** `render_failed/1`. "Try Again" posts the domain to the scan form. */
 export const FailedView = ({
   page,
+  pageUrl = null,
   rescan,
   locale,
 }: {
-  readonly page: ScanPage;
+  readonly page: FailedScan;
+  /** The URL of a page scan as text, or `null` for the scan of a site. */
+  readonly pageUrl?: string | null | undefined;
   readonly rescan: RescanTarget;
   readonly locale: string;
 }): ReactElement => (
@@ -142,12 +171,13 @@ export const FailedView = ({
     data-scan-failed={page.scan.status}
   >
     <section className={cx(card, "p-5 sm:p-8")}>
+      {pageUrl !== null && <PageKind className="mb-3 sm:mb-0" />}
       <h1 className="sr-only">{m.web_scan_failed_afb22a17()}</h1>
       <h2 className="font-display text-[32px] font-extrabold leading-[104%] tracking-[-0.03em] text-base-content sm:mt-3.5 sm:text-[36px]">
         {m.web_something_got_in_the_way_dafe9770()}
       </h2>
-      <FailureAlert page={page} />
-      <Suggestions kind={page.scan.failure_kind} />
+      <FailureAlert page={page} pageUrl={pageUrl} />
+      <Suggestions kind={page.scan.failure_kind} target={pageUrl === null ? "site" : "page"} />
       <div className="mt-7 flex flex-wrap items-center gap-2.5">
         <RescanForm target={rescan}>
           <Button

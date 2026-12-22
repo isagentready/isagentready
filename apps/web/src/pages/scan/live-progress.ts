@@ -97,7 +97,7 @@ const phaseOfStatus = (status: string): ScanPhase => {
 };
 
 /** The server function that gives the state of a scan. */
-type PollScanState = (input: {
+export type PollScanState = (input: {
   readonly data: { readonly scanId: string };
 }) => Promise<ApiResult<ScanState>>;
 

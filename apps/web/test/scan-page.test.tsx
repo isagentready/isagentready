@@ -716,15 +716,15 @@ describe("contract 4.0", () => {
       polling: false,
     };
 
-    expect(progressSubtitle(base, true)).toBe("Checking Access and discovery...");
-    expect(progressSteps(base, true).map((step) => [step.label, step.status])).toEqual([
+    expect(progressSubtitle(base, "site")).toBe("Checking Access and discovery...");
+    expect(progressSteps(base, "site").map((step) => [step.label, step.status])).toEqual([
       ["Access and discovery", "active"],
       ["Readable content", "done"],
       ["Interaction", "done"],
       ["Agent interfaces", "done"],
     ]);
     // Each step keeps the icon of its category on the report and in the rankings.
-    expect(progressSteps(base, true).map((step) => step.icon)).toEqual(
+    expect(progressSteps(base, "site").map((step) => step.icon)).toEqual(
       version202701.categories.map((category) => categoryDesign(category.id).icon),
     );
 
@@ -733,28 +733,28 @@ describe("contract 4.0", () => {
       () =>
         new Response(
           JSON.stringify({
-            checkingDiscovery: progressSubtitle(base, true),
+            checkingDiscovery: progressSubtitle(base, "site"),
             checkingTraining: progressSubtitle(
               {
                 ...base,
                 checker: "training_exposure",
                 message: "Checking AI Training Exposure...",
               },
-              true,
+              "site",
             ),
             fetching: progressSubtitle(
               { ...base, checker: null, message: "Fetching page...", percent: 0 },
-              true,
+              "site",
             ),
             timedOut: progressSubtitle(
               { ...base, checker: "discovery", message: "AI Content Discovery timed out" },
-              true,
+              "site",
             ),
             done: progressSubtitle(
               { ...base, checker: null, message: "Scan complete", percent: 100 },
-              true,
+              "site",
             ),
-            steps: progressSteps(base, true).map((step) => [step.label, step.status]),
+            steps: progressSteps(base, "site").map((step) => [step.label, step.status]),
           }),
         ),
     ).then((res) => res.json());
@@ -786,7 +786,7 @@ describe("contract 4.0", () => {
         steps: {},
         polling: false,
       },
-      true,
+      "site",
     );
     expect(rendered.map((step) => step.label)).toEqual(
       version202701.categories.map((category) => headlineCategoryLabels[category.id]),
@@ -870,7 +870,7 @@ describe("contract 4.0", () => {
     ];
 
     for (const point of sequence) {
-      const rendered = progressSteps({ ...empty, steps: point.steps }, true);
+      const rendered = progressSteps({ ...empty, steps: point.steps }, "site");
       const statuses = rendered.map((step) => step.status);
       expect(statuses).toEqual(point.expected);
       expect(statuses.filter((status) => status === "active").length).toBeLessThanOrEqual(1);
@@ -1760,15 +1760,15 @@ describe("progressSteps after a reconnect", () => {
   });
   const statuses = (
     input: Parameters<typeof progressSteps>[0],
-    reported: boolean,
+    set: Parameters<typeof progressSteps>[1],
   ): ReadonlyArray<readonly [string, string]> =>
-    progressSteps(input, reported).map((step) => [step.label, step.status] as const);
+    progressSteps(input, set).map((step) => [step.label, step.status] as const);
 
   it("shows the step of the current checker as running in a 2027-01 scan", () => {
     expect(
       statuses(
         progress("agent_protocols", { structured_data: "active", agent_protocols: "active" }),
-        true,
+        "site",
       ),
     ).toEqual([
       ["Access and discovery", "pending"],
@@ -1780,7 +1780,7 @@ describe("progressSteps after a reconnect", () => {
 
   it("keeps one running step in a 2027-01 scan without a current checker", () => {
     expect(
-      statuses(progress(null, { structured_data: "done", semantics: "active" }), true),
+      statuses(progress(null, { structured_data: "done", semantics: "active" }), "site"),
     ).toEqual([
       ["Access and discovery", "pending"],
       ["Readable content", "active"],
@@ -1791,7 +1791,7 @@ describe("progressSteps after a reconnect", () => {
 
   it("shows no stale running step and no false success in a legacy scan", () => {
     expect(
-      statuses(progress("semantics", { structured_data: "active", semantics: "active" }), false),
+      statuses(progress("semantics", { structured_data: "active", semantics: "active" }), "legacy"),
     ).toEqual([
       ["AI Content Discovery", "pending"],
       ["AI Search Signals", "pending"],
@@ -1804,7 +1804,7 @@ describe("progressSteps after a reconnect", () => {
     expect(
       statuses(
         progress("training_exposure", { discovery: "active", training_exposure: "error" }),
-        false,
+        "legacy",
       ),
     ).toEqual([
       ["AI Content Discovery", "pending"],
