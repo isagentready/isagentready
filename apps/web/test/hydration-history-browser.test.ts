@@ -1,156 +1,31 @@
 /**
  * The hydration history in Chromium, with the real history of the browser. happy-dom does not
  * traverse history entries, so only a browser shows where a Back or a Forward ends.
- *
- * Each test page renders the server HTML of its path and starts the hydration history, as the
- * router module does. The test ends the hydration when it wants, so the visitor can act before
- * that end.
  */
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
-import { build } from "vite-plus";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import {
+  answer,
+  asked,
+  endHydration,
+  registerWaitingBlocker,
+  reloadEntry,
+  settled,
+  startHistoryPages,
+  traverse,
+  type HistoryPages,
+} from "./fixtures/hydration-history/browser.ts";
 
-const entry = path.join(import.meta.dirname, "fixtures/hydration-history/page.ts");
-const cache = path.join(import.meta.dirname, "../node_modules/.cache");
-await mkdir(cache, { recursive: true });
-const root = await mkdtemp(path.join(cache, "hydration-history-"));
+const pages: Promise<HistoryPages> = startHistoryPages();
 
-/** The made-up origin of the test pages. */
-const origin = "http://history.test";
-
-let browser: Browser | null = null;
-
-beforeAll(async () => {
-  await build({
-    configFile: false,
-    logLevel: "silent",
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    build: {
-      outDir: root,
-      emptyOutDir: true,
-      minify: false,
-      lib: { entry, formats: ["iife"], name: "page", fileName: () => "page.js" },
-    },
-  });
-  browser = await chromium.launch();
-}, 120_000);
+// The build of the script and the start of Chromium take long on a loaded machine.
+beforeAll(() => pages, 120_000);
 
 afterAll(async () => {
-  await browser?.close();
-  await rm(root, { recursive: true, force: true });
+  await (await pages).close();
 });
 
-/** The server HTML of a path: the rendered URL, a heading, and the script of the page. */
-const serverHtml = (pathname: string): string =>
-  `<!doctype html><html data-rendered-url="${pathname}"><head><meta charset="utf-8"></head>` +
-  `<body><h1>${pathname}</h1><script src="/page.js"></script></body></html>`;
-
-/** A tab that serves each test page and the script of the build. */
-const openTab = async (): Promise<Page> => {
-  const current = browser ?? (await chromium.launch());
-  browser = current;
-  const page = await current.newPage();
-  await page.route(`${origin}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    await (pathname === "/page.js"
-      ? route.fulfill({ path: path.join(root, "page.js"), contentType: "text/javascript" })
-      : route.fulfill({ contentType: "text/html; charset=utf-8", body: serverHtml(pathname) }));
-  });
-  return page;
-};
-
-/** Runs a traversal of the browser, `history.back()` for -1, and waits for its `popstate`. */
-const traverse = (page: Page, delta: number): Promise<void> =>
-  page.evaluate(
-    (distance) =>
-      new Promise<void>((resolve) => {
-        window.addEventListener("popstate", () => resolve(), { once: true });
-        window.history.go(distance);
-      }),
-    delta,
-  );
-
-/**
- * The path of the browser and the path of the router history, after the history had time for
- * each traversal that it started.
- */
-const settled = async (
-  page: Page,
-): Promise<{ readonly browser: string; readonly router: string }> => {
-  await page.waitForTimeout(300);
-  return page.evaluate(() => ({
-    browser: window.location.pathname,
-    router: Reflect.get(window, "hydration").history.location.pathname,
-  }));
-};
-
-/**
- * Makes one history entry for each path with pushes of the router, goes to the entry at
- * `current`, and reloads it. The hydration of the new document does not end before the test ends
- * it.
- */
-const reloadEntry = async (
-  page: Page,
-  paths: ReadonlyArray<string>,
-  current: number,
-): Promise<void> => {
-  await page.goto(`${origin}${paths[0] ?? "/"}`);
-  await page.evaluate(async (later) => {
-    const hydration = Reflect.get(window, "hydration");
-    await hydration.endHydration();
-    for (const next of later) {
-      hydration.history.push(next);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  }, paths.slice(1));
-  if (current !== paths.length - 1) {
-    await traverse(page, current - (paths.length - 1));
-  }
-  expect(await page.evaluate(() => window.location.pathname)).toBe(paths[current]);
-  await page.reload();
-};
-
-/**
- * Registers a blocker that waits with each traversal question until the test answers it with
- * `answer`. It allows each push and each replace at once. `window.asked` lists the questions.
- */
-const registerWaitingBlocker = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    const hydration = Reflect.get(window, "hydration");
-    const answers: Array<(refuse: boolean) => void> = [];
-    const asked: Array<string> = [];
-    Reflect.set(window, "asked", asked);
-    Reflect.set(window, "answers", answers);
-    hydration.history.block({
-      enableBeforeUnload: false,
-      blockerFn: ({ action, nextLocation }: { action: string; nextLocation: Location }) => {
-        if (action === "PUSH" || action === "REPLACE") {
-          return false;
-        }
-        asked.push(`${action} ${nextLocation.pathname}`);
-        return new Promise<boolean>((resolve) => answers.push(resolve));
-      },
-    });
-  });
-
-/** Waits for the question with the number `index`, and answers it. */
-const answer = async (page: Page, index: number, refuse: boolean): Promise<void> => {
-  await page.waitForFunction((count) => Reflect.get(window, "answers").length > count, index);
-  await page.evaluate(([number, value]) => Reflect.get(window, "answers")[number](value), [
-    index,
-    refuse,
-  ] as const);
-};
-
-const endHydration = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    void Reflect.get(window, "hydration").endHydration();
-  });
-
-const asked = (page: Page): Promise<ReadonlyArray<string>> =>
-  page.evaluate(() => Reflect.get(window, "asked"));
+const openTab = async (): Promise<Page> => (await pages).openTab();
 
 const privacyAboutContact = ["/en/privacy", "/en/about", "/en/contact"];
 
