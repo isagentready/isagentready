@@ -1191,7 +1191,7 @@ describe("contract 4.0", () => {
     const [report = "", nextSteps = ""] = html.split('id="next-steps"');
     const commands = (part: string): ReadonlyArray<string> =>
       [...part.matchAll(/<code[^>]*>([\s\S]*?)<\/code>/gu)].map(([, code = ""]) =>
-        code.replaceAll(/<[^>]*>/gu, ""),
+        parseFragment(code).childNodes.map(textOf).join(""),
       );
     expect(report).toContain('id="report-issues"');
     expect(commands(report).join("\n")).not.toContain("claude plugin install");
