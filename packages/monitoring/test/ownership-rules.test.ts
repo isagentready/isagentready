@@ -9,8 +9,9 @@ import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { Monitoring } from "@isagentready/db/Monitoring";
+import { OutboundTransport } from "@isagentready/outbound-transport";
 import { selectProofMethod } from "../src/Access.ts";
-import { DnsLookupFailed } from "../src/DnsOwnership.ts";
+import { DnsLookupFailed, DnsResolver } from "../src/DnsOwnership.ts";
 import { recheckOwnership, verifyPendingSetup } from "../src/OwnershipChecks.ts";
 import { sessionId, setupSession, tag } from "./access-helpers.ts";
 import { channels, runWithScan } from "./delivery-helpers.ts";
@@ -101,6 +102,16 @@ describe("Ownership recheck", () => {
         kind: "operational",
         reason: "temporarily_unavailable",
       });
+      // A zone that gives the proof for each name proves no control of this name.
+      const wildcard = yield* recheckOwnership(site.id).pipe(
+        Effect.provideService(DnsResolver, {
+          lookupTxt: (queried) =>
+            Effect.succeed(txtRecord(queried, "isagentready-domain-verification=fixed")),
+        }),
+      );
+      expect(wildcard).toMatchObject({
+        outcome: { kind: "exact_failure", reason: "wildcard_record" },
+      });
       yield* sql`UPDATE monitored_sites SET challenge_expires_at = 1 WHERE id = ${site.id}`;
       expect(yield* outcome(txtRecord(name, "other"))).toEqual({
         kind: "operational",
@@ -126,6 +137,45 @@ describe("Ownership recheck", () => {
         "ownership_lost",
         lost.kind === "checked" ? lost.deliveries : [],
       ]);
+
+      // Another message lost the ownership after this message read the site.
+      const monitoring = yield* Monitoring;
+      const raced = Effect.gen(function* () {
+        const reads = yield* Ref.make(0);
+        return yield* recheckOwnership(setup.site.id).pipe(
+          Effect.provideService(Monitoring, {
+            ...monitoring,
+            getSite: (id) =>
+              Effect.flatMap(
+                Ref.getAndUpdate(reads, (count) => count + 1),
+                (count) => (count === 0 ? Effect.succeedSome(setup.site) : monitoring.getSite(id)),
+              ),
+          }),
+        );
+      });
+      expect(yield* raced).toEqual({
+        kind: "changed",
+        deliveries: lost.kind === "checked" ? lost.deliveries : [],
+      });
+      // A site that is not lost sends no alert again.
+      yield* sql`UPDATE monitored_sites SET status = 'paused' WHERE id = ${setup.site.id}`;
+      expect(yield* raced).toEqual({ kind: "changed", deliveries: [] });
+      yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_failure_count = 0
+        WHERE id = ${setup.site.id}`;
+      expect(yield* recheckOwnership(setup.site.id)).toMatchObject({
+        site: { status: "verified", ownership_failure_count: 1 },
+        deliveries: [],
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("has no alert for a lost site without a run", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("lost-without-run.example.com");
+      yield* sql`UPDATE monitored_sites SET status = 'ownership_lost' WHERE id = ${site.id}`;
+      yield* TestClock.setTime(NOW);
+      expect(yield* recheckOwnership(site.id)).toMatchObject({ kind: "checked", deliveries: [] });
     }).pipe(Effect.provide(flowLayer)),
   );
 
@@ -251,6 +301,19 @@ describe("Proof of a pending setup", () => {
           sql`UPDATE monitoring_pending_setups SET expires_at = ${setup?.expires_at ?? 0}`,
         ),
       ).toBe("expired");
+      for (const [column, value, undo, reason] of [
+        ["purpose", "access", "setup", "not_authorized"],
+        ["cancelled_at", 1, null, "expired"],
+        ["consumed_at", 1, null, "expired"],
+        ["state", "email_confirmed", "proof_pending", "not_authorized"],
+        ["proof_method", null, "file", "not_authorized"],
+        ["challenge_expires_at", now - 1, setup?.challenge_expires_at ?? 0, "expired"],
+        ["expires_at", now - 1, setup?.expires_at ?? 0, "expired"],
+      ] as const) {
+        const set = (to: string | number | null) =>
+          sql`UPDATE monitoring_pending_setups SET ${sql(column)} = ${to}`;
+        expect([column, yield* denied(set(value), set(undo))]).toEqual([column, reason]);
+      }
       expect(yield* Effect.flip(verifyPendingSetup(MISSING))).toMatchObject({
         reason: "not_authorized",
       });
@@ -259,6 +322,26 @@ describe("Proof of a pending setup", () => {
       expect(yield* Effect.flip(verifyPendingSetup(id))).toMatchObject({
         reason: "file_not_found",
       });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("activates no site for a setup that was cancelled during the request", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const sql = yield* SqlClient.SqlClient;
+      const transport = yield* OutboundTransport;
+      const { id, instructions } = yield* pendingSetup("setup-raced.example.com", "file");
+      const reply = { status: 200, body: instructions.challenge };
+      yield* Ref.set(harness.replies, new Map([[instructions.proofUrl ?? "", [reply]]]));
+      const cancel = Effect.orDie(sql`UPDATE monitoring_pending_setups SET cancelled_at = 1`);
+      const verified = verifyPendingSetup(id).pipe(
+        Effect.provideService(OutboundTransport, {
+          ...transport,
+          request: (...input) => Effect.andThen(cancel, transport.request(...input)),
+        }),
+      );
+      expect(yield* Effect.flip(verified)).toMatchObject({ reason: "not_authorized" });
+      expect(yield* sql`SELECT id FROM monitored_sites`).toEqual([]);
     }).pipe(Effect.provide(flowLayer)),
   );
 
