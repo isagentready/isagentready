@@ -98,6 +98,7 @@ The order view bounds each value from the audited site to 2 048 characters, each
 | Step | Work | Why a second run of the step is safe |
 | --- | --- | --- |
 | `admit/<tick>` | A slot in the audit queue, or a sleep of `AUDIT_QUEUE_POLL_MS`. The run stays `queued`. | The queue gives a slot to a run that has one again. |
+| `queue-timeout` | `failUnclaimedRun`: the run fails when its longest wait ends or the queue is full | One conditional update counts the attempt and fails the run. When an instance already claimed the attempt, nothing changes: the run, its slot and its container stay. |
 | `claim` | `claimAuditRun` | A compare-and-set on the status, the generation and the attempt. A repeated claim of the same attempt counts nothing. |
 | `step/<n>/<try>` | Renew the slot; check the audit deadline; `auditStep` with the remote engine | The step writes at its stored crawl position. A step that lost the race writes nothing. |
 | `not-ready/<n>/<try>` | A sleep when no runner is ready | |

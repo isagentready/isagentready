@@ -5,6 +5,8 @@
  * 1. `admit/<tick>`: wait in the audit queue for a free slot. The run stays
  *    queued meanwhile. The audit queue is its own object with its own
  *    slots, so audits never take a slot of the free scans.
+ *    `queue-timeout`: the run fails when its longest wait ends or the queue
+ *    is full. A run that another instance claimed stays as it is.
  * 2. `claim`: `claimAuditRun` starts the attempt of this instance.
  * 3. `step/<n>/<try>`: one `auditStep` per activity: the first page and the
  *    discovery, then one page per step, then the report. Each step renews
@@ -26,6 +28,7 @@ import {
   type ClaimedRun,
   claimAuditRun,
   failAuditRun,
+  failUnclaimedRun,
   ReportStore,
   skipAuditPage,
 } from "@isagentready/site-audits/runs";
@@ -311,6 +314,15 @@ const failStep = (claimed: ClaimedRun, reason: string) =>
     execute: Effect.asVoid(failAuditRun(claimed, reason)),
   });
 
+/** Fails the run of an instance that got no slot. `false`: another instance runs it. */
+const queueTimeoutStep = (claimed: ClaimedRun) =>
+  Activity.make({
+    name: "queue-timeout",
+    success: Schema.Boolean,
+    error: InfraError,
+    execute: failUnclaimedRun(claimed, "queue_timeout"),
+  });
+
 /**
  * Frees the slot and stops the container. A later attempt can already use them: it keeps them.
  * A failure only logs, and does not keep the other call back: the lease frees the slot later.
@@ -456,7 +468,14 @@ const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notRead
       const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
       stops += move === "again" ? 1 : 0;
       const position = result._tag === "RunnerLost" ? result.position : undefined;
-      const outcome = yield* moves[move]({ payload, index, attempt, position, budget, settings });
+      const outcome = yield* moves[move]({
+        payload,
+        index,
+        attempt,
+        position,
+        budget,
+        settings,
+      });
       if (outcome !== "retry") {
         return outcome;
       }
@@ -493,9 +512,12 @@ export const auditPipeline = (
     if (slot === "Inactive") {
       return;
     }
+    if (slot === "Busy") {
+      return yield* endWithoutSlot(payload);
+    }
     // The slot and the container end also when a step fails after its retries. A durable sleep
     // suspends the workflow with an interrupt: that is no end, so `end` does not run then.
-    yield* claimAndRun(payload, slot).pipe(
+    yield* claimAndRun(payload).pipe(
       Effect.onError((cause) =>
         Cause.hasInterruptsOnly(cause) ? Effect.void : endStep(attemptOf(payload)),
       ),
@@ -503,7 +525,24 @@ export const auditPipeline = (
     yield* endStep(attemptOf(payload));
   });
 
-const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
+/**
+ * A run that waited the longest wait fails visibly, so its owner can retry it.
+ * When another instance runs the run, that instance also has the slot and the
+ * container: this one leaves them alone.
+ */
+const endWithoutSlot = (payload: AuditWorkflowPayload) =>
+  Effect.gen(function* () {
+    const claimed = claimedOf(payload);
+    if (yield* withInfraRetry(queueTimeoutStep(claimed), "queue-timeout/retry")) {
+      yield* endStep(attemptOf(payload));
+      return;
+    }
+    yield* Effect.logInfo("Audit run skipped").pipe(
+      Effect.annotateLogs({ runId: payload.runId, reason: "queue_timeout" }),
+    );
+  });
+
+const claimAndRun = (payload: AuditWorkflowPayload) =>
   Effect.gen(function* () {
     const claim = yield* withInfraRetry(claimStep(payload), "claim/retry");
     if (claim._tag === "Stop") {
@@ -512,8 +551,7 @@ const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
       );
       return;
     }
-    // A run that waited the longest wait still fails visibly, so its owner can retry it.
-    const failure = slot === "Busy" ? "queue_timeout" : yield* runSteps(payload);
+    const failure = yield* runSteps(payload);
     if (failure !== null) {
       yield* withInfraRetry(failStep(claimedOf(payload), failure), `fail/${failure}/retry`);
     }

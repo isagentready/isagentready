@@ -236,6 +236,25 @@ export const claimAuditRun = (
     return { kind: "stop", reason };
   });
 
+/**
+ * Fails the run of an instance that got no slot in the audit queue. It counts
+ * the attempt of the instance. When another instance already claimed the
+ * attempt, nothing changes. Returns `true` when no instance runs the run now:
+ * the caller then frees its place. A repeat gives the same answer.
+ */
+export const failUnclaimedRun = (
+  { runId, ...claim }: ClaimedRun,
+  reason: string,
+): Effect.Effect<boolean, QueryError, SiteAudits> =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    if (Option.isSome(yield* audits.failUnclaimed(runId, claim, failureMessage(reason)))) {
+      return true;
+    }
+    const found = yield* audits.getRunWithOrder(runId);
+    return !Option.exists(found, ({ run }) => run.status === "running");
+  });
+
 /** How the Worker starts the workflow of a run: the instance id and the attempt to claim. */
 export interface WorkflowStart {
   readonly run: SiteAuditRunRow;
