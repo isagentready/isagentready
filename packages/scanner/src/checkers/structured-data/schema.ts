@@ -295,6 +295,7 @@ const hasRequiredProps = (entity: JsonObject, type: string): boolean => {
 const describeMissingProps = (
   entities: ReadonlyArray<JsonObject>,
   foundTypes: ReadonlyArray<string>,
+  shownType: (type: string) => string,
 ): ReadonlyArray<string> =>
   limitList(
     uniq(
@@ -306,7 +307,9 @@ const describeMissingProps = (
               requiredPropsByType.get(type) ?? [],
               (property) => !usableSchemaProperty(entity, property),
             );
-            return missing.length === 0 ? [] : [`${type} needs ${Arr.join(missing, ", ")}`];
+            return missing.length === 0
+              ? []
+              : [`${shownType(type)} needs ${Arr.join(missing, ", ")}`];
           },
         ),
       ),
@@ -347,6 +350,7 @@ export const primarySchemaCheckpoint = (page: PageSurface): Checkpoint => {
     };
   }
   const required = typesOf(page.surface);
+  const shownType = (type: string): string => page.shownTypes?.get(type) ?? type;
   const foundTypes = uniq(
     Arr.filter(Arr.flatMap(page.pageEntities, getTypes), (type) => Arr.contains(required, type)),
   );
@@ -366,15 +370,18 @@ export const primarySchemaCheckpoint = (page: PageSurface): Checkpoint => {
       max_score: primarySchema.points.max,
       details: "Found high-value schema types with required properties: %{types}.",
       details_bindings: {
-        types: Arr.join(limitList(foundTypes, "name"), ", "),
+        types: Arr.join(limitList(Arr.map(foundTypes, shownType), "name"), ", "),
         validated_types: limitList(validTypes, "name"),
       },
       recommendation: null,
       code_example: null,
     };
   }
-  const missingProps = Arr.join(describeMissingProps(page.pageEntities, foundTypes), "; ");
-  const shownTypes = limitList(foundTypes, "name");
+  const missingProps = Arr.join(
+    describeMissingProps(page.pageEntities, foundTypes, shownType),
+    "; ",
+  );
+  const shownTypes = limitList(Arr.map(foundTypes, shownType), "name");
   const label = surfaceLabel(page.surface);
   const status = foundTypes.length === 0 ? "fail" : "partial";
   return {

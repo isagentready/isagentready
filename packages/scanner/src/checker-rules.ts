@@ -43,6 +43,17 @@ export interface CheckerRules {
   readonly robotsEvidence: "agent_classes" | "policy_groups";
   /** 1.13: one probe, or one more probe when the first cannot run. */
   readonly soft404: "single" | "retry";
+  /**
+   * 2.3 and 2.8: the surface of the page from the HTML first, or from the
+   * JSON-LD entity first, with the subtypes of schema.org.
+   */
+  readonly pageSurface: "html_first" | "schema_first";
+  /**
+   * 2.7: `exact` compares the plain text and counts every question heading.
+   * `items` ignores quote styles and invisible characters, and lets the
+   * schema leave out headings that are no FAQ item.
+   */
+  readonly faqMatch: "exact" | "items";
   /** 2.1 and 2.2, or the merged site identity checkpoint. */
   readonly siteIdentity: "split" | "merged";
   /** 2.9: the deadline of the category, or a deadline of its own for each page fetch. */
@@ -89,6 +100,8 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   crawlerPaths: "any_restriction",
   robotsEvidence: "agent_classes",
   soft404: "single",
+  pageSurface: "html_first",
+  faqMatch: "exact",
   siteIdentity: "split",
   trustPages: "shared_deadline",
   semanticStructure: "split",

@@ -357,6 +357,8 @@ export const checkerRules202701: CheckerRules = {
   crawlerPaths: "linked_paths",
   robotsEvidence: "policy_groups",
   soft404: "retry",
+  pageSurface: "schema_first",
+  faqMatch: "items",
   siteIdentity: "merged",
   trustPages: "own_deadline",
   semanticStructure: "merged",
