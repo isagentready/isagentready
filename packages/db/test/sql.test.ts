@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import type * as SqlConnection from "effect/sql/SqlConnection";
 import * as SqlError from "effect/sql/SqlError";
@@ -192,6 +193,55 @@ describe("a transient D1 failure of a read", () => {
         ]),
       );
       expect(mixed.state.calls).toBe(1);
+    }),
+  );
+
+  it.effect("waits before the next attempt", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase(overloaded, 1);
+      const db = yield* database;
+      const fiber = yield* Effect.forkChild(db.all("test.read", Count, db.sql`SELECT 1 AS n`));
+      // The first delay is 100 ms with a jitter of 20 percent: never under 80 ms.
+      yield* TestClock.adjust("79 millis");
+      expect(state.calls).toBe(1);
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(fiber)).toEqual([{ n: 1 }]);
+      expect(state.calls).toBe(2);
+    }),
+  );
+
+  it.effect("writes one warning for each retry, and none for the last failure", () =>
+    Effect.gen(function* () {
+      const warnings: Array<unknown> = [];
+      const capture = Logger.layer([
+        Logger.make(({ message }) => {
+          warnings.push(message);
+        }),
+      ]);
+      const { database } = faultyDatabase(overloaded, 10);
+      const db = yield* database;
+      const fiber = yield* Effect.forkChild(
+        Effect.flip(db.all("test.read", Count, db.sql`SELECT 1 AS n`)).pipe(
+          Effect.provide(capture),
+        ),
+      );
+      yield* TestClock.adjust("1 minute");
+      yield* Fiber.join(fiber);
+      expect(warnings).toHaveLength(3);
+    }),
+  );
+
+  it.effect("never retries a SELECT that a second statement follows", () =>
+    Effect.gen(function* () {
+      const { state, database } = faultyDatabase(overloaded, 1);
+      const db = yield* database;
+      yield* Effect.flip(
+        db.run(
+          "test.write",
+          db.sql`SELECT 1 WHERE 0; INSERT INTO batch_assertions (id, ok) VALUES (2, 1) RETURNING ok`,
+        ),
+      );
+      expect(state.calls).toBe(1);
     }),
   );
 

@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -185,8 +186,13 @@ const isTransient = (error: DatabaseError | LimitExceeded | BatchConflict): bool
 const READ_RETRIES = 3;
 const readRetry = Schedule.jittered(Schedule.exponential("100 millis"));
 
-/** A statement that only reads: D1 can run it again without a change. */
-const isRead = (statement: AnyStatement): boolean => /^\s*SELECT\b/iu.test(statement.compile()[0]);
+/**
+ * A statement that only reads: one `SELECT`, with no second statement after a semicolon.
+ * D1 can run it again without a change. A semicolon inside a string literal also stops the
+ * retry: a statement that is not clearly a read runs once.
+ */
+const isRead = (statement: AnyStatement): boolean =>
+  /^\s*SELECT\b[^;]*;?\s*$/iu.test(statement.compile()[0]);
 
 /**
  * Runs a read again after a transient failure. A write runs once: D1 can commit a write and
@@ -198,15 +204,21 @@ const retryRead =
     effect: Effect.Effect<A, E>,
   ): Effect.Effect<A, E> =>
     reads
-      ? effect.pipe(
-          Effect.tapError((error) =>
-            isTransient(error)
-              ? Effect.logWarning("A database read failed and runs again").pipe(
-                  Effect.annotateLogs({ operation, failure: databaseFailureKind(error) }),
-                )
-              : Effect.void,
+      ? Effect.flatMap(Ref.make(0), (failures) =>
+          effect.pipe(
+            Effect.tapError((error) =>
+              Effect.flatMap(
+                Ref.updateAndGet(failures, (count) => count + 1),
+                (count) =>
+                  isTransient(error) && count <= READ_RETRIES
+                    ? Effect.logWarning("A database read failed and runs again").pipe(
+                        Effect.annotateLogs({ operation, failure: databaseFailureKind(error) }),
+                      )
+                    : Effect.void,
+              ),
+            ),
+            Effect.retry({ schedule: readRetry, times: READ_RETRIES, while: isTransient }),
           ),
-          Effect.retry({ schedule: readRetry, times: READ_RETRIES, while: isTransient }),
         )
       : effect;
 
