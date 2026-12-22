@@ -15,6 +15,7 @@ Labels: "measured" is a number from a run that this document describes. "Inferre
 | Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/ScanApi.ts`, `scanHandlers.ts` | `Api.V1.ScanController` |
 | Initiation: plan, quota, one D1 batch, workflow start | `apps/api/src/scans/initiation.ts` | `Scanning.initiate_scans/3` |
 | Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
+| Initiation of a page scan. No route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
 | Burst limit per client address | Rate Limiting binding in `apps/api/src/ApiRuntime.ts` | `RateLimiter` plug (approximate) |
 | Scan workflow (`effect/workflow` on `NativeEngine`) | `apps/api/src/scans/pipeline.ts`, `ScanWorkflowLive.ts` | `ScanJob` |
 | Scanner queue: one Durable Object for the service | `apps/api/src/ScanAdmissionQueue.ts`, `scans/admission.ts` | the Oban `scanning` queue with 4 workers |
@@ -181,12 +182,17 @@ const subscription = subscribeToScanProgress({
 | --- | --- | --- | --- |
 | Scans per IP address: 100 | fixed hour | `ScanQuotaCounter` per bucket `scan:<ip>` | `scans_per_ip_per_hour` |
 | Scans per browser session: 20 | fixed hour | bucket `scan_session:<id>` | `scans_per_session_per_hour` |
+| New page scans per domain: 60 | fixed hour | bucket `page_scan_site:<domain>` | new |
+| New page scans per domain and IP address: 10 | fixed hour | bucket `page_scan_site_ip:<domain>:<ip>` | new |
 | Monitor and benchmark buckets | fixed hour | same counters | `scan_buckets/1` |
 | Starts and cancels per IP address: 20 | 60 s | Rate Limiting binding | new; the binding accepts only 10 s or 60 s periods |
 
 - Only a new or a replaced scan takes a unit. A reused active scan and a cooldown result take none.
 - The Worker takes the units of all buckets in key order. When a bucket denies, the buckets before it get their units back. A denial gives the seconds to the end of the hour, at least 1 (`Retry-After`).
-- When the D1 batch fails, the Worker gives the units back. A crash between the units and the batch keeps the units: the error costs the client one unit, never a free scan.
+- When the D1 batch of a site scan fails, the Worker gives the units back. For a page scan, it does so only when it knows that no page scan exists. When the result stays unknown, the units stay taken (see [Page scans](page-scans.md)). A crash between the units and the batch keeps the units: the error costs the client one unit, never a free scan.
+- A new page scan also takes a unit from the client buckets of a site scan. The two kinds of scan share these buckets. A denial says which limit is used up: `scan_quota` for a client bucket, `page_scan_budget` for a domain bucket. When several buckets have no unit left, the first bucket in key order gives the reason.
+- A denied page scan and a failed batch create no row in `page_targets`. One batch creates the page scan and its missing target, after the Worker has the units.
+- A refund that fails does not stop the refunds of the other buckets.
 - A request id makes a second `consume` of one request a no-op.
 - One Durable Object runs the calls of one bucket one at a time. Its storage calls do not open the input gate, so no other call runs between the read and the write of a count. The concurrency tests in `apps/api/test` use a store whose calls yield, and they fail when the counter has no lock.
 - An alarm after each hour deletes the old windows (`cleanup_expired_scan_buckets/1`).

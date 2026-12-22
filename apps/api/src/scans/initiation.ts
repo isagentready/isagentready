@@ -39,7 +39,7 @@ import { scanTarget } from "./target.ts";
 import { storedWebsiteTarget } from "./websiteDomain.ts";
 
 /** A URL that is not a valid scan target. Nothing was created or counted. */
-class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
+export class ScanValidationFailed extends Schema.TaggedError<ScanValidationFailed>()(
   "@isagentready/api/ScanValidationFailed",
   { message: Schema.String },
 ) {}
@@ -57,7 +57,7 @@ export class ScanCreationFailed extends Schema.TaggedError<ScanCreationFailed>()
 ) {}
 
 /** A quota or workflow status call failed before the scan existed. */
-class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
+export class ScanServiceUnavailable extends Schema.TaggedError<ScanServiceUnavailable>()(
   "@isagentready/api/ScanServiceUnavailable",
   { reason: Schema.String },
 ) {}
@@ -79,8 +79,23 @@ const causeKind = (cause: Cause.Cause<unknown>): string => {
   return error instanceof Error ? error.name : typeof error;
 };
 
+/**
+ * Logs and gives the failure of a workflow start. The reason is a code with
+ * the tag of the cause, not its text: the text of a dependency can hold a URL.
+ */
+export const workflowStartFailed = (
+  scanId: string,
+  cause: Cause.Cause<unknown>,
+): Effect.Effect<never, ScanCreationFailed> => {
+  const reason = `workflow_start:${causeKind(cause)}`;
+  return Effect.logWarning("Scan workflow start failed").pipe(
+    Effect.annotateLogs({ scanId, reason }),
+    Effect.andThen(Effect.fail(new ScanCreationFailed({ reason }))),
+  );
+};
+
 /** Maps any non-interrupt failure or defect to `ScanServiceUnavailable`. */
-const mapUnavailable =
+export const mapUnavailable =
   (operation: string) =>
   <A, R>(effect: Effect.Effect<A, never, R>): Effect.Effect<A, ScanServiceUnavailable, R> =>
     effect.pipe(
@@ -91,16 +106,18 @@ const mapUnavailable =
       ),
     );
 
+/** The workflows of one kind of scan, by scan id. */
+export interface WorkflowControl {
+  /** Whether a workflow runs or waits for this scan. */
+  readonly isLive: (scanId: string) => Effect.Effect<boolean>;
+  /** Starts the workflow. A second start of one scan id is the same run. */
+  readonly start: (scanId: string) => Effect.Effect<void, ScanCreationFailed>;
+}
+
 /** The workflow of each scan, by scan id. */
-export class ScanWorkflows extends Context.Service<
-  ScanWorkflows,
-  {
-    /** Whether a workflow runs or waits for this scan. */
-    readonly isLive: (scanId: string) => Effect.Effect<boolean>;
-    /** Starts the workflow. A second start of one scan id is the same run. */
-    readonly start: (scanId: string) => Effect.Effect<void, ScanCreationFailed>;
-  }
->()("@isagentready/api/ScanWorkflows") {}
+export class ScanWorkflows extends Context.Service<ScanWorkflows, WorkflowControl>()(
+  "@isagentready/api/ScanWorkflows",
+) {}
 
 export interface InitiationSettings {
   readonly limits: ScanLimits;
@@ -108,7 +125,7 @@ export interface InitiationSettings {
   readonly startGraceMs: number;
 }
 
-type InitiationState = "created" | "active" | "cooldown";
+export type InitiationState = "created" | "active" | "cooldown";
 
 export interface InitiatedScan {
   readonly scan: ScanRow;
@@ -138,9 +155,12 @@ type Prepared =
  * its status may not show the run yet. Only an older active scan without a
  * live workflow is an orphan.
  */
-const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
+export const hasLiveWorkflow = (
+  workflows: WorkflowControl,
+  scan: Pick<ScanRow, "id" | "updated_at">,
+  settings: InitiationSettings,
+): Effect.Effect<boolean, ScanServiceUnavailable> =>
   Effect.gen(function* () {
-    const workflows = yield* ScanWorkflows;
     const live = yield* workflows.isLive(scan.id).pipe(mapUnavailable("workflow_status"));
     if (live) {
       return true;
@@ -149,17 +169,38 @@ const hasLiveWorkflow = (scan: ScanRow, settings: InitiationSettings) =>
     return now - scan.updated_at < settings.startGraceMs;
   });
 
+/** `broadcast_replacement/2`: a replaced scan fails one time for its subscribers. */
+export const publishReplaced = (scanId: string): Effect.Effect<void, never, ProgressSink> =>
+  Effect.flatMap(Effect.service(ProgressSink), (progress) =>
+    progress.publish(scanId, {
+      _tag: "Failed",
+      error: "Scan had no executable background job and was replaced.",
+    }),
+  );
+
+/** Starts the workflow of a created scan. A failed start stays for the cron repair. */
+export const startWorkflow = (workflows: WorkflowControl, scanId: string): Effect.Effect<void> =>
+  workflows.start(scanId).pipe(
+    // A fixed reason: the text of the error can come from a dependency.
+    Effect.catch(() =>
+      Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
+        Effect.annotateLogs({ scanId, reason: "workflow_start" }),
+      ),
+    ),
+  );
+
 /** `prepare_website_initiation/3`. */
 const prepareWebsite = (website: WebsiteRow, settings: InitiationSettings) =>
   Effect.gen(function* () {
     const scanning = yield* Scanning;
+    const workflows = yield* ScanWorkflows;
     const recent = yield* scanning.activeOrRecentScan(website.id);
     if (Option.isNone(recent)) {
       return { kind: "new", website } satisfies Prepared;
     }
     const scan = recent.value;
     if (scan.status === "pending" || scan.status === "running") {
-      return (yield* hasLiveWorkflow(scan, settings))
+      return (yield* hasLiveWorkflow(workflows, scan, settings))
         ? ({ kind: "reuse", scan, website, state: "active" } satisfies Prepared)
         : ({ kind: "replace", website, orphan: scan } satisfies Prepared);
     }
@@ -248,7 +289,6 @@ const attempt = (
   Effect.gen(function* () {
     const scanning = yield* Scanning;
     const workflows = yield* ScanWorkflows;
-    const progress = yield* ProgressSink;
     const random = yield* SecureRandom.SecureRandom;
     const prepared = yield* prepareAll(targets, settings);
     const units = unitsOf(prepared);
@@ -287,29 +327,12 @@ const attempt = (
     // `broadcast_replaced_initiations/2`: each replaced scan fails one time.
     yield* Effect.forEach(
       Arr.filter(prepared, (item) => item.kind === "replace"),
-      (item) =>
-        item.kind === "replace"
-          ? progress.publish(item.orphan.id, {
-              _tag: "Failed",
-              error: "Scan had no executable background job and was replaced.",
-            })
-          : Effect.void,
+      (item) => (item.kind === "replace" ? publishReplaced(item.orphan.id) : Effect.void),
       { discard: true },
     );
-    yield* Effect.forEach(
-      created.success,
-      (scan) =>
-        workflows
-          .start(scan.id)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Scan workflow did not start; the cron repair starts it").pipe(
-                Effect.annotateLogs({ scanId: scan.id, reason: error.reason }),
-              ),
-            ),
-          ),
-      { discard: true },
-    );
+    yield* Effect.forEach(created.success, (scan) => startWorkflow(workflows, scan.id), {
+      discard: true,
+    });
     return {
       _tag: "Done",
       result: { scans: resultsOf(prepared, created.success), unitsConsumed: units },
