@@ -244,6 +244,41 @@ describe("SiteAudits runs", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("fails only an attempt that no instance claimed, and counts it one time", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { order, run } = yield* paidOrder();
+      const fail = (generation: number, attempt: number) =>
+        audits.failUnclaimed(run.id, { generation, attempt }, "no slot");
+      expect(Option.isNone(yield* fail(1, 1))).toBe(true);
+      expect(Option.isNone(yield* fail(0, 2))).toBe(true);
+      const failed = Option.getOrThrow(yield* fail(0, 1));
+      expect([failed.status, failed.error, failed.attempts]).toEqual(["failed", "no slot", 1]);
+      expect(Option.isNone(yield* fail(0, 1))).toBe(true);
+      // The owner can retry the run. An instance claims attempt 2, so a timeout changes nothing.
+      yield* audits.retryRun(order.id, owner);
+      yield* audits.claimRun(run.id, 2, 1);
+      expect(Option.isNone(yield* fail(1, 2))).toBe(true);
+      // Attempt 3 is a rescue that got no slot, also for a run that still shows as running.
+      expect(Option.getOrThrow(yield* fail(1, 3)).attempts).toBe(3);
+      expect(Option.isNone(yield* fail(1, 4))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("does not fail the unclaimed run of a refunded order", () =>
+    Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const { run } = yield* paidOrder();
+      yield* audits.applyEvent({
+        kind: "refunded",
+        eventId: "evt_refund",
+        paymentIntentId: "pi_1",
+      });
+      const claim = { generation: 0, attempt: 1 };
+      expect(Option.isNone(yield* audits.failUnclaimed(run.id, claim, "no slot"))).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("a late attempt of the same generation cannot claim or finish the run", () =>
     Effect.gen(function* () {
       const audits = yield* SiteAudits;

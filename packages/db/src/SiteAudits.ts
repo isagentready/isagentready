@@ -310,6 +310,14 @@ const make = Effect.gen(function* () {
       );
     });
 
+  /** The condition of an attempt that no instance claimed yet, and that can start. */
+  const unclaimed = (runId: string, jobAttempt: number, generation: number) =>
+    sql`id = ${runId} AND generation = ${generation}
+              AND (status = 'queued' OR (status = 'running' AND ${jobAttempt} > 1))
+              AND attempts = ${jobAttempt - 1} AND attempts < ${MAX_ATTEMPTS}
+              AND EXISTS (SELECT 1 FROM site_audit_orders
+                WHERE id = site_audit_runs.order_id AND status = 'paid')`;
+
   /**
    * Starts one attempt of a run in one statement: the generation, the order
    * status, the run status, the attempt number and the attempt limit. The
@@ -328,11 +336,30 @@ const make = Effect.gen(function* () {
         SiteAuditRunRow,
         sql`UPDATE site_audit_runs SET status = 'running', started_at = ${now},
               attempts = attempts + 1, updated_at = ${now}
-            WHERE id = ${runId} AND generation = ${generation}
-              AND (status = 'queued' OR (status = 'running' AND ${jobAttempt} > 1))
-              AND attempts = ${jobAttempt - 1} AND attempts < ${MAX_ATTEMPTS}
-              AND EXISTS (SELECT 1 FROM site_audit_orders
-                WHERE id = site_audit_runs.order_id AND status = 'paid')
+            WHERE ${unclaimed(runId, jobAttempt, generation)}
+            RETURNING *`,
+      );
+    });
+
+  /**
+   * Counts an attempt that got no slot, and fails the run, in one statement.
+   * `None` means that the attempt cannot start: an instance already claimed
+   * it, the run ended, or the order is not paid. The run then stays as it is.
+   */
+  const failUnclaimed = (
+    runId: string,
+    { generation, attempt }: RunClaim,
+    error: string,
+  ): Effect.Effect<Option.Option<SiteAuditRunRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* db.first(
+        "siteAudits.failUnclaimed",
+        SiteAuditRunRow,
+        sql`UPDATE site_audit_runs SET status = 'failed', error = ${error}, report_sha256 = NULL,
+              attempts = attempts + 1, started_at = ${now}, completed_at = ${now},
+              updated_at = ${now}
+            WHERE ${unclaimed(runId, attempt, generation)}
             RETURNING *`,
       );
     });
@@ -375,10 +402,19 @@ const make = Effect.gen(function* () {
       );
     });
 
+  const claimedBy = (claim: RunClaim | undefined) =>
+    claim === undefined
+      ? sql`1 = 1`
+      : sql`generation = ${claim.generation} AND attempts = ${claim.attempt}`;
+
+  const crawlAt = (position: number | undefined) =>
+    position === undefined ? sql`1 = 1` : sql`crawl_position = ${position}`;
+
   /**
    * Finishes a running run. The Workflow writes the report to R2 first. A
    * completed first run opens the recheck window once. A stale claim or a run
-   * that is not running fails with `BatchConflict`.
+   * that is not running fails with `BatchConflict`. With a `position`, a run
+   * whose crawl is at another position fails in the same way.
    * Port of `finish_run/3`, `complete_run/2` and `fail_run/3`.
    */
   const finishRun = (
@@ -391,6 +427,7 @@ const make = Effect.gen(function* () {
           readonly reportSha256: Uint8Array | null;
         },
     claim?: RunClaim,
+    position?: number,
   ): Effect.Effect<SiteAuditRunRow, BatchError> =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -399,8 +436,7 @@ const make = Effect.gen(function* () {
         sql`UPDATE site_audit_runs SET status = ${outcome.status}, report_sha256 = ${outcome.reportSha256},
               error = ${error}, completed_at = ${now}, updated_at = ${now}
             WHERE id = ${runId} AND status = 'running'
-              AND (${claim?.generation ?? null} IS NULL
-                OR (generation = ${claim?.generation ?? null} AND attempts = ${claim?.attempt ?? null}))`,
+              AND ${claimedBy(claim)} AND ${crawlAt(position)}`,
         db.assertChanged,
         sql`UPDATE site_audit_orders SET recheck_deadline = ${now + RECHECK_MS}, updated_at = ${now}
             WHERE id = (SELECT order_id FROM site_audit_runs WHERE id = ${runId}
@@ -533,6 +569,7 @@ const make = Effect.gen(function* () {
     requestRecheck,
     retryRun,
     claimRun,
+    failUnclaimed,
     getRunWithOrder,
     updateProgress,
     finishRun,

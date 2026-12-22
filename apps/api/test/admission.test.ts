@@ -66,6 +66,19 @@ describe("the attempts of one audit run", () => {
     expect(late(queued)).toEqual({ state: queued, admission: { _tag: "Inactive" } });
   });
 
+  it("a new attempt starts its own wait, and a restart of an attempt keeps it", () => {
+    const one = { ...policy, capacity: 1 };
+    const other = admit(emptyAdmissionState, { scanId: "b", now: 0, policy: one }).state;
+    const wait = (state: AdmissionState, attempt: number, now: number) =>
+      admit(state, { scanId: "a", attempt, now, policy: one });
+    const first = wait(other, 2, 1);
+    const restarted = wait(first.state, 2, 5);
+    expect(restarted.admission).toEqual({ _tag: "Queued", position: 1, waitedMs: 4 });
+    const next = wait(restarted.state, 3, 6);
+    expect(next.admission).toEqual({ _tag: "Queued", position: 1, waitedMs: 0 });
+    expect(wait(next.state, 3, 9).admission).toEqual({ _tag: "Queued", position: 1, waitedMs: 3 });
+  });
+
   it("a late release of attempt 1 leaves the queue entry to attempt 2", () => {
     const taken = run([{ scanId: "b", now: 0 }]).state;
     const queued = ask(ask(taken, 1, 0), 2, 1);

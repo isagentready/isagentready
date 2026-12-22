@@ -24,6 +24,8 @@ import { AuditReports, auditReportsLayer, reportStoreLayer } from "../src/Report
 import {
   auditStep,
   claimAuditRun,
+  failAuditRun,
+  failUnclaimedRun,
   failureMessage,
   memoryReportStore,
   ReportStore,
@@ -630,7 +632,65 @@ describe("a database error while a run fails", () => {
   });
 });
 
+describe("the end of an instance that got no slot", () => {
+  const timeOut = (runId: string, attempt: number) =>
+    failUnclaimedRun({ runId, generation: 0, attempt }, "queue_timeout");
+
+  it.effect("leaves the place to the same attempt number of a retry by the owner", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      const audits = yield* SiteAudits;
+      yield* claimAuditRun(runId, 1, 0);
+      yield* failAuditRun(firstAttempt(runId), "abandoned");
+      yield* audits.retryRun(orderId, yield* ownerHash(Str.repeat("r", 48)));
+      // A late rescue and the retry both have attempt 2, in another generation.
+      expect(yield* timeOut(runId, 2)).toBe(false);
+      expect((yield* runOf(runId)).status).toBe("queued");
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+
+  it.effect("frees the place of a rescue when a refund ended the order of a running run", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* (yield* SiteAudits).applyEvent({
+        kind: "refunded",
+        eventId: "evt_refund",
+        paymentIntentId: `pi_${orderId}`,
+      });
+      expect(yield* timeOut(runId, 2)).toBe(true);
+      expect((yield* runOf(runId)).attempts).toBe(1);
+    }).pipe(Effect.provide(layerWith({}))),
+  );
+});
+
 describe("the skip of a page", () => {
+  it.effect("does not fail a run whose first step another instance stored", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const audits = yield* SiteAudits;
+      const services = yield* Effect.context<SiteAudits | ReportStore | AuditEngine>();
+      yield* claimAuditRun(runId, 1, 0);
+      const skipped = yield* skipAuditPage(firstAttempt(runId), "runner_stopped", 0).pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({
+            ...audits,
+            // The other instance stores its first step between the read and the write of the skip.
+            finishRun: (...finish) =>
+              Effect.andThen(
+                auditStep(firstAttempt(runId)).pipe(Effect.provideContext(services), Effect.orDie),
+                audits.finishRun(...finish),
+              ),
+          }),
+        ),
+      );
+      expect(skipped).toEqual({ kind: "continue" });
+      const run = yield* runOf(runId);
+      expect([run.status, run.crawl_position]).toEqual(["running", 1]);
+    }).pipe(Effect.provide(layerWith({ "https://example.com/": html("<p>home</p>") }))),
+  );
+
   it.effect("stops for a run that is not running or does not exist", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();

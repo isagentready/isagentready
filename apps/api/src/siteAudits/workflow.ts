@@ -5,6 +5,8 @@
  * 1. `admit/<tick>`: wait in the audit queue for a free slot. The run stays
  *    queued meanwhile. The audit queue is its own object with its own
  *    slots, so audits never take a slot of the free scans.
+ *    `queue-timeout`: the run fails when its longest wait ends or the queue
+ *    is full. A run that another instance claimed stays as it is.
  * 2. `claim`: `claimAuditRun` starts the attempt of this instance.
  * 3. `step/<n>/<try>`: one `auditStep` per activity: the first page and the
  *    discovery, then one page per step, then the report. Each step renews
@@ -15,10 +17,10 @@
  *
  * Every step is safe to repeat: the domain functions compare and set on
  * the run status, the generation, the attempt and the stored crawl
- * position. Two instances of one run cannot both write a step. A repeated
- * `skip` after a lost answer of D1 skips the next page (issue 403).
+ * position. Two instances of one run cannot both write a step.
  */
 import { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { SiteAuditRunRow } from "@isagentready/db/Rows";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import { auditTimeoutMillis } from "@isagentready/site-audits/engine";
 import {
@@ -26,6 +28,7 @@ import {
   type ClaimedRun,
   claimAuditRun,
   failAuditRun,
+  failUnclaimedRun,
   ReportStore,
   skipAuditPage,
 } from "@isagentready/site-audits/runs";
@@ -205,8 +208,14 @@ const StepResult = Schema.Union([
   Schema.TaggedStruct("Continue", {}),
   Schema.TaggedStruct("Finished", { status: Schema.Literals(["completed", "failed"]) }),
   Schema.TaggedStruct("Stop", { reason: Schema.String }),
-  /** The runner gave no result. `notReady`: no runner started. */
-  Schema.TaggedStruct("RunnerLost", { notReady: Schema.Boolean }),
+  /**
+   * The runner gave no result. `notReady`: no runner started. `position`: the
+   * crawl position of the step. A result of an earlier Worker has none.
+   */
+  Schema.TaggedStruct("RunnerLost", {
+    notReady: Schema.Boolean,
+    position: Schema.optionalKey(Schema.Int),
+  }),
   /** The run lost its slot in the audit queue. */
   Schema.TaggedStruct("Requeue", {}),
 ]);
@@ -215,15 +224,8 @@ type StepResult = typeof StepResult.Type;
 const attemptReplaced = { _tag: "Stop", reason: "attempt_replaced" } as const;
 
 /** The hard stop of the audit: the run fails when its time since the claim passed the deadline. */
-const pastDeadline = (runId: string, deadlineMs: number) =>
-  Effect.gen(function* () {
-    const found = yield* (yield* SiteAudits).getRunWithOrder(runId);
-    const startedAt = Option.match(found, {
-      onNone: () => null,
-      onSome: (value) => value.run.started_at,
-    });
-    return startedAt !== null && (yield* Clock.currentTimeMillis) - startedAt > deadlineMs;
-  });
+const pastDeadline = ({ started_at: startedAt }: SiteAuditRunRow, deadlineMs: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => startedAt !== null && now - startedAt > deadlineMs);
 
 const outcomeOf = (outcome: Effect.Success<ReturnType<typeof auditStep>>): StepResult => {
   switch (outcome.kind) {
@@ -261,7 +263,12 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
       if (slot._tag !== "Granted") {
         return { _tag: "Requeue" as const };
       }
-      if (yield* pastDeadline(claimed.runId, settings.auditDeadlineMs)) {
+      const found = yield* (yield* SiteAudits).getRunWithOrder(claimed.runId);
+      if (Option.isNone(found)) {
+        return { _tag: "Stop" as const, reason: "not_running" };
+      }
+      const before = found.value.run;
+      if (yield* pastDeadline(before, settings.auditDeadlineMs)) {
         yield* failAuditRun(claimed, "timeout");
         return { _tag: "Finished" as const, status: "failed" as const };
       }
@@ -273,7 +280,11 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
               // The run belongs to a later attempt: this one ends and does not fail the run.
               error.reason === "replaced"
                 ? attemptReplaced
-                : { _tag: "RunnerLost", notReady: error.reason === "not_ready" },
+                : {
+                    _tag: "RunnerLost",
+                    notReady: error.reason === "not_ready",
+                    position: before.crawl_position,
+                  },
             ),
           // Another instance wrote this step first: the next step reads the crawl again.
           "@isagentready/db/BatchConflict": () => Effect.succeed<StepResult>({ _tag: "Continue" }),
@@ -283,12 +294,12 @@ const runStep = (payload: AuditWorkflowPayload, name: string) =>
     }),
   });
 
-const skipStep = (claimed: ClaimedRun, index: number) =>
+const skipStep = (claimed: ClaimedRun, index: number, position: number | undefined) =>
   Activity.make({
     name: `skip/${index}`,
     success: StepResult,
     error: InfraError,
-    execute: skipAuditPage(claimed, "runner_stopped").pipe(
+    execute: skipAuditPage(claimed, "runner_stopped", position).pipe(
       Effect.map(outcomeOf),
       Effect.catchTag("@isagentready/db/BatchConflict", () =>
         Effect.succeed({ _tag: "Continue" as const }),
@@ -301,6 +312,15 @@ const failStep = (claimed: ClaimedRun, reason: string) =>
     name: `fail/${reason}`,
     error: InfraError,
     execute: Effect.asVoid(failAuditRun(claimed, reason)),
+  });
+
+/** Fails the run of an instance that got no slot. `false`: the place belongs to another instance. */
+const queueTimeoutStep = (claimed: ClaimedRun) =>
+  Activity.make({
+    name: "queue-timeout",
+    success: Schema.Boolean,
+    error: InfraError,
+    execute: failUnclaimedRun(claimed, "queue_timeout"),
   });
 
 /**
@@ -378,6 +398,8 @@ interface Try {
   readonly payload: AuditWorkflowPayload;
   readonly index: number;
   readonly attempt: number;
+  /** The crawl position of a step that lost its runner. */
+  readonly position: number | undefined;
   readonly budget: { notReady: number };
   readonly settings: AuditPipelineSettings;
 }
@@ -428,7 +450,7 @@ const moves: Readonly<
   skip: (context) =>
     Effect.map(
       withInfraRetry(
-        skipStep(claimedOf(context.payload), context.index),
+        skipStep(claimedOf(context.payload), context.index, context.position),
         `skip/${context.index}/retry`,
       ),
       (skipped): TryEnd => (skipped._tag === "Continue" ? next : end(null)),
@@ -440,12 +462,25 @@ const tryStep = (payload: AuditWorkflowPayload, index: number, budget: { notRead
   Effect.gen(function* () {
     const settings = yield* AuditPipelineConfig;
     let stops = 0;
+    let stoppedAt: number | undefined;
     for (let attempt = 0; ; attempt += 1) {
       const name = `step/${index}/${attempt}`;
       const result = yield* withInfraRetry(runStep(payload, name), `${name}/retry`);
+      if (result._tag === "RunnerLost" && result.position !== stoppedAt) {
+        // An activity that runs again can reach the next page. Each page has its own stops.
+        stops = 0;
+        stoppedAt = result.position;
+      }
       const move = nextMove(result, stops, budget.notReady, settings.maxNotReadyTries);
       stops += move === "again" ? 1 : 0;
-      const outcome = yield* moves[move]({ payload, index, attempt, budget, settings });
+      const outcome = yield* moves[move]({
+        payload,
+        index,
+        attempt,
+        position: stoppedAt,
+        budget,
+        settings,
+      });
       if (outcome !== "retry") {
         return outcome;
       }
@@ -482,9 +517,12 @@ export const auditPipeline = (
     if (slot === "Inactive") {
       return;
     }
+    if (slot === "Busy") {
+      return yield* endWithoutSlot(payload);
+    }
     // The slot and the container end also when a step fails after its retries. A durable sleep
     // suspends the workflow with an interrupt: that is no end, so `end` does not run then.
-    yield* claimAndRun(payload, slot).pipe(
+    yield* claimAndRun(payload).pipe(
       Effect.onError((cause) =>
         Cause.hasInterruptsOnly(cause) ? Effect.void : endStep(attemptOf(payload)),
       ),
@@ -492,7 +530,24 @@ export const auditPipeline = (
     yield* endStep(attemptOf(payload));
   });
 
-const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
+/**
+ * A run that waited the longest wait fails visibly, so its owner can retry it.
+ * When another instance runs the run, that instance also has the slot and the
+ * container: this one leaves them alone.
+ */
+const endWithoutSlot = (payload: AuditWorkflowPayload) =>
+  Effect.gen(function* () {
+    const claimed = claimedOf(payload);
+    if (yield* withInfraRetry(queueTimeoutStep(claimed), "queue-timeout/retry")) {
+      yield* endStep(attemptOf(payload));
+      return;
+    }
+    yield* Effect.logInfo("Audit run skipped").pipe(
+      Effect.annotateLogs({ runId: payload.runId, reason: "queue_timeout" }),
+    );
+  });
+
+const claimAndRun = (payload: AuditWorkflowPayload) =>
   Effect.gen(function* () {
     const claim = yield* withInfraRetry(claimStep(payload), "claim/retry");
     if (claim._tag === "Stop") {
@@ -501,8 +556,7 @@ const claimAndRun = (payload: AuditWorkflowPayload, slot: "Granted" | "Busy") =>
       );
       return;
     }
-    // A run that waited the longest wait still fails visibly, so its owner can retry it.
-    const failure = slot === "Busy" ? "queue_timeout" : yield* runSteps(payload);
+    const failure = yield* runSteps(payload);
     if (failure !== null) {
       yield* withInfraRetry(failStep(claimedOf(payload), failure), `fail/${failure}/retry`);
     }

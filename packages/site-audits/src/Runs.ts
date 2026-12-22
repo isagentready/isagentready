@@ -13,8 +13,8 @@
  * - Every function is safe to repeat and safe when two run at the same
  *   time: each write is a compare-and-set on the run status, the generation,
  *   the attempt and the stored crawl position. A repeated step reads the
- *   stored crawl and continues from it. So a repeated skip after a lost
- *   answer of D1 skips the next page (issue 403).
+ *   stored crawl and continues from it. A skip names the position of its
+ *   page, so a repeated skip does not skip the next page.
  * - An attempt that is late, because the next attempt claimed the run, writes
  *   nothing and stops.
  * - A Cron Trigger calls `rescueAuditRuns` every few minutes. It fails a run
@@ -236,6 +236,31 @@ export const claimAuditRun = (
     return { kind: "stop", reason };
   });
 
+/**
+ * Fails the run of an instance that got no slot in the audit queue. It counts
+ * the attempt of the instance. When another instance already claimed the
+ * attempt, nothing changes. Returns `true` when the caller must free the place
+ * of the attempt: at the time of the read, no instance runs the attempt and
+ * the owner did not start a new generation.
+ */
+export const failUnclaimedRun = (
+  { runId, ...claim }: ClaimedRun,
+  reason: string,
+): Effect.Effect<boolean, QueryError, SiteAudits> =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    if (Option.isSome(yield* audits.failUnclaimed(runId, claim, failureMessage(reason)))) {
+      return true;
+    }
+    const found = yield* audits.getRunWithOrder(runId);
+    return !Option.exists(
+      found,
+      ({ run }) =>
+        run.generation !== claim.generation ||
+        (run.status === "running" && run.attempts >= claim.attempt),
+    );
+  });
+
 /** How the Worker starts the workflow of a run: the instance id and the attempt to claim. */
 export interface WorkflowStart {
   readonly run: SiteAuditRunRow;
@@ -366,11 +391,14 @@ export const auditStep = (
  * One workflow step that records the next page of the frontier as failed
  * with `reason`, without a fetch. The workflow calls it when the runner
  * stopped on that page two times. The first step cannot be skipped: the
- * run fails with the reason.
+ * run fails with the reason. `position` is the crawl position of the page:
+ * when the crawl already passed it, the skip changes nothing. A call without
+ * it comes from a step that an earlier version of the Worker stored.
  */
 export const skipAuditPage = (
   claimed: ClaimedRun,
   reason: string,
+  position?: number,
 ): Effect.Effect<StepOutcome, QueryError | BatchError, SiteAudits | ReportStore> =>
   Effect.gen(function* () {
     const loaded = yield* loadClaimed(claimed);
@@ -378,9 +406,14 @@ export const skipAuditPage = (
       return loaded;
     }
     const { run, urls } = loaded;
+    if (position !== undefined && position !== run.crawl_position) {
+      return { kind: "continue" };
+    }
     if (run.crawl_position === 0) {
-      yield* failAuditRun(claimed, reason);
-      return { kind: "finished", status: "failed" };
+      // Another instance can store the first step after the read: the next step then continues.
+      return (yield* failAuditRun(claimed, reason, 0))
+        ? { kind: "finished", status: "failed" }
+        : { kind: "continue" };
     }
     return yield* pageStep(run, urls, (input) => Effect.succeed(skipNextPage(input.crawl, reason)));
   });
@@ -446,13 +479,15 @@ const pageStep = <E, R>(
 
 /**
  * `fail_run/3`: fails a running run with the message of its reason, only for
- * the attempt that runs it. Returns `false` when the run already ended or
- * another attempt runs it. A database error goes to the caller, which must try
+ * the attempt that runs it, and only at `position` when the call names one.
+ * Returns `false` when the run already ended, another attempt runs it, or the
+ * crawl is at another position. A database error goes to the caller, which must try
  * again: the write can be missing. A second try changes nothing when it is not.
  */
 export const failAuditRun = (
   { runId, ...claim }: ClaimedRun,
   reason: string,
+  position?: number,
 ): Effect.Effect<boolean, QueryError, SiteAudits> =>
   Effect.flatMap(Effect.service(SiteAudits), (audits) =>
     audits
@@ -460,6 +495,7 @@ export const failAuditRun = (
         runId,
         { status: "failed", error: failureMessage(reason), reportSha256: null },
         claim,
+        position,
       )
       .pipe(
         Effect.as(true),
