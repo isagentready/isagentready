@@ -378,7 +378,10 @@ export const mcpQuality = (
 /** A current card can list multiple transports in remotes. Prefer a local HTTP transport. */
 const cardForProbe = (baseUrl: string, card: JsonObject): JsonObject => {
   const remotes = card["remotes"];
-  if (!isJsonArray(remotes)) return card;
+  const [own] = listedServer(card["transport"]);
+  if (!isJsonArray(remotes) || (own !== undefined && isLocalEndpoint(baseUrl, own.endpoint))) {
+    return card;
+  }
   const listed = Arr.filter(remotes.slice(0, 100), isJsonObject);
   const remote =
     Option.getOrUndefined(
@@ -390,6 +393,68 @@ const cardForProbe = (baseUrl: string, card: JsonObject): JsonObject => {
   return remote === undefined
     ? card
     : { ...card, transport: { type: remote["type"] ?? null, endpoint: remote["url"] ?? null } };
+};
+
+interface ListedServer {
+  readonly type: JsonValue;
+  readonly endpoint: string;
+}
+
+/** The server that an item of a card names, or nothing for an item without a URL. */
+const listedServer = (item: JsonValue | undefined): ReadonlyArray<ListedServer> => {
+  if (!isJsonObject(item)) return [];
+  const endpoint = Arr.findFirst([item["endpoint"], item["url"]], isNonEmptyString);
+  return Option.isSome(endpoint)
+    ? [{ type: item["type"] ?? item["transport"] ?? null, endpoint: endpoint.value }]
+    : [];
+};
+
+/** At most this number of servers per field of a card. */
+const maxListedServers = 100;
+
+const listItems = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
+  isJsonArray(value) ? value.slice(0, maxListedServers) : [];
+
+/** The servers of a card, in the order `transport`, `remotes`, `endpoints`, `mcpServers`. */
+const listedServers = (card: JsonObject): ReadonlyArray<ListedServer> => {
+  const servers = card["mcpServers"];
+  return Arr.flatMap(
+    [
+      card["transport"],
+      ...listItems(card["remotes"]),
+      ...listItems(card["endpoints"]),
+      ...(isJsonObject(servers) ? Arr.take(Rec.values(servers), maxListedServers) : []),
+    ],
+    listedServer,
+  );
+};
+
+/** An absolute URL on the scanned origin, or an absolute path. */
+const isLocalEndpoint = (baseUrl: string, value: string): boolean =>
+  sameOrigin(baseUrl, value) || (Str.startsWith(value, "/") && !Str.startsWith(value, "//"));
+
+const isHttpTransport = (type: JsonValue): boolean =>
+  typeof type === "string" && Str.includes(downcase(type), "http");
+
+/**
+ * The card with the server for the live check in `transport`, and without
+ * `transport` when the card names no server URL. The live check probes only a
+ * streamable HTTP server on the scanned origin, so such a server comes first,
+ * then another server on the origin, then the first server.
+ */
+export const liveProbeCard = (baseUrl: string, card: JsonObject): JsonObject => {
+  const servers = listedServers(card);
+  const local = Arr.filter(servers, (item) => isLocalEndpoint(baseUrl, item.endpoint));
+  const server = Option.getOrUndefined(
+    Option.orElse(
+      Arr.findFirst(local, (item) => isHttpTransport(item.type)),
+      () => Arr.head([...local, ...servers]),
+    ),
+  );
+  const { transport: _transport, endpoints: _endpoints, mcpServers: _servers, ...rest } = card;
+  return server === undefined
+    ? rest
+    : { ...rest, transport: { type: server.type, endpoint: server.endpoint } };
 };
 
 const cardMediaTypes = new Set(["", "application/json", mcpCardMediaType]);
@@ -526,7 +591,10 @@ export const discoverCatalogCard = (
     const { found: partial, seen } = yield* findCatalogCard(baseUrl, domain, refs);
     if (partial?.checkpoint.status === "pass") return partial;
     const legacy = yield* mcpDiscovery(baseUrl, domain);
-    const reserved = legacy.json === null ? undefined : reservedCardUrl(baseUrl, legacy.json);
+    const reserved =
+      legacy.json === null
+        ? undefined
+        : reservedCardUrl(baseUrl, liveProbeCard(baseUrl, legacy.json));
     if (reserved !== undefined && !seen.has(reserved)) {
       const found = yield* readClassifiedCard(
         baseUrl,

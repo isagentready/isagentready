@@ -8162,6 +8162,48 @@
           "De scanner vond minder ARIA-statusattributen (%{states}) dan dynamische widgets (%{widgets}) in de server-HTML, en geen live region (aria-live, of een rol zoals status of alert)."
         ]
       }
+    },
+    {
+      "id": "scanner_the_api_catalog_names_an_api_a0fb0805",
+      "context": null,
+      "msgid": "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus noemt een API-beschrijving op een andere origin. De scanner leest alleen documenten op de gescande origin, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_names_no_api_18f20ffd",
+      "context": null,
+      "msgid": "the OpenAPI document names no API path",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het OpenAPI-document noemt geen API-pad"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_missing_api_path_returns_a_435510fc",
+      "context": null,
+      "msgid": "a missing API path returns a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een API-pad dat niet bestaat geeft een successtatus"
+        ]
+      }
     }
   ]
 }

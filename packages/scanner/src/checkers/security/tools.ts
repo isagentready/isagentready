@@ -11,6 +11,7 @@ import { type Message, detailsOf, message } from "../../messages.ts";
 import { type Form, isRiskyForm, scanSensitiveData } from "../../html-analyzer.ts";
 import { asciiSpace } from "../../regex.ts";
 import { parseUri } from "../../uri.ts";
+import type { CheckerRules } from "../../checker-rules.ts";
 import { type Registration, registrations } from "../../webmcp-registrations.ts";
 import { points } from "./definitions.ts";
 import { headerValue } from "./headers.ts";
@@ -211,9 +212,10 @@ export const checkToolDefinitionSecurity = (
   forms: ReadonlyArray<Form>,
   rawHtml: string,
   headers: Headers,
+  executeRule: CheckerRules["webMcpExecute"] = "property",
 ): Checkpoint => {
   const annotatedForms = Arr.filter(forms, isCurrentWebmcpForm);
-  const tools = Arr.filter(registrations(rawHtml), (tool) => tool.valid);
+  const tools = Arr.filter(registrations(rawHtml, executeRule), (tool) => tool.valid);
   if (annotatedForms.length === 0 && tools.length === 0) {
     return skipCheckpoint("5.10", "Tool Definition Security");
   }

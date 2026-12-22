@@ -63,6 +63,18 @@ export interface CheckerRules {
   readonly protocolBudgets: "time_left" | "fixed";
   /** The surfaces: from a passed checkpoint, or from an advertisement. */
   readonly surfaces: "passed_evidence" | "advertised";
+  /**
+   * 4.5: the fixed paths only, or also an API description that the API catalog
+   * names. A catalog link to another kind of document is then no REST API.
+   */
+  readonly openApiDiscovery: "fixed_paths" | "api_catalog";
+  /**
+   * 4.22: the prefix of all documented paths, or of the API paths only. A web
+   * file such as `/llms.txt` is no API path.
+   */
+  readonly errorProbeBase: "any_path" | "api_paths";
+  /** 4.1 and 5.10: `execute` as a property only, or also as a method of the tool object. */
+  readonly webMcpExecute: "property" | "property_or_method";
   /** 4.5 for an OpenAPI document without operations. */
   readonly openApiWithoutOperations: "pass" | "partial";
   /** 4.4, 4.18, 4.20 and 4.21 share the catalog and server card in this mode. */
@@ -107,6 +119,9 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   semanticStructure: "split",
   protocolBudgets: "time_left",
   surfaces: "passed_evidence",
+  openApiDiscovery: "fixed_paths",
+  errorProbeBase: "any_path",
+  webMcpExecute: "property",
   openApiWithoutOperations: "pass",
   mcpDiscovery: "legacy",
   ap2Extension: "legacy",

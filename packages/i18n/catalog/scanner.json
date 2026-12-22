@@ -170,6 +170,20 @@
       }
     },
     {
+      "id": "scanner_a_missing_api_path_returns_a_435510fc",
+      "context": null,
+      "msgid": "a missing API path returns a success status",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "een API-pad dat niet bestaat geeft een successtatus"
+        ]
+      }
+    },
+    {
       "id": "scanner_a_missing_page_answers_with_a_8b912a1a",
       "context": null,
       "msgid": "A missing page answers with a success status.",
@@ -12884,6 +12898,20 @@
       }
     },
     {
+      "id": "scanner_the_api_catalog_names_an_api_a0fb0805",
+      "context": null,
+      "msgid": "The API catalog names an API description on another origin. The scanner reads only documents on the scanned origin, so this is not measured.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De API-catalogus noemt een API-beschrijving op een andere origin. De scanner leest alleen documenten op de gescande origin, dus dit is niet gemeten."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_api_document_uses_swagger_2_887bfbe1",
       "msgid": "The API document uses Swagger 2.0.",
       "context": null,
@@ -14425,6 +14453,20 @@
         ],
         "nl": [
           "Het OpenAPI-document heeft geen operaties."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_openapi_document_names_no_api_18f20ffd",
+      "context": null,
+      "msgid": "the OpenAPI document names no API path",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "het OpenAPI-document noemt geen API-pad"
         ]
       }
     },
