@@ -409,5 +409,40 @@
     "difference": "paths > /api/v1/monitoring/sites/{site_id}/outcomes > operations > GET > responses > 200 > daily_metrics > items > added",
     "value": ["crawler_identity"],
     "reason": "The same crawler_identity field of OutcomeDailyMetric, in the daily metrics of the outcomes response."
+  },
+  {
+    "difference": "paths > /api/v2/checkpoints > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/checkpoints/{id} > operations > GET > responses > 200 > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/methodology > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "paths > /api/v2/methodology/{version} > operations > GET > responses > 200 > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > CheckpointDefinition > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > CheckpointList > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
+  },
+  {
+    "difference": "components > schemas > MethodologyDocument > checkpoints > items > added",
+    "value": ["scope"],
+    "reason": "New optional property of a checkpoint definition: what the checkpoint judges under methodology 2027-01 (page, origin or site)."
   }
 ]

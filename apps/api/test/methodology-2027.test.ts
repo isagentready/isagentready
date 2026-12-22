@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { ReportV4 } from "@isagentready/report/next/report-v4";
-import { ScoringDocument } from "@isagentready/report/schema";
+import { MethodologyDocument, ScoringDocument } from "@isagentready/report/schema";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
@@ -167,6 +168,27 @@ describe("the methodology documents of 2027-01", () => {
         expect(status).toBe(200);
         expect(Result.isSuccess(Schema.decodeUnknownResult(ScoringDocument)(body))).toBe(true);
         expect(field(field(body, "category_weights"), "access_discovery")).toBe(0.35);
+      }),
+    ),
+  );
+
+  it.live("give each checkpoint of 2027-01 its scope, and no scope before 2027-01", () =>
+    run(
+      Effect.gen(function* () {
+        const definitions = (path: string) =>
+          Effect.gen(function* () {
+            const { body } = yield* get(path);
+            return (yield* Schema.decodeUnknownEffect(MethodologyDocument)(body)).checkpoints;
+          });
+        const current = yield* definitions("/api/v2/methodology/2027-01");
+        const scopes = Arr.map(current, ({ id, scope }) => [id, scope]);
+        expect(scopes).toEqual(
+          Arr.map(version202701.checkpoints, ({ stableId, scope }) => [stableId, scope]),
+        );
+        const one = yield* get("/api/v2/checkpoints/ia.meta-robots");
+        expect(field(one.body, "scope")).toBe("page");
+        const older = yield* definitions("/api/v2/methodology/2026-10-30");
+        expect(Arr.filter(older, (definition) => "scope" in definition)).toEqual([]);
       }),
     ),
   );

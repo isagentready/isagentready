@@ -137,6 +137,7 @@ const definitionOf = (base: CheckpointCatalog, rule: VersionCheckpoint): Definit
     name: named === undefined ? source.name : named[0],
     i18n: { nl: { ...source.i18n.nl, name: named === undefined ? source.i18n.nl.name : named[1] } },
     score_role: coarseRole(rule.role),
+    scope: rule.scope,
     applicability: applicabilityOf(rule),
     methodology_version: methodology202701,
     detail_url: `${detailPrefix(source)}${rule.stableId}`,
