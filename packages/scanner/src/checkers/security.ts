@@ -19,7 +19,7 @@ import { labelExplainer, isCurrentDeclarative } from "./agent-protocols/web-mcp.
 import { hasWebMcpSignal } from "./agent-protocols.ts";
 import { checkAgentAuthMetadata } from "./security/agent-auth-metadata.ts";
 import { extractBaseUrl, extractDomain } from "../helpers.ts";
-import { extractForms, parseHtml } from "../html-analyzer.ts";
+import { extractForms, type HtmlDocument, parseHtml } from "../html-analyzer.ts";
 import { checkAuth, fetchAuthDocuments } from "./security/auth.ts";
 import { detectAuthSignals } from "./security/auth-signals.ts";
 import { checkCors } from "./security/cors.ts";
@@ -121,34 +121,54 @@ const autosubmitRisk = (input: CheckerInput, checkpoint: Checkpoint): Checkpoint
       }
     : checkpoint;
 
+/**
+ * 5.7 and the auth checkpoints. They probe the origin, so a page target gets
+ * neither and sends no request.
+ */
+const originCheckpoints = (
+  input: CheckerInput,
+  doc: HtmlDocument,
+): Effect.Effect<
+  { readonly cors: ReadonlyArray<Checkpoint>; readonly auth: ReadonlyArray<Checkpoint> },
+  never,
+  Fetcher
+> => {
+  if (input.target === "page") {
+    return Effect.succeed({ cors: [], auth: [] });
+  }
+  const baseUrl = extractBaseUrl(input.url);
+  const pageUrl = input.fetchResult.final_url;
+  const authSignals = detectAuthSignals(input.headers, doc, pageUrl);
+  // The CORS probe and the auth documents are independent fetches: run them at the same time.
+  return Effect.all(
+    {
+      cors: Effect.map(
+        checkCors(pageUrl, extractDomain(input.url), input.surfaces, input.apiEndpoint),
+        Arr.of,
+      ),
+      auth: authCheckpoints(input, baseUrl, authSignals),
+    },
+    { concurrency: "unbounded" },
+  );
+};
+
 export const securityChecker: Checker = {
   category: "security",
   check: (input) =>
     Effect.gen(function* () {
-      const baseUrl = extractBaseUrl(input.url);
-      const domain = extractDomain(input.url);
-      const pageUrl = input.fetchResult.final_url;
       // `HtmlAnalyzer.parse/1` accepts every string, so the document is never nil.
       const doc = parseHtml(input.html) ?? [];
-      const authSignals = detectAuthSignals(input.headers, doc, pageUrl);
       // 5.10 and 5.11 read the same forms; the label lookup of each field is costly.
       const forms = extractForms(doc);
       const declarative = input.rules.webMcpLabels === "explainer" && isCurrentDeclarative(doc);
-      // The CORS probe and the auth documents are independent fetches: run them at the same time.
-      const [cors, auth] = yield* Effect.all(
-        [
-          checkCors(pageUrl, domain, input.surfaces, input.apiEndpoint),
-          authCheckpoints(input, baseUrl, authSignals),
-        ],
-        { concurrency: "unbounded" },
-      );
+      const { cors, auth } = yield* originCheckpoints(input, doc);
       const checkpoints = [
-        checkHttps(input.fetchResult, domain),
+        checkHttps(input.fetchResult, extractDomain(input.url)),
         checkHsts(input.headers),
         checkCsp(input.headers),
         checkXcto(input.headers),
         checkFrameProtection(input.headers),
-        cors,
+        ...cors,
         checkReferrerPolicy(input.headers),
         labelExplainer(checkToolDefinitionSecurity(forms, input.html, input.headers), declarative),
         labelExplainer(autosubmitRisk(input, checkAutosubmitRisk(forms)), declarative),
