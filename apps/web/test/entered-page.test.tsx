@@ -111,7 +111,12 @@ describe("a posted URL with a path", () => {
     const page = { url: "https://bücher.example/news", path_text: "/news" };
     const check = (): ReturnType<ApiClient["scanTarget"]> =>
       Promise.resolve({ ok: true, data: { ...target, domain: "bücher.example", page } });
-    for (const domain of ["bücher.example", "xn--bcher-kva.example"]) {
+    for (const domain of [
+      "bücher.example",
+      "xn--bcher-kva.example",
+      "www.bücher.example",
+      "BÜCHER.example.",
+    ]) {
       const query = { url: page.url, domain };
       expect(await enteredPageOf(apiOf(check), query, visitor, "isagentready")).toEqual(page);
     }
@@ -124,6 +129,11 @@ describe("a posted URL with a path", () => {
     const long = `https://example.com/${"./".repeat(1_013)}abother`;
     expect(enteredUrl(long)).toBe(long);
     expect(enteredUrl("a".repeat(9_000)).length).toBeGreaterThan(2_048);
+    // The API trims the URL, so white space at the cut must not make it short again.
+    const spaces = `https://example.com/guide${" ".repeat(9_000)}x`;
+    expect(enteredUrl(spaces).trim().length).toBeGreaterThan(2_048);
+    expect(enteredUrl(spaces).length).toBeLessThan(5_000);
+    expect(enteredUrl(`  example.com${" ".repeat(9_000)}`)).toBe("example.com");
     expect(enteredUrl(undefined)).toBe("");
   });
 

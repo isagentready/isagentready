@@ -43,7 +43,14 @@ const reportStart = (origin: ScanOrigin | undefined, locale: string, start: Scan
   }
 };
 
-const currentPath = (): string => `${window.location.pathname}${window.location.search}`;
+/** How a path of this site differs from the page that the visitor sees. */
+const pathChange = (path: string): "none" | "query" | "page" => {
+  const { pathname, search } = new URL(path, window.location.href);
+  if (pathname !== window.location.pathname) {
+    return "page";
+  }
+  return search === window.location.search ? "none" : "query";
+};
 
 const formUrl = (form: HTMLFormElement): string => {
   const value = new FormData(form).get("scan[url]");
@@ -128,6 +135,16 @@ export const ScanEntryForm = ({ locale, origin, ...rest }: ScanEntryFormProps): 
       clearTimeout(timer.current);
     };
   }, []);
+  /** Opens the page of a scan. The router keeps the data of a page when only the query changes. */
+  const openScan = async (path: string): Promise<void> => {
+    const change = pathChange(path);
+    if (change !== "none") {
+      await navigate({ href: path });
+    }
+    if (change !== "page") {
+      await router.invalidate();
+    }
+  };
   const check = (url: string): void => {
     clearTimeout(timer.current);
     checkSeq.current += 1;
@@ -184,9 +201,7 @@ export const ScanEntryForm = ({ locale, origin, ...rest }: ScanEntryFormProps): 
                 return;
               }
               const target = enteredPath(locale, start.domain, start.page);
-              const transition =
-                currentPath() === target ? router.invalidate() : navigate({ href: target });
-              void transition
+              void openScan(target)
                 .catch(() => {
                   setFeedback(errorFeedback(scanStartError({ kind: "failed" })));
                 })

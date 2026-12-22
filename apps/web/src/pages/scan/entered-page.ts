@@ -20,9 +20,14 @@ export const siteOf = (request: Request): ScanPageSite =>
 /** Twice the limit of the API. A URL that is cut here stays too long, so the API refuses it. */
 const MAX_INPUT_LENGTH = 4_096;
 
-/** The URL of a visitor, bounded. A shorter bound can turn a refused URL into another page. */
-export const enteredUrl = (value: unknown): string =>
-  typeof value === "string" ? value.slice(0, MAX_INPUT_LENGTH) : "";
+/**
+ * The URL of a visitor, bounded. A URL that is cut must stay refused, not become another page. The
+ * API trims it, so a cut URL ends with its last character, which is no white space.
+ */
+export const enteredUrl = (value: unknown): string => {
+  const url = typeof value === "string" ? value.trim() : "";
+  return url.length <= MAX_INPUT_LENGTH ? url : `${url.slice(0, MAX_INPUT_LENGTH)}${url.slice(-1)}`;
+};
 
 /** The URL check of a site. The WebMCP Audit site has no page scans, so it gets no page. */
 export const checkUrl = async (
@@ -39,10 +44,14 @@ export const checkUrl = async (
   return { ok: true, data: target };
 };
 
-/** The ASCII form of a domain: an old scan can have `xn--` where the URL check gives Unicode. */
-const asciiDomain = (domain: string): string => {
+/**
+ * One form for each name of a site. The domain of a scan page comes from its path, which can have
+ * `www.`, a last dot or `xn--`. The URL check gives the domain without them, in Unicode.
+ */
+const siteDomain = (domain: string): string => {
   const url = `https://${domain}/`;
-  return URL.canParse(url) ? new URL(url).hostname : domain;
+  const host = URL.canParse(url) ? new URL(url).hostname : domain;
+  return host.replace(/^(?:www\.)+/, "").replace(/\.$/, "");
 };
 
 /**
@@ -59,9 +68,7 @@ export const enteredPageOf = async (
     return null;
   }
   const result = await checkUrl(api, query.url, visitor, site);
-  return result.ok &&
-    result.data.ok &&
-    asciiDomain(result.data.domain) === asciiDomain(query.domain)
+  return result.ok && result.data.ok && siteDomain(result.data.domain) === siteDomain(query.domain)
     ? (result.data.page ?? null)
     : null;
 };

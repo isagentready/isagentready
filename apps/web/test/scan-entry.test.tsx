@@ -233,6 +233,19 @@ describe("ScanEntryForm", () => {
     });
     expect(invalidateMock).toHaveBeenCalledTimes(1);
 
+    // The scan page keeps its data when only the query of the URL changes.
+    navigateMock.mockClear();
+    window.history.replaceState({}, "", "/en/scan/example.org?utm_source=newsletter");
+    await act(async () => {
+      container
+        .querySelector<HTMLFormElement>("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(navigateMock).toHaveBeenCalledWith({ href: "/en/scan/example.org" });
+    expect(invalidateMock).toHaveBeenCalledTimes(2);
+    window.history.replaceState({}, "", "/en/scan/example.org");
+
     invalidateMock.mockRejectedValueOnce(new Error("network"));
     await act(async () => {
       container

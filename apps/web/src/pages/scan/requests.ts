@@ -17,7 +17,7 @@ import { internalApi } from "../../server/internal-api.ts";
 import { isSameSitePost } from "../../server/site-audits.ts";
 import { pageScanLimitText, scanLimitText, scanUrlError } from "./copy.ts";
 import { leadStateOf } from "./lead-form.tsx";
-import { siteOf, startEnteredScan } from "./entered-page.ts";
+import { enteredUrl, siteOf, startEnteredScan } from "./entered-page.ts";
 import { enteredPath, pageScanPath } from "./paths.ts";
 import { pageScanQueryOf, parseScanPath } from "./route-data.ts";
 import type { ScanPost } from "./scan-page.tsx";
@@ -232,7 +232,7 @@ const pageScanPost = async <R>(
   if (siteOf(request) === "webmcpaudit") {
     return render(pageScanPostOf({ kind: "not-found" }, "", false));
   }
-  const value = text(form, "scan[url]", 4_096);
+  const value = enteredUrl(form.get("scan[url]"));
   const rescan = text(form, "rescan", 4) === "1" && parseScanPath(params._splat).kind === "page";
   const start = await api.startPageScan(value, visitorOf(request));
   if ((start.kind === "started" || start.kind === "cooldown") && start.scanId !== null) {
@@ -250,7 +250,7 @@ const scanPost = async <R>(
   render: Render<R>,
   api: ApiClient,
 ): Promise<Response | R> => {
-  const value = text(form, "scan[url]", 4_096);
+  const value = enteredUrl(form.get("scan[url]"));
   const rescan = text(form, "rescan", 4) === "1" && parseScanPath(params._splat).kind !== "invalid";
   const start = await startEnteredScan(api, value, visitorOf(request), siteOf(request));
   if (start.kind === "started" || (start.kind === "cooldown" && !rescan)) {
