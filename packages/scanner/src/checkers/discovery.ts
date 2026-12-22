@@ -151,6 +151,7 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
     const baseUrl = extractBaseUrl(url);
     const homepageBaseUrl = extractBaseUrl(finalUrl);
     const domain = extractDomain(url);
+    const exampleUrl = `https://${domain}/`;
     const sitemapDomain = parseUri(homepageBaseUrl).host ?? domain;
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
@@ -174,13 +175,16 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
 
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
-        [checkLinkHeaders(finalUrl, html, headers, domain, hasApiSurface(input.surfaces)), "1.9"],
+        [
+          checkLinkHeaders(finalUrl, html, headers, exampleUrl, hasApiSurface(input.surfaces)),
+          "1.9",
+        ],
         [
           checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain, input.rules.evidenceTexts),
           "1.3",
         ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
-        [checkContentNegotiation(finalUrl, html, headers, domain), "1.7"],
+        [checkContentNegotiation(finalUrl, html, headers, exampleUrl), "1.7"],
         [checkAgentsMd(baseUrl, domain), "1.11"],
         [checkContentContracts(baseUrl, html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
@@ -209,7 +213,7 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
         input.pageStatus,
         html,
         headers,
-        domain,
+        exampleUrl,
         input.rules.botAccess,
         input.pageFailure,
       ),

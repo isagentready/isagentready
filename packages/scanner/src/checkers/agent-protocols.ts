@@ -583,11 +583,7 @@ const stageOne = (context: Context, budget: number) => {
         budget,
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
-      externalJs: withBudget(
-        externalJs(scriptUrls(input.html, baseUrl), rules.webMcpLabels === "explainer"),
-        budget,
-        (): ExternalJs => "none",
-      ),
+      externalJs: externalScripts(input, baseUrl, budget),
     },
     { concurrency: "unbounded" },
   ).pipe(Effect.map(({ documents, ...rest }) => ({ ...rest, ...documents })));
@@ -648,6 +644,30 @@ const appsStage = (
     : Effect.succeed(probeTimeoutCheckpoint(rules, "4.25", timeoutMaxScores.mcpApps));
 };
 
+/** The scripts of the page that 4.1 reads, within the budget. */
+const externalScripts = (input: CheckerInput, baseUrl: string, budget: number) =>
+  withBudget(
+    externalJs(scriptUrls(input.html, baseUrl), input.rules.webMcpLabels === "explainer"),
+    budget,
+    (): ExternalJs => "none",
+  );
+
+/** The WebMCP checkpoints of the page: 4.1, 4.7 and 4.9. */
+const webMcpCheckpoints = (
+  input: CheckerInput,
+  doc: HtmlDocument,
+  external: ExternalJs,
+): readonly [Checkpoint, Checkpoint, Checkpoint] => {
+  const declarative = isCurrentDeclarative(doc);
+  const explainer = input.rules.webMcpLabels === "explainer";
+  const [formQuality, surfaceCoverage] = webMcpQuality(doc, declarative);
+  return [
+    mergeExternalJs(webMcpDeclarative(input.html, doc, explainer), external),
+    labelExplainer(formQuality, explainer && declarative),
+    labelExplainer(surfaceCoverage, explainer),
+  ];
+};
+
 /** 4.1 to 4.24 in the order of the Elixir checker. */
 const baseCheckpoints = (
   context: Context,
@@ -656,17 +676,15 @@ const baseCheckpoints = (
   docsLink: Checkpoint,
 ): ReadonlyArray<Checkpoint> => {
   const { modules, doc, input } = context;
-  const declarative = isCurrentDeclarative(doc);
-  const explainer = input.rules.webMcpLabels === "explainer";
-  const [formQuality, surfaceCoverage] = webMcpQuality(doc, declarative);
+  const [webMcp, formQuality, surfaceCoverage] = webMcpCheckpoints(input, doc, first.externalJs);
   return [
-    mergeExternalJs(webMcpDeclarative(input.html, doc, explainer), first.externalJs),
+    webMcp,
     first.a2a.checkpoint,
     first.mcp.checkpoint,
     first.openapi.checkpoint,
     first.agentsJson,
-    labelExplainer(formQuality, explainer && declarative),
-    labelExplainer(surfaceCoverage, explainer),
+    formQuality,
+    surfaceCoverage,
     first.apiCatalog,
     first.skills,
     first.x402,

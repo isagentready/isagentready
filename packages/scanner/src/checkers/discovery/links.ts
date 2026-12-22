@@ -48,7 +48,7 @@ const maxLinkEntries = 64;
 const maxDiscoveryResources = 3;
 const discoveryFiles = ["llms.txt", "llms-full.txt", "agents.md", "openapi.json"];
 
-const linkHeadersCodeExample = (domain: string): string => `# Nginx
+const linkHeadersCodeExample = (exampleUrl: string): string => `# Nginx
 add_header Link '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc", </sitemap.xml>; rel="sitemap"' always;
 
 # Phoenix / Plug
@@ -64,7 +64,7 @@ defp put_link_headers(conn, _opts) do
   )
 end
 
-# Test: curl -I https://${domain}/ | grep -i '^link:'`;
+# Test: curl -I ${exampleUrl} | grep -i '^link:'`;
 
 /** `Path.basename/1`: the last segment, without trailing slashes. */
 const basename = (path: string): string => {
@@ -316,7 +316,7 @@ const checkApiLinkHeaders = (
   url: string,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const candidates = Arr.flatMap(
@@ -360,22 +360,22 @@ const checkApiLinkHeaders = (
         "An API surface is present, but no api-catalog, service-desc, or service-doc Link target could be verified.",
       recommendation:
         "Advertise a reachable API catalog, service description, or service documentation resource with an RFC 8288 Link header.",
-      code_example: linkHeadersCodeExample(domain),
+      code_example: linkHeadersCodeExample(exampleUrl),
     };
   });
 
-/** `check_link_headers/6`: checkpoint 1.9. */
+/** `check_link_headers/6`: checkpoint 1.9. `exampleUrl` is the URL argument of the example command. */
 export const checkLinkHeaders = (
   url: string,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
   apiSurface: boolean,
 ): Effect.Effect<Checkpoint, never, Fetcher> =>
   Effect.gen(function* () {
     const evidence = yield* discoveryLinkEvidence(url, html, headers);
     if (apiSurface) {
-      const checkpoint = yield* checkApiLinkHeaders(url, html, headers, domain);
+      const checkpoint = yield* checkApiLinkHeaders(url, html, headers, exampleUrl);
       const observed = checkpoint.observed;
       return {
         ...checkpoint,

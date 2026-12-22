@@ -485,7 +485,7 @@ const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
 /** `check_bot_http_access/2`. */
 const botHttpAccess = (
   status: number,
-  domain: string,
+  exampleUrl: string,
   rule: CheckerRules["botAccess"],
   failure: PageFailure | undefined,
 ): Checkpoint => {
@@ -529,7 +529,7 @@ const botHttpAccess = (
       details: "Page returned HTTP %{status}.",
       details_bindings: bindings,
       recommendation: "Ensure your page returns a successful HTTP status (200) for bot requests.",
-      code_example: `# Verify your page is accessible to bots:\ncurl -A "Mozilla/5.0 (compatible; GPTBot/1.0)" https://${domain}/`,
+      code_example: `# Verify your page is accessible to bots:\ncurl -A "Mozilla/5.0 (compatible; GPTBot/1.0)" ${exampleUrl}`,
     };
   }
   return {
@@ -560,17 +560,20 @@ const attachThrottling = (checkpoint: Checkpoint, status: number, headers: Heade
       };
 };
 
-/** `check_bot_access/4`: checkpoint 1.8 before the missing-path evidence. */
+/**
+ * `check_bot_access/4`: checkpoint 1.8 before the missing-path evidence.
+ * `exampleUrl` is the URL argument of the example command.
+ */
 export const checkBotAccess = (
   status: number,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
   rule: CheckerRules["botAccess"] = "elixir",
   failure?: PageFailure,
 ): Checkpoint => {
   const checkpoint = attachThrottling(
-    botHttpAccess(status, domain, rule, failure),
+    botHttpAccess(status, exampleUrl, rule, failure),
     status,
     headers,
   );
