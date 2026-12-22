@@ -44,6 +44,7 @@ interface StartGate {
    * the gate at its first `ready` call, so a rise shows that a container of
    * that runner started. The tool runner asks on `/tool-runner`.
    */
+  readonly closeToolsFor: (millis: number) => Effect.Effect<void>;
   readonly asked: (path: string) => Effect.Effect<number>;
   /** The requests of the fixture relay, in the order of arrival. */
   readonly relayed: Effect.Effect<ReadonlyArray<RelayedRequest>>;
@@ -143,6 +144,7 @@ const relayAnswer = (request: RelayedRequest, proof: string): string => {
 /** Starts the gate at `SCAN_RUNNER_STARTUP_GATE` for the scope (`laneServers.ts`). */
 export const startGate: Effect.Effect<StartGate, never, Scope.Scope> = Effect.gen(function* () {
   const status = { proof: "", quotaTime: yield* Clock.currentTimeMillis };
+  let toolsClosedUntil = 0;
   let isClosed = (_path: string): boolean => false;
   const relayed: Array<RelayedRequest> = [];
   const asked = new Map<string, number>();
@@ -153,7 +155,8 @@ export const startGate: Effect.Effect<StartGate, never, Scope.Scope> = Effect.ge
       const path = Str.split(text, " ")[1] ?? "/";
       if (!Str.startsWith(RELAY_PREFIX)(path)) {
         asked.set(path, (asked.get(path) ?? 0) + 1);
-        const state = isClosed(path) ? "closed" : "open";
+        const stalled = path === "/tool-runner" && Date.now() < toolsClosedUntil;
+        const state = stalled || isClosed(path) ? "closed" : "open";
         socket.end(answer(path === "/quota-time" ? String(status.quotaTime) : state));
         return;
       }
@@ -179,6 +182,10 @@ export const startGate: Effect.Effect<StartGate, never, Scope.Scope> = Effect.ge
     closeOnly: (closedPath) =>
       Effect.sync(() => {
         isClosed = (path) => path === closedPath;
+      }),
+    closeToolsFor: (millis) =>
+      Effect.sync(() => {
+        toolsClosedUntil = Date.now() + millis;
       }),
     asked: (path) => Effect.sync(() => asked.get(path) ?? 0),
     relayed: Effect.sync(() => [...relayed]),

@@ -242,6 +242,20 @@ test(
   }),
 );
 
+test(
+  "PROOF A control: a waiting tool run with a free scanner, must PASS",
+  Effect.gen(function* () {
+    const { apiUrl } = yield* context;
+    const reply = yield* runTool(
+      apiUrl,
+      "robots-txt-tester/fetch",
+      { url: "tools.fixture.test", path: "/wait-for-scanner" },
+      "198.51.100.40",
+    );
+    expect(reply.status).toBe(200);
+  }),
+);
+
 /**
  * The gate stays closed for the scan runner, so the scans cannot end during the tool run. The
  * first scan holds the only slot of the scanner (`SCAN_RUNNER_CAPACITY`), and the other scans
@@ -272,6 +286,121 @@ test(
     // The tool run finished before any slow scan.
     const busy = yield* Effect.all(
       Arr.makeBy(4, (index) => getScan(apiUrl, `slow-${index}.fixture.test`)),
+    );
+    expect(Arr.map(busy, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The scans would hold the scanner for the next tests: cancel them.
+    yield* Effect.forEach(
+      scans,
+      (scan) => cancelScan(apiUrl, textOf(scan.body["id"]), textOf(scan.body["cancel_token"])),
+      { discard: true },
+    );
+  }).pipe(Effect.ensuring(Effect.flatMap(context, ({ gate }) => gate.open))),
+);
+
+/**
+ * The gate stays closed for the scan runner, so the scans cannot end during the tool run. The
+ * first scan holds the only slot of the scanner (`SCAN_RUNNER_CAPACITY`), and the other scans
+ * wait for it. A container that is not ready uses no attempt of the scan, and the scan keeps
+ * its slot for 40 tries. Thus a slow start of the tool runner cannot outlast the scans, and a
+ * tool run that waits for the scanner cannot complete.
+ */
+test(
+  "PROOF B new test, tool start stalled 70 s, must PASS",
+  Effect.gen(function* () {
+    const { apiUrl, gate } = yield* context;
+    yield* gate.closeOnly(gatePaths.scan);
+    const before = yield* gate.asked(gatePaths.scan);
+    const scans = yield* Effect.all(
+      Arr.makeBy(4, (index) => postScan(apiUrl, `slow-${20 + index}.fixture.test`)),
+      { concurrency: "unbounded" },
+    );
+    expect(Arr.map(scans, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The container of a scan starts after the scan got the slot.
+    yield* runnerStarted(gate, "scan", before);
+    yield* gate.closeToolsFor(70000);
+    const robots = yield* runTool(
+      apiUrl,
+      "robots-txt-tester/fetch",
+      { url: "tools.fixture.test", path: null },
+      "198.51.100.41",
+    );
+    expect(robots.status).toBe(200);
+    // The tool run finished before any slow scan.
+    const busy = yield* Effect.all(
+      Arr.makeBy(4, (index) => getScan(apiUrl, `slow-${20 + index}.fixture.test`)),
+    );
+    expect(Arr.map(busy, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The scans would hold the scanner for the next tests: cancel them.
+    yield* Effect.forEach(
+      scans,
+      (scan) => cancelScan(apiUrl, textOf(scan.body["id"]), textOf(scan.body["cancel_token"])),
+      { discard: true },
+    );
+  }).pipe(Effect.ensuring(Effect.flatMap(context, ({ gate }) => gate.open))),
+);
+
+test(
+  "PROOF D old test, tool start stalled 32 s, must FAIL with 404",
+  Effect.gen(function* () {
+    const { apiUrl, gate } = yield* context;
+    const scans = yield* Effect.all(
+      Arr.makeBy(4, (index) => postScan(apiUrl, `slow-${60 + index}.fixture.test`)),
+      { concurrency: "unbounded" },
+    );
+    expect(Arr.map(scans, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    yield* gate.closeToolsFor(32000);
+    const robots = yield* runTool(
+      apiUrl,
+      "robots-txt-tester/fetch",
+      { url: "tools.fixture.test", path: null },
+      "198.51.100.43",
+    );
+    expect(robots.status).toBe(200);
+    // The tool run finished before any slow scan: each holds the scanner until its deadline,
+    // three attempts each.
+    const busy = yield* Effect.all(
+      Arr.makeBy(4, (index) => getScan(apiUrl, `slow-${60 + index}.fixture.test`)),
+    );
+    expect(Arr.map(busy, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The scans would hold the scanner for the next tests: cancel them.
+    yield* Effect.forEach(
+      scans,
+      (scan) => cancelScan(apiUrl, textOf(scan.body["id"]), textOf(scan.body["cancel_token"])),
+      { discard: true },
+    );
+  }),
+);
+
+/**
+ * The gate stays closed for the scan runner, so the scans cannot end during the tool run. The
+ * first scan holds the only slot of the scanner (`SCAN_RUNNER_CAPACITY`), and the other scans
+ * wait for it. A container that is not ready uses no attempt of the scan, and the scan keeps
+ * its slot for 40 tries. Thus a slow start of the tool runner cannot outlast the scans, and a
+ * tool run that waits for the scanner cannot complete.
+ */
+test(
+  "PROOF C new test, tool run waits for the scanner, must FAIL with 503",
+  Effect.gen(function* () {
+    const { apiUrl, gate } = yield* context;
+    yield* gate.closeOnly(gatePaths.scan);
+    const before = yield* gate.asked(gatePaths.scan);
+    const scans = yield* Effect.all(
+      Arr.makeBy(4, (index) => postScan(apiUrl, `slow-${40 + index}.fixture.test`)),
+      { concurrency: "unbounded" },
+    );
+    expect(Arr.map(scans, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The container of a scan starts after the scan got the slot.
+    yield* runnerStarted(gate, "scan", before);
+    const robots = yield* runTool(
+      apiUrl,
+      "robots-txt-tester/fetch",
+      { url: "tools.fixture.test", path: "/wait-for-scanner" },
+      "198.51.100.42",
+    );
+    expect(robots.status).toBe(200);
+    // The tool run finished before any slow scan.
+    const busy = yield* Effect.all(
+      Arr.makeBy(4, (index) => getScan(apiUrl, `slow-${40 + index}.fixture.test`)),
     );
     expect(Arr.map(busy, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
     // The scans would hold the scanner for the next tests: cancel them.

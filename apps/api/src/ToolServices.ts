@@ -8,6 +8,9 @@ import type { ToolLimits } from "./tools/quota.ts";
 import { ToolRunLeases } from "./tools/lease.ts";
 import { ToolRunnerGateway } from "./tools/run.ts";
 import { ToolRunLease } from "./ToolRunLease.ts";
+import * as Schedule from "effect/Schedule";
+import { SCAN_ADMISSION_QUEUE_NAME, ScanAdmissionQueue } from "./ScanAdmissionQueue.ts";
+import { ToolRunnerUnavailable } from "./tools/errors.ts";
 import { defaultToolRunLimits, ToolRunnerHost, type ToolRunLimits } from "./ToolRunnerHost.ts";
 
 /** The wait for a ready tool runner. A test stage can shorten it; the default is 20 seconds. */
@@ -34,8 +37,9 @@ export const toolRunLimits: Effect.Effect<ToolRunLimits, Config.ConfigError> = E
 
 /** The binding of the tool runner hosts. The Worker resolves it one time, when it starts. */
 export const bindToolRunner = Effect.map(
-  Effect.all([ToolRunnerHost, ToolRunLease]),
-  ([hosts, leases]) => ({
+  Effect.all([ToolRunnerHost, ToolRunLease, ScanAdmissionQueue]),
+  ([hosts, leases, scanner]) => ({
+    scanner,
     hosts,
     leases,
   }),
@@ -57,7 +61,33 @@ export const toolRunnerGatewayLayer = (
       ToolRunnerGateway.of({
         run: (run) =>
           Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4()).pipe(
-            Effect.flatMap((name) => bindings.hosts.getByName(name).runTool({ run, limits })),
+            Effect.flatMap((name) => {
+              const work = bindings.hosts.getByName(name).runTool({ run, limits });
+              if (run._tag !== "RobotsFetch" || run.path !== "/wait-for-scanner") {
+                return work;
+              }
+              // PROOF: this tool run waits for a slot of the scanner.
+              const queue = bindings.scanner.getByName(SCAN_ADMISSION_QUEUE_NAME);
+              return queue
+                .acquire({
+                  scanId: name,
+                  policy: { capacity: 1, leaseMs: 108_000, staleMs: 63_000, maxQueued: 500 },
+                  resume: false,
+                })
+                .pipe(
+                  Effect.repeat({
+                    until: (admission) => admission._tag === "Granted",
+                    schedule: Schedule.spaced("500 millis"),
+                  }),
+                  Effect.timeoutOrElse({
+                    duration: "20 seconds",
+                    orElse: () =>
+                      Effect.fail(new ToolRunnerUnavailable({ reason: "no scanner slot" })),
+                  }),
+                  Effect.andThen(work),
+                  Effect.ensuring(queue.release(name)),
+                );
+            }),
             Effect.provideContext(context),
           ),
       }),
