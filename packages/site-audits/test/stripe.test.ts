@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
 import * as TestClock from "effect/testing/TestClock";
+import type { JsonValue } from "@isagentready/scanner/json";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { concat, utf8 } from "../src/Crypto.ts";
 import { CheckoutUnavailable, InvalidSignature } from "../src/Errors.ts";
@@ -13,6 +14,7 @@ import {
   checkoutSessionForm,
   classifyEvent,
   isTrustedCheckoutUrl,
+  maxSignatureHeaderBytes,
   maxWebhookBodyBytes,
   StripeCheckout,
   stripeCheckoutLayer,
@@ -109,6 +111,58 @@ describe("verifyStripeEvent", () => {
       }
     }),
   );
+
+  it.effect("ignores a header element without a value", () =>
+    Effect.gen(function* () {
+      const header = yield* signature(body, now);
+      expect((yield* verify(body, `t,${header},v1`)).id).toBe("evt_paid");
+    }),
+  );
+
+  it.effect("accepts a body and a header at their size limits", () =>
+    Effect.gen(function* () {
+      const event = '{"id":"evt_paid","type":"checkout.session.completed"}';
+      const largest = utf8(event + Str.repeat(" ", maxWebhookBodyBytes - event.length));
+      expect(largest).toHaveLength(maxWebhookBodyBytes);
+      const header = yield* signature(largest, now);
+      expect((yield* verify(largest, header)).id).toBe("evt_paid");
+      const padded = `${header},${Str.repeat("x", maxSignatureHeaderBytes - header.length - 1)}`;
+      expect(padded).toHaveLength(maxSignatureHeaderBytes);
+      expect((yield* verify(largest, padded)).id).toBe("evt_paid");
+    }),
+  );
+
+  it.effect("accepts an event id of 1 to 255 bytes and reads a missing data object as null", () =>
+    Effect.gen(function* () {
+      for (const [json, id] of [
+        ['{"id":"e","type":"x","data":null}', "e"],
+        [`{"id":"${Str.repeat("e", 255)}","type":"x","data":{"object":[1]}}`, Str.repeat("e", 255)],
+      ] as const) {
+        const bytes = utf8(json);
+        expect(yield* verify(bytes, yield* signature(bytes, now))).toEqual({
+          id,
+          type: "x",
+          object: null,
+        });
+      }
+      const numeric = utf8('{"id":12345,"type":"x"}');
+      expect(yield* Effect.flip(verify(numeric, yield* signature(numeric, now)))).toEqual(
+        new InvalidSignature(),
+      );
+    }),
+  );
+
+  it.effect("skips an empty secret in the list of secrets", () =>
+    Effect.gen(function* () {
+      const header = yield* signature(body, now);
+      const withEmpty = [Redacted.make(""), ...secrets];
+      const verified = yield* Effect.andThen(
+        TestClock.setTime(now * 1000),
+        verifyStripeEvent(body, header, withEmpty),
+      );
+      expect(verified.id).toBe("evt_paid");
+    }),
+  );
 });
 
 describe("classifyEvent", () => {
@@ -130,6 +184,42 @@ describe("classifyEvent", () => {
       kind: "ignored",
       eventId: "evt",
     });
+  });
+});
+
+describe("classifyEvent rules", () => {
+  const paid = { id: "cs_1", payment_status: "paid", mode: "payment" };
+  const paidWith = (fields: Readonly<Record<string, JsonValue>>) =>
+    classifyEvent({
+      id: "evt",
+      type: "checkout.session.completed",
+      object: { ...paid, ...fields },
+    });
+
+  it("keeps a payment intent of 1 to 255 bytes and a text session id only", () => {
+    expect(paidWith({ payment_intent: Str.repeat("p", 255) })).toMatchObject({
+      paymentIntentId: Str.repeat("p", 255),
+    });
+    for (const intent of [Str.repeat("p", 256), "", 7]) {
+      expect(paidWith({ payment_intent: intent })).toMatchObject({ paymentIntentId: null });
+    }
+    expect(paidWith({ id: 1, payment_intent: "pi" })).toMatchObject({
+      kind: "paid_session",
+      checkoutId: null,
+    });
+  });
+
+  it("reads a refund only from charge.refunded with a payment intent", () => {
+    const ignored = { kind: "ignored", eventId: "evt" };
+    expect(
+      classifyEvent({ id: "evt", type: "charge.refunded", object: { payment_intent: "pi" } }),
+    ).toEqual({ kind: "refunded", eventId: "evt", paymentIntentId: "pi" });
+    expect(classifyEvent({ id: "evt", type: "charge.refunded", object: { id: "ch" } })).toEqual(
+      ignored,
+    );
+    for (const type of ["payment_intent.succeeded", "charge.succeeded", "charge.dispute.created"]) {
+      expect(classifyEvent({ id: "evt", type, object: { payment_intent: "pi" } })).toEqual(ignored);
+    }
   });
 });
 
