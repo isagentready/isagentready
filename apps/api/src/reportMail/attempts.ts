@@ -25,7 +25,7 @@ const ATTEMPT = "attempt:";
 /** A call of an attempt is valid for 5 minutes. */
 export const ATTEMPT_LIFETIME_MS = 300_000;
 
-/** One attempt to enqueue a message. The outbox ignores its calls from `expiresAt`. */
+/** One attempt to enqueue a message. The outbox stores nothing for it from `expiresAt`. */
 export interface MailAttempt {
   readonly id: string;
   readonly expiresAt: number;
@@ -36,6 +36,12 @@ const AttemptRecord = Schema.Struct({
   state: Schema.Literals(["accepted", "refused"]),
   expiresAt: Schema.Int,
 });
+
+/** The call of an attempt came after its end. The outbox cannot know if it stored a message before. */
+class MailAttemptExpired extends Schema.TaggedError<MailAttemptExpired>()(
+  "@isagentready/api/MailAttemptExpired",
+  {},
+) {}
 
 const readAttempt = <R>(store: CounterStore<R>, key: string) =>
   Effect.map(store.get(key), Schema.decodeUnknownOption(AttemptRecord));
@@ -49,8 +55,8 @@ const saveAttempt = <R>(
 
 /**
  * Stores the message of an attempt. Returns false when the outbox stores no
- * new message: the attempt expired, the outbox knows the attempt, or the
- * delivery window already has a message. Run it in one transaction.
+ * new message: the outbox knows the attempt, or the delivery window already
+ * has a message. Fails for an expired attempt. Run it in one transaction.
  */
 export const acceptMail = <R>(
   store: CounterStore<R>,
@@ -58,14 +64,11 @@ export const acceptMail = <R>(
   trigger: MailTrigger,
   attempt: MailAttempt | null,
   now: number,
-): Effect.Effect<boolean, never, R> =>
+): Effect.Effect<boolean, MailAttemptExpired, R> =>
   Effect.gen(function* () {
-    if (
-      attempt !== null &&
-      (now >= attempt.expiresAt ||
-        Option.isSome(yield* readAttempt(store, `${ATTEMPT}${attempt.id}`)))
-    ) {
-      return false;
+    if (attempt !== null) {
+      if (now >= attempt.expiresAt) return yield* new MailAttemptExpired();
+      if (Option.isSome(yield* readAttempt(store, `${ATTEMPT}${attempt.id}`))) return false;
     }
     const event = reserveEvent(trigger, latest, now);
     if (event === null) return false;

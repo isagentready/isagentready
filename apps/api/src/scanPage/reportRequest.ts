@@ -125,14 +125,16 @@ const takeMailboxUnit = (key: string, attemptId: string) =>
 /**
  * Gives the unit of the attempt back. The counter does this at most one time
  * for an attempt, so a retry is safe. The unit stays spent when each try fails.
+ * A client that goes away does not stop the refund.
  */
 const returnMailboxUnit = (key: string, attemptId: string) =>
-  Effect.flatMap(Effect.service(ScanQuota), (quota) => quota.refund(key, attemptId)).pipe(
+  Effect.flatMap(Effect.service(ScanQuota), (quota) => quota.refundOnce(key, attemptId)).pipe(
     Effect.sandbox,
     Effect.retry({ times: 2 }),
     Effect.catch((cause) =>
       Effect.logWarning("Mailbox quota refund failed").pipe(Effect.annotateLogs({ cause })),
     ),
+    Effect.uninterruptible,
   );
 
 /**

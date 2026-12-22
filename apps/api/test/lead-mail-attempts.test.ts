@@ -41,7 +41,7 @@ const outbox = (fail: "before" | "after" | "never", refuseFails = false) => {
         enqueueOrRefuse({
           enqueue: Effect.gen(function* () {
             if (fail === "before") return yield* lost;
-            yield* accept(attemptId);
+            yield* Effect.orDie(accept(attemptId));
             if (fail === "after") return yield* lost;
           }),
           refuse: refuseFails ? lost : refuseAttempt(store, attempt(attemptId), 1_000),
@@ -104,8 +104,23 @@ describe("a failed enqueue of a report e-mail", () => {
       expect(yield* expireAttempts(box.store, end - 1)).toBe(end);
       expect(yield* expireAttempts(box.store, end)).toBeUndefined();
       expect(yield* box.store.keys("attempt:")).toEqual([]);
-      expect(yield* box.accept("refused", end)).toBe(false);
+      expect((yield* Effect.exit(box.accept("refused", end)))._tag).toBe("Failure");
       expect(yield* refuseAttempt(box.store, attempt("accepted"), end)).toBe(false);
+    }),
+  );
+
+  it.effect("reports a failure when the first call of an attempt comes after its end", () =>
+    Effect.gen(function* () {
+      const box = outbox("never");
+      const end = 1_000 + ATTEMPT_LIFETIME_MS;
+      const sent = yield* Effect.result(
+        enqueueOrRefuse({
+          enqueue: Effect.asVoid(Effect.orDie(box.accept("late", end))),
+          refuse: refuseAttempt(box.store, attempt("late"), end),
+        }),
+      );
+      expect(neverSent(sent)).toBe(false);
+      expect(box.pending()).toEqual([]);
     }),
   );
 });

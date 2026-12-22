@@ -813,7 +813,8 @@ describe("POST /internal/web/report-requests", () => {
         };
         const broken = ScanQuota.of({
           consume: (bucket, request) => breaks("consume", quota.consume(bucket, request)),
-          refund: (key, requestId) => breaks("refund", quota.refund(key, requestId)),
+          refund: quota.refund,
+          refundOnce: (key, requestId) => breaks("refund", quota.refundOnce(key, requestId)),
         });
         const sends = yield* Ref.make(refuseFirst ? 0 : 1);
         const refusal = new ReportDeliveryFailed({ reason: "queue_unavailable", neverSent: true });
@@ -837,6 +838,84 @@ describe("POST /internal/web/report-requests", () => {
       expect(yield* mailsAfterFailure("refund", "before", true)).toBe(5);
       expect(yield* mailsAfterFailure("refund", "after", true)).toBe(5);
     }),
+  );
+
+  /** A mailer that refuses the fifth e-mail. */
+  const refuseFifth = (mailer: ReportMailer["Service"]) =>
+    Effect.map(Ref.make(0), (sends) =>
+      ReportMailer.of({
+        send: (mail, attemptId) =>
+          Effect.flatMap(
+            Ref.updateAndGet(sends, (value) => value + 1),
+            (value) =>
+              value === 5
+                ? Effect.fail(
+                    new ReportDeliveryFailed({ reason: "queue_unavailable", neverSent: true }),
+                  )
+                : mailer.send(mail, attemptId),
+          ),
+      }),
+    );
+
+  it.effect("keeps the mailbox limit when a counter of an earlier version stops halfway", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* seedScan("report.example", "completed");
+        const quota = yield* ScanQuota;
+        const refusing = yield* refuseFifth(yield* ReportMailer);
+        // The earlier refund lowered the count first and kept the reservation after a failure.
+        const earlier = ScanQuota.of({
+          consume: quota.consume,
+          refund: (key) =>
+            Effect.suspend(() => {
+              const entries = recorder.counters.get(key) ?? new Map<string, unknown>();
+              for (const [name, count] of entries) {
+                if (Str.startsWith("window:")(name)) entries.set(name, Number(count) - 1);
+              }
+              return Effect.die("storage failed");
+            }),
+          refundOnce: () => Effect.die("no such method"),
+        });
+        for (let index = 0; index < 9; index += 1) {
+          yield* requestWith(scanId, earlier, refusing);
+        }
+        expect((yield* Ref.get(recorder.mails)).length).toBeLessThanOrEqual(5);
+      }),
+    ),
+  );
+
+  it.effect("completes the refund of a refused e-mail when the client goes away", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* seedScan("report.example", "completed");
+        const quota = yield* ScanQuota;
+        const refusing = yield* refuseFifth(yield* ReportMailer);
+        const started = yield* Deferred.make<void>();
+        const open = yield* Deferred.make<void>();
+        const slow = <A>(call: Effect.Effect<A>) =>
+          Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Deferred.await(open)),
+            Effect.andThen(call),
+          );
+        const waiting = ScanQuota.of({
+          consume: quota.consume,
+          refund: (key, requestId) => slow(quota.refund(key, requestId)),
+          refundOnce: (key, requestId) => slow(quota.refundOnce(key, requestId)),
+        });
+        for (let index = 0; index < 4; index += 1) {
+          yield* requestWith(scanId, waiting, refusing);
+        }
+        const refused = yield* Effect.forkChild(requestWith(scanId, waiting, refusing));
+        yield* Deferred.await(started);
+        const stop = yield* Effect.forkChild(Fiber.interrupt(refused));
+        yield* Effect.yieldNow;
+        yield* Deferred.succeed(open, undefined);
+        yield* Fiber.join(stop);
+        yield* requestWith(scanId, quota, refusing);
+        yield* requestWith(scanId, quota, refusing);
+        expect(yield* Ref.get(recorder.mails)).toHaveLength(5);
+      }),
+    ),
   );
 
   it.effect("gives the mailbox unit back when the request stops before the e-mail", () =>

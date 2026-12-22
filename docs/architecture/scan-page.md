@@ -148,7 +148,7 @@ The report form is a port of `LeadFormComponent` and `ReportRequestFlow.request/
 4. `Leads.findOrCreate` and `Scanning.requestReport` store the lead and the durable request.
 5. `ReportMailer.send` sends the e-mail. A failure gives "Could not send the verification email".
 
-Before `Scanning.requestReport`, the API spends one unit of the mailbox (5 per hour, `lead-mail:<hash>`). A full bucket gives the same answer as a sent e-mail. When the call to `LeadMailOutbox` fails, the API asks the outbox to refuse the attempt. The mailbox gets its unit back only when the outbox confirms that no message of the attempt can go out. An attempt expires after 5 minutes: the outbox then ignores its late calls. Without an answer, the unit stays spent.
+Before `Scanning.requestReport`, the API spends one unit of the mailbox (5 per hour, `lead-mail:<hash>`). A full bucket gives the same answer as a sent e-mail. When the call to `LeadMailOutbox` fails, the API asks the outbox to refuse the attempt. The mailbox gets its unit back only when the outbox confirms that no message of the attempt can go out. An attempt expires after 5 minutes: the outbox then fails its late calls. The counter gives a unit back in one transaction, so the API can repeat a failed refund. Without an answer, the unit stays spent.
 
 The answer never tells whether an address or a request already exists.
 

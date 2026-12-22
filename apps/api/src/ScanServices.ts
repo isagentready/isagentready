@@ -287,6 +287,11 @@ const scanQuotaLayer = (bindings: ScanBindings) =>
             .getByName(bucketKey)
             .refund(requestId)
             .pipe(Effect.orDie, Effect.provideContext(context)),
+        refundOnce: (bucketKey, requestId) =>
+          bindings.counters
+            .getByName(bucketKey)
+            .refundOnce(requestId)
+            .pipe(Effect.orDie, Effect.provideContext(context)),
       }),
     ),
   );
