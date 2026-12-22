@@ -37,13 +37,12 @@ import {
   type HtmlDocument,
   isValidToolName,
 } from "../../html-analyzer.ts";
-import type { HtmlElement } from "../../html/parser.ts";
+import type { HtmlElement, HtmlNode } from "../../html/parser.ts";
 import { filterOut, find, getAttribute } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
 import { parseUri } from "../../uri.ts";
-import { resolveUrl } from "../../response-authenticity.ts";
 import { registrations } from "../../webmcp-registrations.ts";
 import type { Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
@@ -547,29 +546,38 @@ export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string>
   );
 
 /**
- * A URL attribute against a base URL, as a browser reads it: without
- * leading and trailing whitespace. A value with a scheme stays as it is.
- * `undefined` when the value is empty, does not resolve, or is longer than
- * `maxScriptUrlBytes` before or after the resolution. The limit keeps the
- * cost of each script linear in its own source.
+ * A URL attribute against a base URL, as a browser reads it (WHATWG URL),
+ * or `undefined`. The rule `scriptUrls: "document"` follows the browser, so
+ * it uses `URL.parse` and not the Elixir parser of `uri.ts`. The result has
+ * no fragment. A value above `maxScriptUrlBytes`, an empty value, a value
+ * that does not parse, a scheme other than HTTP(S) and a result above the
+ * limit give `undefined`. The limit keeps the cost of each script linear in
+ * its own source.
  */
-const resolveAttribute = (value: string, baseUrl: string): string | undefined => {
-  const trimmed = trim(value);
-  if (trimmed === "" || byteSize(trimmed) > maxScriptUrlBytes) {
+const resolveAttribute = (value: string, baseUrl: string): URL | undefined => {
+  if (byteSize(value) > maxScriptUrlBytes || trim(value) === "") {
     return undefined;
   }
-  const url = parseUri(trimmed).scheme === undefined ? resolveUrl(baseUrl, trimmed) : trimmed;
-  return url === undefined || byteSize(url) > maxScriptUrlBytes ? undefined : url;
+  const url = URL.parse(value, baseUrl);
+  return url === null ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    byteSize(url.href) > maxScriptUrlBytes
+    ? undefined
+    : url;
 };
 
 /**
  * The base URL of the page: the first `<base href>`, else the page URL. A
- * base URL that does not resolve or is too long counts as absent.
+ * base URL that does not resolve to an HTTP(S) URL, or is too long, counts as
+ * absent.
  */
-const documentBaseUrl = (doc: HtmlDocument, pageUrl: string): string =>
+const documentBaseUrl = (live: ReadonlyArray<HtmlNode>, pageUrl: string): string =>
   Option.getOrElse(
-    Option.flatMap(Arr.head(find(doc, "base[href]")), (base) =>
-      Option.fromNullishOr(resolveAttribute(getAttribute(base, "href") ?? "", pageUrl)),
+    Option.flatMap(Arr.head(find(live, "base[href]")), (base) =>
+      Option.map(
+        Option.fromNullishOr(resolveAttribute(getAttribute(base, "href") ?? "", pageUrl)),
+        (url) => url.href,
+      ),
     ),
     () => pageUrl,
   );
@@ -577,18 +585,22 @@ const documentBaseUrl = (doc: HtmlDocument, pageUrl: string): string =>
 /**
  * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
  * at most five. Each source resolves against the base URL of the page, as a
- * browser resolves it. An empty source, a source that does not resolve, and
- * a repeated URL are left out.
+ * browser resolves it. Scripts and base elements inside a `<template>` do not
+ * run, so they do not count. An empty source, a source that does not
+ * resolve, and a repeated URL are left out.
  */
 export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
-  const baseUrl = documentBaseUrl(doc, pageUrl);
+  const pageOrigin = URL.parse(pageUrl)?.origin;
+  const live = filterOut(doc, "template");
+  const baseUrl = documentBaseUrl(live, pageUrl);
   const seen = new Set<string>();
   const urls: Array<string> = [];
-  for (const script of find(doc, "script[src]")) {
+  for (const script of find(live, "script[src]")) {
     const url = resolveAttribute(getAttribute(script, "src") ?? "", baseUrl);
-    if (url !== undefined && !seen.has(url) && sameOrigin(url, pageUrl)) {
-      seen.add(url);
-      urls.push(url);
+    const key = url === undefined ? undefined : `${url.origin}${url.pathname}${url.search}`;
+    if (url !== undefined && key !== undefined && url.origin === pageOrigin && !seen.has(key)) {
+      seen.add(key);
+      urls.push(key);
     }
   }
   return firstScripts(urls);

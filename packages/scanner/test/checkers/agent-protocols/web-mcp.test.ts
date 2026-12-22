@@ -920,6 +920,54 @@ describe("same-origin script selection from the parsed page", () => {
     heavyTestTimeout,
   );
 
+  it("applies the source limit before it trims or resolves the source", () => {
+    expect(urlsOf(`<script src="${repeat(" ", 2_050)}/app.js"></script>`)).toEqual([]);
+    expect(urlsOf(`<script src="/${repeat("a", 2_100)}/../app.js"></script>`)).toEqual([]);
+  });
+
+  it("applies the limit to the resolved URL", () => {
+    expect(urlsOf(`<script src="/${repeat("a", 2_040)}"></script>`)).toEqual([]);
+  });
+
+  it("encodes a space and a non-ASCII character as a browser does", () => {
+    expect(urlsOf('<base href="/my tools/"><script src="app.js"></script>')).toEqual([
+      "https://example.com/my%20tools/app.js",
+    ]);
+    expect(urlsOf('<script src="/café.js"></script>')).toEqual([
+      "https://example.com/caf%C3%A9.js",
+    ]);
+  });
+
+  it("uses the page URL when the base element does not give an HTTP(S) URL", () => {
+    for (const href of ["https://[bad/", "data:text/plain,x", "javascript:void(0)"]) {
+      expect(urlsOf(`<base href="${href}"><script src="app.js"></script>`)).toEqual([
+        "https://example.com/shop/app.js",
+      ]);
+    }
+  });
+
+  it("ignores scripts and base elements inside a template", () => {
+    const html =
+      '<template><base href="/inert/"><script src="webmcp.js"></script></template><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/shop/app.js"]);
+  });
+
+  it("counts one script one time after URL normalization", () => {
+    const variants = [
+      "/a.js",
+      "https://EXAMPLE.COM/a.js",
+      "https://example.com:443/a.js",
+      "https://example.com/./a.js",
+      "https://example.com/foo/../a.js#top",
+      "/tools.js",
+    ];
+    const html = Arr.join(
+      Arr.map(variants, (src) => `<script src="${src}"></script>`),
+      "",
+    );
+    expect(urlsOf(html)).toEqual(["https://example.com/a.js", "https://example.com/tools.js"]);
+  });
+
   it("trims an absolute source and decodes character references", () => {
     const html =
       '<script src=" https://example.com/app.js "></script><script src="/q.js?a=1&amp;b=2"></script>';
