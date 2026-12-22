@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import type { Checker } from "../src/checker.ts";
 import type { PageResult } from "../src/fetcher.ts";
 import { TransportError } from "../src/fetch-errors.ts";
-import { runScan } from "../src/scanner.ts";
+import { runScan, ScanFetchFailed } from "../src/scanner.ts";
 import { makeStubFetcher, page } from "./support/stub-fetcher.ts";
 
 const url = "https://example.com";
@@ -91,8 +91,16 @@ describe("the homepage retry of the gate", () => {
 
   it.effect("does not retry a fatal first error", () =>
     Effect.gen(function* () {
-      const lost = new TransportError({ reason: "nxdomain" });
-      expect((yield* Effect.exit(statusUnder("2027-01", [lost, ok])))._tag).toBe("Failure");
+      const index = yield* Ref.make(0);
+      const answers = [new TransportError({ reason: "nxdomain" }), ok];
+      const stub = makeStubFetcher({ page: { [url]: sequence(index, answers) } });
+      const error = yield* runScan(url, {
+        methodologyVersion: "2027-01",
+        checkers: [recording([])],
+        homepageRetryDelayMillis: 0,
+      }).pipe(Effect.provide(stub.layer), Effect.flip);
+      expect(error).toEqual(new ScanFetchFailed({ reason: "nxdomain" }));
+      expect(yield* Ref.get(index)).toBe(1);
     }),
   );
 });

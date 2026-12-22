@@ -533,18 +533,13 @@ interface WorkBudget {
   left: number;
 }
 
-/** The literal start of a rule path: the part before the first `*`, `$` or `%`. */
+/** The first character of a rule path that is not literal ASCII text. */
+const notLiteral = /[*$%\u0080-\uffff]/;
+
+/** The literal start of a rule path: the part before the first `*`, `$`, `%` or non-ASCII character. */
 const literalPrefix = (pattern: string): string => {
-  let end = 0;
-  while (
-    end < pattern.length &&
-    pattern[end] !== "*" &&
-    pattern[end] !== "$" &&
-    pattern[end] !== "%"
-  ) {
-    end += 1;
-  }
-  return Str.slice(pattern, 0, end);
+  const end = Str.search(pattern, notLiteral);
+  return Option.isSome(end) ? Str.slice(pattern, 0, end.value) : pattern;
 };
 
 /** A rule with its literal start. */
@@ -563,15 +558,28 @@ export type CoveredPath = {
 /** The result of a limit: covered, without a known path or rule. */
 const coveredByLimit: CoveredPath = { path: null, rule: null };
 
-/** A path with a percent sign or a character outside ASCII: the matcher normalizes it. */
-const normalizedPath = /[%\u0080-\uffff]/;
+/** One percent-encoded ASCII character. The group keeps it in the result of a split. */
+const encodedAscii = /(%[0-7][0-9a-f])/i;
+
+/**
+ * The path with its percent-encoded ASCII characters decoded, only to select
+ * rules. The matcher normalizes octets (RFC 9309, section 2.2.2), so
+ * `/%6Eews` can match a rule that starts with `/news`. It keeps a reserved
+ * character such as `%2F` encoded, so the selection can hold a rule that does
+ * not match, but it never drops a rule that matches.
+ */
+const selectionPath = (path: string): string =>
+  Arr.join(
+    Arr.map(Str.split(path, encodedAscii), (part, index) =>
+      index % 2 === 1 ? String.fromCharCode(Number.parseInt(Str.slice(part, 1), 16)) : part,
+    ),
+    "",
+  );
 
 /**
  * The covered path when the rules disallow `path`, else `undefined`. A rule
- * can match a plain ASCII path only when the path starts with the literal
- * start of the rule, so the matcher reads only those rules. For another path
- * the matcher normalizes octets (RFC 9309, section 2.2.2), so it reads all
- * rules of the group. Each match takes its work from the budget; past the
+ * can match only a path that starts with its literal start, so the matcher
+ * reads only those rules. Each match takes its work from the budget; past the
  * budget the path counts as covered (the conservative result).
  */
 const coversPath = (
@@ -579,9 +587,9 @@ const coversPath = (
   path: string,
   budget: WorkBudget,
 ): CoveredPath | undefined => {
-  const normalized = normalizedPath.test(path);
+  const selection = selectionPath(path);
   const candidates = Arr.flatMap(rules, ([rule, prefix]) =>
-    normalized || Str.startsWith(path, prefix) ? [rule] : [],
+    Str.startsWith(selection, prefix) ? [rule] : [],
   );
   budget.left -= Arr.reduce(
     candidates,
