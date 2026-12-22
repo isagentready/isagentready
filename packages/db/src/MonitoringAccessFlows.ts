@@ -654,7 +654,8 @@ const make = Effect.gen(function* () {
                     ownership_method = ${setup.proof_method}, ownership_challenge = ${input.challenge},
                     challenge_expires_at = ${expiry}, ownership_verified_at = ${now},
                     ownership_checked_at = ${now}, ownership_expires_at = ${expiry},
-                    ownership_failure_count = 0, access_email = ${address.entered},
+                    ownership_failure_count = 0, ownership_failed_at = NULL,
+                    access_email = ${address.entered},
                     access_email_key = ${address.key},
                     access_email_digest = ${input.emailDigest.digest},
                     access_email_digest_key_id = ${input.emailDigest.keyId}, updated_at = max(${now}, updated_at + 1)

@@ -347,6 +347,7 @@ it.effect("B5: the ownership episode key matches the Elixir marker", () =>
       ownership_verified_at: null,
       challenge_expires_at: null,
       ownership_failure_count: 0,
+      ownership_failed_at: null,
     };
     const expected = yield* opaqueKey(
       "ownership-lost",

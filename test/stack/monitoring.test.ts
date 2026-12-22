@@ -436,6 +436,16 @@ const startSchedule = (apiUrl: string, owner: Browser, siteId: string) =>
     );
   });
 
+/** Ends the pause of the failure that the last check counted. The check writes after its request. */
+const endPause = (apiUrl: string, siteId: string) =>
+  Effect.gen(function* () {
+    const ended = yield* send(`${apiUrl}/internal/test/monitoring/sites/${siteId}/end-pause`, {
+      method: "POST",
+      headers: yield* internalHeaders,
+    });
+    return ended.status === 202 ? undefined : yield* Effect.fail("no counted failure");
+  }).pipe(Effect.retry({ schedule: Schedule.spaced("1 second"), times: 60 }), Effect.orDie);
+
 const loseOwnership = (apiUrl: string, owner: Browser, siteId: string, fake: FakeMonitoring) =>
   Effect.gen(function* () {
     const sitePath = `/en/monitoring/${siteId}`;
@@ -443,14 +453,17 @@ const loseOwnership = (apiUrl: string, owner: Browser, siteId: string, fake: Fak
     const before = fake.emails.length;
     const failedBefore = fake.failedEmailCount();
     fake.failNextEmails(1);
-    // Three exact failures end the ownership.
-    for (const _attempt of [1, 2, 3]) {
+    // Three counted failures end the ownership. A failure counts only after the pause of the last one.
+    for (const attempt of [1, 2, 3]) {
       const count = fake.questions.length;
       const asked = yield* owner.post(sitePath, { _action: "check_site_verification" });
       expect(asked.status).toBe(303);
       yield* Effect.suspend(() =>
         fake.questions.length > count ? Effect.void : Effect.fail("no recheck"),
       ).pipe(Effect.retry({ schedule: Schedule.spaced("1 second"), times: 60 }), Effect.orDie);
+      if (attempt < 3) {
+        yield* endPause(apiUrl, siteId);
+      }
     }
     const lost = yield* waitForView(
       apiUrl,

@@ -12,6 +12,7 @@ Artefacts:
 | `packages/db/migrations/0002_triggers.sql` | Ranking projection triggers and immutability triggers |
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
+| `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -331,6 +332,7 @@ Source: `monitored_sites`. Target: `monitored_sites`. Production rows (2026-12-0
 | `access_email_digest` | bytea | BLOB | None. |
 | `ownership_method` | varchar | TEXT | None. |
 | `ownership_challenge` | text | TEXT | None. |
+| `ownership_failed_at` | none | INTEGER (ms, UTC) | New (0019): the last counted proof failure. The conversion gives `NULL`. |
 
 #### `monitoring_accounts`
 

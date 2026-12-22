@@ -59,6 +59,7 @@ export type SiteChanges = Partial<
     | "ownership_checked_at"
     | "ownership_expires_at"
     | "ownership_failure_count"
+    | "ownership_failed_at"
     | "schedule"
     | "next_run_at"
     | "deferred_scheduled_for"
@@ -81,6 +82,7 @@ const SNAPSHOT_COLUMNS = [
   "ownership_checked_at",
   "ownership_expires_at",
   "ownership_failure_count",
+  "ownership_failed_at",
   "schedule",
   "next_run_at",
   "deferred_scheduled_for",
@@ -325,6 +327,7 @@ const make = Effect.gen(function* () {
               ownership_token_version = monitored_sites.ownership_token_version + 1,
               challenge_expires_at = excluded.challenge_expires_at, ownership_verified_at = NULL,
               ownership_checked_at = NULL, ownership_expires_at = NULL, ownership_failure_count = 0,
+              ownership_failed_at = NULL,
               schedule = NULL, next_run_at = NULL, current_policy_version = 0,
               locale = excluded.locale,
               updated_at = max(excluded.updated_at, monitored_sites.updated_at + 1)

@@ -13,6 +13,7 @@ import { OutboundTransport } from "@isagentready/outbound-transport";
 import { selectProofMethod } from "../src/Access.ts";
 import { DnsLookupFailed, DnsResolver } from "../src/DnsOwnership.ts";
 import { recheckOwnership, verifyPendingSetup } from "../src/OwnershipChecks.ts";
+import { RECHECK_INTERVAL_MS } from "../src/Schedule.ts";
 import { sessionId, setupSession, tag } from "./access-helpers.ts";
 import { channels, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
@@ -48,7 +49,7 @@ describe("Ownership recheck", () => {
             harness.replies,
             new Map([[proofUrl("file-answers.example.com"), [reply]]]),
           );
-          yield* TestClock.adjust(1000);
+          yield* TestClock.adjust(RECHECK_INTERVAL_MS);
           const result = yield* recheckOwnership(site.id);
           return result.kind === "checked"
             ? [result.outcome, result.site.ownership_failure_count]
@@ -160,8 +161,8 @@ describe("Ownership recheck", () => {
       // A site that is not lost sends no alert again.
       yield* sql`UPDATE monitored_sites SET status = 'paused' WHERE id = ${setup.site.id}`;
       expect(yield* raced).toEqual({ kind: "changed", deliveries: [] });
-      yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_failure_count = 0
-        WHERE id = ${setup.site.id}`;
+      yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_failure_count = 0,
+        ownership_failed_at = NULL WHERE id = ${setup.site.id}`;
       expect(yield* recheckOwnership(setup.site.id)).toMatchObject({
         site: { status: "verified", ownership_failure_count: 1 },
         deliveries: [],
