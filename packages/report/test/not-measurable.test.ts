@@ -443,15 +443,39 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
     expect(old?.message.text).toContain("did not receive the homepage");
   });
 
+  const wallScan = scan2027({
+    "1.8": {
+      status: "fail",
+      reason: "homepage_interstitial",
+      observed: { http_status: 200, page_failure: "interstitial" },
+      bindings: { host: "privacy.consent.test" },
+    },
+  });
+
+  const advice = "Serve the homepage at its own address.";
+  const wall: StoredScan = {
+    ...wallScan,
+    categories: Arr.map(wallScan.categories, (category) => ({
+      ...category,
+      checkpoints: Arr.map(category.checkpoints, (checkpoint) =>
+        checkpoint.checkpoint_id === "1.8" ? { ...checkpoint, recommendation: advice } : checkpoint,
+      ),
+    })),
+  };
+
+  it("gives no advice about a firewall for a page before the site", () => {
+    const { checkpoint } = v4(wall).access_gate;
+    expect(checkpoint?.fix.steps).toEqual([]);
+    expect(checkpoint?.fix.summary).toBe(advice);
+    expect(checkpoint?.failure?.expected).toContain("without a redirect");
+    const prompt = buildGatePrompt(v3(wall), v4(wall).access_gate);
+    expect(prompt).toContain("privacy.consent.test");
+    for (const text of [checkpoint?.fix.summary, prompt, renderMarkdown(v3(wall))]) {
+      expect(text).not.toMatch(/WAF|known AI|bot user agent/u);
+    }
+  });
+
   it("names the host of a page before the site", () => {
-    const wall = scan2027({
-      "1.8": {
-        status: "fail",
-        reason: "homepage_interstitial",
-        observed: { http_status: 200, page_failure: "interstitial" },
-        bindings: { host: "privacy.consent.test" },
-      },
-    });
     for (const locale of ["en", "nl"] as const) {
       const { outcome, overall_score, access_gate: gate } = v4(wall, locale);
       expect(outcome).toMatchObject({ status: "not_measurable", reason: "access_error" });

@@ -37,8 +37,9 @@ import {
   type HtmlDocument,
   isValidToolName,
 } from "../../html-analyzer.ts";
+import { documentBaseUrl, resolveUrlAttribute } from "../../html/document-url.ts";
 import type { HtmlElement } from "../../html/parser.ts";
-import { filterOut, find } from "../../html/query.ts";
+import { filterOut, find, getAttribute } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
@@ -523,21 +524,47 @@ export const scriptSources = (html: string): ReadonlyArray<string> => {
   return sources;
 };
 
-const resolveScriptUrl = (src: string, baseUrl: string): string =>
-  parseUri(src).host === undefined ? baseUrl + src : src;
-
-/**
- * `script_urls/2`: same-origin `<script src>` URLs, the WebMCP ones first,
- * at most five.
- */
-export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string> => {
-  const urls = Arr.filter(
-    Arr.map(scriptSources(html), (src) => resolveScriptUrl(src, baseUrl)),
-    (url) => sameOrigin(url, baseUrl),
-  );
+/** The WebMCP scripts first, at most five. */
+const firstScripts = (urls: ReadonlyArray<string>): ReadonlyArray<string> => {
   const priority = Arr.filter(urls, (url) => priorityScriptPattern.test(url));
   const other = Arr.filter(urls, (url) => !priorityScriptPattern.test(url));
   return Arr.take([...priority, ...other], maxExternalScripts);
+};
+
+const resolveElixirScriptUrl = (src: string, baseUrl: string): string =>
+  parseUri(src).host === undefined ? baseUrl + src : src;
+
+/** `script_urls/2`: same-origin `<script src>` URLs, the WebMCP ones first, at most five. */
+export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string> =>
+  firstScripts(
+    Arr.filter(
+      Arr.map(scriptSources(html), (src) => resolveElixirScriptUrl(src, baseUrl)),
+      (url) => sameOrigin(url, baseUrl),
+    ),
+  );
+
+/**
+ * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
+ * at most five. Each source resolves against the base URL of the page, as a
+ * browser resolves it. Scripts and base elements inside a `<template>` do not
+ * run, so they do not count. An empty source, a source that does not
+ * resolve, and a repeated URL are left out.
+ */
+export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
+  const pageOrigin = URL.parse(pageUrl)?.origin;
+  const live = filterOut(doc, "template");
+  const baseUrl = documentBaseUrl(live, pageUrl);
+  const seen = new Set<string>();
+  const urls: Array<string> = [];
+  for (const script of find(live, "script[src]")) {
+    const url = resolveUrlAttribute(getAttribute(script, "src") ?? "", baseUrl);
+    const key = url === undefined ? undefined : `${url.origin}${url.pathname}${url.search}`;
+    if (url !== undefined && key !== undefined && url.origin === pageOrigin && !seen.has(key)) {
+      seen.add(key);
+      urls.push(key);
+    }
+  }
+  return firstScripts(urls);
 };
 
 /** The classification after one more script: `current` ends the scan. */

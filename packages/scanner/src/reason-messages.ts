@@ -8,6 +8,7 @@
  * A fixed code has its own message. A family code has the message of its
  * family with the binding `cause`, the message of the cause.
  */
+import type { ScanTarget } from "./checker.ts";
 import { reasonCodeParts } from "./reason-codes.ts";
 
 /** The message of each fixed reason code. */
@@ -198,6 +199,24 @@ const fixedMessages: Readonly<Record<string, string>> = {
   x402_challenge_missing: "No x402 payment challenge was found.",
 };
 
+/**
+ * The message of each fixed reason code that names the homepage or the site,
+ * for a page target. Every other code has the same message for both targets.
+ */
+const pageMessages: Readonly<Record<string, string>> = {
+  ai_crawlers_all_disallowed: "No evaluated AI crawler can fetch this page.",
+  ai_crawlers_path_restricted:
+    "robots.txt can block AI crawlers from this page or from a page that it links to.",
+  ai_crawlers_some_disallowed: "robots.txt blocks some AI crawlers from this page.",
+  bot_access_blocked: "This page refuses automated requests.",
+  bot_access_challenge: "This page answers with a bot challenge.",
+  homepage_interstitial: "This page redirects to a page that comes before it.",
+  markdown_negotiation_incomplete: "The Markdown response of this page is not complete.",
+  markdown_negotiation_missing: "This page does not serve Markdown on request.",
+  page_http_error: "This page returned an HTTP error.",
+  page_unreachable: "The scanner could not load this page.",
+};
+
 /** The message of each family. It binds `cause`. */
 const familyMessages: Readonly<Record<string, string>> = {
   ai_catalog: "The AI catalog check failed: %{cause}.",
@@ -326,13 +345,17 @@ export interface ReasonMessage {
 export const causeMessage = (cause: string): string | undefined => causeMessages[cause];
 
 /** The message of a listed reason code, or `undefined` for a code without a message. */
-export const reasonMessage = (code: string): ReasonMessage | undefined => {
+export const reasonMessage = (
+  code: string,
+  target: ScanTarget = "site",
+): ReasonMessage | undefined => {
   const parts = reasonCodeParts(code);
   if (parts === undefined) {
     return undefined;
   }
   if (parts.kind === "fixed") {
-    const msgid = fixedMessages[parts.code];
+    const pageMessage = target === "page" ? pageMessages[parts.code] : undefined;
+    const msgid = pageMessage ?? fixedMessages[parts.code];
     return msgid === undefined ? undefined : { msgid, cause: null };
   }
   const msgid = familyMessages[parts.family];

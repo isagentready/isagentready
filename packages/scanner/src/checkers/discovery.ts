@@ -13,7 +13,14 @@ import type { Checker, CheckerInput } from "../checker.ts";
 import { type CheckerRules, probeTimeoutCheckpoint } from "../checker-rules.ts";
 import type { CategoryResult, Checkpoint } from "../checkpoint.ts";
 import type { Fetcher } from "../fetcher.ts";
-import { extractBaseUrl, extractDomain, runParallel } from "../helpers.ts";
+import {
+  extractBaseUrl,
+  extractDomain,
+  type ParallelResult,
+  percentToken,
+  robotMatchTarget,
+  runParallel,
+} from "../helpers.ts";
 import { interstitialHost } from "../interstitial.ts";
 import { isJsonArray } from "../json.ts";
 import { randomToken } from "../nondeterminism.ts";
@@ -68,6 +75,16 @@ type ProbeOutput =
 /** A checkpoint probe with the id and maximum score of its timeout checkpoint. */
 type Probe = readonly [Effect.Effect<Checkpoint, never, Fetcher>, id: DiscoveryId];
 
+/** The checkpoint of a probe result. A failed probe gives its timeout checkpoint. */
+const probedCheckpoint = (
+  rules: CheckerRules,
+  id: DiscoveryId,
+  checkpoint: Checkpoint | undefined,
+): Checkpoint => checkpoint ?? probeTimeoutCheckpoint(rules, id, discoveryPoints[id].max);
+
+const okValue = <A>(result: ParallelResult<A> | undefined): A | undefined =>
+  result?._tag === "Ok" ? result.value : undefined;
+
 /** The probes run at the same time. A failed probe gives its timeout checkpoint. */
 const runProbes = (
   probes: ReadonlyArray<Probe>,
@@ -95,10 +112,12 @@ const runProbes = (
       const last = results[probes.length];
       return {
         checkpoints: Arr.map(probes, ([, id], index) => {
-          const result = results[index];
-          return result?._tag === "Ok" && result.value.kind === "checkpoint"
-            ? result.value.checkpoint
-            : probeTimeoutCheckpoint(rules, id, discoveryPoints[id].max);
+          const output = okValue(results[index]);
+          return probedCheckpoint(
+            rules,
+            id,
+            output?.kind === "checkpoint" ? output.checkpoint : undefined,
+          );
         }),
         authenticity:
           last?._tag === "Ok" && last.value.kind === "bindings" ? last.value.bindings : unavailable,
@@ -135,7 +154,7 @@ const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
     case "any_restriction":
       return null;
     case "linked_paths":
-      return linkedPaths(input.html, input.finalUrl);
+      return linkedPaths(input.html, input.finalUrl, input.target);
     default: {
       const exhaustive: never = input.rules.crawlerPaths;
       return exhaustive;
@@ -146,12 +165,84 @@ const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
 const sumOf = (checkpoints: ReadonlyArray<Checkpoint>, key: "score" | "max_score"): number =>
   Arr.reduce(checkpoints, 0, (sum, checkpoint) => sum + checkpoint[key]);
 
-const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
+const categoryResult = (checkpoints: ReadonlyArray<Checkpoint>): CategoryResult => ({
+  category: "discovery",
+  score: sumOf(checkpoints, "score"),
+  max_score: sumOf(checkpoints, "max_score"),
+  checkpoints,
+});
+
+/** A character that a URL path or query can hold (RFC 3986). curl expands `[` and `{`. */
+const urlCharacter = /^[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]$/;
+
+/** The character in a URL: as it is, or percent-encoded when a URL cannot hold it. */
+const inUrl = (character: string): string =>
+  urlCharacter.test(character)
+    ? character
+    : Arr.join(Arr.map(Array.from(new TextEncoder().encode(character)), percentToken), "");
+
+/**
+ * The scanned URL as one argument of an example command. A page path comes
+ * from the person who asks for the scan. Only a quote can end the argument, so
+ * the shell reads it from its own part. An escape such as `%27` can name
+ * another resource, so a character that a URL can hold gets no escape.
+ */
+const shellUrl = (url: string): string =>
+  `'${Arr.join(
+    Arr.map(Array.from(url), (character) => (character === "'" ? "'\\''" : inUrl(character))),
+    "",
+  )}'`;
+
+/**
+ * The page target: 1.8, 1.2, 1.5, 1.6, 1.7 and 1.9 of the page. The checker
+ * reads robots.txt for 1.2. It probes no other location of the origin, so
+ * 1.8 has no missing-path evidence, and 1.9 judges the links of the page
+ * without the API rule: a page scan does not know the API surface.
+ */
+const checkPage = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
+  Effect.gen(function* () {
+    const { url, html, headers, finalUrl, rules } = input;
+    const exampleUrl = shellUrl(url);
+    const robots = yield* plainText(`${extractBaseUrl(url)}/robots.txt`);
+    const [links, negotiation] = yield* runParallel(
+      [
+        checkLinkHeaders(finalUrl, html, headers, exampleUrl, false, "page"),
+        checkContentNegotiation(finalUrl, html, headers, exampleUrl, "page"),
+      ],
+      discoveryProbeTimeout,
+    );
+    return categoryResult([
+      checkBotAccess(
+        input.pageStatus,
+        html,
+        headers,
+        exampleUrl,
+        rules.botAccess,
+        input.pageFailure,
+        "page",
+        interstitialHost(input.requestedUrl, { body: html, final_url: input.finalUrl }),
+      ),
+      checkAiCrawlerDirectives(
+        robots,
+        crawlerPathsOf(input),
+        rules.robotsTxt,
+        rules.robotsEvidence,
+        Arr.dedupe([robotMatchTarget(url), robotMatchTarget(finalUrl)]),
+      ),
+      probedCheckpoint(rules, "1.7", okValue(negotiation)),
+      checkMetaRobots(html, headers),
+      checkContentFreshness(html),
+      probedCheckpoint(rules, "1.9", okValue(links)),
+    ]);
+  });
+
+const checkSite = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
     const { url, html, headers, finalUrl } = input;
     const baseUrl = extractBaseUrl(url);
     const homepageBaseUrl = extractBaseUrl(finalUrl);
     const domain = extractDomain(url);
+    const exampleUrl = `https://${domain}/`;
     const sitemapDomain = parseUri(homepageBaseUrl).host ?? domain;
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
@@ -175,13 +266,16 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
 
     const { checkpoints: probed, authenticity } = yield* runProbes(
       [
-        [checkLinkHeaders(finalUrl, html, headers, domain, hasApiSurface(input.surfaces)), "1.9"],
+        [
+          checkLinkHeaders(finalUrl, html, headers, exampleUrl, hasApiSurface(input.surfaces)),
+          "1.9",
+        ],
         [
           checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain, input.rules.evidenceTexts),
           "1.3",
         ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
-        [checkContentNegotiation(finalUrl, html, headers, domain), "1.7"],
+        [checkContentNegotiation(finalUrl, html, headers, exampleUrl), "1.7"],
         [checkAgentsMd(baseUrl, domain), "1.11"],
         [checkContentContracts(baseUrl, html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
@@ -210,10 +304,11 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
         input.pageStatus,
         html,
         headers,
-        domain,
+        exampleUrl,
         input.rules.botAccess,
         input.pageFailure,
-        interstitialHost(input.requestedUrl, input.finalUrl),
+        "site",
+        interstitialHost(input.requestedUrl, { body: html, final_url: input.finalUrl }),
       ),
       authenticity[0],
       authenticity[1],
@@ -238,12 +333,10 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
       ],
       (checkpoint): checkpoint is Checkpoint => checkpoint !== undefined,
     );
-    return {
-      category: "discovery",
-      score: sumOf(checkpoints, "score"),
-      max_score: sumOf(checkpoints, "max_score"),
-      checkpoints,
-    };
+    return categoryResult(checkpoints);
   });
+
+const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
+  input.target === "page" ? checkPage(input) : checkSite(input);
 
 export const discoveryChecker: Checker = { category: "discovery", check };

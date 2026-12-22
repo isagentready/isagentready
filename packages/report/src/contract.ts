@@ -18,6 +18,7 @@ import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { withInterstitialFix } from "./access-gate.ts";
 import { fillVerify, verifyDomain } from "./routes.ts";
 import {
   type Aggregate,
@@ -205,7 +206,11 @@ const enrichCheckpoint = (
     reason_code: fieldOf(source, "reason_code"),
     observed: fieldOf(source, "observed"),
   };
-  const result = context.catalog.result(outcome, context.version);
+  const result = withInterstitialFix(
+    context.catalog.result(outcome, context.version),
+    outcome.reason_code,
+    checkpoint.recommendation,
+  );
   if (result === null) {
     return checkpoint;
   }

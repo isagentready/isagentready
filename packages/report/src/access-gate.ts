@@ -12,6 +12,7 @@
  * Each blocker and each remedy is a message of the `scanner` catalog with
  * bindings. A test checks that each message has an English and a Dutch text.
  */
+import type { CheckpointResult as CatalogResult } from "@isagentready/scanner/checkpoint-catalog/result";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Schema from "effect/Schema";
@@ -214,6 +215,28 @@ export const remedyMessageOf = (
     ? { message: remedyMessages[remedy], bindings: {} }
     : { message: failure.remedy, bindings: failureBindings(checkpoint, failure.remedy) };
 };
+
+/** The expected state of 1.8 for a page before the site. That page itself answers with HTTP 200. */
+const interstitialExpected = "The home page of the site, without a redirect to another site";
+
+/**
+ * The catalog result of 1.8 for a page before the site. The catalog tells how
+ * to unblock bots, which does not help here, so the fix is the advice of the
+ * checkpoint itself, in the locale of the report. Every other result stays.
+ */
+export const withInterstitialFix = (
+  result: CatalogResult | null,
+  reasonCode: unknown,
+  advice: string | null,
+): CatalogResult | null =>
+  result === null || reasonCode !== "homepage_interstitial"
+    ? result
+    : {
+        ...result,
+        fix: { ...result.fix, summary: advice ?? "", steps: [] },
+        failure:
+          result.failure === null ? null : { ...result.failure, expected: interstitialExpected },
+      };
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {
   access_challenge: "allow_verified_agents",

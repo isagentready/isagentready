@@ -20,6 +20,7 @@ import { detectWaf } from "../../waf.ts";
 import { retryAfterEvidence } from "./http-status.ts";
 import { jsonObjectOf } from "./text.ts";
 import { discoveryPoints } from "./points.ts";
+import type { ScanTarget } from "../../checker.ts";
 import type { CheckerRules } from "../../checker-rules.ts";
 
 // ── 1.5 Meta robots ───────────────────────────────────────────────────────
@@ -402,17 +403,15 @@ const botBase = {
   references: botRefs,
 };
 
-/** The texts of an unreachable homepage per cause. `code_example` null: the advice of a WAF does not fit. */
-const unreachableTexts: Readonly<
-  Record<
-    PageFetchFailure,
-    {
-      readonly details: string;
-      readonly recommendation: string;
-      readonly blocked: boolean;
-    }
-  >
-> = {
+/** The texts of one cause. `blocked` false: the WAF example does not fit. */
+interface UnreachableTexts {
+  readonly details: string;
+  readonly recommendation: string;
+  readonly blocked: boolean;
+}
+
+/** The texts of an unreachable homepage per cause. */
+const unreachableTexts: Readonly<Record<PageFetchFailure, UnreachableTexts>> = {
   body_too_large: {
     details:
       "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
@@ -459,10 +458,37 @@ const unreachableTexts: Readonly<
   },
 };
 
-/** 1.8 under the gate rule for a homepage that the scanner did not receive. */
-const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
+/** The texts of an unreachable page target: the texts that name the homepage name the page. */
+const unreachablePageTexts: Readonly<Record<PageFetchFailure, UnreachableTexts>> = {
+  ...unreachableTexts,
+  body_too_large: {
+    details:
+      "A response for this page (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+    recommendation:
+      "Make each response for this page, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+    blocked: false,
+  },
+  redirect_downgrade: {
+    ...unreachableTexts.redirect_downgrade,
+    details:
+      "This page redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+  },
+  redirect_limit: {
+    details:
+      "This page redirects in a loop or too many times, so the scanner did not reach a page.",
+    recommendation: "Make this page answer after at most a few redirects, without a loop.",
+    blocked: false,
+  },
+};
+
+const unreachableTextsOf: Readonly<
+  Record<ScanTarget, Readonly<Record<PageFetchFailure, UnreachableTexts>>>
+> = { site: unreachableTexts, page: unreachablePageTexts };
+
+/** 1.8 under the gate rule for a page that the scanner did not receive. */
+const unreachablePage = (failure: PageFailure | undefined, target: ScanTarget): Checkpoint => {
   const cause = failure?.cause ?? "other";
-  const texts = unreachableTexts[cause];
+  const texts = unreachableTextsOf[target][cause];
   const limit = failure?.bodyLimit ?? null;
   return {
     ...botBase,
@@ -482,38 +508,54 @@ const unreachablePage = (failure: PageFailure | undefined): Checkpoint => {
   };
 };
 
-/** 1.8 under the gate rule for a homepage that redirects to a page of another site that sends visitors back. */
-const interstitialPage = (status: number, host: string): Checkpoint => ({
+/** The texts of a page of another site that sends visitors back, per target. */
+const interstitialTexts: Readonly<
+  Record<ScanTarget, { readonly details: string; readonly recommendation: string }>
+> = {
+  site: {
+    details:
+      "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
+    recommendation:
+      "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
+  },
+  page: {
+    details:
+      "This page redirects to a page on %{host} that comes before it, such as a consent or login page. The scanner read that page and not this page.",
+    recommendation:
+      "Serve this page at its own address without a redirect to %{host}. If the other page asks for a login, make this page public. If it asks for consent, show that step on this page itself.",
+  },
+};
+
+/** 1.8 under the gate rule for a redirect to a page of another site that sends visitors back. */
+const interstitialPage = (status: number, host: string, target: ScanTarget): Checkpoint => ({
   ...botBase,
+  ...interstitialTexts[target],
   status: "fail",
   score: 0,
   reason_code: "homepage_interstitial",
   observed: { http_status: status, page_failure: "interstitial" },
-  details:
-    "The homepage redirects to a page on %{host} that comes before the site, such as a consent or login page. The scanner read that page and not the site.",
   details_bindings: { host },
-  recommendation:
-    "Serve the homepage at its own address without a redirect to %{host}. If that page asks for a login, make the homepage public. If it asks for consent, show that step on the homepage itself.",
   recommendation_bindings: { host },
   code_example: null,
 });
 
-/** 1.8 for a homepage that only the gate rule fails, else `undefined`. */
+/** 1.8 for a page that only the gate rule fails, else `undefined`. */
 const gateFailure = (
   status: number,
   failure: PageFailure | undefined,
+  target: ScanTarget,
   interstitial: string | undefined,
 ): Checkpoint | undefined => {
   if (status === 0) {
-    return unreachablePage(failure);
+    return unreachablePage(failure, target);
   }
   return status < 400 && interstitial !== undefined
-    ? interstitialPage(status, interstitial)
+    ? interstitialPage(status, interstitial, target)
     : undefined;
 };
 
 /** `check_bot_http_access/2`. */
-const botHttpAccess = (status: number, domain: string): Checkpoint => {
+const botHttpAccess = (status: number, exampleUrl: string): Checkpoint => {
   const bindings = { status: String(status) };
   if (Number.isInteger(status) && status >= 200 && status <= 299) {
     return {
@@ -551,7 +593,7 @@ const botHttpAccess = (status: number, domain: string): Checkpoint => {
       details: "Page returned HTTP %{status}.",
       details_bindings: bindings,
       recommendation: "Ensure your page returns a successful HTTP status (200) for bot requests.",
-      code_example: `# Verify your page is accessible to bots:\ncurl -A "Mozilla/5.0 (compatible; GPTBot/1.0)" https://${domain}/`,
+      code_example: `# Verify your page is accessible to bots:\ncurl -A "Mozilla/5.0 (compatible; GPTBot/1.0)" ${exampleUrl}`,
     };
   }
   return {
@@ -582,21 +624,25 @@ const attachThrottling = (checkpoint: Checkpoint, status: number, headers: Heade
       };
 };
 
-/** `check_bot_access/4`: checkpoint 1.8 before the missing-path evidence. */
+/**
+ * `check_bot_access/4`: checkpoint 1.8 before the missing-path evidence.
+ * `exampleUrl` is the URL argument of the example command.
+ */
 export const checkBotAccess = (
   status: number,
   html: string,
   headers: Headers,
-  domain: string,
+  exampleUrl: string,
   rule: CheckerRules["botAccess"] = "elixir",
   failure?: PageFailure,
+  target: ScanTarget = "site",
   interstitial?: string,
 ): Checkpoint => {
   const waf = detectWaf({ status, body: html, headers });
   // A bot challenge has its own advice, so it does not carry the evidence of a page before the site.
   const pageBefore = waf.detected ? undefined : interstitial;
-  const gated = rule === "gate" ? gateFailure(status, failure, pageBefore) : undefined;
-  const checkpoint = attachThrottling(gated ?? botHttpAccess(status, domain), status, headers);
+  const gated = rule === "gate" ? gateFailure(status, failure, target, pageBefore) : undefined;
+  const checkpoint = attachThrottling(gated ?? botHttpAccess(status, exampleUrl), status, headers);
   if (!waf.detected) {
     return checkpoint;
   }

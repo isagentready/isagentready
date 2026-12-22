@@ -8,8 +8,9 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import { expectLinearTime, heavyTestTimeout } from "@isagentready/test-support/scaling";
+import type { ScanTarget } from "../src/checker.ts";
 import { discoveryChecker } from "../src/checkers/discovery.ts";
-import { interstitialHost } from "../src/interstitial.ts";
+import { interstitialHost as hostOf } from "../src/interstitial.ts";
 import { runScan } from "../src/scanner.ts";
 import { makeStubFetcher, page } from "./support/stub-fetcher.ts";
 
@@ -17,11 +18,15 @@ const url = "https://example.com";
 const back = encodeURIComponent("https://example.com/confirm?to=%2F");
 const wall = `https://privacy.consent.test/consent?key=1&callbackUrl=${back}`;
 
+const interstitialHost = (requested: string, final: string, body = "<p>Continue?</p>") =>
+  hostOf(requested, { body, final_url: final });
+
 const gateUnder = (
   version: string,
   finalUrl: string,
   status = 200,
   headers: Readonly<Record<string, string>> = {},
+  target: ScanTarget = "site",
 ) =>
   Effect.gen(function* () {
     const stub = makeStubFetcher({
@@ -31,6 +36,7 @@ const gateUnder = (
     });
     const run = yield* runScan(url, {
       methodologyVersion: version,
+      target,
       checkers: [discoveryChecker],
       homepageRetryDelayMillis: 0,
     }).pipe(Effect.provide(stub.layer), Effect.orDie);
@@ -52,6 +58,18 @@ describe("the access gate for a page of another site", () => {
         details_bindings: { host: "privacy.consent.test" },
         code_example: null,
       });
+    }),
+  );
+
+  it.effect("names the page and not the homepage for a page target", () =>
+    Effect.gen(function* () {
+      const gate = yield* gateUnder("2027-01", wall, 200, {}, "page");
+      expect(gate).toMatchObject({
+        status: "fail",
+        reason_code: "homepage_interstitial",
+        details_bindings: { host: "privacy.consent.test" },
+      });
+      expect(`${gate?.details} ${gate?.recommendation}`).not.toMatch(/homepage|the site/iu);
     }),
   );
 
@@ -100,6 +118,10 @@ describe("the host of an interstitial page", () => {
       `https://host.test/login?continue=${encodeURIComponent(`https://host.test/auth?redirect_uri=${encodeURIComponent("https://example.com/cb")}`)}`,
     ],
     ["a SAML login", `https://host.test/sso?SAMLRequest=abc&RelayState=${back}`],
+    [
+      "a return address with the dot of the DNS root",
+      "https://host.test/login?return=https://example.com./",
+    ],
     ["a broken escape beside it", `https://host.test/login?next=%E0%A4%A&continue=${back}`],
   ])("finds %s", (_name, final) => {
     expect(interstitialHost(url, final)).toBe(new URL(final).hostname);
@@ -123,12 +145,29 @@ describe("the host of an interstitial page", () => {
       "the old address inside a relative address",
       "https://new.test/home?next=/a%3Fref=https://example.com",
     ],
+    ["the root page of a language", "https://new.test/nl?back=https://example.com/"],
+    ["the root page of a country", "https://new.test/nl-be/?back=https://example.com/"],
+    [
+      "the old address as the page to share",
+      `https://new.test/shop?next=${encodeURIComponent(`/share?url=${encodeURIComponent("https://example.com/")}`)}`,
+    ],
     ["the host as user name", "https://new.test/home?next=https://example.com:443@other.test/"],
     ["a port that does not exist", "https://new.test/home?next=https://example.com:99999/"],
     ["a URL of another scheme", "https://new.test/home?next=ftp://example.com/"],
     ["a URL that does not parse", "not a url"],
   ])("does not take %s", (_name, final) => {
     expect(interstitialHost(url, final)).toBeUndefined();
+  });
+
+  it("does not take a page with content of its own", () => {
+    const shop = "https://new.test/shop?back=https://example.com/";
+    const words = (count: number): string => `<main>${Str.repeat(count)("word ")}</main>`;
+    expect(interstitialHost(url, shop, words(300))).toBeUndefined();
+    expect(interstitialHost(url, shop, words(100))).toBe("new.test");
+    // Scripts and styles are not content.
+    expect(interstitialHost(url, shop, `<script>${Str.repeat(300)("word ")}</script>`)).toBe(
+      "new.test",
+    );
   });
 
   it("takes a subdomain of a short domain as the site", () => {

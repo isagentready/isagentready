@@ -23,7 +23,7 @@ import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { makeCachedFetcher, makeFetchCache } from "./cached-fetcher.ts";
-import type { Checker, CheckerInput, Surfaces } from "./checker.ts";
+import type { Checker, CheckerInput, ScanTarget, Surfaces } from "./checker.ts";
 import { type CheckerRules, elixirCheckerRules } from "./checker-rules.ts";
 import {
   type CategoryId,
@@ -41,6 +41,7 @@ import {
   agentProtocolsChecker,
   applyFinalSurfaces,
   fixedProtocolCheckerTimeoutMillis,
+  pageProtocolBudgetMillis,
 } from "./checkers/agent-protocols.ts";
 import { discoveryChecker } from "./checkers/discovery.ts";
 import { securityChecker } from "./checkers/security.ts";
@@ -132,6 +133,8 @@ export interface ScanOptions {
   /** The scan id for progress events. No events without it. */
   readonly scanId?: string;
   readonly methodologyVersion: string;
+  /** What the scan measures. Default: `site`. */
+  readonly target?: ScanTarget;
   /** `reachability_probe`. Default: `Fetcher.tcpReachable`. */
   readonly reachabilityProbe?: (url: string) => Effect.Effect<boolean>;
   /** The scored checkers. Default: the registry. Tests replace them. */
@@ -145,14 +148,25 @@ export interface ScanOptions {
  * `Scanner.max_duration_ms/0`: the page fetch, each scored checker and the
  * training checker. The agent protocols checker of `2027-01` can take longer
  * than the other checkers (`checkerTimeoutOf`), so the bound adds the difference.
+ *
+ * For a page target the bound is the time of the steps that send requests: the
+ * two page fetches of the gate rule with the default wait, the discovery
+ * checker, the scripts of the agent protocols checker, and the training
+ * checker. The other checkers of a page target only read the page.
  */
 export const maxDurationMillis = (
   fetcher: FetcherShape,
   checkerCount = defaultCheckers.length,
+  target: ScanTarget = "site",
 ): number =>
-  fetcher.totalTimeoutMillis +
-  (checkerCount + 1) * checkerTimeoutMillis +
-  Math.max(0, fixedProtocolCheckerTimeoutMillis - checkerTimeoutMillis);
+  target === "page"
+    ? 2 * fetcher.totalTimeoutMillis +
+      homepageRetryDelayMillis +
+      2 * checkerTimeoutMillis +
+      pageProtocolBudgetMillis
+    : fetcher.totalTimeoutMillis +
+      (checkerCount + 1) * checkerTimeoutMillis +
+      Math.max(0, fixedProtocolCheckerTimeoutMillis - checkerTimeoutMillis);
 
 /**
  * The limit of one checker. Under `protocolBudgets: "fixed"` the agent
@@ -322,6 +336,7 @@ const checkerInput = (
   page: PageResult,
   completed: ReadonlyArray<CategoryResult>,
   rules: CheckerRules,
+  target: ScanTarget,
   failure: PageFailure | undefined,
 ): CheckerInput => ({
   url: checker.category === "agent_protocols" ? page.final_url : url,
@@ -342,6 +357,7 @@ const checkerInput = (
   },
   completed,
   rules,
+  target,
 });
 
 /**
@@ -424,10 +440,12 @@ const runTrainingExposure = (
         Effect.suspend(() =>
           training.check({
             url,
+            finalUrl: page.final_url,
             html: page.body,
             headers: page.headers,
             includeCommonCrawl: false,
             rules,
+            target: options.target ?? "site",
           }),
         ),
       ),
@@ -467,6 +485,7 @@ const runCheckers = (
     const scanId = options.scanId;
     const checkers = options.checkers ?? defaultCheckers;
     const rules = checkerRulesOf(options.methodologyVersion);
+    const target = options.target ?? "site";
     const cached = makeCachedFetcher(fetcher, yield* makeFetchCache);
     const withCache = <A>(effect: Effect.Effect<A, never, Fetcher>): Effect.Effect<A> =>
       Effect.provideService(effect, Fetcher, cached);
@@ -488,7 +507,7 @@ const runCheckers = (
           // A checker can throw before it returns an Effect. The suspend makes that a defect of this run.
           withCache(
             Effect.suspend(() =>
-              checker.check(checkerInput(checker, url, page, completed, rules, failure)),
+              checker.check(checkerInput(checker, url, page, completed, rules, target, failure)),
             ),
           ),
         ),
@@ -532,7 +551,7 @@ const failsGate = (url: string, fetched: Result.Result<PageResult, FetchError>):
     ? fatalReason(fetched.failure) === undefined
     : fetched.success.status >= 400 ||
       detectWaf(fetched.success).detected ||
-      interstitialHost(url, fetched.success.final_url) !== undefined;
+      interstitialHost(url, fetched.success) !== undefined;
 
 /** Whether the fetch gave a page that passes the gate. */
 const passesGate = (url: string, fetched: Result.Result<PageResult, FetchError>): boolean =>
@@ -671,8 +690,12 @@ export const scoreRun = (run: ScanRun, url: string): Result.Result<ScanResult, P
 export const isElixirProfiles = (profiles: ScanResult["profiles"]): profiles is ProfileScores =>
   "agentic_commerce" in profiles;
 
-/** The options of `scan`. The methodology defaults to the current version. */
-export interface ScanWithScoreOptions extends Omit<ScanOptions, "methodologyVersion"> {
+/**
+ * The options of `scan`. The methodology defaults to the current version.
+ * There is no target: `scoreRun` needs each checkpoint of the version, so
+ * `scan` always scans a site.
+ */
+export interface ScanWithScoreOptions extends Omit<ScanOptions, "methodologyVersion" | "target"> {
   readonly methodologyVersion?: string;
 }
 
@@ -688,6 +711,11 @@ export const scan = (
     const version = yield* Effect.fromResult(
       methodologyRegistry.validate(options.methodologyVersion ?? currentMethodologyVersion),
     );
-    const run = yield* runScan(url, { ...options, methodologyVersion: version });
+    const run = yield* runScan(url, {
+      ...options,
+      methodologyVersion: version,
+      // The type omits the target, but a value of a wider type can still hold one.
+      target: "site",
+    });
     return yield* Effect.fromResult(scoreRun(run, url));
   });
