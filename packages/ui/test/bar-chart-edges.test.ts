@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { renderBarChart } from "../src/charts/draw/bar-chart.ts";
 import { renderLineChart } from "../src/charts/draw/line-chart.ts";
-import { computeExtent } from "../src/charts/draw/scales.ts";
+import { scaleLinear } from "d3";
+import { computeExtent, ticksOf } from "../src/charts/draw/scales.ts";
 import { bars, chartWith, visibleGrid } from "./bar-grid-geometry.ts";
 
 afterEach(() => {
@@ -98,6 +99,8 @@ describe("bar chart edges", () => {
     ["subnormal y values", [1e-310, 2e-310]],
     ["y values near the smallest normal number", [1e-308, 3e-308]],
     ["y values around zero", [-2e-310, 1e-310]],
+    ["the smallest positive values", [Number.MIN_VALUE, 2 * Number.MIN_VALUE]],
+    ["the smallest values around zero", [-Number.MIN_VALUE, Number.MIN_VALUE]],
   ] as const)("draws the line and the dots of a series with %s", (_, values) => {
     // Issue 222: d3 computes a tick step as a power of ten. For a span below about 1e-308, that
     // power is infinite, and `nice` or `ticks` throws `RangeError: Invalid array length`.
@@ -133,6 +136,15 @@ describe("bar chart edges", () => {
     expect([...chart.querySelectorAll("text")].map((text) => text.textContent)).not.toContain(
       "NaN",
     );
+  });
+
+  it("gives no ticks where d3 throws, and the ticks of d3 elsewhere", () => {
+    // d3 tries again with twice the count when no tick fits a count of 1.
+    expect(ticksOf(scaleLinear().domain([1e-309, 1.6e-308]), 1)).toEqual([]);
+    // d3 takes the last value of a domain with more than two values.
+    expect(ticksOf(scaleLinear().domain([0, 1e-310, 1]), 5)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(ticksOf(scaleLinear().domain([1e-310, 1e-310]), 5)).toEqual([1e-310]);
+    expect(ticksOf(scaleLinear().domain([0, 10]), 5)).toEqual([0, 2, 4, 6, 8, 10]);
   });
 
   it("draws bars and a grid for a value near the largest number", () => {
