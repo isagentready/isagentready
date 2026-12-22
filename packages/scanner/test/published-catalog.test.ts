@@ -24,6 +24,33 @@ describe("the published catalog of 2027-01", () => {
     }
   });
 
+  it("names the skill section of the checkpoint of the definition", () => {
+    for (const definition of catalog.list()) {
+      expect(definition.fix.skill.anchor).toBe(definition.id);
+    }
+  });
+
+  it("does not give a new checkpoint the steps of another checkpoint", () => {
+    const definitionOf = (id: string) => Result.getOrThrow(catalog.lookup(id));
+    const token = definitionOf("ia.ai-training-token");
+    expect(token.fix.steps[0]?.code_example).toBe("User-agent: __usage_ai-training\nDisallow: /");
+    expect(token.verify.command).toContain("__usage_ai-training");
+    expect(definitionOf("ia.training-crawler-blocking").verify.command).not.toContain("__usage");
+    expect(definitionOf("ia.agent-auth-metadata").verify.command).toContain(
+      "oauth-authorization-server",
+    );
+    expect(definitionOf("ia.semantic-structure").fix.steps[0]?.code_example).toContain("<h1>");
+  });
+
+  it("has a Dutch text for each step", () => {
+    for (const definition of catalog.list()) {
+      expect([definition.id, definition.i18n.nl.steps.length]).toEqual([
+        definition.id,
+        definition.fix.steps.length,
+      ]);
+    }
+  });
+
   it("reads the rates of the id that a benchmark snapshot uses", () => {
     const rowIds = Arr.map(
       catalog.list(),
