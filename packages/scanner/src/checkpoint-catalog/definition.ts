@@ -7,6 +7,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
+import type { CheckpointScope } from "../headline-scoring.ts";
 import { checkpointMetadata, isRegisteredCheckpoint } from "../methodology.ts";
 import type { RawDefinition, Strength } from "./loader.ts";
 
@@ -21,6 +22,8 @@ export interface Definition extends Omit<RawDefinition, "verify"> {
   readonly verify: RawDefinition["verify"] & { readonly rescan: string };
   readonly evidence_tier: string | null;
   readonly score_role: string;
+  /** What the checkpoint judges. Only a definition of `2027-01` has a scope. */
+  readonly scope?: CheckpointScope;
   readonly maturity: string | null;
   readonly profiles: ReadonlyArray<string>;
   readonly applicability: DefinitionApplicability;

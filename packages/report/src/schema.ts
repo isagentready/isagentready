@@ -162,6 +162,12 @@ export const CheckpointDefinition = Schema.Struct({
   evidence_source: evidenceSource,
   evidence_tier: evidenceTier,
   score_role: Schema.Literals(["core", "bonus", "informational"]),
+  scope: Schema.optionalKey(
+    Schema.Literals(["page", "origin", "site"]).annotate({
+      description:
+        "What the checkpoint judges: the scanned page, a fixed location of the origin or a DNS record, or a fact about the site. Absent before methodology 2027-01 and for a retired checkpoint.",
+    }),
+  ),
   maturity: Schema.NullOr(Schema.Literals(["essential", "recommended", "emerging"])),
   profiles: stringList,
   applicability,

@@ -215,6 +215,16 @@ One independent review read the code of this change. Each finding had a proof te
 | 24 | A gate with `skip`, and a status that contradicts the share, were scored. | Fixed (section 1.2, R7). |
 | 25 | An empty robots.txt (200) failed 1.1 while a 404 passed. | Fixed (section 1.3). |
 
+### 1.12 Scope of each checkpoint
+
+Each checkpoint of `2027-01` has a scope. The scope does not change a score. The checkpoint catalog and the methodology document of the version show it in the field `scope`.
+
+- `page`: the checkpoint judges the scanned page, from its HTML, its headers or its status.
+- `origin`: the checkpoint probes a fixed location of the origin or a DNS record.
+- `site`: the checkpoint judges a fact about the site, and reads it from the home page or from links on the home page.
+
+The table "Checkpoint scopes" in [page-scans.md](page-scans.md) gives the scope of each checkpoint. A test compares the table with the data of the version. Retired checkpoints and older versions have no scope.
+
 ## 2. Version seam
 
 A methodology version is data plus one function, in two layers.
@@ -265,9 +275,9 @@ The discovery stage had a budget of 7 s until 2026-12-05. The shadow run of 2026
 | `GET /api/v2/scans/{domain}/report` | 4.0 (`ScanReportV4` in `openapi.json`) | New. 200 for a latest completed scan under `2027-01`; 409 `report_contract_v3` for an older scan; 404 without a completed scan. `locale=nl` gives Dutch texts. |
 | `GET /api/v1/scan/{domain}` | v1 | Same shape. A `2027-01` scan has its evidence categories (five ids) with the checkpoint ids of the version, without grade and percentage, and `overall_score: null` when it is not measurable or incomplete. |
 | `GET /api/v1/rankings`, `GET /api/v2/rankings`, the rankings page | v1, v2, page view | The latest completed scan must have a ranking score and use `2027-01`. Migration 0013 applies this rule to each website. The triggers of 0011 update the counts and category rows. A pending scan keeps the previous result visible. Green starts at 75 and orange starts at 60. The published profile field `applicable` stays a boolean. |
-| `GET /api/v2/methodology`, `/changelog`, `/{version}`, `/{version}/scoring`, `GET /api/v2/checkpoints`, `/{id}` | published schemas | The current version is `2027-01`. The changelog lists `2027-01` first. The checkpoint list of `2027-01` holds the merged checkpoints and, with `include_retired`, the retired ids with `replaced_by`. Older versions keep their documents. |
+| `GET /api/v2/methodology`, `/changelog`, `/{version}`, `/{version}/scoring`, `GET /api/v2/checkpoints`, `/{id}` | published schemas | The current version is `2027-01`. The changelog lists `2027-01` first. The checkpoint list of `2027-01` holds the merged checkpoints and, with `include_retired`, the retired ids with `replaced_by`. Each checkpoint of `2027-01` has a `scope` (section 1.12). Older versions keep their documents. |
 
-`pnpm api:contract` reports two added differences, both listed with a reason in `apps/api/contract/accepted-differences.json`: the path `/api/v2/scans/{domain}/report` and the schema `ScanReportV4`. `oasdiff breaking` reports nothing (M).
+`apps/api/contract/accepted-differences.json` lists each accepted difference with a reason, and `pnpm api:contract` refuses any other difference. For `2027-01` these are the path `/api/v2/scans/{domain}/report`, the schema `ScanReportV4`, and the optional field `scope` of a checkpoint definition. `oasdiff breaking` reports nothing (M).
 
 ### What the scan page reads (branch `feat/pages-scan`)
 

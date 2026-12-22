@@ -4,12 +4,7 @@ Status: planned. Page scans are not available yet. Date: 2026-12-22. Issue: #34.
 
 This document describes the design of a page scan. A page scan is a scan of one URL with a path, for example a documentation section of a site.
 
-We plan to build the complete feature behind the flag `PAGE_SCANS_ENABLED`. The flag stays off in production until the design is final. Two parts are proposals, and they are not final until the maintainer agrees:
-
-- the scope of each checkpoint (section "Checkpoint scopes");
-- the page score rule (section "The page score").
-
-Both are statements of the methodology.
+We plan to build the complete feature behind the flag `PAGE_SCANS_ENABLED`. The flag stays off in production until the design is final. The page score rule (section "The page score") is a proposal, and it is not final until the maintainer agrees. It is a statement of the methodology.
 
 Labels: "Checked" means that the statement was read in the source of the commit that this document names. "Inferred" follows from checked facts. "Guess" has no measurement. "Proposal" is a design choice of this document.
 
@@ -214,7 +209,7 @@ Failures:
 
 ## Checkpoint scopes
 
-Proposal. Not final until the maintainer agrees.
+The catalog of `2027-01` shows the scope of each checkpoint in the field `scope`.
 
 - `page`: the checkpoint judges the scanned page. Its evidence is the HTML, the headers or the status of that page. It can read an origin file to judge the page (robots.txt for 1.2).
 - `origin`: the checkpoint probes a fixed location of the origin or DNS. A page scan does not run it. The page report does not show a result for it. The site card links to the site report.
@@ -248,7 +243,7 @@ Notes on the choices that are not obvious:
 - 4.4 and 4.18 are mostly origin probes. A catalog link on the page can also give the card. The site scan covers both sources, so the scope is `origin`.
 - 1.9 is `page`: the advertisement is in the headers and the head of the page.
 
-The catalog gives the scope for each version. A later version can change it.
+The catalog gives the scopes from `2027-01` on. A definition of an older version has no scope. A later version can change a scope.
 
 ## The page score
 

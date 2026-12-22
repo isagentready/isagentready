@@ -172,6 +172,33 @@ const withDeprecatedProbeFields = (elixir: unknown): unknown => {
   };
 };
 
+/**
+ * Deliberate difference 13: a checkpoint definition has the optional field
+ * `scope`. A definition requires `score_role` and `why`, and has no `status`:
+ * a report checkpoint has a status, and a scoring rule has no `why`.
+ */
+const withCheckpointScope = (elixir: unknown): unknown =>
+  mapJson(elixir, (node) => {
+    const list = fieldOf(node, "required");
+    const required = Arr.isArray(list) ? list : [];
+    return Arr.contains(required, "score_role") &&
+      Arr.contains(required, "why") &&
+      !Arr.contains(required, "status")
+      ? {
+          ...node,
+          properties: {
+            ...fieldsOrEmpty(fieldOf(node, "properties")),
+            scope: {
+              type: "string",
+              enum: ["page", "origin", "site"],
+              description:
+                "What the checkpoint judges: the scanned page, a fixed location of the origin or a DNS record, or a fact about the site. Absent before methodology 2027-01 and for a retired checkpoint.",
+            },
+          },
+        }
+      : node;
+  });
+
 const fieldsOrEmpty = (value: unknown): Fields => (isFields(value) ? value : {});
 
 const decodesAs = <S extends Schema.Top & { readonly DecodingServices: never }>(
@@ -406,7 +433,7 @@ describe("published JSON Schema", () => {
       name === "v2" || name === "v3"
         ? published
         : Rec.filter(published, (_value, key) => key !== "$schema");
-    expect(sortSets(withSchemaKeyword)).toEqual(sortSets(elixir));
+    expect(sortSets(withSchemaKeyword)).toEqual(sortSets(withCheckpointScope(elixir)));
   });
 
   it("equals the generated components of the Phoenix contract", () => {
@@ -415,7 +442,11 @@ describe("published JSON Schema", () => {
     for (const [name, schema] of Rec.toEntries(contractComponents())) {
       const expected = fieldOf(committed, name);
       expect(sortSets(schema), name).toEqual(
-        sortSets(name === "ScanResult" ? withDeprecatedProbeFields(expected) : expected),
+        sortSets(
+          name === "ScanResult"
+            ? withDeprecatedProbeFields(expected)
+            : withCheckpointScope(expected),
+        ),
       );
     }
   });
