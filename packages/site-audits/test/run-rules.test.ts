@@ -285,6 +285,40 @@ describe("the report of an attempt that loses the run after its last read", () =
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("decides the status when the same attempt runs its last step again", () =>
+    Effect.gen(function* () {
+      const { orderId, runId } = yield* purchase();
+      yield* failedStart(runId, (put) => Effect.andThen(put, Effect.die("the Worker stopped")));
+      // The site answers now, but the store keeps the first report of the attempt.
+      const outcomes = yield* stepsToEnd(runId);
+      expect(outcomes.at(-1)).toEqual({ kind: "finished", status: "failed" });
+      const run = yield* runOf(runId);
+      const report = Option.getOrThrow(yield* (yield* AuditReports).read(runId, 0));
+      expect([run.status, run.error, report.coverage.scanned]).toEqual([
+        "failed",
+        failureMessage("no_pages"),
+        0,
+      ]);
+      const order = yield* (yield* SiteAudits).getOwnedOrder(
+        orderId,
+        yield* ownerHash(Str.repeat("r", 48)),
+      );
+      expect(Option.getOrThrow(order).order.recheck_deadline).toBeNull();
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails the run without a digest when the owner cannot read the stored report", () =>
+    Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      const store = yield* ReportStore;
+      yield* claimAuditRun(runId, 1, 0);
+      yield* store.putOnce(runId, { generation: 0, attempt: 1 }, '{"coverage":{"scanned":1}}');
+      expect((yield* stepsToEnd(runId)).at(-1)).toEqual({ kind: "finished", status: "failed" });
+      const run = yield* runOf(runId);
+      expect([run.status, run.report_sha256]).toEqual(["failed", null]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("does not replace the report of the next attempt", () =>
     Effect.gen(function* () {
       const { runId } = yield* purchase();
@@ -298,7 +332,8 @@ describe("the report of an attempt that loses the run after its last read", () =
           put,
         ),
       );
-      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "failed" }));
+      // The late step gives the status of the report that the store has.
+      expect(late).toEqual(Exit.succeed({ kind: "finished", status: "completed" }));
       yield* expectSecondReport(runId);
     }).pipe(Effect.provide(layer)),
   );
@@ -499,6 +534,99 @@ describe("a failed write of a step", () => {
         status: "completed",
       });
     }).pipe(Effect.provide(faultyLayer(faults, routes)));
+  });
+});
+
+describe("a database error while a run fails", () => {
+  /** Runs `step` while the write of the failure fails, and then one more time. */
+  const repeated = <E, R>(
+    faults: Faults,
+    runId: string,
+    step: Effect.Effect<{ readonly kind: string }, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      faults.finishRun = databaseError;
+      expect(yield* Effect.flip(step)).toEqual(databaseError);
+      expect((yield* runOf(runId)).status).toBe("running");
+      faults.finishRun = null;
+      yield* step;
+      expect((yield* runOf(runId)).status).toBe("failed");
+    });
+
+  it.effect.each([
+    { name: "an order whose URL is not an audit page", url: "https://example.com/logout" },
+    { name: "a skip of the first step", url: "https://example.com/" },
+  ])("reaches the workflow for $name", ({ url }) => {
+    const faults: Faults = { saveCrawlStep: null, finishRun: null };
+    return Effect.gen(function* () {
+      const { runId } = yield* purchase(url);
+      yield* claimAuditRun(runId, 1, 0);
+      const claimed = firstAttempt(runId);
+      yield* repeated(
+        faults,
+        runId,
+        url === "https://example.com/" ? skipAuditPage(claimed, "timeout") : auditStep(claimed),
+      );
+    }).pipe(Effect.provide(faultyLayer(faults, {})));
+  });
+
+  it.effect("reaches the workflow for a stored crawl that does not decode", () => {
+    const faults: Faults = { saveCrawlStep: null, finishRun: null };
+    return Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* claimAuditRun(runId, 1, 0);
+      yield* (yield* SiteAudits).saveCrawlStep({
+        ...firstAttempt(runId),
+        position: 0,
+        state: { context: "broken" },
+        progress: {},
+        page: null,
+        newUrls: [],
+      });
+      yield* repeated(faults, runId, auditStep(firstAttempt(runId)));
+    }).pipe(Effect.provide(faultyLayer(faults, {})));
+  });
+
+  it.effect("reaches the workflow for a claim that passes the attempt limit", () => {
+    const faults: Faults = { saveCrawlStep: null, finishRun: null };
+    return Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* Effect.forEach([1, 2, 3], (attempt) => claimAuditRun(runId, attempt, 0));
+      yield* repeated(faults, runId, claimAuditRun(runId, 4, 0));
+    }).pipe(Effect.provide(faultyLayer(faults, {})));
+  });
+
+  it.effect("does not stop the rescue pass, which reports only the runs that it failed", () => {
+    const spent = Effect.gen(function* () {
+      const { runId } = yield* purchase();
+      yield* Effect.forEach([1, 2, 3], (attempt) => claimAuditRun(runId, attempt, 0));
+      return runId;
+    });
+    return Effect.gen(function* () {
+      const audits = yield* SiteAudits;
+      const broken = yield* spent;
+      // The pass takes the oldest run first, so it continues after the failed write.
+      yield* TestClock.adjust("1 millis");
+      const other = yield* spent;
+      yield* TestClock.adjust("65 minutes");
+      const pass = rescueAuditRuns.pipe(
+        Effect.provideService(
+          SiteAudits,
+          SiteAudits.of({
+            ...audits,
+            finishRun: (runId, ...rest) =>
+              runId === broken ? Effect.fail(databaseError) : audits.finishRun(runId, ...rest),
+          }),
+        ),
+      );
+      const first = yield* pass;
+      expect(first.failed).toEqual([other]);
+      // The write can also commit without an answer, so both runs free their slot and container.
+      expect(first.abandoned).toEqual([broken, other]);
+      expect((yield* runOf(broken)).status).toBe("running");
+      expect((yield* rescueAuditRuns).failed).toEqual([broken]);
+      expect((yield* runOf(broken)).status).toBe("failed");
+    }).pipe(Effect.provide(layerWith({})));
   });
 });
 

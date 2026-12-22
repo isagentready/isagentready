@@ -125,7 +125,7 @@ describe("the stored report of a run generation", () => {
         { generation: 1, attempt: 1 },
         yield* toJson(missing),
       );
-      expect(hex(digest)).toBe(hex(yield* sha256(utf8(yield* toJson(missing)))));
+      expect(hex(digest.sha256)).toBe(hex(yield* sha256(utf8(yield* toJson(missing)))));
       yield* store.putOnce("run_1", { generation: 2, attempt: 1 }, yield* toJson(unavailable));
       expect(yield* reports.read("run_1", 1)).toEqual(Option.some(missing));
       expect(yield* reports.read("run_1", 2)).toEqual(Option.some(unavailable));
@@ -157,7 +157,7 @@ describe("the stored report of a run generation", () => {
         store.putOnce("run_1", { generation: 1, attempt: 1 }, "report"),
       );
       yield* passRetryDelays(fiber);
-      expect(hex(yield* Fiber.join(fiber))).toBe(hex(yield* sha256(utf8("report"))));
+      expect(hex((yield* Fiber.join(fiber)).sha256)).toBe(hex(yield* sha256(utf8("report"))));
     }).pipe(Effect.provide(storage(flakyBucket(3)))),
   );
 

@@ -33,9 +33,9 @@ export const rescueAudits: Effect.Effect<
   const admission = yield* AuditAdmission;
   const { staleMs } = auditAdmissionPolicy(yield* AuditPipelineConfig);
   const now = yield* Clock.currentTimeMillis;
-  // A failed run frees its slot and its container now, not at the end of the lease. Its attempts
+  // An abandoned run frees its slot and its container now, not at the end of the lease. Its attempts
   // are spent, so the last attempt has the number `MAX_ATTEMPTS`.
-  yield* Effect.forEach(rescue.failed, (runId) => endAttempt({ runId, attempt: MAX_ATTEMPTS }), {
+  yield* Effect.forEach(rescue.abandoned, (runId) => endAttempt({ runId, attempt: MAX_ATTEMPTS }), {
     discard: true,
   });
   // A run that a live workflow still holds a place for is not started a second time.

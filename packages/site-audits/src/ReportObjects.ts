@@ -50,11 +50,17 @@ export const readReportText = (
 const isEarlier = (metadata: Readonly<Record<string, string>>, attempt: number): boolean =>
   metadata["attempt"] !== undefined && Number.parseInt(metadata["attempt"], 10) < attempt;
 
+/** The report that the store has: its JSON text, and the SHA-256 of the UTF-8 bytes. */
+export interface StoredText {
+  readonly report: string;
+  readonly sha256: Uint8Array;
+}
+
 /**
- * Writes the report text of an attempt and gives the SHA-256 of the UTF-8
- * bytes of the stored report. The write takes a free key, or replaces the
- * report of an earlier attempt of the generation. It keeps the report of the
- * same attempt or of a later one, and then gives the digest of that report.
+ * Writes the report text of an attempt and gives the stored report. The write
+ * takes a free key, or replaces the report of an earlier attempt of the
+ * generation. It keeps the report of the same attempt or of a later one, and
+ * then gives that report.
  *
  * An earlier attempt can leave a report: it can stop before it finishes the
  * run, and it can write after the next attempt claimed the run. A report
@@ -66,7 +72,7 @@ export const putReportObject = (
   runId: string,
   { generation, attempt }: RunClaim,
   report: string,
-): Effect.Effect<Uint8Array, ScanDocumentError> => {
+): Effect.Effect<StoredText, ScanDocumentError> => {
   const key = reportKey(runId, generation);
   const metadata = {
     "content-type": "application/json",
@@ -90,9 +96,12 @@ export const putReportObject = (
   return Effect.gen(function* () {
     const raw = encoder.encode(report);
     if (yield* store(yield* transform(key, raw, new CompressionStream("gzip")))) {
-      return yield* sha256(raw);
+      return { report, sha256: yield* sha256(raw) };
     }
     const stored = yield* readReportText(bucket, key);
-    return yield* sha256(encoder.encode(Option.getOrElse(stored, () => report)));
+    if (Option.isNone(stored)) {
+      return yield* new ScanDocumentError({ scanId: key, reason: "missing", message: "no object" });
+    }
+    return { report: stored.value, sha256: yield* sha256(encoder.encode(stored.value)) };
   });
 };

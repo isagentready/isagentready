@@ -3,6 +3,7 @@
  * the Worker writes and reads, and that the conversion of the Elixir reports
  * (`tools/etl`) writes. It imports only Effect, so a plain Node run can load it.
  */
+import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 const Bindings = Schema.Record(
@@ -93,3 +94,7 @@ export const AuditReportWire = Schema.Struct({
   disclaimer: Schema.String,
   infrastructure_probes: Schema.Array(Schema.String),
 });
+
+/** Reads the JSON text of a stored report. `None`: the owner cannot read it. */
+export const decodeReportText: (text: string) => Option.Option<typeof AuditReportWire.Type> =
+  Schema.decodeUnknownOption(Schema.fromJsonString(AuditReportWire));
