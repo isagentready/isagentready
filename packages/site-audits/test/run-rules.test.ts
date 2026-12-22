@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { BatchConflict, DatabaseError, ScanDocumentError } from "@isagentready/db/Errors";
 import { DocumentBucket, memoryBucket } from "@isagentready/db/ScanDocumentStore";
-import { SiteAudits } from "@isagentready/db/SiteAudits";
+import { MAX_FAILED_RUNS, SiteAudits } from "@isagentready/db/SiteAudits";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -987,6 +987,25 @@ describe("a report that is stored while another instance fails the run", () => {
       expect([rescue.completed, rescue.abandoned, rescue.restart]).toEqual([[runId], [], []]);
       expect(yield* state(runId)).toEqual(["completed", null, true]);
       expect((yield* rescueAuditRuns).completed).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("finds the report of a run behind many other failed runs", () =>
+    Effect.gen(function* () {
+      yield* Effect.replicateEffect(
+        Effect.gen(function* () {
+          const { runId } = yield* lastAttempt;
+          yield* endAuditRun(last(runId), "timeout");
+        }),
+        MAX_FAILED_RUNS,
+      );
+      yield* TestClock.adjust("1 minute");
+      const { runId } = yield* lastAttempt;
+      yield* endAuditRun(last(runId), "timeout");
+      yield* put(last(runId), 1);
+      const pass = Effect.andThen(TestClock.adjust("5 minutes"), rescueAuditRuns);
+      const passes = [yield* pass, yield* pass];
+      expect(Arr.flatMap(passes, ({ completed }) => completed)).toEqual([runId]);
     }).pipe(Effect.provide(layer)),
   );
 

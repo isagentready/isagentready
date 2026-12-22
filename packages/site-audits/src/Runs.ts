@@ -632,6 +632,9 @@ export const storeWaitMillis = 24 * 60 * 60_000;
  */
 const readBudgetMillis = 2 * 60_000;
 
+/** The time between two passes of the rescue: the Cron Trigger of the Worker. */
+const passMillis = 5 * 60_000;
+
 /** The rescue looks for the report of a failed run for this long after the failure. */
 export const correctionMillis = 60 * 60_000;
 
@@ -661,10 +664,9 @@ type AbandonedEnd = StoredOutcome["status"] | "restart" | "wait" | "active";
  * such a report starts again, or fails when no attempt can start: the attempts
  * are spent, or the order got a refund. A refund does not stop an active run, so
  * the rescue ends a refunded run in the same way as a paid one. When R2
- * does not answer, a run with an attempt left starts again, and a run without
- * one waits: it fails in the first pass after `storeWaitMillis`. A run whose
- * crawl moved after the pass read it stays as it is. An error only logs, so the
- * pass continues.
+ * does not answer, a run that can start again does so, and another run waits: it
+ * fails in the first pass after `storeWaitMillis`. A run whose crawl moved after
+ * the pass read it stays as it is. An error only logs, so the pass continues.
  */
 const endAbandoned = (
   run: SiteAuditRescueRow,
@@ -719,7 +721,10 @@ export const rescueAuditRuns: Effect.Effect<Rescue, QueryError, SiteAudits | Rep
       Clock.currentTimeMillis,
       (millis) => millis - now < readBudgetMillis,
     );
-    const runs = yield* (yield* SiteAudits).rescueRuns(now - correctionMillis);
+    const runs = yield* (yield* SiteAudits).rescueRuns(
+      now - correctionMillis,
+      Math.floor(now / passMillis),
+    );
     const lost = Arr.filter(
       runs,
       (run) => run.status !== "failed" && now - run.updated_at >= lostAfterMillis(run),
