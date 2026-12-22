@@ -275,6 +275,32 @@ describe("the agent surfaces give the methodology of the JSON API", () => {
     ),
   );
 
+  it.live("the stats of a retired checkpoint stay available", () =>
+    run(
+      Effect.gen(function* () {
+        const ids = (value: unknown) => {
+          const rows = field(value, "checkpoints");
+          return Arr.map(Arr.isArray(rows) ? rows : [], (row) => field(row, "checkpoint_id"));
+        };
+        for (const args of [{ version: "2026-10-30" }, { include_retired: true }]) {
+          const stats = yield* mcpTool("get_checkpoint_stats", { id: "ia.json-ld", ...args });
+          expect(ids(stats)).toEqual(["ia.json-ld"]);
+        }
+      }),
+    ),
+  );
+
+  it.live("the text of the methodology names its version", () =>
+    run(
+      Effect.gen(function* () {
+        const result = yield* rpc("tools/call", { name: "get_methodology", arguments: {} });
+        const content = field(result, "content");
+        const text = field(Arr.isArray(content) ? content[0] : null, "text");
+        expect(field(parseJson(typeof text === "string" ? text : ""), "version")).toBe("2027-01");
+      }),
+    ),
+  );
+
   it.live("the methodology resource resolves current and 2027-01", () =>
     run(
       Effect.gen(function* () {

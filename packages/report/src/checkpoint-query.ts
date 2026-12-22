@@ -58,10 +58,10 @@ const filterValues = (args: Arguments): ReadonlyArray<string | null> | null => {
 
 const versionOf = (args: Arguments): Result.Result<string, CheckpointQueryFailed> => {
   const version = fieldOf(args, "version");
-  if (typeof version !== "string") {
+  if (version === null) {
     return Result.succeed(currentMethodologyVersion);
   }
-  return isPublishedVersion(version)
+  return typeof version === "string" && isPublishedVersion(version)
     ? Result.succeed(version)
     : Result.fail(
         new CheckpointQueryFailed({
@@ -162,7 +162,10 @@ export const getCheckpoint = (
         : Result.fail(
             new CheckpointQueryFailed({
               reason: "not_found",
-              message: `No checkpoint has the id ${echo(id)}. Use list_checkpoints for the ids.`,
+              message:
+                found.failure.reason === "not_in_version"
+                  ? `The checkpoint ${echo(id)} is not part of version ${version}.`
+                  : `No checkpoint has the id ${echo(id)}. Use list_checkpoints for the ids.`,
             }),
           );
     }),

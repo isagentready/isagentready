@@ -69,6 +69,7 @@ const SUMMARY_KEYS: ReadonlyArray<string> = [
   "state",
   "status",
   "total",
+  "version",
 ];
 
 const CHECKPOINT_SUMMARY_KEYS: ReadonlyArray<string> = [
@@ -200,7 +201,7 @@ const cappedText = (value: unknown): string => {
     ...summary,
     truncated: true,
     original_bytes: bytes,
-    hint: "Response exceeded the MCP text cap. Narrow the query (for example only_failing=true or get_checkpoint).",
+    hint: "Response exceeded the MCP text cap. Read structuredContent, or ask for less data (for example get_checkpoint).",
   });
 };
 

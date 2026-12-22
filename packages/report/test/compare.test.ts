@@ -576,6 +576,21 @@ describe("checkpoint queries", () => {
     expect(Result.isFailure(missing) ? missing.failure.message.length : 0).toBeLessThan(220);
   });
 
+  it("names the version that does not have a checkpoint", () => {
+    expect(getCheckpoint(catalog, { id: "ia.soft-404", version: "2026-08-24" })).toMatchObject({
+      failure: {
+        reason: "not_found",
+        message: 'The checkpoint "ia.soft-404" is not part of version 2026-08-24.',
+      },
+    });
+  });
+
+  it("refuses a version that is not a string", () => {
+    expect(getCheckpoint(catalog, { id: "1.1", version: ["2026-10-30"] })).toMatchObject({
+      failure: { reason: "invalid_argument" },
+    });
+  });
+
   it("refuses an unknown version and an unknown document", () => {
     expect(listCheckpoints(catalog, { version: "1999-01-01" })).toMatchObject({
       failure: { reason: "invalid_argument" },
