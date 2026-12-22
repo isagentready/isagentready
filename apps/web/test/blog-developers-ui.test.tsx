@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
+import { getPost } from "../src/blog/posts.ts";
 import { ReadingProgress } from "../src/blog/reading-progress.tsx";
 import { BlogIndexView } from "../src/routes/$locale/blog/index.tsx";
 import { isNotFound } from "@tanstack/react-router";
@@ -83,6 +84,19 @@ describe("blog post UX", () => {
     expect(html).toContain(">AI agents<");
     expect(html).toContain(">Getting started<");
     expect(html).not.toMatch(/uppercase[^>]*>AI agents</);
+  });
+
+  it("puts the icon of the article link on the icon itself, so a copy can hide it", () => {
+    const post = getPost("en", "what-is-ai-agent-readiness");
+    if (post === undefined) return expect.unreachable("the post is missing");
+    const page = new DOMParser().parseFromString(
+      renderToStaticMarkup(<BlogPostView context={context} post={post} related={[]} />),
+      "text/html",
+    );
+    const button = page.querySelector('button[data-copy-snippet="blog-link"]');
+    expect(button?.querySelector("[data-copy-icon]")?.className).toBe("ph-link");
+    // An icon rule on the button has a higher specificity than the `hidden` class of the icon.
+    expect(button?.className).not.toContain("ph-");
   });
 
   it("hides reading progress when reduced motion is preferred", () => {
