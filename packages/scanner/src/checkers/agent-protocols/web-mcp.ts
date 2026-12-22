@@ -38,7 +38,7 @@ import {
   isValidToolName,
 } from "../../html-analyzer.ts";
 import type { HtmlElement } from "../../html/parser.ts";
-import { filterOut, find } from "../../html/query.ts";
+import { filterOut, find, getAttribute } from "../../html/query.ts";
 import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
@@ -524,29 +524,60 @@ export const scriptSources = (html: string): ReadonlyArray<string> => {
   return sources;
 };
 
-/**
- * A source with a scheme stays as it is. Another source resolves against
- * `pageUrl`, the URL that served the HTML, as a browser resolves it
- * (RFC 3986): "app.js", "../app.js" and "//host/app.js" all work.
- */
-const resolveScriptUrl = (src: string, pageUrl: string): string | undefined =>
-  parseUri(src).scheme === undefined ? resolveUrl(pageUrl, trim(src)) : src;
-
-/**
- * `script_urls/2`: same-origin `<script src>` URLs, the WebMCP ones first,
- * at most five. A source that does not resolve is left out.
- */
-export const scriptUrls = (html: string, pageUrl: string): ReadonlyArray<string> => {
-  const urls = Arr.filter(
-    Arr.filterMap(scriptSources(html), (src) => {
-      const url = resolveScriptUrl(src, pageUrl);
-      return url === undefined ? Result.failVoid : Result.succeed(url);
-    }),
-    (url) => sameOrigin(url, pageUrl),
-  );
+/** The WebMCP scripts first, at most five. */
+const firstScripts = (urls: ReadonlyArray<string>): ReadonlyArray<string> => {
   const priority = Arr.filter(urls, (url) => priorityScriptPattern.test(url));
   const other = Arr.filter(urls, (url) => !priorityScriptPattern.test(url));
   return Arr.take([...priority, ...other], maxExternalScripts);
+};
+
+const resolveElixirScriptUrl = (src: string, baseUrl: string): string =>
+  parseUri(src).host === undefined ? baseUrl + src : src;
+
+/** `script_urls/2`: same-origin `<script src>` URLs, the WebMCP ones first, at most five. */
+export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string> =>
+  firstScripts(
+    Arr.filter(
+      Arr.map(scriptSources(html), (src) => resolveElixirScriptUrl(src, baseUrl)),
+      (url) => sameOrigin(url, baseUrl),
+    ),
+  );
+
+/**
+ * A URL attribute against a base URL, as a browser reads it: without
+ * leading and trailing whitespace, and `undefined` when it is empty or does
+ * not resolve. A value with a scheme stays as it is.
+ */
+const resolveAttribute = (value: string, baseUrl: string): string | undefined => {
+  const trimmed = trim(value);
+  if (trimmed === "") {
+    return undefined;
+  }
+  return parseUri(trimmed).scheme === undefined ? resolveUrl(baseUrl, trimmed) : trimmed;
+};
+
+/** The base URL of the page: the first `<base href>`, else the page URL. */
+const documentBaseUrl = (doc: HtmlDocument, pageUrl: string): string =>
+  Option.getOrElse(
+    Option.flatMap(Arr.head(find(doc, "base[href]")), (base) =>
+      Option.fromNullishOr(resolveAttribute(getAttribute(base, "href") ?? "", pageUrl)),
+    ),
+    () => pageUrl,
+  );
+
+/**
+ * Same-origin `<script src>` URLs of the parsed page, the WebMCP ones first,
+ * at most five. Each source resolves against the base URL of the page, as a
+ * browser resolves it. An empty source, a source that does not resolve, and
+ * a repeated URL are left out.
+ */
+export const documentScriptUrls = (doc: HtmlDocument, pageUrl: string): ReadonlyArray<string> => {
+  const baseUrl = documentBaseUrl(doc, pageUrl);
+  const urls = Arr.filterMap(find(doc, "script[src]"), (script) => {
+    const url = resolveAttribute(getAttribute(script, "src") ?? "", baseUrl);
+    return url === undefined ? Result.failVoid : Result.succeed(url);
+  });
+  return firstScripts(Arr.dedupe(Arr.filter(urls, (url) => sameOrigin(url, pageUrl))));
 };
 
 /** The classification after one more script: `current` ends the scan. */

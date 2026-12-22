@@ -65,6 +65,7 @@ import {
   externalJs,
   isCurrentDeclarative,
   mergeExternalJs,
+  documentScriptUrls,
   scriptUrls,
   webMcpDeclarative,
   webMcpQuality,
@@ -577,7 +578,12 @@ const stageOne = (context: Context, budget: number) => {
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
       externalJs: withBudget(
-        externalJs(scriptUrls(input.html, input.finalUrl), rules.webMcpLabels === "explainer"),
+        externalJs(
+          rules.scriptUrls === "document"
+            ? documentScriptUrls(context.doc, pageUrl)
+            : scriptUrls(input.html, baseUrl),
+          rules.webMcpLabels === "explainer",
+        ),
         budget,
         (): ExternalJs => "none",
       ),

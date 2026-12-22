@@ -62,6 +62,11 @@ export interface CheckerRules {
   readonly mcpDiscovery: "legacy" | "catalog";
   readonly ap2Extension: "legacy" | "capabilities";
   readonly webMcpLabels: "legacy" | "explainer";
+  /**
+   * 4.1 script URLs: the Elixir `src` pattern joined to the origin, or the
+   * `script[src]` elements of the parsed page, resolved against its base URL.
+   */
+  readonly scriptUrls: "elixir" | "document";
   /** 4.18: the auth part accepts any string, or a known scheme only. */
   readonly mcpCardAuth: "any_string" | "known_scheme";
   /** 4.29 without a task surface: partial with 0 points, or skip. */
@@ -93,6 +98,7 @@ export const elixirCheckerRules = (version: string): CheckerRules => ({
   mcpDiscovery: "legacy",
   ap2Extension: "legacy",
   webMcpLabels: "legacy",
+  scriptUrls: "elixir",
   mcpCardAuth: "any_string",
   taskAccessWithoutSurface: "partial",
   webMcpScope: "every_form",

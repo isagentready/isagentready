@@ -38,6 +38,7 @@ import {
 } from "./agent-protocols/case.ts";
 import { makeLiveFetcher, response, rpcError } from "./agent-protocols/live-fetcher.ts";
 import { elixirCheckerRules } from "../../src/checker-rules.ts";
+import { checkerRules202701 } from "../../src/methodology-2027-01.ts";
 
 const input = (overrides: Partial<CheckerInput> = {}): CheckerInput => ({
   url,
@@ -782,25 +783,34 @@ describe("apply_final_surfaces/2", () => {
   });
 });
 
-describe("4.1 scripts after a homepage redirect", () => {
-  it.effect("reads a script on the host that the homepage redirects to", () =>
+describe("4.1 relative script sources", () => {
+  const pageUrl = "https://www.example.com/shop/";
+  const script: TextResult = {
+    body: "document.modelContext.registerTool({name: 'lookup_page', description: 'Look up a page', execute: async () => ({})})",
+    status: 200,
+    content_type: "application/javascript",
+    headers: {},
+    final_url: "",
+  };
+  const page = {
+    url: pageUrl,
+    finalUrl: pageUrl,
+    html: '<html><head><script src="agent-tools.js"></script></head><body></body></html>',
+  };
+  const layer = () =>
+    mockFetcher({ text: { "https://www.example.com/shop/agent-tools.js": script } }).layer;
+
+  it.effect("reads a script that the page names relative to its own path under 2027-01", () =>
     Effect.gen(function* () {
-      const finalUrl = "https://www.example.com/shop/";
-      const script: TextResult = {
-        body: "document.modelContext.registerTool({name: 'lookup_page', description: 'Look up a page', execute: async () => ({})})",
-        status: 200,
-        content_type: "application/javascript",
-        headers: {},
-        final_url: "",
-      };
-      const result = yield* run(
-        mockFetcher({ text: { "https://www.example.com/shop/agent-tools.js": script } }).layer,
-        {
-          finalUrl,
-          html: '<html><head><script src="agent-tools.js"></script></head><body></body></html>',
-        },
-      );
+      const result = yield* run(layer(), { ...page, rules: checkerRules202701 });
       expect(find(result, "4.1").status).toBe("pass");
+    }),
+  );
+
+  it.effect("keeps the Elixir result under the Elixir rules", () =>
+    Effect.gen(function* () {
+      const result = yield* run(layer(), page);
+      expect(find(result, "4.1").status).not.toBe("pass");
     }),
   );
 });

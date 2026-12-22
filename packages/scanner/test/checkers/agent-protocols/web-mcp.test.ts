@@ -17,6 +17,7 @@ import {
   externalJs,
   isCurrentDeclarative,
   mergeExternalJs,
+  documentScriptUrls,
   scriptSources,
   scriptUrls,
   webMcpDeclarative,
@@ -790,30 +791,10 @@ describe("4.9 interactive surface coverage", () => {
 });
 
 describe("same-origin script selection", () => {
-  it("resolves a relative script source against the page URL", () => {
-    const html = [
-      '<script src="app.js"></script>',
-      '<script src="../up.js"></script>',
-      '<script src="./here.js"></script>',
-      '<script src="//example.com/scheme-relative.js"></script>',
-    ];
-    expect(scriptUrls(Arr.join(html, "\n"), "https://example.com/shop/index.html")).toEqual([
-      "https://example.com/shop/app.js",
-      "https://example.com/up.js",
-      "https://example.com/shop/here.js",
-      "https://example.com/scheme-relative.js",
-    ]);
+  it("keeps the Elixir result for a relative source without a slash", () => {
+    // Elixir joins "app.js" to the origin as "https://example.comapp.js", another host.
+    expect(scriptUrls('<script src="app.js"></script>', "https://example.com")).toEqual([]);
   });
-
-  it("keeps the scripts of the host that the homepage redirects to", () => {
-    const html =
-      '<script src="https://www.example.com/app.js"></script><script src="/b.js"></script>';
-    expect(scriptUrls(html, "https://www.example.com/")).toEqual([
-      "https://www.example.com/app.js",
-      "https://www.example.com/b.js",
-    ]);
-  });
-
   it("keeps scripts on the page origin and drops other ports and schemes", () => {
     const html = [
       '<script src="/app.js"></script>',
@@ -866,4 +847,63 @@ describe("same-origin script selection", () => {
     },
     heavyTestTimeout,
   );
+});
+
+describe("same-origin script selection from the parsed page", () => {
+  const urlsOf = (html: string, pageUrl = "https://example.com/shop/index.html") =>
+    documentScriptUrls(parseHtml(html) ?? [], pageUrl);
+
+  it("resolves a relative script source against the page URL", () => {
+    const html = [
+      '<script src="app.js"></script>',
+      '<script src="../up.js"></script>',
+      '<script src="./here.js"></script>',
+      '<script src="//example.com/scheme-relative.js"></script>',
+    ];
+    expect(urlsOf(Arr.join(html, "\n"))).toEqual([
+      "https://example.com/shop/app.js",
+      "https://example.com/up.js",
+      "https://example.com/shop/here.js",
+      "https://example.com/scheme-relative.js",
+    ]);
+  });
+
+  it("resolves a source against the first base element with an href", () => {
+    const html =
+      '<head><base target="_top"><base href="/assets/"><base href="/other/"></head><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual(["https://example.com/assets/app.js"]);
+  });
+
+  it("drops a script whose base element points to another origin", () => {
+    const html = '<base href="https://cdn.example.net/"><script src="app.js"></script>';
+    expect(urlsOf(html)).toEqual([]);
+  });
+
+  it("skips empty and blank sources, so they take no slot", () => {
+    const blanks = Arr.join(Arr.replicate('<script src=" "></script>', 5), "");
+    expect(urlsOf(`${blanks}<script src=""></script><script src="/app.js"></script>`)).toEqual([
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("counts a repeated script one time", () => {
+    const repeated = Arr.join(Arr.replicate('<script src="/same.js"></script>', 5), "");
+    expect(urlsOf(`${repeated}<script src="/app.js"></script>`)).toEqual([
+      "https://example.com/same.js",
+      "https://example.com/app.js",
+    ]);
+  });
+
+  it("reads only the src attribute, not data-src", () => {
+    expect(urlsOf('<script data-src="tools.js"></script>')).toEqual([]);
+  });
+
+  it("trims an absolute source and decodes character references", () => {
+    const html =
+      '<script src=" https://example.com/app.js "></script><script src="/q.js?a=1&amp;b=2"></script>';
+    expect(urlsOf(html)).toEqual([
+      "https://example.com/app.js",
+      "https://example.com/q.js?a=1&b=2",
+    ]);
+  });
 });
