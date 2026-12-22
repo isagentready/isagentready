@@ -577,10 +577,11 @@ const make = Effect.gen(function* () {
 
   /**
    * Fails one stale scan when it is still stale. Port of `cleanup_stale_scan/2`.
-   * `None` means the scan moved on after the read.
+   * `scan` is the row that the caller read. `None` means the scan changed
+   * after the read.
    */
   const failStaleScan = (
-    scanId: string,
+    scan: Pick<ScanRow, "id" | "status" | "updated_at">,
     timeoutMs: number = STALE_SCAN_TIMEOUT_MS,
   ): Effect.Effect<Option.Option<ScanRow>, QueryError> =>
     Effect.gen(function* () {
@@ -590,15 +591,16 @@ const make = Effect.gen(function* () {
         ScanRow,
         sql`UPDATE scans SET status = 'failed', error_message = ${STALE_MESSAGE},
               completed_at = ${now}, updated_at = ${now}
-            WHERE id = ${scanId} AND ${staleCondition(now - timeoutMs)} RETURNING *`,
+            WHERE id = ${scan.id} AND ${staleCondition(now - timeoutMs)}
+              AND status = ${scan.status} AND updated_at = ${scan.updated_at} RETURNING *`,
       );
     });
 
   /**
    * Claims a pending scan before the sweep starts its lost workflow. The new
-   * `updated_at` makes a `replace` plan of an earlier read fail, and it starts
-   * a new grace time for the workflow. `None` means the scan changed after
-   * the read: do not start its workflow.
+   * `updated_at` rejects a `replace` plan and a stale failure of an earlier
+   * read, and it starts a new grace time for the workflow. `None` means the
+   * scan changed after the read: do not start its workflow.
    */
   const claimRepair = (
     scan: Pick<ScanRow, "id" | "updated_at">,

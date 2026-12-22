@@ -16,8 +16,9 @@
  * Each failure is a conditional write: a scan that moved on after the read
  * stays as it is. The sweep then stops the container and the workflow.
  *
- * A repair claims the scan row before it starts the workflow. A request that
- * read the scan before the repair then cannot replace it.
+ * A repair claims the scan row before it starts the workflow. A request or
+ * another run that read the scan before the repair then cannot replace it or
+ * fail it. For `repairAfterMs` after the claim, a run does not fail the scan.
  */
 import type { ScanRow } from "@isagentready/db/Rows";
 import { STALE_SCAN_TIMEOUT_MS, Scanning } from "@isagentready/db/Scanning";
@@ -63,17 +64,17 @@ interface CleanupResult {
   readonly repaired: number;
 }
 
-const failStale = (scanId: string, timeoutMs: number) =>
+const failStale = (scan: ScanRow, timeoutMs: number) =>
   Effect.gen(function* () {
     const scanning = yield* Scanning;
-    const failed = yield* scanning.failStaleScan(scanId, timeoutMs);
+    const failed = yield* scanning.failStaleScan(scan, timeoutMs);
     if (Option.isNone(failed)) {
       return false;
     }
     const progress = yield* ProgressSink;
     const control = yield* ScanControl;
-    yield* progress.publish(scanId, { _tag: "Failed", error: STALE_MESSAGE });
-    yield* stopQuietly(control, scanId);
+    yield* progress.publish(scan.id, { _tag: "Failed", error: STALE_MESSAGE });
+    yield* stopQuietly(control, scan.id);
     return true;
   });
 
@@ -93,25 +94,37 @@ type SweepAction =
   | { readonly _tag: "Repair" }
   | { readonly _tag: "Fail"; readonly timeoutMs: number };
 
+const ageOf = (scan: ScanRow, now: number): number =>
+  now - (scan.status === "pending" ? scan.inserted_at : (scan.started_at ?? scan.updated_at));
+
+/** The action for a scan with a live workflow. */
+const liveAction = (scan: ScanRow, now: number, settings: CleanupSettings): SweepAction =>
+  scan.status === "running" && ageOf(scan, now) > settings.liveRunningLimitMs
+    ? { _tag: "Fail", timeoutMs: settings.liveRunningLimitMs }
+    : { _tag: "Keep" };
+
+/** The action for a scan without a live workflow. */
+const lostAction = (scan: ScanRow, now: number, settings: CleanupSettings): SweepAction => {
+  const stale = ageOf(scan, now) > settings.staleAfterMs;
+  if (scan.status !== "pending") {
+    return stale ? { _tag: "Fail", timeoutMs: settings.staleAfterMs } : { _tag: "Keep" };
+  }
+  if (!stale) {
+    return { _tag: "Repair" };
+  }
+  // The workflow of a recent repair may not show in the status lookup yet.
+  return now - scan.updated_at < settings.repairAfterMs
+    ? { _tag: "Keep" }
+    : { _tag: "Fail", timeoutMs: settings.staleAfterMs };
+};
+
 /** The action for one candidate. The table in the module comment gives the rules. */
 const sweepAction = (
   scan: ScanRow,
   live: boolean,
   now: number,
   settings: CleanupSettings,
-): SweepAction => {
-  const since = scan.status === "pending" ? scan.inserted_at : (scan.started_at ?? scan.updated_at);
-  const age = now - since;
-  if (live) {
-    return scan.status === "running" && age > settings.liveRunningLimitMs
-      ? { _tag: "Fail", timeoutMs: settings.liveRunningLimitMs }
-      : { _tag: "Keep" };
-  }
-  if (age > settings.staleAfterMs) {
-    return { _tag: "Fail", timeoutMs: settings.staleAfterMs };
-  }
-  return scan.status === "pending" ? { _tag: "Repair" } : { _tag: "Keep" };
-};
+): SweepAction => (live ? liveAction : lostAction)(scan, now, settings);
 
 /** Runs the action of one candidate. The result counts a failure and a repair. */
 const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) =>
@@ -138,7 +151,7 @@ const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) 
     const action = sweepAction(scan, live.value, now, settings);
     switch (action._tag) {
       case "Fail":
-        return { failed: (yield* failStale(scan.id, action.timeoutMs)) ? 1 : 0, repaired: 0 };
+        return { failed: (yield* failStale(scan, action.timeoutMs)) ? 1 : 0, repaired: 0 };
       case "Repair":
         return { failed: 0, repaired: (yield* repair(scan)) ? 1 : 0 };
       case "Keep":

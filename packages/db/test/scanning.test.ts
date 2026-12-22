@@ -344,10 +344,23 @@ describe("Scanning stale cleanup", () => {
         ),
       ).toEqual(Arr.sort([oldPending.id, oldRunning.id], Order.String));
       for (const candidate of candidates) {
-        expect(Option.isSome(yield* scanning.failStaleScan(candidate.id))).toBe(true);
+        expect(Option.isSome(yield* scanning.failStaleScan(candidate))).toBe(true);
       }
-      expect(Option.isNone(yield* scanning.failStaleScan(recent.id))).toBe(true);
+      expect(Option.isNone(yield* scanning.failStaleScan(recent))).toBe(true);
       expect(Option.getOrThrow(yield* scanning.getScan(recent.id)).status).toBe("pending");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("lets only one of two sweeps with the same read claim a pending scan", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      yield* TestClock.setTime(120_000);
+      const claimed = Option.getOrThrow(yield* scanning.claimRepair(scan));
+      expect(claimed).toEqual({ ...scan, updated_at: 120_000 });
+      yield* TestClock.setTime(180_000);
+      expect(Option.isNone(yield* scanning.claimRepair(scan))).toBe(true);
+      expect(Option.getOrThrow(yield* scanning.getScan(scan.id))).toEqual(claimed);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -376,9 +389,9 @@ describe("Scanning stale cleanup", () => {
       const scanning = yield* Scanning;
       const scan = yield* pendingScan((yield* website("a.example")).id);
       yield* TestClock.setTime(600_000);
-      const [candidate] = yield* scanning.staleScans();
+      const candidate = Option.getOrThrow(Arr.head(yield* scanning.staleScans()));
       yield* scanning.markRunning(scan.id);
-      expect(Option.isNone(yield* scanning.failStaleScan(candidate?.id ?? ""))).toBe(true);
+      expect(Option.isNone(yield* scanning.failStaleScan(candidate))).toBe(true);
       expect(Option.getOrThrow(yield* scanning.getScan(scan.id)).status).toBe("running");
     }).pipe(Effect.provide(layer)),
   );

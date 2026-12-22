@@ -128,6 +128,60 @@ describe("cleanupScans", () => {
     ),
   );
 
+  // The slow run read the scan without a live workflow, then the next run repaired it.
+  it.effect("does not fail a scan that another run repaired after the read", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("parallel.example.com");
+        yield* TestClock.adjust("6 minutes");
+        const scanning = yield* Scanning;
+        const workflows = yield* ScanWorkflows;
+        const result = yield* cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideService(ScanWorkflows, {
+            ...workflows,
+            isLive: (id) =>
+              scanning
+                .getScan(id)
+                .pipe(
+                  Effect.flatMap(Effect.fromOption),
+                  Effect.flatMap(scanning.claimRepair),
+                  Effect.andThen(workflows.start(id)),
+                  Effect.orDie,
+                  Effect.as(false),
+                ),
+          }),
+        );
+        expect(result).toEqual({ failed: 0, repaired: 0 });
+        expect(yield* Ref.get(recorder.stopped)).toEqual([]);
+        expect(yield* Ref.get(recorder.updates)).toEqual([]);
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+      }),
+    ),
+  );
+
+  // The next run reads the claim of a repair while the workflow start still runs.
+  it.effect("fails a stale pending scan only one minute after its last repair", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const scanId = yield* pending("starting.example.com");
+        const sweep = cleanupScans(defaultCleanupSettings).pipe(
+          Effect.provideService(ScanWorkflows, {
+            isLive: () => Effect.succeed(false),
+            start: () => Effect.fail(new ScanCreationFailed({ reason: "engine down" })),
+          }),
+        );
+        yield* TestClock.adjust("299 seconds");
+        expect(yield* sweep).toEqual({ failed: 0, repaired: 0 });
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* sweep).toEqual({ failed: 0, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["pending", null]));
+        yield* TestClock.adjust("58 seconds");
+        expect(yield* sweep).toEqual({ failed: 1, repaired: 0 });
+        expect(yield* statusOf(scanId)).toEqual(Option.some(["failed", STALE_MESSAGE]));
+      }),
+    ),
+  );
+
   // A repair moves the scan to the end of the read order.
   it.effect("tries each repair one time in a run when the starts fail", () =>
     run(() =>
