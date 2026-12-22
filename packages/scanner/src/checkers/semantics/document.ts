@@ -76,15 +76,23 @@ export const attributeText = (element: HtmlElement, name: string): string =>
 const hasAttribute = (element: HtmlElement, name: string): boolean =>
   Arr.some(element.attributes, ([attributeName]) => attributeName === name);
 
-/** `node_hidden?/1`. */
-const isNodeHidden = (element: HtmlElement): boolean => {
+/** Whether `aria-hidden="true"` removes the element from the accessibility tree. */
+export const isAriaHidden = ({ element }: Pick<ElementInfo, "element">): boolean =>
+  downcase(trim(attributeText(element, "aria-hidden"))) === "true";
+
+/** Whether the `hidden` attribute or an inline style hides the element from each user. */
+const isHiddenForAll = (element: HtmlElement): boolean => {
   const style = getAttribute(element, "style");
-  return (
-    hasAttribute(element, "hidden") ||
-    downcase(trim(attributeText(element, "aria-hidden"))) === "true" ||
-    (style !== undefined && hidingStyle.test(style))
-  );
+  return hasAttribute(element, "hidden") || (style !== undefined && hidingStyle.test(style));
 };
+
+/** Whether the page does not show the element itself, apart from its ancestors. */
+export const isNotRendered = (info: ElementInfo): boolean =>
+  info.nonRendered || isHiddenForAll(info.element);
+
+/** `node_hidden?/1`. */
+const isNodeHidden = (element: HtmlElement): boolean =>
+  isHiddenForAll(element) || isAriaHidden({ element });
 
 /** `html_labelable_element?/1`. */
 const isLabelable = (element: HtmlElement): boolean =>

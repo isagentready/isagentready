@@ -359,6 +359,7 @@ export const checkerRules202701: CheckerRules = {
   soft404: "retry",
   siteIdentity: "merged",
   trustPages: "own_deadline",
+  semanticsReading: "document",
   semanticStructure: "merged",
   protocolBudgets: "fixed",
   surfaces: "advertised",

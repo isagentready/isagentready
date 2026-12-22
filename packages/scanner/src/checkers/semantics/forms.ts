@@ -395,17 +395,22 @@ const autocompleteReferences = [
   },
 ];
 
+const hasPurpose = (info: ElementInfo): boolean =>
+  isValidAutocompletePurpose(getAttribute(info.element, "autocomplete"));
+
 /** The applicable `input` elements of the page (as `Floki.find/2`), and those with a valid purpose. */
 export const measureAutocomplete = (page: SemanticsPage): CoverageInputs => {
   const inputs = Arr.filter(
     page.tree.elements,
-    (info) => info.tag === "input" && isAutocompleteApplicable(info),
+    (info) =>
+      info.tag === "input" &&
+      isAutocompleteApplicable(info) &&
+      // A hidden field without a purpose can be a trap for bots, so it does not count as missing.
+      !(page.reading === "document" && info.hidden && !hasPurpose(info)),
   );
   return {
     total: inputs.length,
-    covered: Arr.filter(inputs, (info) =>
-      isValidAutocompletePurpose(getAttribute(info.element, "autocomplete")),
-    ).length,
+    covered: Arr.filter(inputs, hasPurpose).length,
   };
 };
 

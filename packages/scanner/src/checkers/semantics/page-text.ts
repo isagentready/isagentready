@@ -11,6 +11,8 @@ import * as Str from "effect/String";
 import { downcase, length, trim } from "../../elixir.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
 import { visibleText } from "../../helpers.ts";
+import { titleText } from "../../html/parser.ts";
+import { getAttribute } from "../../html/query.ts";
 import { asciiSpace, endAnchor } from "../../regex.ts";
 import { limitText } from "../../site-values.ts";
 import { elementBlocks } from "../../text-scan.ts";
@@ -139,6 +141,15 @@ export interface ImageAltInputs {
 }
 
 export const measureImageAlt = (page: SemanticsPage): ImageAltInputs => {
+  if (page.reading === "document") {
+    // `<img alt>` is the same as `<img alt="">`: the image is decorative.
+    const elements = Arr.filter(page.tree.elements, (info) => info.tag === "img");
+    return {
+      images: elements.length,
+      withAlt: Arr.filter(elements, (info) => getAttribute(info.element, "alt") !== undefined)
+        .length,
+    };
+  }
   const images = openTags(page.markup, "img");
   return {
     images: images.length,
@@ -228,8 +239,15 @@ export interface LanguageInputs {
   readonly lang: string | undefined;
 }
 
+/** The `lang` value of the parsed `html` element, also without quotes. An empty value is no language. */
+const documentLang = (page: SemanticsPage): string | undefined => {
+  const root = Arr.findFirst(page.tree.elements, (info) => info.tag === "html");
+  const lang = root._tag === "Some" ? getAttribute(root.value.element, "lang") : undefined;
+  return lang === "" ? undefined : lang;
+};
+
 export const measureLanguage = (page: SemanticsPage): LanguageInputs => ({
-  lang: htmlLangValue(page.markup),
+  lang: page.reading === "document" ? documentLang(page) : htmlLangValue(page.markup),
 });
 
 export type LanguageOutcome = keyof typeof rules.language.outcomes;
@@ -314,7 +332,9 @@ export const checkLanguageAttribute = (page: SemanticsPage): Checkpoint => {
 export interface TitleInputs {
   /** The trimmed raw content of the first `<title[^>]*>(.*?)<\/title>` block. */
   readonly title: string | undefined;
-  /** Grapheme clusters of the title. */
+  /** The title that the decision reads. The `document` rule decodes its character references. */
+  readonly text: string;
+  /** Grapheme clusters of `text`. */
   readonly length: number;
 }
 
@@ -324,7 +344,9 @@ export const measureTitle = (page: SemanticsPage): TitleInputs => {
     block === undefined
       ? undefined
       : trim(Str.slice(page.html, block.contentStart, block.contentEnd));
-  return { title, length: title === undefined ? 0 : length(title) };
+  const text =
+    title !== undefined && page.reading === "document" ? trim(titleText(title)) : (title ?? "");
+  return { title, text, length: length(text) };
 };
 
 export type TitleOutcome = keyof typeof rules.title.outcomes;
@@ -339,7 +361,7 @@ export const decideTitle = (inputs: TitleInputs): TitleOutcome => {
   if (inputs.length === 0) {
     return "empty";
   }
-  if (isGenericTitle(inputs.title)) {
+  if (isGenericTitle(inputs.text)) {
     return "generic";
   }
   if (inputs.length < rules.title.minLength) {
@@ -349,11 +371,11 @@ export const decideTitle = (inputs: TitleInputs): TitleOutcome => {
 };
 
 /** `title_reason_code/2`: the code follows the length and the generic test, as in Elixir. */
-const titleReason = (inputs: TitleInputs, title: string): string => {
+const titleReason = (inputs: TitleInputs): string => {
   if (inputs.length === 0) {
     return "document_title_empty";
   }
-  if (isGenericTitle(title)) {
+  if (isGenericTitle(inputs.text)) {
     return "document_title_generic";
   }
   return inputs.length < rules.title.minLength
@@ -443,7 +465,7 @@ export const checkDocumentTitle = (page: SemanticsPage): Checkpoint => {
     status,
     score,
     max_score: rules.title.maxScore,
-    reason_code: reasonCode(status, titleReason(inputs, inputs.title)),
+    reason_code: reasonCode(status, titleReason(inputs)),
     observed: { title, length: inputs.length },
     ...titleDetails(outcome, title, String(inputs.length)),
     recommendation: passed

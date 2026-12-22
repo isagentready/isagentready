@@ -11,8 +11,9 @@
  */
 import * as Arr from "effect/Array";
 import * as Str from "effect/String";
-import { trim } from "../../elixir.ts";
+import { downcase, trim } from "../../elixir.ts";
 import { type Checkpoint, reasonCode } from "../../checkpoint.ts";
+import { getAttribute } from "../../html/query.ts";
 import { asciiSpace } from "../../regex.ts";
 import { replaceTags, elementBlocks } from "../../text-scan.ts";
 import {
@@ -26,6 +27,7 @@ import {
   openTags,
   roleButtonElements,
 } from "./markup.ts";
+import { attributeText, type ElementInfo, isAriaHidden, isNotRendered } from "./document.ts";
 import { withoutInertSubtrees } from "./inert.ts";
 import type { SemanticsPage } from "./page.ts";
 import { type Award, type CoverageInputs, coverageAward, rules, skipped } from "./rules.ts";
@@ -336,6 +338,67 @@ const focusableCount = (fragment: string): number =>
   countMatches(pattern(`<textarea[\\t\\n\\v\\f\\r >]`), fragment) +
   countMatches(pattern(`\\btabindex${ws}*=${ws}*["']\\d+["']`), fragment);
 
+const disableableTags = new Set(["button", "input", "select", "textarea"]);
+
+const hasAttribute = (info: ElementInfo, name: string): boolean =>
+  getAttribute(info.element, name) !== undefined;
+
+/** Whether the keyboard reaches the element: a link, a control or a `tabindex` of 0 or more. */
+const isTabStop = (info: ElementInfo): boolean => {
+  if (disableableTags.has(info.tag) && hasAttribute(info, "disabled")) {
+    return false;
+  }
+  if (info.tag === "input" && downcase(attributeText(info.element, "type")) === "hidden") {
+    return false;
+  }
+  const tabindex = Number.parseInt(attributeText(info.element, "tabindex"), 10);
+  if (!Number.isNaN(tabindex)) {
+    return tabindex >= 0;
+  }
+  return disableableTags.has(info.tag) || (info.tag === "a" && hasAttribute(info, "href"));
+};
+
+/** The state of an element for 3.14, from its ancestors and itself. */
+interface HiddenState {
+  /** An ancestor has `aria-hidden="true"`. */
+  readonly below: boolean;
+  /** The element or an ancestor is not rendered, or is inert: no key reaches it. */
+  readonly unreachable: boolean;
+}
+
+const rootState: HiddenState = { below: false, unreachable: false };
+
+const hiddenState = (
+  info: ElementInfo,
+  states: ReadonlyMap<ElementInfo, HiddenState>,
+): HiddenState => {
+  const { parent } = info;
+  const outer = parent === undefined ? rootState : (states.get(parent) ?? rootState);
+  return {
+    below: outer.below || (parent !== undefined && isAriaHidden(parent)),
+    unreachable: outer.unreachable || isNotRendered(info) || hasAttribute(info, "inert"),
+  };
+};
+
+/**
+ * The tab stops inside `aria-hidden="true"` elements (3.14 under the
+ * `document` rule). It confirms what the source pattern found, and adds no
+ * new page. The pattern stops at the first end tag, so it misses larger
+ * containers. Those are mostly closed menus and dialogs that a style sheet
+ * hides, and the scanner reads no style sheet.
+ */
+const hiddenFocusableCount = (page: SemanticsPage): number => {
+  const states = new Map<ElementInfo, HiddenState>();
+  // A parent comes before its children in document order, so its state is ready.
+  for (const info of page.tree.elements) {
+    states.set(info, hiddenState(info, states));
+  }
+  return Arr.filter(page.tree.elements, (info) => {
+    const state = states.get(info) ?? rootState;
+    return state.below && !state.unreachable && isTabStop(info);
+  }).length;
+};
+
 const ariaHiddenWhy =
   'aria-hidden="true" removes elements from the accessibility tree. When applied to the <body> or to focusable elements, it corrupts the tree that AI agents navigate, causing them to miss content or encounter invisible controls.';
 const ariaHiddenReferences = [
@@ -361,14 +424,15 @@ export const measureAriaHidden = (page: SemanticsPage): AriaHiddenInputs => {
   if (!ariaHiddenUsed.test(page.html)) {
     return { used: false, bodyHidden: false, focusableHidden: 0 };
   }
+  const found = Arr.reduce(
+    ariaHiddenContents(withoutInertSubtrees(page.markup)),
+    0,
+    (sum, content) => sum + focusableCount(content),
+  );
   return {
     used: true,
     bodyHidden: openTagContains(page.markup, bodyOpen, ariaHiddenOnBody),
-    focusableHidden: Arr.reduce(
-      ariaHiddenContents(withoutInertSubtrees(page.markup)),
-      0,
-      (sum, content) => sum + focusableCount(content),
-    ),
+    focusableHidden: page.reading === "document" && found > 0 ? hiddenFocusableCount(page) : found,
   };
 };
 
@@ -482,9 +546,12 @@ const stateAttributes =
 /** `count_dynamic_widgets/1`: widget roles, native disclosure elements and disclosure triggers. */
 const widgetCount = (page: SemanticsPage): number => {
   const inTag = widgetRole("i");
+  // A browser exposes the state of `details`, `summary` and `dialog` itself.
+  const native =
+    page.reading === "document" ? 0 : countMatches(/<(?:details|dialog|summary)\b/gi, page.html);
   return (
     countMatches(widgetRole("gi"), page.html) +
-    countMatches(/<(?:details|dialog|summary)\b/gi, page.html) +
+    native +
     Arr.filter(ariaExpandedTags(page.markup), (tag) => !inTag.test(tag)).length
   );
 };
@@ -519,7 +586,14 @@ export const measureWidgetState = (page: SemanticsPage): WidgetStateInputs => {
     ),
     liveRegions:
       countMatches(pattern(`\\baria-live${ws}*=${ws}*["'](?:polite|assertive)["']`), html) +
-      countMatches(pattern(`\\brole${ws}*=${ws}*["'](?:status|alert|log|progressbar)["']`), html),
+      countMatches(pattern(`\\brole${ws}*=${ws}*["'](?:status|alert|log|progressbar)["']`), html) +
+      // An `output` element has the role `status` without the attribute.
+      (page.reading === "document"
+        ? Arr.filter(
+            page.tree.elements,
+            (info) => info.tag === "output" && !hasAttribute(info, "role"),
+          ).length
+        : 0),
   };
 };
 
