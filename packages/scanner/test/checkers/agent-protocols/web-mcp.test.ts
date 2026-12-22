@@ -790,6 +790,30 @@ describe("4.9 interactive surface coverage", () => {
 });
 
 describe("same-origin script selection", () => {
+  it("resolves a relative script source against the page URL", () => {
+    const html = [
+      '<script src="app.js"></script>',
+      '<script src="../up.js"></script>',
+      '<script src="./here.js"></script>',
+      '<script src="//example.com/scheme-relative.js"></script>',
+    ];
+    expect(scriptUrls(Arr.join(html, "\n"), "https://example.com/shop/index.html")).toEqual([
+      "https://example.com/shop/app.js",
+      "https://example.com/up.js",
+      "https://example.com/shop/here.js",
+      "https://example.com/scheme-relative.js",
+    ]);
+  });
+
+  it("keeps the scripts of the host that the homepage redirects to", () => {
+    const html =
+      '<script src="https://www.example.com/app.js"></script><script src="/b.js"></script>';
+    expect(scriptUrls(html, "https://www.example.com/")).toEqual([
+      "https://www.example.com/app.js",
+      "https://www.example.com/b.js",
+    ]);
+  });
+
   it("keeps scripts on the page origin and drops other ports and schemes", () => {
     const html = [
       '<script src="/app.js"></script>',

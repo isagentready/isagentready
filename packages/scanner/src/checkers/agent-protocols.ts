@@ -577,7 +577,7 @@ const stageOne = (context: Context, budget: number) => {
         (): DocsProbe => ({ _tag: "TimedOut" }),
       ),
       externalJs: withBudget(
-        externalJs(scriptUrls(input.html, baseUrl), rules.webMcpLabels === "explainer"),
+        externalJs(scriptUrls(input.html, input.finalUrl), rules.webMcpLabels === "explainer"),
         budget,
         (): ExternalJs => "none",
       ),

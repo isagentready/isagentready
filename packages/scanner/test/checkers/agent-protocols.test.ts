@@ -781,3 +781,26 @@ describe("apply_final_surfaces/2", () => {
     expect(applyFinalSurfacesWith(modules)(other, ["auth"])).toBe(other);
   });
 });
+
+describe("4.1 scripts after a homepage redirect", () => {
+  it.effect("reads a script on the host that the homepage redirects to", () =>
+    Effect.gen(function* () {
+      const finalUrl = "https://www.example.com/shop/";
+      const script: TextResult = {
+        body: "document.modelContext.registerTool({name: 'lookup_page', description: 'Look up a page', execute: async () => ({})})",
+        status: 200,
+        content_type: "application/javascript",
+        headers: {},
+        final_url: "",
+      };
+      const result = yield* run(
+        mockFetcher({ text: { "https://www.example.com/shop/agent-tools.js": script } }).layer,
+        {
+          finalUrl,
+          html: '<html><head><script src="agent-tools.js"></script></head><body></body></html>',
+        },
+      );
+      expect(find(result, "4.1").status).toBe("pass");
+    }),
+  );
+});

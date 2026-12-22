@@ -43,6 +43,7 @@ import { sameOrigin } from "../../origin.ts";
 import { asciiSpace } from "../../regex.ts";
 import { indexFrom } from "../../text-scan.ts";
 import { parseUri } from "../../uri.ts";
+import { resolveUrl } from "../../response-authenticity.ts";
 import { registrations } from "../../webmcp-registrations.ts";
 import type { Probe } from "./module.ts";
 import { skipCheckpoint } from "./support.ts";
@@ -523,17 +524,25 @@ export const scriptSources = (html: string): ReadonlyArray<string> => {
   return sources;
 };
 
-const resolveScriptUrl = (src: string, baseUrl: string): string =>
-  parseUri(src).host === undefined ? baseUrl + src : src;
+/**
+ * A source with a scheme stays as it is. Another source resolves against
+ * `pageUrl`, the URL that served the HTML, as a browser resolves it
+ * (RFC 3986): "app.js", "../app.js" and "//host/app.js" all work.
+ */
+const resolveScriptUrl = (src: string, pageUrl: string): string | undefined =>
+  parseUri(src).scheme === undefined ? resolveUrl(pageUrl, trim(src)) : src;
 
 /**
  * `script_urls/2`: same-origin `<script src>` URLs, the WebMCP ones first,
- * at most five.
+ * at most five. A source that does not resolve is left out.
  */
-export const scriptUrls = (html: string, baseUrl: string): ReadonlyArray<string> => {
+export const scriptUrls = (html: string, pageUrl: string): ReadonlyArray<string> => {
   const urls = Arr.filter(
-    Arr.map(scriptSources(html), (src) => resolveScriptUrl(src, baseUrl)),
-    (url) => sameOrigin(url, baseUrl),
+    Arr.filterMap(scriptSources(html), (src) => {
+      const url = resolveScriptUrl(src, pageUrl);
+      return url === undefined ? Result.failVoid : Result.succeed(url);
+    }),
+    (url) => sameOrigin(url, pageUrl),
   );
   const priority = Arr.filter(urls, (url) => priorityScriptPattern.test(url));
   const other = Arr.filter(urls, (url) => !priorityScriptPattern.test(url));
