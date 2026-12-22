@@ -71,10 +71,12 @@ class PageScanRateLimited extends Schema.TaggedError<PageScanRateLimited>()(
   {
     reason: Schema.Literals(["scan_quota", "page_scan_budget"]),
     retryAfterSeconds: Schema.Int,
+    /** The units of the used up bucket in one hour. */
+    limit: Schema.Int,
   },
 ) {}
 
-type PageInitiationError =
+export type PageInitiationError =
   | ScanValidationFailed
   | PageScanRateLimited
   | ScanCreationFailed
@@ -180,6 +182,7 @@ const attempt = (page: Page, actor: ClientActor, settings: InitiationSettings) =
         error: new PageScanRateLimited({
           reason: reserved.bucket.reason,
           retryAfterSeconds: reserved.retryAfterSeconds,
+          limit: reserved.bucket.limit,
         }),
       } satisfies Attempt;
     }

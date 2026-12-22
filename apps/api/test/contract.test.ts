@@ -188,7 +188,8 @@ describe("the nullable enums (#372)", () => {
   });
 
   it("list null in the produced document", () => {
-    expect(nullableEnumsWithoutNull(contractDocument())).toEqual([]);
+    expect(nullableEnumsWithoutNull(contractDocument(false))).toEqual([]);
+    expect(nullableEnumsWithoutNull(contractDocument(true))).toEqual([]);
   });
 
   it("list null in the committed contract", () => {
@@ -198,7 +199,7 @@ describe("the nullable enums (#372)", () => {
 });
 
 describe("contractDocument", () => {
-  const document = contractDocument();
+  const document = contractDocument(false);
   const paths = Predicate.isObject(document["paths"]) ? document["paths"] : {};
   const operations = Arr.flatMap(Record.values(paths), (item) =>
     Predicate.isObject(item) ? Record.values(item) : [],
@@ -329,7 +330,7 @@ describe("hoistSharedParameters", () => {
   });
 
   it("states site_id of /api/v1/monitoring/sites/{site_id} once, with its schema", () => {
-    const paths = contractDocument()["paths"];
+    const paths = contractDocument(false)["paths"];
     expect(paths).toMatchObject({
       "/api/v1/monitoring/sites/{site_id}": { parameters: [siteId] },
     });

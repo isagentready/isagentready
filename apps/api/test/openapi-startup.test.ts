@@ -23,9 +23,9 @@ const calls = vi.hoisted(() => ({
 vi.mock("../src/http/contract/document.ts", (importOriginal) =>
   importOriginal<DocumentModule>().then((original) => ({
     ...original,
-    contractDocument: (): Record<string, unknown> => {
+    contractDocument: (pageScans: boolean): Record<string, unknown> => {
       calls.contractDocument += 1;
-      return original.contractDocument();
+      return original.contractDocument(pageScans);
     },
   })),
 );
@@ -62,6 +62,8 @@ vi.mock("@isagentready/report/json-schema", (importOriginal) =>
 // them, which takes most of the time limit. The bundle of the Worker has only the used messages.
 vi.mock("@isagentready/mcp-app/views", () => ({ appHtml: () => "", scorecardHtml: () => "" }));
 
+const off = { mcpApp: false, pageScans: false };
+
 describe("the OpenAPI route", () => {
   it.effect("builds no contract document or OpenAPI schemas on load or non-OpenAPI requests", () =>
     Effect.gen(function* () {
@@ -75,7 +77,7 @@ describe("the OpenAPI route", () => {
         toOpenApi: 0,
       });
 
-      const app = HttpRouter.toWebHandler(discoveryRoutes(false), { disableLogger: true });
+      const app = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
       const agentResponse = yield* Effect.promise(() =>
         app.handler(
           new Request("https://isagentready.com/.well-known/agent.json", {
@@ -92,7 +94,7 @@ describe("the OpenAPI route", () => {
         toOpenApi: 0,
       });
 
-      const openApiApp = HttpRouter.toWebHandler(discoveryRoutes(false), { disableLogger: true });
+      const openApiApp = HttpRouter.toWebHandler(discoveryRoutes(off), { disableLogger: true });
       const openApiResponse = yield* Effect.promise(() =>
         openApiApp.handler(new Request("https://isagentready.com/openapi.json")),
       ).pipe(Effect.ensuring(Effect.promise(openApiApp.dispose)));

@@ -20,6 +20,7 @@ import { notModified } from "../http/frame/conditional.ts";
 import { encodeJson } from "../http/frame/json.ts";
 import { contractDocument } from "../http/contract/document.ts";
 import { notAcceptable, requestAcceptsJson } from "../http/frame/negotiation.ts";
+import type { RouteSettings } from "../http/services.ts";
 import {
   agentCard,
   agentsDirectory,
@@ -116,37 +117,49 @@ const skillRoute = HttpRouter.add(
  * CPU. At the top level it ran at each start of the Worker, and the start of the Worker has a
  * CPU limit (docs/operations/cutover.md, gap 11).
  */
-let openApiCache: string | undefined;
-const openApiText = (): string =>
-  (openApiCache ??= Option.getOrElse(encodeJson(contractDocument()), () => "{}"));
+const openApiCache = new Map<boolean, string>();
+const openApiText = (pageScans: boolean): string => {
+  const cached = openApiCache.get(pageScans);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const text = Option.getOrElse(encodeJson(contractDocument(pageScans)), () => "{}");
+  openApiCache.set(pageScans, text);
+  return text;
+};
 
 /**
  * `Plug.Static` of `priv/static/openapi.json`: public, with a strong entity
  * tag. A matching `If-None-Match` gets `304`.
  */
-const openApi = HttpRouter.add(
-  "GET",
-  "/openapi.json",
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const text = openApiText();
-    const digest = yield* Effect.promise(() =>
-      crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
-    );
-    const headers = {
-      "cache-control": "public",
-      etag: `"${Str.slice(0, 16)(Hex.encode(new Uint8Array(digest)))}"`,
-    };
-    return notModified(request, headers.etag)
-      ? HttpServerResponse.empty({ status: 304, headers })
-      : HttpServerResponse.text(text, { contentType: "application/json", headers });
-  }),
-);
+const openApi = (pageScans: boolean) =>
+  HttpRouter.add(
+    "GET",
+    "/openapi.json",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const text = openApiText(pageScans);
+      const digest = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+      );
+      const headers = {
+        "cache-control": "public",
+        etag: `"${Str.slice(0, 16)(Hex.encode(new Uint8Array(digest)))}"`,
+      };
+      return notModified(request, headers.etag)
+        ? HttpServerResponse.empty({ status: 304, headers })
+        : HttpServerResponse.text(text, { contentType: "application/json", headers });
+    }),
+  );
 
-/** The discovery routes. `mcpApp` lists the entry tools and the resource of the app view. */
-export const discoveryRoutes = (
-  mcpApp: boolean,
-): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
+/**
+ * The discovery routes. `mcpApp` lists the entry tools and the resource of the app view.
+ * `pageScans` lists the page scan endpoints in `/openapi.json`.
+ */
+export const discoveryRoutes = ({
+  mcpApp,
+  pageScans,
+}: Pick<RouteSettings, "mcpApp" | "pageScans">): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
   Layer.mergeAll(
     wellKnown("/.well-known/agent.json", (site) => json(agentCard(site), "application/json")),
     wellKnown("/.well-known/agent-card.json", (site) => json(agentCard(site), "application/json")),
@@ -171,5 +184,5 @@ export const discoveryRoutes = (
     skillRoute,
     markdown("/auth.md", authMarkdown),
     markdown("/AGENTS.md", (site) => agentsMarkdown(site, mcpApp)),
-    openApi,
+    openApi(pageScans),
   );

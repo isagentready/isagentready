@@ -17,7 +17,7 @@ export const scanProblem = (
   status: number,
   code: string,
   detail: string,
-  extra: Readonly<Record<string, number>> = {},
+  extra: Readonly<Record<string, number | string>> = {},
   headers: Readonly<Record<string, string>> = {},
 ): HttpServerResponse.HttpServerResponse =>
   problem(requestPath(request.url), status, code, { detail, extra, headers });
@@ -30,13 +30,14 @@ export const tooManyRequests = (
   detail: string,
   seconds: number,
   limit?: number,
+  extra: Readonly<Record<string, string>> = {},
 ): HttpServerResponse.HttpServerResponse =>
   scanProblem(
     request,
     429,
     "rate_limited",
     detail,
-    { retry_after: seconds },
+    { retry_after: seconds, ...extra },
     // `RateLimiter.put_rate_limit_headers/3` with the bucket of the limit.
     {
       "retry-after": String(seconds),

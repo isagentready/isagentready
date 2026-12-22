@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { Benchmarks } from "@isagentready/db/Benchmarks";
-import { PageScanning } from "@isagentready/db/PageScanning";
 import { Scanning } from "@isagentready/db/Scanning";
 import { TestClock } from "effect/testing";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -25,7 +24,6 @@ import {
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, type Recorder, testServices } from "./support/harness.ts";
 import { quotaClock } from "../src/config/quotaClock.ts";
-import { PageScansEnabled } from "../src/scans/kind.ts";
 
 const withEnv = (env: Readonly<Record<string, string>>) =>
   Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env));
@@ -90,46 +88,6 @@ describe("the seed route of the stack lane", () => {
           Option.isSome(yield* benchmarks.getReportByVersion("seeded-bench-v1", "published")),
         ).toBe(true);
       }),
-    ),
-  );
-});
-
-describe("the page scan routes of the stack lane", () => {
-  const url = "https://api.example/internal/test/page-scans";
-  const start = (): Request =>
-    new Request(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.7" },
-      body: '{"url":"https://seeded.example/docs"}',
-    });
-  const enabled = Effect.provideService(PageScansEnabled, true);
-
-  it.effect("answer 404 without the switch, and while page scans are off", () =>
-    run(
-      Effect.gen(function* () {
-        expect((yield* serve(start(), noTestRoutes).pipe(enabled)).status).toBe(404);
-        expect((yield* serve(start(), { seedScans: true })).status).toBe(404);
-        const targets = yield* (yield* PageScanning).targetsByDomain("seeded.example", "/docs");
-        expect(targets).toEqual([]);
-      }),
-    ),
-  );
-
-  it.effect("start a page scan and read its row", () =>
-    run(
-      Effect.gen(function* () {
-        const response = yield* serve(start(), { seedScans: true });
-        expect(response.status).toBe(200);
-        const body: unknown = yield* Effect.promise(() => response.json());
-        expect(body).toMatchObject({ state: "created", cancel_token: expect.any(String) });
-        const id = typeof body === "object" && body !== null && "id" in body ? body.id : "";
-        const read = yield* serve(new Request(`${url}/${String(id)}`), { seedScans: true });
-        expect(yield* Effect.promise(() => read.json())).toMatchObject({
-          id,
-          status: "pending",
-          document: null,
-        });
-      }).pipe(enabled),
     ),
   );
 });

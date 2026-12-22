@@ -1,0 +1,18 @@
+[
+  {
+    "difference": "paths > added",
+    "value": ["/api/v2/page-scans", "/api/v2/page-scans/latest", "/api/v2/page-scans/{id}"],
+    "reason": "The endpoints of page scans. PAGE_SCANS_ENABLED adds them (docs/architecture/page-scans.md)."
+  },
+  {
+    "difference": "components > schemas > added",
+    "value": [
+      "PageReport",
+      "PageScanAccepted",
+      "PageScanEnded",
+      "PageScanLimited",
+      "PageScanPending"
+    ],
+    "reason": "The answers of the page scan endpoints. PAGE_SCANS_ENABLED adds them (docs/architecture/page-scans.md)."
+  }
+]
