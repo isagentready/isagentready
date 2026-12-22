@@ -111,7 +111,12 @@ const soft404Probe = (
   html: string,
   rule: CheckerRules["soft404"],
 ): Effect.Effect<Soft404Result, never, Fetcher> => {
-  const probe = verifySoft404(baseUrl, html, randomToken("discovery.soft_404_missing_path", 12));
+  const probe = verifySoft404(
+    baseUrl,
+    html,
+    randomToken("discovery.soft_404_missing_path", 12),
+    rule,
+  );
   switch (rule) {
     case "single":
       return probe;
@@ -119,7 +124,7 @@ const soft404Probe = (
       return Effect.filterOrElse(
         probe,
         (first) => first._tag !== "RequestFailed",
-        () => verifySoft404(baseUrl, html, randomToken("discovery.soft_404_missing_path", 12)),
+        () => probe,
       );
     default: {
       const exhaustive: never = rule;
@@ -142,15 +147,31 @@ const crawlerPathsOf = (input: CheckerInput): ReadonlyArray<string> | null => {
   }
 };
 
+/** The URL whose origin the robots.txt read and the probes use. */
+const discoveryUrl = (input: CheckerInput): string => {
+  switch (input.rules.discoveryOrigin) {
+    case "requested":
+      return input.url;
+    case "homepage":
+      return input.finalUrl;
+    default: {
+      const exhaustive: never = input.rules.discoveryOrigin;
+      return exhaustive;
+    }
+  }
+};
+
 const sumOf = (checkpoints: ReadonlyArray<Checkpoint>, key: "score" | "max_score"): number =>
   Arr.reduce(checkpoints, 0, (sum, checkpoint) => sum + checkpoint[key]);
 
 const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetcher> =>
   Effect.gen(function* () {
     const { url, html, headers, finalUrl } = input;
-    const baseUrl = extractBaseUrl(url);
     const homepageBaseUrl = extractBaseUrl(finalUrl);
+    const probedUrl = discoveryUrl(input);
+    const baseUrl = extractBaseUrl(probedUrl);
     const domain = extractDomain(url);
+    const probedDomain = extractDomain(probedUrl);
     const sitemapDomain = parseUri(homepageBaseUrl).host ?? domain;
 
     const robots = yield* plainText(`${baseUrl}/robots.txt`);
@@ -158,7 +179,7 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
     const robotsCheckpoint = checkRobotsTxt(
       robots,
       baseUrl,
-      domain,
+      probedDomain,
       input.rules.robotsTxt,
       input.rules.evidenceTexts,
     );
@@ -176,12 +197,19 @@ const check = (input: CheckerInput): Effect.Effect<CategoryResult, never, Fetche
       [
         [checkLinkHeaders(finalUrl, html, headers, domain, hasApiSurface(input.surfaces)), "1.9"],
         [
-          checkSitemap(homepageBaseUrl, baseUrl, body, sitemapDomain, input.rules.evidenceTexts),
+          checkSitemap(
+            homepageBaseUrl,
+            baseUrl,
+            body,
+            sitemapDomain,
+            input.rules.evidenceTexts,
+            input.rules.sitemap,
+          ),
           "1.3",
         ],
         [checkLlmsTxt(homepageBaseUrl, sitemapDomain), "1.4"],
         [checkContentNegotiation(finalUrl, html, headers, domain), "1.7"],
-        [checkAgentsMd(baseUrl, domain), "1.11"],
+        [checkAgentsMd(baseUrl, probedDomain), "1.11"],
         [checkContentContracts(baseUrl, html), "1.12"],
         // 1.13 probes a root-level path: that is what agents hit, and a locale
         // catch-all that answers 404 under /.well-known/ can still soft-404 at the root.

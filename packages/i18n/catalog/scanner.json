@@ -3430,6 +3430,20 @@
       }
     },
     {
+      "id": "scanner_check_the_file_with_an_xml_17aa1d64",
+      "context": null,
+      "msgid": "Check the file with an XML validator. For a .gz file, check that it is a complete gzip file with XML in it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het bestand met een XML-validator. Controleer bij een .gz-bestand of het een compleet gzip-bestand met XML is."
+        ]
+      }
+    },
+    {
       "id": "scanner_check_the_file_with_an_xml_6bfa23c8",
       "context": null,
       "msgid": "Check the file with an XML validator. For a .gz file, also publish the sitemap as plain XML.",
@@ -3440,6 +3454,20 @@
         ],
         "nl": [
           "Controleer het bestand met een XML-validator. Publiceer de sitemap bij een .gz-bestand ook als gewone XML."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_first_two_sitemaps_of_12e1f1d9",
+      "context": null,
+      "msgid": "Check the first two sitemaps of this origin in the index: at most 1,000 entries and 1,000,000 bytes, valid XML, URLs on this origin, valid lastmod values, and pages that answer with HTTP 2xx.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer de eerste twee sitemaps van deze origin in de index: maximaal 1.000 items en 1.000.000 bytes, geldige XML, URL's op deze origin, geldige lastmod-waarden en pagina's die met HTTP 2xx antwoorden."
         ]
       }
     },
@@ -14426,6 +14454,20 @@
       }
     },
     {
+      "id": "scanner_the_response_at_url_is_larger_03454842",
+      "context": null,
+      "msgid": "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner. For a .gz file, the limit applies to the unpacked XML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het antwoord op %{url} is groter dan 1.000.000 bytes. Dat is de sitemaplimiet van deze scanner. Bij een .gz-bestand geldt de limiet voor de uitgepakte XML."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_response_at_url_is_larger_bb2ba57d",
       "context": null,
       "msgid": "The response at %{url} is larger than 1,000,000 bytes, which is the sitemap limit of this scanner.",
@@ -14612,6 +14654,20 @@
       "translations": {
         "nl": [
           "De onderzochte documentatiepagina's bevatten leesbare tekst, maar slechts %{code_ratio} van de codeblokken heeft een taaltag."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_scanner_cannot_read_the_response_2e42dbd7",
+      "context": null,
+      "msgid": "The scanner cannot read the response at %{url} as XML.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De scanner kan het antwoord op %{url} niet als XML lezen."
         ]
       }
     },

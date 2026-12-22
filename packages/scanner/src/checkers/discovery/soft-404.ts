@@ -88,6 +88,9 @@ const fetchPage = (fetcher: FetcherShape, url: string): Effect.Effect<PageResult
 const isSuccess = (status: number): boolean =>
   Number.isInteger(status) && status >= 200 && status <= 299;
 
+const isChallenge = (response: PageResult): boolean =>
+  detectWaf({ status: response.status, body: response.body, headers: response.headers }).detected;
+
 /** `genuine_page?/4`: authentic, not a bot challenge, and no 404 title or heading. */
 const genuinePage = (
   baseUrl: string,
@@ -96,8 +99,7 @@ const genuinePage = (
   response: PageResult,
 ): boolean =>
   authenticResource(baseUrl, url, baseline, response) &&
-  !detectWaf({ status: response.status, body: response.body, headers: response.headers })
-    .detected &&
+  !isChallenge(response) &&
   !tagTextContains(response.body, ["title", "h1"], ["404", "not found"], "");
 
 const rootPath = (url: string): boolean => {
@@ -166,25 +168,28 @@ const classifySuccess = (
   url: string,
   baseline: string,
   response: PageResult,
+  rule: CheckerRules["soft404"],
 ): Effect.Effect<Soft404Result> =>
-  Effect.map(validRedirect(fetcher, baseUrl, url, baseline, response), (valid): Soft404Result =>
-    valid
-      ? {
-          _tag: "ValidRedirect",
-          url,
-          final_url: response.final_url,
-          status: response.status,
-          valid_redirect: true,
-          request_count: 3,
-        }
-      : {
-          _tag: "Soft404",
-          url,
-          final_url: response.final_url,
-          status: response.status,
-          similar_to_home: comparable(baseline) === comparable(response.body),
-        },
-  );
+  rule === "retry" && isChallenge(response)
+    ? Effect.succeed({ _tag: "UnexpectedStatus", status: response.status })
+    : Effect.map(validRedirect(fetcher, baseUrl, url, baseline, response), (valid): Soft404Result =>
+        valid
+          ? {
+              _tag: "ValidRedirect",
+              url,
+              final_url: response.final_url,
+              status: response.status,
+              valid_redirect: true,
+              request_count: 3,
+            }
+          : {
+              _tag: "Soft404",
+              url,
+              final_url: response.final_url,
+              status: response.status,
+              similar_to_home: comparable(baseline) === comparable(response.body),
+            },
+      );
 
 const classifyResponse = (
   fetcher: FetcherShape,
@@ -192,6 +197,7 @@ const classifyResponse = (
   url: string,
   baseline: string,
   response: PageResult,
+  rule: CheckerRules["soft404"],
 ): Effect.Effect<Soft404Result> => {
   const finalUrl = response.final_url;
   if (!sameOrigin(baseUrl, finalUrl)) {
@@ -210,7 +216,7 @@ const classifyResponse = (
     return Effect.succeed({ _tag: "RateLimited", evidence: retryAfterEvidence(response.headers) });
   }
   return isSuccess(response.status)
-    ? classifySuccess(fetcher, baseUrl, url, baseline, response)
+    ? classifySuccess(fetcher, baseUrl, url, baseline, response, rule)
     : Effect.succeed({ _tag: "UnexpectedStatus", status: response.status });
 };
 
@@ -223,13 +229,14 @@ export const verifySoft404 = (
   baseUrl: string,
   baseline: string,
   token: Effect.Effect<string>,
+  rule: CheckerRules["soft404"] = "single",
 ): Effect.Effect<Soft404Result, never, Fetcher> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
     const url = `${baseUrl}/isagentready-missing-${sanitizeToken(yield* token)}`;
     const response = yield* Effect.result(fetchPage(fetcher, url));
     return Result.isSuccess(response)
-      ? yield* classifyResponse(fetcher, baseUrl, url, baseline, response.success)
+      ? yield* classifyResponse(fetcher, baseUrl, url, baseline, response.success, rule)
       : { _tag: "RequestFailed", reason: response.failure };
   });
 
