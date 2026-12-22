@@ -234,7 +234,7 @@ Rules of the seam:
 
 ### Corrections inside the version
 
-A correction fixes a check that gave a wrong result, and the version keeps its name. `packages/scanner/src/rule-revisions.ts` lists the corrections. Each entry holds the checkpoints whose status can change for the same site. The number of entries gives the rule revision of the version, and the first rules have revision 1.
+A correction fixes a check that gave a wrong result, and the version keeps its name. `packages/scanner/src/rule-revisions.ts` lists the corrections. Each entry holds the checkpoints whose status can change for the same site. The first rules have revision 1, and each entry adds one.
 
 A completed scan stores its revision as `rule_revision` in the scan document. A scan without the field has revision 1. Monitoring reads the field, so a corrected rule gives a neutral result and not a regression. See `docs/architecture/monitoring-domain.md`.
 

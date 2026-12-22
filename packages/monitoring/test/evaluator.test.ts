@@ -72,7 +72,7 @@ describe("a corrected rule of the same methodology", () => {
         comparison: "methodology_changed",
         methodology_changed: true,
         standards_update: { action_required: false, practices: [], retired_checkpoint_ids: [] },
-        changes: [],
+        changes: [{ checkpoint_id: "4.22", from: "pass", to: "skip" }],
         violations: [],
       },
     });
@@ -125,8 +125,26 @@ describe("a corrected rule of the same methodology", () => {
     });
   });
 
+  it("raises the severity after a score drop that no corrected check explains", () => {
+    const [baseline, current] = corrected(
+      [
+        ["4.22", "pass"],
+        ["5.3", "pass"],
+      ],
+      [
+        ["4.22", "pass"],
+        ["5.3", "partial"],
+      ],
+      [90, 60],
+    );
+    expect(evaluate(requires("5.3"), baseline, current, NOW)).toMatchObject({
+      conclusion: "failure",
+      severity: "critical",
+    });
+  });
+
   it("passes when the corrected check still has its level", () => {
-    const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "pass"]], [90, 60]);
+    const [baseline, current] = corrected([["4.22", "pass"]], [["4.22", "pass"]]);
     const result = evaluate(requires("4.22"), baseline, current, NOW);
     expect(result).toMatchObject({ conclusion: "success", severity: "none" });
     expect(result.result).not.toHaveProperty("standards_update");

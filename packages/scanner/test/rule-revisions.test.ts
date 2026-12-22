@@ -15,6 +15,8 @@ describe("rule revisions", () => {
   it("gives the corrected checkpoints in both directions, and none for one revision", () => {
     const corrected = checkpointsCorrectedBetween("2027-01", 1, 2);
     expect(corrected.has("4.22")).toBe(true);
+    // These read the server card of 4.20 or the WebMCP signal of 4.1.
+    expect(Arr.every(["4.4", "4.9", "4.26", "5.11"], (id) => corrected.has(id))).toBe(true);
     expect(corrected.has("5.1")).toBe(false);
     expect(checkpointsCorrectedBetween("2027-01", 2, 1)).toEqual(corrected);
     expect(checkpointsCorrectedBetween("2027-01", 2, 2).size).toBe(0);

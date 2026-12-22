@@ -175,15 +175,16 @@ The Elixir evaluator compares two scans when their methodology versions are equa
 
 | Result of the current scan | Conclusion |
 |---|---|
-| Only corrected checks lost their minimum status | `neutral` with `methodology_changed`, and a `standards_update` with the corrected checks |
+| Only corrected checks lost their minimum status | `neutral` with `methodology_changed`, and a `standards_update` with the corrected checks that need work. `changes` holds each check with another status |
 | Another check also lost its minimum status | `failure`. `violations` holds the other checks only, and `standards_update` holds the corrected checks |
 | No check lost its minimum status | `success` |
 
 - A scan without `rule_revision` has the first rules. The comparison works in both directions: a baseline with a revision and a scan without one also have other rules, for example after a rollback.
 - `from_version` and `to_version` of this `standards_update` are equal.
-- The score and the corrected checks do not raise the severity, because the correction can be their cause.
+- A corrected check does not raise the severity. The score does not raise it either when a corrected check has another status, because the correction can be the cause.
 - A corrected check that was below its minimum status in the baseline stays a violation.
-- The neutral result stays until the owner selects a baseline with the new rules. Until then, a real loss of a corrected check also gives the neutral result.
+- The neutral result ends when the check has its minimum status again, or when the owner selects a baseline with the new rules. Until then, a real loss of a corrected check also gives the neutral result.
+- A scan without a score gives `error` with `score_unavailable`, as before, also when a corrected access gate (1.8) is the cause. It gives no alert.
 
 ## Data layer additions
 

@@ -281,6 +281,7 @@ const reviewNeeded = (
   current: EvaluatedScan,
   evaluatedAt: number,
   update: JsonObject,
+  changed: ReadonlyArray<JsonObject> = [],
 ): Evaluation => {
   const severity = update["action_required"] === true ? "warning" : "info";
   return {
@@ -294,7 +295,7 @@ const reviewNeeded = (
       severity,
       methodology_changed: true,
       standards_update: update,
-      changes: [],
+      changes: changed,
       violations: [],
     },
   };
@@ -364,15 +365,23 @@ const comparable = (
     ),
   );
   if (lost.size > 0 && Arr.isReadonlyArrayEmpty(unsuppressed)) {
-    return reviewNeeded(policy, baseline, current, evaluatedAt, correctedUpdate(current, lost));
+    return reviewNeeded(
+      policy,
+      baseline,
+      current,
+      evaluatedAt,
+      correctedUpdate(current, lost),
+      allChanges,
+    );
   }
   const unsuppressedChanges = Arr.filter(
     allChanges,
     ({ checkpoint_id: id }) => !exceptedIds.has(id) && !corrected.has(id),
   );
   const delta = scoreDelta(baseline, current, policy.profile);
-  // A corrected rule also moves the score, so the score then says nothing about the site.
-  const severity = severityOf(unsuppressed, unsuppressedChanges, corrected.size > 0 ? null : delta);
+  // A corrected check with another status also moves the score. The score then says nothing about the site.
+  const scoreMoved = Arr.some(allChanges, ({ checkpoint_id: id }) => corrected.has(id));
+  const severity = severityOf(unsuppressed, unsuppressedChanges, scoreMoved ? null : delta);
   const conclusion = Arr.isReadonlyArrayEmpty(unsuppressed) ? "success" : "failure";
   return {
     conclusion,
