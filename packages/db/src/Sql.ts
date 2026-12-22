@@ -6,6 +6,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
@@ -144,6 +146,82 @@ const fromBatchError =
       : new DatabaseError({ operation, message });
   };
 
+/**
+ * The kind of a database failure. The log names the kind, never the message: a message can
+ * hold a constraint name or a value of the statement.
+ *
+ * - `overloaded`: the D1 queue was full or too slow. D1 error 7429.
+ * - `connection_lost`: the connection to the database broke.
+ * - `reset`: the database object restarted.
+ * - `other`: each other failure. A retry does not help.
+ */
+export type DatabaseFailureKind = "overloaded" | "connection_lost" | "reset" | "other";
+
+/** The texts of the transient D1 failures (developers.cloudflare.com/d1/observability/debug-d1/). */
+const transientTexts: ReadonlyArray<readonly [string, DatabaseFailureKind]> = [
+  ["D1 DB is overloaded", "overloaded"],
+  ["Network connection lost", "connection_lost"],
+  ["storage caused object to be reset", "reset"],
+  ["reset because its code was updated", "reset"],
+];
+
+/** The kind of a failure of a query or a batch, from the D1 text of a `DatabaseError`. */
+export const databaseFailureKind = (
+  error: DatabaseError | LimitExceeded | BatchConflict,
+): DatabaseFailureKind =>
+  error._tag === "@isagentready/db/DatabaseError"
+    ? Arr.findFirst(transientTexts, ([text]) => Str.includes(text)(error.message)).pipe(
+        Option.match({ onNone: () => "other", onSome: ([, kind]) => kind }),
+      )
+    : "other";
+
+const isTransient = (error: DatabaseError | LimitExceeded | BatchConflict): boolean =>
+  databaseFailureKind(error) !== "other";
+
+/**
+ * The retries of a transient failure: three more attempts after about 100, 200 and 400 ms.
+ * A D1 overload passes in seconds, and it refuses only a part of the queries. One bound
+ * keeps a request short when the database stays down.
+ */
+const READ_RETRIES = 3;
+const readRetry = Schedule.jittered(Schedule.exponential("100 millis"));
+
+/**
+ * A statement that only reads: one `SELECT`, with no second statement after a semicolon.
+ * D1 can run it again without a change. A semicolon inside a string literal also stops the
+ * retry: a statement that is not clearly a read runs once.
+ */
+const isRead = (statement: AnyStatement): boolean =>
+  /^\s*SELECT\b[^;]*;?\s*$/iu.test(statement.compile()[0]);
+
+/**
+ * Runs a read again after a transient failure. A write runs once: D1 can commit a write and
+ * still report a lost connection.
+ */
+const retryRead =
+  (operation: string, reads: boolean) =>
+  <A, E extends DatabaseError | LimitExceeded | BatchConflict>(
+    effect: Effect.Effect<A, E>,
+  ): Effect.Effect<A, E> =>
+    reads
+      ? Effect.flatMap(Ref.make(0), (failures) =>
+          effect.pipe(
+            Effect.tapError((error) =>
+              Effect.flatMap(
+                Ref.updateAndGet(failures, (count) => count + 1),
+                (count) =>
+                  isTransient(error) && count <= READ_RETRIES
+                    ? Effect.logWarning("A database read failed and runs again").pipe(
+                        Effect.annotateLogs({ operation, failure: databaseFailureKind(error) }),
+                      )
+                    : Effect.void,
+              ),
+            ),
+            Effect.retry({ schedule: readRetry, times: READ_RETRIES, while: isTransient }),
+          ),
+        )
+      : effect;
+
 /** The SQL helpers that each context module uses. */
 export interface Database {
   readonly sql: SqlClient.SqlClient;
@@ -231,11 +309,10 @@ export const makeDatabase: Effect.Effect<Database, never, SqlClient.SqlClient | 
 
     const run: Database["run"] = (operation, statement) =>
       checkLimits(operation, statement).pipe(
-        Effect.andThen(statement),
-        Effect.mapError((error) =>
-          error._tag === "@isagentready/db/LimitExceeded"
-            ? error
-            : toDatabaseError(operation)(error),
+        Effect.andThen(
+          Effect.mapError(statement, toDatabaseError(operation)).pipe(
+            retryRead(operation, isRead(statement)),
+          ),
         ),
       );
 
@@ -259,12 +336,23 @@ export const makeDatabase: Effect.Effect<Database, never, SqlClient.SqlClient | 
     const first: Database["first"] = (operation, schema, statement) =>
       Effect.map(all(operation, schema, statement), Arr.head);
 
-    const checkedBatch: Database["checkedBatch"] = (operation, statements) =>
-      Effect.forEach(statements, (statement) => checkLimits(operation, statement), {
+    const checkedBatch: Database["checkedBatch"] = (operation, input) => {
+      // One copy for the checks, the read decision and the run: a later change of the caller's
+      // array cannot add a write to a batch that retries.
+      const statements = Arr.copy(input);
+      return Effect.forEach(statements, (statement) => checkLimits(operation, statement), {
         discard: true,
       }).pipe(
-        Effect.andThen(batcher.run(statements).pipe(Effect.mapError(fromBatchError(operation)))),
+        Effect.andThen(
+          batcher
+            .run(statements)
+            .pipe(
+              Effect.mapError(fromBatchError(operation)),
+              retryRead(operation, statements.length > 0 && Arr.every(statements, isRead)),
+            ),
+        ),
       );
+    };
 
     const batch: Database["batch"] = (operation, statements) =>
       checkedBatch(operation, statements).pipe(

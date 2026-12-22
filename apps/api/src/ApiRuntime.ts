@@ -97,6 +97,7 @@ import {
   toolRunLeasesLayer,
   toolRunnerGatewayLayer,
 } from "./ToolServices.ts";
+import { clientKey } from "./http/frame/clientKey.ts";
 
 /**
  * The scan deadline in milliseconds. The stack lane sets a short deadline to
@@ -422,7 +423,7 @@ export const apiRuntime = Effect.gen(function* () {
           }
           const limiter = yield* ApiRateLimit;
           if (
-            !(yield* limiter.allow(`progress:${request.headers["cf-connecting-ip"] ?? "unknown"}`))
+            !(yield* limiter.allow(`progress:${clientKey(request.headers["cf-connecting-ip"])}`))
           ) {
             return HttpServerResponse.text("Too many requests", { status: 429 });
           }
