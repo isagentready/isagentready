@@ -79,6 +79,8 @@ Some checks of `2027-01` need an API, an MCP server or another surface, for exam
 | `stage_summary`, also in contract 4.0 | The check counted as `fail`, `partial` or `pass`. | The check counts as `skip`. |
 | `applicable_score` and `applicable_max_score` of the category | They included the points of the check. | They do not include them. The `score_impact` of the other issues follows. |
 
+A check that is new in `2027-01`, for example `ia.agent-auth-metadata`, has no `contract` and no `stage`. For such a check, `contract` and `stage_summary` do not change.
+
 The `status` of the check does not change. `checkpoints=failing` selects on `status`, so it still returns a check that failed and does not apply. Read `applicable` to leave it out. The score and the grade of the site do not change. A stored scan gives the new values too.
 
 ## Surfaces

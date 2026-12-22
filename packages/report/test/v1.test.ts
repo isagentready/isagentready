@@ -8,6 +8,7 @@ import { jsonSchemaOf } from "../src/json-schema.ts";
 import { CheckpointDefinition, FixStep } from "../src/schema.ts";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
+import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "@effect/vitest";
 import { buildV1, legacyScan, type V1Options, type V1Report, type V1Timing } from "../src/v1.ts";
@@ -347,7 +348,16 @@ describe("the applicability of a checkpoint under 2027-01", () => {
   it("counts the check as skipped in the stage summary of report 4.0, also in a stored one", () => {
     const website = failedOpenApi(["website"]);
     const fresh = reportV4(website).stage_summary;
+    const applied = reportV4(failedOpenApi(["website", "api"])).stage_summary;
+    expect(applied?.act.fail).toBe(1);
     expect(fresh?.act.fail).toBe(0);
+    // The check stays in the summary: the total of the stage is the same.
+    const total = (summary: typeof fresh): number =>
+      summary === undefined
+        ? 0
+        : Arr.reduce(Rec.values(summary.act), 0, (sum, count) => sum + count);
+    expect(total(applied)).toBeGreaterThan(1);
+    expect(total(fresh)).toBe(total(applied));
     const old = Result.getOrThrow(
       builder.snapshotBundle(failedOpenApi(["website", "api"]), "example.com"),
     );
