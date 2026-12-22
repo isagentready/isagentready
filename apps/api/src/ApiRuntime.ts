@@ -134,8 +134,8 @@ const ipLimitConfig = Config.Int("SCAN_LIMIT_PER_IP_PER_HOUR").pipe(
 );
 
 /**
- * The hourly limit of the `api` request bucket per client address. A preview stage raises it for
- * its shadow scans (docs/architecture/shadow-period.md). Production uses the default of 100.
+ * The hourly limit of the `api` request bucket per client address. A preview stage can raise it
+ * for a run with many scans. Production uses the default of 100.
  */
 const apiRequestLimitConfig = Config.Int("API_REQUESTS_PER_IP_PER_HOUR").pipe(
   Config.withDefault(requestLimits.api),
