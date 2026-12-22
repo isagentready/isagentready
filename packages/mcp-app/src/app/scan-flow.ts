@@ -2,8 +2,9 @@
  * The flow of a scan: the start, the wait for the report, and each way in which
  * a scan ends. Only `start` starts a scan.
  */
+import { addressOf, isSameSite } from "./address.ts";
 import { type Failure, noAnswer, type Report, type SiteResult, siteResultFor } from "./report.ts";
-import { runClock, type Shell, showSlow, slowAfter } from "./scan-shell.ts";
+import { isSlow, longerWait, newWait, runWait, type Shell } from "./scan-shell.ts";
 import { scanEnd } from "./scan-view.ts";
 import { type WatchStep, watchScan } from "./scan-watch.ts";
 import {
@@ -25,6 +26,8 @@ interface ScanFlow {
   readonly start: (site: Site) => Promise<void>;
   /** Waits for a scan that someone else started. */
   readonly follow: (site: Site) => void;
+  /** Shows a running scan that another screen covered, and waits on. It starts no scan. */
+  readonly resume: (trail: AppState, screen: ScanScreen) => void;
   /** Reads the report again after the wait ended. It starts no scan. */
   readonly checkAgain: (screen: ScanScreen) => void;
 }
@@ -50,7 +53,7 @@ const newScan = ({ domain, url }: Site): ScanScreen => ({
   kind: "scan",
   domain,
   url,
-  startedAt: Date.now(),
+  ...newWait(),
   phase: { kind: "running", slow: false },
 });
 
@@ -68,7 +71,10 @@ export const scanFlow = (shell: Shell): ScanFlow => {
       return;
     }
     shell.say(`${ui.t("scanning")}: ${screen.domain}`);
-    runClock(shell, screen.startedAt);
+    // Without a connection, the host got no request, so no scan can finish.
+    runWait(shell, screen, () =>
+      setPhase(screen, shell.isConnected() ? { kind: "stopped" } : { kind: "failed", text: null }),
+    );
   };
 
   const setPhase = (screen: ScanScreen, phase: ScanScreen["phase"]): void => {
@@ -81,18 +87,30 @@ export const scanFlow = (shell: Shell): ScanFlow => {
     shell.announceReport(report);
   };
 
+  /** Shows the scan as running, also when it runs for some time. */
+  const showRunning = (state: AppState, screen: ScanScreen): void => {
+    const next = { ...screen, phase: { kind: "running", slow: isSlow(screen) } } as const;
+    showScan(replace(state, next), next);
+    wait(next);
+  };
+
+  /** Reads the state of the scan. A scan of an older methodology has a report of contract 3.2. */
+  const readStep = async (domain: string): Promise<ReturnType<typeof stepOf>> => {
+    const { id } = current(shell.state());
+    const isShown = (): boolean => current(shell.state()).id === id;
+    return stepOf(await shell.withOlder(domain, await shell.read(domain, "4.0"), isShown));
+  };
+
   /** Reads the report until the scan of the current screen ends. */
   const wait = (screen: ScanScreen): void =>
     shell.whileShown(
       watchScan({
-        read: async () => stepOf(await shell.read(screen.domain, "4.0")),
-        slowAfterMs: slowAfter(screen.startedAt),
-        onSlow: () => showSlow(shell),
+        read: () => readStep(screen.domain),
         onEnd: (report) =>
           report === null
             ? setPhase(screen, { kind: "unfinished" })
             : showReport(screen, report, false),
-        onStop: () => setPhase(screen, { kind: "stopped" }),
+        onNoAnswer: () => setPhase(screen, { kind: "stopped" }),
       }),
     );
 
@@ -100,7 +118,11 @@ export const scanFlow = (shell: Shell): ScanFlow => {
   const refuse = (screen: ScanScreen, { cause, text }: Failure): void => {
     const before = goBack(shell.state());
     const { screen: previous } = current(before);
-    if (cause.kind === "address" && previous.kind === "home") {
+    // A report of the host can cover Home, and then the field has another site.
+    const isInField =
+      previous.kind === "home" &&
+      isSameSite(addressOf(previous.input)?.domain ?? "", screen.domain);
+    if (cause.kind === "address" && isInField) {
       shell.show(replace(before, { ...previous, problem: "refused" }));
       shell.focus("input");
       return;
@@ -170,14 +192,8 @@ export const scanFlow = (shell: Shell): ScanFlow => {
 
   return {
     start,
-    follow: (site) => {
-      const screen = newScan(site);
-      showScan(replace(shell.state(), screen), screen);
-      wait(screen);
-    },
-    checkAgain: (screen) => {
-      setPhase(screen, { kind: "running", slow: false });
-      wait(screen);
-    },
+    follow: (site) => showRunning(shell.state(), newScan(site)),
+    resume: showRunning,
+    checkAgain: (screen) => showRunning(shell.state(), { ...screen, ...longerWait(screen) }),
   };
 };

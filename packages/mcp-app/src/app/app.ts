@@ -235,8 +235,16 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
   };
 
   const leave = (): void => {
-    if (canGoBack(state)) {
-      show(goBack(state));
+    if (!canGoBack(state)) {
+      return;
+    }
+    const before = goBack(state);
+    const { screen } = current(before);
+    if (screen.kind === "scan" && screen.phase.kind === "running") {
+      // The report of the host covered the scan, and that stopped the wait.
+      scans.resume(before, screen);
+    } else {
+      show(before);
     }
   };
 
@@ -377,6 +385,7 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
     focus: (selector) => focus(main, selector),
     ui: uiOf,
     announceReport: (report) => announce({ kind: "report", report }),
+    isConnected: () => bridge.status() === "connected",
     whenConnected,
     callTool: (name, args) => bridge.callTool(name, args),
     read,
@@ -482,6 +491,8 @@ export const startApp = (config: AppConfig, root: HTMLElement, port: HostPort): 
       onRefused: () => connected(),
       onTeardown: () => {
         stopTimers();
+        // Without the host, a control can do nothing.
+        root.inert = true;
         window.removeEventListener("keydown", onKeyDown);
       },
       onToolResult: openResult,

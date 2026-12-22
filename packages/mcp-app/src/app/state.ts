@@ -42,6 +42,8 @@ export type ScanScreen = Site & {
   readonly kind: "scan";
   /** The time in milliseconds at which the view began to wait. */
   readonly startedAt: number;
+  /** The time at which the view stops the wait. */
+  readonly stopAt: number;
   readonly phase: ScanPhase;
 };
 
@@ -93,6 +95,17 @@ const withSite = (sites: AppState["sites"], report: Report): AppState["sites"] =
     ...sites.filter((site) => site.domain !== report.domain),
   ].slice(0, SITE_LIMIT);
 
+const withResult = (screen: ReportScreen, result: ReportScreen["result"]): ReportScreen => {
+  if (result.kind !== "report") {
+    return { ...screen, result };
+  }
+  const { domain, scannedAt } = result.report;
+  // The notice about a recent scan is for that scan, not for a newer one.
+  const isSameScan =
+    screen.result.kind === "report" && screen.result.report.scannedAt === scannedAt;
+  return { ...screen, domain, recent: screen.recent && isSameScan, result };
+};
+
 /** Gives the report screen `id` its result. A screen that is gone changes nothing. */
 export const settle = (state: AppState, id: number, result: ReportScreen["result"]): AppState => {
   if (!state.trail.some((entry) => entry.id === id && entry.screen.kind === "report")) {
@@ -103,7 +116,7 @@ export const settle = (state: AppState, id: number, result: ReportScreen["result
     ...state,
     trail: state.trail.map((entry) =>
       entry.id === id && entry.screen.kind === "report"
-        ? { id, screen: { ...entry.screen, domain: report?.domain ?? entry.screen.domain, result } }
+        ? { id, screen: withResult(entry.screen, result) }
         : entry,
     ),
     sites: report === null ? state.sites : withSite(state.sites, report),

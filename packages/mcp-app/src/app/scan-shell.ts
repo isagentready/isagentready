@@ -7,6 +7,8 @@ import type { Ui } from "./ui.ts";
 
 /** A scan that takes longer gets a line about it. */
 const SLOW_MS = 120_000;
+/** The view waits no longer than this after a click. */
+const LIMIT_MS = 300_000;
 
 export interface Shell {
   readonly state: () => AppState;
@@ -23,6 +25,7 @@ export interface Shell {
   readonly focus: (selector: string) => void;
   readonly ui: () => Ui;
   readonly announceReport: (report: Report) => void;
+  readonly isConnected: () => boolean;
   /** Waits for the answer of the host to the connection. */
   readonly whenConnected: () => Promise<void>;
   readonly callTool: Bridge["callTool"];
@@ -35,23 +38,22 @@ export interface Shell {
   ) => Promise<SiteResult | null>;
 }
 
-/** Shows the waiting time each second, while the current screen is there. */
-export const runClock = (shell: Shell, startedAt: number): void => {
-  const clock = setInterval(() => {
-    const node = shell.find(".elapsed");
-    if (node !== null) {
-      node.textContent = elapsedText(startedAt, Date.now());
-    }
-  }, 1000);
-  shell.whileShown(() => clearInterval(clock));
-};
+/** The times of a wait, in milliseconds. */
+interface WaitTimes {
+  /** The click that the clock counts from. */
+  readonly startedAt: number;
+  readonly stopAt: number;
+}
 
-/** The time until the line about a slow scan. */
-export const slowAfter = (startedAt: number): number =>
-  Math.max(0, startedAt + SLOW_MS - Date.now());
+export const newWait = (): WaitTimes => ({ startedAt: Date.now(), stopAt: Date.now() + LIMIT_MS });
+
+/** The same wait with a new limit, for a click on "Check again". */
+export const longerWait = ({ startedAt }: WaitTimes): WaitTimes => ({ ...newWait(), startedAt });
+
+export const isSlow = ({ startedAt }: WaitTimes): boolean => Date.now() >= startedAt + SLOW_MS;
 
 /** Adds the line about a slow scan to the screen that is there, so the focus stays where it is. */
-export const showSlow = (shell: Shell): void => {
+const showSlow = (shell: Shell): void => {
   shell.update(markSlow(shell.state()));
   const text = shell.ui().t("scanSlow");
   const line = shell.find(".slow");
@@ -59,4 +61,28 @@ export const showSlow = (shell: Shell): void => {
     line.textContent = text;
   }
   shell.say(text);
+};
+
+/**
+ * Runs the timers of a wait while the current screen is there: the clock, the
+ * line about a slow scan, and the limit. The limit also counts the time before
+ * the host answers.
+ */
+export const runWait = (shell: Shell, times: WaitTimes, onLimit: () => void): void => {
+  const { startedAt, stopAt } = times;
+  const clock = setInterval(() => {
+    const node = shell.find(".elapsed");
+    if (node !== null) {
+      node.textContent = elapsedText(startedAt, Date.now());
+    }
+  }, 1000);
+  const limit = setTimeout(onLimit, stopAt - Date.now());
+  shell.whileShown(() => {
+    clearInterval(clock);
+    clearTimeout(limit);
+  });
+  if (!isSlow(times)) {
+    const slow = setTimeout(() => showSlow(shell), startedAt + SLOW_MS - Date.now());
+    shell.whileShown(() => clearTimeout(slow));
+  }
 };
