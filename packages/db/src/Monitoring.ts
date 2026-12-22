@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Statement from "effect/sql/Statement";
+import { carryChannelEmails } from "./ChannelEmails.ts";
 import type { BatchError, QueryError } from "./Errors.ts";
 import {
   MonitoredSiteRow,
@@ -434,7 +435,8 @@ const make = Effect.gen(function* () {
    * Replaces the management credential of a recovered site, in one batch.
    * The site must still be verified with a current ownership and a verified
    * e-mail channel, and the stored token version must be the version of the
-   * recovery link. Port of `confirm_recovery_transaction/2`. The caller
+   * recovery link. The unsent confirmation e-mails move to the new version.
+   * Port of `confirm_recovery_transaction/2`. The caller
    * computes the changes (`recovery_credential_attrs/3`).
    */
   const confirmRecovery = (
@@ -455,6 +457,7 @@ const make = Effect.gen(function* () {
                     SELECT 1 FROM monitoring_channels WHERE monitored_site_id = s.id
                       AND kind = 'email' AND status = 'verified'))
               WHERE id = 1`,
+          carryChannelEmails(sql, snapshot.id, now),
         ],
       ),
     );
@@ -1411,6 +1414,32 @@ const make = Effect.gen(function* () {
       return changed(rows) === 1;
     });
 
+  /**
+   * Ends a claimed confirmation e-mail that is stale at the given token
+   * version. When a recovery moved the row to another version after the read,
+   * the row stays open, and the sender gets it to decide again. `None` means
+   * that the row ended or that another sender has it.
+   */
+  const retireOutbox = (
+    row: MonitoringOutboxRow,
+    version: number,
+  ): Effect.Effect<Option.Option<MonitoringOutboxRow>, QueryError> =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      yield* db.run(
+        "monitoring.retireOutbox",
+        sql`UPDATE monitoring_outbox SET claimed_at = NULL, updated_at = ${now}, sent_at = ${now}
+            WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}
+              AND json_extract(payload, '$.ownership_token_version') = ${version}`,
+      );
+      return yield* db.first(
+        "monitoring.retireOutbox",
+        MonitoringOutboxRow,
+        sql`SELECT * FROM monitoring_outbox
+            WHERE id = ${row.id} AND sent_at IS NULL AND attempts = ${row.attempts}`,
+      );
+    });
+
   /** Marks a claimed row sent (`sent`), or frees it for the sweep after a failed send. */
   const finishOutbox = (
     id: string,
@@ -1497,6 +1526,7 @@ const make = Effect.gen(function* () {
     unsentOutbox,
     claimOutbox,
     saveConfirmation,
+    retireOutbox,
     finishOutbox,
     lateSites,
   } as const;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import {
   consume,
+  type CounterStore,
   expire,
   HOUR_MS,
   pageScanBuckets,
@@ -13,7 +15,7 @@ import {
   scanBuckets,
   defaultScanLimits,
 } from "../src/scans/quota.ts";
-import { memoryStore } from "./support/harness.ts";
+import { atomicStore, memoryStore } from "./support/harness.ts";
 
 const at = 10 * HOUR_MS + 1_000;
 
@@ -88,6 +90,30 @@ describe("consume", () => {
     }),
   );
 
+  it.effect("gives exactly the units back when the first refund stops halfway", () =>
+    Effect.gen(function* () {
+      const entries = new Map<string, unknown>();
+      const store = memoryStore(entries);
+      yield* consume(store, { requestId: "a", units: 1, limit: 5, now: at });
+      yield* consume(store, { requestId: "b", units: 1, limit: 5, now: at });
+      const writes = yield* Ref.make(0);
+      const stops = <A>(write: Effect.Effect<A>) =>
+        Effect.flatMap(
+          Ref.updateAndGet(writes, (count) => count + 1),
+          (count) => (count === 2 ? Effect.die("storage failed") : write),
+        );
+      const halfway: CounterStore = {
+        ...store,
+        put: (key, value) => stops(store.put(key, value)),
+        delete: (key) => stops(store.delete(key)),
+      };
+      const broken = atomicStore(entries, halfway);
+      expect((yield* Effect.exit(refund(broken, "a")))._tag).toBe("Failure");
+      yield* refund(store, "a");
+      expect(entries.get(`window:${10 * HOUR_MS}`)).toBe(1);
+    }),
+  );
+
   it.effect("gives units back on a refund, one time", () =>
     Effect.gen(function* () {
       const entries = new Map<string, unknown>();
@@ -143,6 +169,7 @@ describe("reserveUnits", () => {
         consume: (bucket, request) =>
           consume(storeOf(bucket.key), { ...request, limit: bucket.limit, now: at }),
         refund: (key, requestId) => refund(storeOf(key), requestId),
+        refundOnce: (key, requestId) => refund(storeOf(key), requestId),
       });
       const buckets = [
         { key: "scan:ip", limit: 5 },
@@ -173,6 +200,7 @@ describe("reserveUnits", () => {
             ? Effect.die("rpc_failed")
             : consume(storeOf(bucket.key), { ...request, limit: bucket.limit, now: at }),
         refund: (key, requestId) => refund(storeOf(key), requestId),
+        refundOnce: (key, requestId) => refund(storeOf(key), requestId),
       });
       const buckets = [
         { key: "scan:ip", limit: 5 },
@@ -210,6 +238,7 @@ describe("reserveUnits", () => {
             return result;
           }),
         refund: (key, requestId) => refund(storeOf(key), requestId),
+        refundOnce: (key, requestId) => refund(storeOf(key), requestId),
       });
       const buckets = [{ key: "scan:ip", limit: 1 }];
       const failed = yield* Effect.exit(

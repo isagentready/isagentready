@@ -3,6 +3,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { carryChannelEmails } from "./ChannelEmails.ts";
 import type { BatchError } from "./Errors.ts";
 import type { EventInput } from "./Monitoring.ts";
 import {
@@ -265,15 +266,17 @@ const make = Effect.gen(function* () {
    * Deletes each channel that the access e-mail does not manage, when a
    * recovery gives the site another access e-mail. The new owner adds the
    * channels again, and the deleted rows free the channel limit and the
-   * targets. A recovery with the same access e-mail keeps the channels.
+   * targets. A recovery with the same access e-mail keeps the channels and
+   * their unsent confirmation e-mails.
    */
-  const removeFormerChannels = (
+  const settleFormerChannels = (
     siteId: string,
     formerEmailKey: string | null,
     emailKey: string,
+    now: number,
   ): ReadonlyArray<AccessStatement> =>
     formerEmailKey === emailKey
-      ? []
+      ? [carryChannelEmails(sql, siteId, now)]
       : [
           sql`DELETE FROM monitoring_channels
               WHERE monitored_site_id = ${siteId} AND access_managed = 0`,
@@ -694,7 +697,7 @@ const make = Effect.gen(function* () {
           ? [
               revokeSiteSessions(siteId, now),
               ...removeFormerAccess(siteId, address.key, now),
-              ...removeFormerChannels(siteId, site.row.access_email_key, address.key),
+              ...settleFormerChannels(siteId, site.row.access_email_key, address.key, now),
             ]
           : []),
         // Port of `revoke_pending_sessions/2` and `consume_pending_setup/2`.

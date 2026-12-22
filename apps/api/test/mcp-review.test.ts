@@ -35,6 +35,7 @@ const burstOf = (count: Ref.Ref<number>): Layer.Layer<ApiRateLimit> =>
 const deniedQuota = Layer.succeed(ScanQuota, {
   consume: () => Effect.succeed({ _tag: "Denied", retryAfterSeconds: 60 } as const),
   refund: () => Effect.void,
+  refundOnce: () => Effect.void,
 });
 
 const services = (recorder: Parameters<typeof testServices>[0], count: Ref.Ref<number>) =>
