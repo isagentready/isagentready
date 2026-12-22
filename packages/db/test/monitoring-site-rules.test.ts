@@ -73,6 +73,7 @@ describe("a change of a site", () => {
     ownership_checked_at: 13,
     ownership_expires_at: 14,
     ownership_failure_count: 2,
+    ownership_failed_at: 17,
     schedule: "weekly",
     next_run_at: 15,
     deferred_scheduled_for: 16,
