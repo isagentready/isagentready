@@ -38,12 +38,12 @@ const pageHtml = (page: FakeHostPage): string => {
     <style>
       body { margin: 0; padding: 8px; background: #ffffff; }
       body[data-theme="dark"] { background: #212121; }
-      iframe { display: block; width: 720px; height: 800px; margin-top: 8px; border: 0; }
+      iframe { display: block; width: var(--view-width, 720px); height: 800px; margin-top: 8px; border: 0; }
     </style>
   </head>
   <body>
     <div id="toolbar"></div>
-    <iframe title="View" sandbox="allow-scripts"></iframe>
+    <iframe title="View"></iframe>
     <script type="application/json" id="fake-host">${data}</script>
     <script>${bundle("fake-host/host.ts")}</script>
   </body>

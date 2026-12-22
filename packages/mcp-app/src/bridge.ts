@@ -26,6 +26,8 @@ type BridgeFailure =
   | { readonly kind: "timeout" }
   /** The host does not announce the capability, so the client sent nothing. */
   | { readonly kind: "unsupported" }
+  /** `postMessage` cannot copy the arguments, for example a `Proxy`. */
+  | { readonly kind: "not_sent" }
   /** The answer does not have the shape of the protocol. */
   | { readonly kind: "malformed" }
   /** The host answered with an error. `code` is `null` for a result with `isError`. */
@@ -59,7 +61,7 @@ interface ContextBlock {
   readonly title?: string;
 }
 
-/** A value that `postMessage` can copy, so a request cannot fail before it leaves. */
+/** A value that `postMessage` can copy. */
 type Json =
   | string
   | number
@@ -161,6 +163,11 @@ const contentText = (content: unknown): string =>
 const isOptionalFlag = (value: unknown): boolean =>
   value === undefined || typeof value === "boolean";
 
+const isContentBlock = (value: unknown): boolean =>
+  isFields(value) &&
+  typeof value["type"] === "string" &&
+  (value["type"] !== "text" || typeof value["text"] === "string");
+
 /**
  * Whether an answer to `tools/call` has the shape of a tool result. A field of
  * another type is no success: the view could show it as an empty result.
@@ -168,7 +175,8 @@ const isOptionalFlag = (value: unknown): boolean =>
 const isToolAnswer = (value: unknown): value is Fields =>
   isFields(value) &&
   isOptionalFlag(value["isError"]) &&
-  (value["content"] === undefined || Array.isArray(value["content"])) &&
+  (value["content"] === undefined ||
+    (Array.isArray(value["content"]) && value["content"].every(isContentBlock))) &&
   (value["structuredContent"] === undefined || isFields(value["structuredContent"]));
 
 /**
@@ -224,12 +232,6 @@ const emptyReply = (reply: BridgeReply<unknown>): BridgeReply<null> => {
     : { ok: true, value: null };
 };
 
-/** An answer has an id. A message of a host without the bridge has none. */
-const isAnswer = (message: Fields): boolean =>
-  message["method"] === undefined &&
-  message["id"] !== undefined &&
-  ("result" in message || "error" in message);
-
 /** Connects the view to its host. See the module comment. */
 export const connectBridge = (options: BridgeOptions): Bridge => {
   const { port, handlers } = options;
@@ -279,7 +281,10 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
       case "closed":
         return Promise.resolve(failed({ kind: "closed" }));
       case "connected":
-        return new Promise((resolve) => request(method, params, timeoutMs, resolve));
+        // The promise rejects only when `postMessage` throws.
+        return new Promise<BridgeReply<unknown>>((resolve) =>
+          request(method, params, timeoutMs, resolve),
+        ).catch(() => failed({ kind: "not_sent" }));
     }
   };
 
@@ -344,6 +349,19 @@ export const connectBridge = (options: BridgeOptions): Bridge => {
       default:
         handlers.onUnknownMessage?.(message);
     }
+  };
+
+  /**
+   * An answer has the id of a request that this client sent, also when the
+   * request has ended. A host without the bridge can send a result with an id
+   * of its own.
+   */
+  const isAnswer = (message: Fields): boolean => {
+    const id = message["id"];
+    const isOwnId = typeof id === "number" && id >= 1 && id < nextId;
+    return (
+      isOwnId && message["method"] === undefined && ("result" in message || "error" in message)
+    );
   };
 
   const receive = (message: unknown): void => {

@@ -10,10 +10,14 @@ import type { FakeHostPage, FakeHostSetup } from "./setup.ts";
 const WIDTHS: ReadonlyArray<string> = ["320", "400", "760"];
 const THEMES: ReadonlyArray<string> = ["light", "dark"];
 
-/** Connects the host to `frame`. The result loads a setup into the frame. */
-const startHost = (frame: HTMLIFrameElement): ((setup: FakeHostSetup) => void) => {
+/**
+ * Starts the host. The result loads a setup into a new iframe. A new iframe has
+ * a new window, so no message of the old view counts for the new view.
+ */
+const startHost = (first: HTMLIFrameElement): ((setup: FakeHostSetup) => void) => {
   const log: Array<Fields> = [];
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  let frame = first;
   let setup: FakeHostSetup | undefined;
 
   const send = (message: Fields): void =>
@@ -35,21 +39,24 @@ const startHost = (frame: HTMLIFrameElement): ((setup: FakeHostSetup) => void) =
       receive(setup, event.data);
     }
   });
-  frame.addEventListener("load", () => {
-    if (setup?.protocol.mode === "legacy") {
-      send(setup.protocol.message);
-    }
-  });
   Reflect.set(window, "hostLog", log);
   Reflect.set(window, "sendToView", send);
 
   return (next) => {
-    // A late answer to the old view must not reach the new view.
     timers.forEach(clearTimeout);
     timers.clear();
     log.length = 0;
     setup = next;
-    frame.srcdoc = next.view;
+    const view = document.createElement("iframe");
+    view.title = "View";
+    view.setAttribute("sandbox", "allow-scripts");
+    view.srcdoc = next.view;
+    const { protocol } = next;
+    if (protocol.mode === "legacy") {
+      view.addEventListener("load", () => send(protocol.message));
+    }
+    frame.replaceWith(view);
+    frame = view;
   };
 };
 
@@ -64,17 +71,13 @@ const select = (label: string, values: ReadonlyArray<string>): HTMLSelectElement
 };
 
 /** The toolbar for a person: the state, the theme and the width of the view. */
-const addToolbar = (
-  states: FakeHostPage["states"],
-  frame: HTMLIFrameElement,
-  load: (setup: FakeHostSetup) => void,
-): void => {
+const addToolbar = (states: FakeHostPage["states"], load: (setup: FakeHostSetup) => void): void => {
   const state = select("State", Object.keys(states));
   const theme = select("Theme", THEMES);
   const width = select("Width", WIDTHS);
   const apply = (): void => {
     const setup = states[state.value];
-    frame.style.width = `${width.value}px`;
+    document.body.style.setProperty("--view-width", `${width.value}px`);
     document.body.dataset["theme"] = theme.value;
     if (setup !== undefined) {
       load({ ...setup, hostContext: { ...setup.hostContext, theme: theme.value } });
@@ -95,7 +98,7 @@ const page: unknown = JSON.parse(document.getElementById("fake-host")?.textConte
 if (frame !== null && isPage(page)) {
   const load = startHost(frame);
   if (page.toolbar) {
-    addToolbar(page.states, frame, load);
+    addToolbar(page.states, load);
   } else {
     Object.values(page.states).forEach(load);
   }

@@ -121,16 +121,16 @@ describe("the scorecard in the fake host", () => {
 describe("the bridge client in the fake host", () => {
   const probe = `<!doctype html><html><head></head><body><script>${bundle("test/support/probe-view.ts")}</script></body></html>`;
 
+  const setup = (replies: NonNullable<FakeHostSetup["replies"]>): FakeHostSetup => ({
+    view: probe,
+    protocol: { mode: "strict", toolInput: {}, toolResult: null },
+    hostContext: {},
+    hostCapabilities: { openLinks: {} },
+    replies,
+  });
+
   const openProbe = async (replies: NonNullable<FakeHostSetup["replies"]>) => {
-    const page = await open(
-      fakeHostPage({
-        view: probe,
-        protocol: { mode: "strict", toolInput: {}, toolResult: null },
-        hostContext: {},
-        hostCapabilities: { openLinks: {} },
-        replies,
-      }),
-    );
+    const page = await open(fakeHostPage(setup(replies)));
     const body = page.frameLocator("iframe").locator('body[data-state="connected"]');
     await body.waitFor({ state: "attached", timeout: 5000 });
     return body;
@@ -163,14 +163,16 @@ describe("the bridge client in the fake host", () => {
     ]);
   });
 
-  it("sends no late answer of one state to the view of the next state", async () => {
-    const setup = (replies: NonNullable<FakeHostSetup["replies"]>): FakeHostSetup => ({
-      view: probe,
-      protocol: { mode: "strict", toolInput: {}, toolResult: null },
-      hostContext: {},
-      hostCapabilities: {},
-      replies,
+  it("gives a failure, and no rejection, for arguments that the browser cannot copy", async () => {
+    const view = await openProbe({ "tools/call x": { kind: "silent" } });
+    const reply = await view.evaluate(() => {
+      const bridge: Bridge = Reflect.get(window, "bridge");
+      return bridge.callTool("x", new Proxy({ domain: "isagentready.com" }, {}), 100);
     });
+    expect(reply).toEqual({ ok: false, failure: { kind: "not_sent" } });
+  });
+
+  it("sends no late answer of one state to the view of the next state", async () => {
     const late = setup({
       "tools/call x": { kind: "result", result: { structuredContent: {} }, afterMs: 1000 },
     });
@@ -185,6 +187,38 @@ describe("the bridge client in the fake host", () => {
     await page.waitForFunction(() => Reflect.get(window, "hostLog").length > 2);
     await page.getByLabel("State").selectOption("silent");
     // The log is empty after the change, so a second message is of the new view.
+    await page.waitForFunction(() => Reflect.get(window, "hostLog").length > 1);
+    await view.waitFor({ state: "attached", timeout: 5000 });
+    const reply = await view.evaluate(() => {
+      const bridge: Bridge = Reflect.get(window, "bridge");
+      return bridge.callTool("x", {}, 1500);
+    });
+    expect(reply).toEqual({ ok: false, failure: { kind: "timeout" } });
+  }, 20_000);
+
+  it("ignores a request of the old view that arrives after the next state", async () => {
+    const next = setup({
+      "tools/call old": { kind: "result", result: {}, afterMs: 800 },
+      "tools/call x": { kind: "silent" },
+    });
+    const page = await open(fakeHostGallery({ first: setup({}), next }));
+    const view = page.frameLocator("iframe").locator('body[data-state="connected"]');
+    await view.waitFor({ state: "attached", timeout: 5000 });
+    // The host changes the state on the marker. The request of the old view is then on its way.
+    await page.evaluate(() => {
+      window.addEventListener("message", (event) => {
+        const select = document.querySelector("select");
+        if (event.data === "marker" && select !== null) {
+          select.value = "next";
+          select.dispatchEvent(new Event("change"));
+        }
+      });
+    });
+    await view.evaluate(() => {
+      const bridge: Bridge = Reflect.get(window, "bridge");
+      window.parent.postMessage("marker", "*");
+      void bridge.callTool("old", {});
+    });
     await page.waitForFunction(() => Reflect.get(window, "hostLog").length > 1);
     await view.waitFor({ state: "attached", timeout: 5000 });
     const reply = await view.evaluate(() => {

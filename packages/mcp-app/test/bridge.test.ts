@@ -186,6 +186,8 @@ describe("tools/call", () => {
       null,
       { isError: "true", content: "failed" },
       { content: [], structuredContent: "text" },
+      { content: [{ type: "text", text: 42 }] },
+      { content: [null] },
     ];
     for (const [index, result] of malformed.entries()) {
       const call = host.bridge.callTool("scan_website", {});
@@ -358,8 +360,13 @@ describe("messages of the host", () => {
     for (const value of [null, "text", 3, ["a"]]) {
       host.say(value);
     }
-    // Version 1 took a result without an id, also with other fields beside it.
-    const messages = [{ structuredContent: { a: 1 } }, { error: null, structuredContent: {} }];
+    // Version 1 took each result that answers no request of the view.
+    const messages = [
+      { structuredContent: { a: 1 } },
+      { error: null, structuredContent: {} },
+      { id: "r-7", error: null, structuredContent: {} },
+      { id: null, result: "ok", structuredContent: {} },
+    ];
     for (const message of messages) {
       host.say(message);
     }
