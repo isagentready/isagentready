@@ -324,7 +324,9 @@ describe("Dutch (/nl) UI localization coverage", () => {
         renderToStaticMarkup(
           <>
             <CheckoutUnavailable locale="nl" />
-            <NoticeFlash notice="checkout_unavailable" />
+            <NoticeFlash page="order" notice="checkout_unavailable" />
+            <NoticeFlash page="acquisition" notice="checkout_limited" />
+            <NoticeFlash page="acquisition" notice="access_limited" />
           </>,
         ),
     ],

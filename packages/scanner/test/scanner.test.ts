@@ -368,6 +368,40 @@ describe("Scanner.scan/2", () => {
     }),
   );
 
+  it.effect("writes the scan id and the domain of a page scan to a log line, not the path", () =>
+    Effect.gen(function* () {
+      const target = "https://page.example/share/secret-path-5";
+      const refused = makeStubFetcher({
+        page: { [target]: new TransportError({ reason: "econnrefused" }) },
+      });
+      const blocked = makeStubFetcher({
+        page: { [target]: new RequestRefused({ reason: "private_ip" }) },
+      });
+      const fails = (): Effect.Effect<never> => Effect.die(new Error(target));
+      const lines: Array<string> = [];
+      const capture = Logger.layer([Logger.map(Logger.formatJson, (line) => lines.push(line))]);
+      const scanOf = (stub: ReturnType<typeof makeStubFetcher>) =>
+        runScan(target, {
+          methodologyVersion: "v",
+          target: "page",
+          scanId: "page-scan-1",
+          checkers: recordingCheckers([], { security: fails }),
+          trainingExposure: { check: fails },
+        }).pipe(Effect.provide(Layer.merge(stub.layer, capture)), Effect.exit);
+      yield* scanOf(refused);
+      yield* scanOf(blocked);
+      // The fatal error, the empty page, the checker that crashed and the training checker.
+      expect(lines).toHaveLength(4);
+      expect(Arr.filter(lines, Str.includes("secret-path-5"))).toEqual([]);
+      expect(
+        Arr.every(
+          lines,
+          (line) => Str.includes("page.example")(line) && Str.includes("page-scan-1")(line),
+        ),
+      ).toBe(true);
+    }),
+  );
+
   it.effect("fails with fetch_failed for a refused connection", () =>
     Effect.gen(function* () {
       const stub = makeStubFetcher({

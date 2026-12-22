@@ -169,13 +169,19 @@ const FIX_STEP_LIMIT = 5;
 const V4_BOUNDS = {
   details: 600,
   fixStep: 400,
-  verifyCommand: 300,
+  verifyCommand: 1000,
 } as const;
 const PROFILE_IDS: ReadonlyArray<ProfileIdV4> = [
   "ai_search_visibility",
   "browser_agent_usability",
   "api_tool_readiness",
 ];
+
+/** The complete command, or the empty string: a shell cannot run a part of a command. */
+const completeCommand = (command: string | null): string =>
+  command === null || command.length > V4_BOUNDS.verifyCommand
+    ? ""
+    : plainText(command, V4_BOUNDS.verifyCommand);
 
 const integer = (value: number | null): number | null =>
   value !== null && Number.isFinite(value) ? Math.round(value) : null;
@@ -424,7 +430,7 @@ export const reportV4Model = (
               recommendation: plainText(issue.recommendation, TEXT_BOUNDS.recommendation),
               fixSummary: plainText(issue.fix.summary, TEXT_BOUNDS.recommendation),
               fixSteps: fixStepsOf(issue.fix.steps),
-              verifyCommand: plainText(issue.verify.command, V4_BOUNDS.verifyCommand),
+              verifyCommand: completeCommand(issue.verify.command),
             }),
           ),
     actionOrder: Arr.some(report.issues, (issue) => (issue.score_impact ?? null) !== null)

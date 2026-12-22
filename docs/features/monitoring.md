@@ -42,38 +42,38 @@ external discoverability evidence for the same site.
   `access`, `recovery`, `reauth`, `change_email` and `workspace`.
 - `monitoring_browser_sessions`: revocable browser sessions.
 
-All tables use UUID keys and `utc_datetime_usec` timestamps. Emails are also
-stored as keyed digests for private matching.
+All tables are in D1. They use UUID keys and timestamps in milliseconds. Emails
+are also stored as keyed digests for private matching.
 
 ## Access model
 
-The browser flow and the API use different credentials. `Capabilities` keeps
-the two contracts apart.
+The browser flow and the API use different credentials.
 
 ### Browser: one-time email sessions
 
 1. The owner enters a site and an email address. The app creates a pending
    setup and sends a single-use access link.
 2. The link holds an `iar_access_` token. It is valid for 30 minutes. The app
-   stores only its keyed digest.
+   stores only its SHA-256 digest.
 3. When the owner confirms the link, the app creates a browser session. The
-   session token has the prefix `iar_session_`. The Phoenix session cookie holds
-   it as `monitoring_session_token`.
+   session token has the prefix `iar_session_`. The cookie
+   `__Host-iar_monitoring_session` holds it.
 4. A session expires after 7 idle days or 30 days in total. Logout revokes it.
 5. Sensitive actions, such as site deletion, need an authentication in the last
    15 minutes. The owner then gets a `reauth` link.
 
-Channel confirmation and management recovery emails use the email queue and retry
-provider failures. Jobs store channel and ownership snapshots, generate signed
-links when delivery runs, and skip recipients or ownership versions that changed.
-Channel creation and its confirmation job commit together. Disabled channels
-cannot be re-enabled through an old confirmation link.
+Channel confirmation and management recovery emails use the monitoring queue and
+retry provider failures. A message holds the versions of the channel and of the
+ownership. The consumer makes the signed link when it sends the email. It skips a
+recipient or an ownership version that changed. One batch writes a channel and its
+confirmation email to the outbox. An old confirmation link cannot enable a disabled
+channel again.
 
 Ownership proof in the browser can use a file or a DNS TXT record:
 
 - File: `https://<domain>/.well-known/isagentready-verification.txt` must
   contain the exact challenge.
-- DNS: one TXT record on the exact host must contain the exact challenge.
+- DNS: a TXT record at `_isagentready.<domain>` must contain the exact challenge.
 
 On Cloudflare, the DNS check asks two DNS providers at the same time:
 Cloudflare (`cloudflare-dns.com`) and Google (`dns.google`).
@@ -106,11 +106,16 @@ can then see all of its sites.
 
 Browser routes, under `/:locale` (`en` or `nl`):
 
-- `live /monitoring` and `live /monitoring/:site_id`: the dashboard.
+- `/monitoring`: the setup form, the sites of a workspace, or a redirect to the
+  site of the session.
+- `/monitoring/:site_id`: the dashboard.
+- `POST /monitoring/:site_id/outcome-imports/search-console` and
+  `.../crawler-log`: import outcome data.
 - `/monitoring/access`: confirm an access link.
 - `/monitoring/email/verify` and `/monitoring/recovery`: email and recovery
   forms, also with a `/:token` suffix.
-- `POST /monitoring/ownership/check`: queue an ownership check.
+- `POST /monitoring/ownership/check`: check the proof of a pending setup and answer
+  with the result. The queue does the later ownership checks.
 - `POST /monitoring/workspace`: save a site into the workspace.
 - `/monitoring/:site_id/legacy-access`: move a management-token holder to email
   access.
@@ -133,7 +138,7 @@ API routes, under `/api/v1/monitoring`:
 | `POST /sites/:site_id/discoverability-observations` | Verified site |
 | `DELETE /sites/:site_id/discoverability-observations/:batch_id` | Verified site |
 
-The Worker serves the API contract at `/openapi.json`. `pnpm api:contract` checks it against the Phoenix baseline `apps/api/contract/openapi.json`.
+The Worker serves the API contract at `/openapi.json`. `pnpm api:contract` checks it against `apps/api/contract/openapi.json`.
 
 ## Webhook channels
 
@@ -170,7 +175,7 @@ The body is JSON. `event` holds the kind and `event_id` holds the ID of the even
 | `regression` | The first run fails the policy, a run fails after a run that did not fail, or the severity of a failure increases. |
 | `recovery` | A run passes the policy after a run that failed. |
 | `methodology_changed` | The methodology of the current scan is not the methodology of the baseline. The next run gives no event when it has the same cause. After a run with another result, the event can come again. |
-| `ownership_lost` | The ownership proof failed in three checks. The schedule stops. |
+| `ownership_lost` | The ownership proof failed in three counted checks in a row (see [Edge cases](#edge-cases-1)). The schedule stops. |
 
 The events of a run also hold the result of the run, with the fields of `GET /sites/{site_id}/status`: `run_id`, `conclusion`, `severity`, `baseline`, `current`, `changes` and `violations`.
 
@@ -221,8 +226,8 @@ A delivery can arrive more than one time. Use `event_id` to find a duplicate.
 - Crawler-log import: the owner uploads one canonical CSV. The importer maps
   requests to known crawlers with the official crawler source set. A daily
   job refreshes that set.
-- Both importers parse temporary files and store only daily aggregates. Raw
-  rows are not kept.
+- Both importers read the upload in memory or as a stream. They store only
+  daily aggregates, not the raw rows.
 - Interventions are owner-written notes on the outcome timeline.
 - Import batches expire after 730 days. The owner can delete a batch at any
   time.
@@ -243,71 +248,55 @@ Two sources are supported:
 - A canonical crawler log: one CSV file with the columns `occurred_at`, `client_ip`,
   `method`, `host`, `path`, `status`, `user_agent` and `referer`.
 
-Before this feature, data arrived only through the bearer-token API
-(`/api/v1/monitoring/sites/:id/outcome-imports/*`). The dashboard now gives the owner
-the same imports without a token.
+The API routes `/api/v1/monitoring/sites/:site_id/outcome-imports/*` run the same
+importers with a management token.
 
 ### User flow
 
-1. The owner opens the dashboard and opens "Advanced settings".
-2. The "Upload outcome data" section shows two forms and the list of imports.
+1. The owner opens the dashboard and opens the "Settings" tab.
+2. The "Upload outcome data" section shows the list of imports and two forms.
 3. For Search Console, the owner selects `Dates.csv` and `Filters.csv` and clicks "Import".
 4. For a crawler log, the owner selects one CSV file and clicks "Import".
-5. A status message confirms the import. The new batch appears in "Your imports".
-6. The dashboard refreshes the outcome timeline after each import or delete.
-7. To delete a batch, the owner clicks "Delete import" and confirms the browser dialog.
-   The batch and all of its daily totals are physically deleted.
+5. The page loads again. A status message confirms the import, and the batch appears
+   in "Your imports".
+6. To delete a batch, the owner clicks "Delete import" and confirms the dialog. Without
+   JavaScript, the button deletes the batch without a dialog. The delete removes the
+   batch and all of its daily totals.
+
+The dashboard lists the imports. `GET /sites/:site_id/outcomes` gives the timeline
+with the daily totals.
 
 ### Access rules
 
-- Only a viewer with the `:manage` capability for the site sees the section.
-- The site must be verified and the ownership must not be expired
-  (`Outcomes.authorize_verified_site/1`).
-- Uploads are configured with `allow_upload/3` only for an owner. A visitor
-  without access has no upload config, so the browser cannot send file chunks.
-- Every import and delete event checks the browser session, the route capability
-  and the ownership again. A failed check locks the dashboard. A visitor without
-  access gets no response and no change.
+- Only a session that manages the site sees the section.
+- The status of the site must be `verified`, and the ownership must be current. A
+  paused site has no section.
+- Every import and delete checks the session and the ownership again. A failed check
+  shows the locked page and changes nothing.
+- The web Worker asks the API Worker for this check before it parses the upload.
 
 ### Limits
 
-- Accepted file type: `.csv` (`CsvLimits.upload_extensions/0`).
-- One file per upload field.
-- Search Console files: up to 2 MB each (`CsvLimits.search_console_max_bytes/0`).
-- Crawler log: up to 25 MB (`CsvLimits.crawler_log_max_bytes/0`).
-- The importers use the same limits, so the browser and the API agree.
-- Rate limit: 10 imports per site per hour and 30 imports per IP address per hour
-  (`RateLimit.check_outcome_import/2`). A client with an unknown address uses only
-  the site bucket. Deletes are not rate limited.
+- Accepted file type: `.csv`.
+- One file for each upload field.
+- Search Console files: up to 2 MB each. `Dates.csv` has at most 2,000 rows and 550 days.
+- Crawler log: up to 25 MB, 250,000 rows and 90 days.
+- Rate limit of the dashboard: 10 imports per site per hour and 30 imports per IP
+  address per hour. Deletes do not count.
 
 ### Technical decisions
 
-- The LiveView consumes the uploaded temporary files and passes their paths to
-  `Outcomes.import_search_console/2` and `Outcomes.import_crawler_log/3`. The
-  context stores only daily totals. The uploaded files are not kept.
-- The Search Console property is the domain of the monitored site. The form does
-  not ask for it, because the importer accepts only the owned domain.
-- Each import gets a new request id. The context finds a second upload of the
-  same file content by its content hash. It returns the existing batch, so the
-  dashboard shows the normal "imported" message and no new batch appears.
-  "This file is already imported." shows only when two imports of the same
-  content race and the second insert fails (`import_conflict`).
-- The import runs inside the LiveView event. A large crawler log blocks the
-  dashboard process until the parse ends, so other events and live updates wait.
-  The bearer-token API is also synchronous. The size and row limits in `CsvLimits`
-  and the rate limit bound this wait.
-- When the owner loses access with a file selected, the dashboard cancels the
-  upload entries. It keeps the upload config while a cancelled entry still has an
-  open channel, because `disallow_upload/2` raises for such an entry. The panel is
-  hidden and every outcome event is blocked.
-- The dashboard task that `start_async/3` runs also loads the import list, so
-  the first render does not wait for it. An import or a delete reloads the
-  timeline and the list in the LiveView process.
-- The panel is `IsagentreadyWeb.OutcomeComponents.panel/1`. The file inputs use the
-  design-system component `DesignSystem.Forms.file_upload/1`, which links the label,
-  the helper text and the first error to the input.
-- The "Advanced settings" details element keeps its open state across LiveView
-  patches (`JS.ignore_attributes("open")`), so the section stays open after an upload.
+- Each form sends `multipart/form-data` and works without JavaScript. With
+  JavaScript, the page refuses a wrong file before the upload.
+- `apps/web/src/server/monitoring-outcomes.ts` checks the files and sends one raw body
+  to the API Worker. `apps/api/src/monitoringWeb/outcomeImports.ts` runs the import.
+- The API Worker reads a crawler log as a stream. It does not keep the uploaded files.
+- The Search Console property is the domain of the monitored site. The form does not
+  ask for it, because the importer accepts only the owned domain.
+- Each import gets a new request ID. The database finds a second upload of the same
+  content by its hash. It returns the existing batch, so the page shows the normal
+  message and no new batch appears.
+- The panel is `apps/web/src/pages/monitoring/outcome-imports.tsx`.
 
 ### Error messages
 
@@ -315,47 +304,53 @@ Importer errors map to plain messages in English and Dutch:
 
 | Reason | Message |
 | --- | --- |
-| Missing file | Choose both Search Console files (or a crawler log file) before you import. |
-| `file_too_large` | The file is too large. Upload a shorter date range. |
-| `date_span_too_large`, `too_many_rows` | The file covers too many days or rows. |
-| `invalid_header` | The columns do not match the expected export. |
+| Missing file | Choose both Search Console files before you import. Or: Choose a crawler log file before you import. |
+| One file is too large | The file is too large. |
+| `file_too_large` (the complete upload) | The file is too large. Upload a shorter date range. |
+| Not a CSV file | Choose a CSV file. |
+| More than one file in a field | Choose one file only. |
+| `date_span_too_large`, `too_many_rows` | The file covers too many days or rows. Upload a shorter date range. |
+| `invalid_header` | The columns do not match the expected export. Upload the file without changes. |
 | `property_mismatch`, `host_mismatch` | The file contains data for a different website. |
-| `missing_search_type`, `query_filter_not_allowed` | The export must use a search type filter and no query filter. |
-| `import_conflict` (two imports of the same content at the same time) | This file is already imported. |
-| `crawler_sources_unavailable` | Crawler identity data is not available yet. |
+| `missing_search_type`, `query_filter_not_allowed` | The Search Console export must use a search type filter and no query filter. |
+| `crawler_sources_unavailable` | Crawler identity data is not available yet. Try again later. |
 | Rate limit | Too many imports. Try again later. |
 | Parse and row errors | The file could not be read. Upload the original CSV export without changes. |
 | Other | The import failed. Check the file and try again. |
 
-The browser also shows upload errors before the import starts: a file that is too
-large, a file that is not CSV, or more than one file.
-
 ### Edge cases
 
-- When the ownership expires while the page is open, the next event locks the dashboard.
-- An owner in the re-verification state does not see the section.
-- A delete of a batch that does not exist shows "The import failed" and changes nothing.
+- When the ownership expires while the page is open, the next import or delete shows the
+  locked page.
+- An owner who must verify the site again does not see the section.
+- A delete of a batch that does not exist shows "The import failed.
+  Check the file and try again." and changes nothing.
 - When no crawler source snapshot is active, crawler log imports fail with a clear
   message. Search Console imports still work.
 
-## Background jobs
+## Background work
 
-- `ScheduleJob` runs every minute and queues due sites.
-- `EvaluateJob` compares a new scan with the policy and writes the run.
-- `OwnershipVerificationJob` checks the proof again.
-- `EmailDeliveryJob` and `WebhookDeliveryJob` deliver alerts to channels.
-- `EventsDeliveryJob` delivers durable MCP events.
-- `AccessRetentionJob` (hourly) deletes expired setups and access requests.
-- `Outcomes.Jobs.RefreshCrawlerSourcesJob` and `Outcomes.Jobs.RetentionJob`
-  run daily.
+[Monitoring domain](../architecture/monitoring-domain.md#background-work) gives the
+functions and the retry rules.
+
+| Trigger | Work |
+|---|---|
+| The alarm of a site | Starts the scan of a due site and asks for an ownership check in the last 7 days of a proof. |
+| The queue `monitoring-jobs` | Evaluates runs, checks the ownership, and sends alerts, webhooks, MCP events and channel emails. |
+| Every 5 minutes | Sends work again that did not start: unsent emails and scans, alert deliveries, waiting runs and late alarms. |
+| Every hour | Deletes expired setups and access requests. |
+| Every day at 02:17 UTC | Refreshes the crawler source set and deletes expired outcome imports. |
 
 ## Edge cases
 
-- Outbound proof checks and webhooks use `Isagentready.OutboundTransport`. It
-  pins the resolved address and blocks private networks.
-- After 3 failed proof checks in a row, the site moves to `ownership_lost`
-  and its schedule stops.
+- Outbound proof checks and webhooks use `lib/outbound-transport`. It pins the
+  resolved address and blocks private networks.
+- After 3 counted proof failures in a row, the site moves to `ownership_lost`
+  and its schedule stops. A second or third failure counts only when the last
+  counted failure is 5 minutes old or more.
 - When the proof is expired or lost, token routes that need a current proof
   return `404` until the owner proves ownership again.
-- Concurrent requests on one site take row locks. Tests in
-  `test/isagentready/monitoring/` cover these races.
+- A write checks the values that it depends on again. For example, a new policy needs
+  the policy version that the request read and a current ownership. A change of
+  another setting does not stop that write. Tests in `packages/monitoring/test/` cover
+  concurrent requests.

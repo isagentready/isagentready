@@ -311,14 +311,18 @@ Known limit: 1.2 and te.6 read robots.txt of the origin of the requested URL, as
 
 The pipeline of a page scan is the pipeline of a site scan (see [scan-pipeline.md](scan-pipeline.md)) with these differences:
 
-- **Workflow.** `ScanWorkflow` gets an optional payload field `kind: "page"`. A payload without the field is a site scan, so a workflow that runs during a deploy keeps its meaning. Each step takes its D1 functions from a lifecycle value of the kind. The value has five functions: get, mark running, is running, complete and fail. The site value wraps the current `Scanning` functions without a change.
-- **Runner request.** The runner protocol gets an optional `target: "page"`. The runner passes it to the scanner. An old Worker with a new container, and the reverse, keep the site behavior.
-- **Completion.** The run step stores the page document under the new prefix and returns the checksum. The complete step writes one row update and `page_targets.last_scanned_at`. It writes no category row, no checkpoint row, no ranking projection and no website category.
-- **Deadline.** A page scan has its own deadline. The scanner needs at most 82 s for a page target (`maxDurationMillis`), and a page scan of a normal site takes some seconds. A deadline of 60 s stops only a scan of a very slow site.
-- **Scanner queue.** At most 2 of the 4 slots run a page scan at the same time. A site scan of a visitor then never waits behind 4 page scans.
-- **Cron sweep.** The sweep applies the same table of actions to `page_scans`. Before it starts the workflow of a pending page scan again, it claims the row with `PageScanning.claimRepair`. The claim sets a new `updated_at`, on the condition that the row did not change after the read. A `replace` plan or a stale failure that read the row before the claim then changes nothing, and the repaired page scan stays.
+- **Flag.** `PAGE_SCANS_ENABLED` turns page scans on. The default is off. While it is off, the page scan endpoints do not exist, so no request starts a page scan. The cron sweep, the cancel and the progress then do not read `page_scans`. A page scan that runs when the flag goes off still ends in its workflow. A page scan without a workflow stays as it is until the flag returns.
+- **Rollback.** Before a rollback to a version before page scans, turn the flag off and wait until no page scan runs. That version skips the workflow of a page scan, and it removes the marks of page scans from the scanner queue. A page scan that finds its share in use at the next question then gives up its slot and waits. In the wrong order, the older version can give page scans more than half of the slots. If the queue then takes back a slot but its answer does not arrive in time, that page scan still runs. More scans than slots then run for a short time. The container limit of 6 still holds.
+- **Workflow.** The payload of `ScanWorkflow` has an optional field `kind: "page"`. A payload without the field is a site scan, so a workflow that runs during a deploy keeps its meaning. The step names and the step results are the same for both kinds. Each step takes its reads and writes from a `ScanLifecycle` value: `siteLifecycle` (`scans/lifecycle.ts`) or `pageLifecycle` (`scans/pageLifecycle.ts`).
+- **Runner request.** `ScanRequest` has an optional field `pageUrl`. `url` then holds the root of the website. The runner answers `PageCompleted` with the page checkpoints and the page score. A container of a version before page scans ignores the field and scans the site. It never gets the path, so its log cannot hold the path. A failure of a page scan has the mark `target: "page"`, so a failure without it is also the answer of an older container. The workflow does not use that answer. It waits and tries again, as for a container that is not ready.
+- **Completion.** The run step stores the page document under `page-scans/<id>.json` and returns the checksum. First it reads the document as the page report does (`decodeStoredPageScan`). The store keeps the first document of a scan, so it must not get a document that the report cannot read. The complete step writes one row update and `page_targets.last_scanned_at`. It writes no category row, no checkpoint row, no ranking projection and no website category.
+- **Deadline.** A page scan has its own deadline of 60 s. The scanner needs at most 82 s for a page target (`maxDurationMillis`), and a page scan of a normal site takes some seconds. The deadline thus stops only a scan of a very slow site.
+- **Scanner queue.** Page scans use at most half of the slots (2 of 4) and half of the queue (250 of 500). A waiting page scan over the limit of slots keeps its place, and a site scan behind it can start first. Page scans thus never hold all slots. A new page scan over the limit of the queue fails at once. A running page scan that lost its slot always enters the queue, as a running site scan does. So the queue can hold one or two page scans more than its half. The lease of the slot and its renewal before each run are those of a site scan.
+- **Cron sweep.** `cleanupPageScans` applies the same table of actions to `page_scans`. Before it starts the workflow of a pending page scan again, it claims the row with `PageScanning.claimRepair`. The claim sets a new `updated_at`, on the condition that the row did not change after the read. A `replace` plan or a stale failure that read the row before the claim then changes nothing, and the repaired page scan stays.
 - **Cancel and progress.** `POST /api/v1/scans/{id}/cancel` and `GET /api/v1/scans/{id}/progress` look up the id in `scans` first, then in `page_scans`. The runner host and the progress hub already use the scan id as their name (fact 16). The cancel rules do not change: the cancel token of the scan, and the burst limit of cancels.
-- **Log lines.** A log line of a page scan holds the scan id and the domain, not the path. A path can hold a token. A test reads the log lines of one page scan.
+- **Log lines.** A log line of the pipeline of a page scan holds the scan id or the domain, not the path. A path can hold a token. `packages/scanner/test/scanner.test.ts` and `apps/api/test/page-pipeline.test.ts` read the log lines of a page scan.
+
+The stack lane (`test/stack/page-scan.test.ts`) starts and reads page scans with the public endpoints. It sets `PAGE_SCANS_ENABLED`.
 
 ## API and MCP shapes
 
@@ -332,9 +336,19 @@ Each change is additive. `pnpm api:contract` must report no breaking change.
 | `GET /api/v2/page-scans/{id}?locale=en` | `200 PageReport` for a completed scan. `202 PageScanPending` for a pending or running scan. `200 PageScanEnded` for a failed or canceled scan. `404` for an unknown id. |
 | `GET /api/v2/page-scans/latest?url=https%3A%2F%2Fexample.com%2Fdocs%2F&locale=en` | `200 PageReport` of the newest completed page scan of the target. `404` without one. `422` for a refused URL. `pageTarget` gives the target, so the scheme is part of the key. The `{id}` route accepts only a UUID, so `latest` is not an id. A URL without a scheme is `https://`. |
 | `POST /api/v1/scans/{id}/cancel`, `GET /api/v1/scans/{id}/progress` | Also accept a page scan id |
-| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
+| `GET /api/v2/checkpoints`, `/checkpoints/{id}`, `/methodology/{version}` | Planned, after the maintainer agrees on the scopes: each checkpoint of `2027-01` gets `scope` (`page`, `origin` or `site`) |
 
 Each endpoint is in the `api` request bucket. `POST` also takes the burst limit. Only a new or a replaced page scan takes units of the scan quota and of the page scan buckets (see "Abuse limits"). A reused active scan and a result in the cooldown take none, as for a site scan. No endpoint lists the targets of a domain (D9). With the flag off, each new route gives 404.
+
+The endpoints are the group `PageScanGroup` (`apps/api/src/http/groups/PageScanApi.ts`) with its handlers in `handlers/pageScanHandlers.ts`. The group is not part of `IsAgentReadyApi`. `workerRoutes` adds it, and `/openapi.json` lists it, only when the flag is on. With the flag off, the routes do not exist and the public document does not change. `pnpm api:contract` checks both documents. `apps/api/contract/page-scans.json` holds each path and each schema that the flag adds.
+
+- `POST` reads `url` only from the body. It does not read the query, because the log of a proxy can hold a query, and a path can hold a token.
+- The report of a cooldown answer is in English. `GET` with `locale` gives the other language.
+- A completed page scan whose document is missing or not readable gives `503`, on each endpoint. The log then has the page scan id and the reason, not the path.
+- When the database does not answer, each endpoint gives `503` with `Retry-After`.
+- A body that does not parse gets the `400` of the request frame, as on each endpoint. This answer is not a problem document. See "The request frame" in [api-surface.md](api-surface.md).
+- `target.url` has the normalized domain as its host, for example `https://bücher.example/news`. It is not always a URI of RFC 3986.
+- A `429` with a `reason` has the `RateLimit-*` headers of the limit that is used up. A `429` of the burst limit has no `reason`.
 
 `PageScanAccepted` (`cancel_token` is optional, as in the accepted answer of a site scan):
 
@@ -350,6 +364,8 @@ Each endpoint is in the `api` request bucket. `POST` also takes the burst limit.
   "cancel_token": "..."
 }
 ```
+
+`PageScanPending` has `id`, `status`, `methodology_version`, `target`, `retry_after` and `message`. `PageScanEnded` has `id`, `status` (`failed` or `canceled`), `methodology_version`, `target` and `message`. For a failed page scan, `message` is the reason of the failure.
 
 `PageReport` (abbreviated: the example shows one category and the status of one checkpoint):
 
@@ -430,7 +446,15 @@ The report works without the page score. While the page score is not public, `pa
 - `scan_page` has the annotations of `scan_website` (`readOnlyHint: false`, `openWorldHint: true`). `get_page_results` has the annotations of the read tools.
 - `scan_page` takes the burst limit and the quota, as `scan_website` does.
 - `scan_website`, `get_scan_results` and `compare_websites` do not change. Their input schemas are closed, so a client that validates them sees no difference.
-- The two tools are in the server card, the Agent Skills index and the tool lists of the discovery documents. They are there only when the flag is on.
+- `/.well-known/mcp.json`, `/AGENTS.md` and the server instructions name the two tools. The Agent Skills index has the skill `scan-page`. They are there only when the flag is on. The server card has no tool list, so it does not change.
+- A successful answer has a `state` (`started`, `pending`, `running` or `not_found`) or is a `PageReport`. An active page scan has priority over an older report. A page scan that failed or that a person canceled is not an answer.
+- `only_failing` keeps the checkpoints with the status `fail` or `partial` in each category and each panel. The issues do not change.
+- A refused URL, a limit, an error of the database and a result that is not readable are tool errors (`isError: true`) with only a text. A refused URL has the code `invalid_url`, and a limit has the code `rate_limited`, in `_meta["io.isagentready/error"]`.
+- The text of a long report is a compact form. It refers to `structuredContent` for the fix steps of the page. The issues do not have the failed checkpoints of the panels. These have their own fix steps in the panel. `get_checkpoint` has the steps for the website, so the text does not name it.
+- The output schema permits a number in `page_score`, as the `PageReport` contract does. While the page score is not public, each answer has `null`.
+- With the flag off, a call of one of the tools gives the answer for an unknown tool.
+
+The tools are in `apps/api/src/mcp/pageTools.ts`, and their output schemas in `apps/api/src/mcp/pageToolSchemas.ts`. The first request that lists the tools builds the schemas.
 
 ### CLI and the npm MCP server
 

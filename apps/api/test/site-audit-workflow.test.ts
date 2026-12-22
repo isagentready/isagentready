@@ -5,11 +5,14 @@
  * chosen answers with a runner failure or a hostile answer.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { DatabaseError } from "@isagentready/db/Errors";
+import type { SiteAuditRunRow } from "@isagentready/db/Rows";
 import { SiteAudits } from "@isagentready/db/SiteAudits";
 import type { AuditRunnerAnswer } from "@isagentready/scan-runner/audit-protocol";
 import { ownerHash } from "@isagentready/site-audits/access";
 import { AuditEngine, localAuditEngine } from "@isagentready/site-audits/engine";
-import { ReportStore } from "@isagentready/site-audits/runs";
+import { AuditReports } from "@isagentready/site-audits/report-storage";
+import { claimAuditRun, ReportStore } from "@isagentready/site-audits/runs";
 import type { AuditEngineUnavailable, InvalidAuditUrl } from "@isagentready/site-audits/errors";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
@@ -27,7 +30,12 @@ import {
   fakeTraining,
   makeNetwork,
 } from "../../../packages/site-audits/test/support/network.ts";
-import { admit, emptyAdmissionState, release } from "../src/scans/admission.ts";
+import {
+  type AdmissionState,
+  admit,
+  emptyAdmissionState,
+  release,
+} from "../src/scans/admission.ts";
 import { DeadlineExceeded, RunnerCrashed, RunnerNotReady } from "../src/scans/errors.ts";
 import {
   AttemptReplaced,
@@ -64,6 +72,7 @@ const routes = {
   "https://example.com/": html('<a href="/one">one</a> <a href="/two">two</a>'),
   "https://example.com/one": html("<p>one</p>"),
   "https://example.com/two": html("<p>two</p>"),
+  "https://example.com/unreachable": "down" as const,
 };
 
 const settings: AuditPipelineSettings = {
@@ -74,7 +83,11 @@ const settings: AuditPipelineSettings = {
   limits: { pageDeadlineMs: 1_000, prepareDeadlineMs: 1_000, minIntervalMs: 0 },
 };
 
-type Override = "ok" | AuditRunnerError | { readonly _tag: "Done"; readonly value: unknown };
+type Override =
+  | "ok"
+  | AuditRunnerError
+  | { readonly _tag: "Done"; readonly value: unknown }
+  | { readonly _tag: "InvalidAuditUrl" };
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decode = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -117,7 +130,9 @@ const makeGateway = (script: ReadonlyArray<Override>) =>
           if (override === "ok") {
             return yield* local(request);
           }
-          return override._tag === "Done" ? override : yield* override;
+          return override._tag === "Done" || override._tag === "InvalidAuditUrl"
+            ? override
+            : yield* override;
         }),
       stop: ({ runId }: AuditAttempt) => Ref.update(stopped, (all) => [...all, runId]),
     });
@@ -360,6 +375,415 @@ describe("the audit workflow", () => {
   );
 });
 
+/** The next attempt of a run after a rescue: the generation stays. */
+const rescued = (run: SiteAuditRunRow) => claimAuditRun(run.id, 2, run.generation);
+
+/** The next attempt of a run after its owner retried it: a new generation. */
+const retried = (run: SiteAuditRunRow) =>
+  Effect.gen(function* () {
+    const audits = yield* SiteAudits;
+    yield* audits.finishRun(run.id, { status: "failed", error: "x", reportSha256: null });
+    const again = Option.getOrThrow(yield* audits.retryRun(run.order_id, yield* ownerHash(owner)));
+    yield* claimAuditRun(run.id, 2, again.generation);
+  });
+
+describe("an attempt that writes after the next attempt claimed the run", () => {
+  const notReady = new RunnerNotReady({ reason: "no instance" });
+  const crash = new RunnerCrashed({ reason: "hostile page" });
+
+  /** Runs attempt 1. The next attempt claims the run during runner call `call`, before its answer. */
+  const runLate = (
+    url: string,
+    script: ReadonlyArray<Override>,
+    call: number,
+    claimNext: typeof rescued | typeof retried,
+  ) =>
+    Effect.gen(function* () {
+      const run = yield* paidRun(url);
+      const gateway = yield* makeGateway(script);
+      const inner = yield* Effect.provide(Effect.service(AuditRunnerGateway), gateway.layer);
+      const services = yield* Effect.context<Exclude<AuditServices, AuditAdmission>>();
+      const stored = yield* Ref.make(0);
+      const reports = yield* ReportStore;
+      const layer = Layer.succeed(AuditRunnerGateway, {
+        ...inner,
+        runStep: (request: AuditStepRequest) =>
+          Effect.gen(function* () {
+            if ((yield* Ref.get(gateway.calls)).length === call - 1) {
+              yield* claimNext(run).pipe(Effect.provideContext(services), Effect.orDie);
+            }
+            return yield* inner.runStep(request);
+          }),
+      });
+      yield* AuditWorkflow.execute(startPayload(run)).pipe(
+        Effect.provide(
+          AuditWorkflow.toLayer(auditPipeline).pipe(
+            Layer.provide(
+              Layer.merge(layer, memoryAdmission(yield* Ref.make(emptyAdmissionState))),
+            ),
+          ),
+        ),
+        Effect.provideService(ReportStore, {
+          readOwn: () => Effect.succeedNone,
+          putOnce: (...report) =>
+            Effect.andThen(
+              Ref.update(stored, (count) => count + 1),
+              reports.putOnce(...report),
+            ),
+        }),
+        Effect.provideService(AuditPipelineConfig, settings),
+      );
+      const audits = yield* SiteAudits;
+      const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+      return {
+        run: [after.status, after.error, after.attempts],
+        position: after.crawl_position,
+        pages: yield* audits.crawlPages(run.id, after.generation),
+        calls: (yield* Ref.get(gateway.calls)).length,
+        reports: yield* Ref.get(stored),
+      };
+    });
+
+  const home = "https://example.com/";
+  it.live.each([
+    {
+      name: "an invalid URL answer",
+      url: home,
+      script: [{ _tag: "InvalidAuditUrl" as const }],
+      call: 1,
+      claimNext: rescued,
+      position: 0,
+    },
+    {
+      name: "the skip of the first step, after a retry of the owner",
+      url: home,
+      script: [crash, crash],
+      call: 2,
+      claimNext: retried,
+      position: 0,
+    },
+    {
+      name: "the skip of a page",
+      url: home,
+      script: ["ok" as const, crash, crash],
+      call: 3,
+      claimNext: rescued,
+      position: 1,
+    },
+    {
+      name: "the failure after the last try without a runner",
+      url: home,
+      script: [notReady, notReady, notReady],
+      call: 3,
+      claimNext: rescued,
+      position: 0,
+    },
+    {
+      name: "a page",
+      url: home,
+      script: [],
+      call: 2,
+      claimNext: rescued,
+      position: 1,
+    },
+    {
+      name: "the report of a start that failed",
+      url: "https://example.com/unreachable",
+      script: [],
+      call: 1,
+      claimNext: rescued,
+      position: 0,
+    },
+  ])("does not write $name", ({ url, script, call, claimNext, position }) =>
+    withWorkflow(
+      Effect.gen(function* () {
+        expect(yield* runLate(url, script, call, claimNext)).toEqual({
+          run: ["running", null, 2],
+          position,
+          pages: [],
+          calls: call,
+          reports: 0,
+        });
+      }),
+    ),
+  );
+
+  it.live("writes the report of a start that failed when no later attempt has the run", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const result = yield* runLate("https://example.com/unreachable", [], 0, rescued);
+        expect([result.run[0], result.run[2], result.reports]).toEqual(["failed", 1, 1]);
+      }),
+    ),
+  );
+
+  it.live("does not fail a run at the attempt limit with a late claim", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const audits = yield* SiteAudits;
+        yield* claimAuditRun(run.id, 1, 0);
+        yield* claimAuditRun(run.id, 2, 0);
+        yield* claimAuditRun(run.id, 3, 0);
+        expect(yield* claimAuditRun(run.id, 2, 0)).toEqual({
+          kind: "stop",
+          reason: "attempt_replaced",
+        });
+        const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+        expect([after.status, after.error, after.attempts]).toEqual(["running", null, 3]);
+      }),
+    ),
+  );
+});
+
+describe("a step that two events can decide", () => {
+  /** The data layer that commits the write of the page `/one`, and loses the answer one time. */
+  const losesAnswer = (audits: (typeof SiteAudits)["Service"], lost: Ref.Ref<number>) =>
+    SiteAudits.of({
+      ...audits,
+      saveCrawlStep: (step) =>
+        Effect.gen(function* () {
+          const saved = yield* audits.saveCrawlStep(step);
+          if (step.position === 2 && (yield* Ref.getAndUpdate(lost, (n) => n + 1)) === 0) {
+            return yield* new DatabaseError({ operation: "test", message: "lost" });
+          }
+          return saved;
+        }),
+    });
+
+  it.live("skips one page when the answer of the skip gets lost", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const crash = new RunnerCrashed({ reason: "hostile page" });
+        const audits = yield* SiteAudits;
+        const lost = yield* Ref.make(0);
+        // Call 1 prepares, call 2 scans the home page, calls 3 and 4 are the page `/one`.
+        const result = yield* runWorkflow(["ok", "ok", crash, crash]).pipe(
+          Effect.provideService(SiteAudits, losesAnswer(audits, lost)),
+        );
+        expect(yield* Ref.get(lost)).toBeGreaterThan(0);
+        expect(Arr.map(result.pages, (page) => [urlOf(page), statusOf(page)])).toEqual([
+          ["https://example.com/", "completed"],
+          ["https://example.com/one", "failed"],
+          ["https://example.com/two", "completed"],
+        ]);
+      }),
+    ),
+  );
+
+  it.live("counts the stops of the runner for each page", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const crash = new RunnerCrashed({ reason: "container restarted" });
+        const audits = yield* SiteAudits;
+        const lost = yield* Ref.make(0);
+        // Call 3 stops on `/one` and call 4 scans it. The answer of D1 gets lost, so the same
+        // step runs again. Call 5 then stops on `/two` for the first time.
+        const result = yield* runWorkflow(["ok", "ok", crash, "ok", crash]).pipe(
+          Effect.provideService(SiteAudits, losesAnswer(audits, lost)),
+        );
+        expect(yield* Ref.get(lost)).toBeGreaterThan(0);
+        expect(Arr.map(result.pages, statusOf)).toEqual(["completed", "completed", "completed"]);
+      }),
+    ),
+  );
+
+  /** The last attempt stores its report, but the first result does not reach D1. `then` comes next. */
+  const lostResult = (then: "time limit" | "no runner") =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const queued = yield* paidRun();
+        yield* claimAuditRun(queued.id, 1, 0);
+        yield* claimAuditRun(queued.id, 2, 0);
+        const run = Option.getOrThrow(yield* audits.getRunWithOrder(queued.id)).run;
+        const gateway = yield* makeGateway([]);
+        const queue = yield* Ref.make(emptyAdmissionState);
+        const late = yield* Ref.make(false);
+        const lateCalls = yield* Ref.make(0);
+        const inner = yield* Effect.provide(Effect.service(AuditRunnerGateway), gateway.layer);
+        const runner = Layer.succeed(AuditRunnerGateway, {
+          ...inner,
+          runStep: (request: AuditStepRequest) =>
+            Effect.flatMap(Ref.get(late), (isLate) =>
+              isLate
+                ? Effect.andThen(
+                    Ref.update(lateCalls, (count) => count + 1),
+                    Effect.fail(new RunnerNotReady({ reason: "no instance" })),
+                  )
+                : inner.runStep(request),
+            ),
+        });
+        yield* AuditWorkflow.execute(startPayload(run)).pipe(
+          Effect.provide(
+            AuditWorkflow.toLayer(auditPipeline).pipe(
+              Layer.provide(Layer.merge(runner, memoryAdmission(queue))),
+            ),
+          ),
+          Effect.provideService(AuditPipelineConfig, settings),
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              finishRun: (...finish) =>
+                Effect.flatMap(Ref.getAndSet(late, true), (again) =>
+                  again
+                    ? audits.finishRun(...finish)
+                    : Effect.fail(new DatabaseError({ operation: "test", message: "down" })),
+                ),
+              getRunWithOrder: (runId) =>
+                Effect.gen(function* () {
+                  const found = yield* audits.getRunWithOrder(runId);
+                  const isLate = then === "time limit" && (yield* Ref.get(late));
+                  return Option.map(found, (value) =>
+                    isLate ? { ...value, run: { ...value.run, started_at: 0 } } : value,
+                  );
+                }),
+            }),
+          ),
+        );
+        const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+        expect([after.status, after.error, after.attempts]).toEqual(["completed", null, 3]);
+        // The time limit ends the run before the step asks for a runner.
+        expect((yield* Ref.get(lateCalls)) === 0).toBe(then === "time limit");
+        expect(after.report_sha256?.length).toBe(32);
+        const report = yield* (yield* AuditReports).read(run.id, after.generation);
+        expect(Option.map(report, ({ coverage }) => coverage.scanned)).toEqual(Option.some(3));
+      }),
+    );
+
+  it.live("finishes the last attempt with its stored report when the time limit passes", () =>
+    lostResult("time limit"),
+  );
+
+  it.live("finishes the last attempt with its stored report when no runner is ready", () =>
+    lostResult("no runner"),
+  );
+
+  const oneSlot = { capacity: 1, leaseMs: 60_000, staleMs: 60_000, maxQueued: 10 };
+
+  /** Runs an instance that reaches the longest queue wait. `meanwhile` runs after its last question. */
+  const timeOut = (
+    meanwhile: (
+      run: SiteAuditRunRow,
+      queue: Ref.Ref<AdmissionState>,
+    ) => Effect.Effect<void, never, SiteAudits>,
+  ) =>
+    Effect.gen(function* () {
+      const run = yield* paidRun();
+      const audits = yield* SiteAudits;
+      const gateway = yield* makeGateway([]);
+      const now = yield* Clock.currentTimeMillis;
+      const other = { scanId: "other-run", policy: oneSlot, resume: false, now };
+      const queue = yield* Ref.make(admit(emptyAdmissionState, other).state);
+      const admission = yield* Effect.provide(
+        Effect.service(AuditAdmission),
+        memoryAdmission(queue),
+      );
+      const waiting = Layer.succeed(AuditAdmission, {
+        ...admission,
+        acquire: (...request) =>
+          Effect.tap(admission.acquire(...request), () =>
+            meanwhile(run, queue).pipe(Effect.provideService(SiteAudits, audits)),
+          ),
+      });
+      yield* AuditWorkflow.execute(startPayload(run)).pipe(
+        Effect.provide(
+          AuditWorkflow.toLayer(auditPipeline).pipe(
+            Layer.provide(Layer.merge(gateway.layer, waiting)),
+          ),
+        ),
+        Effect.provideService(AuditPipelineConfig, { ...settings, maxQueueWaitMs: 0 }),
+      );
+      const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+      return {
+        run: [after.status, after.error, after.attempts],
+        stopped: yield* Ref.get(gateway.stopped),
+        slots: Arr.map((yield* Ref.get(queue)).slots, (slot) => slot.scanId === run.id),
+        waiting: (yield* Ref.get(queue)).queue.length,
+      };
+    });
+
+  it.live("fails a run that waited the longest wait for a slot, and counts its attempt", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const result = yield* timeOut(() => Effect.void);
+        expect(result.run).toEqual([
+          "failed",
+          "The audit could not complete. You can retry it.",
+          1,
+        ]);
+        expect([result.slots, result.waiting]).toEqual([[false], 0]);
+      }),
+    ),
+  );
+
+  it.live("leaves the queue when the answer of its timeout gets lost", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const audits = yield* SiteAudits;
+        const calls = yield* Ref.make(0);
+        const result = yield* timeOut(() => Effect.void).pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              failUnclaimed: (...claim) =>
+                Effect.gen(function* () {
+                  const failed = yield* audits.failUnclaimed(...claim);
+                  return (yield* Ref.getAndUpdate(calls, (n) => n + 1)) === 0
+                    ? yield* new DatabaseError({ operation: "test", message: "lost" })
+                    : failed;
+                }),
+            }),
+          ),
+        );
+        expect(yield* Ref.get(calls)).toBe(2);
+        // A retry of the owner must not inherit the wait of this attempt.
+        expect([result.run[0], result.run[2], result.waiting]).toEqual(["failed", 1, 0]);
+      }),
+    ),
+  );
+
+  it.live("leaves the queue when a refund ended the run", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const result = yield* timeOut((run) =>
+          Effect.flatMap(SiteAudits, (audits) =>
+            audits.applyEvent({
+              kind: "refunded",
+              eventId: "evt_refund",
+              paymentIntentId: `pi_${run.order_id}`,
+            }),
+          ).pipe(Effect.orDie, Effect.asVoid),
+        );
+        expect([result.run[2], result.waiting]).toEqual([0, 0]);
+      }),
+    ),
+  );
+
+  it.live("keeps the run, the slot and the runner of an instance that got the slot first", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const result = yield* timeOut((run, queue) =>
+          Effect.gen(function* () {
+            const now = yield* Clock.currentTimeMillis;
+            const winner = { scanId: run.id, policy: oneSlot, resume: false, now };
+            yield* Ref.update(queue, (state) => admit(release(state, "other-run"), winner).state);
+            yield* Effect.orDie(claimAuditRun(run.id, 1, 0));
+          }),
+        );
+        expect(result).toEqual({
+          run: ["running", null, 1],
+          stopped: [],
+          slots: [true],
+          waiting: 0,
+        });
+      }),
+    ),
+  );
+});
+
 describe("review findings of the audit workflow", () => {
   it.live("runs a step again after a runner stop that follows a not-ready wait", () =>
     withWorkflow(
@@ -389,6 +813,7 @@ describe("review findings of the audit workflow", () => {
           ),
           // The report store fails: the last step dies after the crawl.
           Effect.provideService(ReportStore, {
+            readOwn: () => Effect.succeedNone,
             putOnce: () => Effect.die(new Error("R2 unavailable")),
           }),
           Effect.provideService(AuditPipelineConfig, settings),
@@ -421,6 +846,7 @@ describe("review findings of the audit workflow", () => {
           ),
           // The last step fails. The next attempt asks for the slot before this attempt ends.
           Effect.provideService(ReportStore, {
+            readOwn: () => Effect.succeedNone,
             putOnce: () =>
               Effect.andThen(
                 admission.acquire(nextAttempt, policy, false),
@@ -581,6 +1007,40 @@ describe("review findings of the audit workflow", () => {
         yield* execute(restarted[0] ?? startPayload(run));
         const after = Option.getOrThrow(yield* (yield* SiteAudits).getRunWithOrder(run.id)).run;
         expect(after.status).toBe("completed");
+      }),
+    ),
+  );
+
+  it.effect("frees the slot and the runner of a failed run when the answer of D1 gets lost", () =>
+    withWorkflow(
+      Effect.gen(function* () {
+        const run = yield* paidRun();
+        const audits = yield* SiteAudits;
+        const gateway = yield* makeGateway([]);
+        yield* Effect.forEach([1, 2, 3], (attempt) => claimAuditRun(run.id, attempt, 0));
+        yield* TestClock.adjust("66 minutes");
+        const now = yield* Clock.currentTimeMillis;
+        const policy = { capacity: 1, leaseMs: 60_000, staleMs: 60_000, maxQueued: 10 };
+        const place = { scanId: run.id, attempt: 3, policy, resume: false, now };
+        const queue = yield* Ref.make(admit(emptyAdmissionState, place).state);
+        yield* rescueAudits.pipe(
+          Effect.provideService(
+            SiteAudits,
+            SiteAudits.of({
+              ...audits,
+              finishRun: (...finish) =>
+                Effect.andThen(
+                  audits.finishRun(...finish),
+                  Effect.fail(new DatabaseError({ operation: "test", message: "lost" })),
+                ),
+            }),
+          ),
+          Effect.provide(Layer.merge(gateway.layer, memoryAdmission(queue))),
+        );
+        const after = Option.getOrThrow(yield* audits.getRunWithOrder(run.id)).run;
+        expect(after.status).toBe("failed");
+        expect(yield* Ref.get(queue)).toEqual(emptyAdmissionState);
+        expect(yield* Ref.get(gateway.stopped)).toEqual([run.id]);
       }),
     ),
   );

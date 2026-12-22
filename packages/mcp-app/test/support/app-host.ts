@@ -52,14 +52,20 @@ interface AppHost {
 /** Ends the view of the test before, because each view listens to the keys of the window. */
 let endPrevious: () => void = () => undefined;
 
-export const startHost = (): AppHost => {
+/** The host accepts each text for the assistant, except when `acceptsContext` is `false`. */
+export const startHost = ({ acceptsContext = true } = {}): AppHost => {
   endPrevious();
   const sent: Array<Fields> = [];
   let receive: (message: unknown) => void = () => undefined;
   const root = document.createElement("div");
   document.body.replaceChildren(root);
   startApp(config, root, {
-    send: (message) => sent.push(message),
+    send: (message) => {
+      sent.push(message);
+      if (acceptsContext && message["method"] === "ui/update-model-context") {
+        queueMicrotask(() => receive({ id: message["id"], result: {} }));
+      }
+    },
     listen: (listener) => {
       receive = listener;
     },

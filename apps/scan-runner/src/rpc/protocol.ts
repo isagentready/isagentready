@@ -10,6 +10,11 @@ export const ScanRequest = Schema.Struct({
   scanId: Schema.String,
   url: Schema.String,
   methodologyVersion: Schema.String,
+  /**
+   * The page of a page scan. `url` is then the root of its website: a container that does
+   * not know this field scans that root. A request without the field scans the site at `url`.
+   */
+  pageUrl: Schema.optionalKey(Schema.String),
 });
 export type ScanRequest = typeof ScanRequest.Type;
 
@@ -59,6 +64,39 @@ export const ScanResult = Schema.Struct({
 });
 export type ScanResult = typeof ScanResult.Type;
 
+/** The scores of a page scan. The report package owns the words of the categories and the reasons. */
+export const PageScores = Schema.Struct({
+  outcome: Schema.Struct({
+    status: Schema.Literals(["scored", "not_measurable", "incomplete"]),
+    reason: Schema.NullOr(Schema.String),
+  }),
+  page_score: Schema.NullOr(Schema.Int),
+  /** The headline categories of the page score. */
+  categories: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      state: Schema.String,
+      percentage: Schema.NullOr(Schema.Int),
+      unavailable_reason: Schema.NullOr(Schema.String),
+    }),
+  ),
+  surfaces: Schema.Array(Schema.String),
+  /** Keyed by checkpoint id: the methodology metadata of each checkpoint. */
+  checkpoint_roles: Schema.Record(Schema.String, CheckpointRole),
+});
+export type PageScores = typeof PageScores.Type;
+
+/** The result of one completed page scan: the page checkpoints and the page score. */
+export const PageScanResult = Schema.Struct({
+  categories: Schema.Array(CategoryResult),
+  training_exposure: Schema.NullOr(TrainingExposure),
+  waf_info: WafInfo,
+  methodology_version: Schema.String,
+  final_url: Schema.String,
+  scores: PageScores,
+});
+export type PageScanResult = typeof PageScanResult.Type;
+
 /**
  * Why a scan stopped before the checkers ran. The first five are the fatal
  * reasons of `Scanner.scan/2`. `private_ip` is a URL that resolves to an
@@ -89,7 +127,13 @@ export const RunnerEvent = Schema.Union([
     percent: Schema.NullOr(Schema.Finite),
   }),
   Schema.TaggedStruct("Completed", { result: ScanResult, stats: RunnerStats }),
-  Schema.TaggedStruct("Failed", { reason: FailureReason }),
+  /** The answer to a request with a `pageUrl`. */
+  Schema.TaggedStruct("PageCompleted", { result: PageScanResult, stats: RunnerStats }),
+  /** `target` marks the failure of a page scan. A container before page scans scans the site. */
+  Schema.TaggedStruct("Failed", {
+    reason: FailureReason,
+    target: Schema.optionalKey(Schema.Literal("page")),
+  }),
   /** The runner already runs a scan. The host must not send a second one. */
   Schema.TaggedStruct("Busy", {}),
 ]);

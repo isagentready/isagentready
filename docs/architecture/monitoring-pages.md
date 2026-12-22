@@ -28,7 +28,7 @@ Labels: "measured" is a number from a run that this document names. "Inferred" f
 browser ── GET or POST /:locale/monitoring[/...] ──> web Worker
    1. a post from another site: 403 (Origin, Sec-Fetch-Site)
    2. form body up to 16 KiB
-   3. the session cookie goes to the API Worker in x-monitoring-session
+   3. the session cookie goes to the API Worker in x-monitoring-session-token
       ── POST /internal/web/monitoring/{view,action,link,legacy} ──> API Worker
            (service binding, x-internal-secret)
            4. limits per client address (RequestQuota)
@@ -126,8 +126,9 @@ The web Worker holds the form in memory up to the bound before it sends the file
 | `POST /internal/web/monitoring/legacy` | `{ siteId, managementToken, email, locale }` | `LegacyAnswer` | 20 (`monitoring-legacy`) |
 | `POST /internal/web/monitoring/outcome-import?siteId=&kind=&locale=` | the raw import | `ActionAnswer` | 300 (`monitoring-action`); 30 imports per address and 10 per site (`RateLimit.check_outcome_import/2`) |
 | `POST /internal/test/monitoring/sites/:id/due` | none | `202` | test lane only |
+| `POST /internal/test/monitoring/sites/:id/end-pause` | none | `202`, or `409` when no counted proof failure is in its pause | test lane only |
 
-The guard of `/internal/*` (`apps/api/src/http/frame/internal.ts`) requires the shared secret `INTERNAL_API_SECRET`. The Worker registers the due hook when `MONITORING_TEST_HOOKS=1` in a test lane. The Worker refuses to start with this setting outside a test lane. The endpoints exist only when the five monitoring secrets parse.
+The guard of `/internal/*` (`apps/api/src/http/frame/internal.ts`) requires the shared secret `INTERNAL_API_SECRET`. The Worker registers the test hooks when `MONITORING_TEST_HOOKS=1` in a test lane. The Worker refuses to start with this setting outside a test lane. The endpoints exist only when the five monitoring secrets parse.
 
 ## Runtime
 

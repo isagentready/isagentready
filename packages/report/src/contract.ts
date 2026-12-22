@@ -13,8 +13,10 @@ import {
   type CheckpointCatalog,
   isKnownVersion,
 } from "@isagentready/scanner/checkpoint-catalog";
+import { withOwnTexts } from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import type { CheckpointResult as CatalogResult } from "@isagentready/scanner/checkpoint-catalog/result";
 import { methodologyVersion } from "@isagentready/scanner/methodology";
+import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -94,7 +96,7 @@ const failureOf = (result: CatalogResult): Failure => {
     reason_code: typeof failure.reason_code === "string" ? failure.reason_code : "unspecified",
     message: failure.message,
     observed: isFields(failure.observed) ? failure.observed : {},
-    expected: failure.expected,
+    expected: result.expected ?? null,
   };
 };
 
@@ -181,9 +183,22 @@ const sourceCheckpoints = (scan: StoredScan): ReadonlyMap<string, Fields> =>
 
 const sourceKey = (category: string, id: string): string => `${category}\u0000${id}`;
 
+const rules202701 = new Map(Arr.map(version202701.checkpoints, (rule) => [rule.id, rule] as const));
+
+/**
+ * The definitions of contract 3.2 come from an older methodology. A scan
+ * under `2027-01` gets the fix and verify texts of its own rules.
+ */
+const ownTexts = (result: CatalogResult, version: unknown): CatalogResult => {
+  const rule = version === methodology202701 ? rules202701.get(result.legacy_id) : undefined;
+  return rule === undefined ? result : withOwnTexts(result, rule);
+};
+
 interface EnrichContext {
   readonly catalog: CheckpointCatalog;
   readonly version: string;
+  /** The methodology of the scan. */
+  readonly scanVersion: unknown;
   readonly domain: string | null;
   readonly sources: ReadonlyMap<string, Fields>;
   readonly full: boolean;
@@ -205,10 +220,11 @@ const enrichCheckpoint = (
     reason_code: fieldOf(source, "reason_code"),
     observed: fieldOf(source, "observed"),
   };
-  const result = context.catalog.result(outcome, context.version);
-  if (result === null) {
+  const found = context.catalog.result(outcome, context.version);
+  if (found === null) {
     return checkpoint;
   }
+  const result = ownTexts(found, context.scanVersion);
   const filled: CatalogResult = { ...result, verify: fillVerify(result.verify, context.domain) };
   return { ...checkpoint, ...contractFields(filled, context.full) };
 };
@@ -376,6 +392,7 @@ export const enrich = (
   const context: EnrichContext = {
     catalog,
     version,
+    scanVersion: report.methodology_version,
     domain: verifyDomain(report.domain),
     sources,
     full: options.includeContract === true,

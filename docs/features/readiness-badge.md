@@ -99,8 +99,8 @@ The commands need `curl`, `jq` and `uuidgen`.
    - The policy fails only when a required check is below its `minimum_status`. A lower score alone does not fail it. A policy with an empty `required_checks` list never fails.
    - `profile` selects the score that the result compares. `stable_core` is the overall score. The baseline scan must have this score.
    - Each other profile must be applicable in the baseline scan. If it is not, the API answers with HTTP 422.
-   - Each `id` in `required_checks` is the legacy ID of a checkpoint, for example `1.1`. The API does not accept a stable ID, for example `ia.robots-txt`.
-   - With `stable_core`, a required check must be a core checkpoint that the baseline scan did not skip. With another profile, it must be a checkpoint of that profile.
+   - Each `id` in `required_checks` is the legacy ID of a checkpoint, for example `1.1`. The API does not accept the stable ID of such a checkpoint, for example `ia.robots-txt`. A checkpoint that is new in methodology `2027-01` has only a stable ID, for example `ia.semantic-structure`.
+   - With `stable_core`, a required check must be a core checkpoint that the baseline scan did not skip. With another profile, it must be a checkpoint of that profile. The methodology of the baseline scan must have the checkpoint.
 
 6. Set the schedule. This step needs a policy. The first monitoring scan then starts.
 

@@ -1,0 +1,1851 @@
+{
+  "paths": {
+    "/api/v2/page-scans": {
+      "post": {
+        "tags": ["Scans"],
+        "operationId": "createPageScan",
+        "responses": {
+          "200": {
+            "description": "The report of a recent page scan of the target (cooldown)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageReport"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The page scan is pending or running",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next poll of the page scan. Each poll uses one unit of the hourly API quota.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageScanAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required parameter. A body that does not parse also gives 400, but without a problem document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The URL is refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A limit is used up; reason names it",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageScanLimited"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Starts a scan of one URL with its path. A page scan runs only the checkpoints that judge that page, and it does not change the result of the site. Poll the poll_url for the report. A target with a result of the last hour returns that report and starts no scan. The scan removes the query and the fragment of the URL.",
+        "summary": "Start a scan of one page",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "The URL of the page (http:// or https://). A URL without a scheme is https://.",
+                    "example": "https://example.com/docs/"
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/page-scans/latest": {
+      "get": {
+        "tags": ["Scans"],
+        "operationId": "getLatestPageReport",
+        "responses": {
+          "200": {
+            "description": "The page report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No completed page scan found for this URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The URL is refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable, or a result that is not readable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns the report of the newest completed page scan of the target. The target is the scheme, the domain and the path of the URL.",
+        "summary": "Get the report of the latest page scan of a URL",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "description": "The URL of the page (http:// or https://). A URL without a scheme is https://.",
+            "schema": {
+              "type": "string",
+              "example": "https://example.com/docs/"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "The language of the texts. The default is en.",
+            "schema": {
+              "type": "string",
+              "enum": ["en", "nl"],
+              "default": "en"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v2/page-scans/{id}": {
+      "get": {
+        "tags": ["Scans"],
+        "operationId": "getPageScan",
+        "responses": {
+          "200": {
+            "description": "The page report, or the end of a page scan without a report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PageReport"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PageScanEnded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The page scan is pending or running",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next poll of the page scan. Each poll uses one unit of the hourly API quota.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageScanPending"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No page scan has this ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable, or a result that is not readable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Returns the report of a completed page scan. A page scan that failed or that was canceled has no report: the response then has its status and a message.",
+        "summary": "Get a page scan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The page scan ID from the create response",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "The language of the texts. The default is en.",
+            "schema": {
+              "type": "string",
+              "enum": ["en", "nl"],
+              "default": "en"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "PageScanPending": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Page scan ID",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running"]
+        },
+        "methodology_version": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The URL that the scan reads, without the query and the fragment. The host is the normalized domain, which can have characters outside ASCII."
+            },
+            "domain": {
+              "type": "string",
+              "description": "Normalized domain"
+            },
+            "path": {
+              "type": "string",
+              "description": "Normalized path"
+            }
+          },
+          "required": ["url", "domain", "path"],
+          "description": "The page target. Page scans of one target share a cooldown."
+        },
+        "retry_after": {
+          "type": "integer",
+          "description": "Seconds to wait before the next poll. Equal to the Retry-After header.",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "status", "methodology_version", "target", "retry_after", "message"]
+    },
+    "PageScanEnded": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Page scan ID",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["failed", "canceled"]
+        },
+        "methodology_version": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The URL that the scan reads, without the query and the fragment. The host is the normalized domain, which can have characters outside ASCII."
+            },
+            "domain": {
+              "type": "string",
+              "description": "Normalized domain"
+            },
+            "path": {
+              "type": "string",
+              "description": "Normalized path"
+            }
+          },
+          "required": ["url", "domain", "path"],
+          "description": "The page target. Page scans of one target share a cooldown."
+        },
+        "message": {
+          "type": "string",
+          "description": "Why the page scan has no result"
+        }
+      },
+      "required": ["id", "status", "methodology_version", "target", "message"]
+    },
+    "PageReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "id",
+        "status",
+        "methodology_version",
+        "target",
+        "outcome",
+        "page_score",
+        "score_bands",
+        "access_gate",
+        "categories",
+        "panels",
+        "issues",
+        "site",
+        "scanned_at",
+        "report_url"
+      ],
+      "properties": {
+        "schema_version": {
+          "enum": ["page-1"]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": ["completed"]
+        },
+        "methodology_version": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "final_url", "domain", "path"],
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "final_url": {
+              "type": "string"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          }
+        },
+        "outcome": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "reason"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["scored", "not_measurable", "incomplete"]
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "access_challenge",
+                "access_blocked",
+                "access_error",
+                "checker_failed",
+                "contract_violation",
+                "not_measured",
+                "no_applicable_evidence",
+                null
+              ],
+              "nullable": true
+            }
+          }
+        },
+        "page_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Null when the outcome is not scored. Also null while the page score is not public; score_bands is then null too.",
+          "nullable": true
+        },
+        "score_bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["band", "min_score"],
+            "properties": {
+              "band": {
+                "type": "string",
+                "enum": ["good", "fair", "poor"]
+              },
+              "min_score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          "description": "The colour bands of the page score. Null while the page score is not public.",
+          "nullable": true
+        },
+        "access_gate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passed", "checkpoint", "blocker", "remedy", "robots_policy"],
+          "properties": {
+            "passed": {
+              "enum": [false]
+            },
+            "checkpoint": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "checkpoint_id",
+                "legacy_ids",
+                "name",
+                "role",
+                "status",
+                "share",
+                "score",
+                "max_score",
+                "applicable",
+                "reason_code",
+                "details",
+                "recommendation",
+                "why",
+                "references",
+                "stage",
+                "strength",
+                "fix",
+                "verify",
+                "failure",
+                "lifecycle",
+                "detail_url",
+                "scope"
+              ],
+              "properties": {
+                "checkpoint_id": {
+                  "type": "string",
+                  "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$"
+                },
+                "legacy_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "gate",
+                    "headline",
+                    "bonus",
+                    "informational",
+                    "hygiene",
+                    "usage_preference"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["pass", "partial", "fail", "skip", "not_measured"]
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "nullable": true
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "max_score": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "applicable": {
+                  "type": "boolean"
+                },
+                "reason_code": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]{1,64}$",
+                  "nullable": true
+                },
+                "details": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "recommendation": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "why": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["title", "url"],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2048
+                      }
+                    }
+                  }
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": ["find", "read", "act"]
+                },
+                "strength": {
+                  "type": "string",
+                  "enum": ["MUST", "SHOULD", "MAY", null],
+                  "nullable": true
+                },
+                "fix": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["summary", "steps", "skill"],
+                  "properties": {
+                    "summary": {
+                      "type": "string"
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["order", "action", "code_example", "language"],
+                        "properties": {
+                          "order": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "code_example": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "language": {
+                            "type": "string",
+                            "enum": [
+                              "json",
+                              "html",
+                              "nginx",
+                              "text",
+                              "markdown",
+                              "xml",
+                              "javascript",
+                              null
+                            ],
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "skill": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "anchor"],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "anchor": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "verify": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["command", "expect", "rescan"],
+                  "properties": {
+                    "command": {
+                      "type": "string",
+                      "description": "Read-only shell check with curl and jq. Null when no shell check is possible. No client runs it automatically.",
+                      "nullable": true
+                    },
+                    "expect": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "rescan": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "failure": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["reason_code", "message", "observed", "expected"],
+                  "properties": {
+                    "reason_code": {
+                      "type": "string",
+                      "description": "Snake case reason. The value is unspecified until the checker sets one."
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "observed": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "expected": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "description": "Null when the status is pass or skip.",
+                  "nullable": true
+                },
+                "lifecycle": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["introduced", "revised", "retired", "replaced_by"],
+                  "properties": {
+                    "introduced": {
+                      "type": "string"
+                    },
+                    "revised": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "retired": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "replaced_by": {
+                      "type": "string",
+                      "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$",
+                      "nullable": true
+                    }
+                  }
+                },
+                "detail_url": {
+                  "type": "string"
+                },
+                "scope": {
+                  "enum": ["page"]
+                }
+              }
+            },
+            "blocker": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["reason", "reason_code", "http_status", "message"],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": ["access_challenge", "access_blocked", "access_error"]
+                },
+                "reason_code": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]{1,64}$",
+                  "nullable": true
+                },
+                "http_status": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999,
+                  "nullable": true
+                },
+                "message": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "bindings", "text"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^scanner_[a-z0-9_]{1,120}$"
+                    },
+                    "bindings": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "remedy": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "message"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "allow_verified_agents",
+                    "allow_ai_user_agents",
+                    "check_url",
+                    "serve_page"
+                  ]
+                },
+                "message": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "bindings", "text"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^scanner_[a-z0-9_]{1,120}$"
+                    },
+                    "bindings": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "robots_policy": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["robots_txt", "ai_crawler_directives", "groups", "truncated"],
+              "properties": {
+                "robots_txt": {
+                  "type": "string",
+                  "enum": ["pass", "partial", "fail", "skip", "not_measured", null],
+                  "nullable": true
+                },
+                "ai_crawler_directives": {
+                  "type": "string",
+                  "enum": ["pass", "partial", "fail", "skip", "not_measured", null],
+                  "nullable": true
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["user_agent", "agents", "directives", "truncated"],
+                    "properties": {
+                      "user_agent": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "nullable": true
+                      },
+                      "agents": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 128
+                        }
+                      },
+                      "directives": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["directive", "path"],
+                          "properties": {
+                            "directive": {
+                              "type": "string",
+                              "enum": ["allow", "disallow"]
+                            },
+                            "path": {
+                              "type": "string",
+                              "maxLength": 256
+                            }
+                          }
+                        }
+                      },
+                      "truncated": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "description": "Null unless the access gate failed.",
+          "nullable": true
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "weight",
+              "state",
+              "percentage",
+              "unavailable_reason",
+              "checkpoints"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": ["access_discovery", "readable_content", "interaction", "agent_interfaces"]
+              },
+              "label": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": ["scored", "not_applicable", "unavailable"]
+              },
+              "percentage": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "nullable": true
+              },
+              "unavailable_reason": {
+                "type": "string",
+                "enum": [
+                  "access_challenge",
+                  "access_blocked",
+                  "access_error",
+                  "checker_failed",
+                  "contract_violation",
+                  "not_measured",
+                  "no_applicable_evidence",
+                  null
+                ],
+                "nullable": true
+              },
+              "checkpoints": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "checkpoint_id",
+                    "legacy_ids",
+                    "name",
+                    "role",
+                    "status",
+                    "share",
+                    "score",
+                    "max_score",
+                    "applicable",
+                    "reason_code",
+                    "details",
+                    "recommendation",
+                    "why",
+                    "references",
+                    "stage",
+                    "strength",
+                    "fix",
+                    "verify",
+                    "failure",
+                    "lifecycle",
+                    "detail_url",
+                    "scope"
+                  ],
+                  "properties": {
+                    "checkpoint_id": {
+                      "type": "string",
+                      "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$"
+                    },
+                    "legacy_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "gate",
+                        "headline",
+                        "bonus",
+                        "informational",
+                        "hygiene",
+                        "usage_preference"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["pass", "partial", "fail", "skip", "not_measured"]
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "nullable": true
+                    },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "max_score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "applicable": {
+                      "type": "boolean"
+                    },
+                    "reason_code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_]{1,64}$",
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "why": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "url"],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2048
+                          }
+                        }
+                      }
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": ["find", "read", "act"]
+                    },
+                    "strength": {
+                      "type": "string",
+                      "enum": ["MUST", "SHOULD", "MAY", null],
+                      "nullable": true
+                    },
+                    "fix": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["summary", "steps", "skill"],
+                      "properties": {
+                        "summary": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["order", "action", "code_example", "language"],
+                            "properties": {
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "code_example": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "language": {
+                                "type": "string",
+                                "enum": [
+                                  "json",
+                                  "html",
+                                  "nginx",
+                                  "text",
+                                  "markdown",
+                                  "xml",
+                                  "javascript",
+                                  null
+                                ],
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "skill": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["name", "anchor"],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "anchor": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "verify": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["command", "expect", "rescan"],
+                      "properties": {
+                        "command": {
+                          "type": "string",
+                          "description": "Read-only shell check with curl and jq. Null when no shell check is possible. No client runs it automatically.",
+                          "nullable": true
+                        },
+                        "expect": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "rescan": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "failure": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["reason_code", "message", "observed", "expected"],
+                      "properties": {
+                        "reason_code": {
+                          "type": "string",
+                          "description": "Snake case reason. The value is unspecified until the checker sets one."
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "observed": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "expected": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "description": "Null when the status is pass or skip.",
+                      "nullable": true
+                    },
+                    "lifecycle": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["introduced", "revised", "retired", "replaced_by"],
+                      "properties": {
+                        "introduced": {
+                          "type": "string"
+                        },
+                        "revised": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "retired": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "replaced_by": {
+                          "type": "string",
+                          "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "detail_url": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": ["page"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "note",
+              "adoption_percentage",
+              "affects_headline",
+              "checkpoints"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": ["bonus", "informational", "hygiene", "usage_preferences"]
+              },
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "adoption_percentage": {
+                "type": "integer",
+                "nullable": true,
+                "enum": [null]
+              },
+              "affects_headline": {
+                "enum": [false]
+              },
+              "checkpoints": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "checkpoint_id",
+                    "legacy_ids",
+                    "name",
+                    "role",
+                    "status",
+                    "share",
+                    "score",
+                    "max_score",
+                    "applicable",
+                    "reason_code",
+                    "details",
+                    "recommendation",
+                    "why",
+                    "references",
+                    "stage",
+                    "strength",
+                    "fix",
+                    "verify",
+                    "failure",
+                    "lifecycle",
+                    "detail_url",
+                    "scope"
+                  ],
+                  "properties": {
+                    "checkpoint_id": {
+                      "type": "string",
+                      "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$"
+                    },
+                    "legacy_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "gate",
+                        "headline",
+                        "bonus",
+                        "informational",
+                        "hygiene",
+                        "usage_preference"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["pass", "partial", "fail", "skip", "not_measured"]
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "nullable": true
+                    },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "max_score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "applicable": {
+                      "type": "boolean"
+                    },
+                    "reason_code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_]{1,64}$",
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "recommendation": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "why": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "url"],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2048
+                          }
+                        }
+                      }
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": ["find", "read", "act"]
+                    },
+                    "strength": {
+                      "type": "string",
+                      "enum": ["MUST", "SHOULD", "MAY", null],
+                      "nullable": true
+                    },
+                    "fix": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["summary", "steps", "skill"],
+                      "properties": {
+                        "summary": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["order", "action", "code_example", "language"],
+                            "properties": {
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "code_example": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "language": {
+                                "type": "string",
+                                "enum": [
+                                  "json",
+                                  "html",
+                                  "nginx",
+                                  "text",
+                                  "markdown",
+                                  "xml",
+                                  "javascript",
+                                  null
+                                ],
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "skill": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["name", "anchor"],
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "anchor": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "verify": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["command", "expect", "rescan"],
+                      "properties": {
+                        "command": {
+                          "type": "string",
+                          "description": "Read-only shell check with curl and jq. Null when no shell check is possible. No client runs it automatically.",
+                          "nullable": true
+                        },
+                        "expect": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "rescan": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "failure": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["reason_code", "message", "observed", "expected"],
+                      "properties": {
+                        "reason_code": {
+                          "type": "string",
+                          "description": "Snake case reason. The value is unspecified until the checker sets one."
+                        },
+                        "message": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "observed": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "expected": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "description": "Null when the status is pass or skip.",
+                      "nullable": true
+                    },
+                    "lifecycle": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["introduced", "revised", "retired", "replaced_by"],
+                      "properties": {
+                        "introduced": {
+                          "type": "string"
+                        },
+                        "revised": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "retired": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "replaced_by": {
+                          "type": "string",
+                          "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "detail_url": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": ["page"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "checkpoint_id",
+              "legacy_ids",
+              "category",
+              "name",
+              "status",
+              "priority",
+              "potential_gain",
+              "score_impact",
+              "recommendation",
+              "evidence",
+              "references",
+              "stage",
+              "strength",
+              "fix",
+              "verify"
+            ],
+            "properties": {
+              "checkpoint_id": {
+                "type": "string",
+                "pattern": "^ia\\.[a-z0-9-]+$|^te\\.[0-9]+$"
+              },
+              "legacy_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "category": {
+                "type": "string",
+                "enum": ["access_discovery", "readable_content", "interaction", "agent_interfaces"]
+              },
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["fail", "partial"]
+              },
+              "priority": {
+                "type": "string",
+                "enum": ["high", "medium"]
+              },
+              "potential_gain": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "score_impact": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["score_before", "score_after", "score_delta", "exact_score_delta"],
+                "properties": {
+                  "score_before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "score_after": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "score_delta": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "exact_score_delta": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "description": "Null when the headline is unavailable.",
+                "nullable": true
+              },
+              "recommendation": {
+                "type": "string",
+                "nullable": true
+              },
+              "evidence": {
+                "type": "string",
+                "nullable": true
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["title", "url"],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 240
+                    },
+                    "url": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                }
+              },
+              "stage": {
+                "type": "string",
+                "enum": ["find", "read", "act"]
+              },
+              "strength": {
+                "type": "string",
+                "enum": ["MUST", "SHOULD", "MAY", null],
+                "nullable": true
+              },
+              "fix": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["summary", "steps", "skill"],
+                "properties": {
+                  "summary": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["order", "action", "code_example", "language"],
+                      "properties": {
+                        "order": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "code_example": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "language": {
+                          "type": "string",
+                          "enum": [
+                            "json",
+                            "html",
+                            "nginx",
+                            "text",
+                            "markdown",
+                            "xml",
+                            "javascript",
+                            null
+                          ],
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "skill": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "anchor"],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "anchor": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "verify": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["command", "expect", "rescan"],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "description": "Read-only shell check with curl and jq. Null when no shell check is possible. No client runs it automatically.",
+                    "nullable": true
+                  },
+                  "expect": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "rescan": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "site": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "domain",
+            "url",
+            "overall_score",
+            "letter_grade",
+            "methodology_version",
+            "scanned_at",
+            "report_url"
+          ],
+          "properties": {
+            "domain": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            },
+            "overall_score": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "nullable": true
+            },
+            "letter_grade": {
+              "type": "string",
+              "enum": ["F", "D", "C", "B", "A", "A+", null],
+              "nullable": true
+            },
+            "methodology_version": {
+              "type": "string",
+              "nullable": true
+            },
+            "scanned_at": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "report_url": {
+              "type": "string"
+            }
+          },
+          "description": "The newest completed site scan of the domain at the time of the request, or null. It is not a part of the page result.",
+          "nullable": true
+        },
+        "scanned_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "report_url": {
+          "type": "string"
+        }
+      },
+      "description": "The report of one page scan: the outcome, the page checkpoints in their categories and panels, and the newest site scan of the domain. A page has no letter grade."
+    },
+    "PageScanLimited": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "format": "uri"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["scan_quota", "page_scan_budget"],
+          "description": "The limit that is used up: the scan quota of the client, or the page scan budget of the domain. Absent for the burst limit."
+        },
+        "retry_after": {
+          "type": "integer",
+          "description": "Seconds to wait before retrying. Equal to the Retry-After header.",
+          "minimum": 1
+        }
+      },
+      "required": ["retry_after"]
+    },
+    "PageScanAccepted": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Page scan ID",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running"]
+        },
+        "methodology_version": {
+          "type": "string"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "The URL that the scan reads, without the query and the fragment. The host is the normalized domain, which can have characters outside ASCII."
+            },
+            "domain": {
+              "type": "string",
+              "description": "Normalized domain"
+            },
+            "path": {
+              "type": "string",
+              "description": "Normalized path"
+            }
+          },
+          "required": ["url", "domain", "path"],
+          "description": "The page target. Page scans of one target share a cooldown."
+        },
+        "poll_url": {
+          "type": "string",
+          "description": "URL to poll for the result"
+        },
+        "retry_after": {
+          "type": "integer",
+          "description": "Seconds to wait before the next poll. Equal to the Retry-After header.",
+          "minimum": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "cancel_token": {
+          "type": "string",
+          "description": "Only in the response of the request that created the page scan. POST /api/v1/scans/{id}/cancel takes it as a bearer token."
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "methodology_version",
+        "target",
+        "poll_url",
+        "retry_after",
+        "message"
+      ]
+    }
+  }
+}

@@ -11,7 +11,12 @@
  *    difference must be in `accepted-differences.json` with its reason, and
  *    each listed difference must still occur.
  *
- * The produced document goes to `node_modules/.cache/oasdiff/openapi.json`.
+ * A Worker with page scans (`PAGE_SCANS_ENABLED`) adds their endpoints to the
+ * document. `page-scans.json` holds these paths and schemas in full. The
+ * document of that Worker must be equal to the produced document plus this
+ * file, so the file shows each change of the endpoints in review.
+ *
+ * The produced documents go to `node_modules/.cache/oasdiff/`.
  */
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -25,17 +30,22 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { contractDocument } from "../src/http/contract/document.ts";
 import { AcceptedDifference, compareDifferences, differences } from "./differences.ts";
+import { FlagAdditions, flagAdditions, flagDifferences } from "./flagAdditions.ts";
 import { ContractCheckError, oasdiffBinary, runCommand } from "./oasdiff.ts";
 
 const decodeAccepted = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(AcceptedDifference)),
+);
+const decodeAdditions = Schema.decodeUnknownEffect(Schema.fromJsonString(FlagAdditions));
+const decodeDocument = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
 );
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
 const fail = (message: string): ContractCheckError => new ContractCheckError({ message });
 
-/** Step 1: no breaking change, also no warning, from the contract to the produced document. */
+/** Step 1: no breaking change, also no warning, from `contract` to the produced document. */
 const checkBreaking = (oasdiff: string, contract: string, produced: string) =>
   Effect.gen(function* () {
     const breaking = yield* runCommand(oasdiff, [
@@ -47,24 +57,25 @@ const checkBreaking = (oasdiff: string, contract: string, produced: string) =>
     ]);
     if (breaking.exitCode !== 0) {
       yield* Console.error(breaking.stdout, breaking.stderr);
-      return yield* fail("oasdiff breaking reports a change from the contract.");
+      return yield* fail(`oasdiff breaking reports a change from ${contract}.`);
     }
   });
 
 /** Fails when a difference is not accepted, or an accepted one no longer occurs. */
-const report = (result: {
-  readonly unexpected: ReadonlyArray<string>;
-  readonly stale: ReadonlyArray<string>;
-}): Effect.Effect<void, ContractCheckError> =>
+const report = (
+  result: {
+    readonly unexpected: ReadonlyArray<string>;
+    readonly stale: ReadonlyArray<string>;
+  },
+  acceptedFile: string,
+): Effect.Effect<void, ContractCheckError> =>
   Effect.gen(function* () {
     yield* Effect.forEach(result.unexpected, (entry) => Console.error(`not accepted: ${entry}`));
     yield* Effect.forEach(result.stale, (entry) =>
       Console.error(`listed, but no longer a difference: ${entry}`),
     );
     if (result.unexpected.length + result.stale.length > 0) {
-      return yield* fail(
-        "The produced document and the contract differ outside accepted-differences.json.",
-      );
+      return yield* fail(`The produced document and the contract differ outside ${acceptedFile}.`);
     }
   });
 
@@ -83,22 +94,49 @@ const checkDifferences = (
     }
     const tree = yield* decodeJson(Str.trim(diff.stdout) === "" ? "{}" : diff.stdout);
     const accepted = yield* fs.readFileString(acceptedFile).pipe(Effect.flatMap(decodeAccepted));
-    yield* report(compareDifferences(differences(tree), accepted));
+    yield* report(compareDifferences(differences(tree), accepted), acceptedFile);
     return accepted.length;
   });
 
+/** Writes a produced file, so a person can compare it with the committed one. */
+const writeProduced = (file: string, value: unknown) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const text = yield* encodeJson(value);
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+    yield* fs.writeFileString(file, `${text}\n`);
+  });
+
+const copyOf = (document: Readonly<Record<string, unknown>>) =>
+  Effect.flatMap(encodeJson(document), decodeDocument);
+
+/** The document with page scans is the document without them plus the committed additions. */
+const checkPageScans = (committedFile: string, producedFile: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    // Copies: the two documents share objects, so a change of the flag in one shows in both.
+    const without = yield* copyOf(contractDocument(false));
+    const withFlag = yield* copyOf(contractDocument(true));
+    yield* writeProduced(producedFile, flagAdditions(without, withFlag));
+    const committed = yield* Effect.flatMap(fs.readFileString(committedFile), decodeAdditions);
+    const differences = flagDifferences(without, withFlag, committed);
+    yield* Effect.forEach(differences, (entry) => Console.error(`page scans differ: ${entry}`));
+    if (differences.length > 0) {
+      return yield* fail(
+        `PAGE_SCANS_ENABLED changes the document outside ${committedFile}. When the change is intended, copy ${producedFile} to it.`,
+      );
+    }
+  });
+
 const program = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = path.resolve(import.meta.dirname, "../../..");
-  const contract = path.join(import.meta.dirname, "openapi.json");
-  const produced = path.join(root, "node_modules/.cache/oasdiff/openapi.json");
+  const cache = path.join(root, "node_modules/.cache/oasdiff");
   const oasdiff = yield* oasdiffBinary(root);
-  const text = yield* encodeJson(contractDocument());
-  yield* Effect.andThen(
-    fs.makeDirectory(path.dirname(produced), { recursive: true }),
-    fs.writeFileString(produced, `${text}\n`),
-  ).pipe(Effect.mapError((error) => fail(error.message)));
+  const contract = path.join(import.meta.dirname, "openapi.json");
+  const produced = path.join(cache, "openapi.json");
+  yield* writeProduced(produced, contractDocument(false));
   yield* checkBreaking(oasdiff, contract, produced);
   const accepted = yield* checkDifferences(
     oasdiff,
@@ -106,8 +144,12 @@ const program = Effect.gen(function* () {
     produced,
     path.join(import.meta.dirname, "accepted-differences.json"),
   );
+  yield* checkPageScans(
+    path.join(import.meta.dirname, "page-scans.json"),
+    path.join(cache, "page-scans.json"),
+  );
   yield* Console.log(
-    `The produced document matches the contract (${accepted} accepted differences).`,
+    `The produced document matches the contract (${accepted} accepted differences). The additions of page scans match page-scans.json.`,
   );
 }).pipe(
   Effect.mapError((error) => (Schema.is(ContractCheckError)(error) ? error : fail(String(error)))),

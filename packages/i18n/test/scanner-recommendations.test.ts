@@ -89,6 +89,7 @@ const scannerRecommendations: ReadonlyArray<string> = [
   "Send the responses of the MCP endpoint with a valid Content-Length and without a content encoding.",
   'Add the "name" property to your %{types} schema.',
   'Add the "url" property to your %{types} schema.',
+  "Give agents a direct task path: serve a public MCP server that answers tools/list and lists a tool with an action. A CLI without a verified MCP server gives partial credit.",
 ];
 
 describe("scanner recommendation translations", () => {

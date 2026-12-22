@@ -16,6 +16,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import type { ServerFeatures } from "../config/features.ts";
 import { notModified } from "../http/frame/conditional.ts";
 import { encodeJson } from "../http/frame/json.ts";
 import { contractDocument } from "../http/contract/document.ts";
@@ -71,7 +72,7 @@ const markdown = (path: HttpRouter.PathInput, render: (site: Site) => string) =>
   );
 
 /** `skills_index/1` of the site: JSON clients only, as the `:well_known` scope. */
-const skillsIndexRoute = (path: HttpRouter.PathInput) =>
+const skillsIndexRoute = (path: HttpRouter.PathInput, features: ServerFeatures) =>
   HttpRouter.add(
     "GET",
     path,
@@ -81,71 +82,83 @@ const skillsIndexRoute = (path: HttpRouter.PathInput) =>
         return notAcceptable();
       }
       const site = siteForHost(request.headers["host"]);
-      return json(yield* skillsIndex(baseUrlOf(site)), "application/json");
+      return json(yield* skillsIndex(baseUrlOf(site), features), "application/json");
     }),
   );
 
 /** `skill/2`: one skill file, or `404` with a plain text body. */
-const skillRoute = HttpRouter.add(
-  "GET",
-  "/.well-known/agent-skills/:name/SKILL.md",
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    if (!requestAcceptsJson(request)) {
-      return notAcceptable();
-    }
-    const params = yield* HttpRouter.params;
-    return Option.match(skillMarkdown(params["name"] ?? ""), {
-      onNone: () =>
-        HttpServerResponse.text("Skill not found", {
-          status: 404,
-          contentType: "text/plain; charset=utf-8",
-          headers: WELL_KNOWN_HEADERS,
-        }),
-      onSome: (text) =>
-        HttpServerResponse.text(text, {
-          contentType: "text/markdown; charset=utf-8",
-          headers: WELL_KNOWN_HEADERS,
-        }),
-    });
-  }),
-);
+const skillRoute = (features: ServerFeatures) =>
+  HttpRouter.add(
+    "GET",
+    "/.well-known/agent-skills/:name/SKILL.md",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (!requestAcceptsJson(request)) {
+        return notAcceptable();
+      }
+      const params = yield* HttpRouter.params;
+      return Option.match(skillMarkdown(params["name"] ?? "", features), {
+        onNone: () =>
+          HttpServerResponse.text("Skill not found", {
+            status: 404,
+            contentType: "text/plain; charset=utf-8",
+            headers: WELL_KNOWN_HEADERS,
+          }),
+        onSome: (text) =>
+          HttpServerResponse.text(text, {
+            contentType: "text/markdown; charset=utf-8",
+            headers: WELL_KNOWN_HEADERS,
+          }),
+      });
+    }),
+  );
 
 /**
  * The text of the contract, built on the first request for it. The build takes about 13 ms of
  * CPU. At the top level it ran at each start of the Worker, and the start of the Worker has a
  * CPU limit (docs/operations/cutover.md, gap 11).
  */
-let openApiCache: string | undefined;
-const openApiText = (): string =>
-  (openApiCache ??= Option.getOrElse(encodeJson(contractDocument()), () => "{}"));
+const openApiCache = new Map<boolean, string>();
+const openApiText = (pageScans: boolean): string => {
+  const cached = openApiCache.get(pageScans);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const text = Option.getOrElse(encodeJson(contractDocument(pageScans)), () => "{}");
+  openApiCache.set(pageScans, text);
+  return text;
+};
 
 /**
  * `Plug.Static` of `priv/static/openapi.json`: public, with a strong entity
  * tag. A matching `If-None-Match` gets `304`.
  */
-const openApi = HttpRouter.add(
-  "GET",
-  "/openapi.json",
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const text = openApiText();
-    const digest = yield* Effect.promise(() =>
-      crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
-    );
-    const headers = {
-      "cache-control": "public",
-      etag: `"${Str.slice(0, 16)(Hex.encode(new Uint8Array(digest)))}"`,
-    };
-    return notModified(request, headers.etag)
-      ? HttpServerResponse.empty({ status: 304, headers })
-      : HttpServerResponse.text(text, { contentType: "application/json", headers });
-  }),
-);
+const openApi = (pageScans: boolean) =>
+  HttpRouter.add(
+    "GET",
+    "/openapi.json",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const text = openApiText(pageScans);
+      const digest = yield* Effect.promise(() =>
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+      );
+      const headers = {
+        "cache-control": "public",
+        etag: `"${Str.slice(0, 16)(Hex.encode(new Uint8Array(digest)))}"`,
+      };
+      return notModified(request, headers.etag)
+        ? HttpServerResponse.empty({ status: 304, headers })
+        : HttpServerResponse.text(text, { contentType: "application/json", headers });
+    }),
+  );
 
-/** The discovery routes. `mcpApp` lists the entry tools and the resource of the app view. */
+/**
+ * The discovery routes. `mcpApp` lists the entry tools and the resource of the app view.
+ * `pageScans` lists the page scan endpoints in `/openapi.json`.
+ */
 export const discoveryRoutes = (
-  mcpApp: boolean,
+  features: ServerFeatures,
 ): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
   Layer.mergeAll(
     wellKnown("/.well-known/agent.json", (site) => json(agentCard(site), "application/json")),
@@ -164,12 +177,12 @@ export const discoveryRoutes = (
     ),
     wellKnown("/.well-known/ai-catalog.json", (site) => json(aiCatalog(site), "application/json")),
     wellKnown("/.well-known/mcp.json", (site) =>
-      json(mcpDocument(site, mcpApp), "application/json"),
+      json(mcpDocument(site, features), "application/json"),
     ),
-    skillsIndexRoute("/.well-known/agent-skills/index.json"),
-    skillsIndexRoute("/.well-known/skills/index.json"),
-    skillRoute,
+    skillsIndexRoute("/.well-known/agent-skills/index.json", features),
+    skillsIndexRoute("/.well-known/skills/index.json", features),
+    skillRoute(features),
     markdown("/auth.md", authMarkdown),
-    markdown("/AGENTS.md", (site) => agentsMarkdown(site, mcpApp)),
-    openApi,
+    markdown("/AGENTS.md", (site) => agentsMarkdown(site, features)),
+    openApi(features.pageScans),
   );

@@ -13,6 +13,7 @@ import {
   queuePlace,
   release,
 } from "./scans/admission.ts";
+import type { ScanKind } from "./scans/kind.ts";
 
 const STATE_KEY = "state";
 
@@ -32,6 +33,8 @@ export class ScanAdmissionQueue extends Cloudflare.DurableObject<
       readonly attempt?: number;
       readonly policy: AdmissionPolicy;
       readonly resume: boolean;
+      /** Default: `site`. */
+      readonly kind?: ScanKind;
     }) => Effect.Effect<Admission, never, RuntimeContext>;
     release: (scanId: string, attempt?: number) => Effect.Effect<void, never, RuntimeContext>;
     holds: (request: {
@@ -63,6 +66,7 @@ export const ScanAdmissionQueueLive = ScanAdmissionQueue.make(
           readonly attempt?: number;
           readonly policy: AdmissionPolicy;
           readonly resume: boolean;
+          readonly kind?: ScanKind;
         }) =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

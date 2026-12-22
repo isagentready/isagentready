@@ -45,11 +45,13 @@ import {
   PROOF_REQUEST_OPTIONS,
   proofUrl,
   type RecheckOutcome,
+  inRecheckPause,
+  proofStillCounts,
   recheckChange,
   siteChallenge,
   transportProofFailure,
+  verifiedChange,
 } from "./Ownership.ts";
-import { RECHECK_INTERVAL_MS } from "./Schedule.ts";
 import { MonitoringSecrets } from "./Secrets.ts";
 import { issueToken } from "./Tokens.ts";
 import { newBrowserSession } from "./SessionPolicy.ts";
@@ -174,6 +176,80 @@ const siteProofOutcome = (
       : fileOutcome(yield* fileProof(input));
   });
 
+/** The unsent alert deliveries of a site that already lost ownership. */
+const unsentAlert = (
+  site: MonitoredSiteRow | null,
+): Effect.Effect<ReadonlyArray<NewDelivery>, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    if (site?.status !== "ownership_lost") {
+      return [];
+    }
+    const monitoring = yield* Monitoring;
+    const latest = Option.getOrNull(yield* monitoring.latestRun(site.id));
+    const unsent = latest === null ? null : yield* monitoring.unsentDeliveriesOfRun(latest.id);
+    return unsent?.deliveries ?? [];
+  });
+
+/** The answer to a recheck that lost the compare-and-set. */
+const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    const site = Option.getOrNull(yield* (yield* Monitoring).getSite(siteId));
+    return { kind: "changed", deliveries: yield* unsentAlert(site) };
+  });
+
+/** A valid proof tries its write again at most this many times after a conflict. */
+const RENEWAL_RETRIES = 3;
+
+/**
+ * Stores a valid proof after its write lost the compare-and-set, for example
+ * to a check that got a temporary fault. It reads the site again and decides
+ * again for that row. The write checks each field of that row, so a change
+ * after the read gives a new conflict. `checked` is the row of the proof
+ * request: a proof that does not count for the new row is not stored.
+ */
+const renewAfterConflict = (
+  checked: MonitoredSiteRow,
+  retries: number,
+): Effect.Effect<RecheckResult, QueryError, Monitoring> =>
+  Effect.gen(function* () {
+    if (retries === 0) {
+      return yield* changedResult(checked.id);
+    }
+    const monitoring = yield* Monitoring;
+    const current = Option.getOrNull(yield* monitoring.getSite(checked.id));
+    const now = yield* Clock.currentTimeMillis;
+    if (current === null || !proofStillCounts(checked, current, now)) {
+      return { kind: "changed", deliveries: yield* unsentAlert(current) };
+    }
+    const { changes, events } = yield* verifiedChange(current, now);
+    return yield* monitoring
+      .changeSite(
+        current,
+        changes,
+        Arr.map(events, (event) => ({ ...event, occurredAt: now })),
+      )
+      .pipe(
+        Effect.map((site): RecheckResult => ({
+          kind: "checked",
+          outcome: { kind: "verified" },
+          site,
+          deliveries: [],
+        })),
+        Effect.catchTag("@isagentready/db/BatchConflict", () =>
+          renewAfterConflict(checked, retries - 1),
+        ),
+      );
+  });
+
+/**
+ * True when a repeated message must not check the site again. The site can
+ * pause or expire while its message waits, so the status does not count.
+ * Only a site that lost its ownership is never early: its repeated message
+ * must give the unsent deliveries of the alert.
+ */
+const isEarly = (site: MonitoredSiteRow, now: number): boolean =>
+  site.status !== "ownership_lost" && inRecheckPause(site.ownership_checked_at, now);
+
 /**
  * Checks the stored proof of a site and records the outcome: a pass renews
  * the ownership for 30 days, the third exact failure loses it (with the
@@ -185,36 +261,9 @@ const siteProofOutcome = (
  * a queue message `{ siteId }`. Retry: an `operational` outcome may retry 3
  * times (`OwnershipVerificationJob`, `max_attempts: 3`); every outcome is
  * safe to repeat, because the batch fails when the site changed after the
- * read (`changed`).
+ * read. A failure then gives `changed`. A valid proof goes to
+ * `renewAfterConflict`.
  */
-/** The unsent alert deliveries of a site that already lost ownership. */
-const lostDeliveries = (siteId: string) =>
-  Effect.gen(function* () {
-    const monitoring = yield* Monitoring;
-    const latest = Option.getOrNull(yield* monitoring.latestRun(siteId));
-    const unsent = latest === null ? null : yield* monitoring.unsentDeliveriesOfRun(latest.id);
-    return unsent?.deliveries ?? [];
-  });
-
-/** The answer to a recheck that lost the compare-and-set. */
-const changedResult = (siteId: string): Effect.Effect<RecheckResult, QueryError, Monitoring> =>
-  Effect.gen(function* () {
-    const site = Option.getOrNull(yield* (yield* Monitoring).getSite(siteId));
-    const deliveries = site?.status === "ownership_lost" ? yield* lostDeliveries(siteId) : [];
-    return { kind: "changed", deliveries };
-  });
-
-/**
- * True less than `RECHECK_INTERVAL_MS` after the last check of a site. The
- * site can pause or expire while its message waits, so the status does not
- * count. Only a site that lost its ownership is never early: its repeated
- * message must give the unsent deliveries of the alert.
- */
-const isEarly = (site: MonitoredSiteRow, now: number): boolean =>
-  site.status !== "ownership_lost" &&
-  site.ownership_checked_at !== null &&
-  now < site.ownership_checked_at + RECHECK_INTERVAL_MS;
-
 export const recheckOwnership = (
   siteId: string,
   { ifDue = false }: { readonly ifDue?: boolean } = {},
@@ -242,6 +291,18 @@ export const recheckOwnership = (
     }
     const outcome = yield* siteProofOutcome(site, website, now);
     const change = yield* recheckChange(site, outcome, now);
+    if (change.kind === "ignored") {
+      // The site can change during the request, and the next alarm reads this row.
+      const current = Option.getOrNull(yield* monitoring.getSite(siteId));
+      return current === null
+        ? ({ kind: "missing" } as const)
+        : ({
+            kind: "checked",
+            outcome,
+            site: current,
+            deliveries: yield* unsentAlert(current),
+          } as const);
+    }
     const written =
       change.kind === "ownership_lost"
         ? monitoring.markOwnershipLost({
@@ -256,13 +317,15 @@ export const recheckOwnership = (
               change.changes,
               Arr.map(change.events, (event) => ({ ...event, occurredAt: now })),
             );
-            const deliveries =
-              updated.status === "ownership_lost" ? yield* lostDeliveries(siteId) : [];
-            return { site: updated, deliveries };
+            return { site: updated, deliveries: yield* unsentAlert(updated) };
           });
     return yield* written.pipe(
       Effect.map((result): RecheckResult => ({ kind: "checked", outcome, ...result })),
-      Effect.catchTag("@isagentready/db/BatchConflict", () => changedResult(siteId)),
+      Effect.catchTag("@isagentready/db/BatchConflict", () =>
+        outcome.kind === "verified"
+          ? renewAfterConflict(site, RENEWAL_RETRIES)
+          : changedResult(siteId),
+      ),
     );
   });
 

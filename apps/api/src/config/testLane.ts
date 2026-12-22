@@ -22,7 +22,7 @@ export const requireTestLane = (name: string): Effect.Effect<void> =>
 
 /** The routes that only a test lane serves. */
 export interface TestRoutes {
-  /** `POST /internal/test/scans` (`scanPage/testSeed.ts`). */
+  /** `/internal/test/scans` (`scanPage/testSeed.ts`). */
   readonly seedScans: boolean;
 }
 

@@ -12,6 +12,8 @@ Artefacts:
 | `packages/db/migrations/0002_triggers.sql` | Ranking projection triggers and immutability triggers |
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
+| `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
+| `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -331,6 +333,7 @@ Source: `monitored_sites`. Target: `monitored_sites`. Production rows (2026-12-0
 | `access_email_digest` | bytea | BLOB | None. |
 | `ownership_method` | varchar | TEXT | None. |
 | `ownership_challenge` | text | TEXT | None. |
+| `ownership_failed_at` | none | INTEGER (ms, UTC) | New (0019): the last counted proof failure. The conversion gives `NULL`. |
 
 #### `monitoring_accounts`
 
@@ -934,10 +937,10 @@ Write order at completion: the scan Workflow writes the R2 object first, then ru
 | `scans.overall_score`, `letter_grade` | Benchmark analysis, monitoring baseline filter, API and A2A headline of the raw score |
 | `scans.ranking_*` | Rankings order and filters, badge, history, sitemap, API v1 and v2 |
 | `scans.stable_core_score` | Monitoring baseline filter (`RecommendedBaseline.eligible/2`) |
-| `scans.started_at`, `completed_at`, `inserted_at`, `updated_at` | Order, cooldown, stale scan cleanup, A2A cursor |
+| `scans.started_at`, `completed_at`, `inserted_at`, `updated_at` | Order, cooldown, stale scan cleanup |
 | `scans.scan_duration_ms` | Operations. 4 bytes. |
 | `scans.error_message` | Failed scans have no document |
-| `scans.lead_id` | Report access and `scans_for_lead` |
+| `scans.lead_id` | Foreign key to `leads`. No application query sets it or filters on it. |
 | `scans.document_sha256` | Integrity of the R2 object, immutability rule |
 | `scan_categories.*` | Rankings rows, category sort, compare, scan page header |
 | `scan_checkpoints.status`, `score`, `max_score` | Ranking highlights, benchmark rates, monitoring evaluation, outcome timeline |
@@ -1002,7 +1005,6 @@ Kinds: **C** conditional write, **B** batch, **B+A** batch with a compare-and-se
 | `ranking_categories_by_scan/1` | Window function, `IN` list | Same window function. The ids are one JSON parameter (`04_rankings_rows.sql`). | Q | Read only |
 | `ranking_website_order/3`, `rankings_order/3` | `fragment("CASE WHEN ? > 0 THEN (?::float / ?::float) * 100 ELSE 0 END")` | `CASE WHEN max_score > 0 THEN score * 100.0 / max_score ELSE 0 END` | Q | Read only. The two expressions can differ in the last bit, but the sort order is the same for every score and maximum pair up to 150. |
 | `rankings_filter_search/2` | `ilike` | `instr(lower(domain), lower(?)) > 0`. D1 refuses a LIKE pattern over 50 bytes, so a search over 48 characters failed with LIKE (measured in local workerd). `instr` has no wildcard to escape. All stored domains are lower case (measured). | Q | Read only |
-| `latest_scans_by_website/1`, `bulk_scan_progress/0` | `DISTINCT ON` | `row_number() OVER (PARTITION BY website_id ORDER BY inserted_at DESC)` or a correlated subquery | Q | Read only |
 | `list_scanned_domains_for_sitemap/0` | `INNER LATERAL JOIN` | Correlated subquery (`11_sitemap_badge.sql`) | Q | Read only |
 | `request_report/3` | Insert, rescue the unique error | `INSERT ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, then `SELECT` | B | The unique index decides |
 | `complete_report_request/2` | `Ecto.Multi`, `FOR UPDATE`, Oban insert | Report Workflow step 1: batch `INSERT INTO reports ... ON CONFLICT (scan_id, lead_id) DO NOTHING`, `UPDATE report_requests SET status = 'completed' WHERE id = ?`. Step 2: send the e-mail. | B, W | The unique index makes step 1 idempotent. A crash between the send and the step result can send the e-mail twice (see open questions). |
@@ -1079,10 +1081,10 @@ The access flows read a session, a site and a request, decide in application cod
 | `apply_event/1` (refunded) | Advisory lock, marker insert, `FOR UPDATE` | Batch: marker INSERT `ON CONFLICT DO NOTHING`, `UPDATE site_audit_orders SET status = 'refunded' WHERE payment_intent_id = ?` | B | As above |
 | `apply_event/1` (expired) | `FOR UPDATE` | `UPDATE ... SET status = 'expired' WHERE checkout_id = ? AND status = 'pending'` | C | One statement |
 | `request_recheck/2`, `retry_run/2`, `mutate_owned` | `FOR UPDATE`, insert, Oban | Batch: compare-and-set on the order (`owner_hash`, status), batch assertion, `INSERT INTO site_audit_runs ... ` (unique `(order_id, sequence)`), then the Workflow | B+A, W | The unique index stops a second recheck |
-| `claim_execution/2` | Two `FOR UPDATE`, `attempts + 1` | `UPDATE site_audit_runs SET status = 'running', attempts = attempts + 1 WHERE id = ? AND generation = ? AND status IN (...) AND attempts < 3 AND EXISTS (SELECT 1 FROM site_audit_orders WHERE id = site_audit_runs.order_id AND status = 'paid') RETURNING *`. When no row changes, a read of the run and the order gives the reason (`:not_paid`, `:retry_limit`, a stale generation). | C | One statement checks the order status, the attempt limit and the generation |
+| `claim_execution/2` | Two `FOR UPDATE`, `attempts + 1` | `UPDATE site_audit_runs SET status = 'running', attempts = attempts + 1 WHERE id = ? AND generation = ? AND status IN (...) AND attempts = ? - 1 AND attempts < 3 AND EXISTS (SELECT 1 FROM site_audit_orders WHERE id = site_audit_runs.order_id AND status = 'paid') RETURNING *`. When no row changes, a read of the run and the order gives the reason (`:not_paid`, `:retry_limit`, a stale generation, a late attempt). | C | One statement checks the order status, the attempt number, the attempt limit and the generation |
 | `update_progress/2` | Conditional `update_all` with RETURNING | Same SQL | C | One statement |
-| `finish_run/3` | Two `FOR UPDATE`, run update, order update | The Workflow writes the report to R2. Batch: `UPDATE site_audit_runs SET status = ?, report_sha256 = ? WHERE id = ? AND status = 'running' AND generation = ?`, batch assertion, `UPDATE site_audit_orders SET recheck_deadline = ? WHERE id = ? AND recheck_deadline IS NULL AND ? = 1` | B+A | A stale generation fails the assertion |
-| `Lifeline.rescue_jobs/0` | Oban engine calls | A cron job reads `SiteAudits.unfinishedRuns` and asks the Workflow of each run for its state. A run without a live Workflow, idle for 65 minutes, gets a new Workflow when `claimRun` still allows an attempt (fewer than 3). Otherwise the job calls `finishRun(runId, { status: "failed", error: "abandoned" }, generation)`, the port of `fail_run(run_id, :abandoned, generation)`. | W, C | Each call is one statement or one package batch. `claimRun` and `finishRun` check the generation, so a late call changes nothing |
+| `finish_run/3` | Two `FOR UPDATE`, run update, order update | The Workflow writes the report to R2. Batch: `UPDATE site_audit_runs SET status = ?, report_sha256 = ? WHERE id = ? AND status = 'running' AND generation = ? AND attempts = ?`, batch assertion, `UPDATE site_audit_orders SET recheck_deadline = ? WHERE id = ? AND recheck_deadline IS NULL AND ? = 1` | B+A | A stale generation or a late attempt fails the assertion |
+| `Lifeline.rescue_jobs/0` | Oban engine calls | A cron job reads `SiteAudits.rescueRuns`: the runs that are not at their end, and the runs that failed in the last hour without a report. The query reads the full `site_audit_runs` table one time in each pass, because no index has the status. When the attempt of a running run without progress for 65 minutes stored a readable report with a scanned page, the job finishes the run with it. Without such a report, and when the attempts are spent or the order got a refund, the job calls `finishRun(runId, { status: "failed", error: "abandoned" }, { generation, attempt })`, the port of `fail_run(run_id, :abandoned, generation)`. When R2 does not answer, the job waits with that call until the first pass after 24 hours without a step. A run of a paid order with an attempt left gets a new Workflow when the audit queue holds no slot and no fresh entry for it. The same check applies to a queued run without a claim for 5 minutes. | W, C | Each call is one statement or one package batch. `completeFailedRun` completes a failed run whose report came late. `claimRun` and `finishRun` check the generation and the attempt, so a late call changes nothing |
 
 #### `lib/isagentready/browser_tasks.ex` and `browser_tasks/*`
 
@@ -1145,7 +1147,7 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `websites_domain_index` (unique) | Every lookup by domain: scan page, history, compare, badge, `find_or_create_website` |
 | `websites_url_index` (unique) | The unique URL rule of `Website.changeset` |
 | `websites_category_index` | Rankings and stats with the industry filter |
-| `websites_rank_nl_index` (partial) | Sitemap, bulk scan, the `rank_nl` filter |
+| `websites_rank_nl_index` (partial) | Sitemap, the `rank_nl` filter |
 | `websites_latest_ranked_scan_id_index` (unique, partial) | One website per ranked scan. Count of ranked websites (covering). |
 | `websites_rankings_score_desc_index` (partial) | Default rankings order, grade range filter, rankings stats (covering) |
 | `websites_rankings_newest_index` (partial) | Rankings with sort `newest` |
@@ -1153,8 +1155,7 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_website_id_active_unique` (unique, partial) | One pending or running scan per website |
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
 | `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers |
-| `scans_lead_id_index` (partial) | `scans_for_lead`; foreign key to `leads` |
-| `scans_updated_at_index` | A2A task list order and cursor (`list_a2a_tasks`) |
+| `scans_lead_id_index` (partial) | Foreign key to `leads` |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_origin_path_index` (unique) | One target per origin and path, `findOrCreateTarget`, the targets of a domain and a path |
 | `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |

@@ -15,7 +15,8 @@ Labels: "measured" is a number from a run that this document describes. "Inferre
 | Scan API (`POST /api/v1/scan`, `GET /api/v1/scan/{domain}`, `POST /api/v1/scans/{id}/cancel`) | `apps/api/src/http/ScanApi.ts`, `scanHandlers.ts` | `Api.V1.ScanController` |
 | Initiation: plan, quota, one D1 batch, workflow start | `apps/api/src/scans/initiation.ts` | `Scanning.initiate_scans/3` |
 | Scan quota: one Durable Object per bucket | `apps/api/src/ScanQuotaCounter.ts`, `scans/quota.ts` | `RateLimit` scan buckets, `scan_rate_limits` |
-| Initiation of a page scan. No route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
+| Initiation of a page scan. No public route calls it yet. | `apps/api/src/scans/pageInitiation.ts` | (new) |
+| The reads and the writes of a site scan and of a page scan | `apps/api/src/scans/lifecycle.ts`, `pageLifecycle.ts` | (new) |
 | Burst limit per client address | Rate Limiting binding in `apps/api/src/ApiRuntime.ts` | `RateLimiter` plug (approximate) |
 | Scan workflow (`effect/workflow` on `NativeEngine`) | `apps/api/src/scans/pipeline.ts`, `ScanWorkflowLive.ts` | `ScanJob` |
 | Scanner queue: one Durable Object for the service | `apps/api/src/ScanAdmissionQueue.ts`, `scans/admission.ts` | the Oban `scanning` queue with 4 workers |
@@ -85,7 +86,7 @@ The progress Durable Object has its own phases: `queued`, `starting`, `running`,
 
 ## The scan workflow
 
-`ScanWorkflow` has the payload `{ scanId }` and the idempotency key `scanId`. A second start of one scan returns the same run. Effect derives the execution id from the idempotency key (`ScanWorkflow.executionId`); the status lookup and the interrupt use that id, not the scan id. Each step is an activity, so a replay skips a finished step.
+`ScanWorkflow` has the payload `{ scanId, kind? }` and the idempotency key `scanId`. The kind `page` is a page scan; [page-scans.md](page-scans.md), section "Pipeline", gives its differences. A second start of one scan returns the same run. Effect derives the execution id from the idempotency key (`ScanWorkflow.executionId`); the status lookup and the interrupt use that id, not the scan id. Each step is an activity, so a replay skips a finished step.
 
 | Step | Work | Why a second run of the step is safe |
 | --- | --- | --- |
@@ -108,6 +109,7 @@ The step result of a Cloudflare workflow has a size limit of 1 MiB. A scan docum
 | Fatal fetch error (`timeout`, `nxdomain`, `econnrefused`, `invalid_url`, `blocked_access`) | runner result | `fail` with the `format_error/1` text. No retry. | Same: `handle_failure/2` returns `:ok`. |
 | Private address | runner URL check | `fail` with "Cannot scan local or private addresses". | `validate_scan_url/1` refused it before the scan. |
 | No slot in the scanner queue | scanner queue | Progress `queued` with the position, a durable sleep of 10 s, ask again. After 30 minutes in the queue: `fail` ("The scanner is busy. Try again later."). | The Oban job waited without a limit. |
+| No answer of the scanner queue at a question for a slot | scanner queue object | Two more tries 1 s apart on a new stub, at most 1 minute. This limit is longer than the 35 s for which the stub of Alchemy tries again during a deployment. Then: `fail` ("The scanner is busy. Try again later."). The scan does not start an attempt without a slot. | No equivalent. |
 | No container ready (`RunnerNotReady`) | start or port wait | Progress `starting`, a durable sleep of 15 s, try again. Not an attempt. After 40 tries: `fail`. | No equivalent. |
 | Container crash (`RunnerCrashed`) | stream error after progress | One attempt. After 3 attempts: `fail` ("Scan failed: ..."). | `max_attempts: 3` |
 | Out of memory (`RunnerOutOfMemory`): exit 134 (V8 heap abort at the heap limit of 256 MB) or 137 (kill at the memory of the instance) | stream error, then the exit of the container | One attempt. After 3 attempts: `fail` ("The page needs more memory than a scan may use, so it cannot be scanned."). | `max_attempts: 3` |
@@ -152,9 +154,10 @@ The container platform has no queue for a free instance. A container start that 
 - One `ScanAdmissionQueue` Durable Object (name `scanner`) holds the slots of the running scans and the queue. It runs one call at a time. `apps/api/src/scans/admission.ts` holds the rules; its unit tests cover the order, the lease and the stale entries.
 - The number of slots is `SCAN_RUNNER_CAPACITY`. The default and the maximum is `SCAN_RUNNER_SLOTS` (4). The container limit `maxInstances` is `SCAN_RUNNER_MAX_INSTANCES` (6), so the slots stay below it. The cost stays bound by the instance limit.
 - The workflow asks for a slot before the `start` step, so a queued scan stays `pending` in D1. Without a slot, the progress shows `queued` with `queue_position`, and the workflow sleeps 10 s and asks again. Only the first scans of the queue can take free slots.
-- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. The run step also renews it before each run, because five runs after D1 or R2 errors can take longer than one lease. A scan without a slot does not run: it asks the queue again, and this uses no attempt and no try to get a container. When the queue does not answer the renewal within 10 s, the scan runs on the lease that it has. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step of a scan that ran is the last step: it frees the slot after `complete` or `fail`. A scan that never got a slot leaves the queue before `fail`. A release that fails only logs, so the scan result never waits on the queue. A cancel and a stop of the cron job also free the slot or the queue place.
+- The slot has a lease of two deadlines (a run step and one run again after a D1 or R2 error), the not-ready wait and 90 s (405 s). Each later attempt renews it. The run step also renews it before each run, because five runs after D1 or R2 errors can take longer than one lease. A scan without a slot does not run: it asks the queue again, and this uses no attempt and no try to get a container. When the queue does not answer the renewal within 10 s, the scan runs on the lease that it has. A running scan that lost its lease goes to the front of the queue, not to the end. The `release` step of a scan that ran is the last step: it frees the slot after `complete` or `fail`. A scan that never got a slot leaves the queue before `fail`. A release that fails, or that gets no answer in 1 minute, only logs. The result of a scan that ran does not wait for this release. When the queue answers no call, a scan without a slot fails after about 2 minutes: 1 minute for the question and 1 minute for the release. A cancel and a stop of the cron job also free the slot or the queue place.
 - A queued scan that did not ask for 90 s (3 questions and 60 s) leaves the queue, so a stopped workflow does not block the scans behind it.
 - The longest wait in the queue is 30 minutes. Then the scan fails with "The scanner is busy. Try again later.".
+- Page scans use at most half of the slots and half of the queue. A waiting page scan over the limit of slots keeps its place, and the scans behind it can start first. A new page scan over the limit of the queue fails at once.
 - The queue holds at most 500 scans. A new scan over that limit fails at once with the same text. The limit also bounds the one stored value of the object (about 50 KB, inferred).
 
 Why 30 minutes (proposal): a visitor who waits longer has left the page, and a monitor or benchmark scan can start again in the next window. With 4 slots and the measured instance time of a public scan (median 9.6 s, longest 28.6 s; see the measurements), 30 minutes is 250 to 750 scans in front of a scan (inferred). The wait costs at most 540 workflow steps: 180 questions, and each question can cost three steps (the question, the sleep and the wait for an interrupt). Containers need the Workers Paid plan, where a workflow instance has up to 10 000 steps. The Elixir queue had no limit, but the Oban job of a scan that waited for hours also had no visitor any more.
@@ -221,7 +224,7 @@ The cancel token is 32 random bytes. Only the request that created the scan rece
 
 ## The cron sweep
 
-The Worker runs `cleanupScans` each minute. `StaleScanCleanupJob` ran each 5 minutes; the sweep now also repairs lost workflow starts, so it runs more often.
+The Worker runs `cleanupScans` each minute. When page scans are on, it then runs `cleanupPageScans` with the same rules for the page scans. `StaleScanCleanupJob` ran each 5 minutes; the sweep now also repairs lost workflow starts, so it runs more often.
 
 | Scan | Live workflow | Age | Action |
 | --- | --- | --- | --- |
@@ -342,6 +345,8 @@ Six scans at the same time on 4 instances: four started at once, two waited abou
 | `block.fixture.test` | A checker that blocks the thread past the deadline: the host destroys the container (Docker shows none of its containers after the failure), the scan fails as a timeout, and a next scan completes |
 
 The lane sets `SCAN_RUNNER_CAPACITY=1`, so the scanner queue has one slot. With `SCAN_RUNNER_FIXTURES=1` the container also installs two test hooks (`apps/scan-runner/src/fixtures/testHooks.ts`): a scan of `block.fixture.test` blocks the thread for 10 minutes in synchronous code before the first checker, and on `broken.fixture.test` the security checker fails. The container answers the `*.fixture.test` sites in memory (`apps/scan-runner/src/fixtures`). The resolver gives 127.0.0.1 for a fixture host and NXDOMAIN for any other host, the policy trusts only 127.0.0.1, and an in-memory HTTP client replaces the socket. The address policy, the redirects and the limits of the transport still run. A loopback server in the container does not work: in local `workerd` an egress proxy (`proxy-everything`) takes each outbound connection of the container. The runner unit tests serve the same sites over real TCP on the test machine. No test scans a third-party site.
+
+`test/stack/page-scan.test.ts` runs a page scan to each end (completed, not measurable, failed, deadline, canceled), and a page scan next to a site scan of the same host.
 
 The start gate (`SCAN_RUNNER_STARTUP_GATE`) is a URL on the test machine. The container program waits at its first `ready` call until the gate answers `open`. Alchemy also evaluates the container program on the deploy machine while it resolves the stack, so no test setup may run when the program starts.
 

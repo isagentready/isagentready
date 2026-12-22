@@ -120,9 +120,13 @@ describe("the stored report of a run generation", () => {
       ]);
       const store = yield* ReportStore;
       const reports = yield* AuditReports;
-      const digest = yield* store.putOnce("run_1", 1, yield* toJson(missing));
-      expect(hex(digest)).toBe(hex(yield* sha256(utf8(yield* toJson(missing)))));
-      yield* store.putOnce("run_1", 2, yield* toJson(unavailable));
+      const digest = yield* store.putOnce(
+        "run_1",
+        { generation: 1, attempt: 1 },
+        yield* toJson(missing),
+      );
+      expect(hex(digest.sha256)).toBe(hex(yield* sha256(utf8(yield* toJson(missing)))));
+      yield* store.putOnce("run_1", { generation: 2, attempt: 1 }, yield* toJson(unavailable));
       expect(yield* reports.read("run_1", 1)).toEqual(Option.some(missing));
       expect(yield* reports.read("run_1", 2)).toEqual(Option.some(unavailable));
     }).pipe(Effect.provide(storage(memoryBucket(new Map())))),
@@ -134,8 +138,12 @@ describe("the stored report of a run generation", () => {
       Effect.gen(function* () {
         const store = yield* ReportStore;
         const reports = yield* AuditReports;
-        yield* store.putOnce("run_1", 1, yield* toJson(reportWith("available")));
-        yield* store.putOnce("run_1", 2, '{"schema_version":1}');
+        yield* store.putOnce(
+          "run_1",
+          { generation: 1, attempt: 1 },
+          yield* toJson(reportWith("available")),
+        );
+        yield* store.putOnce("run_1", { generation: 2, attempt: 1 }, '{"schema_version":1}');
         expect(yield* reports.read("run_2", 1)).toEqual(Option.none());
         expect(yield* reports.read("run_1", 3)).toEqual(Option.none());
         expect(yield* reports.read("run_1", 2)).toEqual(Option.none());
@@ -145,16 +153,20 @@ describe("the stored report of a run generation", () => {
   it.effect("tries a failed write three more times", () =>
     Effect.gen(function* () {
       const store = yield* ReportStore;
-      const fiber = yield* Effect.forkChild(store.putOnce("run_1", 1, "report"));
+      const fiber = yield* Effect.forkChild(
+        store.putOnce("run_1", { generation: 1, attempt: 1 }, "report"),
+      );
       yield* passRetryDelays(fiber);
-      expect(hex(yield* Fiber.join(fiber))).toBe(hex(yield* sha256(utf8("report"))));
+      expect(hex((yield* Fiber.join(fiber)).sha256)).toBe(hex(yield* sha256(utf8("report"))));
     }).pipe(Effect.provide(storage(flakyBucket(3)))),
   );
 
   it.effect("stops the workflow with a defect after the fourth failed write", () =>
     Effect.gen(function* () {
       const store = yield* ReportStore;
-      const fiber = yield* Effect.forkChild(Effect.exit(store.putOnce("run_1", 1, "report")));
+      const fiber = yield* Effect.forkChild(
+        Effect.exit(store.putOnce("run_1", { generation: 1, attempt: 1 }, "report")),
+      );
       yield* passRetryDelays(fiber);
       const exit = yield* Fiber.join(fiber);
       expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);

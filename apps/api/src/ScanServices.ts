@@ -1,7 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
 import { ScanDocumentError } from "@isagentready/db/Errors";
-import { DocumentBucket, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import {
+  DocumentBucket,
+  PageScanDocumentStore,
+  ScanDocumentStore,
+} from "@isagentready/db/ScanDocumentStore";
 import { Benchmarks } from "@isagentready/db/Benchmarks";
 import { Discoverability } from "@isagentready/db/Discoverability";
 import { Leads } from "@isagentready/db/Leads";
@@ -9,6 +13,7 @@ import { McpEvents } from "@isagentready/db/McpEvents";
 import { Monitoring } from "@isagentready/db/Monitoring";
 import { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
 import { Outcomes } from "@isagentready/db/Outcomes";
+import { PageScanning } from "@isagentready/db/PageScanning";
 import { Rankings } from "@isagentready/db/Rankings";
 import { Scanning } from "@isagentready/db/Scanning";
 import { type DatabaseServices, SqlBatch } from "@isagentready/db/Sql";
@@ -25,7 +30,9 @@ import { fetchFavicon } from "./favicon/faviconFetch.ts";
 import { RequestQuota } from "./http/frame/rateLimit.ts";
 import { ScanAdmission } from "./scans/admission.ts";
 import { ScanControl, stopEach } from "./scans/cancel.ts";
-import { ScanWorkflows, workflowStartFailed } from "./scans/initiation.ts";
+import { ScanWorkflows, type WorkflowControl, workflowStartFailed } from "./scans/initiation.ts";
+import type { ScanKind } from "./scans/kind.ts";
+import { PageScanWorkflows } from "./scans/pageInitiation.ts";
 import { ProgressSink, RunnerGateway, ScanWorkflow } from "./scans/pipeline.ts";
 import { ScanQuota } from "./scans/quota.ts";
 import { SCAN_ADMISSION_QUEUE_NAME, ScanAdmissionQueue } from "./ScanAdmissionQueue.ts";
@@ -61,7 +68,7 @@ const Database = Cloudflare.D1.Database(
   Effect.map(migrations, (directory) => ({ migrations: directory })),
 );
 
-/** The R2 bucket of the scan documents (`scans/<scan id>.json`, gzip). */
+/** The R2 bucket of the scan documents (`scans/<id>.json` and `page-scans/<id>.json`, gzip). */
 export const ScanDocuments = Cloudflare.R2.Bucket("ScanDocuments");
 
 /**
@@ -103,9 +110,22 @@ export const databaseLayer = (
     Layer.provideMerge(SQL.D1Layer(bindings.database)),
   );
 
+/** The R2 options of a write. The content type and encoding are HTTP metadata, the rest is custom. */
+const writeOptions = (metadata: Readonly<Record<string, string>>) => ({
+  httpMetadata: {
+    contentType: metadata["content-type"] ?? "application/json",
+    contentEncoding: metadata["content-encoding"] ?? "gzip",
+  },
+  customMetadata: Record.filter(
+    metadata,
+    (_value, name) => name !== "content-type" && name !== "content-encoding",
+  ),
+});
+
 /**
  * The R2 adapter of `DocumentBucket`. `create` writes only when no object
- * has the key (`onlyIf: { etagDoesNotMatch: "*" }`): R2 then returns `null`.
+ * has the key (`onlyIf: { etagDoesNotMatch: "*" }`), and `replace` only when
+ * the object has the entity tag. When the condition fails, R2 returns `null`.
  */
 export const documentBucketLayer = (
   bindings: ScanBindings,
@@ -127,15 +147,27 @@ export const documentBucketLayer = (
           bindings.bucket
             .put(key, body, {
               onlyIf: { etagDoesNotMatch: "*" },
-              httpMetadata: {
-                contentType: metadata["content-type"] ?? "application/json",
-                contentEncoding: metadata["content-encoding"] ?? "gzip",
-              },
-              customMetadata: Record.filter(
-                metadata,
-                (_value, name) => name !== "content-type" && name !== "content-encoding",
-              ),
+              ...writeOptions(metadata),
             })
+            .pipe(
+              Effect.map((object) => object !== null),
+              Effect.mapError(storageError(key)),
+              Effect.provideContext(context),
+            ),
+        version: (key) =>
+          bindings.bucket.head(key).pipe(
+            Effect.map((object) =>
+              Option.map(Option.fromNullOr(object), ({ etag, customMetadata }) => ({
+                etag,
+                metadata: customMetadata ?? {},
+              })),
+            ),
+            Effect.mapError(storageError(key)),
+            Effect.provideContext(context),
+          ),
+        replace: (key, etag, body, metadata) =>
+          bindings.bucket
+            .put(key, body, { onlyIf: { etagMatches: etag }, ...writeOptions(metadata) })
             .pipe(
               Effect.map((object) => object !== null),
               Effect.mapError(storageError(key)),
@@ -243,33 +275,35 @@ const scanAdmissionLayer = (bindings: ScanBindings) =>
     Effect.map(Effect.context<RuntimeContext>(), (context) => {
       const queue = () => bindings.admissions.getByName(SCAN_ADMISSION_QUEUE_NAME);
       return ScanAdmission.of({
-        acquire: (scanId, policy, resume) =>
-          queue().acquire({ scanId, policy, resume }).pipe(Effect.provideContext(context)),
+        acquire: (scanId, policy, resume, kind) =>
+          queue().acquire({ scanId, policy, resume, kind }).pipe(Effect.provideContext(context)),
         release: (scanId) => queue().release(scanId).pipe(Effect.provideContext(context)),
       });
     }),
   );
 
+/** The workflows of one kind of scan. Both kinds use the same workflow and its execution ids. */
+const workflowControl = (workflow: WorkflowClient, kind: ScanKind) =>
+  Effect.map(Effect.context<RuntimeContext>(), (context): WorkflowControl => ({
+    isLive: (scanId) =>
+      runOf(workflow, scanId).pipe(
+        Effect.flatMap((run) => run.status),
+        Effect.map((status) => status._tag === "Running"),
+        Effect.orDie,
+        Effect.provideContext(context),
+      ),
+    start: (scanId) =>
+      workflow.start(kind === "page" ? { scanId, kind } : { scanId }).pipe(
+        Effect.asVoid,
+        Effect.catchCause((cause) => workflowStartFailed(scanId, cause)),
+        Effect.provideContext(context),
+      ),
+  }));
+
 const scanWorkflowsLayer = (workflow: WorkflowClient) =>
-  Layer.effect(
-    ScanWorkflows,
-    Effect.map(Effect.context<RuntimeContext>(), (context) =>
-      ScanWorkflows.of({
-        isLive: (scanId) =>
-          runOf(workflow, scanId).pipe(
-            Effect.flatMap((run) => run.status),
-            Effect.map((status) => status._tag === "Running"),
-            Effect.orDie,
-            Effect.provideContext(context),
-          ),
-        start: (scanId) =>
-          workflow.start({ scanId }).pipe(
-            Effect.asVoid,
-            Effect.catchCause((cause) => workflowStartFailed(scanId, cause)),
-            Effect.provideContext(context),
-          ),
-      }),
-    ),
+  Layer.mergeAll(
+    Layer.effect(ScanWorkflows, workflowControl(workflow, "site")),
+    Layer.effect(PageScanWorkflows, workflowControl(workflow, "page")),
   );
 
 const scanQuotaLayer = (bindings: ScanBindings) =>
@@ -359,7 +393,9 @@ export const pipelineServicesLayer = (
   bindings: ScanBindings,
 ): Layer.Layer<
   | Scanning
+  | PageScanning
   | ScanDocumentStore
+  | PageScanDocumentStore
   | ProgressSink
   | RunnerGateway
   | ScanAdmission
@@ -369,7 +405,10 @@ export const pipelineServicesLayer = (
 > =>
   Layer.mergeAll(
     Scanning.layer,
-    ScanDocumentStore.layer.pipe(Layer.provide(documentBucketLayer(bindings))),
+    PageScanning.layer,
+    Layer.mergeAll(ScanDocumentStore.layer, PageScanDocumentStore.layer).pipe(
+      Layer.provide(documentBucketLayer(bindings)),
+    ),
     progressSinkLayer(bindings),
     runnerGatewayLayer(bindings),
     scanAdmissionLayer(bindings),
@@ -381,12 +420,15 @@ export const apiServicesLayer = (
   workflow: WorkflowClient,
 ): Layer.Layer<
   | Scanning
+  | PageScanning
   | ScanDocumentStore
+  | PageScanDocumentStore
   | ProgressSink
   | RunnerGateway
   | ScanAdmission
   | SecureRandom.SecureRandom
   | ScanWorkflows
+  | PageScanWorkflows
   | ScanQuota
   | ScanControl
   | RequestQuota

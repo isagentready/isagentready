@@ -2,7 +2,7 @@
 
 Status: phase 6 of the migration plan. Date: 2026-12-03.
 
-This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth. [Page scans](page-scans.md) describes the planned page scan endpoints. They are not available yet.
+This document lists each machine-facing endpoint of the API Worker (`apps/api`): its group, the package function that it calls, its authentication, its limit and its state. The Phoenix router (`lib/isagentready_web/router.ex`) and its controllers are the specification. [The scan pipeline](scan-pipeline.md) describes the scan endpoints in depth. [Page scans](page-scans.md) describes the page scan endpoints. They exist only with the flag `PAGE_SCANS_ENABLED`, which is off.
 
 ## Layout
 
@@ -23,6 +23,8 @@ The Worker produces the public contract (`/openapi.json`) from its `HttpApi` def
 
 1. `oasdiff breaking` from the contract to the produced document reports nothing, also no warning.
 2. `oasdiff diff` lists each difference in both directions. Each difference must be in `apps/api/contract/accepted-differences.json` with its reason, and each listed difference must still occur.
+
+A Worker with page scans (`PAGE_SCANS_ENABLED`) adds paths and schemas to the document. `apps/api/contract/page-scans.json` holds them in full. The document of that Worker must be equal to the produced document plus this file. A change of a page scan endpoint thus needs a change of this file. The check writes the produced additions to `node_modules/.cache/oasdiff/page-scans.json`.
 
 The accepted differences today: the new cancel endpoint and its `cancel_token`, the `503` response of the scan start, the optional `crawler_identity` field of a daily outcome metric, and the shared parameter and response objects of the contract, which the produced document writes inline (`oasdiff` resolves the references, so it compares the operations in full). A parameter that each operation of a path shares moves to the path item, as the contract writes `site_id`.
 
@@ -74,6 +76,16 @@ Limit: the request bucket of the frame and each limit of the endpoint itself. `a
 | `POST /api/v1/scans/{id}/cancel` | `cancelScan` | cancel token | `api`; burst 20 per minute | done (new) |
 | `GET /api/v2/scans/{domain}/report` | `Scanning.latestScanByDomain`, `loadStoredScan`, `buildV4` (`packages/report`) | none | `api` | done (new): report contract 4.0 of a scan under methodology `2027-01`; `409 report_contract_v3` for an older scan |
 | `GET /api/v1/scans/{id}/progress` | `ScanProgressHub` | none (scan must exist) | `api`; burst 20 per minute | done (new, WebSocket) |
+
+### Page scans (`groups/PageScanApi.ts`)
+
+These endpoints exist only with the flag `PAGE_SCANS_ENABLED`. The cancel and the progress of a page scan use the endpoints of the scans.
+
+| Endpoint | Package function | Auth | Limit | State |
+| --- | --- | --- | --- | --- |
+| `POST /api/v2/page-scans` | `initiatePageScan` (`apps/api/src/scans`); a page scan in cooldown answers `buildPageReport` | none | `api`; burst 20 per minute, shared with `POST /api/v1/scan`; scan quota 100 per hour per address; 60 per hour per domain; 10 per hour per domain and address; one active page scan per target; cooldown | behind the flag |
+| `GET /api/v2/page-scans/{id}` | `PageScanning.getScanDetail`, `buildPageReport` (`packages/report`) | none | `api` | behind the flag |
+| `GET /api/v2/page-scans/latest` | `PageScanning.targetsByDomain`, `PageScanning.history`, `buildPageReport` | none | `api` | behind the flag |
 
 ### Rankings (`groups/RankingsApi.ts`)
 
@@ -232,7 +244,7 @@ These endpoints sit under `/internal/web/*` and require `INTERNAL_API_SECRET`. T
 
 | Endpoint | Package function | Auth | Limit | State |
 | --- | --- | --- | --- | --- |
-| `POST /mcp` | `mcp/server.ts`: tool definitions of `mcp/agentContract.ts`, reports of `packages/report`, owner reads and events of `packages/monitoring` | none; bearer management token for owner tools and events | `mcp`; `scan_website` and `compare_websites` take the burst limit and the scan quota of `POST /api/v1/scan` (a comparison takes two burst tokens) | done |
+| `POST /mcp` | `mcp/server.ts`: tool definitions of `mcp/agentContract.ts`, reports of `packages/report`, owner reads and events of `packages/monitoring` | none; bearer management token for owner tools and events | `mcp`; `scan_website`, `scan_page` and `compare_websites` take the burst limit and the scan quota of `POST /api/v1/scan` (a comparison takes two burst tokens) | done |
 | other methods on `/mcp` | `405` with `Allow: POST` (`http/unrouted.ts`, for every method that the router does not route) | none | `mcp` | done |
 | `/a2a/v1/*` | `a2a/a2aRoutes.ts` | none | `api`; `scan_website` takes the burst limit and the scan quota | done |
 | `/.well-known/agent.json`, `/.well-known/agent-card.json` | `agentCard` (`discovery/documents.ts`) | none | `discovery` | done |
@@ -261,6 +273,7 @@ These endpoints sit under `/internal/web/*` and require `INTERNAL_API_SECRET`. T
 
 - The tool list, the skills and the Agent Skills index come from `mcp/agentContract.ts`, a port of `AgentContract`. The output schemas of the report and checkpoint tools are the JSON Schemas of `packages/report`.
 - `scan_website` and `get_scan_results` return contract 3.2 by default. Callers can opt into report contract 4.0 (`contract_version: "4.0"`) and a report locale (`"en"` or `"nl"`) for scans under methodology `2027-01`. Older scans answer with a tool error that names contract 3.2. The tool errors for a rate limit, a refused URL and an older contract have a `code` in `_meta["io.isagentready/error"]`.
+- With `PAGE_SCANS_ENABLED` on, `tools/list` also names `scan_page` and `get_page_results`, and the Agent Skills index has the skill `scan-page`. The default is off. See "MCP" in [page-scans.md](page-scans.md).
 - Tool arguments pass `mcp/inputValidator.ts` (`McpInputValidator`) before a tool runs. One difference: JSON has one number type, so the Worker reads `1.0` as an integer.
 - The text of a tool result is the JSON of its structured content, with the keys of each object in sorted order. Phoenix writes the keys of a map with more than 32 keys in hash order; the replay lane compares such text as JSON.
 - Text of a scanned site reaches a tool result only inside the structured report of `packages/report`, which bounds it.

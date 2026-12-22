@@ -8316,6 +8316,244 @@
           "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de pagina daarna opnieuw."
         ]
       }
+    },
+    {
+      "id": "scanner_http_2xx_with_the_content_of_1f11b4db",
+      "context": null,
+      "msgid": "HTTP 2xx with the content of the home page, not a bot challenge",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HTTP 2xx met de inhoud van de homepage, geen bot-challenge"
+        ]
+      }
+    },
+    {
+      "id": "scanner_http_200_text_plain_document_with_7e638708",
+      "context": null,
+      "msgid": "HTTP 200 text/plain document with at least one User-agent group",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een text/plain-document met HTTP 200 en minstens één User-agent-groep"
+        ]
+      }
+    },
+    {
+      "id": "scanner_valid_xml_sitemap_that_robots_txt_dfa3f6d1",
+      "context": null,
+      "msgid": "Valid XML sitemap that robots.txt references",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geldige XML-sitemap waarnaar robots.txt verwijst"
+        ]
+      }
+    },
+    {
+      "id": "scanner_http_404_or_410_for_a_ce8ddddc",
+      "context": null,
+      "msgid": "HTTP 404 or 410 for a path that does not exist",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HTTP 404 of 410 voor een pad dat niet bestaat"
+        ]
+      }
+    },
+    {
+      "id": "scanner_meaningful_text_content_in_the_initial_19856933",
+      "context": null,
+      "msgid": "Meaningful text content in the initial HTML response",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Betekenisvolle tekst in het eerste HTML-antwoord"
+        ]
+      }
+    },
+    {
+      "id": "scanner_openapi_3_x_document_with_one_6dbf7ba2",
+      "context": null,
+      "msgid": "OpenAPI 3.x document with one or more operations at a well-known location",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een OpenAPI 3.x-document met een of meer operaties op een well-known-locatie"
+        ]
+      }
+    },
+    {
+      "id": "scanner_markdown_file_with_an_h1_and_d7edcafb",
+      "context": null,
+      "msgid": "Markdown file with an H1 and links to pages on the same host",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een Markdown-bestand met een H1 en links naar pagina's op dezelfde host"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_same_origin_pricing_page_that_c89b4e77",
+      "context": null,
+      "msgid": "A same-origin pricing page that returns HTTP 200 and shows prices in the server HTML",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een prijspagina op dezelfde origin die HTTP 200 geeft en prijzen toont in de HTML van de server"
+        ]
+      }
+    },
+    {
+      "id": "scanner_json_document_with_name_description_version_f8e2e29a",
+      "context": null,
+      "msgid": "JSON document with name, description, version, capabilities and a supportedInterfaces entry with url, protocolBinding and protocolVersion",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een JSON-document met name, description, version, capabilities en een supportedInterfaces-item met url, protocolBinding en protocolVersion"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_valid_same_origin_ai_catalog_2789436e",
+      "context": null,
+      "msgid": "A valid same-origin AI Catalog advertised by both a homepage-head link rel=ai-catalog and an equivalent HTTP Link header.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geldige AI Catalog op dezelfde origin, aangekondigd met een link rel=ai-catalog in de head van de homepage en met een gelijke HTTP Link-header."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_tool_with_meta_ui_resourceuri_63e944fa",
+      "context": null,
+      "msgid": "A tool with _meta.ui.resourceUri or a ui:// resource that reads as text/html;profile=mcp-app. The scanner sends one read-only JSON-RPC resources/read POST inside the verified 4.20 session. This is the only POST of the coverage checks.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een tool met _meta.ui.resourceUri of een ui://-resource die de server levert als text/html;profile=mcp-app. De scanner stuurt één read-only JSON-RPC-POST resources/read binnen de geverifieerde sessie van 4.20. Dit is de enige POST van de dekkingschecks."
+        ]
+      }
+    },
+    {
+      "id": "scanner_an_sdk_labeled_package_registry_link_94771c42",
+      "context": null,
+      "msgid": "An SDK-labeled package registry link and separately documented CLI installation instructions. Installation and task execution remain unverified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een als SDK gelabelde link naar een package registry en apart gedocumenteerde installatie-instructies voor een CLI. Installatie en uitvoering van taken blijven ongeverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_verified_mcp_server_4_20_d5cd4d69",
+      "context": null,
+      "msgid": "A verified MCP server (4.20) that lists a tool with an action, on a site with an API, MCP, commerce or auth surface",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een geverifieerde MCP-server (4.20) met een tool die een actie uitvoert, op een site met een API-, MCP-, commerce- of auth-interface"
+        ]
+      }
+    },
+    {
+      "id": "scanner_docs_pages_with_http_200_server_5e718b89",
+      "context": null,
+      "msgid": "Docs pages with HTTP 200, server-rendered text, a heading structure and language-tagged code blocks",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Docspagina's met HTTP 200, tekst in de server-HTML, een koppenstructuur en codeblokken met een taalaanduiding"
+        ]
+      }
+    },
+    {
+      "id": "scanner_get_ask_query_returns_schema_org_e167bd22",
+      "context": null,
+      "msgid": "GET /ask?query=... returns schema.org results and a verified MCP session lists the same ask tool. Equivalent answer behavior remains unverified.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "GET /ask?query=... geeft schema.org-resultaten en een geverifieerde MCP-sessie toont dezelfde ask-tool. Of de antwoorden gelijk zijn, blijft ongeverifieerd."
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_stripe_link_or_shared_payment_c335be3f",
+      "context": null,
+      "msgid": "A Stripe Link or Shared Payment Token marker at checkout, or checkout_sessions in /.well-known/acp.json",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een Stripe Link- of Shared Payment Token-markering bij de checkout, of checkout_sessions in /.well-known/acp.json"
+        ]
+      }
+    },
+    {
+      "id": "scanner_give_agents_a_direct_task_path_c5628847",
+      "context": null,
+      "msgid": "Give agents a direct task path: serve a public MCP server that answers tools/list and lists a tool with an action. A CLI without a verified MCP server gives partial credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Geef agents een direct taakpad: lever een publieke MCP-server die op tools/list antwoordt en een tool toont die een actie uitvoert. Een CLI zonder geverifieerde MCP-server telt maar gedeeltelijk."
+        ]
+      }
     }
   ]
 }

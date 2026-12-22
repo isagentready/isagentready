@@ -33,6 +33,8 @@ Every state that Phoenix shows has the same text, from the same Gettext messages
 | `/:locale/audits` | checkout on | Plans, the form (`audit[url]`, `audit[plan]`), the note on the browser session |
 | `/:locale/audits` | checkout off | The disabled form and "Checkout is currently unavailable" as a gold alert card with a warning icon (Phoenix showed a plain card) |
 | `/:locale/audits?notice=checkout_failed` | refused checkout | The error of `put_flash` ("Checkout could not start...") |
+| `/:locale/audits?notice=checkout_limited` | checkout over the limit | "Checkout limit reached", and the text that no payment was started |
+| `/:locale/audits?notice=access_limited` | access link over the limit | "Private link not opened", and the text to open the link again later |
 | `/:locale/audits/:id` | `pending` | "Awaiting payment confirmation", the note that a return from Stripe confirms nothing, "Resume payment", "Start a new checkout" |
 | `/:locale/audits/:id` | `expired` | "Checkout expired", "Start a new checkout" |
 | `/:locale/audits/:id` | paid, no run yet | "Payment verified. Preparing your audit." |
@@ -65,6 +67,10 @@ The web app sends the access grant of an order, else the owner token, in the hea
 
 A redirect goes only to `https://checkout.stripe.com/`; the web app checks the URL again after the API Worker. A form body is read up to 8 192 bytes. A form post must come from the site: a post with another `Origin`, or with `Sec-Fetch-Site` other than `same-origin` or `none`, gets `403`.
 
+The web app answers a limit of the API Worker (`429`) with a `303` redirect to `/:locale/audits` and a notice. After a form post, Back then does not ask to send the form again. After an access link, the URL of the page does not hold the token. The API Worker refuses a limited link before the exchange, so the link stays unspent.
+
+A recheck, a retry or a resume without access to the order (`404`) gets a `303` redirect to the order page, and that page answers `404`. Each notice belongs to one page. An unknown notice, or a notice of the other page, shows nothing.
+
 ## Endpoints
 
 The API Worker serves these routes. They are not in `openapi.json`; the web app calls them through its service binding.
@@ -92,11 +98,12 @@ The order view bounds each value from the audited site to 2 048 characters, each
 | Step | Work | Why a second run of the step is safe |
 | --- | --- | --- |
 | `admit/<tick>` | A slot in the audit queue, or a sleep of `AUDIT_QUEUE_POLL_MS`. The run stays `queued`. | The queue gives a slot to a run that has one again. |
+| `queue-timeout` | `failUnclaimedRun`: the run fails when its longest wait ends or the queue is full | One conditional update counts the attempt and fails the run. When an instance already claimed the attempt and still runs it, nothing changes: the run, its slot and its container stay. |
 | `claim` | `claimAuditRun` | A compare-and-set on the status, the generation and the attempt. A repeated claim of the same attempt counts nothing. |
 | `step/<n>/<try>` | Renew the slot; check the audit deadline; `auditStep` with the remote engine | The step writes at its stored crawl position. A step that lost the race writes nothing. |
 | `not-ready/<n>/<try>` | A sleep when no runner is ready | |
-| `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | Same as a step |
-| `fail/<reason>` | `failAuditRun` | Only a running run of the generation changes. |
+| `skip/<n>` | `skipAuditPage`: the page that stopped the runner two times is recorded as failed | The write has the check of a step. The skip also has the crawl position of the failed page, so a repeat after a lost answer of D1 changes nothing. |
+| `fail/<reason>` | `endAuditRun`: the run finishes with the report that the attempt stored, when it is readable and has a scanned page. Else it fails. | Only a running run of the generation and the attempt changes. When R2 does not answer, the workflow stops and the rescue handles the run. |
 | `end` | Free the slot, stop the container. The stop waits for the function counts of the last step, for at most 15 seconds. It also runs when a step fails after its retries, but not on the interrupt of a durable sleep. | A release of a free slot changes nothing. A late `end` leaves the slot and the container to a later attempt. |
 
 The audit queue is the object `audits` of the admission Durable Object class of the scan pipeline. It has its own slots (one), so an audit never takes a slot of the free scans, and the audit runner has its own container instances (one), so an audit never takes an instance of the free scans.
@@ -110,7 +117,7 @@ The audit queue is the object `audits` of the admission Durable Object class of 
 | Sitemaps | 8 documents | the domain crawl |
 | Response body | 2 MB | the pinned transport |
 | Crawl time | 60 minutes from the first step | the domain engine (`auditTimeoutMillis`) |
-| Audit deadline | 62.5 minutes from the claim (crawl time and one page deadline); the run then fails with `timeout` | `auditDeadlineMs` |
+| Audit deadline | 62.5 minutes from the claim (crawl time and one page deadline); the run then finishes with the report that the attempt stored, when it is readable and has a scanned page. Else it fails with `timeout` | `auditDeadlineMs` |
 | Page step | 150 seconds, then the host destroys the container | `pageDeadlineMs` |
 | First step | 180 seconds | `prepareDeadlineMs` |
 | Steps | 520 per attempt; the run then fails | `maxSteps` |
@@ -125,13 +132,13 @@ The audit queue is the object `audits` of the admission Durable Object class of 
 
 The answer of a step does not wait for the function counts and the CPU profile that the runner sends to Fallow Cloud. The next step waits for that send, for at most 2 seconds.
 
-A page that stopped the runner (a crash, the step deadline or a refused answer) runs one more time; a not-ready wait does not count as a try. Then the page is recorded as failed and the crawl continues.
+A page that stopped the runner (a crash, the step deadline or a refused answer) runs one more time; a not-ready wait does not count as a try. The workflow counts the stops for each page. Then the page is recorded as failed and the crawl continues.
 
 ### Lost workflows
 
-The instance id of an attempt (`<run id>-<generation>-<attempt>`) does not change while a run waits, and the workflow engine does not start a second instance with a known id. The Cron Trigger (`*/5 * * * *`) therefore starts an instance with a new id (`<instance id>-r<time>`) for a run that `rescueAuditRuns` returns, but only when no live workflow holds a slot or a fresh entry in the audit queue for the run. One run so has one live instance, unless the first instance only starts late. A run that the trigger fails frees its slot and its container at once. A queued run of an order that is not paid (a refund before the claim) is not restarted.
+The instance id of an attempt (`<run id>-<generation>-<attempt>`) does not change while a run waits, and the workflow engine does not start a second instance with a known id. The Cron Trigger (`*/5 * * * *`) therefore starts an instance with a new id (`<instance id>-r<time>`) for a run that `rescueAuditRuns` returns, but only when no live workflow holds a slot or a fresh entry in the audit queue for the run. One run so has one live instance, unless the first instance only starts late. A run that the trigger ends frees its slot and its container at once. A queued run of an order that is not paid (a refund before the claim) is not restarted. A refund does not stop a running run. When such a run is abandoned, the trigger ends it: with the report that its attempt stored, else as failed.
 
-The attempts of a run share one place in the audit queue and one runner host. The next attempt can start before the workflow of the failed attempt ends. So each call for a slot or a container names its attempt. The queue and the host keep the number of the latest attempt, and a release or a stop of an earlier attempt changes nothing. The queue answers a late question of an earlier attempt with `Inactive`. The host refuses its late step and its late answer (`AttemptReplaced`). The workflow of that attempt then ends and does not fail the run. A call without a number comes from an earlier version of the Worker during a deploy. It works as in that version, so its late stop can still end the container of the next attempt. The host keeps the number in memory: after a restart of its object, a late stop can still end the container. The next attempt then runs its step one more time. A restarted instance has the attempt number of the instance that it replaces. When both run, the end of one frees the slot and the container of the other.
+The attempts of a run share one place in the audit queue and one runner host. The next attempt can start before the workflow of the failed attempt ends. So each call for a slot or a container names its attempt. The queue and the host keep the number of the latest attempt, and a release or a stop of an earlier attempt changes nothing. A later attempt keeps the position of the earlier one in the queue, but its longest wait starts again. The queue answers a late question of an earlier attempt with `Inactive`. The host refuses its late step and its late answer (`AttemptReplaced`). The workflow of that attempt then ends and does not fail the run. Each write to the database also checks the attempt, so an earlier attempt that continues late cannot fail the run, store a page or finish the run. A call without a number comes from an earlier version of the Worker during a deploy. It works as in that version, so its late stop can still end the container of the next attempt. The host keeps the number in memory: after a restart of its object, a late stop can still end the container. The next attempt then runs its step one more time. A restarted instance has the attempt number of the instance that it replaces. When both run, the end of one frees the slot and the container of the other.
 
 Every fetch of an audited page runs in the audit runner container on the pinned outbound transport. The Worker never fetches the audited site. The answer of the container is untrusted: the Worker decodes it with the wire schemas and refuses an answer that changes the page limit, the discovered limit, the robots rules or the target, changes a robots rule, drops a known URL, adds a URL of another origin or of more than 2 048 bytes, or counts more than one page. A refused answer counts as a page that stopped the runner.
 
@@ -256,7 +263,7 @@ One independent review read the diff and the Elixir sources. Each finding was re
 | Medium | The `end` step did not run when a step failed after its retries | Fixed: `end` also on a failure; the trigger frees the slot and the container of a run that it fails |
 | Low | The order server function had no private headers | Fixed: the pipeline gives a marked answer the private headers |
 | Low | Bare URLs and the text of a finding stayed active in the Markdown export | Fixed: code spans and wider escaping |
-| Low | A queued run of a refunded order was started every 5 minutes | Fixed: `unfinishedRuns` returns a queued run only for a paid order |
+| Low | A queued run of a refunded order was started every 5 minutes | Fixed: `rescueRuns` returns a queued run only for a paid order |
 | Low | The web redirected to a URL from the API without a check | Fixed: only `checkout.stripe.com` |
 | Low | A form body without a length was read in full | Fixed: the read stops at the limit. The test also passes on the earlier code, which refused the body after the full read. |
 | Gap | The bound check compared only the number of robots rules | Fixed: each rule is compared |
