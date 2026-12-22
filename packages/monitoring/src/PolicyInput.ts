@@ -184,7 +184,7 @@ const checkProblem = (
 ): Problems => {
   if (
     profile === null ||
-    !isStablePolicyCheckpoint(check.id, profile) ||
+    !isStablePolicyCheckpoint(check.id, profile, baseline?.evidence.methodologyVersion ?? null) ||
     skippedInBaseline(baseline, profile, check.id)
   ) {
     return [{ field: "required_checks", code: "not_stable" }];
