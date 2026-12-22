@@ -14,7 +14,7 @@
     "title": "agentready.org AR-FIND-01",
     "url": "https://www.agentready.org/#reachable"
   },
-  "why": "robots.txt is the universal standard for telling crawlers what they can access. AI crawlers like GPTBot, ClaudeBot and Googlebot-Extended check this file first before crawling your site.",
+  "why": "robots.txt is the universal standard for telling crawlers what they can access. AI crawlers like GPTBot, ClaudeBot and OAI-SearchBot check this file first before crawling your site.",
   "references": [
     {
       "title": "Google robots.txt specification",

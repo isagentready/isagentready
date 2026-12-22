@@ -5936,6 +5936,20 @@
           "Het geverifieerde API-endpoint staat het cross-origin-verzoek zonder inloggegevens toe."
         ]
       }
+    },
+    {
+      "id": "scanner_meta_robots_tags_and_x_robots_22617213",
+      "context": null,
+      "msgid": "Meta robots tags and X-Robots-Tag headers control per-page indexing. Restrictive directives like noindex or nosnippet can keep your content out of search results and AI answers.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Meta robots-tags en X-Robots-Tag-headers regelen indexering per pagina. Restrictieve richtlijnen zoals noindex of nosnippet kunnen je content buiten zoekresultaten en AI-antwoorden houden."
+        ]
+      }
     }
   ]
 }

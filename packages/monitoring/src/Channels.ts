@@ -377,6 +377,27 @@ export const verifyEmailChannel = (
   });
 
 /**
+ * The verified e-mail channel that gets a token recovery. The access-managed
+ * channel comes first. A site with an access e-mail uses only the channel of
+ * that address. A site without an access e-mail falls back to its oldest
+ * verified e-mail channel.
+ */
+const recoveryChannel = (
+  accessEmailKey: string | null,
+  channels: ReadonlyArray<MonitoringChannelRow>,
+): Option.Option<MonitoringChannelRow> => {
+  const verifiedEmails = Arr.filter(
+    channels,
+    (candidate) => candidate.kind === "email" && candidate.status === "verified",
+  );
+  const access = Arr.findFirst(
+    verifiedEmails,
+    (candidate) => candidate.access_managed || candidate.target_key === accessEmailKey,
+  );
+  return accessEmailKey === null ? Option.orElse(access, () => Arr.head(verifiedEmails)) : access;
+};
+
+/**
  * Asks for a management-token recovery. The answer is the same for every
  * site id: only a verified site with a current ownership and a verified
  * e-mail channel gets a queue message, at most once per 5 minutes. Port of
@@ -395,10 +416,7 @@ export const requestRecovery = (
     if (site === null || site.status !== "verified" || !hasCurrentOwnership(site, now)) {
       return null;
     }
-    const channel = Arr.findFirst(
-      yield* monitoring.channels(site.id),
-      (candidate) => candidate.kind === "email" && candidate.status === "verified",
-    );
+    const channel = recoveryChannel(site.access_email_key, yield* monitoring.channels(site.id));
     if (Option.isNone(channel)) {
       return null;
     }

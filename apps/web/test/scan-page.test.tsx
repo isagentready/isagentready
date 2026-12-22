@@ -1399,10 +1399,10 @@ describe("contract 4.0", () => {
     const html = details(page(pageInput(stored(["1.2"]))), null);
     const plan = html.split('id="report-issues"')[1]?.split('id="category-results"')[0] ?? "";
     expect(plan).toMatch(
-      /data-next-fix-code=""[\s\S]*?# [^<]*robots\.txt[\s\S]*?User-agent:<\/span>(<!-- -->)? GPTBot/,
+      /data-next-fix-code=""[\s\S]*?# [^<]*robots\.txt[\s\S]*?User-agent:<\/span>(<!-- -->)? OAI-SearchBot/,
     );
     expect(plan).toMatch(/data-verify=""[\s\S]*?curl -sf https:\/\/example\.com\/robots\.txt/);
-    expect(plan).toContain("Expected: No Disallow: / rule applies to GPTBot");
+    expect(plan).toContain("Expected: No Disallow: / rule applies to OAI-SearchBot");
     expect(html).not.toContain("{domain}");
   });
 
