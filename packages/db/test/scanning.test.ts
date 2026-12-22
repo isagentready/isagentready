@@ -77,6 +77,27 @@ describe("Scanning.createScans", () => {
       }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("creates scans with the given ids, and reads them back in the order of the ids", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const a = yield* website("a.example");
+      const b = yield* website("b.example");
+      const created = yield* scanning.createScans(
+        [
+          { kind: "new", websiteId: a.id, id: "scan-2" },
+          { kind: "new", websiteId: b.id, id: "scan-1" },
+        ],
+        version,
+      );
+      expect(Arr.map(created, (scan) => [scan.id, scan.website_id])).toEqual([
+        ["scan-2", a.id],
+        ["scan-1", b.id],
+      ]);
+      expect(yield* scanning.getScans(["scan-2", "missing", "scan-1"])).toEqual(created);
+      expect(yield* scanning.getScans(["missing"])).toEqual([]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   // Two requests for one website race. The first batch wins; the second fails as a whole.
   it.effect("lets only one of two racing batches create the scan", () =>
     Effect.gen(function* () {
