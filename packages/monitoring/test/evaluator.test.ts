@@ -338,12 +338,22 @@ describe("Alert rules", () => {
     expect(alertKind(run("neutral", "info", true), run("failure", "critical"))).toBe("regression");
   });
 
+  it("stays silent after a repeated success and after a neutral run", () => {
+    expect(alertKind(null, run("neutral", "info", true))).toBe("methodology_changed");
+    expect(alertKind(run("success"), run("success"))).toBeNull();
+    expect(alertKind(run("neutral", "info"), run("success"))).toBeNull();
+    expect(alertKind(run("failure", "info"), run("neutral", "warning"))).toBeNull();
+    // A success can have a severity. The next failure is still the first one.
+    expect(alertKind(run("success", "warning"), run("failure", "warning"))).toBe("regression");
+  });
+
   it("names the MCP event and the idempotency key", () => {
     expect([
       mcpEventName("regression"),
       mcpEventName("recovery"),
       mcpEventName("ownership_lost"),
-    ]).toEqual(["monitoring.regression", "monitoring.recovery", null]);
+      mcpEventName("methodology_changed"),
+    ]).toEqual(["monitoring.regression", "monitoring.recovery", null, null]);
     expect(runAlertKey("r1", "recovery")).toBe("run:r1:recovery");
   });
 });
