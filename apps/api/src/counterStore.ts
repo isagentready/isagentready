@@ -4,8 +4,11 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import type { CounterStore } from "./scans/quota.ts";
 
-/** The storage of a Durable Object. */
-type DurableStorage = Effect.Success<typeof Cloudflare.DurableObjectState>["storage"];
+/** The storage of a Durable Object, or one transaction on it. */
+type DurableStorage = Pick<
+  Effect.Success<typeof Cloudflare.DurableObjectState>["storage"],
+  "get" | "put" | "delete" | "list"
+>;
 
 /**
  * The storage of a Durable Object as a `CounterStore`. The quota counters

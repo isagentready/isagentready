@@ -9,11 +9,14 @@ import type { QueryError } from "@isagentready/db/Errors";
 import { Leads } from "@isagentready/db/Leads";
 import { Scanning } from "@isagentready/db/Scanning";
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import { RequestQuota } from "../http/frame/rateLimit.ts";
+import { refundUnits, reserveUnits, type ScanQuota } from "../scans/quota.ts";
 import { publicWebsiteDomain } from "../scans/websiteDomain.ts";
 import { isFullUuid } from "./load.ts";
 import { ReportMailer } from "./services.ts";
@@ -100,42 +103,78 @@ const validateLead = (email: string, companyName: string): ReadonlyArray<FieldEr
 const mailKind = (status: "pending" | "completed"): "verification" | "access" =>
   status === "pending" ? "verification" : "access";
 
+/** Takes one unit of the hourly limit of a mailbox. The attempt id names the unit for a refund. */
+const takeMailboxUnit = (key: string, attemptId: string) =>
+  reserveUnits([{ key, limit: MAILS_PER_RECIPIENT_PER_HOUR }], attemptId, 1).pipe(
+    // The quota is a guard. When its object fails, the request goes on.
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterruptsOnly(cause),
+      (cause) =>
+        Effect.as(Effect.logWarning("Mailbox quota failed").pipe(Effect.annotateLogs({ cause })), {
+          _tag: "Allowed" as const,
+        }),
+    ),
+  );
+
+/** Gives the unit of the attempt back, at most one time. A failed refund leaves the unit spent. */
+const returnMailboxUnit = (key: string, attemptId: string) =>
+  refundUnits([{ key, limit: MAILS_PER_RECIPIENT_PER_HOUR }], attemptId).pipe(
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterruptsOnly(cause),
+      (cause) =>
+        Effect.logWarning("Mailbox quota refund failed").pipe(Effect.annotateLogs({ cause })),
+    ),
+  );
+
 /**
  * The hourly limit per mailbox, the durable request and the e-mail. A full
  * bucket gives the same answer, so the answer does not tell that the
- * address got e-mails.
+ * address got e-mails. The mailbox gets its unit back only when no e-mail of
+ * this request can still go out.
  */
 const sendReport = (
   scanId: string,
   lead: { readonly id: string; readonly email_key: string },
   input: ReportRequestInput,
-): Effect.Effect<ReportRequestOutcome, QueryError, RequestQuota | Scanning | ReportMailer> =>
+): Effect.Effect<
+  ReportRequestOutcome,
+  QueryError,
+  ScanQuota | SecureRandom.SecureRandom | Scanning | ReportMailer
+> =>
   Effect.gen(function* () {
-    const recipient = yield* (yield* RequestQuota).hit(
-      yield* mailboxBucket(lead.email_key),
-      MAILS_PER_RECIPIENT_PER_HOUR,
-    );
+    const bucket = yield* mailboxBucket(lead.email_key);
+    const attemptId = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+    const recipient = yield* takeMailboxUnit(bucket, attemptId);
     if (recipient._tag === "Denied") {
       return { status: "verification_sent" } as const;
     }
-    const request = yield* (yield* Scanning).requestReport({
-      scanId,
-      leadId: lead.id,
-      locale: input.locale,
-      site: input.source,
-    });
-    const sent = yield* (yield* ReportMailer)
-      .send({
-        requestId: request.id,
-        kind: mailKind(request.status),
-        leadId: request.lead_id,
-        locale: request.locale,
+    // Without the stored request, no e-mail goes out.
+    const request = yield* (yield* Scanning)
+      .requestReport({
+        scanId,
+        leadId: lead.id,
+        locale: input.locale,
+        site: input.source,
       })
+      .pipe(Effect.onError(() => returnMailboxUnit(bucket, attemptId)));
+    const sent = yield* (yield* ReportMailer)
+      .send(
+        {
+          requestId: request.id,
+          kind: mailKind(request.status),
+          leadId: request.lead_id,
+          locale: request.locale,
+        },
+        attemptId,
+      )
       .pipe(Effect.result);
     if (sent._tag === "Failure") {
       yield* Effect.logError("Could not enqueue report email").pipe(
         Effect.annotateLogs({ reason: sent.failure.reason }),
       );
+      if (sent.failure.neverSent === true) {
+        yield* returnMailboxUnit(bucket, attemptId);
+      }
       return { status: "delivery_failed" } as const;
     }
     return { status: "verification_sent" } as const;
@@ -147,7 +186,7 @@ export const requestReport = (
 ): Effect.Effect<
   ReportRequestOutcome,
   QueryError,
-  RequestQuota | Scanning | Leads | ReportMailer
+  RequestQuota | ScanQuota | SecureRandom.SecureRandom | Scanning | Leads | ReportMailer
 > =>
   Effect.gen(function* () {
     const quota = yield* RequestQuota;

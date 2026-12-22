@@ -31,13 +31,18 @@ import { completedWorkflowScan, completeResult } from "./support/results.ts";
 import { RequestQuota } from "../src/http/frame/rateLimit.ts";
 import { scanPageLimits } from "../src/http/handlers/scanPageHandlers.ts";
 import { loadScanPage } from "../src/scanPage/load.ts";
-import { mailboxOf } from "../src/scanPage/reportRequest.ts";
+import { mailboxOf, requestReport } from "../src/scanPage/reportRequest.ts";
+import { ReportDeliveryFailed } from "../src/scanPage/services.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
 import { makeRecorder, nextTurn, type Recorder, testServices } from "./support/harness.ts";
 
 const BASE = "https://api.example";
 
-const services = (recorder: Recorder, open: Ref.Ref<boolean>, failMail: boolean) =>
+const services = (
+  recorder: Recorder,
+  open: Ref.Ref<boolean>,
+  failMail: ReportDeliveryFailed | undefined,
+) =>
   Layer.mergeAll(
     testServices(recorder, { failMail }),
     memoryRequestQuota(new Map()),
@@ -47,14 +52,12 @@ const services = (recorder: Recorder, open: Ref.Ref<boolean>, failMail: boolean)
 
 const run = <A, E>(
   body: (recorder: Recorder) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof services>>>,
-  options: { readonly failMail?: boolean } = {},
+  options: { readonly failMail?: ReportDeliveryFailed } = {},
 ) =>
   Effect.gen(function* () {
     const recorder = yield* makeRecorder;
     const open = yield* Ref.make(true);
-    return yield* body(recorder).pipe(
-      Effect.provide(services(recorder, open, options.failMail === true)),
-    );
+    return yield* body(recorder).pipe(Effect.provide(services(recorder, open, options.failMail)));
   });
 
 const get = (path: string, ip = "198.51.100.7") =>
@@ -695,7 +698,71 @@ describe("POST /internal/web/report-requests", () => {
             yield* json(yield* post("/internal/web/report-requests", form(id, "a@b.co"))),
           ).toEqual({ status: "delivery_failed" });
         }),
-      { failMail: true },
+      { failMail: new ReportDeliveryFailed({ reason: "queue_unavailable" }) },
+    ),
+  );
+
+  /** Sends 6 requests of one mailbox while the outbox fails. The limit is 5. */
+  const answersOfFailures = (failMail: ReportDeliveryFailed) =>
+    run(
+      () =>
+        Effect.gen(function* () {
+          const id = yield* seedScan("report.example", "completed");
+          const answers: Array<unknown> = [];
+          for (let index = 0; index < 6; index += 1) {
+            const answer = yield* post("/internal/web/report-requests", form(id, "a@b.co"));
+            answers.push(field(yield* json(answer), "status"));
+          }
+          return answers;
+        }),
+      { failMail },
+    );
+
+  it.effect("gives the mailbox unit back when the outbox refuses the message", () =>
+    Effect.gen(function* () {
+      const failure = new ReportDeliveryFailed({ reason: "queue_unavailable", neverSent: true });
+      expect(yield* answersOfFailures(failure)).toEqual(Arr.makeBy(6, () => "delivery_failed"));
+    }),
+  );
+
+  it.effect("keeps the mailbox unit spent when the message can still go out", () =>
+    Effect.gen(function* () {
+      const failure = new ReportDeliveryFailed({ reason: "queue_unavailable" });
+      expect(yield* answersOfFailures(failure)).toEqual([
+        ...Arr.makeBy(5, () => "delivery_failed"),
+        "verification_sent",
+      ]);
+    }),
+  );
+
+  it.effect("gives the mailbox unit back when the database does not store the request", () =>
+    run((recorder) =>
+      Effect.gen(function* () {
+        const scanId = yield* seedScan("report.example", "completed");
+        const scanning = yield* Scanning;
+        const failure = new DatabaseError({ operation: "requestReport", message: "failed" });
+        const request = requestReport({
+          ip: "192.0.2.1",
+          scanId,
+          domain: "report.example",
+          email: "a@b.co",
+          companyName: "",
+          locale: "en",
+          source: "isagentready",
+        });
+        for (let index = 0; index < 5; index += 1) {
+          const failed = yield* request.pipe(
+            Effect.provideService(Scanning, {
+              ...scanning,
+              requestReport: () => Effect.fail(failure),
+            }),
+            Effect.flip,
+          );
+          expect(failed).toBe(failure);
+        }
+        yield* request;
+        expect(yield* Ref.get(recorder.mails)).toHaveLength(1);
+      }),
     ),
   );
 

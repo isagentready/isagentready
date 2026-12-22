@@ -250,7 +250,11 @@ const workflowDouble = (
 
 export const testServices = (
   recorder: Recorder,
-  options: { readonly failStart?: boolean; readonly failMail?: boolean } = {},
+  options: {
+    readonly failStart?: boolean;
+    /** The failure of each report e-mail. */
+    readonly failMail?: ReportDeliveryFailed | undefined;
+  } = {},
 ): Layer.Layer<TestServices> =>
   Layer.mergeAll(
     Layer.succeed(ProgressSink, {
@@ -311,8 +315,8 @@ export const testServices = (
     ),
     Layer.succeed(ReportMailer, {
       send: (mail) =>
-        options.failMail === true
-          ? Effect.fail(new ReportDeliveryFailed({ reason: "test" }))
+        options.failMail !== undefined
+          ? Effect.fail(options.failMail)
           : Ref.update(recorder.mails, (all) => [...all, mail]),
     }),
   ).pipe(

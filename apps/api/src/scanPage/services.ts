@@ -6,7 +6,11 @@ import * as Schema from "effect/Schema";
 /** The verification e-mail of a report request could not be sent. */
 export class ReportDeliveryFailed extends Schema.TaggedError<ReportDeliveryFailed>()(
   "@isagentready/api/ReportDeliveryFailed",
-  { reason: Schema.String },
+  {
+    reason: Schema.String,
+    /** True when no message of the attempt went out or can still go out. */
+    neverSent: Schema.optionalKey(Schema.Boolean),
+  },
 ) {}
 
 /** The request of one report, as the e-mail needs it. */
@@ -24,5 +28,11 @@ export interface ReportRequestMail {
  */
 export class ReportMailer extends Context.Service<
   ReportMailer,
-  { readonly send: (mail: ReportRequestMail) => Effect.Effect<void, ReportDeliveryFailed> }
+  {
+    /** With an attempt id, a failure tells whether the message can still go out (`neverSent`). */
+    readonly send: (
+      mail: ReportRequestMail,
+      attemptId?: string,
+    ) => Effect.Effect<void, ReportDeliveryFailed>;
+  }
 >()("@isagentready/api/ReportMailer") {}
