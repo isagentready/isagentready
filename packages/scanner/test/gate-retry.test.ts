@@ -78,4 +78,21 @@ describe("the homepage retry of the gate", () => {
       expect(result.status).toBe(403);
     }),
   );
+
+  it.effect("keeps the first answer when the second is a fatal error", () =>
+    Effect.gen(function* () {
+      const lost = new TransportError({ reason: "nxdomain" });
+      expect(yield* statusUnder("2027-01", [challenge, lost])).toEqual({ status: 403, fetches: 2 });
+      // A recoverable first error runs the checkers on an empty page (status 0).
+      const closed = new TransportError({ reason: "closed" });
+      expect(yield* statusUnder("2027-01", [closed, lost])).toEqual({ status: 0, fetches: 2 });
+    }),
+  );
+
+  it.effect("does not retry a fatal first error", () =>
+    Effect.gen(function* () {
+      const lost = new TransportError({ reason: "nxdomain" });
+      expect((yield* Effect.exit(statusUnder("2027-01", [lost, ok])))._tag).toBe("Failure");
+    }),
+  );
 });

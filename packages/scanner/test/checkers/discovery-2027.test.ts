@@ -332,14 +332,24 @@ describe("1.2 with linked paths", () => {
     }),
   );
 
-  it.effect("names no rule that the full matcher does not confirm", () =>
+  it.effect("reads each rule of the group for a path with percent-encoded characters", () =>
     Effect.gen(function* () {
-      const body = "User-agent: *\nDisallow: /news/\nAllow: /news/a";
-      const [next] = yield* both(page('<a href="/news/%61">A</a>'), robotsOnly(robots(body)));
-      const crawlers = checkpoint(next, "1.2");
-      expect(crawlers.recommendation_bindings ?? {}).not.toHaveProperty("example_rule");
-      expect(observedOf(next)["covered_paths"]).toEqual([
-        { path: null, rule: null, agents: agents },
+      const allowed = "User-agent: *\nDisallow: /news/\nAllow: /news/a";
+      const [open] = yield* both(page('<a href="/news/%61">A</a>'), robotsOnly(robots(allowed)));
+      expect(checkpoint(open, "1.2").status).toBe("pass");
+      const blocked = "User-agent: *\nDisallow: /news";
+      const [closed] = yield* both(page('<a href="/%6Eews">A</a>'), robotsOnly(robots(blocked)));
+      expect(checkpoint(closed, "1.2").status).toBe("partial");
+      expect(observedOf(closed)["covered_paths"]).toEqual([
+        { path: "/%6Eews", rule: "disallow /news", agents: agents },
+      ]);
+      const unicode = "User-agent: *\nDisallow: /caf\u00e9";
+      const [accent] = yield* both(
+        page('<a href="/caf%C3%A9/menu">Menu</a>'),
+        robotsOnly(robots(unicode)),
+      );
+      expect(observedOf(accent)["covered_paths"]).toEqual([
+        { path: "/caf%C3%A9/menu", rule: "disallow /caf\u00e9", agents: agents },
       ]);
     }),
   );

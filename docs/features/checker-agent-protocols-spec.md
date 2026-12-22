@@ -6,7 +6,7 @@ Category 4 contributes 15% of the stable-core overall score when applicable surf
 
 The façade parses HTML once, derives the base URL and domain, starts ordered protocol probe tasks, applies a 14 second inner budget, assembles results in numeric order, and totals scores. Protocol behavior is owned by focused modules under `lib/isagentready/scanning/checkers/agent_protocols/`:
 
-- `WebMCP`: 4.1, 4.7, and 4.9, including at most five same-origin scripts of at most 500,000 bytes each.
+- `WebMCP`: 4.1, 4.7, and 4.9, including at most five same-origin scripts of at most 500,000 bytes each. The rule applies to the URL in the page: a script URL of the site that redirects to another origin still counts, because the browser runs it as a script of the page.
 - `A2A`: 4.3 and the parsed Agent Card reused by commerce.
 - `MCP`: 4.4 and 4.18.
 - `OpenAPI`: 4.5 and 4.17, with one fetched document reused for quality scoring.

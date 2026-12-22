@@ -552,9 +552,8 @@ type PrefixedRule = readonly [RobotRule, string];
 
 /**
  * A linked path that robots.txt disallows for an agent, with the rule that
- * decides it. Both are `null` when the scan counts the path as covered
- * without a confirmed rule: the rule limit of a group, the work budget (the
- * conservative result), or a match that the full matcher does not confirm.
+ * decides it. Both are `null` when a limit decides: the rule limit of a group
+ * or the work budget (the conservative result).
  */
 export type CoveredPath = {
   readonly path: string | null;
@@ -564,19 +563,25 @@ export type CoveredPath = {
 /** The result of a limit: covered, without a known path or rule. */
 const coveredByLimit: CoveredPath = { path: null, rule: null };
 
+/** A path with a percent sign or a character outside ASCII: the matcher normalizes it. */
+const normalizedPath = /[%\u0080-\uffff]/;
+
 /**
  * The covered path when the rules disallow `path`, else `undefined`. A rule
- * can match only a path that starts with its literal start, so the matcher
- * reads only those rules. Each full match takes its work from the budget;
- * past the budget the path counts as covered (the conservative result).
+ * can match a plain ASCII path only when the path starts with the literal
+ * start of the rule, so the matcher reads only those rules. For another path
+ * the matcher normalizes octets (RFC 9309, section 2.2.2), so it reads all
+ * rules of the group. Each match takes its work from the budget; past the
+ * budget the path counts as covered (the conservative result).
  */
 const coversPath = (
   rules: ReadonlyArray<PrefixedRule>,
   path: string,
   budget: WorkBudget,
 ): CoveredPath | undefined => {
+  const normalized = normalizedPath.test(path);
   const candidates = Arr.flatMap(rules, ([rule, prefix]) =>
-    Str.startsWith(path, prefix) ? [rule] : [],
+    normalized || Str.startsWith(path, prefix) ? [rule] : [],
   );
   budget.left -= Arr.reduce(
     candidates,
@@ -586,44 +591,10 @@ const coversPath = (
   if (budget.left < 0) {
     return coveredByLimit;
   }
-  const [directive] =
-    candidates.length > 0 ? effectiveRobotRule(candidates, path) : ["allow", null];
-  return directive === "disallow" ? confirmedRule(rules, path, budget) : undefined;
-};
-
-/** A path with a percent sign or a character outside ASCII: the matcher normalizes it. */
-const normalizedPath = /[%\u0080-\uffff]/;
-
-/**
- * The evidence of a covered path. The literal start of a rule is exact for a
- * plain ASCII path. For another path the matcher normalizes octets, so only a
- * match over all rules of the group can name the deciding rule (RFC 9309,
- * section 2.2.2). When that match does not confirm the rule, or the budget
- * ends, the path stays covered without evidence: the decision does not change.
- */
-const confirmedRule = (
-  rules: ReadonlyArray<PrefixedRule>,
-  path: string,
-  budget: WorkBudget,
-): CoveredPath => {
-  const all = Arr.map(rules, ([rule]) => rule);
-  if (normalizedPath.test(path)) {
-    budget.left -= Arr.reduce(
-      all,
-      0,
-      (total, [, pattern]) => total + pattern.length * (path.length + 1),
-    );
-  }
-  const candidates = normalizedPath.test(path)
-    ? all
-    : Arr.flatMap(rules, ([rule, prefix]) => (Str.startsWith(path, prefix) ? [rule] : []));
-  if (budget.left < 0) {
-    return coveredByLimit;
-  }
   const [directive, pattern] = effectiveRobotRule(candidates, path);
   return directive === "disallow" && pattern !== null
     ? { path, rule: `disallow ${pattern}` }
-    : coveredByLimit;
+    : undefined;
 };
 
 /** A path of the evidence, cut at the path limit of the policy evidence. */
