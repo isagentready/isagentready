@@ -31,7 +31,11 @@ const hostile = [
   "%{url} and %{name} and %{origin}",
   "| table | row |\n---\n> quote",
   "right-to-left \u202e override and zero width \u200b space\u2028next line",
+  "tag characters \u{E0069}\u{E0067}\u{E006E} and a selector \u{E0100} stay visible",
 ];
+
+/** True when a text holds a tag character or a supplement variation selector. */
+const rawTag = (text: string): boolean => /[\u{E0000}-\u{E0FFF}]/u.test(text);
 
 /** A scan whose checkpoint texts and bindings come from a hostile site. */
 const hostileScan = (value: string): StoredScan => {
@@ -205,6 +209,7 @@ describe("markdown", () => {
       expect(line).not.toMatch(/^- injected item/u);
     }
     expect(rawControl(markdown)).toBe(false);
+    expect(rawTag(markdown)).toBe(false);
     expect(markdown).not.toContain("<script>");
     expect(markdown).not.toContain("](javascript:");
     expect(renderMarkdown(v3(hostileScan(value)))).toBe(markdown);
@@ -435,6 +440,7 @@ describe("prompt", () => {
     expect(instructions).not.toContain("%{url}");
     expect(rawControl(instructions)).toBe(false);
     expect(rawControl(prompt)).toBe(false);
+    expect(rawTag(prompt)).toBe(false);
     expect(count(prompt, /BEGIN_UNTRUSTED_SITE_DATA_/gu)).toBe(
       count(prompt, /END_UNTRUSTED_SITE_DATA_/gu),
     );

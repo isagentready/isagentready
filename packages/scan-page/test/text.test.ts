@@ -4,8 +4,14 @@ import * as Arr from "effect/Array";
 import * as Str from "effect/String";
 import { boundedOptional, boundedText, visibleText } from "../src/text.ts";
 
+const hex4 = (value: number): string =>
+  `\\u${Str.padStart(4, "0")(Str.toUpperCase(value.toString(16)))}`;
+
+/** The escape of a code point: a surrogate pair of escapes above U+FFFF. */
 const escapeHex = (codePoint: number): string =>
-  `\\u${Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)))}`;
+  codePoint <= 0xffff
+    ? hex4(codePoint)
+    : `${hex4(0xd800 + Math.floor((codePoint - 0x10000) / 0x400))}${hex4(0xdc00 + ((codePoint - 0x10000) % 0x400))}`;
 
 const expectedVisibleChar = (codePoint: number): string => {
   if (codePoint === 0x09 || codePoint === 0x0a) {
@@ -56,6 +62,11 @@ describe("visibleText", () => {
     expect(visibleText("😀\u0000\r\n\t\u202E𝔘\uD800\uFEFF")).toBe(
       "😀\\u0000\n\t\\u202E𝔘\uD800\\uFEFF",
     );
+  });
+
+  it("pins the ends of the tag character range independently of the exported table", () => {
+    expect(visibleText("a\u{E0000}b\u{E0FFF}c")).toBe("a\\uDB40\\uDC00b\\uDB43\\uDFFFc");
+    expect(visibleText("a\u{DFFFF}b\u{E1000}c")).toBe("a\u{DFFFF}b\u{E1000}c");
   });
 
   it("pins all required unsafe ranges independently of the exported table", () => {

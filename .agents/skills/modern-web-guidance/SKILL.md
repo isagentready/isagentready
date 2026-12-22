@@ -21,7 +21,7 @@ Run `modern-web-guidance` directly with `npx` using a **2-5 word action-oriented
 - **Example**: Search `"light dismiss dialog"` or `"responsive data table"`, **not** `"dialog"` (too terse), `"responsive table dark mode"` (compound, split into two searches), or `"close React settings modal on outside click"` (framework/app noise).
 
 ```sh
-npx -y modern-web-guidance@latest search "<query>" --skill-version 2026_12_03-43a3eefc
+npx -y modern-web-guidance@1.0.5 search "<query>" --skill-version 2026_12_03-43a3eefc
 ```
 
 > **Note**: Returns `[{ "id", "description" }, ...]`. Judge results by their `description` fields:
@@ -35,7 +35,7 @@ npx -y modern-web-guidance@latest search "<query>" --skill-version 2026_12_03-43
 Once you have relevant `id`(s) from the search results, call `retrieve` to get the full guide(s), including both specific use-case guides that match your task and any broader discipline guide (e.g., `html`, `css`, `js`, `forms`, `accessibility`, `color`, `performance`, `security`) that applies. You can pass multiple IDs separated by commas.
 
 ```sh
-npx -y modern-web-guidance@latest retrieve "<id>"
+npx -y modern-web-guidance@1.0.5 retrieve "<id>"
 ```
 
 If `retrieve` saves large output (> 9.5 KB) to a temporary file to prevent truncation, read that file path in full using your file-reading tool (reading remaining line ranges if needed); do not use `cat` or `head`.
@@ -56,7 +56,7 @@ Before concluding, cross-check your implementation against the retrieved guide(s
 > **Note**: `legacy-scan` scans for a curated subset (~20% of the guidance corpus).
 
 ```sh
-npx -y modern-web-guidance@latest legacy-scan <path> --json
+npx -y modern-web-guidance@1.0.5 legacy-scan <path> --json
 ```
 
 1. Scan: Run `legacy-scan <path> --json` to detect legacy web platform patterns across the project or directory.
@@ -67,7 +67,7 @@ npx -y modern-web-guidance@latest legacy-scan <path> --json
 
 ## Using npx / pnpx
 
-- **Runner & Permissions**: Prefer `pnpx` over `npx` if `pnpm` is available (`pnpx` does not use `-y`); on Windows, use `npx.cmd`. When requesting tool permissions, allowlist `npx -y modern-web-guidance@latest *` (or `pnpx modern-web-guidance@latest *`) specifically, never bare `npx *` or `pnpx *`.
+- **Runner & Permissions**: Prefer `pnpx` over `npx` if `pnpm` is available (`pnpx` does not use `-y`); on Windows, use `npx.cmd`. When requesting tool permissions, allowlist `npx -y modern-web-guidance@1.0.5 *` (or `pnpx modern-web-guidance@1.0.5 *`) specifically, never bare `npx *` or `pnpx *`.
 - **Sandboxes & Network**: Fetching `modern-web-guidance` requires outbound network access. In sandboxed or approval-gated environments (e.g., Codex, Claude Code), **proactively request approval/allowlisting with network access BEFORE the first execution** to avoid timeouts, and set `NPM_CONFIG_CACHE=/tmp/npm-cache` if `~/.npm` is read-only.
 - **Offline**: If the command hangs due to being offline, retry with `npx --offline …`.
 

@@ -236,3 +236,19 @@ describe("the MCP endpoint and the A2A interface (review findings)", () => {
     ),
   );
 });
+
+describe("JSON-RPC method names", () => {
+  it.effect("answers -32601 for a name of the object prototype", () =>
+    run(
+      Effect.gen(function* () {
+        for (const method of ["constructor", "hasOwnProperty", "__proto__", "toString"]) {
+          const answer = yield* call("POST", "/mcp", { jsonrpc: "2.0", id: 1, method, params: {} });
+          expect(answer.status).toBe(200);
+          expect(answer.body).toMatchObject({
+            error: { code: -32_601, message: `Method not found: ${method}` },
+          });
+        }
+      }),
+    ),
+  );
+});

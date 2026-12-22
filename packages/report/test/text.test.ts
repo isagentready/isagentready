@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import {
   hasUnsafeCharacter,
@@ -8,8 +10,14 @@ import {
   unsafeRanges,
 } from "../src/text.ts";
 
+const hex4 = (value: number): string =>
+  `\\u${Str.padStart(4, "0")(Str.toUpperCase(value.toString(16)))}`;
+
+/** The escape of a code point: a surrogate pair of escapes above U+FFFF. */
 const escapeHex = (codePoint: number): string =>
-  `\\u${Str.padStart(4, "0")(Str.toUpperCase(codePoint.toString(16)))}`;
+  codePoint <= 0xffff
+    ? hex4(codePoint)
+    : `${hex4(0xd800 + Math.floor((codePoint - 0x10000) / 0x400))}${hex4(0xdc00 + ((codePoint - 0x10000) % 0x400))}`;
 
 describe("report text sanitization", () => {
   it("keeps clean ASCII strings unchanged", () => {
@@ -27,6 +35,15 @@ describe("report text sanitization", () => {
     // A ZWJ emoji sequence contains U+200D, which is in unsafeRanges.
     expect(hasUnsafeCharacter("👨‍👩‍👧‍👦")).toBe(true);
     expect(neutralizeControls("👨\u200D👩")).toBe("👨\\u200D👩");
+  });
+
+  it("writes a tag character as a surrogate pair of escapes", () => {
+    expect(neutralizeControls("a\u{E0069}b")).toBe("a\\uDB40\\uDC69b");
+    expect(hasUnsafeCharacter("a\u{E0069}b")).toBe(true);
+    const decoded = Schema.decodeResult(Schema.fromJsonString(Schema.String))(
+      `"${neutralizeControls("\u{E0069}")}"`,
+    );
+    expect(Result.getOrNull(decoded)).toBe("\u{E0069}");
   });
 
   it("leaves lone surrogates untouched", () => {
@@ -76,6 +93,11 @@ describe("report text sanitization", () => {
       "😀\\u0000\\u000A\\u000D\\u202E𝔘\\uFEFF",
     );
     expect(hasUnsafeCharacter("😀\u200B𝔘")).toBe(true);
+  });
+
+  it("pins the ends of the tag character range independently of the exported table", () => {
+    expect(neutralizeControls("a\u{E0000}b\u{E0FFF}c")).toBe("a\\uDB40\\uDC00b\\uDB43\\uDFFFc");
+    expect(neutralizeControls("a\u{DFFFF}b\u{E1000}c")).toBe("a\u{DFFFF}b\u{E1000}c");
   });
 
   it("pins all required unsafe ranges independently of the exported table", () => {
