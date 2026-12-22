@@ -5,6 +5,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
 import {
   checkpoints,
   isStableCheckpoint,
@@ -15,6 +16,7 @@ import {
   scannerCheckpointIds,
   storedProfile,
 } from "@isagentready/scanner/methodology";
+import { methodology202701, version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { fieldOf, isInteger } from "./Values.ts";
 
 export const STABLE_CORE = "stable_core";
@@ -64,12 +66,36 @@ export const storedScore = (scan: ScoredScan, name: string): number | null => {
     : integerOr(fieldOf(storedProfile(scan.profileResults, profile), "score"), null);
 };
 
-/** True when a policy of the profile can require the checkpoint. Port of `stable_checkpoint?/2`. */
-export const isStablePolicyCheckpoint = (id: unknown, name: string): boolean => {
+/** The checkpoint ids of a scan under `2027-01`. */
+const ids202701: ReadonlySet<string> = new Set(
+  Arr.map(version202701.checkpoints, (checkpoint) => checkpoint.id),
+);
+
+/** The checkpoint ids of each profile of `2027-01`. It has no `agentic_commerce`. */
+const members202701: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Arr.map(Rec.toEntries(version202701.profiles), ([name, ids]) => [name, new Set(ids)] as const),
+);
+
+/**
+ * True when a policy of the profile can require the checkpoint. Port of
+ * `stable_checkpoint?/2`. The methodology of the baseline gives the members
+ * of a profile: a check without a result in later scans always fails.
+ */
+export const isStablePolicyCheckpoint = (
+  id: unknown,
+  name: string,
+  methodologyVersion: string | null,
+): boolean => {
+  const is202701 = methodologyVersion === methodology202701;
   if (name !== STABLE_CORE) {
-    return isStableCheckpoint(id, name);
+    return is202701
+      ? typeof id === "string" && members202701.get(name)?.has(id) === true
+      : isStableCheckpoint(id, name);
   }
   if (typeof id !== "string" || !Arr.contains(scannerCheckpointIds(), id)) {
+    return false;
+  }
+  if (is202701 && !ids202701.has(id)) {
     return false;
   }
   const metadata = checkpoints().get(id);

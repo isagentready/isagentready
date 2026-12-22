@@ -211,14 +211,41 @@ describe("Policy profiles", () => {
     }
   });
 
+  it("accepts the checks of the methodology of the baseline", () => {
+    const required = (id: string, name: string, methodologyVersion: string) =>
+      problems({
+        params: { ...params, profile: name, required_checks: [{ id, minimum_status: "pass" }] },
+        baseline: {
+          ...baseline,
+          evidence: {
+            ...evidence,
+            methodologyVersion,
+            profileResults: { [name]: { score: 80, applicable: true, state: "scored" } },
+          },
+        },
+      });
+    const refused = ["required_checks:not_stable"];
+    // 1.11 and 2.1 have no result in a scan under 2027-01.
+    expect(required("1.11", "ai_search_visibility", "2026-10-30")).toEqual([]);
+    expect(required("1.11", "ai_search_visibility", "2027-01")).toEqual(refused);
+    expect(required("2.1", "stable_core", "2026-10-30")).toEqual([]);
+    expect(required("2.1", "stable_core", "2027-01")).toEqual(refused);
+    // 1.2 is new in the profile. The semantic structure is a new checkpoint.
+    expect(required("1.2", "browser_agent_usability", "2026-10-30")).toEqual(refused);
+    expect(required("1.2", "browser_agent_usability", "2027-01")).toEqual([]);
+    expect(required("ia.semantic-structure", "browser_agent_usability", "2027-01")).toEqual([]);
+  });
+
   it("refuses an unknown id in every profile", () => {
     for (const name of profileNames()) {
-      expect([name, isStablePolicyCheckpoint("99.99", name)]).toEqual([name, false]);
-      expect([name, isStablePolicyCheckpoint(null, name)]).toEqual([name, false]);
+      for (const version of ["2026-10-30", "2027-01"]) {
+        expect([name, isStablePolicyCheckpoint("99.99", name, version)]).toEqual([name, false]);
+        expect([name, isStablePolicyCheckpoint(null, name, version)]).toEqual([name, false]);
+      }
     }
-    expect(isStablePolicyCheckpoint("1.1", "stable_core")).toBe(true);
+    expect(isStablePolicyCheckpoint("1.1", "stable_core", "2026-10-30")).toBe(true);
     // A core check that another profile does not map, and a check that no scan gives any more.
-    expect(isStablePolicyCheckpoint("3.1", "api_tool_readiness")).toBe(false);
-    expect(isStablePolicyCheckpoint("2.5", "stable_core")).toBe(false);
+    expect(isStablePolicyCheckpoint("3.1", "api_tool_readiness", "2026-10-30")).toBe(false);
+    expect(isStablePolicyCheckpoint("2.5", "stable_core", "2026-10-30")).toBe(false);
   });
 });

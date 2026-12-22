@@ -139,12 +139,15 @@ describe("Baseline options", () => {
   });
 
   it("offers each stable check in number order and selects no failed check", () => {
-    const options = checkOptions([
-      checkpoint("1.3", "fail"),
-      checkpoint("1.1", "partial"),
-      checkpoint("99.1", "pass"),
-      { ...checkpoint("1.2", "pass"), name: "Name", category: "discovery" },
-    ]);
+    const options = checkOptions(
+      [
+        checkpoint("1.3", "fail"),
+        checkpoint("1.1", "partial"),
+        checkpoint("99.1", "pass"),
+        { ...checkpoint("1.2", "pass"), name: "Name", category: "discovery" },
+      ],
+      "2026-10-30",
+    );
     expect(options).toEqual([
       {
         id: "1.1",
@@ -172,7 +175,10 @@ describe("Baseline options", () => {
       },
     ]);
     const ids = ["3.10", "1.13", "3.9", "1.2", "3.11", "1.1", "2.1"];
-    const sorted = checkOptions(Arr.map(ids, (id) => checkpoint(id, "pass")));
+    const sorted = checkOptions(
+      Arr.map(ids, (id) => checkpoint(id, "pass")),
+      "2026-10-30",
+    );
     expect(Arr.map(sorted, (option) => option.id)).toEqual([
       "1.1",
       "1.2",
@@ -182,7 +188,9 @@ describe("Baseline options", () => {
       "3.10",
       "3.11",
     ]);
-    expect(checkOptions([checkpoint("1.1", "skip"), checkpoint("1.2", "missing")])).toEqual([]);
+    expect(
+      checkOptions([checkpoint("1.1", "skip"), checkpoint("1.2", "missing")], "2026-10-30"),
+    ).toEqual([]);
   });
 
   it.effect("marks a baseline as old after 30 days, not at 30 days", () =>

@@ -59,6 +59,7 @@ const compareChecks = (left: CheckOption, right: CheckOption): -1 | 0 | 1 => {
 /** The selectable checks of a scan. Port of `check_options/1`. */
 export const checkOptions = (
   checkpoints: ReadonlyArray<EvaluatedCheckpoint>,
+  methodologyVersion: string | null,
 ): ReadonlyArray<CheckOption> =>
   Arr.sort(
     Arr.flatMap(checkpoints, (checkpoint) => {
@@ -66,7 +67,7 @@ export const checkOptions = (
         (checkpoint.status === "pass" ||
           checkpoint.status === "partial" ||
           checkpoint.status === "fail") &&
-        isStablePolicyCheckpoint(checkpoint.checkpointId, STABLE_CORE);
+        isStablePolicyCheckpoint(checkpoint.checkpointId, STABLE_CORE, methodologyVersion);
       const selectable = checkpoint.status === "pass" || checkpoint.status === "partial";
       return visible
         ? [
@@ -107,7 +108,7 @@ export const eligibleBaselines = (
           scan,
           profile: STABLE_CORE,
           stale: now - (scan.completed_at ?? now) > OLD_SCAN_MS,
-          checks: checkOptions(evidence.checkpoints),
+          checks: checkOptions(evidence.checkpoints, evidence.methodologyVersion),
         })),
     );
   });
