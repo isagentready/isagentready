@@ -38,15 +38,20 @@ import {
   RequestQuota,
   RequestLimits,
 } from "./rateLimit.ts";
+import { clientKey } from "./clientKey.ts";
 import { REQUEST_ID_HEADER, requestId } from "./requestId.ts";
 import { routePath } from "./routePath.ts";
 
 /** The default of `Plug.Conn` for a response without its own `cache-control`. */
 export const DEFAULT_CACHE_CONTROL = "max-age=0, private, must-revalidate";
 
-/** The client address that Cloudflare saw (`RateLimiter.client_ip/1` read `fly-client-ip`). */
+/**
+ * The limit key of the client address that Cloudflare saw
+ * (`RateLimiter.client_ip/1` read `fly-client-ip`): an IPv6 address counts
+ * by its /64 prefix (`clientKey.ts`).
+ */
 export const clientIp = (request: HttpServerRequest.HttpServerRequest): string =>
-  request.headers["cf-connecting-ip"] ?? "unknown";
+  clientKey(request.headers["cf-connecting-ip"]);
 
 const isNotFound = (error: unknown): boolean =>
   error instanceof HttpServerError.HttpServerError && error.reason._tag === "RouteNotFound";

@@ -394,7 +394,7 @@ Dit document is gebaseerd op uitgebreid onderzoek van:
 | te.2 | Training crawler blocking | Parse robots.txt voor Disallow regels voor 8 training crawlers (GPTBot, CCBot, Google-Extended, Bytespider, ClaudeBot, meta-externalagent, Amazonbot, Applebot-Extended). |
 | te.3 | TDMRep declaration | `GET /.well-known/tdmrep.json`. Rapporteer aanwezigheid van W3C TDM Reservation Protocol policies. |
 | te.4 | ai.txt policy | `GET /ai.txt`. Rapporteer of een ai.txt usage policy bestaat. |
-| te.5 | Web Bot Auth signature directory | `GET /.well-known/http-message-signatures-directory`. Rapporteer of de site een Web Bot Auth key directory publiceert (Cloudflare proposal voor HTTP message signature verificatie). |
+| te.5 | Web Bot Auth signature directory | `GET /.well-known/http-message-signatures-directory`. Rapporteer of de site een Web Bot Auth key directory publiceert (IETF-werkgroep webbotauth, `draft-ietf-webbotauth-httpsig-protocol`). |
 
 Retired 2.5, Retired 3.8, Retired 3.16, Retired 4.2 en Retired 4.8 blijven alleen
 leesbaar voor historische snapshots. WebMCP-outcomes zijn experimenteel en niet gescoord. De

@@ -262,6 +262,24 @@ const make = Effect.gen(function* () {
   ];
 
   /**
+   * Deletes each channel that the access e-mail does not manage, when a
+   * recovery gives the site another access e-mail. The new owner adds the
+   * channels again, and the deleted rows free the channel limit and the
+   * targets. A recovery with the same access e-mail keeps the channels.
+   */
+  const removeFormerChannels = (
+    siteId: string,
+    formerEmailKey: string | null,
+    emailKey: string,
+  ): ReadonlyArray<AccessStatement> =>
+    formerEmailKey === emailKey
+      ? []
+      : [
+          sql`DELETE FROM monitoring_channels
+              WHERE monitored_site_id = ${siteId} AND access_managed = 0`,
+        ];
+
+  /**
    * Consumes the request once, then its assertion. The request must still
    * belong to the subject and purpose of the clause.
    */
@@ -570,6 +588,7 @@ const make = Effect.gen(function* () {
             | "management_token_digest"
             | "ownership_token_version"
             | "access_email"
+            | "access_email_key"
             | "access_email_digest"
             | "access_email_digest_key_id"
           >;
@@ -672,7 +691,11 @@ const make = Effect.gen(function* () {
         ...activation,
         ...mergeAccessManagedChannel(siteId, address, input.channel, now),
         ...(site.kind === "existing"
-          ? [revokeSiteSessions(siteId, now), ...removeFormerAccess(siteId, address.key, now)]
+          ? [
+              revokeSiteSessions(siteId, now),
+              ...removeFormerAccess(siteId, address.key, now),
+              ...removeFormerChannels(siteId, site.row.access_email_key, address.key),
+            ]
           : []),
         // Port of `revoke_pending_sessions/2` and `consume_pending_setup/2`.
         sql`UPDATE monitoring_browser_sessions SET revoked_at = ${now}, updated_at = ${now}
