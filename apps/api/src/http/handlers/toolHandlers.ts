@@ -55,7 +55,7 @@ type ToolServices =
  */
 const TOOL_SESSION_HEADER = "x-tool-session-token";
 
-/** The earlier name. A web Worker of the previous release still sends it during a deploy. */
+/** The earlier name. The web Worker sends it until each API Worker reads the new name. */
 const EARLIER_TOOL_SESSION_HEADER = "x-tool-session";
 
 /** A session id is a UUID, as `ScanSessionId` makes it. Anything else counts as no session. */

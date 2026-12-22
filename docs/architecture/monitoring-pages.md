@@ -28,7 +28,7 @@ Labels: "measured" is a number from a run that this document names. "Inferred" f
 browser ── GET or POST /:locale/monitoring[/...] ──> web Worker
    1. a post from another site: 403 (Origin, Sec-Fetch-Site)
    2. form body up to 16 KiB
-   3. the session cookie goes to the API Worker in x-monitoring-session-token
+   3. the session cookie goes to the API Worker in x-monitoring-session
       ── POST /internal/web/monitoring/{view,action,link,legacy} ──> API Worker
            (service binding, x-internal-secret)
            4. limits per client address (RequestQuota)

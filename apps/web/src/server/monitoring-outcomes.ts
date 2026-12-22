@@ -246,7 +246,7 @@ const importRequest = (
     method: "POST",
     headers: {
       "content-type": target.kind === "crawler_log" ? "text/csv" : "application/octet-stream",
-      "x-monitoring-session-token": sessionToken(request),
+      "x-monitoring-session": sessionToken(request),
       // The importer needs the exact size before the bytes (`combined_hash/1`).
       "content-length": String(body?.size ?? 0),
       ...(ip === null ? {} : { "cf-connecting-ip": ip }),

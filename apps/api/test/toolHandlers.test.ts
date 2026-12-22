@@ -15,7 +15,7 @@ import { makeRecorder, testServices } from "./support/harness.ts";
 describe("toolCaller", () => {
   it("reads the address of Cloudflare and accepts only a UUID as the session", () => {
     const session = "0b6f2c1e-6a1d-4c3e-9f7a-2b1c3d4e5f60";
-    // A web Worker of the previous release sends the second name.
+    // The web Worker sends the second name until the next release.
     for (const name of ["x-tool-session-token", "x-tool-session"]) {
       expect(toolCaller({ "cf-connecting-ip": "203.0.113.5", [name]: session })).toEqual({
         clientIp: "203.0.113.5",

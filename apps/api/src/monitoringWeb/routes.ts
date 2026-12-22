@@ -49,7 +49,7 @@ import { buildView, type ViewServices } from "./view.ts";
  */
 const SESSION_HEADER = "x-monitoring-session-token";
 
-/** The earlier name. A web Worker of the previous release still sends it during a deploy. */
+/** The earlier name. The web Worker sends it until each API Worker reads the new name. */
 const EARLIER_SESSION_HEADER = "x-monitoring-session";
 
 /** The hourly limits of the endpoints, per client address. */

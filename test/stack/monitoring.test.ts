@@ -288,7 +288,7 @@ const viewOf = (apiUrl: string, owner: Browser, siteId: string) =>
       method: "POST",
       headers: {
         ...(yield* internalHeaders),
-        "x-monitoring-session-token": owner.jar.get("__Host-iar_monitoring_session") ?? "",
+        "x-monitoring-session": owner.jar.get("__Host-iar_monitoring_session") ?? "",
       },
       json: { siteId, newSite: false },
     });

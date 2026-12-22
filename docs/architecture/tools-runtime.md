@@ -25,7 +25,7 @@ browser ── POST /:locale/tools/<tool> ──> web Worker
    (or the runTool server function       1. body up to 1 MiB (pipeline), origin check
     when JavaScript runs)                 2. session cookie iar_session
                                           3. POST /internal/tools/... (service binding,
-                                             cf-connecting-ip, x-tool-session-token)
+                                             cf-connecting-ip and x-tool-session)
                                                       │
                                           API Worker  ▼
                                           paste:  4. checked paste entry point in the Worker,

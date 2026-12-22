@@ -121,7 +121,7 @@ const call = async (
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-monitoring-session-token": context.session,
+          "x-monitoring-session": context.session,
           ...(context.ip === null ? {} : { "cf-connecting-ip": context.ip }),
         },
         body: JSON.stringify(body),

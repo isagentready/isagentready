@@ -48,7 +48,7 @@ const fakeApi = (reply: (path: string, body: unknown) => unknown, status = 200) 
     fetch: async (request) => {
       const body: unknown = await request.json();
       const path = new URL(request.url).pathname;
-      seen.push({ path, body, session: request.headers.get("x-monitoring-session-token") });
+      seen.push({ path, body, session: request.headers.get("x-monitoring-session") });
       return new Response(JSON.stringify(reply(path, body)), { status });
     },
   };

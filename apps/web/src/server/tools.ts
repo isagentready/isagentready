@@ -29,7 +29,7 @@ const maxFormBytes = 1024 * 1024;
 const sessionCookie = "iar_session";
 
 /** The header that carries the session to the API Worker. */
-const sessionHeader = "x-tool-session-token";
+const sessionHeader = "x-tool-session";
 
 const internalOrigin = "https://api.internal";
 

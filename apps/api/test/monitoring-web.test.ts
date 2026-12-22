@@ -151,7 +151,7 @@ const verifiedSite = (ports: Ports, domain: string) =>
   });
 
 describe("sessionTokenOf", () => {
-  it("reads the header of the web Worker, and the name that the previous release sends", () => {
+  it("reads the new and the earlier name of the header", () => {
     expect(sessionTokenOf({ "x-monitoring-session-token": "iar_a" })).toBe("iar_a");
     expect(sessionTokenOf({ "x-monitoring-session": "iar_b" })).toBe("iar_b");
     expect(sessionTokenOf({ "x-monitoring-session-token": Str.repeat(513)("a") })).toBe("");
