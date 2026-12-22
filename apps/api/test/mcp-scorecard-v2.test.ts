@@ -108,6 +108,13 @@ const hostScript = `
       } });
     } else if (message.method === "ui/open-link" && !window.setup.hostCapabilities.openLinks) {
       window.sendToCard({ id: message.id, error: { code: -32601, message: "Method not found" } });
+    } else if (message.method === "ui/open-link" && window.setup.denyLinks) {
+      window.sendToCard({ id: message.id, error: { code: -32000, message: "Link opening denied by user" } });
+    } else if (message.method === "ui/open-link") {
+      window.sendToCard({ id: message.id, result: {} });
+    } else if (message.method === "ui/notifications/size-changed" && window.setup.echoSize) {
+      const containerDimensions = { width: message.params.width, maxHeight: 240 };
+      window.sendToCard({ method: "ui/notifications/host-context-changed", params: { containerDimensions } });
     } else if (message.method === "ui/notifications/initialized") {
       window.sendToCard({ method: "ui/notifications/tool-input", params: { arguments: window.setup.args } });
       window.sendToCard({ method: "ui/notifications/tool-result", params: window.setup.result });
@@ -115,7 +122,7 @@ const hostScript = `
   });
   frame.addEventListener("load", () => {
     if (window.setup.mode === "legacy") {
-      window.sendToCard({ structuredContent: window.setup.result.structuredContent });
+      window.sendToCard(window.setup.legacyMessage ?? { structuredContent: window.setup.result.structuredContent });
     }
   });
   frame.srcdoc = window.setup.card;
@@ -127,6 +134,12 @@ interface Setup {
   readonly args?: Fields;
   readonly hostContext?: Fields;
   readonly hostCapabilities?: Fields;
+  /** The host refuses each `ui/open-link`. */
+  readonly denyLinks?: boolean;
+  /** The host answers each size with a `host-context-changed` that holds its dimensions. */
+  readonly echoSize?: boolean;
+  /** The message that the `legacy` host posts in place of `{ structuredContent }`. */
+  readonly legacyMessage?: Fields;
   /** A script that runs in the card before the card script. */
   readonly before?: string;
 }
@@ -452,16 +465,115 @@ describe("version 2 of the MCP App scorecard", () => {
     ),
   );
 
-  it.live("shows the report address when the host cannot open a link", () =>
+  it.live("shows the report address, and sends no request, when the host cannot open links", () =>
     withHost(
       (loaded) => ({ mode: "strict", result: loaded.v4, hostCapabilities: {} }),
-      ({ card, fixtures: loaded }) =>
+      ({ page, card, fixtures: loaded }) =>
         Effect.gen(function* () {
           yield* rendered(card, "report");
           yield* promise(() => card.locator("a.button").click());
           yield* promise(() => card.locator(".link-text").waitFor({ timeout: 5000 }));
           expect(yield* textIn(card, ".link-text")).toBe(
             `${SITE}${textOf(report(loaded.v4)["report_url"])}`,
+          );
+          const methods = Arr.map(yield* hostLog(page), (message) => message["method"]);
+          expect(methods).not.toContain("ui/open-link");
+        }),
+    ),
+  );
+
+  it.live("shows the report address when the host refuses to open the link", () =>
+    withHost(
+      (loaded) => ({ mode: "strict", result: loaded.v4, denyLinks: true }),
+      ({ page, card, fixtures: loaded }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          yield* promise(() => card.locator("a.button").click());
+          yield* promise(() => card.locator(".link-text").waitFor({ timeout: 5000 }));
+          expect(yield* textIn(card, ".link-text")).toBe(
+            `${SITE}${textOf(report(loaded.v4)["report_url"])}`,
+          );
+          const methods = Arr.map(yield* hostLog(page), (message) => message["method"]);
+          expect(methods).toContain("ui/open-link");
+        }),
+    ),
+  );
+
+  it.live("shows no address when the host opens the link", () =>
+    withHost(
+      (loaded) => ({ mode: "strict", result: loaded.v4 }),
+      ({ page, card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          yield* promise(() => card.locator("a.button").click());
+          yield* sentMessage(page, (message) => message["method"] === "ui/open-link");
+          yield* Effect.sleep("200 millis");
+          expect(yield* countIn(card, ".link-text")).toBe(0);
+        }),
+    ),
+  );
+
+  it.live("sends one size for one layout when the host echoes its dimensions", () =>
+    withHost(
+      (loaded) => ({ mode: "strict", result: loaded.v4, echoSize: true }),
+      ({ page, card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          yield* Effect.sleep("500 millis");
+          const sizes = Arr.map(
+            Arr.filter(
+              yield* hostLog(page),
+              (message) => message["method"] === "ui/notifications/size-changed",
+            ),
+            (message) => Option.getOrElse(encode(message["params"]), () => ""),
+          );
+          expect(sizes.length).toBeGreaterThan(0);
+          expect(new Set(sizes).size).toBe(sizes.length);
+        }),
+    ),
+  );
+
+  it.live("keeps the width within the maximum width of the host", () =>
+    withHost(
+      (loaded) => ({
+        mode: "strict",
+        result: loaded.v4,
+        hostContext: {
+          theme: "light",
+          locale: "en-US",
+          containerDimensions: { maxWidth: 320, maxHeight: 240 },
+        },
+      }),
+      ({ page, card }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          const size = yield* sentMessage(
+            page,
+            (message) => message["method"] === "ui/notifications/size-changed",
+          );
+          const width = fieldsOf(size["params"])["width"];
+          expect(typeof width === "number" && width <= 320).toBe(true);
+          const box = yield* promise(() => card.locator("main").boundingBox());
+          expect(box !== null && box.width <= 320).toBe(true);
+        }),
+    ),
+  );
+
+  it.live("renders a result notification of version 1 without the bridge", () =>
+    withHost(
+      (loaded) => ({
+        mode: "legacy",
+        result: loaded.v3,
+        legacyMessage: {
+          method: "tool-result",
+          params: { structuredContent: report(loaded.v3) },
+        },
+      }),
+      ({ card, fixtures: loaded }) =>
+        Effect.gen(function* () {
+          yield* rendered(card, "report");
+          expect(yield* textIn(card, ".score-value")).toBe(
+            `${textOf(report(loaded.v3)["overall_score"])}/100`,
           );
         }),
     ),

@@ -528,6 +528,8 @@ const SCRIPT = `
           const styles = isObject(host.context.styles) ? host.context.styles.variables : null;
           const font = isObject(styles) ? styles["--font-sans"] : null;
           if (typeof font === "string" && font !== "") document.documentElement.style.setProperty("--font", font);
+          const limits = isObject(host.context.containerDimensions) ? host.context.containerDimensions : {};
+          document.documentElement.style.maxWidth = Number.isFinite(limits.maxWidth) ? limits.maxWidth + "px" : "";
           // A new theme changes only the styles. A new locale changes the texts.
           if (host.context.locale !== locale) render();
           reportSize();
@@ -535,13 +537,23 @@ const SCRIPT = `
 
         // The size of the content, within a maximum height of the host. The frame
         // scrolls when the content is taller.
+        // A host can answer a size with new dimensions. The card sends a size only
+        // when it differs from the last one, so the two cannot loop.
+        let lastSize = "";
         const reportSize = () => {
           if (!host.initialized) return;
           const box = document.body.getBoundingClientRect();
           const limits = isObject(host.context.containerDimensions) ? host.context.containerDimensions : {};
+          const width = Math.ceil(box.width);
           const height = Math.ceil(box.height);
-          const max = Number.isFinite(limits.maxHeight) ? limits.maxHeight : height;
-          notify("ui/notifications/size-changed", { width: Math.ceil(box.width), height: Math.min(height, max) });
+          const size = {
+            width: Number.isFinite(limits.maxWidth) ? Math.min(width, limits.maxWidth) : width,
+            height: Number.isFinite(limits.maxHeight) ? Math.min(height, limits.maxHeight) : height,
+          };
+          const key = size.width + "x" + size.height;
+          if (key === lastSize) return;
+          lastSize = key;
+          notify("ui/notifications/size-changed", size);
         };
 
         window.addEventListener("message", (event) => {
@@ -590,6 +602,9 @@ const SCRIPT = `
             default:
               if (message.id !== undefined) {
                 post({ id: message.id, error: { code: -32601, message: "Method not found" } });
+              } else if (isObject(message.params) && isObject(message.params.structuredContent)) {
+                // Version 1 read the result of any notification that holds one.
+                show(message.params, true);
               }
           }
         });
