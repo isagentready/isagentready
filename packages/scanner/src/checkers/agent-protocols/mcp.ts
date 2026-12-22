@@ -38,19 +38,20 @@ const mcpDiscoveryPaths: ReadonlyArray<string> = [
 const supportedRemoteTransports: ReadonlyArray<string> = ["streamable-http", "sse"];
 
 const mcpWhy =
-  "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.";
+  "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.";
 
 const mcpReferences: ReadonlyArray<CheckpointReference> = [
   { title: "Model Context Protocol", url: "https://modelcontextprotocol.io" },
-  { title: "MCP specification", url: "https://spec.modelcontextprotocol.io" },
+  { title: "MCP specification", url: "https://modelcontextprotocol.io/specification" },
   {
-    title: "SEP-1649 server card",
-    url: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    title: "SEP-2127 MCP Server Cards",
+    url: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
   },
 ];
 
-const sep1649Example = (domain: string): string =>
-  `{\n  "$schema": "https://modelcontextprotocol.io/schema/server-card.json",\n  "name": "My Server",\n  "serverInfo": {"name": "My Server", "version": "1.0.0"},\n  "transport": {"type": "streamable-http", "endpoint": "https://${domain}/mcp"},\n  "capabilities": {"tools": {"listChanged": false}}\n}`;
+/** An SEP-2127 card plus `capabilities` and `auth`, which 4.18 reads. */
+const serverCardExample = (domain: string): string =>
+  `{\n  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",\n  "name": "com.example/my-server",\n  "version": "1.0.0",\n  "description": "Search and read product docs.",\n  "remotes": [{"type": "streamable-http", "url": "https://${domain}/mcp"}],\n  "capabilities": {"tools": {}},\n  "auth": {"type": "oauth2"}\n}`;
 
 const nestedValue = (json: JsonObject, outer: string, inner: string): JsonValue | undefined => {
   const nested = jsonField(json, outer);
@@ -144,9 +145,9 @@ const classifyMcpDoc = (json: JsonObject, endpoint: string, domain: string): Che
         "Found legacy Anthropic mcp.json discovery document at %{url} with mcpServers map. Consider migrating to the new SEP-1649 server card schema (serverInfo, transport, capabilities).",
       details_bindings: { url: endpoint, surface_evidence: ["api", "mcp"] },
       recommendation:
-        "Migrate to the SEP-1649 server card schema with top-level name/serverInfo, transport object, and capabilities.",
+        "Migrate to an SEP-2127 server card with name, version, description and remotes, at the MCP endpoint followed by /server-card.",
       why: mcpWhy,
-      code_example: sep1649Example(domain),
+      code_example: serverCardExample(domain),
       references: mcpReferences,
     };
   }
@@ -161,9 +162,9 @@ const classifyMcpDoc = (json: JsonObject, endpoint: string, domain: string): Che
       details:
         "MCP discovery document at %{url} is missing required fields (no serverInfo.name, no top-level name, and no valid mcpServers map).",
       recommendation:
-        "Add a top-level name or serverInfo.name and a transport object per SEP-1649.",
+        "Add a top-level name and a remotes entry with a streamable-http URL, as SEP-2127 describes.",
       why: mcpWhy,
-      code_example: sep1649Example(domain),
+      code_example: serverCardExample(domain),
       references: mcpReferences,
     },
     endpoint,
@@ -192,9 +193,9 @@ export const mcpDiscovery = (baseUrl: string, domain: string): Probe<McpDiscover
               details:
                 "No MCP discovery document found at /.well-known/mcp.json, /.well-known/mcp/server-card.json, or /.well-known/mcp/server-cards.json.",
               recommendation:
-                "Create an MCP server card at /.well-known/mcp/server-card.json following SEP-1649 (serverInfo.name, transport, capabilities).",
+                "Publish an SEP-2127 server card (name, version, description, remotes) at the MCP endpoint followed by /server-card.",
               why: mcpWhy,
-              code_example: sep1649Example(domain),
+              code_example: serverCardExample(domain),
               references: mcpReferences,
             },
             mcpDiscoveryPaths,
@@ -355,7 +356,7 @@ const scoreServerCardQuality = (
     recommendation:
       status === "pass"
         ? null
-        : "Publish a SEP-1649 style server card with serverInfo.name/version, transport.type, transport.endpoint, capabilities, auth metadata, and a short description or usage instructions.",
+        : "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
     why: "An MCP server card should be actionable, not just discoverable. Agents need identity, transport, capabilities, and auth metadata before they can connect safely.",
     code_example:
       '{\n  "serverInfo": {"name": "Example MCP", "version": "1.0.0"},\n  "description": "Search and read public product docs.",\n  "transport": {"type": "streamable-http", "endpoint": "https://example.com/mcp"},\n  "capabilities": {"tools": {"listChanged": false}, "resources": {}},\n  "auth": {"type": "oauth2", "authorizationServers": ["https://example.com"]}\n}',

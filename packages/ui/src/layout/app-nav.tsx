@@ -407,7 +407,7 @@ const ScanBreadcrumb = ({
       <ScoreChip band={navScanBand} grade={navScanGrade} score={navScanScore} />
     )}
     {navScanStatus === "complete" && navScanScore === undefined && <NoScoreChip />}
-    <span className="flex items-center gap-2.5 max-sm:hidden">
+    <span className="flex shrink-0 items-center gap-2.5 max-sm:hidden">
       <CrumbDivider />
       <BackToTop locale={locale} />
     </span>

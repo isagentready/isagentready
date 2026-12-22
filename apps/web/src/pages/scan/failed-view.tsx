@@ -38,7 +38,7 @@ const FailureAlert = ({ page }: { readonly page: ScanPage }): ReactElement => (
   <div className="mt-[22px] flex w-full flex-col gap-3.5 rounded-[18px] border border-score-low/45 bg-score-low-tint p-[18px] sm:p-[22px]">
     <div className="flex items-center gap-3.5">
       <span
-        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-score-low-text text-score-low-tint"
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-score-low-text text-base-100"
         aria-hidden="true"
       >
         <span className="ph-warning-bold size-5" />

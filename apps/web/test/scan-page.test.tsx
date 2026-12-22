@@ -19,7 +19,17 @@ import {
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { renderToString } from "react-dom/server";
+import {
+  compositeRgba,
+  contrastRatio,
+  extractBlock,
+  extractCustomProp,
+  parseColorToLinearRgb,
+  type Rgb,
+} from "../../../packages/ui/test/color-contrast.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   apiScan,
@@ -72,6 +82,25 @@ const page = (input: ScanPageInput): ScanPage => {
 const hrefs = (html: string): ReadonlyArray<string> =>
   [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1] ?? "");
 
+const stylesheet = readFileSync(
+  path.join(import.meta.dirname, "../../../packages/ui/src/styles/app.css"),
+  "utf8",
+);
+
+const themeBlock = (theme: string): string =>
+  extractBlock(stylesheet, new RegExp(`@plugin "daisyui/theme"\\s*\\{\\s*name:\\s*"${theme}"`));
+
+/** The color of a theme token, with a translucent `rgb(r g b / a%)` laid over `below`. */
+const colorOf = (block: string, name: string, below: Rgb | null): Rgb => {
+  const raw = extractCustomProp(block, `--color-${name}`) ?? "";
+  const translucent = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)%\s*\)$/.exec(raw);
+  if (translucent === null || below === null) {
+    return parseColorToLinearRgb(raw);
+  }
+  const [r, g, b, alpha] = translucent.slice(1).map(Number);
+  return compositeRgba(`rgba(${r}, ${g}, ${b}, ${(alpha ?? 0) / 100})`, below);
+};
+
 describe("the scan page states", () => {
   it("renders a completed result with every category and checkpoint in the server HTML", () => {
     const model = page(pageInput(currentScan()));
@@ -99,6 +128,30 @@ describe("the scan page states", () => {
   it("shows the favicon of the website before its name, with the first letter as fallback", () => {
     const html = render(page(pageInput(currentScan())));
     expect(html).toMatch(/data-domain="example\.com"[^>]*data-initial="E"/);
+  });
+
+  it("underlines the homepage link in the meta line, so color is not its only cue", () => {
+    const html = render(page(pageInput(currentScan())));
+    const link = /<a href="https:\/\/example\.com"[^>]*>/.exec(html)?.[0] ?? "";
+    const classes = /class="([^"]*)"/.exec(link)?.[1]?.split(" ") ?? [];
+    expect(classes).toContain("underline");
+    // The underline is the cue, so it needs 3:1 against the page in both themes.
+    const decoration = classes
+      .map((name) => /^decoration-base-content(?:\/(\d+))?$/.exec(name))
+      .find((match) => match !== null);
+    expect(decoration).toBeDefined();
+    const alpha = Number(decoration?.[1] ?? 100) / 100;
+    const byte = (channel: number): number =>
+      Math.round(
+        255 * (channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055),
+      );
+    for (const theme of ["light", "dark"]) {
+      const block = themeBlock(theme);
+      const page = colorOf(block, "base-100", null);
+      const [r, g, b] = colorOf(block, "base-content", null).map(byte);
+      const line = compositeRgba(`rgba(${r}, ${g}, ${b}, ${alpha})`, page);
+      expect(contrastRatio(line, page), theme).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("shows the training exposure as the only supplemental evidence", () => {
@@ -159,6 +212,23 @@ describe("the scan page states", () => {
     expect(timeout).toContain('data-rescan-form=""');
     expect(timeout).toContain('name="scan[url]"');
     expect(timeout).toMatch(/<h1[^>]*>Scan failed<\/h1>/);
+  });
+
+  it("draws the warning icon of a failed scan with 3:1 against its tile in both themes", () => {
+    const input = pageInput(null);
+    const html = render(
+      page({ ...input, scan: { ...input.scan, status: "failed", error_message: "Timed out." } }),
+    );
+    const tile = /<span class="([^"]*)" aria-hidden="true"><span class="ph-warning-bold/.exec(html);
+    const classes = tile?.[1]?.split(" ") ?? [];
+    const token = (prefix: string): string =>
+      classes.find((name) => name.startsWith(prefix))?.slice(prefix.length) ?? "";
+    for (const theme of ["light", "dark"]) {
+      const block = themeBlock(theme);
+      const background = colorOf(block, token("bg-"), null);
+      const icon = colorOf(block, token("text-"), background);
+      expect(contrastRatio(icon, background), theme).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("renders a canceled scan as a failed scan with the cancel text", () => {

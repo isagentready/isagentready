@@ -1196,8 +1196,9 @@ body {
 
 /* Mobile - compact breadcrumb, full-width search */
 @media (max-width: 1023px) {
+  /* The pill grows with its content up to the width of the screen. A long domain truncates. */
   .sub-nav-bar {
-    max-width: fit-content;
+    max-width: calc(100% - 0.5rem);
   }
 
   .sub-nav-bar:has(.sub-nav-search:not(.hidden)) {
@@ -1374,7 +1375,7 @@ body {
   --syntax-string: oklch(42% 0.17 145);
   --syntax-atom: oklch(52% 0.17 85);
   --syntax-number: oklch(45% 0.14 220);
-  --syntax-comment: oklch(58% 0.01 260);
+  --syntax-comment: oklch(51% 0.01 260);
   --syntax-operator: oklch(50% 0.08 55);
   --syntax-punct: oklch(50% 0.01 260);
   --syntax-tag: oklch(48% 0.2 25);
@@ -1390,9 +1391,9 @@ body {
   --syntax-string: oklch(78% 0.14 145);
   --syntax-atom: oklch(82% 0.17 85);
   --syntax-number: oklch(82% 0.12 200);
-  --syntax-comment: oklch(48% 0.01 260);
+  --syntax-comment: oklch(62% 0.01 260);
   --syntax-operator: oklch(78% 0.08 55);
-  --syntax-punct: oklch(55% 0.01 260);
+  --syntax-punct: oklch(66% 0.01 260);
   --syntax-tag: oklch(72% 0.2 25);
   --syntax-text: oklch(90% 0.005 260);
   --syntax-escape: oklch(82% 0.15 25);

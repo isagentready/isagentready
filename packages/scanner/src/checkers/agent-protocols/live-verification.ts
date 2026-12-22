@@ -50,6 +50,7 @@ import {
   skipCheckpoint,
 } from "./support.ts";
 import { limitText, limitScalar } from "../../site-values.ts";
+import { trimTrailingSlashes } from "../../text.ts";
 
 const modernProtocolVersion = "2026-07-28";
 const legacyProtocolVersion = "2025-11-25";
@@ -279,18 +280,6 @@ const operationServer = (
   const server = resolveObject(list[0], spec);
   const url = server === undefined ? undefined : jsonField(server, "url");
   return typeof url === "string" && !Str.includes(url, "{") ? url : undefined;
-};
-
-/**
- * `String.trim_trailing(value, "/")`. A loop, because the regex `/\/+$/`
- * takes quadratic time on a long run of slashes that does not end the value.
- */
-const trimTrailingSlashes = (value: string): string => {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === "/") {
-    end -= 1;
-  }
-  return Str.slice(value, 0, end);
 };
 
 /** `join_url_paths/2`: the server path and the operation path with one slash. */
@@ -744,7 +733,9 @@ const mcpCheckpointOf = (
       : "Support current stateless discovery or the legacy handshake, capability listing, valid schemas, and standard JSON-RPC errors without invoking tools.",
   why: "Live read-only negotiation proves that discovered MCP metadata maps to a usable protocol endpoint.",
   code_example: null,
-  references: [{ title: "MCP specification", url: "https://spec.modelcontextprotocol.io" }],
+  references: [
+    { title: "MCP specification", url: "https://modelcontextprotocol.io/specification" },
+  ],
   evidence: {
     invalid_method_sent: status === "pass" ? true : null,
     protocol_version: protocolVersion,
@@ -1353,7 +1344,7 @@ export const reservedCardUrl = (baseUrl: string, card: JsonObject): string | und
     ? undefined
     : uriToString({
         ...uri,
-        path: Str.replace(uri.path ?? "", /\/+$/, "") + "/server-card",
+        path: trimTrailingSlashes(uri.path ?? "") + "/server-card",
         query: undefined,
         fragment: undefined,
       });

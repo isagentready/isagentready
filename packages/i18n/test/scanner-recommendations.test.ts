@@ -8,8 +8,7 @@ const parsed = parseCatalog(JSON.parse(readFileSync(catalogPath, "utf8")));
 const messages = typeof parsed === "string" ? [] : parsed.messages;
 const byMsgid = new Map(messages.map((message) => [message.msgid, message]));
 
-const v020Schema =
-  "https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json";
+const v020Schema = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 
 /**
  * Recommendation texts emitted by `packages/scanner` that must resolve to a
@@ -41,6 +40,14 @@ const scannerRecommendations: ReadonlyArray<string> = [
   "Publish a valid ISO 8601 dateModified or datePublished value for this editorial page.",
   "Remove sensitive data, align names with descriptions, add explicit readOnlyHint and untrustedContentHint values to imperative tools, use an AbortSignal for registration lifecycle, and keep tool exposure on trustworthy origins.",
   "This checker could not complete. Try scanning again later.",
+  'Check that robots.txt allows the pages that AI agents need. The rule "%{example_rule}" blocks %{example_path}.',
+  "Check that robots.txt allows the pages that AI agents need.",
+  "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+  "Redirect HTTPS requests to an HTTPS URL.",
+  "Make the homepage answer after at most a few redirects, without a loop.",
+  "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+  "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+  "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
 ];
 
 describe("scanner recommendation translations", () => {

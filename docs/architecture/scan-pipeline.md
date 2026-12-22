@@ -4,6 +4,8 @@ Status: phase 6 of the migration plan. Date: 2026-12-02.
 
 This document describes how a scan runs on Cloudflare: from the API call to the stored document and the live progress. It replaces the Oban `ScanJob`, `StaleScanCleanupJob`, the scan part of `RateLimit` and the PubSub progress of the LiveView. The Elixir sources stay the specification of the behavior.
 
+Page scans are a planned second scan stream with their own tables. They are not available yet. [Page scans](page-scans.md) describes the design.
+
 Labels: "measured" is a number from a run that this document describes. "Inferred" follows from measured numbers or from the code. "Guess" has no measurement.
 
 ## Parts

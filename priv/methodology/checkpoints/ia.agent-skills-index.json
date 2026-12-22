@@ -39,7 +39,7 @@
       {
         "order": 2,
         "action": "List the skills in the index with name, type, description, url and digest.",
-        "code_example": "{\n  \"version\": \"0.2.0\",\n  \"skills\": [{\n    \"name\": \"search-products\",\n    \"type\": \"skill-md\",\n    \"description\": \"Search the product catalog\",\n    \"url\": \"https://example.com/.well-known/agent-skills/search-products/SKILL.md\",\n    \"digest\": \"sha256:<64 hex>\"\n  }]\n}",
+        "code_example": "{\n  \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\",\n  \"skills\": [{\n    \"name\": \"search-products\",\n    \"type\": \"skill-md\",\n    \"description\": \"Search the product catalog\",\n    \"url\": \"https://example.com/.well-known/agent-skills/search-products/SKILL.md\",\n    \"digest\": \"sha256:<64 hex>\"\n  }]\n}",
         "language": "json"
       }
     ],

@@ -366,6 +366,20 @@
       }
     },
     {
+      "id": "scanner_a_response_for_the_homepage_the_eb8bd4f0",
+      "context": null,
+      "msgid": "A response for the homepage (the page or a redirect) is larger than the scanner limit of %{limit} bytes, so the scanner did not read it.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een antwoord voor de homepage (de pagina of een redirect) is groter dan de limiet van de scanner van %{limit} bytes, dus de scanner heeft het niet gelezen."
+        ]
+      }
+    },
+    {
       "id": "scanner_a_robots_meta_tag_blocks_indexing_c24bb7cc",
       "msgid": "A robots meta tag blocks indexing.",
       "context": null,
@@ -432,6 +446,20 @@
         ],
         "nl": [
           "een toolschema is ongeldig"
+        ]
+      }
+    },
+    {
+      "id": "scanner_a_universal_commerce_protocol_ucp_profile_6da7110d",
+      "context": null,
+      "msgid": "A Universal Commerce Protocol (UCP) profile at /.well-known/ucp publishes a machine-readable profile of a merchant's commerce capabilities so agents can negotiate purchases.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Een profiel van het Universal Commerce Protocol (UCP) op /.well-known/ucp publiceert een machineleesbaar overzicht van de commerce-mogelijkheden van een verkoper, zodat agents aankopen kunnen afstemmen."
         ]
       }
     },
@@ -709,6 +737,20 @@
         ],
         "nl": [
           "Voeg een <title>-element toe binnen <head> met een beschrijvende, unieke titel. AI-agents gebruiken dit als hoofdidentificatie van de pagina. Zie https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title voor documentatie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_a_top_level_name_and_2b575769",
+      "context": null,
+      "msgid": "Add a top-level name and a remotes entry with a streamable-http URL, as SEP-2127 describes.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg een name op het hoogste niveau toe en een remotes-entry met een streamable-http-URL, zoals SEP-2127 beschrijft."
         ]
       }
     },
@@ -1203,6 +1245,20 @@
       }
     },
     {
+      "id": "scanner_add_the_strict_transport_security_header_10137fc8",
+      "context": null,
+      "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. Check that each subdomain serves HTTPS before you add includeSubDomains. If your domain is on the HSTS preload list (hstspreload.org), also keep the preload directive: without it, the list can remove your domain.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg de Strict-Transport-Security-header toe met max-age=31536000 (1 jaar) en includeSubDomains. Controleer dat elk subdomein HTTPS levert voordat je includeSubDomains toevoegt. Als je domein op de HSTS-preloadlijst staat (hstspreload.org), behoud dan ook de preload-directive: zonder die directive kan de lijst je domein verwijderen."
+        ]
+      }
+    },
+    {
       "id": "scanner_add_the_strict_transport_security_header_168e25d9",
       "context": null,
       "msgid": "Add the Strict-Transport-Security header with max-age=31536000 (1 year) and includeSubDomains. If your site is on the HSTS preload list (hstspreload.org), the header is still recommended for first-visit protection.",
@@ -1269,6 +1325,20 @@
         ],
         "nl": [
           "Voeg op het hoogste niveau \"$schema\": \"https://raw.githubusercontent.com/cloudflare/agent-skills-discovery-rfc/main/schema/index.schema.json\" toe zodat de index wordt herkend als v0.2.0."
+        ]
+      }
+    },
+    {
+      "id": "scanner_add_top_level_schema_https_schemas_5f48cb84",
+      "context": null,
+      "msgid": "Add top-level \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" so the index is recognized as v0.2.0.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Voeg op het hoogste niveau \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe zodat de index wordt herkend als v0.2.0."
         ]
       }
     },
@@ -1522,6 +1592,20 @@
       }
     },
     {
+      "id": "scanner_agent_skills_index_at_url_has_8ab4a4fd",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but no top-level $schema. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar geen $schema op het hoogste niveau. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
       "id": "scanner_agent_skills_index_at_url_has_ad1f4c1e",
       "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) for full credit.",
       "context": null,
@@ -1532,6 +1616,20 @@
         ],
         "nl": [
           "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (cloudflare/agent-skills-discovery-rfc index.schema.json) toe voor volledige score."
+        ]
+      }
+    },
+    {
+      "id": "scanner_agent_skills_index_at_url_has_f36d31c4",
+      "context": null,
+      "msgid": "Agent Skills index at %{url} has %{total} v0.2.0-shaped skill(s) but %{schema_note}. Add the canonical $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) for full credit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De Agent Skills-index op %{url} bevat %{total} skill(s) in v0.2.0-formaat maar %{schema_note}. Voeg het canonieke $schema (https://schemas.agentskills.io/discovery/0.2.0/schema.json) toe voor volledige score."
         ]
       }
     },
@@ -1988,6 +2086,34 @@
         ],
         "nl": [
           "AI-crawlers hebben padbeperkingen, maar geen daarvan raakt de homepage of een pagina waarnaar die linkt."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_the_0988e38c",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_ai_crawlers_that_cannot_fetch_the_8401dead",
+      "context": null,
+      "msgid": "AI crawlers that cannot fetch the homepage or a page that it links (%{restricted_count}): %{restricted}. Example: %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "AI-crawlers die de homepage of een gelinkte pagina niet kunnen ophalen (%{restricted_count}): %{restricted}. Voorbeeld: %{example_path}."
         ]
       }
     },
@@ -2494,6 +2620,20 @@
       "translations": {
         "nl": [
           "Een onbekend pad verwijst door naar een afzonderlijk geverifieerde, gelinkte bron; een controlepad geeft een echte ontbrekend-status terug."
+        ]
+      }
+    },
+    {
+      "id": "scanner_annotate_paid_operations_in_your_openapi_629c2df6",
+      "context": null,
+      "msgid": "Annotate paid operations in your OpenAPI document with the x-payment-info extension per the Machine Payments Protocol.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Annoteer betaalde operaties in je OpenAPI-document met de x-payment-info-extensie volgens het Machine Payments Protocol."
         ]
       }
     },
@@ -3108,6 +3248,90 @@
       }
     },
     {
+      "id": "scanner_check_that_robots_txt_allows_the_108d5711",
+      "context": null,
+      "msgid": "Check that robots.txt allows the pages that AI agents need.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat robots.txt de pagina's toestaat die AI-agents nodig hebben."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_robots_txt_allows_the_dbb0e675",
+      "context": null,
+      "msgid": "Check that robots.txt allows the pages that AI agents need. The rule \"%{example_rule}\" blocks %{example_path}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat robots.txt de pagina's toestaat die AI-agents nodig hebben. De regel \"%{example_rule}\" blokkeert %{example_path}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_sends_the_02c26a1b",
+      "context": null,
+      "msgid": "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat de server de volledige pagina verstuurt, en dat de server, het CDN of de firewall geen verbindingen van geautomatiseerde clients sluit. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_that_the_server_sends_the_fd764c67",
+      "context": null,
+      "msgid": "Check that the server sends the complete page, and that the server, CDN or firewall does not close connections from automated clients.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer dat de server de volledige pagina verstuurt, en dat de server, het CDN of de firewall geen verbindingen van geautomatiseerde clients sluit."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_2c14daff",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) en de TLS-configuratie van de server."
+        ]
+      }
+    },
+    {
+      "id": "scanner_check_the_tls_certificate_valid_not_6698c533",
+      "context": null,
+      "msgid": "Check the TLS certificate (valid, not expired, complete chain) and the TLS configuration of the server. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Controleer het TLS-certificaat (geldig, niet verlopen, volledige keten) en de TLS-configuratie van de server. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
       "id": "scanner_check_timed_out_905c4e90",
       "context": null,
       "msgid": "Check timed out.",
@@ -3633,6 +3857,20 @@
         ],
         "nl": [
           "%{count} focusbare element(en) gevonden binnen containers met aria-hidden=\"true\". Deze elementen zijn onzichtbaar in de accessibility tree maar kunnen wel focus krijgen."
+        ]
+      }
+    },
+    {
+      "id": "scanner_counted_as_restricted_without_a_confirmed_e54fd0a8",
+      "context": null,
+      "msgid": "Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },
@@ -5786,6 +6024,20 @@
       }
     },
     {
+      "id": "scanner_hsts_prevents_protocol_downgrade_attacks_by_60ea4b2e",
+      "context": null,
+      "msgid": "HSTS prevents protocol downgrade attacks by telling browsers to always use HTTPS. After the first HTTPS response, clients that support HSTS skip insecure connections to the site. Only the HSTS preload list also protects the first visit.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "HSTS voorkomt protocol-downgrade-aanvallen door browsers te vertellen altijd HTTPS te gebruiken. Na de eerste HTTPS-response slaan clients met HSTS-ondersteuning onveilige verbindingen naar de site over. Alleen de HSTS-preloadlijst beschermt ook het eerste bezoek."
+        ]
+      }
+    },
+    {
       "id": "scanner_http_bot_accessibility_41391806",
       "context": null,
       "msgid": "HTTP bot accessibility",
@@ -6477,6 +6729,34 @@
       }
     },
     {
+      "id": "scanner_make_each_response_for_the_homepage_3276a315",
+      "context": null,
+      "msgid": "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor de homepage, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_each_response_for_the_homepage_999d0ee1",
+      "context": null,
+      "msgid": "Make each response for the homepage, redirects included, smaller than %{limit} bytes. Move large inline data, styles and scripts to separate files. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Maak elk antwoord voor de homepage, ook een redirect, kleiner dan %{limit} bytes. Zet grote inline data, styles en scripts in aparte bestanden. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
       "id": "scanner_make_robots_txt_answer_with_http_b66640eb",
       "msgid": "Make /robots.txt answer with HTTP 200 or a 4xx status, never a server error.",
       "context": null,
@@ -6487,6 +6767,34 @@
         ],
         "nl": [
           "Laat /robots.txt antwoorden met HTTP 200 of een 4xx-status, nooit met een serverfout."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_homepage_answer_after_at_3db8ee91",
+      "context": null,
+      "msgid": "Make the homepage answer after at most a few redirects, without a loop.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat de homepage na hooguit een paar doorverwijzingen antwoorden, zonder lus."
+        ]
+      }
+    },
+    {
+      "id": "scanner_make_the_homepage_answer_after_at_f55c6115",
+      "context": null,
+      "msgid": "Make the homepage answer after at most a few redirects, without a loop. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Laat de homepage na hooguit een paar doorverwijzingen antwoorden, zonder lus. Scan de site daarna opnieuw."
         ]
       }
     },
@@ -6659,6 +6967,20 @@
       }
     },
     {
+      "id": "scanner_migrate_to_an_sep_2127_server_64266212",
+      "context": null,
+      "msgid": "Migrate to an SEP-2127 server card with name, version, description and remotes, at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar een SEP-2127-servercard met name, version, description en remotes, op het MCP-endpoint gevolgd door /server-card."
+        ]
+      }
+    },
+    {
       "id": "scanner_migrate_to_cloudflare_agent_skills_discovery_16bce54b",
       "context": null,
       "msgid": "Migrate to cloudflare/agent-skills-discovery-rfc v0.2.0: rename \"files\" to \"skills\", add \"$schema\", set each entry's type to \"skill-md\" or \"archive\", and use \"digest\" with a sha256:{64-hex} value.",
@@ -6711,6 +7033,20 @@
         ],
         "nl": [
           "Migreer naar het SEP-1649 server card-schema met name/serverInfo op het hoogste niveau, een transport-object en capabilities."
+        ]
+      }
+    },
+    {
+      "id": "scanner_migrate_to_v0_2_0_add_522eb7fe",
+      "context": null,
+      "msgid": "Migrate to v0.2.0: add \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\", rename \"sha256\" to \"digest\" (prefix value with \"sha256:\"), and use type \"skill-md\" or \"archive\".",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Migreer naar v0.2.0: voeg \"$schema\": \"https://schemas.agentskills.io/discovery/0.2.0/schema.json\" toe, hernoem \"sha256\" naar \"digest\" (met voorvoegsel \"sha256:\") en gebruik type \"skill-md\" of \"archive\"."
         ]
       }
     },
@@ -9279,6 +9615,48 @@
       }
     },
     {
+      "id": "scanner_publish_an_sep_2127_server_card_3a06248d",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card with name, version, description and remotes. This checkpoint also reads capabilities and auth metadata, which SEP-2127 does not define.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard met name, version, description en remotes. Dit checkpoint leest ook capabilities en auth-metadata, die SEP-2127 niet definieert."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_sep_2127_server_card_508e4017",
+      "context": null,
+      "msgid": "Publish an SEP-2127 server card (name, version, description, remotes) at the MCP endpoint followed by /server-card.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SEP-2127-servercard (name, version, description, remotes) op het MCP-endpoint gevolgd door /server-card."
+        ]
+      }
+    },
+    {
+      "id": "scanner_publish_an_svcb_record_under_index_d6aa4f5d",
+      "context": null,
+      "msgid": "Publish an SVCB record under `_index._agents.%{zone}` that points to the registry of your agents, for example your AI Catalog. An index TXT fallback may coexist with a direct SVCB record.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een SVCB-record onder `_index._agents.%{zone}` dat verwijst naar het register van je agents, bijvoorbeeld je AI Catalog. Een index-TXT-fallback mag naast een direct SVCB-record bestaan."
+        ]
+      }
+    },
+    {
       "id": "scanner_publish_an_svcb_record_under_index_eb788a78",
       "context": null,
       "msgid": "Publish an SVCB record under `_index._agents.%{zone}` for your agent index. Add `_mcp._agents.%{zone}` and `_a2a._agents.%{zone}` only for protocols you serve. An index TXT fallback may coexist with a direct SVCB record.",
@@ -9493,6 +9871,34 @@
         ],
         "nl": [
           "het lezen van een resource gaf een fout"
+        ]
+      }
+    },
+    {
+      "id": "scanner_redirect_https_requests_to_an_https_dba399fa",
+      "context": null,
+      "msgid": "Redirect HTTPS requests to an HTTPS URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur HTTPS-verzoeken door naar een HTTPS-URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_redirect_https_requests_to_an_https_f92b00e2",
+      "context": null,
+      "msgid": "Redirect HTTPS requests to an HTTPS URL. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur HTTPS-verzoeken door naar een HTTPS-URL. Scan de site daarna opnieuw."
         ]
       }
     },
@@ -10426,6 +10832,34 @@
       }
     },
     {
+      "id": "scanner_send_a_valid_content_length_the_5b9f0bac",
+      "context": null,
+      "msgid": "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding. Then scan the site again.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding. Scan de site daarna opnieuw."
+        ]
+      }
+    },
+    {
+      "id": "scanner_send_a_valid_content_length_the_69a4d90c",
+      "context": null,
+      "msgid": "Send a valid Content-Length. The scanner asks for a body without compression (Accept-Encoding: identity), so send the body without a content encoding.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Stuur een geldige Content-Length. De scanner vraagt om een body zonder compressie (Accept-Encoding: identity), dus stuur de body zonder content encoding."
+        ]
+      }
+    },
+    {
       "id": "scanner_sent_one_credential_free_get_to_0f10f611",
       "context": null,
       "msgid": "Sent one credential-free GET to %{url}; response class: %{response_class}.",
@@ -10478,6 +10912,20 @@
         ],
         "nl": [
           "Publiceer een Universal Commerce Profile op /.well-known/ucp dat je commerce-mogelijkheden beschrijft."
+        ]
+      }
+    },
+    {
+      "id": "scanner_serve_a_universal_commerce_protocol_profile_6a8dda31",
+      "context": null,
+      "msgid": "Serve a Universal Commerce Protocol profile at /.well-known/ucp describing your commerce capabilities.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Publiceer een profiel van het Universal Commerce Protocol op /.well-known/ucp dat je commerce-mogelijkheden beschrijft."
         ]
       }
     },
@@ -10909,6 +11357,104 @@
         ],
         "nl": [
           "Soft-404-hygiëne"
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_0dbe2e60",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_3c2e4bd0",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_61a9a660",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_6699e899",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_c1de4e99",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_cc57ea49",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Blocked from the homepage or a linked page (%{restricted_count}): %{restricted}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Geblokkeerd voor de homepage of een gelinkte pagina (%{restricted_count}): %{restricted}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_some_ai_crawlers_are_disallowed_at_ef1fc9d0",
+      "context": null,
+      "msgid": "Some AI crawlers are disallowed at the root: %{disallowed}. Full access: %{allowed}. Counted as restricted without a confirmed blocked page (%{limited_count}): %{limited}.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Sommige AI-crawlers zijn op de root geweigerd: %{disallowed}. Volledige toegang: %{allowed}. Als beperkt geteld zonder bevestigde geblokkeerde pagina (%{limited_count}): %{limited}."
         ]
       }
     },
@@ -12254,6 +12800,34 @@
       }
     },
     {
+      "id": "scanner_the_homepage_redirects_from_https_to_d9e72537",
+      "context": null,
+      "msgid": "The homepage redirects from HTTPS to HTTP. The scanner does not follow a redirect to an insecure URL.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage stuurt door van HTTPS naar HTTP. De scanner volgt geen doorverwijzing naar een onveilige URL."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_homepage_redirects_in_a_loop_33356225",
+      "context": null,
+      "msgid": "The homepage redirects in a loop or too many times, so the scanner did not reach a page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De homepage stuurt in een lus of te vaak door, dus de scanner heeft geen pagina bereikt."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_homepage_refuses_automated_requests_324017d9",
       "msgid": "The homepage refuses automated requests.",
       "context": null,
@@ -12446,6 +13020,20 @@
         ],
         "nl": [
           "De live MCP-controle is mislukt: %{cause}."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_machine_payments_protocol_mpp_extends_bd1f2a05",
+      "context": null,
+      "msgid": "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Machine Payments Protocol (MPP) breidt OpenAPI uit met x-payment-info op losse operaties zodat agents weten welke aanroepen betaald zijn en hoe zij die afrekenen."
         ]
       }
     },
@@ -12731,6 +13319,20 @@
       "translations": {
         "nl": [
           "Het verzoek naar een ontbrekend pad werd beperkt met een geldige Retry-After-instructie."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_model_context_protocol_mcp_by_5e009a3f",
+      "context": null,
+      "msgid": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Model Context Protocol (MCP) van Anthropic is de standaard om AI-assistenten te koppelen aan externe tools en data. Een ontdekkingsdocument laat AI-systemen je MCP-server vinden en er verbinding mee maken. SEP-2127 definieert de servercard: de naam, versie en beschrijving van een server en zijn remote endpoints."
         ]
       }
     },
@@ -13804,6 +14406,20 @@
       }
     },
     {
+      "id": "scanner_the_server_closed_the_connection_before_f7183482",
+      "context": null,
+      "msgid": "The server closed the connection before the scanner received the complete page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server sloot de verbinding voordat de scanner de volledige pagina had ontvangen."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_server_html_has_little_visible_2b892877",
       "msgid": "The server HTML has little visible text.",
       "context": null,
@@ -13968,6 +14584,20 @@
         ],
         "nl": [
           "de server stuurt een sessieheader die niet is toegestaan"
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_server_sent_a_response_that_b879c8ec",
+      "context": null,
+      "msgid": "The server sent a response that the scanner cannot read: an invalid Content-Length, an unsupported content encoding, or a compressed body that does not decode.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De server stuurde een antwoord dat de scanner niet kan lezen: een ongeldige Content-Length, een niet-ondersteunde content encoding, of een gecomprimeerde body die niet te decoderen is."
         ]
       }
     },
@@ -14262,6 +14892,20 @@
         ],
         "nl": [
           "De taaksite geeft agents een direct pad (MCP-server: %{mcp}, CLI: %{cli})."
+        ]
+      }
+    },
+    {
+      "id": "scanner_the_tls_connection_to_the_site_fe5b33c3",
+      "context": null,
+      "msgid": "The TLS connection to the site failed, so the scanner did not receive the page.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "De TLS-verbinding met de site is mislukt, dus de scanner heeft de pagina niet ontvangen."
         ]
       }
     },
