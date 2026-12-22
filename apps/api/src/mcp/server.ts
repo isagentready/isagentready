@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
+import * as Rec from "effect/Record";
 import * as Str from "effect/String";
 import { siteForHost } from "../discovery/sites.ts";
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
@@ -159,10 +160,13 @@ const SHARED_METHODS: Readonly<Record<string, Handler>> = {
 
 /** `dispatch/4`. */
 const dispatch = (method: string, params: unknown, era: Era, context: ToolContext) => {
-  const handler = ERA_METHODS[era][method] ?? SHARED_METHODS[method];
-  return handler === undefined
+  // Own keys only: a name such as `constructor` is no method.
+  const handler = Option.orElse(Rec.get(ERA_METHODS[era], method), () =>
+    Rec.get(SHARED_METHODS, method),
+  );
+  return Option.isNone(handler)
     ? Effect.succeed(failure(-32_601, `Method not found: ${method}`))
-    : handler(params, context);
+    : handler.value(params, context);
 };
 
 /** The JSON-RPC answer of an outcome of a request with an id. */
