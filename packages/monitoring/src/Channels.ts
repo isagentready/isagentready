@@ -627,7 +627,13 @@ const confirmationSend = (
     }
     const monitoring = yield* Monitoring;
     const moved = yield* monitoring.retireOutbox(row, item.ownershipTokenVersion);
-    return Option.isSome(moved) ? yield* confirmationSend(moved.value) : ("stale" as const);
+    const next = Option.isSome(moved) ? outboxItem(moved.value) : null;
+    // Only a higher version is a move. The same version again would repeat without an end.
+    return Option.isSome(moved) &&
+      next?.kind === "channel_email" &&
+      next.ownershipTokenVersion > item.ownershipTokenVersion
+      ? yield* confirmationSend(moved.value)
+      : ("stale" as const);
   });
 
 const channelEmailSend = (

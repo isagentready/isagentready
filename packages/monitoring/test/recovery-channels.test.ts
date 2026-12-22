@@ -223,6 +223,40 @@ describe("browser recovery", () => {
     }).pipe(Effect.provide(flowLayer)),
   );
 
+  it.effect("ends a message whose stored token version does not increase", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* verifiedSite("double.example.com");
+      yield* TestClock.setTime(10 * DAY);
+      const owner = yield* recover("double.example.com", "new@example.com");
+      const created = yield* addEmail(owner, "alerts@example.com");
+      if (created.email === null) {
+        return yield* Effect.die("no channel e-mail");
+      }
+      // SQLite reads the first field of the two, and the sender reads the last one.
+      yield* sql`UPDATE monitoring_outbox
+        SET payload = substr(payload, 1, length(payload) - 1) || ',"ownership_token_version":1}'
+        WHERE id = ${created.email.outboxId}`;
+      const monitoring = yield* Monitoring;
+      const retired = yield* Ref.make(0);
+      const sent = yield* deliverChannelEmail(created.email).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          retireOutbox: (row, version) =>
+            Effect.flatMap(
+              Ref.updateAndGet(retired, (count) => count + 1),
+              (count) =>
+                count > 1
+                  ? Effect.die("the sender read the same version again")
+                  : monitoring.retireOutbox(row, version),
+            ),
+        }),
+      );
+      expect(sent).toBe("stale");
+      expect(yield* deliverChannelEmail(created.email)).toBe("skipped");
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
   it.effect("leaves a message stale when it was behind the site before the recovery", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
