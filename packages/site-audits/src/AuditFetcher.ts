@@ -42,10 +42,9 @@ import { parseUri } from "@isagentready/scanner/uri";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as Predicate from "effect/Predicate";
-import * as Record from "effect/Record";
-import type * as Schema from "effect/Schema";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { utf8 } from "./Crypto.ts";
 import { maxBodyBytes, normalizeCandidate, type RobotsState } from "./Crawler.ts";
@@ -80,40 +79,25 @@ export const newRunCache = (): RunCache => ({
   budget: { entries: 0, bytes: 0 },
 });
 
-/** The least that a result other than a body text counts. */
+/** The least that a result other than a text counts. */
 const minResultBytes = 64;
 
-/**
- * The UTF-8 bytes of a JSON value as compact JSON text, without the bytes of escapes. The
- * loop has no recursion, so a site cannot overflow the stack with a deep nesting.
- */
-const jsonBytes = (json: unknown): number => {
-  const open: Array<unknown> = [json];
-  let bytes = 0;
-  while (open.length > 0) {
-    const value = open.pop();
-    if (typeof value === "string") {
-      bytes += utf8(value).length + 2;
-    } else if (Arr.isArray(value)) {
-      bytes += 2 + Math.max(0, value.length - 1);
-      for (const item of value) {
-        open.push(item);
-      }
-    } else if (Predicate.isReadonlyObject(value)) {
-      const fields = Record.toEntries(value);
-      bytes += 2 + Math.max(0, fields.length - 1);
-      for (const [key, item] of fields) {
-        bytes += utf8(key).length + 3;
-        open.push(item);
-      }
-    } else {
-      bytes += String(value).length;
-    }
-  }
-  return bytes;
-};
+/** The JSON text of a value, or `None` when the nesting is too deep for the stack. */
+const jsonText = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
-/** The bytes that a result counts: its body text, or its JSON value. A failure counts none. */
+/**
+ * The UTF-8 bytes of a body: of a text, or of the JSON text of a parsed value. A value with a
+ * nesting that is too deep counts the largest body that the fetcher accepts.
+ */
+const contentBytes = (content: unknown): number =>
+  typeof content === "string"
+    ? utf8(content).length
+    : Option.match(jsonText(content), {
+        onNone: () => maxBodyBytes,
+        onSome: (text) => Math.max(minResultBytes, utf8(text).length),
+      });
+
+/** The bytes that a result counts: its body or its JSON value. A failure counts none. */
 const sizeOf = <A>(
   cache: RunCache,
   entries: Entries<A>,
@@ -124,14 +108,11 @@ const sizeOf = <A>(
   }
   const value: unknown = exit.value;
   if (entries === cache.jsons) {
-    return Math.max(minResultBytes, jsonBytes(value));
+    return contentBytes(value);
   }
-  if (typeof value !== "object" || value === null || !("body" in value)) {
-    return minResultBytes;
-  }
-  return typeof value.body === "string"
-    ? utf8(value.body).length
-    : Math.max(minResultBytes, jsonBytes(value.body));
+  return typeof value === "object" && value !== null && "body" in value
+    ? contentBytes(value.body)
+    : minResultBytes;
 };
 
 /** Keeps a result in the cache when the bound allows it. */
@@ -141,10 +122,11 @@ const remember = <A>(
   key: string,
   exit: Exit.Exit<A, FetchError>,
 ) => {
+  if (entries.has(key) || cache.budget.entries >= maxCacheEntries) {
+    return;
+  }
   const bytes = sizeOf(cache, entries, exit);
-  const fits =
-    cache.budget.entries < maxCacheEntries && cache.budget.bytes + bytes <= maxCacheBytes;
-  if (fits && !entries.has(key)) {
+  if (cache.budget.bytes + bytes <= maxCacheBytes) {
     entries.set(key, exit);
     cache.budget.entries += 1;
     cache.budget.bytes += bytes;
