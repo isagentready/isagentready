@@ -115,9 +115,12 @@ describe("E-mail deliveries", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const { email } = yield* queuedAlert("mail-over.example.com");
-      yield* Ref.set((yield* Harness).mailFailures, 1);
+      const { mailFailures } = yield* Harness;
+      yield* Ref.set(mailFailures, 1);
       yield* sql`UPDATE monitoring_deliveries SET attempts = 5 WHERE id = ${email}`;
       expect(yield* deliverEmail(email)).toEqual({ kind: "done", status: "failed" });
+      // The mailer received the message and refused it.
+      expect(yield* Ref.get(mailFailures)).toBe(0);
       expect(yield* deliveryRow(email)).toMatchObject({ status: "failed", attempts: 6 });
     }).pipe(Effect.provide(flowLayer)),
   );
@@ -300,7 +303,10 @@ describe("MCP event deliveries", () => {
           yield* reopen(id);
           yield* sql`UPDATE mcp_event_subscriptions SET previous_secret_ciphertext = ${old},
             previous_secret_expires_at = ${expiresAt}`;
+          const { requests } = yield* Harness;
+          yield* Ref.set(requests, []);
           yield* deliverMcpEvent({ deliveryId: id, attempt: 1 });
+          expect(yield* Ref.get(requests)).toHaveLength(1);
           return yield* lastHeader("webhook-signature");
         });
       yield* TestClock.setTime(NOW);

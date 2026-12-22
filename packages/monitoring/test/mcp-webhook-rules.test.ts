@@ -290,7 +290,7 @@ describe("Webhook request", () => {
     expect(WEBHOOK_REQUEST_OPTIONS.readResponseBody).toBe(false);
   });
 
-  it("reads `retry-after` on each status that may retry, and only as a whole number", () => {
+  it("reads a whole number of `retry-after` on 408, 425, 429 and 500 to 599 only", () => {
     const classify = (status: number, value: string) =>
       classifyWebhookResponse({ status, headers: { "retry-after": value } });
     const after = (retryAfterSeconds: number | null) => ({ kind: "retry", retryAfterSeconds });

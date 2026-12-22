@@ -74,8 +74,7 @@ describe("Retry of a confirmation e-mail", () => {
       const [mail] = yield* sentMail;
       expect(mail?.idempotencyKey).toBe(message.outboxId);
       expect(mail?.text).toContain("https://isagentready.test/en/");
-      expect(mail?.html).toContain("1970");
-      expect(mail?.html).not.toContain("1971");
+      expect(mail?.html).toContain("&copy; 1970 IsAgentReady.com");
     }).pipe(Effect.provide(flowLayer)),
   );
 
