@@ -57,10 +57,12 @@ const agentAuthMetadata: OwnTexts = {
       },
     ],
   },
+  // The command prints the server URL and does not request it: the URL comes from
+  // the site, and a value such as `-o/path` would be an option of curl.
   verify: {
-    command: `curl -sf "$(curl -sf https://{domain}/.well-known/oauth-protected-resource | jq -r '.authorization_servers[0] | sub("(?<o>//[^/]+)(?<p>.*?)/?$"; "\\(.o)/.well-known/oauth-authorization-server\\(.p)")')" | jq -e '.issuer and (.code_challenge_methods_supported | index("S256"))'`,
+    command: `curl -sf https://{domain}/.well-known/oauth-protected-resource | jq -e 'select((.resource | startswith("https://")) and (.authorization_servers[0] | startswith("https://"))) | .authorization_servers[0]'`,
     expect:
-      "exit code 0. An OpenID Connect server can publish the same fields at /.well-known/openid-configuration",
+      "the URL of the authorization server. Then check that its metadata has the same issuer and S256",
   },
   nl: {
     fix_summary:
@@ -71,7 +73,7 @@ const agentAuthMetadata: OwnTexts = {
       "Geef WWW-Authenticate met resource_metadata terug op 401-responses.",
     ],
     verify_expect:
-      "exitcode 0. Een OpenID Connect-server kan dezelfde velden publiceren op /.well-known/openid-configuration",
+      "de URL van de autorisatieserver. Controleer daarna of de metadata ervan dezelfde issuer en S256 heeft",
   },
 };
 

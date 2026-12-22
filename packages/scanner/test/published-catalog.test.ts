@@ -36,10 +36,15 @@ describe("the published catalog of 2027-01", () => {
     expect(token.fix.steps[0]?.code_example).toBe("User-agent: __usage_ai-training\nDisallow: /");
     expect(token.verify.command).toContain("__usage_ai-training");
     expect(definitionOf("ia.training-crawler-blocking").verify.command).not.toContain("__usage");
-    expect(definitionOf("ia.agent-auth-metadata").verify.command).toContain(
-      "oauth-authorization-server",
-    );
+    expect(definitionOf("ia.agent-auth-metadata").fix.steps[1]?.code_example).toContain("S256");
     expect(definitionOf("ia.semantic-structure").fix.steps[0]?.code_example).toContain("<h1>");
+  });
+
+  it("requests only the scanned site in a verify command, never a URL from a response", () => {
+    for (const definition of catalog.list()) {
+      const command = definition.verify.command ?? "";
+      expect([definition.id, /\$\(|`|\bxargs\b/.test(command)]).toEqual([definition.id, false]);
+    }
   });
 
   it("has a Dutch text for each step", () => {
