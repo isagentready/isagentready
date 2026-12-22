@@ -372,7 +372,7 @@ const HeroSection = ({
   readonly platforms: ReadonlyArray<Platform>;
 }): ReactElement => (
   <section className="flex flex-col gap-3.5">
-    <h3 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] text-base-content">
+    <h3 className="font-display text-[19px] font-extrabold leading-6 tracking-[-0.02em] text-base-content sm:text-[26px] sm:leading-[1.1]">
       {title}
     </h3>
     <p className="max-w-[480px] text-base leading-[1.55] text-muted">{description}</p>

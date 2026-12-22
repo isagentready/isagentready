@@ -12,7 +12,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { siteForHost } from "../discovery/sites.ts";
+import { baseUrlOf, siteForHost } from "../discovery/sites.ts";
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import { type ParsedBody, readParams } from "../http/frame/body.ts";
 import { clientIp } from "../http/frame/frame.ts";
@@ -48,7 +48,7 @@ import {
   supportedVersions,
 } from "./protocol.ts";
 import { eventMethod } from "./monitoringTools.ts";
-import { readScorecard, scorecardResource } from "./scorecard.ts";
+import { readScorecard, scorecardResources } from "./scorecard.ts";
 import { toolError } from "./results.ts";
 import { callTool, type ToolContext, type ToolServices } from "./tools.ts";
 import { readTemplateResource, resourceTemplates } from "./resources.ts";
@@ -77,13 +77,14 @@ const serverInfoOf = (context: ToolContext): Fields => ({
 });
 
 /** `resources/read`: the scorecard or a resource template. */
-const readResource: Handler = (params) =>
+const readResource: Handler = (params, context) =>
   Effect.gen(function* () {
     const uri = isFields(params) ? params["uri"] : undefined;
     if (typeof uri !== "string") {
       return failure(-32_602, "A valid resource URI is required");
     }
-    const content = readScorecard(uri) ?? (yield* readTemplateResource(uri));
+    const content =
+      readScorecard(uri, baseUrlOf(context.site)) ?? (yield* readTemplateResource(uri));
     return content === undefined
       ? failure(-32_602, "Unknown resource URI")
       : result({ contents: [content] });
@@ -151,7 +152,7 @@ const ERA_METHODS: Readonly<Record<Era, Readonly<Record<string, Handler>>>> = {
 const SHARED_METHODS: Readonly<Record<string, Handler>> = {
   "tools/list": (_params, context) =>
     Effect.succeed(result({ tools: scopedMcpTools(context.scope) })),
-  "resources/list": () => Effect.succeed(result({ resources: [scorecardResource] })),
+  "resources/list": () => Effect.succeed(result({ resources: scorecardResources })),
   "resources/templates/list": () => Effect.succeed(result({ resourceTemplates })),
   "resources/read": readResource,
   "tools/call": toolsCall,

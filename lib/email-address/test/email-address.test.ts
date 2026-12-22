@@ -22,6 +22,15 @@ describe("emailKey", () => {
     // Dots and plus tags stay: they can be other mailboxes.
     ["first.last+news@example.com", "first.last+news@example.com"],
     ["firstlast@example.com", "firstlast@example.com"],
+    // Numeric labels are valid when the host is not an IPv4 address.
+    ["info@1.2.3.4.example", "info@1.2.3.4.example"],
+    // The longest local part (64 octets) and the longest address (254 octets).
+    [`${Str.repeat("a", 64)}@example.com`, `${Str.repeat("a", 64)}@example.com`],
+    [`${Str.repeat("é", 32)}@example.com`, `${Str.repeat("é", 32)}@example.com`],
+    [
+      `${Str.repeat("a", 60)}@${Arr.join(Arr.replicate("abcdefghij", 17), ".")}.abcdef`,
+      `${Str.repeat("a", 60)}@${Arr.join(Arr.replicate("abcdefghij", 17), ".")}.abcdef`,
+    ],
   ])("%s has the key %s", (input, expected) => {
     expect(key(input)).toBe(expected);
   });
@@ -47,13 +56,23 @@ describe("emailKey", () => {
     ["a..b@example.com", "local_part"],
     ["@example.com", "local_part"],
     [`${Str.repeat("a", 65)}@example.com`, "local_part_too_long"],
+    // The limit counts UTF-8 octets: 33 characters of 2 octets each.
+    [`${Str.repeat("é", 33)}@example.com`, "local_part_too_long"],
     ["a@localhost", "domain"],
     ["a@exa_mple.com", "domain"],
     ["a@-example.com", "domain"],
     ["a@example.com:25", "domain"],
+    // Characters that the URL parser refuses in a host.
+    ["a@exa<mple.com", "domain"],
+    ["a@exa^mple.com", "domain"],
+    // A domain name of 254 characters is over the limit of a domain name. One of 253 is valid,
+    // but the address is then over 254 octets.
+    [`a@${Arr.join(Arr.replicate("abcdefghi", 25), ".")}.abcd`, "domain"],
+    [`a@${Arr.join(Arr.replicate("abcdefghi", 25), ".")}.abc`, "too_long"],
     ["a@[127.0.0.1]", "ip_literal"],
     ["a@127.0.0.1", "ip_literal"],
     ["a@127.1", "ip_literal"],
+    ["a@192.168.10.20", "ip_literal"],
     // 60 + 1 + 211 octets: each part is valid, the address is over 254.
     [
       `${Str.repeat("a", 60)}@${Arr.join(Arr.replicate("abcdefghij", 19), ".")}.example`,

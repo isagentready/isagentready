@@ -173,10 +173,10 @@ const HomeStat = ({
 }): ReactElement => (
   <div className="flex min-w-0 flex-col gap-1 border-border px-3.5 py-4 not-first:border-l md:gap-0 md:rounded-[20px] md:border md:bg-base-200 md:px-[26px] md:py-6">
     <div className="order-2 flex items-center justify-between gap-2 md:order-none">
-      <h3 className="font-mono text-[10px] uppercase leading-[14px] tracking-[0.06em] text-muted md:text-[11px] md:font-medium md:tracking-[0.08em] md:text-base-content">
+      <p className="font-mono text-[10px] uppercase leading-[14px] tracking-[0.06em] text-muted md:text-[11px] md:font-medium md:tracking-[0.08em] md:text-base-content">
         <span className="md:hidden">{shortLabel}</span>
         <span className="max-md:hidden">{label}</span>
-      </h3>
+      </p>
       {meta !== undefined && (
         <span className="font-mono text-[10px] uppercase leading-3 tracking-[0.06em] text-muted max-md:hidden">
           {meta}
@@ -215,6 +215,7 @@ export const HomeStatsSection = ({
     return (
       <AlertCard
         editorial
+        headingLevel="h2"
         surface="default"
         icon="ph-warning-bold"
         iconColor="error"

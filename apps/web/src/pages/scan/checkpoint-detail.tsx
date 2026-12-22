@@ -123,7 +123,10 @@ export const FixDetails = ({
   </details>
 );
 
-/** What the scan found, next to the first code example of the fix. */
+/**
+ * What the scan found, next to the first code example of the fix. The two stand side by side only
+ * when the panel is wide enough for both, so the evidence never wraps inside its words.
+ */
 const Evidence = ({
   text,
   reason,
@@ -133,28 +136,30 @@ const Evidence = ({
   readonly reason: string | null;
   readonly code: { readonly title: string; readonly text: string } | null;
 }): ReactElement => (
-  <div className="flex min-w-0 flex-col gap-[18px] lg:flex-row">
-    <div className="min-w-0 flex-1">
-      <p className="text-[13px] font-semibold leading-[18px] text-base-content">
-        {m.web_evidence_84e5bb7e()}
-      </p>
-      {text !== null && text !== "" && (
-        <p className="mt-1.5 text-sm font-medium leading-[150%] break-words text-base-content">
-          {linkify(text)}
+  <div className="@container min-w-0">
+    <div className="flex min-w-0 flex-col gap-[18px] @2xl:flex-row">
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold leading-[18px] text-base-content">
+          {m.web_evidence_84e5bb7e()}
         </p>
-      )}
-      {reason !== null && (
-        <p className="mt-1.5 text-sm leading-[150%] text-muted" data-reason="">
-          {`${m.web_reason_a1303037()}: ${reason}`}
-        </p>
+        {text !== null && text !== "" && (
+          <p className="mt-1.5 text-sm font-medium leading-[150%] break-words text-base-content">
+            {linkify(text)}
+          </p>
+        )}
+        {reason !== null && (
+          <p className="mt-1.5 text-sm leading-[150%] text-muted" data-reason="">
+            {`${m.web_reason_a1303037()}: ${reason}`}
+          </p>
+        )}
+      </div>
+      {code !== null && (
+        <CodeLines
+          code={code.text}
+          className="max-h-60 self-start bg-[#14171e] px-3.5 py-2.5 text-xs @2xl:w-[330px] @2xl:shrink-0"
+        />
       )}
     </div>
-    {code !== null && (
-      <CodeLines
-        code={code.text}
-        className="max-h-60 self-start bg-[#14171e] px-3.5 py-2.5 text-xs lg:w-[330px] lg:shrink-0"
-      />
-    )}
   </div>
 );
 

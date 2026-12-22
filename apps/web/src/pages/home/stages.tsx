@@ -66,7 +66,7 @@ const StageCard = ({ stage }: { readonly stage: Stage }): ReactElement => (
     data-stage={stage.id}
     className="flex flex-col rounded-[20px] border border-border bg-base-200 p-7"
   >
-    <h3 className="font-display text-[44px] font-extrabold leading-[0.9] tracking-[-0.035em] text-base-content lg:text-[64px]">
+    <h3 className="font-display text-[44px] font-extrabold leading-[0.9] tracking-[-0.035em] text-base-content md:text-[34px] lg:text-[52px] xl:text-[64px]">
       {stage.title()}
     </h3>
     <p className="mt-4 text-lg font-bold leading-[1.3] text-base-content">{stage.subtitle()}</p>

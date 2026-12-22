@@ -76,6 +76,25 @@ describe("the home statistics", () => {
     expect(html).not.toContain("Grade ");
   });
 
+  it("labels each statistic without a heading, so the outline goes from the h1 to the next h2", () => {
+    const html = renderToStaticMarkup(
+      <HomeStatsSection
+        load={{ kind: "view", view: view(rows), loadedAt: 0 }}
+        checkpointCount={42}
+        categoryCount={4}
+      />,
+    );
+    expect(html).toContain("Websites scanned");
+    expect(html).not.toMatch(/<h[1-6]/);
+  });
+
+  it("titles the alert of a failed load with an h2, the level after the page h1", () => {
+    const html = renderToStaticMarkup(
+      <HomeStatsSection load={{ kind: "unavailable" }} checkpointCount={42} categoryCount={4} />,
+    );
+    expect(html).toMatch(/<h2[^>]*>Could not load stats<\/h2>/);
+  });
+
   it("shows the scanned websites, the growth line and the average grade of the activity", () => {
     const html = renderToStaticMarkup(
       <HomeStatsSection

@@ -142,11 +142,11 @@ const GroupLink = ({
 }): ReactElement =>
   link.path.startsWith("https://") ? (
     <a href={link.path} target="_blank" rel="noopener noreferrer" className={groupLinkClass}>
-      {link.label()}
+      {keepNamesWhole(link.label())}
     </a>
   ) : (
     <Link href={`/${locale}${link.path}`} className={groupLinkClass}>
-      {link.label()}
+      {keepNamesWhole(link.label())}
     </Link>
   );
 
@@ -204,14 +204,32 @@ const Brand = ({ name }: { readonly name: string }): ReactElement => (
       </span>
     </div>
     <p className="mt-3.5 max-w-[300px] text-sm leading-[1.65] text-muted">
-      {m.web_the_agent_readiness_scanner_for_the_17e834dd()}
+      {keepNamesWhole(m.web_the_agent_readiness_scanner_for_the_17e834dd())}
     </p>
   </div>
 );
 
-const Divider = (): ReactElement => (
-  <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
-);
+/**
+ * Draws a line before an item of the bottom row, in the middle of the gap. The row clips the
+ * line of an item at the start of a line, so a line never stands alone at a line edge.
+ */
+const dividedClass =
+  "relative before:absolute before:top-1/2 before:-left-[7.5px] before:h-3.5 before:w-px before:-translate-y-1/2 before:bg-border";
+
+/** A hyphenated name, for example "2027-01" or "AGPL-3.0". */
+const hyphenatedName = /([\p{L}\p{N}.]+(?:-[\p{L}\p{N}.]+)+)/u;
+
+/** Keeps each hyphenated name on one line. A browser can otherwise break the line after the hyphen. */
+const keepNamesWhole = (text: string): ReactNode =>
+  text.split(hyphenatedName).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
 
 /** The privacy link and the settings button. The contact link is in the company group. */
 const LegalLinks = ({
@@ -262,24 +280,28 @@ export const Footer = ({
         {isPresent(children) && <div>{children}</div>}
         <div className="flex flex-col gap-4 border-t border-border pt-[22px] text-[13px] leading-4 text-muted lg:flex-row lg:items-center lg:justify-between">
           <p>
-            {m.web_year_name_open_source_under_agpl_e1d71835({
-              year: year ?? currentYear,
-              name: siteConfig?.name ?? "IsAgentReady",
-            })}
+            {keepNamesWhole(
+              m.web_year_name_open_source_under_agpl_e1d71835({
+                year: year ?? currentYear,
+                name: siteConfig?.name ?? "IsAgentReady",
+              }),
+            )}
           </p>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+          <div className="-m-1 flex flex-wrap items-center gap-x-3.5 gap-y-3 overflow-hidden p-1">
             <LegalLinks locale={locale} extra={legalExtra} />
-            <Divider />
-            <a
-              href={sourceCodeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cx("font-semibold text-base-content", focusClass, touchTarget)}
-            >
-              GitHub
-            </a>
-            <Divider />
-            <span>{m.web_methodology_2027_01_report_4_0_05467b39()}</span>
+            <span className={cx("flex", dividedClass)}>
+              <a
+                href={sourceCodeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cx("font-semibold text-base-content", focusClass, touchTarget)}
+              >
+                GitHub
+              </a>
+            </span>
+            <span className={dividedClass}>
+              {keepNamesWhole(m.web_methodology_2027_01_report_4_0_05467b39())}
+            </span>
           </div>
         </div>
       </div>

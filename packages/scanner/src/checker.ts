@@ -12,6 +12,7 @@ import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { CheckerRules } from "./checker-rules.ts";
 import type { CategoryId, CategoryResult, TrainingExposure } from "./checkpoint.ts";
+import type { PageFailure } from "./fetch-errors.ts";
 import type { Fetcher, Headers } from "./fetcher.ts";
 
 /**
@@ -43,6 +44,8 @@ export interface CheckerInput {
   readonly headers: Headers;
   /** The page status (`page_status`). 0 when the page fetch failed with a recoverable error. */
   readonly pageStatus: number;
+  /** The cause of a recoverable page fetch failure (status 0). Absent when the fetch succeeded. */
+  readonly pageFailure?: PageFailure;
   /** The surfaces from the checkers that ran before this one (`surfaces`). */
   readonly surfaces: Surfaces;
   /** The security checker gets the same-origin URL of a verified API from checkpoint 4.19 (`api_endpoint`). */
