@@ -41,7 +41,7 @@ import type { StoredCheckpoint } from "../stored-scan.ts";
 import { pageGateOf } from "./access-gate.ts";
 import type { PageCheckpoint, PageReport, PageSiteBlock } from "./page-report.ts";
 import { failedPageGate, gateId, publicUrlOf, type StoredPageScan } from "./stored-page-scan.ts";
-import { pageExpected, pageText, pageVerify } from "./texts.ts";
+import { pageText, pageVerify } from "./texts.ts";
 
 type Checkpoint = typeof PageCheckpoint.Type;
 type Category = PageReport["categories"][number];
@@ -101,7 +101,7 @@ const optionalLine = (value: string | null, limit: number): string | null =>
  * text of the site. A recommendation keeps its line breaks: `pageRows` and
  * `siteText` made its site values safe.
  */
-const pageCheckpoint = (checkpoint: CheckpointV4, locale: Locale): Checkpoint => ({
+const pageCheckpoint = (checkpoint: CheckpointV4): Checkpoint => ({
   ...checkpoint,
   scope: "page",
   name: line(checkpoint.name, limits.name),
@@ -123,19 +123,14 @@ const pageCheckpoint = (checkpoint: CheckpointV4, locale: Locale): Checkpoint =>
           reason_code: safeReason(checkpoint.failure.reason_code) ?? "unspecified",
           message: optionalLine(checkpoint.failure.message, limits.details),
           expected:
-            checkpoint.failure.expected === null
-              ? null
-              : pageExpected(checkpoint.failure.expected, locale),
+            checkpoint.failure.expected === null ? null : pageText(checkpoint.failure.expected),
         },
 });
 
-const pageCheckpoints = (
-  { locale }: Context,
-  checkpoints: ReadonlyArray<CheckpointV4>,
-): ReadonlyArray<Checkpoint> =>
+const pageCheckpoints = (checkpoints: ReadonlyArray<CheckpointV4>): ReadonlyArray<Checkpoint> =>
   Arr.map(
     Arr.filter(checkpoints, ({ checkpoint_id }) => pageIds.has(checkpoint_id)),
-    (checkpoint) => pageCheckpoint(checkpoint, locale),
+    (checkpoint) => pageCheckpoint(checkpoint),
   );
 
 /** The issues by their effect on the page score, then by potential gain, then by stable id. */
@@ -200,7 +195,6 @@ const categoriesOf = (
             percentage: isShown ? stored.value.percentage : null,
             unavailable_reason: stored.value.unavailable_reason,
             checkpoints: pageCheckpoints(
-              context,
               checkpointsOf(context, (rule) => rule.role === "headline" && rule.category === id),
             ),
           },
@@ -239,7 +233,6 @@ const evidenceOf = (context: Context, scan: StoredPageScan, score: number | null
   if (failed !== undefined) {
     // The scanner read the page that blocked it, so no other checkpoint is a fact of the page.
     const gate = pageCheckpoints(
-      context,
       checkpointsOf(gateContext(context, failed), ({ role }) => role === "gate"),
     )[0];
     return {
@@ -261,7 +254,7 @@ const evidenceOf = (context: Context, scan: StoredPageScan, score: number | null
     panels: Arr.map(panelsOf(context), (panel) => ({
       ...panel,
       adoption_percentage: null,
-      checkpoints: pageCheckpoints(context, panel.checkpoints),
+      checkpoints: pageCheckpoints(panel.checkpoints),
     })),
     issues: issuesOf(scan, categories, score),
   };

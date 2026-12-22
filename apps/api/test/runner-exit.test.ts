@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { RunnerCrashed, RunnerNotReady, RunnerOutOfMemory } from "../src/scans/errors.ts";
-import { exitCodeOf, runnerStopError, stoppedRunner } from "../src/scans/runnerExit.ts";
+import {
+  exitCodeOf,
+  runnerStopError,
+  stoppedRunner,
+  streamFailureReason,
+} from "../src/scans/runnerExit.ts";
 
 const exit = (code: number): string => `Container exited with unexpected exit code: ${code}`;
 
@@ -58,6 +63,12 @@ describe("the exit of a stopped runner", () => {
     expect(runnerStopError("stream ended", undefined, true)).toEqual(
       new RunnerCrashed({ reason: "stream ended" }),
     );
+  });
+
+  it("keeps the text of a stream failure out of the reason of a page scan", () => {
+    const text = "Error: no answer for https://example.com/docs/secret-token";
+    expect(streamFailureReason("page", text)).toBe("the runner stream failed");
+    expect(streamFailureReason("site", text)).toBe(text);
   });
 
   it("reads the exit texts that Cloudflare sends for a memory end", () => {

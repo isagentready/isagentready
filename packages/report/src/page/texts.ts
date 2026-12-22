@@ -11,14 +11,21 @@ import type { StoredPageScan } from "./stored-page-scan.ts";
  */
 const pageTexts: ReadonlyMap<string, string> = new Map([
   [
-    "Request the home page with a bot user agent and record the HTTP status.",
-    "Request the page with a bot user agent and record the HTTP status.",
+    "Request the home page with the user agent of the scanner. Record the HTTP status and look at the page. A rule that allows only GPTBot does not admit the scanner.",
+    "Request the page with the user agent of the scanner. Record the HTTP status and look at the page. A rule that allows only GPTBot does not admit the scanner.",
   ],
   [
-    "Vraag de homepage op met een bot-user-agent en noteer de HTTP-status.",
-    "Vraag de pagina op met een bot-user-agent en noteer de HTTP-status.",
+    "Vraag de homepage op met de user-agent van de scanner. Noteer de HTTP-status en bekijk de pagina. Een regel die alleen GPTBot toestaat, laat de scanner niet toe.",
+    "Vraag de pagina op met de user-agent van de scanner. Noteer de HTTP-status en bekijk de pagina. Een regel die alleen GPTBot toestaat, laat de scanner niet toe.",
   ],
-  ["HTTP 2xx for the home page", "HTTP 2xx for the page"],
+  [
+    "HTTP 2xx with the content of the home page, not a bot challenge",
+    "HTTP 2xx with the content of the page, not a bot challenge",
+  ],
+  [
+    "HTTP 2xx met de inhoud van de homepage, geen bot-challenge",
+    "HTTP 2xx met de inhoud van de pagina, geen bot-challenge",
+  ],
   [
     "Add a Link header to the home page response that points to your API description.",
     "Add a Link header to the page response that points to your API description.",
@@ -31,29 +38,6 @@ const pageTexts: ReadonlyMap<string, string> = new Map([
 
 /** A catalog text for a page. A text that does not name the home page stays. */
 export const pageText = (text: string): string => pageTexts.get(text) ?? text;
-
-/**
- * The Dutch text of each expected value of a failed page checkpoint. The
- * catalog has these values in English only. A test fails for a page
- * checkpoint whose value has no Dutch text.
- */
-const dutchExpected: ReadonlyMap<string, string> = new Map([
-  ["HTTP 2xx for the page", "HTTP 2xx voor de pagina"],
-  [
-    "Meaningful text content in the initial HTML response",
-    "Betekenisvolle tekst in het eerste HTML-antwoord",
-  ],
-  [
-    "This page, without a redirect to another site",
-    "Deze pagina, zonder doorverwijzing naar een andere site",
-  ],
-]);
-
-/** The expected value of a failed checkpoint, for a page and in the locale of the report. */
-export const pageExpected = (text: string, locale: Locale): string => {
-  const expected = pageText(text);
-  return locale === "nl" ? (dutchExpected.get(expected) ?? expected) : expected;
-};
 
 /** The crawlers of 1.2 whose access counts, with the group of all other agents. */
 const crawlers =

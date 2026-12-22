@@ -239,21 +239,18 @@ const interstitialExpected: Readonly<Record<ScanTarget, string>> = {
  * to unblock bots, which does not help here, so the fix is the advice of the
  * checkpoint itself, in the locale of the report. Every other result stays.
  */
-export const withInterstitialFix = (
-  result: CatalogResult | null,
+export const withInterstitialFix = <Result extends CatalogResult | null>(
+  result: Result,
   reasonCode: unknown,
   advice: string | null,
   target: ScanTarget = "site",
-): CatalogResult | null =>
+): Result | CatalogResult =>
   result === null || reasonCode !== "homepage_interstitial"
     ? result
     : {
         ...result,
         fix: { ...result.fix, summary: advice ?? "", steps: [] },
-        failure:
-          result.failure === null
-            ? null
-            : { ...result.failure, expected: interstitialExpected[target] },
+        expected: interstitialExpected[target],
       };
 
 const remedies: Readonly<Record<GateReason, GateRemedy>> = {

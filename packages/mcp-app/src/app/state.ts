@@ -2,6 +2,7 @@
  * The state of one instance of the app view. It is in memory only: the view
  * writes no storage and no cookie. Each function gives a new state.
  */
+import type { Comparison, Sides } from "./comparison.ts";
 import type { Report, SiteResult } from "./report.ts";
 
 /** The number of sites that Home lists. */
@@ -47,7 +48,39 @@ export type ScanScreen = Site & {
   readonly phase: ScanPhase;
 };
 
-export type Screen = HomeScreen | ReportScreen | ScanScreen;
+/** The two address fields of a comparison. */
+export type PairScreen = {
+  readonly kind: "pair";
+  readonly left: string;
+  readonly right: string;
+  /** Why the last addresses did not work. `refused`: the scanner refuses one of them. */
+  readonly problem: "invalid_left" | "invalid_right" | "same" | "refused" | null;
+};
+
+type ComparePhase =
+  | { readonly kind: "running"; readonly slow: boolean; readonly sides: Sides }
+  /** The view reads no more. The scans can still finish. */
+  | { readonly kind: "stopped"; readonly sides: Sides }
+  /** Both sites have a report. The comparison needs a click, because its tool can start a scan. */
+  | { readonly kind: "scanned"; readonly sides: Sides }
+  /** The scan of at least one site ended without a report. */
+  | { readonly kind: "unfinished"; readonly sides: Sides }
+  | { readonly kind: "limit"; readonly minutes: number }
+  | { readonly kind: "failed"; readonly text: string | null }
+  | { readonly kind: "ready"; readonly comparison: Comparison };
+
+export type CompareScreen = {
+  readonly kind: "compare";
+  readonly left: Site;
+  readonly right: Site;
+  /** The time in milliseconds at which the view began to wait. */
+  readonly startedAt: number;
+  /** The time at which the view stops the wait. */
+  readonly stopAt: number;
+  readonly phase: ComparePhase;
+};
+
+export type Screen = HomeScreen | ReportScreen | ScanScreen | PairScreen | CompareScreen;
 
 interface Entry {
   /** An answer of the host names its screen with this number. A later screen has another number. */
@@ -152,16 +185,20 @@ export const finishScan = (
   return settle(next, current(next).id, result);
 };
 
-/** Marks the scan on the current screen as slow. The screen stays the same one. */
+/** Changes the current screen in its place. An answer that is on its way still counts. */
+export const update = (state: AppState, screen: Screen): AppState => ({
+  ...state,
+  trail: [...state.trail.slice(0, -1), { id: current(state).id, screen }],
+});
+
+/** Marks the wait on the current screen as slow. */
 export const markSlow = (state: AppState): AppState => {
-  const { id, screen } = current(state);
-  return screen.kind === "scan" && screen.phase.kind === "running"
-    ? {
-        ...state,
-        trail: [
-          ...state.trail.slice(0, -1),
-          { id, screen: { ...screen, phase: { kind: "running", slow: true } } },
-        ],
-      }
-    : state;
+  const { screen } = current(state);
+  if (screen.kind === "scan" && screen.phase.kind === "running") {
+    return update(state, { ...screen, phase: { ...screen.phase, slow: true } });
+  }
+  if (screen.kind === "compare" && screen.phase.kind === "running") {
+    return update(state, { ...screen, phase: { ...screen.phase, slow: true } });
+  }
+  return state;
 };

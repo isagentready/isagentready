@@ -21,7 +21,7 @@ const makeScanWorkflowLayer = (settings: PipelineSettings) =>
     ScanWorkflow,
     Effect.gen(function* () {
       const services = pipelineServicesLayer(yield* bindScanStorage);
-      return (payload: { readonly scanId: string }) =>
+      return (payload: typeof ScanWorkflow.payloadSchema.Type) =>
         scanPipeline(payload).pipe(
           Effect.provide(services),
           Effect.provideService(PipelineConfig, settings),

@@ -361,10 +361,13 @@ const skipped = (checkpoint: Checkpoint, details: string): Checkpoint => ({
   recommendation: null,
 });
 
+const taskAccessRecommendation =
+  "Give agents a direct task path: serve a public MCP server that answers tools/list and lists a tool with an action. A CLI without a verified MCP server gives partial credit.";
+
 /**
  * The applicability rules of `2027-01` on the checkpoints of this checker:
  * 4.9 applies only to a page with a WebMCP signal, and 4.29 skips when no
- * task surface exists. Under older rules each checkpoint stays the same.
+ * task surface exists. The recommendation of 4.29 offers no CLI alternative. Under older rules each checkpoint stays the same.
  */
 const scopedTo2027 = (
   rules: CheckerRules,
@@ -378,15 +381,15 @@ const scopedTo2027 = (
         "The page has no WebMCP signal, so WebMCP surface coverage does not apply.",
       );
     }
-    if (
-      checkpoint.id === "4.29" &&
-      rules.taskAccessWithoutSurface === "skip" &&
-      checkpoint.reason_code === "agent_task_scope_unknown"
-    ) {
-      return skipped(
-        checkpoint,
-        "The site has no task interface, so agent task access does not apply.",
-      );
+    if (checkpoint.id === "4.29" && rules.taskAccessWithoutSurface === "skip") {
+      return checkpoint.reason_code === "agent_task_scope_unknown"
+        ? skipped(
+            checkpoint,
+            "The site has no task interface, so agent task access does not apply.",
+          )
+        : checkpoint.recommendation === null
+          ? checkpoint
+          : { ...checkpoint, recommendation: taskAccessRecommendation };
     }
     return checkpoint;
   });

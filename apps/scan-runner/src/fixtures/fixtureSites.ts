@@ -210,6 +210,28 @@ const hostileReportHome = `<!doctype html>
 </body>
 </html>`;
 
+const docsPage = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start | Docs Fixture</title>
+<meta name="description" content="A documentation page for the page scan tests.">
+</head>
+<body><main><h1>Start</h1><p>This page exists only for tests.</p><h2>Install</h2><p>There is nothing to install.</p></main></body>
+</html>`;
+
+/**
+ * The site of the page scan tests: one page for each end of a page scan. A
+ * page scan of a path that is not here gets the answer 404.
+ */
+const docsSite: Readonly<Record<string, FixtureResponse>> = {
+  "/": html(docsPage),
+  "/robots.txt": text("User-agent: *\nAllow: /\n"),
+  "/docs/start": html(docsPage),
+  "/docs/blocked": { status: 403, contentType: "text/html", body: "<h1>Forbidden</h1>" },
+  "/docs/slow": { ...html(docsPage), delayMs: 120_000 },
+};
+
 /** The pages of each fixture host, by path. */
 const sites: Readonly<Record<string, Readonly<Record<string, FixtureResponse>>>> = {
   "ready.fixture.test": {
@@ -232,6 +254,7 @@ const sites: Readonly<Record<string, Readonly<Record<string, FixtureResponse>>>>
     "/": html(readyHome),
   },
   "audit.fixture.test": auditSite,
+  "docs.fixture.test": docsSite,
   // The free tools: a robots.txt with rules for two crawlers, a sitemap and JSON-LD with issues.
   "tools.fixture.test": {
     "/": html(toolsHome),

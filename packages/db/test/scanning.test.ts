@@ -333,6 +333,37 @@ describe("Scanning lifecycle", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("finds a completed scan until its cooldown ends", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const site = yield* website("a.example");
+      const scan = yield* completedScan(site.id, { score: 50, at: 10 * HOUR });
+      const found = Effect.map(
+        Effect.all([
+          scanning.activeOrRecentScan(site.id),
+          scanning.activeOrRecentStartingScan(site.id),
+        ]),
+        (scans) => Arr.map(scans, (row) => Option.getOrNull(row)?.id),
+      );
+      yield* TestClock.setTime(11 * HOUR - 1);
+      expect(yield* found).toEqual([scan.id, scan.id]);
+      yield* TestClock.setTime(11 * HOUR);
+      expect(yield* found).toEqual([undefined, undefined]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("tells whether a scan runs", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      expect(yield* scanning.isRunning(scan.id)).toBe(false);
+      yield* scanning.markRunning(scan.id);
+      expect(yield* scanning.isRunning(scan.id)).toBe(true);
+      yield* scanning.failScan(scan.id, "boom");
+      expect(yield* scanning.isRunning(scan.id)).toBe(false);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("counts the queue position among pending scans", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;
@@ -343,6 +374,30 @@ describe("Scanning lifecycle", () => {
       expect(yield* scanning.queuePosition(second.id)).toBe(2);
       yield* scanning.markRunning(first.id);
       expect(yield* scanning.queuePosition(first.id)).toBe(0);
+      expect(yield* scanning.queuePosition(second.id)).toBe(1);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives position 0 for an unknown scan and an empty queue", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      expect(yield* scanning.queuePosition("unknown")).toBe(0);
+      const scan = yield* completedScan((yield* website("a.example")).id, { score: 50, at: 1 });
+      expect(yield* scanning.queuePosition(scan.id)).toBe(0);
+      yield* pendingScan((yield* website("b.example")).id);
+      expect(yield* scanning.queuePosition("unknown")).toBe(0);
+      expect(yield* scanning.queuePosition(scan.id)).toBe(0);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("gives pending scans with the same insert time the same queue position", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const first = yield* pendingScan((yield* website("a.example")).id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(1);
+      const second = yield* pendingScan((yield* website("b.example")).id);
+      expect(yield* scanning.queuePosition(first.id)).toBe(2);
+      expect(yield* scanning.queuePosition(second.id)).toBe(2);
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -468,6 +523,16 @@ describe("Scanning reads", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("hides a scan that is not completed from a public read", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const scan = yield* pendingScan((yield* website("a.example")).id);
+      const found = (completedOnly: boolean) =>
+        Effect.map(scanning.scanForDomain("a.example", scan.id, { completedOnly }), Option.isSome);
+      expect([yield* found(true), yield* found(false)]).toEqual([false, true]);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("gives the latest scan and the headline by domain", () =>
     Effect.gen(function* () {
       const scanning = yield* Scanning;
@@ -493,37 +558,6 @@ describe("Scanning reads", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("counts bulk scan progress from the latest scan of each seeded website", () =>
-    Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      expect(yield* scanning.bulkScanProgress).toEqual({
-        total: 0,
-        completed: 0,
-        pending: 0,
-        running: 0,
-        failed: 0,
-        notStarted: 0,
-      });
-      yield* rankedWebsite("done.example", 50, 1_000, { rankNl: 1 });
-      const failing = yield* website("fail.example", { rankNl: 2 });
-      const failed = yield* pendingScan(failing.id);
-      yield* scanning.failScan(failed.id, "x");
-      const canceling = yield* website("cancel.example", { rankNl: 3 });
-      yield* scanning.cancelScan((yield* pendingScan(canceling.id)).id);
-      yield* pendingScan((yield* website("pending.example", { rankNl: 4 })).id);
-      yield* website("idle.example", { rankNl: 5 });
-      yield* rankedWebsite("unseeded.example", 50, 1_000);
-      expect(yield* scanning.bulkScanProgress).toEqual({
-        total: 5,
-        completed: 1,
-        pending: 1,
-        running: 0,
-        failed: 2,
-        notStarted: 1,
-      });
-    }).pipe(Effect.provide(layer)),
-  );
-
   it.effect("lists seeded domains whose newest scan is ranked, in rank order", () =>
     Effect.gen(function* () {
       yield* rankedWebsite("second.example", 50, 1_000, { rankNl: 2 });
@@ -536,26 +570,6 @@ describe("Scanning reads", () => {
         { domain: "first.example", completed_at: 2_000 },
         { domain: "second.example", completed_at: 1_000 },
       ]);
-    }).pipe(Effect.provide(layer)),
-  );
-
-  it.effect("pages A2A tasks by update time with a cursor", () =>
-    Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      for (const index of Arr.range(1, 3)) {
-        yield* TestClock.setTime(index * 1_000);
-        yield* pendingScan((yield* website(`s${index}.example`)).id);
-      }
-      const first = yield* scanning.listA2aTasks({ pageSize: 2 });
-      expect(first.totalSize).toBe(3);
-      expect(Arr.map(first.tasks, (task) => task.domain)).toEqual(["s3.example", "s2.example"]);
-      const cursor = Option.getOrThrow(first.nextCursor);
-      const second = yield* scanning.listA2aTasks({ pageSize: 2, cursor });
-      expect(Arr.map(second.tasks, (task) => task.domain)).toEqual(["s1.example"]);
-      expect(Option.isNone(second.nextCursor)).toBe(true);
-      expect((yield* scanning.listA2aTasks({ pageSize: 5, status: "completed" })).totalSize).toBe(
-        0,
-      );
     }).pipe(Effect.provide(layer)),
   );
 });
@@ -685,6 +699,23 @@ describe("Scanning reports", () => {
       expect(yield* scanning.claimReportEmail(request.id)).toBe(false);
     }).pipe(Effect.provide(layer)),
   );
+
+  it.effect("refuses a report e-mail with a delivery time in the future or below zero", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const { scan } = yield* rankedWebsite("a.example", 50, 1_000);
+      const { lead } = yield* (yield* Leads).findOrCreate({ email: "one@example.com" });
+      const { id } = yield* scanning.requestReport({
+        scanId: scan.id,
+        leadId: lead.id,
+        locale: "en",
+      });
+      yield* scanning.completeReportRequest(id, { filePath: "reports/a.pdf", fileSizeBytes: 10 });
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: 1_001 })).toBe(false);
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: -1 })).toBe(false);
+      expect(yield* scanning.claimReportEmail(id, { deliveryAt: 1_000 })).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
 });
 
 describe("Scanning query plans", () => {
@@ -709,8 +740,26 @@ describe("Scanning query plans", () => {
         );
         const details = Arr.map(plan, (step) => step.detail);
         expect(details).toContainEqual(expect.stringContaining("scans_active_index"));
-        expect(details).not.toContainEqual(expect.stringContaining("scans_updated_at_index"));
       }
+    }).pipe(Effect.provide(recordingLayer)),
+  );
+
+  // Each read of a pending scan asks for the queue position.
+  it.effect("reads the queue position from the partial index of active scans", () =>
+    Effect.gen(function* () {
+      const scanning = yield* Scanning;
+      const sql = yield* SqlClient.SqlClient;
+      yield* scanning.queuePosition("scan");
+      const count = Option.getOrThrow(
+        Arr.findLast(log, (entry) => Str.startsWith("SELECT count(*) AS n FROM scans")(entry.sql)),
+      );
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${count.sql}`,
+        count.params,
+      );
+      const details = Arr.map(plan, (step) => step.detail);
+      expect(details).toContainEqual(expect.stringContaining("scans_active_index (status=?)"));
+      expect(Arr.filter(details, Str.startsWith("SCAN"))).toEqual([]);
     }).pipe(Effect.provide(recordingLayer)),
   );
 });

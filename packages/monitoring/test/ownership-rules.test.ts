@@ -3,7 +3,9 @@
  * the site does to a monitored site and to a pending setup.
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -12,7 +14,9 @@ import { Monitoring } from "@isagentready/db/Monitoring";
 import { OutboundTransport } from "@isagentready/outbound-transport";
 import { selectProofMethod } from "../src/Access.ts";
 import { DnsLookupFailed, DnsResolver } from "../src/DnsOwnership.ts";
+import { OWNERSHIP_LIFETIME_MS } from "../src/Ownership.ts";
 import { recheckOwnership, verifyPendingSetup } from "../src/OwnershipChecks.ts";
+import { RECHECK_INTERVAL_MS } from "../src/Schedule.ts";
 import { sessionId, setupSession, tag } from "./access-helpers.ts";
 import { channels, runWithScan } from "./delivery-helpers.ts";
 import { DAY, verifiedSite } from "./fixtures.ts";
@@ -48,7 +52,7 @@ describe("Ownership recheck", () => {
             harness.replies,
             new Map([[proofUrl("file-answers.example.com"), [reply]]]),
           );
-          yield* TestClock.adjust(1000);
+          yield* TestClock.adjust(RECHECK_INTERVAL_MS);
           const result = yield* recheckOwnership(site.id);
           return result.kind === "checked"
             ? [result.outcome, result.site.ownership_failure_count]
@@ -160,8 +164,8 @@ describe("Ownership recheck", () => {
       // A site that is not lost sends no alert again.
       yield* sql`UPDATE monitored_sites SET status = 'paused' WHERE id = ${setup.site.id}`;
       expect(yield* raced).toEqual({ kind: "changed", deliveries: [] });
-      yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_failure_count = 0
-        WHERE id = ${setup.site.id}`;
+      yield* sql`UPDATE monitored_sites SET status = 'verified', ownership_failure_count = 0,
+        ownership_failed_at = NULL WHERE id = ${setup.site.id}`;
       expect(yield* recheckOwnership(setup.site.id)).toMatchObject({
         site: { status: "verified", ownership_failure_count: 1 },
         deliveries: [],
@@ -198,6 +202,235 @@ describe("Ownership recheck", () => {
       expect(yield* recheckOwnership(MISSING)).toEqual({ kind: "missing" });
       const rows = yield* sql`SELECT status, ownership_failure_count FROM monitored_sites`;
       expect(rows).toEqual([{ status: "paused", ownership_failure_count: 0 }]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
+describe("A valid proof that lost its write", () => {
+  const PROOF = "isagentready-domain-verification=fixed";
+  const HOLD = 1000;
+
+  /**
+   * Holds a valid proof response, runs `during`, then releases the response.
+   * `during` starts `HOLD` ms after the start of the held check.
+   */
+  const heldProof = <A, E, R>(siteId: string, during: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const transport = yield* OutboundTransport;
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const check = yield* recheckOwnership(siteId).pipe(
+        Effect.provideService(OutboundTransport, {
+          ...transport,
+          request: (url) =>
+            Effect.gen(function* () {
+              yield* Deferred.succeed(started, undefined);
+              yield* Deferred.await(release);
+              return {
+                status: 200,
+                headers: { "content-type": "text/plain" },
+                body: new TextEncoder().encode(PROOF),
+                finalUrl: url,
+              };
+            }),
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(started);
+      yield* TestClock.adjust(HOLD);
+      yield* during;
+      yield* Deferred.succeed(release, undefined);
+      return yield* Fiber.join(check);
+    });
+
+  const answers = (domain: string, status: number) =>
+    Effect.flatMap(Harness, (harness) =>
+      Ref.set(harness.replies, new Map([[proofUrl(domain), [{ status }]]])),
+    );
+
+  const storedSite = (siteId: string) =>
+    Effect.flatMap(Monitoring, (monitoring) =>
+      Effect.map(monitoring.getSite(siteId), Option.getOrThrow),
+    );
+
+  it.effect("renews the ownership after a temporary fault of another check", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-fault.example.com");
+      yield* sql`UPDATE monitored_sites SET ownership_failure_count = 2, ownership_failed_at = 5
+        WHERE id = ${site.id}`;
+      yield* answers("held-fault.example.com", 503);
+      yield* TestClock.setTime(NOW);
+      const result = yield* heldProof(
+        site.id,
+        Effect.gen(function* () {
+          expect(yield* recheckOwnership(site.id)).toMatchObject({
+            kind: "checked",
+            outcome: { kind: "operational" },
+          });
+        }),
+      );
+      expect(result).toMatchObject({ kind: "checked", outcome: { kind: "verified" } });
+      const at = NOW + HOLD;
+      expect(yield* storedSite(site.id)).toMatchObject({
+        status: "verified",
+        ownership_verified_at: at,
+        ownership_checked_at: at,
+        ownership_expires_at: at + OWNERSHIP_LIFETIME_MS,
+        challenge_expires_at: at + OWNERSHIP_LIFETIME_MS,
+        ownership_failure_count: 0,
+        ownership_failed_at: null,
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("clears a failure that another check counted, and keeps a pause", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-failure.example.com");
+      yield* answers("held-failure.example.com", 404);
+      yield* TestClock.setTime(NOW);
+      const result = yield* heldProof(
+        site.id,
+        Effect.gen(function* () {
+          yield* recheckOwnership(site.id);
+          expect((yield* storedSite(site.id)).ownership_failure_count).toBe(1);
+          yield* sql`UPDATE monitored_sites SET status = 'paused' WHERE id = ${site.id}`;
+        }),
+      );
+      expect(result).toMatchObject({
+        kind: "checked",
+        site: { status: "paused", ownership_failure_count: 0, ownership_failed_at: null },
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  /** Each change during the hold, with the row that must stay as the change left it. */
+  const refusals = [
+    ["a new token version", "ownership_token_version = 2"],
+    ["another method", "ownership_method = 'dns'"],
+    ["a new challenge", "ownership_challenge = 'isagentready-domain-verification=other'"],
+    ["an expired challenge", `challenge_expires_at = ${NOW + HOLD}`],
+    ["a lost ownership", "status = 'ownership_lost'"],
+  ] as const;
+
+  it.effect.each(refusals)("does not store the proof after %s", ([, change]) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-refused.example.com");
+      yield* TestClock.setTime(NOW);
+      const changed = yield* Ref.make(site);
+      const result = yield* heldProof(
+        site.id,
+        Effect.gen(function* () {
+          yield* sql`UPDATE monitored_sites SET ${sql.literal(change)}, updated_at = ${NOW + 1}
+            WHERE id = ${site.id}`;
+          yield* Ref.set(changed, yield* storedSite(site.id));
+        }),
+      );
+      expect(result).toEqual({ kind: "changed", deliveries: [] });
+      expect(yield* storedSite(site.id)).toEqual(yield* Ref.get(changed));
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("does not store the proof after a loss and a new proof", () =>
+    Effect.gen(function* () {
+      const harness = yield* Harness;
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-regained.example.com");
+      yield* sql`UPDATE monitored_sites SET ownership_failure_count = 2 WHERE id = ${site.id}`;
+      yield* TestClock.setTime(NOW);
+      const changed = yield* Ref.make(site);
+      const statuses = yield* Ref.make<ReadonlyArray<string>>([]);
+      const check = (reply: { readonly status: number; readonly body?: string }) =>
+        Effect.gen(function* () {
+          yield* Ref.set(
+            harness.replies,
+            new Map([[proofUrl("held-regained.example.com"), [reply]]]),
+          );
+          yield* recheckOwnership(site.id);
+          const { status } = yield* storedSite(site.id);
+          yield* Ref.update(statuses, (list) => [...list, status]);
+        });
+      const result = yield* heldProof(
+        site.id,
+        Effect.gen(function* () {
+          yield* check({ status: 404 });
+          yield* check({ status: 200, body: PROOF });
+          yield* check({ status: 404 });
+          yield* Ref.set(changed, yield* storedSite(site.id));
+        }),
+      );
+      expect(yield* Ref.get(statuses)).toEqual(["ownership_lost", "verified", "verified"]);
+      expect(result).toEqual({ kind: "changed", deliveries: [] });
+      const stored = yield* storedSite(site.id);
+      expect(stored).toEqual(yield* Ref.get(changed));
+      expect(stored.ownership_failure_count).toBe(1);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("verifies a pending claim with its event after a temporary fault", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-claim.example.com", { schedule: null });
+      yield* sql`UPDATE monitored_sites SET status = 'pending', ownership_verified_at = NULL,
+        ownership_expires_at = NULL WHERE id = ${site.id}`;
+      yield* answers("held-claim.example.com", 503);
+      yield* TestClock.setTime(NOW);
+      const result = yield* heldProof(site.id, recheckOwnership(site.id));
+      expect(result).toMatchObject({ kind: "checked", site: { status: "verified" } });
+      expect(
+        yield* sql`SELECT kind, occurred_at FROM monitoring_events
+          WHERE monitored_site_id = ${site.id} AND kind = 'ownership_verified'`,
+      ).toEqual([{ kind: "ownership_verified", occurred_at: NOW + HOLD }]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("does not store the proof of a deleted site", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { site } = yield* verifiedSite("held-deleted.example.com", { schedule: null });
+      yield* TestClock.setTime(NOW);
+      const result = yield* heldProof(
+        site.id,
+        sql`DELETE FROM monitored_sites WHERE id = ${site.id}`,
+      );
+      expect(result).toEqual({ kind: "changed", deliveries: [] });
+      expect(yield* sql`SELECT id FROM monitored_sites`).toEqual([]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  /** Runs the held check while another write comes before each of its first `conflicts` writes. */
+  const withConflicts = (siteId: string, conflicts: number) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const monitoring = yield* Monitoring;
+      const writes = yield* Ref.make(0);
+      const result = yield* heldProof(siteId, Effect.void).pipe(
+        Effect.provideService(Monitoring, {
+          ...monitoring,
+          changeSite: (...input) =>
+            Effect.gen(function* () {
+              const write = yield* Ref.updateAndGet(writes, (count) => count + 1);
+              if (write <= conflicts) {
+                yield* Effect.orDie(
+                  sql`UPDATE monitored_sites SET updated_at = updated_at + 1 WHERE id = ${siteId}`,
+                );
+              }
+              return yield* monitoring.changeSite(...input);
+            }),
+        }),
+      );
+      return [result.kind, yield* Ref.get(writes)];
+    });
+
+  it.effect("tries again a fixed number of times", () =>
+    Effect.gen(function* () {
+      const { site } = yield* verifiedSite("held-busy.example.com");
+      yield* TestClock.setTime(NOW);
+      expect(yield* withConflicts(site.id, Number.POSITIVE_INFINITY)).toEqual(["changed", 4]);
+      expect(yield* storedSite(site.id)).toMatchObject({ ownership_verified_at: 1000 });
+      expect(yield* withConflicts(site.id, 3)).toEqual(["checked", 4]);
     }).pipe(Effect.provide(flowLayer)),
   );
 });

@@ -17,17 +17,21 @@
  * A step that runs again does no harm: R2 keeps the first document, and D1
  * changes a scan only while it is pending or running.
  *
+ * A page scan runs through the same steps. Its lifecycle
+ * (`pageLifecycle.ts`) gives the reads and the writes of its own tables.
+ *
  * docs/architecture/scan-pipeline.md describes the state machine.
  */
 import { DatabaseError, LimitExceeded, ScanDocumentError } from "@isagentready/db/Errors";
-import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
-import { Scanning } from "@isagentready/db/Scanning";
+import type { PageScanning } from "@isagentready/db/PageScanning";
+import type { PageScanDocumentStore, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import type { Scanning } from "@isagentready/db/Scanning";
 import type { ProgressUpdate } from "@isagentready/scan-progress/messages";
-import { FailureReason, ScanResult } from "@isagentready/scan-runner/protocol";
+import { FailureReason, PageScanResult, ScanResult } from "@isagentready/scan-runner/protocol";
 import { currentMethodologyVersion as methodologyVersion } from "@isagentready/scanner/current-version";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Hex from "effect/encoding/Hex";
@@ -37,15 +41,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { Activity, DurableClock, Workflow, WorkflowEngine } from "effect/workflow";
 import { AdmitOutcome, waitInQueue, withInfraRetry } from "../workflow/steps.ts";
-import { projectionBuilder } from "../reports/builder.ts";
 import { type AdmissionPolicy, ScanAdmission } from "./admission.ts";
-import {
-  buildScanDocument,
-  completionOf,
-  ScanDocument,
-  storedCompletionOf,
-  withPublicSnapshot,
-} from "./document.ts";
 import {
   DeadlineExceeded,
   RunnerCrashed,
@@ -60,11 +56,18 @@ import {
   outOfMemoryMessage,
   timedOutMessage,
 } from "./failureMessages.ts";
+import type { ScanKind } from "./kind.ts";
+import { olderRunner, type ScanLifecycle, siteLifecycle } from "./lifecycle.ts";
+import { pageLifecycle } from "./pageLifecycle.ts";
 
 /** One scan run, as the scan runner host returns it. */
 const RunnerOutcome = Schema.Union([
   Schema.TaggedStruct("Completed", { result: ScanResult }),
-  Schema.TaggedStruct("Failed", { reason: FailureReason }),
+  Schema.TaggedStruct("PageCompleted", { result: PageScanResult }),
+  Schema.TaggedStruct("Failed", {
+    reason: FailureReason,
+    target: Schema.optionalKey(Schema.Literal("page")),
+  }),
 ]);
 export type RunnerOutcome = typeof RunnerOutcome.Type;
 
@@ -77,6 +80,7 @@ export class RunnerGateway extends Context.Service<
       readonly url: string;
       readonly methodologyVersion: string;
       readonly deadlineMs: number;
+      readonly kind: ScanKind;
     }) => Effect.Effect<RunnerOutcome, RunnerError>;
     /** Waits until the container of the scan is gone. `run` answers before that. `false`: it still runs. */
     readonly settle: (scanId: string) => Effect.Effect<boolean>;
@@ -90,8 +94,10 @@ export class ProgressSink extends Context.Service<
 >()("@isagentready/api/ProgressSink") {}
 
 export interface PipelineSettings {
-  /** The hard stop of one scan attempt. */
+  /** The hard stop of one attempt of a site scan. */
   readonly deadlineMs: number;
+  /** The hard stop of one attempt of a page scan. */
+  readonly pageDeadlineMs: number;
   /** Attempts for a crash or a deadline. `ScanJob` had `max_attempts: 3`. */
   readonly maxAttempts: number;
   /** The wait before the next try when no container is ready. */
@@ -112,6 +118,9 @@ export interface PipelineSettings {
  * Phase 0 measured about 3.5 minutes before a new deployment answers, so 40
  * tries 15 seconds apart wait 10 minutes for a container.
  *
+ * A page scan of a normal site takes some seconds, and it needs at most 82
+ * seconds. Its deadline of 60 seconds stops only a scan of a very slow site.
+ *
  * The scanner queue holds a scan for at most 30 minutes, with a question
  * every 10 seconds: 180 questions. Each question can cost three workflow
  * steps (the question, the sleep and the wait for an interrupt), so one wait
@@ -121,6 +130,7 @@ export interface PipelineSettings {
  */
 export const defaultPipelineSettings: PipelineSettings = {
   deadlineMs: 150_000,
+  pageDeadlineMs: 60_000,
   maxAttempts: 3,
   notReadyDelayMs: 15_000,
   maxNotReadyTries: 40,
@@ -128,6 +138,10 @@ export const defaultPipelineSettings: PipelineSettings = {
   queuePollMs: 10_000,
   maxQueueWaitMs: 30 * 60_000,
 };
+
+/** The hard stop of one attempt of a scan of this kind. */
+const deadlineOf = (settings: PipelineSettings, kind: ScanKind): number =>
+  kind === "page" ? settings.pageDeadlineMs : settings.deadlineMs;
 
 /**
  * The rules of the scanner queue. A lease covers one run step and one run
@@ -151,9 +165,13 @@ export const PipelineConfig = Context.Reference<PipelineSettings>(
   { defaultValue: () => defaultPipelineSettings },
 );
 
-/** The scan workflow. Its execution id is the scan id, so a second start is the same run. */
+/**
+ * The scan workflow. Its execution id is the scan id, so a second start is the
+ * same run. A payload without `kind` is a site scan, also a payload that an
+ * older version stored.
+ */
 export const ScanWorkflow = Workflow.make("Scan", {
-  payload: { scanId: Schema.String },
+  payload: { scanId: Schema.String, kind: Schema.optionalKey(Schema.Literal("page")) },
   success: Schema.Void,
   error: Schema.Union([DatabaseError, LimitExceeded, ScanDocumentError]),
   idempotencyKey: ({ scanId }) => scanId,
@@ -178,34 +196,115 @@ const RunStepOutcome = Schema.Union([
 ]);
 type RunStepOutcome = typeof RunStepOutcome.Type;
 
+type LifecycleServices = Scanning | ScanDocumentStore | PageScanning | PageScanDocumentStore;
+
+/** One run of the workflow: the scan, its kind and the functions of the kind. */
+interface ScanJob {
+  readonly scanId: string;
+  readonly kind: ScanKind;
+  readonly lifecycle: ScanLifecycle<LifecycleServices>;
+}
+
+const lifecycles: Readonly<Record<ScanKind, ScanLifecycle<LifecycleServices>>> = {
+  site: siteLifecycle,
+  page: pageLifecycle,
+};
+
 const publish = (
   scanId: string,
   update: ProgressUpdate,
 ): Effect.Effect<void, never, ProgressSink> =>
   Effect.flatMap(Effect.service(ProgressSink), (sink) => sink.publish(scanId, update));
 
-/** Asks the scanner queue for a slot. A queued scan shows its position. */
-const admitStep = (scanId: string, name: string, resume: boolean) =>
+/** The longest time of a renewal, with its tries. The lease must still cover the run. */
+const RENEWAL_LIMIT = "10 seconds";
+
+/**
+ * The longest time of an admission question with its tries, and of a release.
+ * During a deployment, the stub of Alchemy tries again for about 35 seconds
+ * until the object runs the new code. The limit is longer than that. With the
+ * wait between two questions it stays shorter than `staleMs`, after which a
+ * queued scan loses its place.
+ */
+const QUEUE_LIMIT = "1 minute";
+
+/** Logs a failure of the scanner queue. An interrupt passes through. */
+const loggedQueueFailure =
+  (scanId: string, message: string) =>
+  (cause: Cause.Cause<never>): Effect.Effect<undefined> =>
+    Cause.hasInterrupts(cause)
+      ? Effect.failCause(cause)
+      : Effect.as(
+          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
+          undefined,
+        );
+
+/** Stops a call to the scanner queue at the limit, and logs that. */
+const withQueueLimit =
+  (scanId: string, limit: Duration.Input, message: string) =>
+  <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A | undefined, E, R> =>
+    Effect.timeoutOrElse(call, {
+      duration: limit,
+      orElse: () =>
+        Effect.as(Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId })), undefined),
+    });
+
+/**
+ * Asks the scanner queue for the slot of the scan. A question that fails gets
+ * two more tries on a new stub. `undefined`: the queue gave no answer after
+ * these tries, or within the limit.
+ */
+const askQueue = (
+  { kind, scanId }: Pick<ScanJob, "kind" | "scanId">,
+  resume: boolean,
+  limit: Duration.Input,
+) =>
+  Effect.gen(function* () {
+    const admission = yield* ScanAdmission;
+    const policy = admissionPolicy(yield* PipelineConfig);
+    return yield* Effect.suspend(() => admission.acquire(scanId, policy, resume, kind)).pipe(
+      Effect.sandbox,
+      Effect.retry({
+        times: 2,
+        schedule: Schedule.spaced("1 second"),
+        while: (cause) => !Cause.hasInterrupts(cause),
+      }),
+      Effect.catch(loggedQueueFailure(scanId, "Scanner queue question failed")),
+      withQueueLimit(scanId, limit, "Scanner queue question timed out"),
+    );
+  });
+
+/** Frees the place of the scan. A failure, or no answer in time, only logs: the lease ends. */
+const leaveQueue = (scanId: string) =>
+  Effect.flatMap(Effect.service(ScanAdmission), (admission) =>
+    Effect.suspend(() => admission.release(scanId)).pipe(
+      Effect.catchCause(loggedQueueFailure(scanId, "Scanner queue release failed")),
+      withQueueLimit(scanId, QUEUE_LIMIT, "Scanner queue release timed out"),
+    ),
+  );
+
+/** Only a pending or a running scan can run. */
+const isActive = (status: string): boolean => status === "pending" || status === "running";
+
+/**
+ * Asks the scanner queue for a slot. A queued scan shows its position. A queue
+ * that gives no answer counts as a full queue: the scan fails with the message
+ * of a busy scanner, because a scan must not run without a slot.
+ */
+const admitStep = ({ kind, lifecycle, scanId }: ScanJob, name: string, resume: boolean) =>
   Activity.make({
     name,
     success: AdmitOutcome,
     error: InfraError,
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      const admission = yield* ScanAdmission;
-      const scan = yield* scanning.getScan(scanId);
-      if (
-        Option.isNone(scan) ||
-        (scan.value.status !== "pending" && scan.value.status !== "running")
-      ) {
-        yield* admission.release(scanId);
+      const status = yield* lifecycle.status(scanId);
+      if (Option.isNone(status) || !isActive(status.value)) {
+        yield* leaveQueue(scanId);
         return { _tag: "Inactive" as const };
       }
-      const outcome = yield* admission.acquire(
-        scanId,
-        admissionPolicy(yield* PipelineConfig),
-        resume,
-      );
+      const outcome = (yield* askQueue({ kind, scanId }, resume, QUEUE_LIMIT)) ?? {
+        _tag: "Full" as const,
+      };
       if (outcome._tag === "Queued") {
         yield* publish(scanId, { _tag: "Queued", position: outcome.position });
       }
@@ -217,18 +316,13 @@ const admitStep = (scanId: string, name: string, resume: boolean) =>
  * Frees the slot of the scan in the scanner queue, after its container is
  * gone: the next scan needs the instance. A wait that breaks (an object reset)
  * or a container that still runs gives a new try on a new stub. A wait or a
- * release that still fails only logs.
+ * release that still fails, or a release without an answer, only logs.
  */
 const releaseStep = (scanId: string, name: string) =>
   Activity.make({
     name,
     execute: Effect.gen(function* () {
       const gateway = yield* RunnerGateway;
-      const admission = yield* ScanAdmission;
-      const logged = (message: string) =>
-        Effect.catchCause((cause) =>
-          Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
-        );
       yield* Effect.suspend(() => gateway.settle(scanId)).pipe(
         Effect.filterOrFail(
           (gone) => gone,
@@ -236,9 +330,11 @@ const releaseStep = (scanId: string, name: string) =>
         ),
         Effect.sandbox,
         Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
-        logged("Runner settle failed"),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Runner settle failed").pipe(Effect.annotateLogs({ scanId, cause })),
+        ),
       );
-      yield* admission.release(scanId).pipe(logged("Scanner queue release failed"));
+      yield* leaveQueue(scanId);
     }),
   });
 
@@ -246,13 +342,13 @@ const releaseStep = (scanId: string, name: string) =>
  * Waits in the scanner queue until the scan has a slot. `Busy`: the longest
  * wait ended, or the queue was full.
  */
-const waitForSlot = (scanId: string, label: string, resume: boolean) =>
+const waitForSlot = (job: ScanJob, label: string, resume: boolean) =>
   Effect.gen(function* () {
     const settings = yield* PipelineConfig;
     return yield* waitInQueue({
       ask: (tick) =>
         withInfraRetry(
-          admitStep(scanId, `admit/${label}/${tick}`, resume),
+          admitStep(job, `admit/${label}/${tick}`, resume),
           `admit/${label}/${tick}/retry`,
         ),
       label: `${label}/`,
@@ -262,36 +358,30 @@ const waitForSlot = (scanId: string, label: string, resume: boolean) =>
   });
 
 /** `perform/1` of `ScanJob`: skip a terminal scan, then mark the scan running. */
-const startStep = (scanId: string) =>
+const startStep = ({ lifecycle, scanId }: ScanJob) =>
   Activity.make({
     name: "start",
     success: StartOutcome,
     error: InfraError,
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      const detail = yield* scanning.getScanDetail(scanId);
-      if (Option.isNone(detail)) {
+      const target = yield* lifecycle.target(scanId);
+      if (Option.isNone(target)) {
         return { _tag: "Skip" as const, reason: "missing" };
       }
-      const { scan, website } = detail.value;
-      if (scan.status !== "pending" && scan.status !== "running") {
-        return { _tag: "Skip" as const, reason: scan.status };
+      if (!isActive(target.value.status)) {
+        return { _tag: "Skip" as const, reason: target.value.status };
       }
-      const running = yield* scanning.markRunning(scanId);
-      if (Option.isNone(running)) {
+      if (!(yield* lifecycle.markRunning(scanId))) {
         return { _tag: "Skip" as const, reason: "not_startable" };
       }
       yield* publish(scanId, { _tag: "Running" });
       return {
         _tag: "Run" as const,
-        url: website.url,
-        methodologyVersion: scan.methodology_version ?? methodologyVersion,
+        url: target.value.url,
+        methodologyVersion: target.value.methodologyVersion ?? methodologyVersion,
       };
     }),
   });
-
-/** The longest time of one renewal, with its tries. */
-const RENEWAL_LIMIT = "10 seconds";
 
 /**
  * Renews the slot of the scan before a run. The run step can run five times
@@ -306,40 +396,11 @@ const RENEWAL_LIMIT = "10 seconds";
  * a new stub, or after 10 seconds, the scan runs on the lease that it has. The
  * limit keeps the renewal short: the lease must still cover the run.
  */
-const renewSlot = (scanId: string) =>
+const renewSlot = ({ kind, lifecycle, scanId }: ScanJob) =>
   Effect.gen(function* () {
-    const admission = yield* ScanAdmission;
-    const policy = admissionPolicy(yield* PipelineConfig);
-    const logged = (message: string) => (cause: Cause.Cause<never>) =>
-      Cause.hasInterrupts(cause)
-        ? Effect.failCause(cause)
-        : Effect.as(
-            Effect.logWarning(message).pipe(Effect.annotateLogs({ scanId, cause })),
-            undefined,
-          );
-    const answer = yield* Effect.suspend(() => admission.acquire(scanId, policy, true)).pipe(
-      Effect.sandbox,
-      Effect.retry({
-        times: 2,
-        schedule: Schedule.spaced("1 second"),
-        while: (cause) => !Cause.hasInterrupts(cause),
-      }),
-      Effect.catch(logged("Scanner queue renewal failed")),
-      Effect.timeoutOrElse({
-        duration: RENEWAL_LIMIT,
-        orElse: () =>
-          Effect.as(
-            Effect.logWarning("Scanner queue renewal timed out").pipe(
-              Effect.annotateLogs({ scanId }),
-            ),
-            undefined,
-          ),
-      }),
-    );
-    if (!(yield* (yield* Scanning).isRunning(scanId))) {
-      yield* admission
-        .release(scanId)
-        .pipe(Effect.catchCause(logged("Scanner queue release failed")));
+    const answer = yield* askQueue({ kind, scanId }, true, RENEWAL_LIMIT);
+    if (!(yield* lifecycle.isRunning(scanId))) {
+      yield* leaveQueue(scanId);
       return false;
     }
     if (answer !== undefined && answer._tag !== "Granted") {
@@ -350,7 +411,7 @@ const renewSlot = (scanId: string) =>
 
 /** Runs the scan and stores its document. Returns the checksum, not the document. */
 const runStep = (
-  scanId: string,
+  job: ScanJob,
   target: { readonly url: string; readonly methodologyVersion: string },
   index: number,
 ) =>
@@ -365,124 +426,60 @@ const runStep = (
       DeadlineExceeded,
     ]),
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
+      const { kind, lifecycle, scanId } = job;
       const gateway = yield* RunnerGateway;
-      const store = yield* ScanDocumentStore;
       const settings = yield* PipelineConfig;
-      if (!(yield* renewSlot(scanId))) {
+      if (!(yield* renewSlot(job))) {
         return { _tag: "NotRunning" as const };
       }
-      const outcome = yield* gateway.run({ scanId, ...target, deadlineMs: settings.deadlineMs });
+      const outcome = yield* gateway.run({
+        scanId,
+        ...target,
+        deadlineMs: deadlineOf(settings, kind),
+        kind,
+      });
       if (outcome._tag === "Failed") {
+        if (kind === "page" && outcome.target !== "page") {
+          return yield* new RunnerNotReady({ reason: olderRunner });
+        }
         return { _tag: "Failed" as const, reason: outcome.reason };
       }
-      const detail = yield* scanning.getScanDetail(scanId);
-      if (Option.isNone(detail) || detail.value.scan.status !== "running") {
+      const stored = yield* lifecycle.store(scanId, outcome);
+      if (Option.isNone(stored)) {
         return { _tag: "NotRunning" as const };
       }
-      const document = yield* withSnapshot(
-        scanId,
-        buildScanDocument({
-          scan: detail.value.scan,
-          website: detail.value.website,
-          result: outcome.result,
-          completedAt: yield* Clock.currentTimeMillis,
-        }),
-      );
-      const stored = yield* store.put(scanId, document);
       return {
         _tag: "Stored" as const,
-        sha256Hex: Hex.encode(stored.sha256),
-        industry: outcome.result.scores.industry,
+        sha256Hex: Hex.encode(stored.value.document.sha256),
+        industry: stored.value.industry,
       };
     }),
   });
 
-type Document = typeof ScanDocument.Type;
-
-/**
- * The document with the public snapshot of each locale. The snapshot reads
- * no benchmark rates. A document that the report builder cannot read keeps
- * no snapshot: the failure is the same on each try, so the scan completes
- * and the error goes to the log. Phoenix fails the job instead.
- */
-const withSnapshot = (scanId: string, document: Document) =>
-  Result.match(withPublicSnapshot(document, projectionBuilder), {
-    onFailure: (error) =>
-      Effect.as(
-        Effect.logError("Public snapshot failed").pipe(
-          Effect.annotateLogs({ scanId, error: error._tag }),
-        ),
-        document,
-      ),
-    onSuccess: Effect.succeed,
-  });
-
-/**
- * The completion with the canonical projection. The projection reads no
- * benchmark rates, so a replayed step computes the same rows. A document
- * that the report builder cannot read completes with its stored headline.
- */
-const completionFor = (scanId: string, document: Document, sha256: Uint8Array) =>
-  Result.match(completionOf(document, sha256, projectionBuilder), {
-    onFailure: (error) =>
-      Effect.as(
-        Effect.logError("Canonical projection failed").pipe(
-          Effect.annotateLogs({ scanId, error: error._tag }),
-        ),
-        storedCompletionOf(document, sha256),
-      ),
-    onSuccess: Effect.succeed,
-  });
-
-const decodeDocument = (scanId: string, value: unknown) =>
-  Schema.decodeUnknownEffect(ScanDocument)(value).pipe(
-    Effect.mapError(
-      (error) => new ScanDocumentError({ scanId, reason: "invalid", message: error.message }),
-    ),
-  );
-
 /** `mark_scan_completed/2`: the completion batch from the stored document. */
-const completeStep = (scanId: string, sha256Hex: string, industry: string | null) =>
+const completeStep = ({ lifecycle, scanId }: ScanJob, sha256Hex: string, industry: string | null) =>
   Activity.make({
     name: "complete",
     error: InfraError,
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      const store = yield* ScanDocumentStore;
       const sha = yield* Result.match(Hex.decode(sha256Hex), {
         onFailure: (error) =>
           Effect.fail(new ScanDocumentError({ scanId, reason: "invalid", message: error.message })),
         onSuccess: Effect.succeed,
       });
-      const document = yield* decodeDocument(scanId, yield* store.get(scanId, sha));
-      const completion = yield* completionFor(scanId, document, sha);
-      yield* scanning.completeScan(completion);
-      // A step that runs again finds the scan completed: the work after the
-      // batch runs again too. Each part of it can run two times. A cancel
-      // finds the scan canceled.
-      const detail = yield* scanning.getScanDetail(scanId);
-      if (Option.isNone(detail) || detail.value.scan.status !== "completed") {
-        return;
+      if (yield* lifecycle.complete(scanId, sha, industry)) {
+        yield* publish(scanId, { _tag: "Completed" });
       }
-      const { website } = detail.value;
-      if (industry !== null && website.category === null) {
-        yield* scanning.updateWebsiteCategory(website.id, industry);
-      }
-      yield* scanning.touchWebsite(website.id);
-      yield* publish(scanId, { _tag: "Completed" });
     }),
   });
 
 /** `mark_scan_failed/2`. A scan that is no longer active stays as it is. */
-const failStep = (scanId: string, message: string) =>
+const failStep = ({ lifecycle, scanId }: ScanJob, message: string) =>
   Activity.make({
     name: "fail",
     error: InfraError,
     execute: Effect.gen(function* () {
-      const scanning = yield* Scanning;
-      const failed = yield* scanning.failScan(scanId, message);
-      if (Option.isSome(failed)) {
+      if (yield* lifecycle.fail(scanId, message)) {
         yield* publish(scanId, { _tag: "Failed", error: message });
       }
     }),
@@ -562,8 +559,8 @@ const isRunnerError = (error: { readonly _tag: string }): error is RunnerError =
  * The slot of a later attempt: the workflow renews it, or waits again when
  * the lease ended. `undefined` when the attempt can run.
  */
-const readmit = (scanId: string, index: number) =>
-  Effect.map(waitForSlot(scanId, `${index}`, true), (slot): AttemptResult | undefined => {
+const readmit = (job: ScanJob, index: number) =>
+  Effect.map(waitForSlot(job, `${index}`, true), (slot): AttemptResult | undefined => {
     switch (slot) {
       case "Inactive":
         return { _tag: "Done", outcome: { _tag: "NotRunning" } };
@@ -583,7 +580,7 @@ const startingMessage = (counts: AttemptCounts): string =>
 
 /** Runs attempts until one gives a result, or no attempt is left. */
 const runAttempts = (
-  scanId: string,
+  job: ScanJob,
   target: { readonly url: string; readonly methodologyVersion: string },
 ) =>
   Effect.gen(function* () {
@@ -591,13 +588,13 @@ const runAttempts = (
     let counts: AttemptCounts = { attempts: 0, notReady: 0 };
     for (let index = 0; ; index += 1) {
       // The first attempt has its slot from the queue before the start.
-      const stop = index === 0 ? undefined : yield* readmit(scanId, index);
+      const stop = index === 0 ? undefined : yield* readmit(job, index);
       if (stop !== undefined) {
         return stop;
       }
-      yield* startingStep(scanId, index, startingMessage(counts));
+      yield* startingStep(job.scanId, index, startingMessage(counts));
       const step = yield* Effect.result(
-        withInfraRetry(runStep(scanId, target, index), `run/${index}/retry`),
+        withInfraRetry(runStep(job, target, index), `run/${index}/retry`),
       );
       if (step._tag === "Success") {
         return { _tag: "Done", outcome: step.success } satisfies AttemptResult;
@@ -621,19 +618,19 @@ const runAttempts = (
   });
 
 /** Writes the end of the scan: the completion or the failure. */
-const settleScan = (scanId: string, attempt: AttemptResult) => {
+const settleScan = (job: ScanJob, attempt: AttemptResult) => {
   if (attempt._tag === "GiveUp") {
-    return withInfraRetry(failStep(scanId, attempt.message), "fail/retry");
+    return withInfraRetry(failStep(job, attempt.message), "fail/retry");
   }
   const { outcome } = attempt;
   switch (outcome._tag) {
     case "Stored":
       return withInfraRetry(
-        completeStep(scanId, outcome.sha256Hex, outcome.industry),
+        completeStep(job, outcome.sha256Hex, outcome.industry),
         "complete/retry",
       );
     case "Failed":
-      return withInfraRetry(failStep(scanId, failureMessage(outcome.reason)), "fail/retry");
+      return withInfraRetry(failStep(job, failureMessage(outcome.reason)), "fail/retry");
     case "NotRunning":
       return Effect.void;
     default: {
@@ -644,28 +641,26 @@ const settleScan = (scanId: string, attempt: AttemptResult) => {
 };
 
 /** Starts, runs and ends a scan that has a slot. */
-const runWithSlot = (scanId: string) =>
+const runWithSlot = (job: ScanJob) =>
   Effect.gen(function* () {
-    const start = yield* withInfraRetry(startStep(scanId), "start/retry");
+    const start = yield* withInfraRetry(startStep(job), "start/retry");
     if (start._tag === "Skip") {
       yield* Effect.logInfo("Scan skipped").pipe(
-        Effect.annotateLogs({ scanId, reason: start.reason }),
+        Effect.annotateLogs({ scanId: job.scanId, reason: start.reason }),
       );
       return;
     }
-    yield* settleScan(scanId, yield* runAttempts(scanId, start));
+    yield* settleScan(job, yield* runAttempts(job, start));
   });
 
 /** The body of the scan workflow. */
 export const scanPipeline = ({
+  kind: pageKind,
   scanId,
-}: {
-  readonly scanId: string;
-}): Effect.Effect<
+}: typeof ScanWorkflow.payloadSchema.Type): Effect.Effect<
   void,
   DatabaseError | LimitExceeded | ScanDocumentError,
-  | Scanning
-  | ScanDocumentStore
+  | LifecycleServices
   | RunnerGateway
   | ProgressSink
   | ScanAdmission
@@ -673,7 +668,9 @@ export const scanPipeline = ({
   | WorkflowEngine.WorkflowInstance
 > =>
   Effect.gen(function* () {
-    const slot = yield* waitForSlot(scanId, "0", false);
+    const kind: ScanKind = pageKind ?? "site";
+    const job: ScanJob = { scanId, kind, lifecycle: lifecycles[kind] };
+    const slot = yield* waitForSlot(job, "0", false);
     if (slot === "Inactive") {
       yield* Effect.logInfo("Scan skipped").pipe(
         Effect.annotateLogs({ scanId, reason: "inactive" }),
@@ -682,10 +679,10 @@ export const scanPipeline = ({
     }
     if (slot === "Busy") {
       yield* withInfraRetry(releaseStep(scanId, "release"), "release/retry");
-      yield* withInfraRetry(failStep(scanId, busyMessage), "fail/retry");
+      yield* withInfraRetry(failStep(job, busyMessage), "fail/retry");
       return;
     }
-    const ran = yield* Effect.exit(runWithSlot(scanId));
+    const ran = yield* Effect.exit(runWithSlot(job));
     // An interrupt suspends or cancels the workflow. A cancel frees the slot itself.
     if (Exit.isFailure(ran) && Cause.hasInterrupts(ran.cause)) {
       return yield* ran;

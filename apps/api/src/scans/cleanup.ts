@@ -19,17 +19,21 @@
  * A repair claims the scan row before it starts the workflow. A request or
  * another run that read the scan before the repair then cannot replace it or
  * fail it. For `repairAfterMs` after the claim, a run does not fail the scan.
+ *
+ * The page scans have their own rows and the same rules (`cleanupPageScans`).
  */
 import type { ScanRow } from "@isagentready/db/Rows";
 import { STALE_SCAN_TIMEOUT_MS, Scanning } from "@isagentready/db/Scanning";
-import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { QueryError } from "@isagentready/db/Errors";
+import { PageScanning } from "@isagentready/db/PageScanning";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { ScanControl, stopQuietly } from "./cancel.ts";
-import { ScanWorkflows } from "./initiation.ts";
+import { ScanWorkflows, type WorkflowControl } from "./initiation.ts";
+import { PageScanWorkflows } from "./pageInitiation.ts";
 import { ProgressSink } from "./pipeline.ts";
 
 /** The `error_message` of `cleanup_stale_scan/2`. */
@@ -64,10 +68,29 @@ interface CleanupResult {
   readonly repaired: number;
 }
 
-const failStale = (scan: ScanRow, timeoutMs: number) =>
+/** The fields of a scan row that decide the action. */
+type SweepRow = Pick<ScanRow, "id" | "status" | "inserted_at" | "started_at" | "updated_at">;
+
+/** The rows and the workflows of one kind of scan. */
+interface SweepSource {
+  readonly rows: {
+    readonly staleScans: (options: {
+      readonly timeoutMs: number;
+      readonly limit: number;
+      readonly after?: { readonly updatedAt: number; readonly id: string } | undefined;
+    }) => Effect.Effect<ReadonlyArray<SweepRow>, QueryError>;
+    readonly failStaleScan: (
+      scan: SweepRow,
+      timeoutMs: number,
+    ) => Effect.Effect<Option.Option<SweepRow>, QueryError>;
+    readonly claimRepair: (scan: SweepRow) => Effect.Effect<Option.Option<SweepRow>, QueryError>;
+  };
+  readonly workflows: WorkflowControl;
+}
+
+const failStale = ({ rows }: SweepSource, scan: SweepRow, timeoutMs: number) =>
   Effect.gen(function* () {
-    const scanning = yield* Scanning;
-    const failed = yield* scanning.failStaleScan(scan, timeoutMs);
+    const failed = yield* rows.failStaleScan(scan, timeoutMs);
     if (Option.isNone(failed)) {
       return false;
     }
@@ -79,11 +102,9 @@ const failStale = (scan: ScanRow, timeoutMs: number) =>
   });
 
 /** Starts the lost workflow of a pending scan that did not change after the read. */
-const repair = (scan: ScanRow) =>
+const repair = ({ rows, workflows }: SweepSource, scan: SweepRow) =>
   Effect.gen(function* () {
-    const scanning = yield* Scanning;
-    const workflows = yield* ScanWorkflows;
-    if (Option.isNone(yield* scanning.claimRepair(scan))) {
+    if (Option.isNone(yield* rows.claimRepair(scan))) {
       return false;
     }
     return yield* Effect.isSuccess(workflows.start(scan.id));
@@ -94,17 +115,17 @@ type SweepAction =
   | { readonly _tag: "Repair" }
   | { readonly _tag: "Fail"; readonly timeoutMs: number };
 
-const ageOf = (scan: ScanRow, now: number): number =>
+const ageOf = (scan: SweepRow, now: number): number =>
   now - (scan.status === "pending" ? scan.inserted_at : (scan.started_at ?? scan.updated_at));
 
 /** The action for a scan with a live workflow. */
-const liveAction = (scan: ScanRow, now: number, settings: CleanupSettings): SweepAction =>
+const liveAction = (scan: SweepRow, now: number, settings: CleanupSettings): SweepAction =>
   scan.status === "running" && ageOf(scan, now) > settings.liveRunningLimitMs
     ? { _tag: "Fail", timeoutMs: settings.liveRunningLimitMs }
     : { _tag: "Keep" };
 
 /** The action for a scan without a live workflow. */
-const lostAction = (scan: ScanRow, now: number, settings: CleanupSettings): SweepAction => {
+const lostAction = (scan: SweepRow, now: number, settings: CleanupSettings): SweepAction => {
   const stale = ageOf(scan, now) > settings.staleAfterMs;
   if (scan.status !== "pending") {
     return stale ? { _tag: "Fail", timeoutMs: settings.staleAfterMs } : { _tag: "Keep" };
@@ -120,18 +141,22 @@ const lostAction = (scan: ScanRow, now: number, settings: CleanupSettings): Swee
 
 /** The action for one candidate. The table in the module comment gives the rules. */
 const sweepAction = (
-  scan: ScanRow,
+  scan: SweepRow,
   live: boolean,
   now: number,
   settings: CleanupSettings,
 ): SweepAction => (live ? liveAction : lostAction)(scan, now, settings);
 
 /** Runs the action of one candidate. The result counts a failure and a repair. */
-const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) =>
+const handleCandidate = (
+  source: SweepSource,
+  scan: SweepRow,
+  now: number,
+  settings: CleanupSettings,
+) =>
   Effect.gen(function* () {
-    const workflows = yield* ScanWorkflows;
     // A failed status lookup skips this scan only. The next run checks it again.
-    const live = yield* workflows.isLive(scan.id).pipe(
+    const live = yield* source.workflows.isLive(scan.id).pipe(
       Effect.asSome,
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterruptsOnly(cause),
@@ -151,9 +176,9 @@ const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) 
     const action = sweepAction(scan, live.value, now, settings);
     switch (action._tag) {
       case "Fail":
-        return { failed: (yield* failStale(scan, action.timeoutMs)) ? 1 : 0, repaired: 0 };
+        return { failed: (yield* failStale(source, scan, action.timeoutMs)) ? 1 : 0, repaired: 0 };
       case "Repair":
-        return { failed: 0, repaired: (yield* repair(scan)) ? 1 : 0 };
+        return { failed: 0, repaired: (yield* repair(source, scan)) ? 1 : 0 };
       case "Keep":
         return { failed: 0, repaired: 0 };
       default: {
@@ -163,23 +188,19 @@ const handleCandidate = (scan: ScanRow, now: number, settings: CleanupSettings) 
     }
   });
 
-/** One run of the cron job. */
-export const cleanupScans = (
+/** One run over the candidates of one kind of scan. */
+const sweep = (
+  source: SweepSource,
   settings: CleanupSettings,
-): Effect.Effect<
-  CleanupResult,
-  DatabaseError | LimitExceeded,
-  Scanning | ScanWorkflows | ScanControl | ProgressSink
-> =>
+): Effect.Effect<CleanupResult, QueryError, ScanControl | ProgressSink> =>
   Effect.gen(function* () {
-    const scanning = yield* Scanning;
     const now = yield* Clock.currentTimeMillis;
     const totals = { failed: 0, repaired: 0 };
     let after: { readonly updatedAt: number; readonly id: string } | undefined;
     // Kept rows (a live workflow that waits for a container) must not hide
     // the rows behind them, so the job reads page after page.
     for (let page = 0; page < settings.maxPages; page += 1) {
-      const rows = yield* scanning.staleScans({
+      const rows = yield* source.rows.staleScans({
         timeoutMs: settings.repairAfterMs,
         limit: settings.batchSize,
         after,
@@ -188,7 +209,7 @@ export const cleanupScans = (
       // order, for example a repaired scan. The next run checks it.
       const candidates = Arr.filter(rows, (scan) => scan.updated_at < now);
       for (const scan of candidates) {
-        const counts = yield* handleCandidate(scan, now, settings);
+        const counts = yield* handleCandidate(source, scan, now, settings);
         totals.failed += counts.failed;
         totals.repaired += counts.repaired;
       }
@@ -202,4 +223,31 @@ export const cleanupScans = (
       yield* Effect.logInfo("Scan cleanup").pipe(Effect.annotateLogs(totals));
     }
     return totals;
+  });
+
+/** One run of the cron job over the site scans. */
+export const cleanupScans = (
+  settings: CleanupSettings,
+): Effect.Effect<
+  CleanupResult,
+  QueryError,
+  Scanning | ScanWorkflows | ScanControl | ProgressSink
+> =>
+  Effect.gen(function* () {
+    return yield* sweep({ rows: yield* Scanning, workflows: yield* ScanWorkflows }, settings);
+  });
+
+/** One run of the cron job over the page scans. */
+export const cleanupPageScans = (
+  settings: CleanupSettings,
+): Effect.Effect<
+  CleanupResult,
+  QueryError,
+  PageScanning | PageScanWorkflows | ScanControl | ProgressSink
+> =>
+  Effect.gen(function* () {
+    return yield* sweep(
+      { rows: yield* PageScanning, workflows: yield* PageScanWorkflows },
+      settings,
+    );
   });

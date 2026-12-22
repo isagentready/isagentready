@@ -6,14 +6,16 @@
  * Durable Object of the scan keeps the SHA-256 of the token, never the token.
  * Only a request with the token can cancel the scan.
  */
+import { PageScanning } from "@isagentready/db/PageScanning";
 import { Scanning } from "@isagentready/db/Scanning";
-import type { DatabaseError, LimitExceeded } from "@isagentready/db/Errors";
+import type { DatabaseError, LimitExceeded, QueryError } from "@isagentready/db/Errors";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { PageScansEnabled } from "./kind.ts";
 import { ProgressSink } from "./pipeline.ts";
 
 /** The cancel tokens and the runner of each scan. */
@@ -78,6 +80,23 @@ export const issueCancelToken = (
     return Option.some(token);
   });
 
+/**
+ * Cancels the site scan with this id, or else the page scan. `false`: neither
+ * is pending or running.
+ */
+const cancelRow = (scanId: string): Effect.Effect<boolean, QueryError, Scanning | PageScanning> =>
+  Effect.gen(function* () {
+    const scanning = yield* Scanning;
+    if (Option.isSome(yield* scanning.cancelScan(scanId))) {
+      return true;
+    }
+    if (!(yield* PageScansEnabled)) {
+      return false;
+    }
+    const pageScanning = yield* PageScanning;
+    return Option.isSome(yield* pageScanning.cancelScan(scanId));
+  });
+
 /** Cancels the scan when the token belongs to it. Cancel wins against start and completion. */
 export const cancelScan = (
   scanId: string,
@@ -85,16 +104,14 @@ export const cancelScan = (
 ): Effect.Effect<
   void,
   CancelNotAuthorized | ScanNotCancelable | DatabaseError | LimitExceeded,
-  Scanning | ScanControl | ProgressSink
+  Scanning | PageScanning | ScanControl | ProgressSink
 > =>
   Effect.gen(function* () {
     const control = yield* ScanControl;
     if (token === "" || !(yield* control.isCancelToken(scanId, yield* tokenHash(token)))) {
       return yield* new CancelNotAuthorized();
     }
-    const scanning = yield* Scanning;
-    const canceled = yield* scanning.cancelScan(scanId);
-    if (Option.isNone(canceled)) {
+    if (!(yield* cancelRow(scanId))) {
       return yield* new ScanNotCancelable();
     }
     const progress = yield* ProgressSink;

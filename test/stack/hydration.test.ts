@@ -14,6 +14,7 @@ import * as Str from "effect/String";
 import { chromium, type Page, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
+import { loadThroughNode } from "./support/nodeNetwork.ts";
 
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -48,6 +49,8 @@ const hydrationTab = Effect.gen(function* () {
     (opened) => Effect.promise(() => opened.close()),
   );
   const tab = yield* Effect.promise(() => browser.newPage());
+  // Before `hold`, so a held request also goes through Node after the release.
+  yield* loadThroughNode(tab);
   const errors: Array<string> = [];
   tab.on("pageerror", (error) => errors.push(String(error)));
   tab.on("console", (message) => {
@@ -195,14 +198,19 @@ const backDuringHydration = (options: {
   }).pipe(Effect.scoped);
 
 test(
-  "a Back during a hydration of more than 30 seconds shows the page of the new URL",
+  "the hydration history of the router stays for more than 30 seconds: a Back then shows the page of the new URL",
   Effect.gen(function* () {
-    // Before the fix, a timer ended the hydration after 30 seconds: React error 418.
+    // The test guards two things: the router uses the hydration history, and no timer ends the
+    // hydration. Before the fix, a timer ended it after 30 seconds. The history then reported the
+    // URL of the browser. The locale follows the history, so React hydrated the English HTML with
+    // Dutch text: React error 418. A Back to a page in the same locale does not show this fault.
     const { errors } = yield* backDuringHydration({
-      from: "/en/privacy",
+      from: "/nl/privacy",
       to: "/en/about",
       held: routeChunk("about"),
       longWait: true,
+      // Without the router, the clock moves before a timer exists.
+      afterRouterStart: true,
     });
     expect(errors).toEqual([]);
   }),

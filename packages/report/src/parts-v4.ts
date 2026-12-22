@@ -5,7 +5,7 @@
  */
 import type { CheckpointScore, VersionCheckpoint } from "@isagentready/scanner/headline-scoring";
 import { localizeDefinition } from "@isagentready/scanner/checkpoint-catalog/definition";
-import { changelog202701 } from "@isagentready/scanner/checkpoint-catalog-2027-01";
+import { changelog202701, withOwnTexts } from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import { titleText } from "@isagentready/scanner/html/parser";
 import { translate } from "@isagentready/scanner/messages";
 import {
@@ -40,7 +40,7 @@ export type IssueV4 = typeof IssueV4Schema.Type;
 export type PanelV4 = typeof PanelV4Schema.Type;
 type MessageV4 = typeof MessageV4Schema.Type;
 
-/** The legacy id whose catalog definition gives the fix and verify texts of a new checkpoint. */
+/** The legacy id whose catalog definition gives the data of a new checkpoint. */
 const definitionSource: ReadonlyMap<string, string> = new Map([
   ["ia.site-identity-schema", "2.2"],
   ["ia.semantic-structure", "3.3"],
@@ -362,7 +362,7 @@ const failureOf = (
           reasonText(context, stored.reason_code) ??
           textOf(context, stored.details, stored.details_bindings),
         observed: {},
-        expected: result.failure.expected,
+        expected: textOf(context, result.expected, null),
       }
     : null;
 };
@@ -390,16 +390,14 @@ export const checkpointV4 = (context: Context, rule: VersionCheckpoint): Checkpo
     return null;
   }
   const catalogId = definitionSource.get(rule.id) ?? rule.id;
+  const source = context.dependencies.catalog.result(
+    { ...stored, id: catalogId, checkpoint_id: catalogId },
+    "2026-10-30",
+  );
   const reason = stored.reason_code ?? null;
   const recommendation = textOf(context, stored.recommendation, stored.recommendation_bindings);
   const result = withInterstitialFix(
-    localizedResult(
-      context.dependencies.catalog.result(
-        { ...stored, id: catalogId, checkpoint_id: catalogId },
-        "2026-10-30",
-      ),
-      context.locale,
-    ),
+    localizedResult(source === null ? null : withOwnTexts(source, rule), context.locale),
     reason,
     recommendation,
     context.target,

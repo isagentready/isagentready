@@ -130,54 +130,62 @@ describe("McpEvents subscriptions", () => {
 });
 
 describe("McpEvents deliveries", () => {
-  it.effect("an evaluation enqueues one delivery per matching subscription, claimed once", () =>
+  /** A regression alert of a site with two subscriptions, one for this event. */
+  const evaluated = Effect.gen(function* () {
+    const events = yield* McpEvents;
+    const monitoring = yield* Monitoring;
+    const sql = yield* SqlClient.SqlClient;
+    const { siteId, websiteId, digest } = yield* ownerSite;
+    yield* events.persistSubscription(subscription(siteId, digest, 1));
+    yield* events.persistSubscription({
+      ...subscription(siteId, digest, 2),
+      eventName: "monitoring.recovery",
+    });
+    const baseline = yield* completedScan(websiteId, { score: 50, at: 1_000 });
+    const policy = yield* monitoring.createPolicy({
+      siteId,
+      expectedPolicyVersion: 0,
+      requestId: "p1",
+      methodologyVersion: "x",
+      profile: "x",
+      baselineScanId: baseline.id,
+      requiredChecks: [],
+      exceptions: [],
+      event: null,
+    });
+    yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id, baseline_scan_id,
+      scheduled_for, status, methodology_changed, inserted_at, updated_at)
+      VALUES ('00000000-0000-4000-8000-0000000000f1', ${siteId}, ${baseline.id}, ${policy.id}, ${baseline.id},
+        1000, 'awaiting_scan', 0, 0, 0)`;
+    const run = Option.getOrThrow(
+      yield* monitoring.getRun(siteId, "00000000-0000-4000-8000-0000000000f1"),
+    );
+    const stored = yield* monitoring.persistEvaluation({
+      run,
+      status: "evaluated",
+      conclusion: "failure",
+      severity: "warning",
+      methodologyChanged: false,
+      result: {},
+      alert: {
+        kind: "regression",
+        eventKey: "run:f1:regression",
+        payload: {},
+        mcpEventName: "monitoring.regression",
+      },
+    });
+    yield* TestClock.setTime(2_000);
+    return stored.mcpDeliveries;
+  });
+
+  it.effect("enqueues one delivery per matching subscription, with one claim per lease", () =>
     Effect.gen(function* () {
       const events = yield* McpEvents;
-      const monitoring = yield* Monitoring;
-      const sql = yield* SqlClient.SqlClient;
-      const { siteId, websiteId, digest } = yield* ownerSite;
-      yield* events.persistSubscription(subscription(siteId, digest, 1));
-      yield* events.persistSubscription({
-        ...subscription(siteId, digest, 2),
-        eventName: "monitoring.recovery",
-      });
-      const baseline = yield* completedScan(websiteId, { score: 50, at: 1_000 });
-      const policy = yield* monitoring.createPolicy({
-        siteId,
-        expectedPolicyVersion: 0,
-        requestId: "p1",
-        methodologyVersion: "x",
-        profile: "x",
-        baselineScanId: baseline.id,
-        requiredChecks: [],
-        exceptions: [],
-        event: null,
-      });
-      yield* sql`INSERT INTO monitoring_runs (id, monitored_site_id, scan_id, policy_id, baseline_scan_id,
-        scheduled_for, status, methodology_changed, inserted_at, updated_at)
-        VALUES ('00000000-0000-4000-8000-0000000000f1', ${siteId}, ${baseline.id}, ${policy.id}, ${baseline.id},
-          1000, 'awaiting_scan', 0, 0, 0)`;
-      const run = Option.getOrThrow(
-        yield* monitoring.getRun(siteId, "00000000-0000-4000-8000-0000000000f1"),
-      );
-      const stored = yield* monitoring.persistEvaluation({
-        run,
-        status: "evaluated",
-        conclusion: "failure",
-        severity: "warning",
-        methodologyChanged: false,
-        result: {},
-        alert: {
-          kind: "regression",
-          eventKey: "run:f1:regression",
-          payload: {},
-          mcpEventName: "monitoring.regression",
-        },
-      });
-      expect(stored.mcpDeliveries).toHaveLength(1);
-      const id = stored.mcpDeliveries[0]?.id ?? "";
-      yield* TestClock.setTime(2_000);
+      const deliveries = yield* evaluated;
+      expect(deliveries).toHaveLength(1);
+      const id = deliveries[0]?.id ?? "";
       const claim = Option.getOrThrow(yield* events.claimDelivery(id));
+      expect(claim.subscription.event_name).toBe("monitoring.regression");
       expect(Option.isNone(yield* events.claimDelivery(id))).toBe(true);
       yield* TestClock.adjust(MCP_DELIVERY_LEASE_MS);
       const second = Option.getOrThrow(yield* events.claimDelivery(id));
@@ -187,6 +195,19 @@ describe("McpEvents deliveries", () => {
       );
       expect(Option.getOrThrow(yield* events.getSubscription(second.subscription.id)).status).toBe(
         "revoked",
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps the subscription of a delivery that ends without a revoke", () =>
+    Effect.gen(function* () {
+      const events = yield* McpEvents;
+      const id = (yield* evaluated)[0]?.id ?? "";
+      const claim = Option.getOrThrow(yield* events.claimDelivery(id));
+      expect(yield* events.finishDelivery(claim, "failed")).toBe(true);
+      expect(Option.getOrThrow(yield* events.getDelivery(id)).status).toBe("failed");
+      expect(Option.getOrThrow(yield* events.getSubscription(claim.subscription.id)).status).toBe(
+        "active",
       );
     }).pipe(Effect.provide(layer)),
   );

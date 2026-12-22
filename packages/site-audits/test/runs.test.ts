@@ -19,7 +19,7 @@ import {
   type StepOutcome,
   rescueAuditRuns,
 } from "../src/Runs.ts";
-import { auditLayer } from "./support/layers.ts";
+import { auditLayer, firstAttempt } from "./support/layers.ts";
 import { localAuditEngine } from "../src/AuditEngine.ts";
 import { fakeCheckers, fakeTraining, makeNetwork, type Routes } from "./support/network.ts";
 
@@ -60,7 +60,7 @@ const purchase = (url: string, status: "paid" | "pending" = "paid") =>
 const runToEnd = (runId: string) =>
   Effect.gen(function* () {
     for (let index = 0; index < 50; index += 1) {
-      const outcome: StepOutcome = yield* auditStep(runId);
+      const outcome: StepOutcome = yield* auditStep(firstAttempt(runId));
       if (outcome.kind !== "continue") {
         return outcome;
       }
@@ -91,7 +91,7 @@ describe("the run lifecycle", () => {
       expect(owned.runs[0]?.report_sha256).toHaveLength(32);
       expect(owned.runs[0]?.progress).toMatchObject({ scanned: 1 });
       expect(yield* claimAuditRun(id, 1, 0)).toEqual({ kind: "stop", reason: "already_completed" });
-      expect(yield* auditStep(id)).toEqual({ kind: "stop", reason: "not_running" });
+      expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "stop", reason: "not_running" });
     }).pipe(Effect.provide(layerWith({ "https://example.com/": page }))),
   );
 
@@ -118,9 +118,9 @@ describe("the run lifecycle", () => {
       const { runId } = yield* purchase("https://example.com/");
       const id = runId ?? "";
       yield* claimAuditRun(id, 1, 0);
-      expect(yield* auditStep(id)).toEqual({ kind: "continue" });
+      expect(yield* auditStep(firstAttempt(id))).toEqual({ kind: "continue" });
       // Two attempts of the same page step: one stores the page, the other stores nothing new.
-      const both = yield* Effect.all([auditStep(id), auditStep(id)], {
+      const both = yield* Effect.all([auditStep(firstAttempt(id)), auditStep(firstAttempt(id))], {
         concurrency: "unbounded",
       });
       expect(both[0]).toEqual({ kind: "continue" });

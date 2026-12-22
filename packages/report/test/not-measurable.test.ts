@@ -147,7 +147,7 @@ describe("report contract 4.0 of a not-measurable scan", () => {
     expect(dutch.access_gate.remedy?.message.text).toMatch(/^Laat geverifieerde agents/u);
     const steps = Arr.map(dutch.access_gate.checkpoint?.fix.steps ?? [], (step) => step.action);
     expect(steps).toContain(
-      "Houd rate limits, maar geef geverifieerde AI-crawlers geen challengepagina.",
+      "Wijzig alleen de regel die deze bots blokkeert of een challenge geeft. Houd de rate limits en de andere WAF-regels.",
     );
     expect(dutch.access_gate.checkpoint?.details).toMatch(/^De respons bevat een botcontrole/u);
   });
@@ -468,6 +468,9 @@ describe("the remedy of a homepage that the scanner did not receive", () => {
     expect(checkpoint?.fix.steps).toEqual([]);
     expect(checkpoint?.fix.summary).toBe(advice);
     expect(checkpoint?.failure?.expected).toContain("without a redirect");
+    expect(v4(wall, "nl").access_gate.checkpoint?.failure?.expected).toBe(
+      "De homepage van de site, zonder doorverwijzing naar een andere site",
+    );
     const prompt = buildGatePrompt(v3(wall), v4(wall).access_gate);
     expect(prompt).toContain("privacy.consent.test");
     for (const text of [checkpoint?.fix.summary, prompt, renderMarkdown(v3(wall))]) {

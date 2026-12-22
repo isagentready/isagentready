@@ -185,6 +185,7 @@ export const siteAuditServicesLayer = (input: {
   | StripeCheckout
   | DestinationCheck
   | AuditReports
+  | ReportStore
   | AuditWorkflows
   | AuditAdmission
   | AuditRunnerGateway
@@ -202,7 +203,9 @@ export const siteAuditServicesLayer = (input: {
     dohDestinationCheck({ fixtureHosts: input.test.fixtureHosts }).pipe(
       Layer.provide(FetchHttpClient.layer),
     ),
-    auditReportsLayer.pipe(Layer.provide(documentBucketLayer(input.scan))),
+    Layer.merge(auditReportsLayer, reportStoreLayer).pipe(
+      Layer.provide(documentBucketLayer(input.scan)),
+    ),
     workflowsLayer(input.workflow),
     admissionLayer(input.scan),
     runnerGatewayLayer(input.audits),

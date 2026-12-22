@@ -9,25 +9,29 @@ export const elapsedText = (startedAt: number, now: number): string => {
   return `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, "0")}`;
 };
 
-const progress = (ui: Ui, screen: ScanScreen, slow: boolean): Element => {
+/** What a wait for a scan needs to draw itself. */
+interface Wait {
+  readonly startedAt: number;
+  readonly slow: boolean;
+}
+
+/** The bar and the time of a running scan. `parts` come at the end of the card. */
+export const progress = (
+  ui: Ui,
+  { startedAt, slow }: Wait,
+  ...parts: ReadonlyArray<Element>
+): Element => {
   const bar = el("div", "progress");
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-label", ui.t("scanning"));
   add(bar, el("span"));
   const row = el("div", "scan-row");
   const time = el("p", "muted", `${ui.t("elapsed")} `);
-  add(time, el("span", "elapsed", elapsedText(screen.startedAt, Date.now())));
+  add(time, el("span", "elapsed", elapsedText(startedAt, Date.now())));
   add(row, el("h2", "", ui.t("scanning")), time);
   // The text comes later, without a new screen. An empty line has no height.
   const slowLine = el("p", "slow", slow ? ui.t("scanSlow") : "");
-  return card(
-    "message",
-    row,
-    bar,
-    el("p", "muted", ui.t("scanTime")),
-    slowLine,
-    openSiteLink(ui, screen.domain),
-  );
+  return card("message", row, bar, el("p", "muted", ui.t("scanTime")), slowLine, ...parts);
 };
 
 /** The title and the text of a scan without a report. `null`: the scan runs. */
@@ -77,7 +81,11 @@ export const scanView = (ui: Ui, screen: ScanScreen): Element => {
     view,
     siteHeader(ui, screen.domain, []),
     end === null
-      ? progress(ui, screen, phase.kind === "running" && phase.slow)
+      ? progress(
+          ui,
+          { startedAt: screen.startedAt, slow: phase.kind === "running" && phase.slow },
+          openSiteLink(ui, screen.domain),
+        )
       : message(end.title, end.body, ...endActions(ui, screen), openSiteLink(ui, screen.domain)),
   );
   return view;

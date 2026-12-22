@@ -21,6 +21,8 @@ export interface Shell {
   /** Tells a text to a screen reader. */
   readonly say: (text: string) => void;
   readonly find: (selector: string) => HTMLElement | null;
+  /** Draws the current screen again. The place of the focus stays. */
+  readonly redraw: () => void;
   /** Moves the focus to a control of the screen, when the view has the focus. */
   readonly focus: (selector: string) => void;
   readonly ui: () => Ui;
@@ -29,8 +31,9 @@ export interface Shell {
   /** Waits for the answer of the host to the connection. `false`: the answer took too long. */
   readonly whenConnected: () => Promise<boolean>;
   readonly callTool: Bridge["callTool"];
-  /** Reads the newest report. `null`: the host ended the view. */
-  readonly read: (domain: string, version: "4.0") => Promise<SiteResult | null>;
+  /** Reads the newest report, in the contract that the site has. `null`: the host ended the view. */
+  readonly readReport: (domain: string, isShown: () => boolean) => Promise<SiteResult | null>;
+  /** Reads the report of contract 3.2 when `newest` tells that the site has only that one. */
   readonly withOlder: (
     domain: string,
     newest: SiteResult | null,

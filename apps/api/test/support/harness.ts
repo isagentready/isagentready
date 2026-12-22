@@ -14,7 +14,7 @@ import { MonitoringAccess } from "@isagentready/db/MonitoringAccess";
 import { Outcomes } from "@isagentready/db/Outcomes";
 import { PageScanning } from "@isagentready/db/PageScanning";
 import { Rankings } from "@isagentready/db/Rankings";
-import { ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
+import { PageScanDocumentStore, ScanDocumentStore } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
 import type { ProgressUpdate } from "@isagentready/scan-progress/messages";
 import * as Arr from "effect/Array";
@@ -243,6 +243,7 @@ export type TestServices =
   | ScanControl
   | ScanQuota
   | ScanDocumentStore
+  | PageScanDocumentStore
   | Scanning
   | PageScanning
   | Monitoring
@@ -308,10 +309,10 @@ export const testServices = (
         ),
     }),
     Layer.succeed(ScanAdmission, {
-      acquire: (scanId, policy, resume) =>
+      acquire: (scanId, policy, resume, kind) =>
         Effect.flatMap(Clock.currentTimeMillis, (now) =>
           Ref.modify(recorder.admission, (state) => {
-            const result = admit(state, { scanId, now, policy, resume });
+            const result = admit(state, { scanId, now, policy, resume, kind });
             return [result.admission, result.state];
           }),
         ),
@@ -329,6 +330,7 @@ export const testServices = (
     }),
     memoryToolRunLeases,
     ScanDocumentStore.memory,
+    PageScanDocumentStore.memory,
     Layer.succeed(
       LeadActions,
       leadActions(

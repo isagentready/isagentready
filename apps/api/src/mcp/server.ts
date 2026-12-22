@@ -13,6 +13,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Rec from "effect/Record";
 import * as Str from "effect/String";
+import type { ServerFeatures } from "../config/features.ts";
 import { baseUrlOf, siteForHost } from "../discovery/sites.ts";
 import type { QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import { type ParsedBody, readParams } from "../http/frame/body.ts";
@@ -50,7 +51,8 @@ import {
 } from "./protocol.ts";
 import { eventMethod } from "./monitoringTools.ts";
 import { toolError } from "./results.ts";
-import { callTool, type ToolContext, type ToolServices } from "./tools.ts";
+import type { ToolContext } from "./toolCall.ts";
+import { callTool, type ToolServices } from "./tools.ts";
 import { readTemplateResource, resourceTemplates } from "./resources.ts";
 import { readUiResource, uiResources } from "./views.ts";
 
@@ -85,7 +87,7 @@ const readResource: Handler = (params, context) =>
       return failure(-32_602, "A valid resource URI is required");
     }
     const content =
-      readUiResource(uri, baseUrlOf(context.site), context.scope.app) ??
+      readUiResource(uri, baseUrlOf(context.site), context.scope.features.mcpApp) ??
       (yield* readTemplateResource(uri));
     return content === undefined
       ? failure(-32_602, "Unknown resource URI")
@@ -108,7 +110,7 @@ const toolsCall: Handler = (params, context) =>
       return result(toolError("Invalid tool call parameters"));
     }
     const args = "arguments" in params ? params["arguments"] : {};
-    const definition = toolOf(name, "mcp", context.scope.app);
+    const definition = toolOf(name, "mcp", context.scope.features);
     if (Option.isNone(definition)) {
       return result(toolError(`Unknown tool: ${name}`));
     }
@@ -164,7 +166,9 @@ const SHARED_METHODS: Readonly<Record<string, Handler>> = {
   "tools/list": (_params, context) =>
     Effect.succeed(result({ tools: scopedMcpTools(context.scope) })),
   "resources/list": (_params, context) =>
-    Effect.succeed(result({ resources: uiResources(baseUrlOf(context.site), context.scope.app) })),
+    Effect.succeed(
+      result({ resources: uiResources(baseUrlOf(context.site), context.scope.features.mcpApp) }),
+    ),
   "resources/templates/list": () => Effect.succeed(result({ resourceTemplates })),
   "resources/read": readResource,
   "tools/call": toolsCall,
@@ -245,7 +249,7 @@ const bearerOf = (header: string | undefined): string =>
     : "";
 
 /** Parses per-caller scoping query parameters (`read_only`, `toolsets`) from the request URL. */
-const scopeOf = (url: string, bearer: string, app: boolean): McpScope => {
+const scopeOf = (url: string, bearer: string, { mcpApp, pageScans }: ServerFeatures): McpScope => {
   const query = Option.match(Str.indexOf("?")(url), {
     onNone: () => new URLSearchParams(),
     onSome: (index) => new URLSearchParams(Str.slice(index + 1)(url)),
@@ -255,7 +259,7 @@ const scopeOf = (url: string, bearer: string, app: boolean): McpScope => {
     hasBearer: bearer !== "",
     readOnly: rawReadOnly === "true" || rawReadOnly === "1",
     toolsets: parseToolsets(query.get("toolsets")),
-    app,
+    features: { mcpApp, pageScans },
   };
 };
 
@@ -276,7 +280,7 @@ export const handleMcp = (
       site: siteForHost(headers["host"]),
       clientIp: clientIp(request),
       bearer,
-      scope: scopeOf(request.url, bearer, settings.mcpApp),
+      scope: scopeOf(request.url, bearer, settings),
       settings,
     };
     const era = requestEra(headers, params);

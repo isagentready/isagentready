@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { type ReactElement, useState } from "react";
 import { PageWash } from "../../../pages/monitoring/parts.tsx";
 import { CheckoutCard, PlanCard } from "../../../pages/site-audit-acquisition.tsx";
-import { NoticeFlash, noticeOf, type Notice } from "../../../pages/site-audit.tsx";
+import { NoticeFlash, noticeSearch } from "../../../pages/site-audit.tsx";
 import { workerEnv } from "../../../server/env.ts";
 import { internalApi } from "../../../server/internal-api.ts";
 import { loadOffer, type Offer, type Plan } from "../../../server/site-audits.ts";
@@ -45,7 +45,11 @@ const Acquisition = (): ReactElement => {
           className="content-product px-5 pb-12 font-body text-base-content sm:px-6 lg:pb-16"
           aria-labelledby="audit-heading"
         >
-          <NoticeFlash notice={notice ?? null} className="relative top-5 lg:top-10" />
+          <NoticeFlash
+            page="acquisition"
+            notice={notice}
+            className="max-sm:pt-5 sm:relative sm:top-5 lg:top-10"
+          />
           <div className="grid gap-6 pt-5 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_480px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:pt-[88px]">
             <div className="flex flex-col gap-2 sm:gap-5">
               <h1
@@ -97,11 +101,7 @@ const Acquisition = (): ReactElement => {
 };
 
 export const Route = createFileRoute("/$locale/audits/")({
-  // A missing notice stays out of the search, so `/:locale/audits` keeps its URL.
-  validateSearch: (search: Record<string, unknown>): { readonly notice?: Notice } => {
-    const notice = noticeOf(search["notice"]);
-    return notice === null ? {} : { notice };
-  },
+  validateSearch: noticeSearch,
   loader: () => loadAcquisition(),
   head: ({ match }) => siteAuditHead(match),
   component: Acquisition,

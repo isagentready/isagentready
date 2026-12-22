@@ -11,7 +11,7 @@ import * as Hex from "effect/encoding/Hex";
  * The version of the PDF template. A change of the template that changes
  * the output raises it. A stored PDF keeps the version that rendered it.
  */
-export const REPORT_TEMPLATE_VERSION = 6;
+export const REPORT_TEMPLATE_VERSION = 7;
 
 /**
  * The version of the OG card. A raise renders each OG image again on its

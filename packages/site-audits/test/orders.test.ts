@@ -380,7 +380,9 @@ describe("retries and rechecks", () => {
         const audits = yield* SiteAudits;
         expect(Option.isNone(yield* audits.claimRun(runId, 1, 0))).toBe(true);
         for (const generation of [1, 2]) {
-          expect(Option.isSome(yield* audits.claimRun(runId, 1, generation))).toBe(true);
+          expect(Option.isSome(yield* audits.claimRun(runId, generation + 1, generation))).toBe(
+            true,
+          );
           yield* audits.finishRun(runId, { status: "failed", error: "x", reportSha256: null });
           if (generation === 1) {
             yield* retryRun(order.id, owner);

@@ -19,8 +19,15 @@
  *   queue, not to the end: it already waited its turn.
  * - The attempts of one audit run share a place. The place keeps the number of
  *   the latest attempt, and a release of an earlier attempt changes nothing.
+ * - Page scans use at most half of the slots and half of the queue. A page
+ *   scan over that limit keeps its place, and the scans behind it can start
+ *   first. A site scan thus never waits for page scans in all slots. A page
+ *   scan that asks for the slot that it has loses it when other page scans
+ *   hold the share. That happens after an older version removed the marks.
  * - The queue holds at most `maxQueued` scans. A new scan over that limit
  *   gets `Full` and fails at once. The limit also bounds the stored value.
+ *   Both limits of the queue stop only a new scan. A running scan that lost
+ *   its lease (`resume`) always enters the queue.
  *
  * docs/architecture/scan-pipeline.md, section "Scanner queue", gives the
  * values and the limits.
@@ -28,8 +35,10 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
+import type * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import type { ScanKind } from "./kind.ts";
 
 export interface AdmissionPolicy {
   /** The number of scans that run at the same time. At most the container limit. */
@@ -45,14 +54,19 @@ export interface AdmissionPolicy {
 /** The latest attempt that asked for the place. Only the audits give one. */
 const attemptField = { attempt: Schema.optionalKey(Schema.Finite) };
 
+/** The mark of a page scan. A value without it is a site scan or an audit, also a value of an older version. */
+const pageMark = { kind: Schema.optionalKey(Schema.Literal("page")) };
+
 const Slot = Schema.Struct({
   scanId: Schema.String,
   leaseUntil: Schema.Finite,
+  ...pageMark,
   ...attemptField,
 });
 
 const QueueEntry = Schema.Struct({
   scanId: Schema.String,
+  ...pageMark,
   enqueuedAt: Schema.Finite,
   seenAt: Schema.Finite,
   ...attemptField,
@@ -94,10 +108,91 @@ const latestAttempt = (
   return Arr.isReadonlyArrayNonEmpty(attempts) ? { attempt: Math.max(...attempts) } : {};
 };
 
+/**
+ * The time from which the wait of an attempt counts. A later attempt keeps the
+ * position of the earlier one, but starts its own wait: else it could reach
+ * the longest wait with its first question.
+ */
+const waitStart = (
+  known: QueueEntry | undefined,
+  attempt: number | undefined,
+  now: number,
+): number => {
+  if (known === undefined) return now;
+  const isLater = attempt !== undefined && known.attempt !== undefined && attempt > known.attempt;
+  return isLater ? now : known.enqueuedAt;
+};
+
 interface AdmitResult {
   readonly state: AdmissionState;
   readonly admission: Admission;
 }
+
+const isPage = ({ kind }: { readonly kind?: "page" }): boolean => kind === "page";
+
+/** The part of a limit that page scans can use. */
+const pageShare = (limit: number): number => Math.max(1, Math.floor(limit / 2));
+
+const pagesIn = (items: ReadonlyArray<{ readonly kind?: "page" }>): number =>
+  Arr.filter(items, isPage).length;
+
+/** `true` when the page scans of `items` use their part of `limit`. */
+const pagesFill = (items: ReadonlyArray<{ readonly kind?: "page" }>, limit: number): boolean =>
+  pagesIn(items) >= pageShare(limit);
+
+/** `true` when the queue takes no new scan of this kind. */
+const queueIsFull = (waiting: AdmissionState["queue"], page: boolean, maxQueued: number): boolean =>
+  waiting.length >= maxQueued || (page && pagesFill(waiting, maxQueued));
+
+/** The turn of a scan behind the scans `before` it, when `running` holds the taken slots. */
+const turnOf = (
+  running: AdmissionState["slots"],
+  before: AdmissionState["queue"],
+  page: boolean,
+  capacity: number,
+): { readonly starts: boolean; readonly position: number } => {
+  const free = Math.max(0, capacity - running.length);
+  const freeForPages = Math.max(0, pageShare(capacity) - pagesIn(running));
+  const pagesBefore = pagesIn(before);
+  // The scans before this one that can take a slot. A page scan over the limit of pages cannot.
+  const ahead = before.length - Math.max(0, pagesBefore - freeForPages);
+  // A page scan waits for each scan before it. A site scan passes the page scans over the limit.
+  const waitsFor = page ? before.length : ahead;
+  return {
+    starts: ahead < free && (!page || pagesBefore < freeForPages),
+    position: waitsFor - Math.min(free, ahead) + 1,
+  };
+};
+
+/**
+ * Puts the entry of a scan in the queue. A scan that waits at `index` keeps its
+ * place, and its first time while the attempt is the same. Another scan goes to
+ * the end, or to the front when it already ran (`resume`).
+ */
+const enqueue = (
+  waiting: AdmissionState["queue"],
+  index: Option.Option<number>,
+  fresh: QueueEntry,
+  resume: boolean,
+): {
+  readonly entry: QueueEntry;
+  readonly place: number;
+  readonly queue: ReadonlyArray<QueueEntry>;
+} => {
+  if (index._tag === "Some") {
+    const before = waiting[index.value];
+    const enqueuedAt = waitStart(before, fresh.attempt, fresh.enqueuedAt);
+    const entry = { ...before, ...fresh, enqueuedAt };
+    return {
+      entry,
+      place: index.value,
+      queue: Arr.map(waiting, (item, at) => (at === index.value ? entry : item)),
+    };
+  }
+  return resume
+    ? { entry: fresh, place: 0, queue: [fresh, ...waiting] }
+    : { entry: fresh, place: waiting.length, queue: [...waiting, fresh] };
+};
 
 /**
  * Gives a slot to a scan, renews the slot that it has, or keeps it in the
@@ -114,22 +209,26 @@ export const admit = (
     readonly policy: AdmissionPolicy;
     /** The scan already runs and asks for its slot again. */
     readonly resume?: boolean;
+    /** Default: `site`. */
+    readonly kind?: ScanKind;
   },
 ): AdmitResult => {
   const { scanId, now, policy } = request;
-  const resume = request.resume === true;
+  const mark = request.kind === "page" ? { kind: "page" as const } : {};
   const live = Arr.filter(state.slots, (slot) => slot.leaseUntil > now);
   const others = Arr.filter(live, (slot) => slot.scanId !== scanId);
   const attempt = latestAttempt([...live, ...state.queue], request);
   if (request.attempt !== undefined && request.attempt !== attempt.attempt) {
     return { state, admission: { _tag: "Inactive" } };
   }
-  const lease = { scanId, leaseUntil: now + policy.leaseMs, ...attempt };
+  const lease = { scanId, leaseUntil: now + policy.leaseMs, ...mark, ...attempt };
   const waiting = Arr.filter(
     state.queue,
     (entry) => entry.scanId === scanId || now - entry.seenAt < policy.staleMs,
   );
-  if (others.length < live.length) {
+  const holds = others.length < live.length;
+  const resume = holds || request.resume === true;
+  if (holds && !(isPage(mark) && pagesFill(others, policy.capacity))) {
     return {
       state: {
         slots: [...others, lease],
@@ -139,22 +238,17 @@ export const admit = (
     };
   }
   const index = Arr.findFirstIndex(waiting, (entry) => entry.scanId === scanId);
-  if (index._tag === "None" && !resume && waiting.length >= policy.maxQueued) {
+  if (index._tag === "None" && !resume && queueIsFull(waiting, isPage(mark), policy.maxQueued)) {
     return { state: { slots: others, queue: waiting }, admission: { _tag: "Full" } };
   }
-  const entry: QueueEntry =
-    index._tag === "Some"
-      ? { ...(waiting[index.value] ?? { scanId, enqueuedAt: now }), seenAt: now, ...attempt }
-      : { scanId, enqueuedAt: now, seenAt: now, ...attempt };
-  const queue: ReadonlyArray<QueueEntry> =
-    index._tag === "Some"
-      ? Arr.map(waiting, (item, at) => (at === index.value ? entry : item))
-      : resume
-        ? [entry, ...waiting]
-        : [...waiting, entry];
-  const place = index._tag === "Some" ? index.value : resume ? 0 : queue.length - 1;
-  const free = Math.max(0, policy.capacity - others.length);
-  if (place < free) {
+  const { entry, place, queue } = enqueue(
+    waiting,
+    index,
+    { scanId, enqueuedAt: now, seenAt: now, ...mark, ...attempt },
+    resume,
+  );
+  const turn = turnOf(others, Arr.take(queue, place), isPage(mark), policy.capacity);
+  if (turn.starts) {
     return {
       state: {
         slots: [...others, lease],
@@ -165,7 +259,7 @@ export const admit = (
   }
   return {
     state: { slots: others, queue },
-    admission: { _tag: "Queued", position: place - free + 1, waitedMs: now - entry.enqueuedAt },
+    admission: { _tag: "Queued", position: turn.position, waitedMs: now - entry.enqueuedAt },
   };
 };
 
@@ -225,6 +319,7 @@ export class ScanAdmission extends Context.Service<
       scanId: string,
       policy: AdmissionPolicy,
       resume: boolean,
+      kind: ScanKind,
     ) => Effect.Effect<Admission>;
     readonly release: (scanId: string) => Effect.Effect<void>;
   }

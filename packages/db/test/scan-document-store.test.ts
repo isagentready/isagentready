@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -7,6 +8,7 @@ import { ScanDocumentError } from "../src/Errors.ts";
 import {
   DocumentBucket,
   memoryBucket,
+  PageScanDocumentStore,
   ScanDocumentStore,
   scanDocumentKey,
 } from "../src/ScanDocumentStore.ts";
@@ -78,6 +80,53 @@ describe("ScanDocumentStore", () => {
       const store = yield* storeFrom(ScanDocumentStore.memory);
       const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
       expect(error.reason).toBe("missing");
+    }),
+  );
+
+  // The conversion tool and older scans use the same key, so the text of the key must not change.
+  it("keeps the key of a scan document", () => {
+    expect(scanDocumentKey(scanId)).toBe(`scans/${scanId}.json`);
+  });
+
+  it.effect("names the format, the encoding and the digest in the metadata of the object", () =>
+    Effect.gen(function* () {
+      const written: Array<Readonly<Record<string, string>>> = [];
+      const memory = memoryBucket(new Map());
+      const bucket: DocumentBucket["Service"] = {
+        ...memory,
+        create: (key, body, metadata) => {
+          written.push(metadata);
+          return memory.create(key, body, metadata);
+        },
+      };
+      const store = yield* storeFrom(
+        ScanDocumentStore.layer.pipe(Layer.provide(Layer.succeed(DocumentBucket, bucket))),
+      );
+      const stored = yield* store.put(scanId, document);
+      expect(written).toEqual([
+        {
+          "content-type": "application/json",
+          "content-encoding": "gzip",
+          schema: "scan-document/1",
+          sha256: Hex.encode(stored.sha256),
+        },
+      ]);
+    }),
+  );
+
+  it.effect("reports an object that is not gzip, and a document that is not JSON, as invalid", () =>
+    Effect.gen(function* () {
+      const objects = new Map([[scanDocumentKey(scanId), new TextEncoder().encode("no gzip")]]);
+      const damaged = yield* storeFrom(withBucket(objects));
+      const noGzip = yield* Effect.flip(damaged.get(scanId, new Uint8Array(32)));
+      expect(noGzip).toMatchObject({ scanId, reason: "invalid" });
+
+      const store = yield* storeFrom(ScanDocumentStore.memory);
+      const stored = yield* store.putText(scanId, "no json");
+      const noJson = yield* Effect.flip(store.get(scanId, stored.sha256));
+      expect(noJson).toMatchObject({ scanId, reason: "invalid" });
+      const noDocument = yield* Effect.flip(store.put(scanId, BigInt(1)));
+      expect(noDocument).toMatchObject({ scanId, reason: "invalid" });
     }),
   );
 
@@ -153,6 +202,41 @@ describe("a failed read of the bucket", () => {
       const error = yield* Effect.flip(store.get(scanId, new Uint8Array(32)));
       expect(error).toMatchObject({ reason: "missing" });
       expect(flaky.state.reads).toBe(1);
+    }),
+  );
+});
+
+describe("PageScanDocumentStore", () => {
+  it.effect("stores a page document under its own prefix and with its own schema name", () =>
+    Effect.gen(function* () {
+      const objects = new Map<string, Uint8Array>();
+      const names: Array<readonly [string, string | undefined]> = [];
+      const bucket = memoryBucket(objects);
+      const layer = Layer.mergeAll(ScanDocumentStore.layer, PageScanDocumentStore.layer).pipe(
+        Layer.provide(
+          Layer.succeed(DocumentBucket, {
+            ...bucket,
+            create: (key, body, metadata) => {
+              names.push([key, metadata["schema"]]);
+              return bucket.create(key, body, metadata);
+            },
+          }),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const pages = yield* PageScanDocumentStore;
+        const sites = yield* ScanDocumentStore;
+        const stored = yield* pages.put(scanId, document);
+        expect(yield* pages.get(scanId, stored.sha256)).toEqual(document);
+        // A site reader with the id and the checksum of a page document finds nothing.
+        const error = yield* Effect.flip(sites.get(scanId, stored.sha256));
+        expect(error.reason).toBe("missing");
+        yield* sites.put(scanId, document);
+      }).pipe(Effect.provide(layer));
+      expect(names).toEqual([
+        [`page-scans/${scanId}.json`, "page-scan-document/1"],
+        [`scans/${scanId}.json`, "scan-document/1"],
+      ]);
     }),
   );
 });

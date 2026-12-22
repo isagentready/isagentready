@@ -234,7 +234,9 @@ describe("an outcome import post", () => {
       kind: "search_console",
       locale: "en",
     });
-    expect(seen[0]?.headers.get("x-monitoring-session")).toBe(sessionValue);
+    expect(seen[0]?.headers.get("x-monitoring-session-token")).toBe(sessionValue);
+    // The platform does not redact the earlier name.
+    expect(seen[0]?.headers.has("x-monitoring-session")).toBe(false);
     expect(seen[0]?.headers.get("cf-connecting-ip")).toBe("203.0.113.4");
     expect(new TextDecoder().decode(seen[0]?.body)).toBe(
       `IARSC1\n${dates.length}\n${dates}${filters}`,

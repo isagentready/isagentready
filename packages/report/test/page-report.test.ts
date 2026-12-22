@@ -213,14 +213,21 @@ describe("the report of a scored page", () => {
         locale === "en" ? "Access and discovery" : "Toegang en vindbaarheid",
       );
       expect(report.report_url).toContain(`/${locale}/scan/`);
+      expect(gate.access_gate!.checkpoint.fix.steps[0]?.code_example).toMatch(/^User-Agent: /u);
       const expected = Arr.flatMap(
         [...checkpointsIn(report), gate.access_gate!.checkpoint],
         (row) => Arr.fromNullishOr(row.failure?.expected),
       );
       expect(expected).toEqual(
         locale === "en"
-          ? ["Meaningful text content in the initial HTML response", "HTTP 2xx for the page"]
-          : ["Betekenisvolle tekst in het eerste HTML-antwoord", "HTTP 2xx voor de pagina"],
+          ? [
+              "Meaningful text content in the initial HTML response",
+              "HTTP 2xx with the content of the page, not a bot challenge",
+            ]
+          : [
+              "Betekenisvolle tekst in het eerste HTML-antwoord",
+              "HTTP 2xx met de inhoud van de pagina, geen bot-challenge",
+            ],
       );
     }),
   );
@@ -657,14 +664,15 @@ describe("pageReportOpenApi", () => {
     expect(pageReportOpenApi()["required"]).toEqual(Rec.keys(PageReport.fields));
   });
 
-  it("allows null in each nullable enum, and has no null type", () => {
+  it("lists null one time in each nullable enum, and has no null type", () => {
     const enums = Arr.filter(
       objectsIn(pageReportOpenApi()),
       (schema) => schema["nullable"] === true && Arr.isArray(schema["enum"]),
     );
     expect(enums.length).toBeGreaterThan(3);
     for (const schema of enums) {
-      expect(schema["enum"]).toContain(null);
+      const values = Arr.isArray(schema["enum"]) ? schema["enum"] : [];
+      expect(Arr.filter(values, (value) => value === null)).toEqual([null]);
     }
     const isNullType = (schema: object) => Reflect.get(schema, "type") === "null";
     expect(Arr.filter(objectsIn(pageReportOpenApi()), isNullType)).toEqual([]);

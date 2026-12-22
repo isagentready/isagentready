@@ -3,6 +3,8 @@
  * of `src/v4.ts` found each case without a test.
  */
 import { describe, expect, it } from "@effect/vitest";
+import { localizeDefinition } from "@isagentready/scanner/checkpoint-catalog/definition";
+import { definitions202701 } from "@isagentready/scanner/checkpoint-catalog-2027-01";
 import * as Arr from "effect/Array";
 import * as Rec from "effect/Record";
 import * as Result from "effect/Result";
@@ -144,18 +146,61 @@ describe("report 4.0: the checkpoints", () => {
     ).toEqual(["ia.semantic-structure", "ia.site-identity-schema", "ia.agent-auth-metadata"]);
   });
 
-  it("takes the fix of a merged checkpoint from the definition of one of its legacy ids", () => {
-    const report = build(scan2027());
-    const sources = [
-      ["ia.semantic-structure", "3.3"],
-      ["ia.site-identity-schema", "2.2"],
-      ["ia.agent-auth-metadata", "5.13"],
-    ] as const;
-    const summaries = Arr.map(sources, ([id]) => checkpointOf(report, id)?.fix.summary);
-    expect(summaries).toEqual(
-      Arr.map(sources, ([, legacyId]) => catalog.definition(legacyId)?.fix.summary),
+  it("takes the fix and verify texts of each checkpoint from the catalog of 2027-01", () => {
+    const definitions = new Map(
+      Arr.map(definitions202701(catalog), (definition) => [definition.id, definition] as const),
     );
-    expect(summaries).not.toContain("");
+    for (const locale of ["en", "nl"] as const) {
+      const report = Result.getOrThrow(
+        buildV4(builder, { texts: catalogTexts, catalog }, scan2027(), "example.com", { locale }),
+      );
+      const checkpoints = checkpointsOf(report);
+      expect(Arr.map(checkpoints, (checkpoint) => checkpoint.checkpoint_id)).toContain(
+        "ia.agent-auth-metadata",
+      );
+      for (const checkpoint of checkpoints) {
+        const definition = definitions.get(checkpoint.checkpoint_id);
+        const texts = definition === undefined ? null : localizeDefinition(definition, locale);
+        expect([
+          checkpoint.fix.skill.anchor,
+          checkpoint.fix.summary,
+          Arr.map(checkpoint.fix.steps, (step) => step.action),
+          checkpoint.verify.expect,
+        ]).toEqual([
+          checkpoint.checkpoint_id,
+          texts?.fix.summary,
+          Arr.map(texts?.fix.steps ?? [], (step) => step.action),
+          texts?.verify.expect,
+        ]);
+        expect(checkpoint.verify.rescan).toContain(checkpoint.checkpoint_id);
+      }
+    }
+  });
+
+  it("gives a failure the expected result of the 2027-01 catalog, in both locales", () => {
+    const expectedIn = (locale: "en" | "nl"): string | null | undefined =>
+      Result.getOrThrow(
+        buildV4(
+          builder,
+          { texts: catalogTexts, catalog },
+          scan2027({ "1.8": { status: "fail" } }),
+          "example.com",
+          { locale },
+        ),
+      ).access_gate.checkpoint?.failure?.expected;
+    expect(expectedIn("en")).toBe(
+      "HTTP 2xx with the content of the home page, not a bot challenge",
+    );
+    expect(expectedIn("nl")).toBe("HTTP 2xx met de inhoud van de homepage, geen bot-challenge");
+  });
+
+  it("has a Dutch text for each expected result of the 2027-01 catalog", () => {
+    expect(
+      Arr.filter(
+        Arr.flatMap(definitions202701(catalog), ({ expected }) => Arr.fromNullishOr(expected)),
+        (expected) => !catalogTexts.lookup("scanner", "nl", expected),
+      ),
+    ).toEqual([]);
   });
 
   it("keeps a valid catalog reference, stage and step language, and drops the others", () => {

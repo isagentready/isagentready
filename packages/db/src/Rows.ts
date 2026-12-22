@@ -281,6 +281,8 @@ export const MonitoredSiteRow = Schema.Struct({
   updated_at: Schema.Int,
   access_email_key: Schema.NullOr(Schema.String),
   access_email_digest_key_id: Schema.NullOr(Schema.String),
+  /** The time of the last counted proof failure (0019). */
+  ownership_failed_at: Schema.NullOr(Schema.Int),
 });
 
 export type MonitoredSiteRow = typeof MonitoredSiteRow.Type;
@@ -716,6 +718,15 @@ export const SiteAuditRunRow = Schema.Struct({
 });
 
 export type SiteAuditRunRow = typeof SiteAuditRunRow.Type;
+
+/** A run that the rescue looks at. */
+export const SiteAuditRescueRow = Schema.Struct({
+  ...SiteAuditRunRow.fields,
+  /** 1 when a new attempt can start: an attempt is left and the order is paid. */
+  can_start: Schema.Literals([0, 1]),
+});
+
+export type SiteAuditRescueRow = typeof SiteAuditRescueRow.Type;
 
 /** One row of `site_audit_events`. */
 export const SiteAuditEventRow = Schema.Struct({

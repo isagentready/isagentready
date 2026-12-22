@@ -4,6 +4,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { catalogVersions, makeCheckpointCatalog } from "../src/checkpoint-catalog.ts";
 import { publishedCatalog } from "../src/checkpoint-catalog-2027-01.ts";
+import { scannerUserAgent } from "../src/identity.ts";
 import { toAggregate } from "../src/checkpoint-catalog/aggregate.ts";
 
 const rates = toAggregate("isagentready.com", "2027-01", { denominator: 1000, rates: {} });
@@ -21,6 +22,58 @@ describe("the published catalog of 2027-01", () => {
       expect(definition.verify.rescan).toBe(
         `isagentready results {domain} --checkpoint ${definition.id}`,
       );
+    }
+  });
+
+  it("names the skill section of the checkpoint of the definition", () => {
+    for (const definition of catalog.list()) {
+      expect(definition.fix.skill.anchor).toBe(definition.id);
+    }
+  });
+
+  it("does not give a new checkpoint the steps of another checkpoint", () => {
+    const definitionOf = (id: string) => Result.getOrThrow(catalog.lookup(id));
+    const token = definitionOf("ia.ai-training-token");
+    expect(token.fix.steps[0]?.code_example).toBe("User-agent: __usage_ai-training\nDisallow: /");
+    expect(token.verify.command).toContain("__usage_ai-training");
+    expect(definitionOf("ia.training-crawler-blocking").verify.command).not.toContain("__usage");
+    expect(definitionOf("ia.agent-auth-metadata").fix.steps[1]?.code_example).toContain("S256");
+    expect(definitionOf("ia.semantic-structure").fix.steps[0]?.code_example).toContain("<h1>");
+  });
+
+  it("gives the revised checkpoints the conditions of the 2027-01 checkers", () => {
+    const definitionOf = (id: string) => Result.getOrThrow(catalog.lookup(id));
+    const access = definitionOf("ia.agent-task-access");
+    expect(access.expected).not.toContain("CLI");
+    expect(
+      Arr.join(
+        Arr.map(access.fix.steps, (step) => step.code_example ?? ""),
+        "",
+      ),
+    ).toContain('"readOnlyHint": false');
+    const openApi = definitionOf("ia.openapi");
+    expect(openApi.verify.command).toContain('(.value | type == "object")');
+    expect(openApi.fix.steps[0]?.code_example).toContain('"responses"');
+    expect(definitionOf("ia.bot-accessibility").verify.command).toContain(
+      `-A '${scannerUserAgent}'`,
+    );
+    const older = Result.getOrThrow(catalog.lookup("ia.bot-accessibility", "2026-10-30"));
+    expect(older.verify.command).toContain("GPTBot/1.0");
+  });
+
+  it("requests only the scanned site in a verify command, never a URL from a response", () => {
+    for (const definition of catalog.list()) {
+      const command = definition.verify.command ?? "";
+      expect([definition.id, /\$\(|`|\bxargs\b/.test(command)]).toEqual([definition.id, false]);
+    }
+  });
+
+  it("has a Dutch text for each step", () => {
+    for (const definition of catalog.list()) {
+      expect([definition.id, definition.i18n.nl.steps.length]).toEqual([
+        definition.id,
+        definition.fix.steps.length,
+      ]);
     }
   });
 
