@@ -177,6 +177,13 @@ describe("report 4.0: the checkpoints", () => {
     }
   });
 
+  it("gives a failure the expected result of the 2027-01 catalog", () => {
+    const report = build(scan2027({ "1.8": { status: "fail" } }));
+    expect(report.access_gate.checkpoint?.failure?.expected).toBe(
+      "HTTP 2xx with the content of the home page, not a bot challenge",
+    );
+  });
+
   it("keeps a valid catalog reference, stage and step language, and drops the others", () => {
     const longTitle = { kind: "spec", title: Str.repeat("x", 241), url: "https://example.com/a" };
     const valid = { kind: "spec", title: "Valid", url: "https://example.com/b" };

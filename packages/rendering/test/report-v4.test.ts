@@ -33,6 +33,7 @@ import {
   scoredV4,
   unavailableInterfacesV4,
 } from "./support/reports-v4.ts";
+import { repeated } from "./support/repeat.ts";
 import { englishTexts } from "./support/texts.ts";
 
 const html = (report: ReportV4): string =>
@@ -536,6 +537,21 @@ describe("reportHtmlV4", () => {
     expect(second?.fixSteps).toEqual(["First step.", "Second step."]);
     expect(second?.verifyCommand).toBe("curl -sf https://example.com/robots.txt");
     expect(second?.potentialGain).toBe(5);
+  });
+
+  it("shows a verify command complete or not at all", () => {
+    const base = gradeCV4();
+    const shown = (command: string): string | undefined =>
+      reportV4Model({
+        ...base,
+        issues: Arr.map(Arr.take(base.issues, 1), (issue) => ({
+          ...issue,
+          verify: { ...issue.verify, command },
+        })),
+      }).actions[0]?.verifyCommand;
+    const long = `curl -sf https://example.com/a | jq -e '${repeated("x", 400)}'`;
+    expect(shown(long)).toBe(long);
+    expect(shown(`curl -sf https://example.com/${repeated("x", 1000)}`)).toBe("");
   });
 
   it("classifies small point losses as minor instead of error-level red", () => {

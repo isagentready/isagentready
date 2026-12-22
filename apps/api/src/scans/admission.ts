@@ -108,6 +108,21 @@ const latestAttempt = (
   return Arr.isReadonlyArrayNonEmpty(attempts) ? { attempt: Math.max(...attempts) } : {};
 };
 
+/**
+ * The time from which the wait of an attempt counts. A later attempt keeps the
+ * position of the earlier one, but starts its own wait: else it could reach
+ * the longest wait with its first question.
+ */
+const waitStart = (
+  known: QueueEntry | undefined,
+  attempt: number | undefined,
+  now: number,
+): number => {
+  if (known === undefined) return now;
+  const isLater = attempt !== undefined && known.attempt !== undefined && attempt > known.attempt;
+  return isLater ? now : known.enqueuedAt;
+};
+
 interface AdmitResult {
   readonly state: AdmissionState;
   readonly admission: Admission;
@@ -151,8 +166,8 @@ const turnOf = (
 
 /**
  * Puts the entry of a scan in the queue. A scan that waits at `index` keeps its
- * place and its first time. Another scan goes to the end, or to the front when
- * it already ran (`resume`).
+ * place, and its first time while the attempt is the same. Another scan goes to
+ * the end, or to the front when it already ran (`resume`).
  */
 const enqueue = (
   waiting: AdmissionState["queue"],
@@ -166,7 +181,8 @@ const enqueue = (
 } => {
   if (index._tag === "Some") {
     const before = waiting[index.value];
-    const entry = { ...before, ...fresh, enqueuedAt: before?.enqueuedAt ?? fresh.enqueuedAt };
+    const enqueuedAt = waitStart(before, fresh.attempt, fresh.enqueuedAt);
+    const entry = { ...before, ...fresh, enqueuedAt };
     return {
       entry,
       place: index.value,

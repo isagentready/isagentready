@@ -13,6 +13,7 @@ Artefacts:
 | `packages/db/migrations/0011_rankings_read_model.sql` | The read model of the rankings pages: score counts, category scores, domain trigrams, sort indexes ([rankings-pages.md](rankings-pages.md)) |
 | `packages/db/migrations/0018_page_scans.sql` | The page targets and the page scans (see [Page scans](#page-scans-0018_page_scanssql)) |
 | `packages/db/migrations/0019_ownership_failed_at.sql` | `monitored_sites.ownership_failed_at`: the time of the last counted proof failure |
+| `packages/db/migrations/0020_drop_scans_updated_at_index.sql` | Drops `scans_updated_at_index`, which no query needs |
 | `packages/db/conversion/rebuild_projections.sql` | Computes the read model of the rankings (0011, 0013, 0015) from the rows; the data conversion runs it after its load (d1-data-conversion.md) |
 | `packages/db/queries/*.sql` | The main read queries, as named statements |
 | `packages/db/queries/fill.sql` | Synthetic data at production row counts |
@@ -1083,7 +1084,7 @@ The access flows read a session, a site and a request, decide in application cod
 | `claim_execution/2` | Two `FOR UPDATE`, `attempts + 1` | `UPDATE site_audit_runs SET status = 'running', attempts = attempts + 1 WHERE id = ? AND generation = ? AND status IN (...) AND attempts = ? - 1 AND attempts < 3 AND EXISTS (SELECT 1 FROM site_audit_orders WHERE id = site_audit_runs.order_id AND status = 'paid') RETURNING *`. When no row changes, a read of the run and the order gives the reason (`:not_paid`, `:retry_limit`, a stale generation, a late attempt). | C | One statement checks the order status, the attempt number, the attempt limit and the generation |
 | `update_progress/2` | Conditional `update_all` with RETURNING | Same SQL | C | One statement |
 | `finish_run/3` | Two `FOR UPDATE`, run update, order update | The Workflow writes the report to R2. Batch: `UPDATE site_audit_runs SET status = ?, report_sha256 = ? WHERE id = ? AND status = 'running' AND generation = ? AND attempts = ?`, batch assertion, `UPDATE site_audit_orders SET recheck_deadline = ? WHERE id = ? AND recheck_deadline IS NULL AND ? = 1` | B+A | A stale generation or a late attempt fails the assertion |
-| `Lifeline.rescue_jobs/0` | Oban engine calls | A cron job reads `SiteAudits.unfinishedRuns`. A running run without progress for 65 minutes and without an attempt left fails: the job calls `finishRun(runId, { status: "failed", error: "abandoned" }, { generation, attempt })`, the port of `fail_run(run_id, :abandoned, generation)`. With an attempt left, it gets a new Workflow when the audit queue holds no slot and no fresh entry for it. The same check applies to a queued run without a claim for 5 minutes. | W, C | Each call is one statement or one package batch. `claimRun` and `finishRun` check the generation and the attempt, so a late call changes nothing |
+| `Lifeline.rescue_jobs/0` | Oban engine calls | A cron job reads `SiteAudits.unfinishedRuns`. When the attempt of a running run without progress for 65 minutes stored a readable report with a scanned page, the job finishes the run with it. Without such a report and without an attempt left, the job calls `finishRun(runId, { status: "failed", error: "abandoned" }, { generation, attempt })`, the port of `fail_run(run_id, :abandoned, generation)`. When R2 does not answer, the job waits with that call until the first pass after 24 hours without a step. With an attempt left, the run gets a new Workflow when the audit queue holds no slot and no fresh entry for it. The same check applies to a queued run without a claim for 5 minutes. | W, C | Each call is one statement or one package batch. `claimRun` and `finishRun` check the generation and the attempt, so a late call changes nothing |
 
 #### `lib/isagentready/browser_tasks.ex` and `browser_tasks/*`
 
@@ -1155,7 +1156,6 @@ SQLite has no index on a foreign key by default. A delete of a parent row scans 
 | `scans_website_id_inserted_at_index` | Latest scan by domain, active or recent scan, sitemap, compare, history; foreign key to `websites` |
 | `scans_latest_ranked_sort_index` (partial) | The ranking projection triggers |
 | `scans_lead_id_index` (partial) | Foreign key to `leads` |
-| `scans_updated_at_index` | No application query needs it |
 | `scans_active_index` (partial) | Stale scan cleanup, queue position |
 | `page_targets_origin_path_index` (unique) | One target per origin and path, `findOrCreateTarget`, the targets of a domain and a path |
 | `page_scans_target_active_unique` (unique, partial) | One pending or running page scan per target |

@@ -105,3 +105,31 @@ export const putReportObject = (
     return { report: stored.value, sha256: yield* sha256(encoder.encode(stored.value)) };
   });
 };
+
+/**
+ * Reads the report that this attempt stored. `None`: the store has no report,
+ * has the report of another attempt or of an earlier version of the Worker, or
+ * has an object that is not gzip.
+ */
+export const readOwnReport = (
+  bucket: DocumentBucket["Service"],
+  runId: string,
+  { generation, attempt }: RunClaim,
+): Effect.Effect<Option.Option<StoredText>, ScanDocumentError> => {
+  const key = reportKey(runId, generation);
+  return Effect.gen(function* () {
+    const stored = yield* bucket.version(key);
+    if (!Option.exists(stored, ({ metadata }) => metadata["attempt"] === `${attempt}`)) {
+      return Option.none();
+    }
+    const text = yield* readReportText(bucket, key);
+    return Option.isNone(text)
+      ? Option.none()
+      : Option.some({ report: text.value, sha256: yield* sha256(encoder.encode(text.value)) });
+  }).pipe(
+    Effect.catchIf(
+      (error) => error.reason === "invalid",
+      () => Effect.succeedNone,
+    ),
+  );
+};

@@ -551,12 +551,16 @@ const make = Effect.gen(function* () {
    * that is not pending has position 0.
    */
   const queuePosition = (scanId: string): Effect.Effect<number, QueryError> =>
+    // `s.status IN (...)` repeats the condition of the partial index
+    // `scans_active_index`. SQLite does not derive it from `s.status = 'pending'`,
+    // and without it the count reads each stored scan.
     Effect.map(
       db.first(
         "scanning.queuePosition",
         Count,
         sql`SELECT count(*) AS n FROM scans AS s, scans AS me
-            WHERE me.id = ${scanId} AND me.status = 'pending' AND s.status = 'pending'
+            WHERE me.id = ${scanId} AND me.status = 'pending'
+              AND s.status IN ('pending', 'running') AND s.status = 'pending'
               AND s.inserted_at <= me.inserted_at`,
       ),
       Option.match({ onNone: () => 0, onSome: (row) => row.n }),
