@@ -9,9 +9,27 @@ import { TestClock } from "effect/testing";
 import { Discoverability, type DiscoverabilityImport } from "../src/Discoverability.ts";
 import { Scanning } from "../src/Scanning.ts";
 import { monitoredSite, website } from "./support/fixtures.ts";
-import { withDatabase } from "./support/layers.ts";
+import { SqlBatch } from "../src/Sql.ts";
+import { databaseLayer, withDatabase } from "./support/layers.ts";
 
 const layer = withDatabase(Layer.merge(Discoverability.layer, Scanning.layer));
+
+/**
+ * The same layer on a database whose batch waits for one turn. A second import then reads
+ * the database before the first import writes.
+ */
+const racingLayer = Layer.merge(Discoverability.layer, Scanning.layer).pipe(
+  Layer.provideMerge(
+    Layer.effect(
+      SqlBatch,
+      Effect.map(SqlBatch, (batch) =>
+        SqlBatch.of({
+          run: (statements) => Effect.andThen(Effect.yieldNow, batch.run(statements)),
+        }),
+      ),
+    ).pipe(Layer.provideMerge(databaseLayer)),
+  ),
+);
 
 const payload = (
   siteId: string,
@@ -96,6 +114,27 @@ describe("Discoverability", () => {
           Order.String,
         ),
       ).toEqual(["Created", "Replayed"]);
+    }).pipe(Effect.provide(racingLayer)),
+  );
+
+  it.effect("rejects a request whose changed content belongs to another request", () =>
+    Effect.gen(function* () {
+      const discoverability = yield* Discoverability;
+      const site = yield* monitoredSite((yield* website("a.example")).id);
+      yield* discoverability.persist(payload(site, "r1", 1));
+      yield* discoverability.persist(payload(site, "r2", 2));
+      expect(yield* discoverability.persist(payload(site, "r1", 2))).toEqual({ _tag: "Conflict" });
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("reads one observation more than the limit, so that the caller sees a truncation", () =>
+    Effect.gen(function* () {
+      const discoverability = yield* Discoverability;
+      const site = yield* monitoredSite((yield* website("a.example")).id);
+      for (const content of [1, 2, 3, 4]) {
+        yield* discoverability.persist(payload(site, `r${content}`, content));
+      }
+      expect(yield* discoverability.observationsInRange(site, 0, 10_000, 2)).toHaveLength(3);
     }).pipe(Effect.provide(layer)),
   );
 
