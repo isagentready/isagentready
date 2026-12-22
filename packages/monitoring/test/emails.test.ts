@@ -3,6 +3,7 @@
  * e-mail of a methodology change names the practices that need action.
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Str from "effect/String";
 import type { Locale } from "@isagentready/i18n";
@@ -68,6 +69,82 @@ describe("Methodology e-mails", () => {
   );
 });
 
+describe("Alert e-mails", () => {
+  const alertOf = (
+    kind: Parameters<typeof alertEmail>[0]["alert"]["kind"],
+    update: Readonly<Record<string, unknown>> = {},
+    domain = "example.com",
+  ) =>
+    alertEmail({
+      to: "owner@example.com",
+      alert: { kind, inserted_at: Date.UTC(2026, 11, 31), payload: { standards_update: update } },
+      site: { id: "site 1", locale: "en" },
+      domain,
+    });
+  const toneOf = (html: string | undefined) => /data-email-tone="([a-z]*)"/.exec(html ?? "")?.[1];
+
+  it.effect("gives each alert its own subject and tone", () =>
+    Effect.gen(function* () {
+      const pass = { name: "New", status: "pass" };
+      const fail = { name: "New", status: "fail" };
+      const emails = yield* Effect.all([
+        alertOf("regression"),
+        alertOf("recovery"),
+        alertOf("ownership_lost"),
+        alertOf("methodology_changed", { action_required: true, practices: [fail] }),
+        alertOf("methodology_changed", { action_required: false, practices: [pass] }),
+        alertOf("methodology_changed", { action_required: false, practices: [] }),
+        alertOf("methodology_changed", { practices: [pass] }),
+      ]);
+      const guidance = "AI readiness guidance was updated for example.com";
+      expect(Arr.map(emails, (email) => [email.subject, toneOf(email.html)])).toEqual([
+        ["Action needed: selected checks got worse for example.com", "danger"],
+        ["Good news: selected checks recovered for example.com", "success"],
+        ["Action needed: confirm site access for example.com", "danger"],
+        ["New AI readiness guidance needs attention for example.com", "warning"],
+        ["You're up to date with new AI readiness guidance for example.com", "success"],
+        [guidance, "success"],
+        [guidance, "success"],
+      ]);
+      for (const email of emails) {
+        expect(email.text).toContain(": https://isagentready.test/en/monitoring/site+1");
+        expect(email.html).toContain("2026");
+      }
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
+
+  it.effect("names every practice when none needs action, and one without a name", () =>
+    Effect.gen(function* () {
+      const required = yield* alertOf("methodology_changed", {
+        action_required: true,
+        practices: [{ name: "First", status: "pass" }, { status: "pass" }],
+      });
+      expect(required.text).toContain("2 relevant new practices need attention");
+      expect(required.text).toContain("First, New practice");
+      const upToDate = yield* alertOf("methodology_changed", {
+        action_required: false,
+        practices: [
+          { name: "First", status: "pass" },
+          { name: "Second", status: "fail" },
+        ],
+      });
+      expect(upToDate.text).toContain("First, Second");
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
+
+  it.effect("keeps 253 characters of a domain and turns each line break into a space", () =>
+    Effect.gen(function* () {
+      const subject = (domain: string) =>
+        Effect.map(alertOf("recovery", {}, domain), (email) => email.subject);
+      const start = "Good news: selected checks recovered for ";
+      expect(yield* subject(Str.repeat(253)("a"))).toBe(`${start}${Str.repeat(253)("a")}`);
+      expect(yield* subject(Str.repeat(254)("a"))).toBe(`${start}${Str.repeat(253)("a")}…`);
+      // The first code point of a blocked range is blocked too.
+      expect(yield* subject("a\nb\rc\td\u202ae")).toBe(`${start}a b c de`);
+    }).pipe(Effect.provide(MonitoringConfig.test)),
+  );
+});
+
 describe("Link e-mails", () => {
   // The token is in the query, not in the fragment: the web Worker exchanges
   // it for a cookie on the first request, also without JavaScript.
@@ -102,6 +179,14 @@ describe("Link e-mails", () => {
         expect(email.text).not.toContain("#token=");
         expect(email.html).not.toContain("#token=");
       }
+      // The button holds the link, so the text above it does not repeat it.
+      const bodyOf = (html: string | undefined) =>
+        /<p style="margin:0;[^>]*>\s*([^<]*?)\s*<\/p>/.exec(html ?? "")?.[1];
+      expect(Arr.map([access, recovery, channel], (email) => bodyOf(email.html))).toEqual([
+        "Gebruik deze link om je e-mailadres te bevestigen en monitoring te starten. Deze link verloopt over 30 minuten",
+        "Confirm monitoring access recovery. This link expires in 30 minutes",
+        "Confirm this email for monitoring alerts. This link expires in 24 hours",
+      ]);
     }).pipe(Effect.provide(MonitoringConfig.test)),
   );
 });
