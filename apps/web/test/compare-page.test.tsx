@@ -189,6 +189,16 @@ describe("the compare page", () => {
       expect(cards).toContain(`${colors[0] ?? ""}" style="width:90%"`);
     });
 
+    it("shows no legend color of a category without a bar", async () => {
+      const { categories } = board();
+      const [first] = categories;
+      expect(first).toBeDefined();
+      const view = { ...board(), categories: categories.map((pair) => ({ ...pair, a: null })) };
+      const { html } = await render(view, "en");
+      const legend = html.split('id="compare-results"')[1]?.split("<details")[0] ?? "";
+      expect(legend.split("<li")[1]?.split("first.example")[0]).not.toMatch(/\bbg-/u);
+    });
+
     it("writes each domain in lower case in the HTML", async () => {
       const { html } = await render(board(), "en");
       expect(html).toMatch(/<h1[^>]*>first\.example vs second\.example<\/h1>/);

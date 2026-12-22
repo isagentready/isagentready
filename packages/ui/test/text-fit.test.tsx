@@ -136,6 +136,15 @@ describe("text that must fit", () => {
     expect(selected).toBe(command);
   });
 
+  it("adds no space to a command in the accessibility tree", async () => {
+    const page = await (browser ?? (await chromium.launch())).newPage();
+    await page.setContent(
+      `<style>${css}</style><button>${renderToStaticMarkup(<CommandText command={command} />)}</button>`,
+    );
+    expect(await page.getByRole("button", { name: command, exact: true }).count()).toBe(1);
+    await page.close();
+  });
+
   it("keeps the origin of a URL on one line", async () => {
     const { lines } = await inPage(
       block("curl https://site.example/tools/a-probe.mjs", 24),
@@ -145,8 +154,12 @@ describe("text that must fit", () => {
     expect(lines).toEqual(["curl", "https://site.example/", "tools/a-probe.mjs"]);
   });
 
-  it("breaks a name that is wider than the box", async () => {
-    const { lines } = await inPage(block("abcdefghijklmnopqrst", 12), 800, readLines);
+  it("breaks a long domain that is wider than the box", async () => {
+    const { lines } = await inPage(
+      block("a-long-subdomain-of-a-long-name.example", 24),
+      800,
+      readLines,
+    );
     expect(lines).toHaveLength(2);
   });
 
@@ -156,7 +169,9 @@ describe("text that must fit", () => {
     );
     expect(
       await inPage(
-        <RankingTable {...table} categories={[...categories, category]} />,
+        <div className="content-product px-6">
+          <RankingTable {...table} categories={[...categories, category]} />
+        </div>,
         width,
         countWideCells,
       ),

@@ -71,7 +71,7 @@ describe("platform-install command text", () => {
         expect(tag).not.toContain("truncate");
         // The hero wraps the command. The other variants scroll, so a keyboard must reach them.
         if (word !== undefined) {
-          expect(word).toContain("wrap-anywhere");
+          expect(word).toMatch(/whitespace-nowrap|wrap-anywhere/);
           continue;
         }
         expect(tag).toContain('tabindex="0"');

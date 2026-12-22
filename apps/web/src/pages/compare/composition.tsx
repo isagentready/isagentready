@@ -124,9 +124,7 @@ const SnapshotLinks = ({
   return (
     <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
       <div className="flex min-w-0 flex-col text-[13px] leading-[18px] max-lg:gap-1 lg:w-[200px] lg:shrink-0">
-        <p className="truncate font-bold text-base-content" title={side.domain}>
-          {side.domain}
-        </p>
+        <p className="wrap-anywhere font-bold text-base-content">{side.domain}</p>
         <Link
           href={base}
           aria-label={`${side.domain}: ${m.web_view_the_full_report_ae558c00()}`}

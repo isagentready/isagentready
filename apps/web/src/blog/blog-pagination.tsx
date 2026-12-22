@@ -46,11 +46,7 @@ export const BlogPagination = ({
             …
           </span>
         ) : item === page ? (
-          <span
-            key={item}
-            aria-current="page"
-            className={`${box} bg-ink text-ink-content dark:bg-base-content dark:text-base-100`}
-          >
+          <span key={item} aria-current="page" className={`${box} bg-base-content text-base-100`}>
             {item}
           </span>
         ) : (

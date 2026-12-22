@@ -4,10 +4,14 @@ import { Fragment, type ReactElement } from "react";
 const partsOf = (word: string): ReadonlyArray<string> =>
   word.match(/[a-z]+:\/\/[^/]+\/?|[^/]*\/+|[^/]+/gu) ?? [];
 
+/** A longer part, such as a long domain, can be wider than the box of a phone. */
+const longestWhole = 26;
+
 /**
  * The text of a command that wraps. A browser can break a line after a hyphen, so a package name
  * such as "isagentready-mcp" ends up on two lines. Here a line breaks only at a space or after a
- * slash. A part that is wider than the box still breaks.
+ * slash. A long part can break at each character. The parts are inline, because the accessibility
+ * tree adds a space between inline blocks.
  */
 export const CommandText = ({ command }: { readonly command: string }): ReactElement => (
   <>
@@ -15,9 +19,12 @@ export const CommandText = ({ command }: { readonly command: string }): ReactEle
       <Fragment key={index}>
         {index > 0 && " "}
         {partsOf(word).map((part, position) => (
-          <span key={position} className="inline-block max-w-full wrap-anywhere">
-            {part}
-          </span>
+          <Fragment key={position}>
+            {position > 0 && <wbr />}
+            <span className={part.length > longestWhole ? "wrap-anywhere" : "whitespace-nowrap"}>
+              {part}
+            </span>
+          </Fragment>
         ))}
       </Fragment>
     ))}

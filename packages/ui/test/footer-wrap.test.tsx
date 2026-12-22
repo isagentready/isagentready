@@ -67,14 +67,19 @@ const countDanglingDividers = (): number => {
   return spans.length + lines.length;
 };
 
-/** Runs in the page: each label of a link group that ends past the right edge of its column. */
+/** Runs in the page: each label of a link group that ends past the edge of its column or the grid. */
 const findWideLabels = (): ReadonlyArray<string> =>
   [...document.querySelectorAll("[data-footer-navigation] :is(h2, li a)")]
     .filter((label) => {
       const column = label.closest("[data-footer-navigation]") ?? label;
       const range = document.createRange();
       range.selectNodeContents(label);
-      return range.getBoundingClientRect().right > column.getBoundingClientRect().right + 0.5;
+      const grid = column.parentElement ?? column;
+      const end = Math.min(
+        column.getBoundingClientRect().right,
+        grid.getBoundingClientRect().right,
+      );
+      return range.getBoundingClientRect().right > end + 0.5;
     })
     .map((label) => label.textContent ?? "");
 
@@ -159,6 +164,8 @@ describe("the footer", () => {
   });
 
   it.each([
+    ["nl", 320],
+    ["nl", 360],
     ["nl", 390],
     ["en", 1024],
     ["nl", 1024],

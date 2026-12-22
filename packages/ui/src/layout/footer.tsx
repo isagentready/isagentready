@@ -179,7 +179,7 @@ const DefaultLinks = ({
 }): ReactElement => {
   const showResearch = siteConfig === null || siteConfig.navLinks.includes("research");
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4 lg:gap-x-5 xl:gap-x-10">
+    <div className="grid min-w-0 flex-1 gap-x-6 min-[360px]:grid-cols-[repeat(2,minmax(min-content,1fr))] gap-y-8 md:grid-cols-4 lg:gap-x-5 xl:gap-x-10">
       {groups.map((group) => (
         <LinkGroup
           key={group.key}
