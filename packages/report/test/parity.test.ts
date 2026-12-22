@@ -38,6 +38,7 @@ import { StoredScan } from "../src/stored-scan.ts";
 import { hasUnsafeCharacter, jsonText, trimTrailing } from "../src/text.ts";
 import { type Fields, fieldOf, isFields, jsonKey } from "../src/values.ts";
 import { builder, host } from "./support/builder.ts";
+import { withCatalogUpdates } from "./support/catalog-updates.ts";
 import { elixirReference } from "./support/fixture.ts";
 
 const ReportCase = Schema.Struct({
@@ -79,7 +80,9 @@ const Reference = Schema.Struct({
   ),
 });
 
-const reference = Result.getOrThrow(Schema.decodeUnknownResult(Reference)(elixirReference));
+const reference = Result.getOrThrow(
+  Schema.decodeUnknownResult(Reference)(withCatalogUpdates(elixirReference)),
+);
 
 /** The JSON value of an output, as a client receives it. */
 const wire = (value: unknown): unknown =>
