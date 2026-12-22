@@ -157,8 +157,11 @@ const retryAfterOf = (start: PageScanStart): Pick<PostContext, "scanPostRetryAft
 
 type Render<R> = (context: PostContext) => R | PromiseLike<R>;
 
-const seeOther = (location: string): Response =>
-  new Response(null, { status: 303, headers: { location } });
+/** A redirect to a path of this site. A header holds no Unicode domain, so the path is encoded. */
+const seeOther = (path: string): Response => {
+  const { pathname, search } = new URL(path, "https://isagentready.com");
+  return new Response(null, { status: 303, headers: { location: `${pathname}${search}` } });
+};
 
 const forbidden = (): Response =>
   new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain" } });
