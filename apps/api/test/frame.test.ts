@@ -5,7 +5,10 @@
  * `ProblemController` fallback.
  */
 import { describe, expect, it } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
+import * as References from "effect/References";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -13,6 +16,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Str from "effect/String";
 import { TestClock } from "effect/testing";
 import { website } from "../../../packages/db/test/support/fixtures.ts";
+import { clientKey } from "../src/http/frame/clientKey.ts";
 import { DEFAULT_CACHE_CONTROL } from "../src/http/frame/frame.ts";
 import { RequestLimits, requestLimits } from "../src/http/frame/rateLimit.ts";
 import { burstLimit, faviconDoubles, memoryRequestQuota, serve } from "./support/app.ts";
@@ -491,6 +495,35 @@ describe("review findings", () => {
     ),
   );
 
+  it.effect("the log of a database defect names the operation and the kind of failure", () =>
+    run(
+      Effect.gen(function* () {
+        const lines: Array<Readonly<Record<string, unknown>>> = [];
+        const capture = Logger.layer([
+          Logger.make(({ message, fiber }) => {
+            lines.push({
+              message: Arr.join(Arr.map(Arr.ensure(message), String), " "),
+              ...fiber.getRef(References.CurrentLogAnnotations),
+            });
+          }),
+        ]);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DROP TABLE monitored_sites`;
+        const path = "/api/v1/monitoring/sites/00000000-0000-4000-8000-000000000000";
+        yield* get(path, { accept: "application/json" }).pipe(Effect.provide(capture));
+        expect(Arr.filter(lines, (line) => line["message"] === "Request failed")).toEqual([
+          {
+            message: "Request failed",
+            defect: "@isagentready/db/DatabaseError",
+            operation: expect.any(String),
+            failure: "other",
+            path,
+          },
+        ]);
+      }),
+    ),
+  );
+
   it.effect("each body goes through the parsers before the quota, as Plug.Parsers does", () =>
     run(
       Effect.gen(function* () {
@@ -620,5 +653,32 @@ describe("review findings", () => {
           }
         }),
       ),
+  );
+});
+
+describe("the client key of the request limits", () => {
+  it("counts an IPv6 address by its /64 prefix and an IPv4 address whole", () => {
+    expect(clientKey("2001:db8:1:2::1")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("2001:0db8:0001:0002:ffff:0:0:9")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(clientKey("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(clientKey("198.51.100.7")).toBe("198.51.100.7");
+    expect(clientKey(undefined)).toBe("unknown");
+    expect(clientKey("not an address")).toBe("not an address");
+  });
+
+  it.effect("gives the addresses of one IPv6 /64 one bucket", () =>
+    run(
+      Effect.gen(function* () {
+        const first = yield* get("/api/v2/rankings", { "cf-connecting-ip": "2001:db8:1:2::1" });
+        const second = yield* get("/api/v2/rankings", {
+          "cf-connecting-ip": "2001:db8:1:2:ffff::9",
+        });
+        const other = yield* get("/api/v2/rankings", { "cf-connecting-ip": "2001:db8:1:3::1" });
+        expect(first.headers.get("ratelimit-remaining")).toBe("99");
+        expect(second.headers.get("ratelimit-remaining")).toBe("98");
+        expect(other.headers.get("ratelimit-remaining")).toBe("99");
+      }),
+    ),
   );
 });
