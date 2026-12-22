@@ -38,6 +38,37 @@ describe("migrations", () => {
   });
 });
 
+describe("migration 0019", () => {
+  it("starts the pause of a site that already has a counted failure", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    const apply = (keep: (name: string) => boolean): void =>
+      Arr.forEach(
+        Arr.filter(migrations, (migration) => keep(migration.name)),
+        (migration) => db.exec(migration.sql),
+      );
+    apply((name) => name < "0019");
+    const site = (id: string, count: number, checkedAt: number | null): void =>
+      db.exec(`
+        INSERT INTO websites (id, url, domain, inserted_at, updated_at)
+          VALUES ('w${id}', 'https://${id}.example', '${id}.example', 0, 0);
+        INSERT INTO monitored_sites (id, website_id, status, management_token_digest,
+            ownership_checked_at, ownership_failure_count, locale, inserted_at, updated_at)
+          VALUES ('${id}', 'w${id}', 'paused', randomblob(32), ${checkedAt}, ${count}, 'en', 0, 7)`);
+    site("failed", 2, 5000);
+    site("passed", 0, 6000);
+    apply((name) => name >= "0019");
+    expect(
+      db
+        .prepare("SELECT id, ownership_failed_at, updated_at FROM monitored_sites ORDER BY id")
+        .all(),
+    ).toEqual([
+      { id: "failed", ownership_failed_at: 5000, updated_at: 7 },
+      { id: "passed", ownership_failed_at: null, updated_at: 7 },
+    ]);
+  });
+});
+
 describe("migration 0010", () => {
   const before = Arr.filter(migrations, (migration) => migration.name < "0010");
   const rebuild = Arr.filter(migrations, (migration) => migration.name >= "0010");
