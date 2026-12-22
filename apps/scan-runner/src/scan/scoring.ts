@@ -13,7 +13,10 @@
  */
 import { categoryPrefixes, type CategoryResult } from "@isagentready/scanner/checkpoint";
 import { checkpointMetadata } from "@isagentready/scanner/methodology";
-import { methodologyRegistry } from "@isagentready/scanner/methodology-registry";
+import {
+  methodologyRegistry,
+  scorePageWithMethodology,
+} from "@isagentready/scanner/methodology-registry";
 import { type ScanRun, scoreRun } from "@isagentready/scanner/scanner";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
@@ -21,11 +24,20 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import { type CheckpointRole, LetterGrade, type ScanScores } from "../rpc/protocol.ts";
+import {
+  type CheckpointRole,
+  LetterGrade,
+  type PageScores,
+  type ScanScores,
+} from "../rpc/protocol.ts";
 
 export class ScanScoring extends Context.Service<
   ScanScoring,
-  { readonly score: (run: ScanRun, url: string) => Effect.Effect<ScanScores> }
+  {
+    readonly score: (run: ScanRun, url: string) => Effect.Effect<ScanScores>;
+    /** The page score of a run with the target `page`. */
+    readonly scorePage: (run: ScanRun) => Effect.Effect<PageScores>;
+  }
 >()("@isagentready/scan-runner/ScanScoring") {}
 
 const toJson = (value: unknown): Effect.Effect<Schema.Json> =>
@@ -120,6 +132,27 @@ export const methodologyScoring: Layer.Layer<ScanScoring> = Layer.succeed(ScanSc
               : [],
           ),
         ),
+        checkpoint_roles: yield* checkpointRoles(run.categories, run.methodology_version),
+      };
+    }),
+  scorePage: (run) =>
+    Effect.gen(function* () {
+      const scored = yield* Effect.fromResult(
+        scorePageWithMethodology(run.categories, {
+          methodologyVersion: run.methodology_version,
+          surfaces: run.surfaces,
+        }),
+      ).pipe(Effect.orDie);
+      return {
+        outcome: scored.outcome,
+        page_score: scored.page_score,
+        categories: Arr.map(scored.categories, ({ id, percentage, state, unavailable_reason }) => ({
+          id,
+          state,
+          percentage,
+          unavailable_reason,
+        })),
+        surfaces: scored.surfaces,
         checkpoint_roles: yield* checkpointRoles(run.categories, run.methodology_version),
       };
     }),

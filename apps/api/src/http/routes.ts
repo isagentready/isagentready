@@ -19,6 +19,7 @@ import { benchmarkPageRoutes } from "../pages/benchmarkRoute.ts";
 import { comparePageRoute } from "../pages/compareRoute.ts";
 import { rankingsPageRoutes } from "../pages/rankingsRoute.ts";
 import { seedRoute } from "../scanPage/testSeed.ts";
+import { pageScanTestRoutes } from "../scans/pageTestRoutes.ts";
 import type { TestRoutes } from "../config/testLane.ts";
 import { IsAgentReadyApi } from "./Api.ts";
 import { ApiNegotiation } from "./frame/negotiation.ts";
@@ -57,5 +58,5 @@ export const workerRoutes = (
     rankingsPageRoutes,
     comparePageRoute,
     benchmarkPageRoutes,
-    testRoutes.seedScans ? seedRoute : Layer.empty,
+    testRoutes.seedScans ? Layer.merge(seedRoute, pageScanTestRoutes(settings)) : Layer.empty,
   ).pipe(Layer.provide(ApiNegotiation.layer));

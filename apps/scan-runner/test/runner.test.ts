@@ -3,6 +3,8 @@ import { outboundTransportLayer } from "@isagentready/outbound-transport";
 import { nodeHttpClientLayer, nodeTcpProbeLayer } from "@isagentready/outbound-transport/node";
 import type { Checker, TrainingExposureChecker } from "@isagentready/scanner/checker";
 import { Fetcher, fetcherLayer } from "@isagentready/scanner/fetcher";
+import { currentMethodologyVersion } from "@isagentready/scanner/current-version";
+import { version202701 } from "@isagentready/scanner/methodology-2027-01";
 import { checkpoints, methodologyVersion } from "@isagentready/scanner/methodology";
 import { defaultCheckers } from "@isagentready/scanner/scanner";
 import * as Arr from "effect/Array";
@@ -129,6 +131,22 @@ const collect = (
       runner.scan({ scanId: "scan-1", url, methodologyVersion: version }),
     );
   }).pipe(Effect.provide(layer));
+
+/** The last event of a page scan with the real checkers. */
+const pageScan = (url: string, version: string = currentMethodologyVersion) =>
+  Effect.flatMap(makeScanRunner({ trustedAddresses: [loopback] }), (runner) =>
+    Stream.runCollect(
+      runner.scan({
+        scanId: "page-1",
+        url: "http://docs.fixture.test/",
+        pageUrl: url,
+        methodologyVersion: version,
+      }),
+    ),
+  ).pipe(
+    Effect.provide(memoryLayer),
+    Effect.map((events) => Option.getOrUndefined(Arr.last(events))),
+  );
 
 type CompletedEvent = Extract<RunnerEvent, { readonly _tag: "Completed" }>;
 
@@ -325,6 +343,57 @@ describe("makeScanRunner", () => {
       expect(Arr.some(lines, Str.includes("Scan failed in the runner"))).toBe(true);
       // The message of the defect names the refused methodology version.
       expect(Arr.filter(lines, (line) => /1999-01-01|secret-runner-4/u.test(line))).toEqual([]);
+    }),
+  );
+
+  it.live("scans the page of `pageUrl` and gives the page score", () =>
+    Effect.gen(function* () {
+      const last = yield* pageScan("http://docs.fixture.test/docs/start");
+      expect(last).toMatchObject({
+        _tag: "PageCompleted",
+        result: {
+          methodology_version: currentMethodologyVersion,
+          final_url: "http://docs.fixture.test/docs/start",
+          scores: { outcome: { status: "scored", reason: null } },
+        },
+      });
+      if (last?._tag !== "PageCompleted") {
+        return;
+      }
+      const { categories, scores } = last.result;
+      expect(scores.page_score).toBeTypeOf("number");
+      const ids = Arr.flatMap(categories, ({ checkpoints: rows }) => Arr.map(rows, ({ id }) => id));
+      const pageIds = Arr.map(
+        Arr.filter(version202701.checkpoints, ({ scope }) => scope === "page"),
+        ({ id }) => id,
+      );
+      expect(Arr.filter(ids, (id) => !Arr.contains(pageIds, id))).toEqual([]);
+      expect(Record.keys(scores.checkpoint_roles).sort()).toEqual([...new Set(ids)].sort());
+    }),
+  );
+
+  it.live("gives a blocked page no page score", () =>
+    Effect.gen(function* () {
+      expect(yield* pageScan("http://docs.fixture.test/docs/blocked")).toMatchObject({
+        _tag: "PageCompleted",
+        result: { scores: { outcome: { status: "not_measurable" }, page_score: null } },
+      });
+    }),
+  );
+
+  it.live("marks the failure of a page scan", () =>
+    Effect.gen(function* () {
+      expect(yield* pageScan("http://elsewhere.example.com/docs")).toEqual({
+        _tag: "Failed",
+        reason: "nxdomain",
+        target: "page",
+      });
+    }),
+  );
+
+  it.live("refuses a page scan under a version without a page score", () =>
+    Effect.gen(function* () {
+      expect(yield* pageScan("http://docs.fixture.test/", methodologyVersion)).toBeUndefined();
     }),
   );
 

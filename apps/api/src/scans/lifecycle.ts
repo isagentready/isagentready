@@ -7,7 +7,7 @@ import { type QueryError, ScanDocumentError } from "@isagentready/db/Errors";
 import type { ScanRow } from "@isagentready/db/Rows";
 import { ScanDocumentStore, type StoredDocument } from "@isagentready/db/ScanDocumentStore";
 import { Scanning } from "@isagentready/db/Scanning";
-import type { ScanResult } from "@isagentready/scan-runner/protocol";
+import type { PageScanResult, ScanResult } from "@isagentready/scan-runner/protocol";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -21,6 +21,7 @@ import {
   storedCompletionOf,
   withPublicSnapshot,
 } from "./document.ts";
+import { RunnerCrashed, type RunnerNotReady } from "./errors.ts";
 
 /** What a run step needs to know about its scan. */
 interface LifecycleTarget {
@@ -28,6 +29,14 @@ interface LifecycleTarget {
   readonly url: string;
   readonly methodologyVersion: string | null;
 }
+
+/** The answer of the runner to a scan that completed. */
+type RunnerAnswer =
+  | { readonly _tag: "Completed"; readonly result: ScanResult }
+  | { readonly _tag: "PageCompleted"; readonly result: PageScanResult };
+
+/** The reason when a container of a version before page scans answers a page scan. */
+export const olderRunner = "the runner does not know page scans";
 
 /** The stored result of a run step. */
 interface StoredRun {
@@ -48,11 +57,18 @@ export interface ScanLifecycle<R> {
   /** `false`: the scan is not startable. */
   readonly markRunning: (scanId: string) => Effect.Effect<boolean, QueryError, R>;
   readonly isRunning: (scanId: string) => Effect.Effect<boolean, QueryError, R>;
-  /** Stores the document of a running scan. `None`: the scan left the running state. */
+  /**
+   * Stores the document of a running scan. `None`: the scan left the running
+   * state. An answer for another kind of scan is a runner error.
+   */
   readonly store: (
     scanId: string,
-    result: ScanResult,
-  ) => Effect.Effect<Option.Option<StoredRun>, QueryError | ScanDocumentError, R>;
+    answer: RunnerAnswer,
+  ) => Effect.Effect<
+    Option.Option<StoredRun>,
+    QueryError | ScanDocumentError | RunnerNotReady | RunnerCrashed,
+    R
+  >;
   /** Completes the scan from its stored document. `false`: the scan is not completed. */
   readonly complete: (
     scanId: string,
@@ -130,8 +146,12 @@ export const siteLifecycle: ScanLifecycle<Scanning | ScanDocumentStore> = {
   markRunning: (scanId) =>
     Effect.flatMap(Scanning, (scanning) => Effect.map(scanning.markRunning(scanId), Option.isSome)),
   isRunning: (scanId) => Effect.flatMap(Scanning, (scanning) => scanning.isRunning(scanId)),
-  store: (scanId, result) =>
+  store: (scanId, answer) =>
     Effect.gen(function* () {
+      if (answer._tag !== "Completed") {
+        return yield* new RunnerCrashed({ reason: "the runner scanned a page, not the site" });
+      }
+      const { result } = answer;
       const scanning = yield* Scanning;
       const store = yield* ScanDocumentStore;
       const detail = yield* scanning.getScanDetail(scanId);
