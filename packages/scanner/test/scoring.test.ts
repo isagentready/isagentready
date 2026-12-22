@@ -23,6 +23,7 @@ import {
   type PlainCategoryResult,
   type ScoredCategory,
   scoreScan,
+  weightedAverageAggregate,
 } from "../src/scoring.ts";
 import {
   actionImpact,
@@ -767,6 +768,17 @@ describe("score_scan/2", () => {
     expect(kept?.["details"]).toBe("unknown atom checkpoint");
   });
 
+  it("names a repeated unknown checkpoint once (`Enum.uniq/1`)", () => {
+    const invalid = { id: "1.unknown", status: "pass", score: 10, max_score: 10 };
+    const outcome = scored(
+      withRequiredCategories([{ category: "discovery", checkpoints: [invalid, invalid] }]),
+      { methodologyVersion: "2026-08-24" },
+    );
+    expect(outcome.score_components.stable_core.invalid_checkpoints).toEqual([
+      { category: "discovery", checkpoint_id: "1.unknown", reason: "unknown_checkpoint_id" },
+    ]);
+  });
+
   it("makes missing JSON checkpoint identity unavailable without losing diagnostics", () => {
     const categories = Arr.map(withRequiredCategories([]), (category) =>
       category.category === "discovery"
@@ -920,5 +932,12 @@ describe("realistic scenarios", () => {
 
   it("with varying max_scores per category (realistic checkpoint totals)", () => {
     expect(scenario([70, 80, 75, 55, 75])).toEqual([72, "B"]);
+  });
+});
+
+describe("applicable_overall_value/1", () => {
+  it("gives 0 when no category with an applicable maximum has a weight", () => {
+    const aggregate = weightedAverageAggregate([{ id: "discovery", weight: 0.3 }]);
+    expect(aggregate([{ category: "unknown", score: 5, max_score: 10 }])).toBe(0);
   });
 });

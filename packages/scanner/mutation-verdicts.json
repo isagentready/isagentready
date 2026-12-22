@@ -35,6 +35,626 @@
       "review_key": "bc5c4f1012b94a9f",
       "verdict": "equivalent",
       "note": "checkpoint-catalog/aggregate.ts: the `statuses` list serves only as a type (`(typeof statuses)[number]`). No code reads its values at run time, so a changed string has no effect."
+    },
+    {
+      "review_key": "fc4de667aa9fd7c3",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `isCount` tests `typeof value === \"number\"` before `Number.isSafeInteger`. The mutant drops the type test, but `Number.isSafeInteger` is false for every value that is not a number."
+    },
+    {
+      "review_key": "c31e7f82411273b5",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `shareError` tests `maximum > 0`, the mutant `maximum != 0`. `isCount` refuses a negative maximum before this test, so the two tests give the same result."
+    },
+    {
+      "review_key": "9533de87d4442875",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `readCheckpoint` keeps a reason code only when it is a string. A reason code that is no string matches no not-measured code and no gate reason, so it gives the same result as `null`."
+    },
+    {
+      "review_key": "9e76fc03bd842b2c",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: and methodology-registry.ts: a map lookup tests `typeof id === \"string\"` first. A map with string keys has no entry for another value, so the lookup gives the same result without the test."
+    },
+    {
+      "review_key": "339e7f0168a03c7e",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: and methodology-registry.ts: a map lookup tests `typeof id === \"string\"` first. A map with string keys has no entry for another value, so the lookup gives the same result without the test."
+    },
+    {
+      "review_key": "229231aa0f981e90",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `missingDiagnostics` skips the `training_exposure` checkpoints. The evidence categories leave `training_exposure` out, so its count is never 1 and the count test skips these checkpoints already."
+    },
+    {
+      "review_key": "78d780d84bba883b",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `missingDiagnostics` skips the `training_exposure` checkpoints. The evidence categories leave `training_exposure` out, so its count is never 1 and the count test skips these checkpoints already."
+    },
+    {
+      "review_key": "f3d416239029bb0a",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `isNotMeasured` tests the skip status and a non-null reason code. `measurementOf` calls it only for a skip, and `null` is in no list of not-measured codes, so these parts of the test never change the result."
+    },
+    {
+      "review_key": "5f853ad7a443c006",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `isNotMeasured` tests the skip status and a non-null reason code. `measurementOf` calls it only for a skip, and `null` is in no list of not-measured codes, so these parts of the test never change the result."
+    },
+    {
+      "review_key": "511920be1f7ebc19",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `isNotMeasured` tests the skip status and a non-null reason code. `measurementOf` calls it only for a skip, and `null` is in no list of not-measured codes, so these parts of the test never change the result."
+    },
+    {
+      "review_key": "73acde1a1ffe8de2",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `earnedOf` gives 0 for a checkpoint without a share or without points. Its callers pass only measured headline or bonus checkpoints: each has points, and `shareError` refuses such a checkpoint without a share."
+    },
+    {
+      "review_key": "596b7f22b303d4ae",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `earnedOf` gives 0 for a checkpoint without a share or without points. Its callers pass only measured headline or bonus checkpoints: each has points, and `shareError` refuses such a checkpoint without a share."
+    },
+    {
+      "review_key": "4c980cc064b03306",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `earnedOf` gives 0 for a checkpoint without a share or without points. Its callers pass only measured headline or bonus checkpoints: each has points, and `shareError` refuses such a checkpoint without a share."
+    },
+    {
+      "review_key": "008f9880368a0dca",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `earnedOf` gives 0 for a checkpoint without a share or without points. Its callers pass only measured headline or bonus checkpoints: each has points, and `shareError` refuses such a checkpoint without a share."
+    },
+    {
+      "review_key": "ae5914556a0d3e43",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `categoryApplies`: without the case label `always`, the value goes to the default branch, which returns the string \"always\". That value is truthy, so the category applies as before."
+    },
+    {
+      "review_key": "718854d913565e1c",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `categoryApplies`: without the case label `interfaces`, Agent interfaces always applies. Each of its checkpoints in 2027-01 requires the `api` or `mcp` surface, so without them the category has no applicable points and stays `not_applicable`."
+    },
+    {
+      "review_key": "5df59d05b24e0a76",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: the default branch of a switch over a closed union (`never`) is not reachable."
+    },
+    {
+      "review_key": "105f417fb5e332a6",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: the default branch of a switch over a closed union (`never`) is not reachable."
+    },
+    {
+      "review_key": "08d73f82233bd0f1",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: a test of `role === \"headline\"` next to a test of the headline category. Only a headline checkpoint has a headline category, so the role test never changes the result."
+    },
+    {
+      "review_key": "aa2ed23b27a27a33",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: a test of `role === \"headline\"` next to a test of the headline category. Only a headline checkpoint has a headline category, so the role test never changes the result."
+    },
+    {
+      "review_key": "1010d96b511a8372",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `scoreCategory` tests `totals.notMeasured > 0`. The not-measured points are a sum of points and never negative, and with 0 not-measured points their share is 0, which is never above the limit of 1/4."
+    },
+    {
+      "review_key": "58fae628e87542cc",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `scoreCategory` tests `totals.notMeasured > 0`. The not-measured points are a sum of points and never negative, and with 0 not-measured points their share is 0, which is never above the limit of 1/4."
+    },
+    {
+      "review_key": "6894b99f0f1eb7bd",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `scoreCategory` tests `totals.notMeasured > 0`. The not-measured points are a sum of points and never negative, and with 0 not-measured points their share is 0, which is never above the limit of 1/4."
+    },
+    {
+      "review_key": "a11406323aebf42c",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `scoreCategory` tests `totals.notMeasured > 0`. The not-measured points are a sum of points and never negative, and with 0 not-measured points their share is 0, which is never above the limit of 1/4."
+    },
+    {
+      "review_key": "341d51d586a044b9",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `scoreCategory` tests `totals.notMeasured > 0`. The not-measured points are a sum of points and never negative, and with 0 not-measured points their share is 0, which is never above the limit of 1/4."
+    },
+    {
+      "review_key": "cf7dbdf0835f36c4",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gateReason` looks up a reason code only when it is not null. The lookup of `null` gives `undefined` too, so the reason is `access_error` in both cases."
+    },
+    {
+      "review_key": "4a0b39ddc0abfbe6",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: a count or a sum of points is never negative, so `> 0` and `!= 0` give the same result."
+    },
+    {
+      "review_key": "3e3547c5c8435faf",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: a count or a sum of points is never negative, so `> 0` and `!= 0` give the same result."
+    },
+    {
+      "review_key": "240149db2645fb9e",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: a count or a sum of points is never negative, so `> 0` and `!= 0` give the same result."
+    },
+    {
+      "review_key": "886f448dde145ed8",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `outcomeOf` tests a missing gate checkpoint after the test for diagnostics. A missing gate always has a diagnostic (a missing checkpoint or a missing category), so the earlier return takes it and this branch is not reachable."
+    },
+    {
+      "review_key": "2542ff2e2b4eae9f",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `outcomeOf` tests a missing gate checkpoint after the test for diagnostics. A missing gate always has a diagnostic (a missing checkpoint or a missing category), so the earlier return takes it and this branch is not reachable."
+    },
+    {
+      "review_key": "aa47d671fb7e3efc",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `outcomeOf` tests a missing gate checkpoint after the test for diagnostics. A missing gate always has a diagnostic (a missing checkpoint or a missing category), so the earlier return takes it and this branch is not reachable."
+    },
+    {
+      "review_key": "8a9b5220bb35fe8d",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `outcomeOf` tests a missing gate checkpoint after the test for diagnostics. A missing gate always has a diagnostic (a missing checkpoint or a missing category), so the earlier return takes it and this branch is not reachable."
+    },
+    {
+      "review_key": "3b4f33d0a7201b04",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `profileOf` tests that a profile checkpoint exists and has a category. A profile runs only for a scored scan, which holds every expected checkpoint, and each profile checkpoint is a headline checkpoint with a category."
+    },
+    {
+      "review_key": "0cdb681471e2c6f6",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `profileOf` tests that a profile checkpoint exists and has a category. A profile runs only for a scored scan, which holds every expected checkpoint, and each profile checkpoint is a headline checkpoint with a category."
+    },
+    {
+      "review_key": "b57a3033ec419322",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `profileOf` tests that a profile checkpoint exists and has a category. A profile runs only for a scored scan, which holds every expected checkpoint, and each profile checkpoint is a headline checkpoint with a category."
+    },
+    {
+      "review_key": "e2851897116ce410",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `headlineImpact` returns `null` when the scan has no headline. A checkpoint counts only in a scored category, and a full share of it cannot remove the reason of an incomplete or not-measurable outcome, so the score after is `null` and the result is `null` too."
+    },
+    {
+      "review_key": "b7a9cd1d334b64d7",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `headlineImpact` returns `null` when the scan has no headline. A checkpoint counts only in a scored category, and a full share of it cannot remove the reason of an incomplete or not-measurable outcome, so the score after is `null` and the result is `null` too."
+    },
+    {
+      "review_key": "3cb34c134e0775b3",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `raisedCategory` tests that the category is an object and that its checkpoint list is an array. The evidence reader passes each category as an object with an array of checkpoints, so both tests always hold."
+    },
+    {
+      "review_key": "2f5c6fd30ed3b36f",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `toMethodologyScore` reads a category name only when it is a string. The failed checker names come from the evidence categories, so a name that is no string, or the replacement text, never matches one."
+    },
+    {
+      "review_key": "553c29867fb7645a",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `toMethodologyScore` reads a category name only when it is a string. The failed checker names come from the evidence categories, so a name that is no string, or the replacement text, never matches one."
+    },
+    {
+      "review_key": "8f8c88ab2d04cf87",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `toMethodologyScore` sums the scored categories. A category in another state has `score` and `max_score` `null`, and the sum reads `null` as 0."
+    },
+    {
+      "review_key": "1a95dd33f3d15431",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `defineHeadlineMethodology` maps the categories of the version. No code reads the categories or the default aggregate of a 2027-01 registry entry: its `scoreScan` is `scoreHeadline`, and `actionImpact` uses the rules of an Elixir version."
+    },
+    {
+      "review_key": "3da6ef82ac6cd3bc",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `legacyRole`: without the case label `bonus` or `informational`, the role goes to the default branch, which returns the role itself. That is the same string."
+    },
+    {
+      "review_key": "e0d6680f39fb326f",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `legacyRole`: without the case label `bonus` or `informational`, the role goes to the default branch, which returns the role itself. That is the same string."
+    },
+    {
+      "review_key": "cac7870470baf10a",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "5e2c0c78358f86ef",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "e32fae517b5acaad",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "24158c9c8088f2a4",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "b15764a1ff3cb76c",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "602fc12501b60acb",
+      "verdict": "equivalent",
+      "note": "headline-scoring.ts: `gradeIn` has a fallback for a score below every band. The bands of 2027-01 end at 0 and a percentage is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "02ae2d4b82f89e47",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "63ab9dc33aec0aed",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "f6d36101d87e8763",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "ff2cda40ec60b503",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "7d5430e0f9154777",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "fc6e95af6031f931",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "21cebe3133411ccd",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `gradeFor` has a fallback for a score below every band. The bands of each registered version end at 0 and a score is never negative, so the fallback is not reachable."
+    },
+    {
+      "review_key": "69a74c5b4bddc4a4",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "3e457906d2c9602f",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "579851166e1da9c8",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "9239d095b377a3b0",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "0ecf64cad69dc8b5",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "43097d3769b22083",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "0f8e351b0f146543",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "c4aa6741641a1a5d",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "3e1eae8b748c314b",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "d66c26b4be88d843",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "21dc81a7a6503091",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "c6d3e7f64b8b5b61",
+      "verdict": "equivalent",
+      "note": "rational.ts: `greatestCommonDivisor` takes the absolute value of each argument. The scoring has no negative value. A changed sign can only stop the reduction of a fraction, and the unreduced fraction has the same value."
+    },
+    {
+      "review_key": "86dbd34f418bef58",
+      "verdict": "equivalent",
+      "note": "rational.ts: `reduce` divides by the greatest common divisor when it is above 1. A division by 1, or no reduction, gives a fraction with the same value."
+    },
+    {
+      "review_key": "c05f9d5293c980c2",
+      "verdict": "equivalent",
+      "note": "rational.ts: `reduce` divides by the greatest common divisor when it is above 1. A division by 1, or no reduction, gives a fraction with the same value."
+    },
+    {
+      "review_key": "609341cad919e362",
+      "verdict": "equivalent",
+      "note": "rational.ts: `reduce` divides by the greatest common divisor when it is above 1. A division by 1, or no reduction, gives a fraction with the same value."
+    },
+    {
+      "review_key": "d1dc955d6dcee99a",
+      "verdict": "equivalent",
+      "note": "rational.ts: `reduce` divides by the greatest common divisor when it is above 1. A division by 1, or no reduction, gives a fraction with the same value."
+    },
+    {
+      "review_key": "72d74cdd9d57f07d",
+      "verdict": "equivalent",
+      "note": "rational.ts: a `*` that becomes `/` on the denominator of the right operand. Each caller of `multiply` and `divide` passes an integer (denominator 1) as the right operand, so the result is the same."
+    },
+    {
+      "review_key": "709acca7d65e9635",
+      "verdict": "equivalent",
+      "note": "rational.ts: a `*` that becomes `/` on the denominator of the right operand. Each caller of `multiply` and `divide` passes an integer (denominator 1) as the right operand, so the result is the same."
+    },
+    {
+      "review_key": "aeb8484c127fed55",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "f44f21f480a11e6a",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "11a7f993a6ad0ae1",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "e24eb3a6cca98341",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "df97e63a2270be4d",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "39ec5836d20b8fb6",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "31e78445b9c3ba18",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "f3614a4e4ae548d2",
+      "verdict": "equivalent",
+      "note": "rational.ts: `divide` has a branch for a negative divisor. The scoring never divides by a negative value or by 0, so the branch is not reachable."
+    },
+    {
+      "review_key": "538a4ca3b8453756",
+      "verdict": "equivalent",
+      "note": "rational.ts: `percentage` gives 99 when an exact value below 1 rounds to 100. A share is at most 1, so the rounded value is never above 100 and `>=` and `==` give the same result, as `<` and `!=` do."
+    },
+    {
+      "review_key": "043f041e32d18ce1",
+      "verdict": "equivalent",
+      "note": "rational.ts: `percentage` gives 99 when an exact value below 1 rounds to 100. A share is at most 1, so the rounded value is never above 100 and `>=` and `==` give the same result, as `<` and `!=` do."
+    },
+    {
+      "review_key": "657d8ca885deaf52",
+      "verdict": "equivalent",
+      "note": "rational.ts: `compare` gives -1, 0 or 1. Its one caller tests `> 0` only, so a changed result for a value below or equal to the other value does not change the decision."
+    },
+    {
+      "review_key": "389275f4d6250091",
+      "verdict": "equivalent",
+      "note": "rational.ts: `compare` gives -1, 0 or 1. Its one caller tests `> 0` only, so a changed result for a value below or equal to the other value does not change the decision."
+    },
+    {
+      "review_key": "e05e4f41dbad5637",
+      "verdict": "equivalent",
+      "note": "rational.ts: `compare` gives -1, 0 or 1. Its one caller tests `> 0` only, so a changed result for a value below or equal to the other value does not change the decision."
+    },
+    {
+      "review_key": "952b7104a9de82f9",
+      "verdict": "equivalent",
+      "note": "rational.ts: `sum` and `isZero` have no caller."
+    },
+    {
+      "review_key": "067f803b6354c02c",
+      "verdict": "equivalent",
+      "note": "rational.ts: `sum` and `isZero` have no caller."
+    },
+    {
+      "review_key": "d7459bdb4da90dbd",
+      "verdict": "equivalent",
+      "note": "rational.ts: `sum` and `isZero` have no caller."
+    },
+    {
+      "review_key": "f460926eff937d10",
+      "verdict": "equivalent",
+      "note": "rational.ts: `sum` and `isZero` have no caller."
+    },
+    {
+      "review_key": "d83d938d027dd97d",
+      "verdict": "equivalent",
+      "note": "rational.ts: `sum` and `isZero` have no caller."
+    },
+    {
+      "review_key": "506b0c36c1fecd31",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `clamp` with `<=` or `>=` returns the bound for a value equal to the bound, which is the same value."
+    },
+    {
+      "review_key": "07e03b6bf78642ef",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `clamp` with `<=` or `>=` returns the bound for a value equal to the bound, which is the same value."
+    },
+    {
+      "review_key": "e96a0ba03663361c",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "7367570eebf68f7c",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "8b08a1ca4b1dc9ec",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "c594afa2c73e8c0e",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "6bd5bf259b41e219",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "4f69289f70ca5c83",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "bc619b5f345bcffe",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "302e28349c4eaf01",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a maximum score, a sum of maximum scores or a count of ids is never negative (a count is at least 1), so `<= 0` and `== 0`, and `> 0` (or `> 1`) and `!=`, give the same result."
+    },
+    {
+      "review_key": "d5d9a4a962918594",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `applicableValue` tests that the category is an object. Its one caller, `categoryTotals`, passes an object."
+    },
+    {
+      "review_key": "f8d78d119a8e60ce",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `missingCheckpointDiagnostics` tests `only === undefined` after `group.length !== 1`. A group of one has a first element."
+    },
+    {
+      "review_key": "9f7dea29b991f3db",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a rule lookup tests `typeof id === \"string\"` first. The rules map has string keys only, so the lookup of another value gives `undefined` in both cases."
+    },
+    {
+      "review_key": "fe5b125f57fa841b",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a rule lookup tests `typeof id === \"string\"` first. The rules map has string keys only, so the lookup of another value gives `undefined` in both cases."
+    },
+    {
+      "review_key": "1d5ac3878fb8a3a8",
+      "verdict": "equivalent",
+      "note": "scoring.ts: a rule lookup tests `typeof id === \"string\"` first. The rules map has string keys only, so the lookup of another value gives `undefined` in both cases."
+    },
+    {
+      "review_key": "a75c2bf8de97c158",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `rolePoints` tests that the rule of a checkpoint exists. A missing, unknown or inactive id gives a diagnostic that makes its category unavailable, so `rolePoints` sees only checkpoints with a rule."
+    },
+    {
+      "review_key": "102658b95084b186",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `recalculateCore` tests that the category belongs to the version. A category outside the version is unexpected, and `isCategoryUnavailable` gives 0 points for it too."
+    },
+    {
+      "review_key": "2821b78deb0eb7cc",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `recalculateCore` tests that the category belongs to the version. A category outside the version is unexpected, and `isCategoryUnavailable` gives 0 points for it too."
+    },
+    {
+      "review_key": "8dbfa5b9caff0cc6",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `ruleApplies` accepts an `always` rule. Each `always` rule has the surfaces `[\"website\"]`, and the surfaces of every scan hold `website`, so the surface test accepts the rule too."
+    },
+    {
+      "review_key": "7dd57b7c284be4be",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `ruleApplies` accepts an `always` rule. Each `always` rule has the surfaces `[\"website\"]`, and the surfaces of every scan hold `website`, so the surface test accepts the rule too."
+    },
+    {
+      "review_key": "f87166dccf19a29c",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `pointsOf` scales the checker points to the points of the rule. No registered version gives a rule points, so the function returns the checker points before this test."
+    },
+    {
+      "review_key": "1123350ae47a1b10",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `pointsOf` scales the checker points to the points of the rule. No registered version gives a rule points, so the function returns the checker points before this test."
+    },
+    {
+      "review_key": "9690540cd06865f0",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `pointsOf` scales the checker points to the points of the rule. No registered version gives a rule points, so the function returns the checker points before this test."
+    },
+    {
+      "review_key": "bddc125cf29b92de",
+      "verdict": "equivalent",
+      "note": "scoring.ts: `putCategoryScore` writes `applicable_score` when the category has it, else `score`. The aggregate reads `applicable_score` before `score`, so the action impact is the same."
+    },
+    {
+      "review_key": "6acb6db373233809",
+      "verdict": "equivalent",
+      "note": "scoring.ts: the gain of an action is at most the open points of its category (`max - score`). The mutant allows more, but the category percentage is clamped at 100, so the impact is the same."
+    },
+    {
+      "review_key": "de0e05d6f96ec0f8",
+      "verdict": "equivalent",
+      "note": "scoring.ts: the default surfaces of `scoreWithRules`. Each caller passes the surfaces."
+    },
+    {
+      "review_key": "65dcaeb35f433fe7",
+      "verdict": "equivalent",
+      "note": "methodology-2027-01.ts: `headlineIdsOf`. Only a headline checkpoint has a headline category (the decision list test pins the roles and categories), so the role check adds nothing to the category check."
+    },
+    {
+      "review_key": "126d7ad5e12e312c",
+      "verdict": "equivalent",
+      "note": "methodology-2027-01.ts: `headlineIdsOf`. `Arr.contains` of a list of headline categories is false for a `null` category, so the null check adds nothing."
+    },
+    {
+      "review_key": "c07c10e1632ea96a",
+      "verdict": "equivalent",
+      "note": "methodology-2027-01.ts: `headlineIdsOf`. Only a headline checkpoint has a headline category (the decision list test pins the roles and categories), so `role === \"headline\" || category !== null` equals `category !== null`."
+    },
+    {
+      "review_key": "36459a031469e2b1",
+      "verdict": "equivalent",
+      "note": "methodology-2027-01.ts: `stepByCheckpointId`. Without the null guard a checkpoint outside the headline maps its keys to `undefined`. No key of such a checkpoint is also a key of a headline checkpoint, so `get` gives `undefined` as before."
     }
   ]
 }

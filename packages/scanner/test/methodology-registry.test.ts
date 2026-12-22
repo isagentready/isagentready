@@ -198,3 +198,50 @@ describe("the version seam", () => {
     }
   });
 });
+
+describe("the checkpoint rules of 2027-01", () => {
+  // The scan runner stores the role and the surfaces of these rules in D1
+  // (`checkpoint_roles`), and the benchmark rates read them from there.
+  const rules = methodologyRegistry.rules("2027-01");
+
+  it("gives the gate and a headline checkpoint the core role", () => {
+    expect(rules?.checkpoint("1.8")).toStrictEqual({
+      category: "discovery",
+      score_role: "core",
+      applicability: "always",
+      surfaces: ["website"],
+    });
+    expect(rules?.checkpoint("4.5")).toStrictEqual({
+      category: "agent_protocols",
+      score_role: "core",
+      applicability: "detected_surface",
+      surfaces: ["api"],
+      points: 20,
+    });
+    expect(rules?.checkpoint("ia.agent-auth-metadata")).toStrictEqual({
+      category: "security",
+      score_role: "core",
+      applicability: "detected_surface",
+      surfaces: ["api", "mcp", "auth"],
+      points: 10,
+    });
+  });
+
+  it("gives a bonus checkpoint the bonus role", () => {
+    expect(rules?.checkpoint("1.4")).toStrictEqual({
+      category: "discovery",
+      score_role: "bonus",
+      applicability: "always",
+      surfaces: ["website"],
+      points: 15,
+    });
+  });
+
+  it("gives the informational, hygiene and usage preference checkpoints the informational role", () => {
+    expect(Arr.map(["4.1", "5.1", "te.2"], (id) => rules?.checkpoint(id)?.score_role)).toEqual([
+      "informational",
+      "informational",
+      "informational",
+    ]);
+  });
+});
