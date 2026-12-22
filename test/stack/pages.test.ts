@@ -19,6 +19,7 @@ import Stack from "../../alchemy.run.ts";
 import { visibleDomain } from "../../packages/rankings-page/src/params.ts";
 import { startGate } from "./support/gate.ts";
 import { loadThroughNode } from "./support/nodeNetwork.ts";
+import { pageProblems } from "./support/pageProblems.ts";
 import { ordinaryIndustry, ordinaryScore } from "./support/rankingsSeed.ts";
 import {
   HOSTILE_DOMAINS,
@@ -434,19 +435,7 @@ const rankingsTab = (viewport: { readonly width: number; readonly height: number
     const tab = yield* Effect.promise(() => browser.newPage({ viewport }));
     yield* loadThroughNode(tab);
     // The errors of the page explain a timeout of the steps below.
-    const problems: Array<string> = [];
-    tab.on("pageerror", (error) => problems.push(String(error)));
-    tab.on("response", (response) => {
-      if (response.status() >= 500) {
-        problems.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    // Without a complete answer, `loadThroughNode` fails the request and the page gets no status.
-    tab.on("requestfailed", (request) => {
-      if (request.failure()?.errorText === "net::ERR_FAILED") {
-        problems.push(`failed ${request.url()}`);
-      }
-    });
+    const problems = pageProblems(tab);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         if (problems.length > 0) {
@@ -863,19 +852,7 @@ test(
     const tab = yield* Effect.promise(() => browser.newPage());
     yield* loadThroughNode(tab);
     // The errors of the page explain a timeout of the steps below.
-    const problems: Array<string> = [];
-    tab.on("pageerror", (error) => problems.push(String(error)));
-    tab.on("response", (response) => {
-      if (response.status() >= 500) {
-        problems.push(`${response.status()} ${response.url()}`);
-      }
-    });
-    // Without a complete answer, `loadThroughNode` fails the request and the page gets no status.
-    tab.on("requestfailed", (request) => {
-      if (request.failure()?.errorText === "net::ERR_FAILED") {
-        problems.push(`failed ${request.url()}`);
-      }
-    });
+    const problems = pageProblems(tab);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         if (problems.length > 0) {

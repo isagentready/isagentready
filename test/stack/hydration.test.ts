@@ -14,6 +14,7 @@ import * as Str from "effect/String";
 import { chromium, type Page, type Request } from "playwright";
 import Stack from "../../alchemy.run.ts";
 import { startGate } from "./support/gate.ts";
+import { loadThroughNode } from "./support/nodeNetwork.ts";
 
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   providers: Cloudflare.providers(),
@@ -48,6 +49,8 @@ const hydrationTab = Effect.gen(function* () {
     (opened) => Effect.promise(() => opened.close()),
   );
   const tab = yield* Effect.promise(() => browser.newPage());
+  // Before `hold`, so a held request also goes through Node after the release.
+  yield* loadThroughNode(tab);
   const errors: Array<string> = [];
   tab.on("pageerror", (error) => errors.push(String(error)));
   tab.on("console", (message) => {
