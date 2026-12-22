@@ -30,6 +30,8 @@ body {
   color: var(--text);
   font: 0.875rem/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
+  /* A text of a tool or of a site can have a word that is wider than the view. */
+  overflow-wrap: anywhere;
 }
 h1,
 h2,

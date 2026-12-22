@@ -16,7 +16,7 @@ import {
 /** The number of issues under "Fix these first". */
 const ISSUE_LIMIT = 5;
 
-type CheckStatus = "fail" | "partial" | "pass" | "skip";
+type CheckStatus = "fail" | "partial" | "not_measured" | "pass" | "skip";
 
 interface Checkpoint {
   readonly name: string;
@@ -49,8 +49,8 @@ interface Issue {
 
 export interface Report {
   readonly domain: string;
-  /** The report of contract 3.2, for a scan of an older methodology. It has no categories. */
-  readonly older: boolean;
+  /** `false`: a report of contract 3.2. It has no categories. */
+  readonly isCurrentContract: boolean;
   readonly outcome: "scored" | "incomplete" | "not_measurable";
   readonly score: { readonly value: number; readonly grade: string } | null;
   /** The lowest score of each grade, in ascending order. */
@@ -65,14 +65,20 @@ export interface Report {
   readonly categories: ReadonlyArray<Category>;
 }
 
-const STATUS_ORDER: ReadonlyArray<CheckStatus> = ["fail", "partial", "pass", "skip"];
+const STATUS_ORDER: ReadonlyArray<CheckStatus> = [
+  "fail",
+  "partial",
+  "not_measured",
+  "pass",
+  "skip",
+];
 
 const checkpointOf = (value: Fields): Checkpoint => {
   const score = numberOf(value["score"]);
   const max = numberOf(value["max_score"]);
   return {
     name: stringOf(value["name"]) ?? "",
-    status: STATUS_ORDER.find((status) => status === value["status"]) ?? "skip",
+    status: STATUS_ORDER.find((status) => status === value["status"]) ?? "not_measured",
     points: score === null || max === null ? null : { score, max },
     details: stringOf(value["details"]) ?? "",
   };
@@ -131,15 +137,17 @@ const outcomeOf = (report: Fields): Report["outcome"] => {
 };
 
 const reportOf = (domain: string, report: Fields): Report => {
-  const older = report["schema_version"] !== "4";
+  const isCurrentContract = report["schema_version"] === "4";
   const outcome = outcomeOf(report);
   const value = integerOf(report["overall_score"]);
   const grade = stringOf(report["letter_grade"]);
   const gate = fieldsOf(report["access_gate"]);
-  const categories = older ? [] : listOf(report["categories"]).filter(isFields).map(categoryOf);
+  const categories = isCurrentContract
+    ? listOf(report["categories"]).filter(isFields).map(categoryOf)
+    : [];
   return {
     domain,
-    older,
+    isCurrentContract,
     outcome,
     score: outcome !== "scored" || value === null || grade === null ? null : { value, grade },
     bands: listOf(report["grade_bands"])
@@ -168,8 +176,44 @@ export type SiteResult =
   | { readonly kind: "report"; readonly report: Report }
   | { readonly kind: "not_found" }
   | { readonly kind: "running" }
-  /** `text` is the text of the tool, or `null` when the host gave no usable answer. */
-  | { readonly kind: "failed"; readonly text: string | null };
+  | Failure;
+
+interface Failure {
+  readonly kind: "failed";
+  /** The text of the tool, or `null` when the host gave no usable answer. */
+  readonly text: string | null;
+  readonly cause: FailureCause;
+}
+
+type FailureCause =
+  /** The scan limit, with the time to the next scan. */
+  | { readonly kind: "limit"; readonly minutes: number }
+  /** The scanner refuses the address. */
+  | { readonly kind: "address" }
+  /** The latest scan has only a report of contract 3.2. */
+  | { readonly kind: "contract" }
+  | { readonly kind: "other" };
+
+/** The reason in the metadata of a tool error. The Worker writes it. */
+const causeOf = (meta: Fields): FailureCause => {
+  const reason = fieldsOf(meta["io.isagentready/error"]);
+  switch (reason["code"]) {
+    case "rate_limited":
+      return {
+        kind: "limit",
+        minutes: Math.max(1, Math.ceil((numberOf(reason["retry_after_seconds"]) ?? 60) / 60)),
+      };
+    case "invalid_url":
+      return { kind: "address" };
+    case "report_contract":
+      return { kind: "contract" };
+    default:
+      return { kind: "other" };
+  }
+};
+
+/** The host gave no usable answer. */
+export const noAnswer: Failure = { kind: "failed", text: null, cause: { kind: "other" } };
 
 const REPORT_VERSIONS: ReadonlyArray<unknown> = ["1", "2", "3", "4"];
 const ACTIVE_STATES: ReadonlyArray<unknown> = ["started", "pending", "running"];
@@ -177,7 +221,7 @@ const ACTIVE_STATES: ReadonlyArray<unknown> = ["started", "pending", "running"];
 /** The result of `get_scan_results` or `scan_website`. */
 export const siteResultOf = (result: ToolResult): SiteResult => {
   if (result.isError) {
-    return { kind: "failed", text: result.text || null };
+    return { kind: "failed", text: result.text || null, cause: causeOf(result.meta) };
   }
   const content = fieldsOf(result.structuredContent);
   const domain = stringOf(content["domain"]);
@@ -187,7 +231,5 @@ export const siteResultOf = (result: ToolResult): SiteResult => {
   if (content["state"] === "not_found") {
     return { kind: "not_found" };
   }
-  return ACTIVE_STATES.includes(content["state"])
-    ? { kind: "running" }
-    : { kind: "failed", text: null };
+  return ACTIVE_STATES.includes(content["state"]) ? { kind: "running" } : noAnswer;
 };

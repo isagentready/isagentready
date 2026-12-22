@@ -143,6 +143,7 @@ const issueCard = (ui: Ui, issues: Report["issues"]): Element => {
 const STATUS_TEXT = {
   fail: "failed",
   partial: "partial",
+  not_measured: "notMeasured",
   pass: "passed",
   skip: "skipped",
 } as const;
@@ -165,20 +166,27 @@ const checkpointItem = (ui: Ui, checkpoint: Category["checkpoints"][number]): El
   add(
     item,
     points === null
-      ? el("span", "check-points", ui.t("notApplicable"))
+      ? el(
+          "span",
+          "check-points",
+          ui.t(status === "not_measured" ? "notMeasured" : "notApplicable"),
+        )
       : el("span", "check-points", `${points.score}/${points.max}`),
   );
   return item;
 };
 
-const categorySummary = (ui: Ui, category: Category): string => {
+/** The state of a category in words. The report has no number of checks, so the view gives none. */
+const categorySummary = (ui: Ui, category: Category): ReadonlyArray<string> => {
   if (category.state !== "scored") {
-    return ui.t(category.state === "not_applicable" ? "notApplicable" : "unavailable");
+    return [ui.t(category.state === "not_applicable" ? "notApplicable" : "unavailable")];
   }
-  const open = category.checkpoints.filter(
-    ({ status }) => status === "fail" || status === "partial",
-  ).length;
-  return open === 0 ? ui.t("allPassed") : ui.t("toImprove", { count: `${open}` });
+  const statuses = category.checkpoints.map(({ status }) => status);
+  const parts = [
+    ...(statuses.includes("fail") || statuses.includes("partial") ? [ui.t("toImprove")] : []),
+    ...(statuses.includes("not_measured") ? [ui.t("someNotMeasured")] : []),
+  ];
+  return parts.length === 0 ? [ui.t("allPassed")] : parts;
 };
 
 const categoryRow = (ui: Ui, category: Category): Element => {
@@ -193,7 +201,14 @@ const categoryRow = (ui: Ui, category: Category): Element => {
     add(bar, fill);
     add(name, bar);
   }
-  add(name, metaLine("span", "row-meta", [el("span", "", categorySummary(ui, category))]));
+  add(
+    name,
+    metaLine(
+      "span",
+      "row-meta",
+      categorySummary(ui, category).map((part) => el("span", "", part)),
+    ),
+  );
   add(summary, name);
   if (category.percentage !== null) {
     add(summary, el("span", "percentage", `${category.percentage}%`));
@@ -226,7 +241,7 @@ const reportParts = (ui: Ui, report: Report): ReadonlyArray<Element> => {
   }
   const isScored = report.outcome === "scored";
   return [
-    ...(report.older ? [notice(ui.t("older"), el("p", "", ui.t("olderBody")))] : []),
+    ...(!report.isCurrentContract ? [notice(ui.t("older"), el("p", "", ui.t("olderBody")))] : []),
     isScored
       ? scoreCard(ui, report)
       : notice(ui.t("incomplete"), el("p", "", ui.t("incompleteBody"))),

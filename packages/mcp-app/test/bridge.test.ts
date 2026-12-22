@@ -165,7 +165,7 @@ describe("tools/call", () => {
     host.say({ jsonrpc: "2.0", id: 2, result: TOOL_RESULT });
     expect(await call).toEqual({
       ok: true,
-      value: { isError: false, text: "Done.", structuredContent: { a: 1 } },
+      value: { isError: false, text: "Done.", structuredContent: { a: 1 }, meta: {} },
     });
     expect(host.timers.size).toBe(0);
   });
@@ -186,7 +186,7 @@ describe("tools/call", () => {
     });
     expect(await first).toEqual({
       ok: true,
-      value: { isError: true, text: "a b", structuredContent: null },
+      value: { isError: true, text: "a b", structuredContent: null, meta: {} },
     });
     expect(await second).toEqual({
       ok: false,
@@ -354,7 +354,9 @@ describe("messages of the host", () => {
     host.say({ method: "ui/notifications/tool-result", params: null });
     host.say({ method: "ui/notifications/tool-cancelled", params: { reason: "user action" } });
     expect(seen).toEqual([{ locale: "nl" }, "canceled"]);
-    expect(host.results).toEqual([{ isError: false, text: "Done.", structuredContent: { a: 1 } }]);
+    expect(host.results).toEqual([
+      { isError: false, text: "Done.", structuredContent: { a: 1 }, meta: {} },
+    ]);
   });
 
   it("answers a ping, and refuses an unknown request", () => {

@@ -11306,20 +11306,6 @@
       }
     },
     {
-      "id": "web_count_to_improve_a3346fae",
-      "context": null,
-      "msgid": "%{count} to improve",
-      "plural": null,
-      "translations": {
-        "en": [
-          "%{count} to improve"
-        ],
-        "nl": [
-          "%{count} te verbeteren"
-        ]
-      }
-    },
-    {
       "id": "web_all_checks_passed_65533d2d",
       "context": null,
       "msgid": "All checks passed",
@@ -11330,6 +11316,34 @@
         ],
         "nl": [
           "Alle controles geslaagd"
+        ]
+      }
+    },
+    {
+      "id": "web_checks_to_improve_533ed1ff",
+      "context": null,
+      "msgid": "Checks to improve",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Checks to improve"
+        ],
+        "nl": [
+          "Controles te verbeteren"
+        ]
+      }
+    },
+    {
+      "id": "web_not_all_checks_measured_2f9366b8",
+      "context": null,
+      "msgid": "Not all checks measured",
+      "plural": null,
+      "translations": {
+        "en": [
+          "Not all checks measured"
+        ],
+        "nl": [
+          "Niet alle controles gemeten"
         ]
       }
     }

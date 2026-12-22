@@ -92,6 +92,14 @@ const readResource: Handler = (params, context) =>
       : result({ contents: [content] });
   });
 
+/** The locale that ChatGPT gives with a tool call, or `undefined` for a value that is no language tag. */
+const localeOf = (meta: unknown): string | undefined => {
+  const locale = isFields(meta) ? meta["openai/locale"] : undefined;
+  return typeof locale === "string" && /^[a-z]{2,3}(?:[-_][a-z\d]{1,8}){0,3}$/iu.test(locale)
+    ? locale
+    : undefined;
+};
+
 /** `tools/call`: an MCP tool after the validation of its arguments. */
 const toolsCall: Handler = (params, context) =>
   Effect.gen(function* () {
@@ -111,7 +119,8 @@ const toolsCall: Handler = (params, context) =>
     if (errors.length > 0) {
       return result(toolError(`invalid_arguments: ${jsonText(errors)}`));
     }
-    return result(yield* callTool(name, isFields(args) ? args : {}, context));
+    const callContext = { ...context, callLocale: localeOf(params["_meta"]) };
+    return result(yield* callTool(name, isFields(args) ? args : {}, callContext));
   });
 
 const eventHandler =

@@ -15,10 +15,14 @@ const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.mi
 
 const results = fieldsOf(recorded);
 const result = (name: string): HostReply => ({ kind: "result", result: fieldsOf(results[name]) });
-const toolError: HostReply = {
+const toolError = (text: string, reason: Fields): HostReply => ({
   kind: "result",
-  result: { content: [{ type: "text", text: "Another contract" }], isError: true },
-};
+  result: {
+    content: [{ type: "text", text }],
+    isError: true,
+    _meta: { "io.isagentready/error": reason },
+  },
+});
 
 /** What the host answers, and the state that the view then shows. */
 interface Scenario {
@@ -28,11 +32,18 @@ interface Scenario {
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
   report: { reply: result("v4"), state: "report" },
-  older: { reply: { kind: "sequence", replies: [toolError, result("v3")] }, state: "report" },
+  older: {
+    reply: {
+      kind: "sequence",
+      replies: [toolError("Older", { code: "report_contract" }), result("v3")],
+    },
+    state: "report",
+  },
   "not measurable": { reply: result("blocked"), state: "report" },
   "not found": { reply: result("notFound"), state: "not_found" },
   running: { reply: result("started"), state: "running" },
   loading: { reply: { kind: "silent" }, state: "loading" },
+  "long error": { reply: toolError("x".repeat(300), {}), state: "failed" },
   failed: { reply: { kind: "error", code: -32_000, message: "x" }, state: "failed" },
 };
 
@@ -125,7 +136,7 @@ describe("each state of the app view", () => {
 
   /** Checks the screen at each width: no overflow, no broken rule of axe. */
   const checkScreen = async ({ page, frame }: View, name: string): Promise<void> => {
-    for (const width of [320, 400, 760]) {
+    for (const width of [280, 320, 400, 760]) {
       await page.evaluate(
         (value) => document.body.style.setProperty("--view-width", `${value}px`),
         width,
@@ -135,7 +146,7 @@ describe("each state of the app view", () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(overflow, `${name} at ${width}`).toBe(0);
-      if (width !== 400) {
+      if (width === 320 || width === 760) {
         expect(await violations(frame), `${name} at ${width}`).toEqual([]);
       }
     }
@@ -213,6 +224,21 @@ describe("the app view", () => {
     await page.keyboard.press("Enter");
     await frame.waitForSelector('#app[data-screen="home"]', WAIT);
     await closeView(view);
+  }, 30_000);
+
+  it("takes no focus from the text field of the host", async () => {
+    const { page, frame } = await openView(setupOf(result("v4")));
+    await page.evaluate((report) => {
+      const field = document.createElement("input");
+      field.id = "composer";
+      document.body.insertBefore(field, document.body.firstChild);
+      field.focus();
+      const message = { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: report };
+      document.querySelector("iframe")?.contentWindow?.postMessage(message, "*");
+    }, fieldsOf(results["v4"]));
+    await waitForState(frame, "report");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("composer");
+    await page.context().close();
   }, 30_000);
 
   it("moves nothing when the person asks for less motion", async () => {

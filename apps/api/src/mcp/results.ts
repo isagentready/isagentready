@@ -219,3 +219,23 @@ export const toolError = (message: string): Fields => ({
   content: [{ type: "text", text: message }],
   isError: true,
 });
+
+/** The reason of a tool error, for a client that shows its own text. */
+type ToolErrorReason =
+  | { readonly code: "rate_limited"; readonly retry_after_seconds: number }
+  | { readonly code: "invalid_url" }
+  /** The latest scan has no report of the requested contract. */
+  | { readonly code: "report_contract" };
+
+/** A tool error with its reason in the metadata. The text stays the answer for the assistant. */
+export const reasonedToolError = (message: string, reason: ToolErrorReason): Fields => ({
+  ...toolError(message),
+  _meta: { "io.isagentready/error": reason },
+});
+
+/** The tool error of a scan start that the quota or the burst limit refuses. */
+export const rateLimited = (retryAfterSeconds: number): Fields =>
+  reasonedToolError(`Rate limit exceeded. Try again in ${retryAfterSeconds} seconds.`, {
+    code: "rate_limited",
+    retry_after_seconds: retryAfterSeconds,
+  });

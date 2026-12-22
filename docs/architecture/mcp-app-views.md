@@ -67,11 +67,21 @@ Rules of the view:
 
 - All data comes from the tools of the server, through the host. The view shows each number as the tool gives it, and computes no score, percentage or grade.
 - Each text of a scanned site goes into the page as `textContent`, never as HTML.
-- The view asks for report contract 4.0. When the tool answers with an error, the view asks one time for contract 3.2. A scan of an older methodology then shows without categories.
+- The view asks for report contract 4.0. When the tool answers with the reason `report_contract`, the view asks for contract 3.2. A scan of an older methodology then shows without categories.
 - The state is in memory only. The view writes no storage and no cookie.
-- An answer names its screen with a number. The view ignores an answer for a screen that is gone.
+- Each request has a number. The view ignores an answer to an earlier request, and an answer for a screen that is gone.
+- The language comes from the locale of the host context. Without one, the view uses `openai/locale` of the call that opened it, and then English. A new language reads the report again. When that read fails, the report on the screen stays.
 - The address field is no `form`. A host gives the iframe no `allow-forms`, and the browser then drops the submit event.
 - "Back" and Escape go to the screen before. The focus goes to the heading of the new screen. One polite live region announces a result.
+- The view moves the focus only when it has the focus. The person can type in the text field of the host.
+
+A tool error has its reason in `_meta["io.isagentready/error"]`:
+
+| `code` | Meaning | Extra field |
+| --- | --- | --- |
+| `rate_limited` | The scan quota or the burst limit refuses the scan | `retry_after_seconds` |
+| `invalid_url` | The scanner refuses the address | |
+| `report_contract` | The latest scan has only a report of contract 3.2 | |
 
 The resource metadata has `csp.resourceDomains` with the origin of the site, for the favicons. It has no `connectDomains`. The bottom of the page stays free, because ChatGPT keeps its composer over the view in fullscreen.
 

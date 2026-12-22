@@ -13,6 +13,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { ApiRateLimit } from "../src/http/handlers/scanHandlers.ts";
+import { defaultScanLimits } from "../src/scans/quota.ts";
 import { castUuid, validateArguments } from "../src/mcp/inputValidator.ts";
 import { sessionIdOf } from "../src/mcp/protocol.ts";
 import { ScanQuota } from "../src/scans/quota.ts";
@@ -277,6 +278,51 @@ describe("the MCP endpoint and the A2A interface (review findings)", () => {
         };
         expect(validateArguments({ domain: "example.com\n" }, domain)).toEqual([]);
       }),
+    ),
+  );
+});
+
+describe("the reason of a tool error in its metadata", () => {
+  const reasonOf = (answer: { readonly body: Fields }): unknown => {
+    const result = fieldsOf(answer.body["result"]);
+    expect(result["isError"]).toBe(true);
+    // A client checks structured content against the output schema of the tool.
+    expect(result["structuredContent"]).toBeUndefined();
+    return fieldsOf(result["_meta"])["io.isagentready/error"];
+  };
+  const scan = (url: string) => tool("scan_website", { url });
+
+  it.live("names a refused URL", () =>
+    run(
+      Effect.gen(function* () {
+        expect(reasonOf(yield* scan("https://127.0.0.1"))).toEqual({ code: "invalid_url" });
+      }),
+    ),
+  );
+
+  it.live("names the burst limit and the scan quota, with the time to wait", () =>
+    run(
+      Effect.gen(function* () {
+        const burst = yield* Effect.provideService(scan("https://one.example.com"), ApiRateLimit, {
+          allow: () => Effect.succeed(false),
+        });
+        expect(reasonOf(burst)).toEqual({ code: "rate_limited", retry_after_seconds: 60 });
+        yield* Effect.forEach(
+          Arr.range(1, defaultScanLimits.scansPerIpPerHour),
+          (index) => scan(`https://s${index}.example.com`),
+          { discard: true },
+        );
+        const answer = yield* scan("https://last.example.com");
+        const reason = fieldsOf(reasonOf(answer));
+        expect(reason["code"]).toBe("rate_limited");
+        const seconds = Number(reason["retry_after_seconds"]);
+        expect(seconds).toBeGreaterThan(0);
+        expect(seconds).toBeLessThanOrEqual(3600);
+        expect(fieldsOf(answer.body["result"])["content"]).toMatchObject([
+          { text: `Rate limit exceeded. Try again in ${seconds} seconds.` },
+        ]);
+      }),
+      200,
     ),
   );
 });

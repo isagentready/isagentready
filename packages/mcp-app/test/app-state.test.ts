@@ -1,7 +1,7 @@
 /** The pure parts of the app view: the address, the state and the report. */
 import { describe, expect, it } from "@effect/vitest";
 import { addressOf } from "../src/app/address.ts";
-import { siteResultOf } from "../src/app/report.ts";
+import { noAnswer, siteResultOf } from "../src/app/report.ts";
 import {
   type AppState,
   canGoBack,
@@ -16,7 +16,7 @@ import type { Fields } from "../src/values.ts";
 import { contentOf } from "./support/app-host.ts";
 
 const siteResult = (structuredContent: Fields) =>
-  siteResultOf({ isError: false, text: "", structuredContent });
+  siteResultOf({ isError: false, text: "", structuredContent, meta: {} });
 
 const openSite = (state: AppState, domain: string): AppState =>
   open(state, { kind: "report", domain, result: { kind: "loading" } });
@@ -87,11 +87,34 @@ describe("siteResultOf", () => {
       (name) => siteResult(contentOf(name)).kind,
     );
     expect(kinds).toEqual(["report", "report", "report", "not_found", "running"]);
-    expect(siteResult({ state: "other" })).toEqual({ kind: "failed", text: null });
-    expect(siteResultOf({ isError: true, text: "Scan failed", structuredContent: null })).toEqual({
-      kind: "failed",
-      text: "Scan failed",
-    });
+    expect(siteResult({ state: "other" })).toEqual(noAnswer);
+  });
+
+  it("reads the reason of a tool error from the metadata", () => {
+    const failure = (reason: Fields) =>
+      siteResultOf({
+        isError: true,
+        text: "Text",
+        structuredContent: null,
+        meta: { "io.isagentready/error": reason },
+      });
+    const cases: ReadonlyArray<readonly [Fields, Fields]> = [
+      [
+        { code: "rate_limited", retry_after_seconds: 61 },
+        { kind: "limit", minutes: 2 },
+      ],
+      [
+        { code: "rate_limited", retry_after_seconds: 0 },
+        { kind: "limit", minutes: 1 },
+      ],
+      [{ code: "invalid_url" }, { kind: "address" }],
+      [{ code: "report_contract" }, { kind: "contract" }],
+      [{ code: "other" }, { kind: "other" }],
+      [{}, { kind: "other" }],
+    ];
+    for (const [reason, cause] of cases) {
+      expect(failure(reason)).toEqual({ kind: "failed", text: "Text", cause });
+    }
   });
 
   it("gives no number for a value that is not one", () => {

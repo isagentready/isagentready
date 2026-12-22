@@ -43,6 +43,8 @@ export interface ToolResult {
   /** The text blocks of the result, with a space between two blocks. */
   readonly text: string;
   readonly structuredContent: Fields | null;
+  /** The metadata of the result. The assistant does not get it. */
+  readonly meta: Fields;
 }
 
 /** The part of the host context that a view uses. `null`: the host gives no usable value. */
@@ -204,6 +206,7 @@ export const parseToolResult = (value: unknown): ToolResult | null => {
     isError: value["isError"] === true,
     text: contentText(value["content"]),
     structuredContent: isFields(structured) ? structured : null,
+    meta: fieldsOf(value["_meta"]),
   };
 };
 

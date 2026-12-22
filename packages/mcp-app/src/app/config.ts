@@ -45,6 +45,8 @@ export type AppText =
   | "passed"
   | "partial"
   | "failed"
-  | "skipped";
+  | "skipped"
+  | "notMeasured"
+  | "someNotMeasured";
 
 export type AppConfig = ViewConfig<AppText>;

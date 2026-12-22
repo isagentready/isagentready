@@ -186,6 +186,21 @@ describe("the app view with MCP_APP_ENABLED on", () => {
     }).pipe(Effect.provide(services)),
   );
 
+  it.effect("gives the locale of the call to the view", () =>
+    Effect.gen(function* () {
+      const open = (locale: unknown) =>
+        resultOf(true, "tools/call", {
+          name: "open_scanner",
+          arguments: {},
+          _meta: { "openai/locale": locale },
+        });
+      expect((yield* open("nl-NL"))["_meta"]).toEqual({ "openai/locale": "nl-NL" });
+      for (const locale of ["<b>nl</b>", "", 5, Str.repeat("x", 100)]) {
+        expect(yield* open(locale)).not.toHaveProperty("_meta");
+      }
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("gives the HTML of the view with its metadata", () =>
     Effect.gen(function* () {
       const read = yield* resultOf(true, "resources/read", { uri: APP_URI });

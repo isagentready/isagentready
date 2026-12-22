@@ -41,10 +41,12 @@ export const appCopy = (locale: Locale): AppConfig["copy"]["en"] => ({
   categories: m.web_category_scores_196989e2({}, { locale }),
   notApplicable: m.default_not_applicable_71bf4fd9({}, { locale }),
   unavailable: m.default_unavailable_71d96937({}, { locale }),
-  toImprove: m.web_count_to_improve_a3346fae({ count: "{count}" }, { locale }),
+  toImprove: m.web_checks_to_improve_533ed1ff({}, { locale }),
   allPassed: m.web_all_checks_passed_65533d2d({}, { locale }),
   passed: m.web_passed_6928f697({}, { locale }),
   partial: m.web_partial_6fc229a0({}, { locale }),
   failed: m.web_failed_312c054e({}, { locale }),
   skipped: m.rendering_skipped_39ee0b09({}, { locale }),
+  notMeasured: m.web_not_measured_0f06cd50({}, { locale }),
+  someNotMeasured: m.web_not_all_checks_measured_2f9366b8({}, { locale }),
 });

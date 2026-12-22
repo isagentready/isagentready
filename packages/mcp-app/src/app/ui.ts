@@ -25,6 +25,7 @@ const ICONS = {
   pass: "M6 12.5l4 4 8-9",
   partial: "M7 12h10",
   fail: "M8 8l8 8M16 8l-8 8",
+  not_measured: "M12 7v6M12 17h.01",
   skip: "M12 12h.01",
 } as const;
 
