@@ -376,7 +376,7 @@ test(
 
     const category = yield* page("/nl/rankings?category=agent-interfaces");
     expect(category.status).toBe(200);
-    expect(category.html).toMatch(/aria-current="page"[^>]*>Agent-interfaces</u);
+    expect(category.html).toMatch(/aria-current="page"[^>]*>Agentinterfaces</u);
   }),
 );
 
@@ -779,7 +779,7 @@ test(
     expect(invalid.html).toContain("Please enter a URL");
     expect(invalid.html).toContain('content="noindex, follow"');
     const same = yield* page("/nl/compare/ready.fixture.test/https%3A%2F%2Fwww.ready.fixture.test");
-    expect(same.html).toContain("Voer twee verschillende domeinen in");
+    expect(same.html).toContain("Vul twee verschillende domeinen in");
     const valid = yield* page(
       `/en/compare?domain_a=${encodeURIComponent("https://www.ready.fixture.test/x")}&domain_b=twin.fixture.test`,
     );

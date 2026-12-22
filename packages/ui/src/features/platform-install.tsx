@@ -1,5 +1,6 @@
 import { m } from "@isagentready/i18n";
 import { useEffect, useRef, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { CommandText } from "../atoms/command-text.tsx";
 import { CopyButton } from "../atoms/copy-button.tsx";
 import { TabPanel, Tabs } from "../atoms/tabs.tsx";
 import { Card } from "../cards/card.tsx";
@@ -136,8 +137,8 @@ const HeroCommandPanels = ({
         data-command={platform.command}
         className="flex items-center gap-3 rounded-[12px] border border-border bg-base-200 py-2 pl-[18px] pr-2"
       >
-        <code className="min-w-0 flex-1 break-words font-mono text-[13px] leading-5 text-base-content">
-          {platform.command}
+        <code className="min-w-0 flex-1 font-mono text-[13px] leading-5 text-base-content">
+          <CommandText command={platform.command} />
         </code>
         <CopyButton text={platform.command} snippet={installTool(platform.id)} withText />
       </TabPanel>

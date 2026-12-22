@@ -100,15 +100,34 @@ describe("the handshake", () => {
   });
 
   it("stays unconnected after an error answer, and sends no request to the host", async () => {
-    const host = scriptedHost();
+    const seen: Array<string> = [];
+    const host = scriptedHost({ onRefused: () => seen.push("refused") });
     host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_601, message: "Method not found" } });
-    expect(host.bridge.status()).toBe("connecting");
+    expect(host.bridge.status()).toBe("refused");
+    expect(seen).toEqual(["refused"]);
     host.bridge.notifySize({ width: 1, height: 1 });
     const failure = { ok: false, failure: { kind: "not_connected" } };
     expect(await host.bridge.callTool("scan_website", {})).toEqual(failure);
     expect(await host.bridge.openLink("https://isagentready.com/")).toEqual(failure);
     expect(await host.bridge.updateModelContext([])).toEqual(failure);
     expect(host.sent).toHaveLength(1);
+  });
+
+  it("asks for a connection again only after a refusal", () => {
+    const host = scriptedHost();
+    host.bridge.reconnect();
+    expect(host.sent).toHaveLength(1);
+    host.say({ jsonrpc: "2.0", id: 1, error: { code: -32_000, message: "Not ready" } });
+    host.bridge.reconnect();
+    host.bridge.reconnect();
+    expect(host.sent.map((message) => message["method"])).toEqual([
+      "ui/initialize",
+      "ui/initialize",
+    ]);
+    host.say({ jsonrpc: "2.0", id: 2, result: { hostCapabilities: {}, hostContext: {} } });
+    expect(host.bridge.status()).toBe("connected");
+    host.bridge.reconnect();
+    expect(host.sent).toHaveLength(3);
   });
 });
 
@@ -121,15 +140,31 @@ describe("the host context", () => {
         locale: "nl-NL",
         styles: { variables: { "--font-sans": "Inter" } },
         containerDimensions: { maxWidth: 400, maxHeight: "600" },
+        safeAreaInsets: { top: 12, bottom: "8", left: -4 },
       },
     });
     host.say({
       method: "ui/notifications/host-context-changed",
       params: { theme: "sepia", containerDimensions: { width: 300 } },
     });
+    const safeArea = { top: 12, right: 0, bottom: 0, left: 0 };
     expect(host.contexts).toEqual([
-      { theme: "dark", locale: "nl-NL", fontSans: "Inter", maxWidth: 400, maxHeight: null },
-      { theme: null, locale: "nl-NL", fontSans: "Inter", maxWidth: null, maxHeight: null },
+      {
+        theme: "dark",
+        locale: "nl-NL",
+        fontSans: "Inter",
+        maxWidth: 400,
+        maxHeight: null,
+        safeArea,
+      },
+      {
+        theme: null,
+        locale: "nl-NL",
+        fontSans: "Inter",
+        maxWidth: null,
+        maxHeight: null,
+        safeArea,
+      },
     ]);
   });
 });
@@ -149,7 +184,7 @@ describe("tools/call", () => {
     host.say({ jsonrpc: "2.0", id: 2, result: TOOL_RESULT });
     expect(await call).toEqual({
       ok: true,
-      value: { isError: false, text: "Done.", structuredContent: { a: 1 } },
+      value: { isError: false, text: "Done.", structuredContent: { a: 1 }, meta: {} },
     });
     expect(host.timers.size).toBe(0);
   });
@@ -170,7 +205,7 @@ describe("tools/call", () => {
     });
     expect(await first).toEqual({
       ok: true,
-      value: { isError: true, text: "a b", structuredContent: null },
+      value: { isError: true, text: "a b", structuredContent: null, meta: {} },
     });
     expect(await second).toEqual({
       ok: false,
@@ -338,7 +373,9 @@ describe("messages of the host", () => {
     host.say({ method: "ui/notifications/tool-result", params: null });
     host.say({ method: "ui/notifications/tool-cancelled", params: { reason: "user action" } });
     expect(seen).toEqual([{ locale: "nl" }, "canceled"]);
-    expect(host.results).toEqual([{ isError: false, text: "Done.", structuredContent: { a: 1 } }]);
+    expect(host.results).toEqual([
+      { isError: false, text: "Done.", structuredContent: { a: 1 }, meta: {} },
+    ]);
   });
 
   it("answers a ping, and refuses an unknown request", () => {

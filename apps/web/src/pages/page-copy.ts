@@ -24,7 +24,7 @@ export const contactMeta = (
   title: "Contact",
   description:
     locale === "nl"
-      ? "Neem contact op met IsAgentReady over scans, rankings, monitoring, de API of een correctie van een rapport."
+      ? "Neem contact op met IsAgentReady over scans, ranglijsten, monitoring, de API of een correctie van een rapport."
       : "Get in touch with IsAgentReady about scans, rankings, monitoring, the API, or a correction to a report.",
 });
 

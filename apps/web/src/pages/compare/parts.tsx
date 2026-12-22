@@ -38,22 +38,33 @@ export const SubmitButton = ({
   </button>
 );
 
-export const Swatch = ({ tone }: { readonly tone: string }): ReactElement => (
-  <span className={cx("size-[10px] shrink-0 rounded-[3px]", tone)} aria-hidden="true" />
+/** One color, or equal parts of each color that a site has in the bars. */
+export const Swatch = ({ tones }: { readonly tones: ReadonlyArray<string> }): ReactElement => (
+  <span
+    className={cx(
+      "flex h-[10px] shrink-0 overflow-hidden rounded-[3px]",
+      tones.length > 1 ? "w-5" : "w-[10px]",
+    )}
+    aria-hidden="true"
+  >
+    {tones.map((tone) => (
+      <span key={tone} className={cx("flex-1", tone)} />
+    ))}
+  </span>
 );
 
-/** The color of each site in the bars of a section. */
+/** The colors of each site in the bars of a section. */
 export const SiteLegend = ({
   view,
   tones,
 }: {
   readonly view: CompareResult;
-  readonly tones: readonly [a: string, b: string];
+  readonly tones: readonly [a: ReadonlyArray<string>, b: ReadonlyArray<string>];
 }): ReactElement => (
   <ul className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
     {[view.a, view.b].map((side, index) => (
       <li key={side.domain} className="flex min-w-0 items-center gap-1.5">
-        <Swatch tone={tones[index] ?? ""} />
+        <Swatch tones={tones[index] ?? []} />
         <span className={cx(LABEL, "max-w-[260px] truncate font-medium text-muted")}>
           {side.domain}
         </span>

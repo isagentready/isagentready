@@ -48,6 +48,10 @@ The transport resolves the host one time for each hop. It validates every A and 
 - `node:tls` uses the URL host for SNI and for `checkServerIdentity`. For an IP literal host, Node sends no SNI and checks the IP address in the certificate.
 - The `host` header holds the URL host. An IPv6 literal is in brackets, and a port that is not the default follows the brackets.
 
+### The host name localhost
+
+`outboundTransportLayer` refuses `localhost` before it resolves the name. Each deployed app uses this layer. `localOutboundTransportLayer` resolves the name. The address policy is the same: a loopback address passes only when it is in `trustedAddresses`. Only `pnpm scan --allow-private-network` uses the local layer.
+
 ## Options
 
 | Elixir option | TypeScript option | Default |

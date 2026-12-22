@@ -30,8 +30,13 @@ const defaultReply = (setup: FakeHostSetup, method: string): HostReply => {
   }
 };
 
-const answer = (id: unknown, reply: HostReply): ReadonlyArray<HostMessage> => {
+/** `calls`: the number of earlier calls with the same key. */
+const answer = (id: unknown, reply: HostReply, calls: number): ReadonlyArray<HostMessage> => {
   switch (reply.kind) {
+    case "sequence": {
+      const next = reply.replies[Math.min(calls, reply.replies.length - 1)];
+      return next === undefined ? [] : answer(id, next, 0);
+    }
     case "silent":
       return [];
     case "result":
@@ -43,11 +48,20 @@ const answer = (id: unknown, reply: HostReply): ReadonlyArray<HostMessage> => {
   }
 };
 
-const answerRequest = (setup: FakeHostSetup, message: Fields): ReadonlyArray<HostMessage> => {
+/** The key of a request in `replies`: its method, and the name of the tool. */
+export const requestKey = (message: Fields): string => {
   const method = stringOf(message["method"]) ?? "";
   const tool = stringOf(fieldsOf(message["params"])["name"]) ?? "";
-  const key = method === "tools/call" ? `${method} ${tool}` : method;
-  return answer(message["id"], setup.replies?.[key] ?? defaultReply(setup, method));
+  return method === "tools/call" ? `${method} ${tool}` : method;
+};
+
+const answerRequest = (
+  setup: FakeHostSetup,
+  message: Fields,
+  calls: number,
+): ReadonlyArray<HostMessage> => {
+  const key = requestKey(message);
+  return answer(message["id"], setup.replies?.[key] ?? defaultReply(setup, key), calls);
 };
 
 /** The tool input and the tool result of a strict host. */
@@ -71,12 +85,16 @@ const sizeEcho = (setup: FakeHostSetup, message: Fields): ReadonlyArray<HostMess
 };
 
 /** The messages of the host after `message` of the view. A `legacy` host says nothing. */
-export const hostMessages = (setup: FakeHostSetup, message: Fields): ReadonlyArray<HostMessage> => {
+export const hostMessages = (
+  setup: FakeHostSetup,
+  message: Fields,
+  calls = 0,
+): ReadonlyArray<HostMessage> => {
   if (setup.protocol.mode === "legacy" || message["method"] === undefined) {
     return [];
   }
   if (message["id"] !== undefined) {
-    return answerRequest(setup, message);
+    return answerRequest(setup, message, calls);
   }
   switch (message["method"]) {
     case "ui/notifications/initialized":

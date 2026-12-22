@@ -6,9 +6,8 @@
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as Layer from "effect/Layer";
-import type { InitiationSettings } from "../../scans/initiation.ts";
 import { IsAgentReadyApi } from "../Api.ts";
-import type { GroupLayer } from "../services.ts";
+import type { GroupLayer, RouteSettings } from "../services.ts";
 import { monitoringHandlers } from "./monitoringHandlers.ts";
 import { discoverabilityHandlers, outcomesHandlers } from "./outcomesHandlers.ts";
 import { benchmarkHandlers } from "./benchmarkHandlers.ts";
@@ -37,7 +36,7 @@ type ApiGroups =
   | "tools"
   | "scanPage";
 
-export const apiHandlers = (settings: InitiationSettings): GroupLayer<ApiGroups> =>
+export const apiHandlers = (settings: RouteSettings): GroupLayer<ApiGroups> =>
   Layer.mergeAll(
     healthHandlers,
     scanHandlers(settings),

@@ -18,6 +18,8 @@
     "packages/mcp-app/scripts/build.ts",
     "packages/mcp-app/src/scorecard/main.ts",
     "packages/mcp-app/src/scorecard/style.css",
+    "packages/mcp-app/src/app/main.ts",
+    "packages/mcp-app/src/app/style.css",
     "packages/mcp-app/fake-host/host.ts",
     "packages/mcp-app/test/support/probe-view.ts",
     "tooling/transport/image-trust.ts",

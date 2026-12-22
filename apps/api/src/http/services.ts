@@ -22,7 +22,7 @@ import type { ReportMailer } from "../scanPage/services.ts";
 import type { FaviconFetcher, FaviconStore } from "../favicon/faviconCache.ts";
 import type { ScanControl } from "../scans/cancel.ts";
 import type { ProgressSink } from "../scans/pipeline.ts";
-import type { ScanWorkflows } from "../scans/initiation.ts";
+import type { InitiationSettings, ScanWorkflows } from "../scans/initiation.ts";
 import type { ScanQuota } from "../scans/quota.ts";
 import type { ToolRunLeases } from "../tools/lease.ts";
 import type { ToolRunnerGateway } from "../tools/run.ts";
@@ -30,6 +30,12 @@ import type { ParsedBody } from "./frame/body.ts";
 import type { ApiNegotiation } from "./frame/negotiation.ts";
 import type { RequestQuota } from "./frame/rateLimit.ts";
 import type { ApiRateLimit } from "./handlers/scanHandlers.ts";
+
+/** The settings of the routes: the scan settings and the switch of the MCP App view. */
+export interface RouteSettings extends InitiationSettings {
+  /** `MCP_APP_ENABLED`: the MCP endpoint and the discovery documents list the app view. */
+  readonly mcpApp: boolean;
+}
 
 type RequestServices =
   | Scanning

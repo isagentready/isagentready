@@ -71,7 +71,7 @@ describe("the OpenAPI route", () => {
         toOpenApi: 0,
       });
 
-      const app = HttpRouter.toWebHandler(discoveryRoutes, { disableLogger: true });
+      const app = HttpRouter.toWebHandler(discoveryRoutes(false), { disableLogger: true });
       const agentResponse = yield* Effect.promise(() =>
         app.handler(
           new Request("https://isagentready.com/.well-known/agent.json", {
@@ -88,7 +88,7 @@ describe("the OpenAPI route", () => {
         toOpenApi: 0,
       });
 
-      const openApiApp = HttpRouter.toWebHandler(discoveryRoutes, { disableLogger: true });
+      const openApiApp = HttpRouter.toWebHandler(discoveryRoutes(false), { disableLogger: true });
       const openApiResponse = yield* Effect.promise(() =>
         openApiApp.handler(new Request("https://isagentready.com/openapi.json")),
       ).pipe(Effect.ensuring(Effect.promise(openApiApp.dispose)));

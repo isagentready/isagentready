@@ -242,7 +242,10 @@ const CategoryValue = ({
   <span className="flex items-center lg:gap-[10px]">
     <span
       aria-hidden="true"
-      className="flex h-1 flex-1 overflow-hidden rounded-full bg-base-300 lg:h-[5px] lg:max-w-10 xl:max-w-14"
+      className={cx(
+        "flex h-1 flex-1 overflow-hidden rounded-full bg-base-300 lg:h-[5px] lg:max-w-10 xl:max-w-14",
+        value === null && "lg:hidden",
+      )}
     >
       <span
         className={cx("block h-full rounded-full", categoryBars[category.slug])}
@@ -252,8 +255,9 @@ const CategoryValue = ({
     <span className="sr-only lg:hidden">{`${category.label}: `}</span>
     <span
       className={cx(
-        "w-[26px] shrink-0 text-right font-mono text-xs font-semibold leading-[14px] tabular-nums max-lg:sr-only",
-        value === null ? "text-muted" : "text-base-content",
+        "shrink-0 text-right font-mono text-xs font-semibold leading-[14px] tabular-nums max-lg:sr-only",
+        // Without a bar, the text has the width of the bar, the gap and the number.
+        value === null ? "w-[76px] text-muted xl:w-[92px]" : "w-[26px] text-base-content",
       )}
     >
       {value ?? <NotApplicable />}

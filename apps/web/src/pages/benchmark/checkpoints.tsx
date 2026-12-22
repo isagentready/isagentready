@@ -173,7 +173,7 @@ const StageFooter = ({ group }: { readonly group: BenchmarkCheckpointGroup }): R
     <ul className="flex flex-wrap items-center gap-x-[14px] gap-y-2">
       {outcomes.map(({ id, tone, label }) => (
         <li key={id} className="flex items-center gap-1.5">
-          <Swatch tone={tone} />
+          <Swatch tones={[tone]} />
           <span className="font-mono text-[10px] font-medium uppercase leading-3 tracking-[0.06em] text-muted">
             {label()}
           </span>

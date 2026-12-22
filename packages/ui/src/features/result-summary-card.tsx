@@ -126,7 +126,7 @@ const Counts = ({
         <div data-checkpoint-statuses="" className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
           <Status value={passed} label={m.default_passed_6928f697()} tone="success" />
           <Status value={partial} label={m.default_partial_6fc229a0()} tone="warning" />
-          <Status value={failed} label={m.default_failed_312c054e()} tone="error" />
+          <Status value={failed} label={m.web_failed_312c054e()} tone="error" />
           <Status value={skipped} label={m.default_skipped_39ee0b09()} tone="neutral" />
         </div>
       )}

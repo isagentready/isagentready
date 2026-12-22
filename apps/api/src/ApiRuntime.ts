@@ -125,6 +125,9 @@ const queuePollConfig = Config.Int("SCAN_QUEUE_POLL_MS").pipe(
   Config.withDefault(defaultPipelineSettings.queuePollMs),
 );
 
+/** Whether the MCP endpoint has the app view and its entry tools. The default is off. */
+const mcpAppConfig = Config.Boolean("MCP_APP_ENABLED").pipe(Config.withDefault(false));
+
 /** The hourly scan quota per client address. The stack lane lowers it to test the limit. */
 const ipLimitConfig = Config.Int("SCAN_LIMIT_PER_IP_PER_HOUR").pipe(
   Config.withDefault(defaultScanLimits.scansPerIpPerHour),
@@ -235,6 +238,7 @@ export const apiRuntime = Effect.gen(function* () {
     queuePollMs: yield* queuePollConfig,
   };
   const ipLimit = yield* ipLimitConfig;
+  const mcpApp = yield* mcpAppConfig;
   const limits = { ...requestLimits, api: yield* apiRequestLimitConfig };
   const auditPipelineSettings = yield* auditPipelineConfig;
   const auditSettings = yield* siteAuditSettings(yield* readSiteAuditConfig);
@@ -444,7 +448,7 @@ export const apiRuntime = Effect.gen(function* () {
     const renderBindings = yield* bindRendering;
     const rendering = renderRoutes(renderBindings, reports, reportWorkflow);
     const app = Layer.mergeAll(
-      workerRoutes(initiation, testRoutes),
+      workerRoutes({ ...initiation, mcpApp }, testRoutes),
       progressSocket,
       rendering,
       ...outboundTestRouteLayers(outboundBindings),

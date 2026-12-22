@@ -257,7 +257,7 @@ export const VerifySection = ({
       </div>
     )}
     <p className="text-sm leading-5 font-bold text-primary">
-      {m.methodology_run_a_new_scan_for_this_863040ff()}
+      {m.web_after_a_new_scan_read_the_b9d5b042()}
     </p>
     <InkCommand command={verify.rescan} tone="plain" />
   </section>

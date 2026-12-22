@@ -154,7 +154,7 @@ describe("the bridge client in the fake host", () => {
       ]);
     });
     expect(replies).toEqual([
-      { ok: true, value: { isError: false, text: "", structuredContent: { a: 1 } } },
+      { ok: true, value: { isError: false, text: "", structuredContent: { a: 1 }, meta: {} } },
       { ok: false, failure: { kind: "refused", code: -32_601, message: "Method not found" } },
       { ok: false, failure: { kind: "timeout" } },
       { ok: false, failure: { kind: "timeout" } },

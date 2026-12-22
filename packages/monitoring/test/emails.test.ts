@@ -60,7 +60,7 @@ describe("Methodology e-mails", () => {
         { name: "Markdown voor AI-agents", status: "partial" },
         { name: "Agent discovery document", status: "pass" },
       ]);
-      expect(email.subject).toBe("Nieuwe AI-readinessrichtlijnen vragen aandacht voor example.com");
+      expect(email.subject).toBe("Nieuwe AI-richtlijnen vragen aandacht voor example.com");
       expect(email.text).toContain("1 relevante nieuwe praktijk vraagt aandacht");
       expect(email.text).toContain("Markdown voor AI-agents");
       expect(email.text).not.toContain("Agent discovery document");

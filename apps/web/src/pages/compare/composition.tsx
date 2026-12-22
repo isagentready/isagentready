@@ -122,24 +122,20 @@ const SnapshotLinks = ({
   const { side, categories } = composition;
   const base = reportPath(locale, side);
   return (
-    <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-      <p
-        className="truncate text-[13px] font-bold leading-[18px] text-base-content lg:w-[180px] lg:shrink-0"
-        title={side.domain}
-      >
-        {side.domain}
-      </p>
-      <p className="min-w-0 font-mono text-[11px] leading-4 lg:grow">
+    <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+      <div className="flex min-w-0 flex-col text-[13px] leading-[18px] max-lg:gap-1 lg:w-[200px] lg:shrink-0">
+        <p className="wrap-anywhere font-bold text-base-content">{side.domain}</p>
         <Link
           href={base}
+          aria-label={`${side.domain}: ${m.web_view_the_full_report_ae558c00()}`}
           className={cx(
-            "block rounded text-primary underline-offset-[3px] hover:underline break-all max-lg:py-1",
+            "w-fit rounded font-semibold text-primary underline-offset-[3px] hover:underline max-lg:py-1",
             FOCUS,
           )}
         >
-          {base}
+          {m.web_view_the_full_report_ae558c00()}
         </Link>
-      </p>
+      </div>
       <ul className="flex shrink-0 flex-wrap gap-x-1.5 gap-y-2.5">
         {categories.map((category) => (
           <li key={category.id}>
@@ -147,13 +143,13 @@ const SnapshotLinks = ({
               href={`${base}#cat-${category.id}`}
               aria-label={`${side.domain}: ${category.label}${stateSuffix[category.state]()}`}
               className={cx(
-                "relative flex justify-center whitespace-nowrap rounded-full border px-2 py-1 font-mono text-[10px] leading-3 after:absolute after:inset-x-0 after:-inset-y-[11px] hover:bg-base-content/5 max-lg:py-2.5 max-lg:after:-inset-y-[5px]",
+                "relative flex justify-center whitespace-nowrap rounded-full border px-2 py-1 text-xs font-medium leading-4 after:absolute after:inset-x-0 after:-inset-y-[11px] hover:bg-base-content/5 max-lg:py-2.5 max-lg:after:-inset-y-[5px]",
                 FOCUS,
                 categoryTones[category.id].pill,
                 category.state !== "scored" && "text-muted",
               )}
             >
-              {`#cat-${category.id}${stateSuffix[category.state]()}`}
+              {`${category.label}${stateSuffix[category.state]()}`}
             </Link>
           </li>
         ))}
@@ -219,7 +215,7 @@ export const CompositionSection = ({
         </div>
         <CategoryLegend categories={first.categories} />
       </div>
-      <div className="flex flex-col gap-5 border-t border-border pt-4 lg:gap-[10px]">
+      <div className="flex flex-col gap-5 border-t border-border pt-4 lg:gap-3.5">
         <p className="text-xs leading-4 text-muted">
           {m.web_each_category_segment_opens_that_category_a9ac660f()}
         </p>

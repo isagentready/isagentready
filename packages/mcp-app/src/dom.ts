@@ -19,3 +19,11 @@ export const el = <Tag extends keyof HTMLElementTagNameMap>(
   node.textContent = text;
   return node;
 };
+
+/** Shows the address under the button, for a host that cannot open the link. */
+export const showAddress = (link: HTMLAnchorElement): void => {
+  const actions = link.closest(".actions");
+  if (actions !== null && actions.nextElementSibling?.classList.contains("link-text") !== true) {
+    actions.insertAdjacentElement("afterend", el("p", "link-text", link.href));
+  }
+};
