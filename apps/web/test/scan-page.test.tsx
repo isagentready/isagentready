@@ -135,6 +135,23 @@ describe("the scan page states", () => {
     const link = /<a href="https:\/\/example\.com"[^>]*>/.exec(html)?.[0] ?? "";
     const classes = /class="([^"]*)"/.exec(link)?.[1]?.split(" ") ?? [];
     expect(classes).toContain("underline");
+    // The underline is the cue, so it needs 3:1 against the page in both themes.
+    const decoration = classes
+      .map((name) => /^decoration-base-content(?:\/(\d+))?$/.exec(name))
+      .find((match) => match !== null);
+    expect(decoration).toBeDefined();
+    const alpha = Number(decoration?.[1] ?? 100) / 100;
+    const byte = (channel: number): number =>
+      Math.round(
+        255 * (channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055),
+      );
+    for (const theme of ["light", "dark"]) {
+      const block = themeBlock(theme);
+      const page = colorOf(block, "base-100", null);
+      const [r, g, b] = colorOf(block, "base-content", null).map(byte);
+      const line = compositeRgba(`rgba(${r}, ${g}, ${b}, ${alpha})`, page);
+      expect(contrastRatio(line, page), theme).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("shows the training exposure as the only supplemental evidence", () => {
