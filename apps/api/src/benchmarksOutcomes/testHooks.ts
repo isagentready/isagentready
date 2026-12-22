@@ -46,14 +46,27 @@ type BenchmarksOutcomesHookServices =
 
 const SeedWaveRequest = Schema.Struct({
   domain: Schema.String.check(Schema.isMinLength(1)),
+  /**
+   * The stratum of the cohort. Use one that no other wave and no row of the rankings seed has:
+   * the cohort selects one website of the stratum, and that must be the seeded domain.
+   */
+  industry: Schema.String.check(Schema.isMinLength(1)),
   cohortVersion: Schema.String.check(Schema.isMinLength(1)),
   waveVersion: Schema.String.check(Schema.isMinLength(1)),
-  dueForFinalize: Schema.optionalKey(Schema.Boolean),
+  /** The sweep that finds the wave due: the real Cron Trigger, or only the sweep of the test hook. */
+  dueFor: Schema.Literals(["cron", "hook"]),
 });
 
 const RetentionRequest = Schema.Struct({
   seedExpired: Schema.optionalKey(Schema.Boolean),
 });
+
+/**
+ * How far in the future a wave for the test hook is due. The real Cron Trigger
+ * runs in the stack lane too, and it selects only waves that are due now. Only
+ * the sweep of the test hook, with its clock ahead by this time, selects such a wave.
+ */
+const HOOK_SWEEP_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
 const seedBenchmarkWave = Effect.gen(function* () {
   const body = yield* ParsedBody;
@@ -68,7 +81,7 @@ const seedBenchmarkWave = Effect.gen(function* () {
     url: `https://${input.domain}/`,
     domain: input.domain,
   });
-  yield* scanning.updateWebsiteCategory(website.id, "retail");
+  yield* scanning.updateWebsiteCategory(website.id, input.industry);
   const [scan] = yield* scanning.createScans([{ kind: "fresh", websiteId: website.id }], {
     methodologyVersion: currentMethodologyVersion,
     cooldownMs: 0,
@@ -101,10 +114,11 @@ const seedBenchmarkWave = Effect.gen(function* () {
     version: input.cohortVersion,
     selectionCutoff: now - SCAN_COOLDOWN_MS,
     cohortSeed: "stack-seed",
-    requestedPerStratum: { retail: 1 },
+    requestedPerStratum: { [input.industry]: 1 },
   });
-  const intendedRescanAt =
-    input.dueForFinalize === true ? now - finalizeDelayMillis - 60_000 : now - 60_000;
+  // At the time of the sweep, both the rescan and the finalize are due.
+  const sweepAt = input.dueFor === "cron" ? now : now + HOOK_SWEEP_AHEAD_MS;
+  const intendedRescanAt = sweepAt - finalizeDelayMillis - 60_000;
   const created = yield* createWave({
     version: input.waveVersion,
     cohortVersion: input.cohortVersion,
@@ -120,8 +134,26 @@ const seedBenchmarkWave = Effect.gen(function* () {
   });
 }).pipe(Effect.orDie);
 
+/** The clock of the caller, with its wall time ahead by `HOOK_SWEEP_AHEAD_MS`. */
+const hookSweepClock: Effect.Effect<Clock.Clock> = Effect.map(Clock.Clock, (clock) => {
+  const millis = (): number => clock.currentTimeMillisUnsafe() + HOOK_SWEEP_AHEAD_MS;
+  const nanos = (): bigint =>
+    clock.currentTimeNanosUnsafe() + BigInt(HOOK_SWEEP_AHEAD_MS) * 1_000_000n;
+  return {
+    currentTimeMillisUnsafe: millis,
+    currentTimeMillis: Effect.sync(millis),
+    currentTimeNanosUnsafe: nanos,
+    currentTimeNanos: Effect.sync(nanos),
+    monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+    monotonicTimeNanos: clock.monotonicTimeNanos,
+    sleep: (duration) => clock.sleep(duration),
+  };
+});
+
 const triggerBenchmarkSweep = Effect.gen(function* () {
-  const summary = yield* sweepBenchmarks();
+  const summary = yield* sweepBenchmarks().pipe(
+    Effect.provideServiceEffect(Clock.Clock, hookSweepClock),
+  );
   return yield* HttpServerResponse.json(summary);
 }).pipe(Effect.orDie);
 

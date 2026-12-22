@@ -12,6 +12,9 @@
  * input, and JavaScript cannot interrupt synchronous code. The hosting
  * Durable Object destroys the container at its deadline. See
  * docs/architecture/tools-runtime.md.
+ *
+ * The answer does not wait for the hook after the run (`work/gate.ts`). The host calls `finish`
+ * before it destroys the container.
  */
 import { Fetcher } from "@isagentready/scanner/fetcher";
 import { draftLlmsTxt } from "@isagentready/tools/llms-txt-generator";
@@ -28,7 +31,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Semaphore from "effect/Semaphore";
+import { makeWorkGate, type WorkHooks } from "../work/gate.ts";
 
 type Completed = Exclude<ToolRunOutcome, { readonly _tag: "Failed" | "Busy" }>;
 type Result = {
@@ -72,22 +75,17 @@ const statsSince = (startedAt: number): Effect.Effect<ToolRunStats> =>
 
 interface ToolRunnerShape {
   readonly run: (request: ToolRunRequest) => Effect.Effect<ToolRunOutcome>;
-}
-
-interface ToolRunnerOptions {
-  /** Runs inside the single-run permit before an accepted tool run starts. */
-  readonly onWorkStart?: Effect.Effect<void>;
-  /** Runs inside the single-run permit after an accepted tool run completes or exits. */
-  readonly onWorkFinish?: Effect.Effect<void>;
+  /** Waits for the end of the hook after the run. */
+  readonly finish: Effect.Effect<void>;
 }
 
 /** Builds the tool program on the fetcher of the pinned transport. */
 export const makeToolRunner = (
-  options: ToolRunnerOptions = {},
+  hooks: WorkHooks = {},
 ): Effect.Effect<ToolRunnerShape, never, Fetcher> =>
   Effect.gen(function* () {
     const fetcher = yield* Fetcher;
-    const permit = yield* Semaphore.make(1);
+    const gate = yield* makeWorkGate(hooks);
 
     const execute = (request: ToolRunRequest): Effect.Effect<ToolRunOutcome> =>
       Effect.gen(function* () {
@@ -103,14 +101,10 @@ export const makeToolRunner = (
       });
 
     const run = (request: ToolRunRequest): Effect.Effect<ToolRunOutcome> =>
-      permit
-        .withPermitsIfAvailable(1)(
-          (options.onWorkStart ?? Effect.void).pipe(
-            Effect.andThen(execute(request)),
-            Effect.ensuring(options.onWorkFinish ?? Effect.void),
-          ),
-        )
-        .pipe(Effect.map(Option.getOrElse((): ToolRunOutcome => ({ _tag: "Busy" }))));
+      Effect.map(
+        gate.run(execute(request)),
+        Option.getOrElse((): ToolRunOutcome => ({ _tag: "Busy" })),
+      );
 
-    return { run };
+    return { run, finish: gate.settled };
   });

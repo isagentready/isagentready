@@ -23,8 +23,8 @@ const toolRunnerProgram = Effect.gen(function* () {
   }).pipe(Effect.provide(fetcherLayers(fixtures).layer));
   return ToolRunner.of({
     ready: () => Effect.as(Effect.andThen(startCoverage, setup), true as const),
-    // The host destroys the container after each run, so the runner flushes inside its permit before the answer.
     run: (request) => Effect.andThen(setup, runner.run(request)),
+    finish: () => Effect.as(runner.finish, true as const),
   });
 });
 
