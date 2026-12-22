@@ -38,14 +38,14 @@ const mcpDiscoveryPaths: ReadonlyArray<string> = [
 const supportedRemoteTransports: ReadonlyArray<string> = ["streamable-http", "sse"];
 
 const mcpWhy =
-  "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-1649 (modelcontextprotocol PR 2127) defines the new server-card.json schema with serverInfo, transport, and capabilities fields.";
+  "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.";
 
 const mcpReferences: ReadonlyArray<CheckpointReference> = [
   { title: "Model Context Protocol", url: "https://modelcontextprotocol.io" },
   { title: "MCP specification", url: "https://modelcontextprotocol.io/specification" },
   {
-    title: "SEP-1649 server card",
-    url: "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+    title: "SEP-2127 MCP Server Cards",
+    url: "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
   },
 ];
 

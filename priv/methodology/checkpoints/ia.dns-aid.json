@@ -36,7 +36,7 @@
       },
       {
         "order": 2,
-        "action": "Let the index point to your AI Catalog or to the records of each agent that you serve.",
+        "action": "Let the index point to the registry of your agents, for example your AI Catalog.",
         "code_example": null,
         "language": null
       }
@@ -63,7 +63,7 @@
       "fix_summary": "Publiceer een SVCB-record voor je agentindex onder _index._agents.",
       "steps": [
         "Voeg een SVCB-record toe op _index._agents.<zone> dat naar je agentindex verwijst.",
-        "Laat de index verwijzen naar je AI Catalog of naar de records van elke agent die je aanbiedt."
+        "Laat de index verwijzen naar het register van je agents, bijvoorbeeld je AI Catalog."
       ],
       "verify_expect": "exitcode 0"
     }

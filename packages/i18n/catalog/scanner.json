@@ -12805,6 +12805,20 @@
       }
     },
     {
+      "id": "scanner_the_model_context_protocol_mcp_by_5e009a3f",
+      "context": null,
+      "msgid": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server. SEP-2127 defines the server card: the name, version and description of a server and its remote endpoints.",
+      "plural": null,
+      "translations": {
+        "en": [
+          ""
+        ],
+        "nl": [
+          "Het Model Context Protocol (MCP) van Anthropic is de standaard om AI-assistenten te koppelen aan externe tools en data. Een ontdekkingsdocument laat AI-systemen je MCP-server vinden en er verbinding mee maken. SEP-2127 definieert de servercard: de naam, versie en beschrijving van een server en zijn remote endpoints."
+        ]
+      }
+    },
+    {
       "id": "scanner_the_model_context_protocol_mcp_by_aec0a8ef",
       "context": null,
       "msgid": "The Model Context Protocol (MCP) by Anthropic is the standard for connecting AI assistants to external tools and data. A discovery document lets AI systems find and connect to your MCP server.",
