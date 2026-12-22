@@ -43,6 +43,7 @@ import {
   skipCheckpoint,
 } from "./support.ts";
 import { limitText } from "../../site-values.ts";
+import { trimTrailingSlashes } from "../../text.ts";
 
 const errorId = "4.22";
 const errorName = "API error responses";
@@ -213,7 +214,7 @@ export const apiBase = (baseUrl: string, spec: JsonObject): ApiBase => {
   if (prefix === undefined) {
     return { ok: false, reason: "paths_not_a_map" };
   }
-  const path = `${Str.replace(resolved.path ?? "", /\/+$/, "")}${prefix}`;
+  const path = `${trimTrailingSlashes(resolved.path ?? "")}${prefix}`;
   const url = uriToString({ ...resolved, path, query: undefined, fragment: undefined });
   return url === undefined ? { ok: false, reason: "invalid_server_url" } : { ok: true, url };
 };
