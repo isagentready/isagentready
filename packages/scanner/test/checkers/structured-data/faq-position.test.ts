@@ -96,6 +96,24 @@ describe("the place of the FAQ schema texts", () => {
     expect(both(swapped, faq(content)).next?.details).toBe(misplaced);
   });
 
+  it("reads the place of schema texts with other quotes and invisible characters", () => {
+    const declared: ReadonlyArray<Pair> = [
+      ["What\u2019s open?", "The \u201Cmain\u201D of\u00ADfice."],
+    ];
+    const content = items([["What's open?", 'The "main" office.']]);
+    expect(both(declared, faq(content)).next?.status).toBe("pass");
+  });
+
+  it("does not read a question inside a heading that the schema leaves out", () => {
+    const content = (answers: string): string =>
+      `<h3>Where?</h3><h3>When?</h3><h4>Where and when?</h4>${answers}`;
+    const declared: ReadonlyArray<Pair> = [where, when];
+    const inOrder = "<p>In Utrecht.</p><p>Today.</p>";
+    const swapped = "<p>Today.</p><p>In Utrecht.</p>";
+    expect(both(declared, faq(content(inOrder))).next?.status).toBe("pass");
+    expect(both(declared, faq(content(swapped))).next?.details).toBe(misplaced);
+  });
+
   it("fails swapped answers on a page without an FAQ section", () => {
     const body = "<main><p>How?</p><p>Online.</p><p>When?</p><p>Today.</p></main>";
     const swapped: ReadonlyArray<Pair> = [
@@ -128,6 +146,8 @@ describe("the place of the FAQ schema texts", () => {
     ["Rate 2.5", "Rate 2"],
     ["1'000 euros.", "000 euros."],
     ["1\u202f000 euros.", "000 euros."],
+    ["1\u200e\u202f000 euros.", "000 euros."],
+    ["1\u202f\u200e000 euros.", "000 euros."],
     ["\u0e51\u0e50\u0e50 \u0e1a\u0e32\u0e17", "\u0e50 \u0e1a\u0e32\u0e17"],
     ["\u0661\u0660\u0660\u066b\u0665\u0660", "\u0665\u0660"],
   ])("fails when the page shows %s and the schema has %s", (shown, declared) => {

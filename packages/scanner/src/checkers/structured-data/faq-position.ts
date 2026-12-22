@@ -21,6 +21,8 @@ export interface Passage {
 }
 
 const spaces = new RegExp(`${unicodeSpace}+`, "u");
+/** The characters that a browser does not show, for example a direction mark. */
+export const invisible = /\p{Default_Ignorable_Code_Point}/gu;
 /**
  * A space that groups the digits of one number, as in `1 000`. A normal space
  * can divide two numbers. A group has at most three digits, so the space in
@@ -34,7 +36,10 @@ export const passageOf = (
   matchText: (word: string) => string,
 ): Passage => {
   const words = Arr.flatMap(parts, (part) =>
-    Arr.map(Str.split(Str.replace(part, digitGroupSpace, ""), spaces), matchText),
+    Arr.map(
+      Str.split(Str.replace(Str.replace(part, invisible, ""), digitGroupSpace, ""), spaces),
+      matchText,
+    ),
   );
   const text = Arr.join(words, "");
   const breaks = new Uint8Array(text.length + 1);
@@ -230,6 +235,33 @@ const pageAnswers = (
   return (answer, question) => questionsOf.get(answer)?.has(question) === true;
 };
 
+/** The occurrences without the questions inside a heading that the schema leaves out. */
+const outsideHeadings = (
+  occurrences: ReadonlyArray<Occurrence>,
+  pairs: ReadonlyArray<PairTexts>,
+  headings: ReadonlySet<string>,
+  length: number,
+): ReadonlyArray<Occurrence> => {
+  if (headings.size === 0) {
+    return occurrences;
+  }
+  // The last end of the headings that start at or before each position.
+  const headingEnd = new Uint32Array(length + 1);
+  for (const { needle, start, end } of occurrences) {
+    if (headings.has(needle)) {
+      headingEnd[start] = Math.max(headingEnd[start] ?? 0, end);
+    }
+  }
+  for (let position = 1; position <= length; position += 1) {
+    headingEnd[position] = Math.max(headingEnd[position] ?? 0, headingEnd[position - 1] ?? 0);
+  }
+  const questions = new Set(Arr.flatMap(pairs, (pair) => pair.question));
+  const answers = new Set(Arr.flatMap(pairs, (pair) => pair.answer));
+  return Arr.filter(occurrences, ({ needle, start, end }) =>
+    questions.has(needle) ? (headingEnd[start] ?? 0) < end : answers.has(needle),
+  );
+};
+
 /**
  * - `in_place`: each text is complete and each answer belongs to its question.
  * - `cut`: a text is on the page only from or up to the middle of a word.
@@ -237,11 +269,23 @@ const pageAnswers = (
  */
 export type FaqPlacement = "in_place" | "cut" | "misplaced";
 
-/** The placement of schema texts that all occur in the passage. */
-export const faqPlacement = (pairs: ReadonlyArray<PairTexts>, passage: Passage): FaqPlacement => {
+/**
+ * The placement of schema texts that all occur in the passage. `headings` holds
+ * the match texts of the headings that the schema leaves out.
+ */
+export const faqPlacement = (
+  pairs: ReadonlyArray<PairTexts>,
+  passage: Passage,
+  headings: ReadonlySet<string> = new Set(),
+): FaqPlacement => {
   // A text that is longer than the page text, for example with long HTML tags, is not on the page.
   const texts = Arr.filter(
-    [...new Set(Arr.flatMap(pairs, (pair) => [...pair.question, ...pair.answer]))],
+    [
+      ...new Set([
+        ...Arr.flatMap(pairs, (pair) => [...pair.question, ...pair.answer]),
+        ...headings,
+      ]),
+    ],
     (text) => text.length <= passage.text.length,
   );
   const length = Arr.reduce(texts, 0, (total, text) => total + text.length);
@@ -260,7 +304,7 @@ export const faqPlacement = (pairs: ReadonlyArray<PairTexts>, passage: Passage):
   if (!Arr.every(pairs, (pair) => isComplete(pair.question) && isComplete(pair.answer))) {
     return "cut";
   }
-  const answers = pageAnswers(pairs, whole);
+  const answers = pageAnswers(pairs, outsideHeadings(whole, pairs, headings, passage.text.length));
   return Arr.every(pairs, (pair) =>
     Arr.some(pair.answer, (text) => answers(text, questionKey(pair))),
   )

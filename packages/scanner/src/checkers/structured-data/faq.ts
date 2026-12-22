@@ -16,7 +16,13 @@ import { asciiSpace, unicodeSpace } from "../../regex.ts";
 import { getTypes, type JsonObject, prop } from "./json-ld.ts";
 import { faqSchema } from "./definitions.ts";
 import { sameDocumentUrl } from "./page-surface.ts";
-import { type FaqPlacement, faqPlacement, type PairTexts, passageOf } from "./faq-position.ts";
+import {
+  type FaqPlacement,
+  faqPlacement,
+  invisible,
+  type PairTexts,
+  passageOf,
+} from "./faq-position.ts";
 import { foundSubstrings } from "./substrings.ts";
 import { type TextOrder, textNodes } from "./text-nodes.ts";
 import {
@@ -235,7 +241,6 @@ const whitespace = new RegExp(`${unicodeSpace}+`, "gu");
  */
 const faqMatchText = (value: string): string => downcase(Str.replace(value, whitespace, ""));
 
-const invisible = /\p{Default_Ignorable_Code_Point}/gu;
 const singleQuotes = /[\u2018-\u201B\u2032\u2039\u203A\u0060\u00B4]/g;
 const doubleQuotes = /[\u201C-\u201F\u2033\u00AB\u00BB]/g;
 
@@ -357,21 +362,22 @@ const validFaqPairs = (questions: ReadonlyArray<JsonValue>): ReadonlyArray<FaqPa
 const itemNumber = /^\d+[.:)]?/;
 
 /**
- * The schema leaves out no question of the page. It has as many different
- * questions as the page, or each question that it leaves out is a heading
- * around the FAQ items, on a level that no item has: the title above the
- * first item, or a few headings such as "Still have questions?".
+ * The headings that the schema leaves out, or `undefined` when it leaves out
+ * a question of the page. It has as many different questions as the page, or
+ * each question that it leaves out is a heading around the FAQ items, on a
+ * level that no item has: the title above the first item, or a few headings
+ * such as "Still have questions?".
  */
-const coversQuestions = (
+const omittedHeadings = (
   pairs: ReadonlyArray<FaqPair>,
   questions: ReadonlyArray<VisibleQuestion>,
-): boolean => {
+): ReadonlySet<string> | undefined => {
   const declared = new Set(Arr.flatMap(pairs, (pair) => matchTexts(pair.question, "items")));
   const different = new Set(
     Arr.map(pairs, (pair) => foldedMatchText(schemaTextContent(pair.question))),
   );
   if (different.size >= new Set(Arr.map(questions, (question) => question.text)).size) {
-    return true;
+    return new Set();
   }
   const [covered, missing] = Arr.partition(questions, (question) =>
     declared.has(question.text) || declared.has(Str.replace(question.text, itemNumber, ""))
@@ -381,10 +387,10 @@ const coversQuestions = (
   const itemTags = new Set(Arr.map(covered, (question) => question.tag));
   const few = missing.length < covered.length;
   const onlyTitle = covered.length > 0 && missing.length === 1 && missing[0] === questions[0];
-  return (
-    (few || onlyTitle) &&
+  return (few || onlyTitle) &&
     Arr.every(missing, (question) => headingTags.has(question.tag) && !itemTags.has(question.tag))
-  );
+    ? new Set(Arr.map(missing, (question) => question.text))
+    : undefined;
 };
 
 /** The placement in the order of the document, or in the order of the panels when that one fits. */
@@ -392,9 +398,10 @@ const placementOf = (
   texts: ReadonlyArray<PairTexts>,
   visible: VisibleFaq,
   rule: CheckerRules["faqMatch"],
+  headings: ReadonlySet<string>,
 ): FaqPlacement => {
   const inOrder = (order: TextOrder): FaqPlacement =>
-    faqPlacement(texts, passageOf(visible.nodes(order), matchTextOf(rule)));
+    faqPlacement(texts, passageOf(visible.nodes(order), matchTextOf(rule)), headings);
   const placement = inOrder("document");
   return placement === "in_place" || inOrder("panels") === "in_place" ? "in_place" : placement;
 };
@@ -410,11 +417,9 @@ const pairsMatch = (
   visible: VisibleFaq,
   { rule, answers }: FaqReading,
 ): FaqMatch => {
-  const complete =
-    rule === "items"
-      ? coversQuestions(pairs, visible.questions)
-      : pairs.length === visible.questionCount;
-  if (visible.present && !complete) {
+  const sameCount = pairs.length === visible.questionCount ? new Set<string>() : undefined;
+  const headings = rule === "items" ? omittedHeadings(pairs, visible.questions) : sameCount;
+  if (visible.present && headings === undefined) {
     return "mismatch";
   }
   const texts = Arr.map(pairs, (pair) => ({
@@ -434,7 +439,7 @@ const pairsMatch = (
     case "anywhere":
       return "in_place";
     case "own_question":
-      return placementOf(texts, visible, rule);
+      return placementOf(texts, visible, rule, headings ?? new Set());
     default: {
       const exhaustive: never = answers;
       return exhaustive;
