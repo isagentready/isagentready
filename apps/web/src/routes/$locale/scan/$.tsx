@@ -105,7 +105,11 @@ export const Route = createFileRoute("/$locale/scan/$")({
     ...(search["notice"] === "recent" ? { notice: "recent" } : {}),
     ...(typeof search["page"] === "string" ? { page: search["page"] } : {}),
   }),
-  loaderDeps: ({ search }) => ({ compareTo: search.compare_to ?? null }),
+  // A new `?page=` follows the start of a scan, so the loader must read the scan again.
+  loaderDeps: ({ search }) => ({
+    compareTo: search.compare_to ?? null,
+    page: search.page ?? null,
+  }),
   beforeLoad: async ({ params, context, search, ...rest }) => {
     const { locale } = context;
     const site = context.shell.siteKey;

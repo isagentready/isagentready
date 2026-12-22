@@ -13,10 +13,13 @@ export const EnteredPageCard = ({
   page,
   locale,
   status,
+  hasResult,
 }: {
   readonly page: EnteredPage;
   readonly locale: string;
   readonly status: ScanPage["scan"]["status"];
+  /** The page shows the result of the site. A completed scan can have a result that is not readable. */
+  readonly hasResult: boolean;
 }): ReactElement => (
   <section
     data-entered-page=""
@@ -33,7 +36,7 @@ export const EnteredPageCard = ({
         aria-hidden="true"
       />
       <span>
-        {status === "completed"
+        {hasResult
           ? m.web_you_entered_a_page_url_this_a10cf36a()
           : m.web_you_entered_a_page_url_this_26377696()}
       </span>

@@ -17,6 +17,13 @@ export const siteOf = (request: Request): ScanPageSite =>
     ? "webmcpaudit"
     : "isagentready";
 
+/** Twice the limit of the API. A URL that is cut here stays too long, so the API refuses it. */
+const MAX_INPUT_LENGTH = 4_096;
+
+/** The URL of a visitor, bounded. A shorter bound can turn a refused URL into another page. */
+export const enteredUrl = (value: unknown): string =>
+  typeof value === "string" ? value.slice(0, MAX_INPUT_LENGTH) : "";
+
 /** The URL check of a site. The WebMCP Audit site has no page scans, so it gets no page. */
 export const checkUrl = async (
   api: ApiClient,
@@ -30,6 +37,12 @@ export const checkUrl = async (
   }
   const { page: _page, ...target } = result.data;
   return { ok: true, data: target };
+};
+
+/** The ASCII form of a domain: an old scan can have `xn--` where the URL check gives Unicode. */
+const asciiDomain = (domain: string): string => {
+  const url = `https://${domain}/`;
+  return URL.canParse(url) ? new URL(url).hostname : domain;
 };
 
 /**
@@ -46,7 +59,9 @@ export const enteredPageOf = async (
     return null;
   }
   const result = await checkUrl(api, query.url, visitor, site);
-  return result.ok && result.data.ok && result.data.domain === query.domain
+  return result.ok &&
+    result.data.ok &&
+    asciiDomain(result.data.domain) === asciiDomain(query.domain)
     ? (result.data.page ?? null)
     : null;
 };
@@ -66,6 +81,9 @@ export const startEnteredScan = async (
   if ((start.kind !== "started" && start.kind !== "cooldown") || !mayHavePath(url)) {
     return start;
   }
-  const page = await enteredPageOf(api, { url, domain: start.domain }, visitor, site);
+  // The scan runs. A check that fails must not hide that.
+  const page = await enteredPageOf(api, { url, domain: start.domain }, visitor, site).catch(
+    () => null,
+  );
   return page === null ? start : { ...start, page: page.url };
 };

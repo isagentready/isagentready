@@ -231,7 +231,12 @@ const ScanView = ({ entered = null, ...props }: ViewProps): ReactElement => {
   const scanning = page.scan.status === "pending" || page.scan.status === "running";
   const enteredCard =
     entered === null || page.snapshot ? null : (
-      <EnteredPageCard page={entered} locale={locale} status={page.scan.status} />
+      <EnteredPageCard
+        page={entered}
+        locale={locale}
+        status={page.scan.status}
+        hasResult={page.result !== null}
+      />
     );
   // One live region for the whole life of the view: it exists before its text changes, so a
   // screen reader announces the end of a scan.

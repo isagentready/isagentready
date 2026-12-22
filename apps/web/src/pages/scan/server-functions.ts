@@ -26,6 +26,7 @@ import { internalApi } from "../../server/internal-api.ts";
 import {
   checkUrl,
   enteredPageOf,
+  enteredUrl,
   siteOf,
   startEnteredScan,
   type EnteredScanStart,
@@ -100,21 +101,24 @@ export const loadPageScanPrompt = createServerFn({ method: "GET" })
 
 /** The URL check of the scan form while the visitor types. */
 export const checkScanUrl = createServerFn({ method: "GET" })
-  .validator((input: unknown) => ({ url: text(input, "url") }))
+  .validator((input: unknown) => ({ url: enteredUrl(field(input, "url")) }))
   .handler(async ({ data }): Promise<ApiResult<ScanTargetCheck>> =>
     checkUrl(api(), data.url, currentVisitor(), siteOf(getRequest())),
   );
 
 /** The page that the visitor entered before the site scan of the domain, or `null`. */
 export const loadEnteredPage = createServerFn({ method: "GET" })
-  .validator((input: unknown) => ({ url: text(input, "url"), domain: text(input, "domain", 300) }))
+  .validator((input: unknown) => ({
+    url: enteredUrl(field(input, "url")),
+    domain: text(input, "domain", 300),
+  }))
   .handler(async ({ data }): Promise<EnteredPage | null> =>
     enteredPageOf(api(), data, currentVisitor(), siteOf(getRequest())),
   );
 
 /** Starts a scan of the entered URL. */
 export const startScan = createServerFn({ method: "POST" })
-  .validator((input: unknown) => ({ url: text(input, "url", 4_096) }))
+  .validator((input: unknown) => ({ url: enteredUrl(field(input, "url")) }))
   .handler(async ({ data }): Promise<EnteredScanStart> =>
     startEnteredScan(api(), data.url, currentVisitor(), siteOf(getRequest())),
   );

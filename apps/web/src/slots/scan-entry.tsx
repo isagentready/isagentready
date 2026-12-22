@@ -67,6 +67,10 @@ const checkFeedback = (check: ScanTargetCheck): Feedback | null => {
   return check.page === undefined ? null : { kind: "page", domain: check.domain };
 };
 
+/** If the text in the field is still a URL with a path of the domain that the line names. */
+const isPageOf = (url: string, domain: string): boolean =>
+  /^(?:https?:\/\/)?(?:www\.)?([^/\\?#]+)\/[^?#]/i.exec(url.trim())?.[1]?.toLowerCase() === domain;
+
 /** The button that scans only the page of the entered URL. Its name reaches the server. */
 const pageButton = { name: "scan[target]", value: "page" } as const;
 
@@ -128,6 +132,8 @@ export const ScanEntryForm = ({ locale, origin, ...rest }: ScanEntryFormProps): 
     clearTimeout(timer.current);
     checkSeq.current += 1;
     const seq = checkSeq.current;
+    // The button posts the text of the field, so the line must not name another site.
+    setFeedback((shown) => (shown?.kind === "page" && !isPageOf(url, shown.domain) ? null : shown));
     if (url.trim() === "") {
       setFeedback(null);
       return;

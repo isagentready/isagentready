@@ -11,7 +11,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { dependencies } from "../../../packages/scan-page/test/dependencies.ts";
 import { currentScan, pageInput } from "../../../packages/scan-page/test/fixtures.ts";
-import { checkUrl, enteredPageOf } from "../src/pages/scan/entered-page.ts";
+import { checkUrl, enteredPageOf, enteredUrl } from "../src/pages/scan/entered-page.ts";
 import { postResponse } from "../src/pages/scan/requests.ts";
 import { ScanPageView } from "../src/pages/scan/scan-page.tsx";
 import { createApiClient, type ApiClient, type ScanStart } from "../src/server/api-client.ts";
@@ -101,6 +101,32 @@ describe("a posted URL with a path", () => {
     }
   });
 
+  it("keeps an accepted scan when the check of the page fails", async () => {
+    const failed = (): ReturnType<ApiClient["scanTarget"]> =>
+      Promise.reject(new Error("the binding failed"));
+    expect(await locationOf(pageUrl, apiOf(failed))).toBe("/en/scan/example.com");
+  });
+
+  it("finds the page of a domain with an ASCII or a Unicode name", async () => {
+    const page = { url: "https://bücher.example/news", path_text: "/news" };
+    const check = (): ReturnType<ApiClient["scanTarget"]> =>
+      Promise.resolve({ ok: true, data: { ...target, domain: "bücher.example", page } });
+    for (const domain of ["bücher.example", "xn--bcher-kva.example"]) {
+      const query = { url: page.url, domain };
+      expect(await enteredPageOf(apiOf(check), query, visitor, "isagentready")).toEqual(page);
+    }
+    const other = { url: page.url, domain: "example.com" };
+    expect(await enteredPageOf(apiOf(check), other, visitor, "isagentready")).toBeNull();
+  });
+
+  it("keeps a URL that is too long too long, so the API refuses it", () => {
+    // The API accepts 2048 bytes. Cut there, this URL is a URL of the page /ab.
+    const long = `https://example.com/${"./".repeat(1_013)}abother`;
+    expect(enteredUrl(long)).toBe(long);
+    expect(enteredUrl("a".repeat(9_000)).length).toBeGreaterThan(2_048);
+    expect(enteredUrl(undefined)).toBe("");
+  });
+
   it("has no page on the WebMCP Audit site", async () => {
     const origin = "https://webmcpaudit.com";
     expect(await locationOf(pageUrl, apiOf(noCheck), origin)).toBe("/en/scan/example.com");
@@ -165,6 +191,8 @@ describe("the card of an entered page", () => {
       const html = render({ ...page, result: null, scan: { ...page.scan, status } }, "/docs/");
       expect(cardOf(html), status).toContain("This scan covers the whole site.");
     }
+    const unreadable = render({ ...page, result: null }, "/docs/");
+    expect(cardOf(unreadable)).toContain("This scan covers the whole site.");
   });
 
   it("does not show without a page and on a stored scan", () => {

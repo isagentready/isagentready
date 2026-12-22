@@ -301,6 +301,44 @@ describe("ScanEntryForm", () => {
       }
     });
 
+    const type = (value: string): void => {
+      const input = container.querySelector<HTMLInputElement>('input[name="scan[url]"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      act(() => {
+        input?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    it("shows the line only while the field has a page of that site", async () => {
+      const found = {
+        ok: true,
+        data: { ok: true, message: null, domain: "example.com", page },
+      } as const;
+      for (const [value, stays] of [
+        ["https://www.example.com/docs/other", true],
+        ["EXAMPLE.com/docs", true],
+        ["other.example", false],
+        ["other.example/docs", false],
+        ["example.com", false],
+        ["https://example.com/", false],
+        ["", false],
+      ] as const) {
+        checkScanUrlMock.mockResolvedValueOnce(found);
+        await enter("pill");
+        expect(pageButton()).not.toBeNull();
+        // The next check fails, so nothing else corrects the line.
+        checkScanUrlMock.mockRejectedValueOnce(new Error("network"));
+        type(value);
+        expect(pageButton() !== null, `${value} before its check`).toBe(stays);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(350);
+        });
+        expect(pageButton() !== null, `${value} after its check`).toBe(stays);
+        checkScanUrlMock.mockReset();
+        container.replaceChildren();
+      }
+    });
+
     it("shows no line when the API gives no page", async () => {
       checkScanUrlMock.mockResolvedValue({
         ok: true,
