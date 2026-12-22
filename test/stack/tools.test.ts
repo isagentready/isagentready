@@ -100,16 +100,20 @@ const runTool = (
     Effect.repeat({ while: isBusy, times: 4 }),
   );
 
-/** Waits until a container of the tool runner asked the gate more than `before` times. */
-const toolRunnerStarted = (
+/** The gate path of each runner (`support/gate.ts`). */
+const gatePaths = { scan: "/", tool: "/tool-runner" } as const;
+
+/** Waits until a container of the runner asked the gate more than `before` times. */
+const runnerStarted = (
   gate: { readonly asked: (path: string) => Effect.Effect<number> },
+  runner: keyof typeof gatePaths,
   before: number,
 ): Effect.Effect<number> =>
-  gate.asked("/tool-runner").pipe(
+  gate.asked(gatePaths[runner]).pipe(
     Effect.repeat({ until: (count) => count > before, schedule: Schedule.spaced("200 millis") }),
     Effect.timeoutOrElse({
       duration: "2 minutes",
-      orElse: () => Effect.die("the tool runner never asked the gate"),
+      orElse: () => Effect.die(`the ${runner} runner never asked the gate`),
     }),
   );
 
@@ -238,15 +242,26 @@ test(
   }),
 );
 
+/**
+ * The gate stays closed for the scan runner, so the scans cannot end during the tool run. The
+ * first scan holds the only slot of the scanner (`SCAN_RUNNER_CAPACITY`), and the other scans
+ * wait for it. A container that is not ready uses no attempt of the scan, and the scan keeps
+ * its slot for 40 tries. Thus a slow start of the tool runner cannot outlast the scans, and a
+ * tool run that waits for the scanner cannot complete.
+ */
 test(
   "a tool run completes while slow scans hold the scanner",
   Effect.gen(function* () {
-    const { apiUrl } = yield* context;
+    const { apiUrl, gate } = yield* context;
+    yield* gate.closeOnly(gatePaths.scan);
+    const before = yield* gate.asked(gatePaths.scan);
     const scans = yield* Effect.all(
       Arr.makeBy(4, (index) => postScan(apiUrl, `slow-${index}.fixture.test`)),
       { concurrency: "unbounded" },
     );
     expect(Arr.map(scans, (scan) => scan.status)).toEqual([202, 202, 202, 202]);
+    // The container of a scan starts after the scan got the slot.
+    yield* runnerStarted(gate, "scan", before);
     const robots = yield* runTool(
       apiUrl,
       "robots-txt-tester/fetch",
@@ -254,8 +269,7 @@ test(
       "198.51.100.13",
     );
     expect(robots.status).toBe(200);
-    // The tool run finished before any slow scan: each holds the scanner until its deadline,
-    // three attempts each.
+    // The tool run finished before any slow scan.
     const busy = yield* Effect.all(
       Arr.makeBy(4, (index) => getScan(apiUrl, `slow-${index}.fixture.test`)),
     );
@@ -266,7 +280,7 @@ test(
       (scan) => cancelScan(apiUrl, textOf(scan.body["id"]), textOf(scan.body["cancel_token"])),
       { discard: true },
     );
-  }),
+  }).pipe(Effect.ensuring(Effect.flatMap(context, ({ gate }) => gate.open))),
 );
 
 test(
@@ -420,7 +434,7 @@ test(
     // With the gate closed, the first run holds the lease of its address while its
     // container waits at the gate.
     yield* gate.close;
-    const before = yield* gate.asked("/tool-runner");
+    const before = yield* gate.asked(gatePaths.tool);
     const first = yield* Effect.forkChild(
       tool(
         apiUrl,
@@ -430,7 +444,7 @@ test(
       ),
     );
     // The container asks the gate after the run took the lease.
-    yield* toolRunnerStarted(gate, before);
+    yield* runnerStarted(gate, "tool", before);
     const second = yield* tool(
       apiUrl,
       "robots-txt-tester/fetch",
@@ -469,7 +483,7 @@ test(
   "a post on the WebMCP Audit host runs no tool and redirects",
   Effect.gen(function* () {
     const { websiteUrl, gate } = yield* context;
-    const before = yield* gate.asked("/tool-runner");
+    const before = yield* gate.asked(gatePaths.tool);
     const response = yield* postFormToHost(
       `${websiteUrl}/en/tools/structured-data-validator`,
       "webmcpaudit.com",
@@ -481,6 +495,6 @@ test(
       location: "https://isagentready.com/en/tools/structured-data-validator",
     });
     // No container of the tool runner started for the post.
-    expect(yield* gate.asked("/tool-runner")).toBe(before);
+    expect(yield* gate.asked(gatePaths.tool)).toBe(before);
   }),
 );
