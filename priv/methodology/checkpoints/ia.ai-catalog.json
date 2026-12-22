@@ -22,12 +22,12 @@
       {
         "order": 1,
         "action": "Create /.well-known/ai-catalog.json with specVersion and entries. Give each entry an identifier, a media type and exactly one same-origin URL or inline data value.",
-        "code_example": "{\n  \"specVersion\": \"1.0\",\n  \"entries\": [\n    {\n      \"identifier\": \"urn:air:example:mcp\",\n      \"type\": \"application/mcp-server-card+json\",\n      \"url\": \"https://example.com/mcp/server-card\"\n    },\n    {\n      \"identifier\": \"urn:air:example:openapi\",\n      \"type\": \"application/openapi+json\",\n      \"url\": \"https://example.com/openapi.json\"\n    }\n  ]\n}",
+        "code_example": "{\n  \"specVersion\": \"0.9\",\n  \"entries\": [\n    {\n      \"identifier\": \"urn:air:example.com:docs:mcp\",\n      \"type\": \"application/mcp-server-card+json\",\n      \"url\": \"https://example.com/mcp/server-card\"\n    },\n    {\n      \"identifier\": \"urn:air:example.com:api:openapi\",\n      \"type\": \"application/openapi+json\",\n      \"url\": \"https://example.com/openapi.json\"\n    }\n  ]\n}",
         "language": "json"
       },
       {
         "order": 2,
-        "action": "Serve the file as application/json with HTTP 200.",
+        "action": "Serve the file with HTTP 200 as application/ai-catalog+json. Also answer a request with Accept: application/json.",
         "code_example": null,
         "language": null
       },
@@ -62,7 +62,7 @@
       "fix_summary": "Publiceer een geldige AI Catalog en vermeld deze in de homepage-head en HTTP Link-header.",
       "steps": [
         "Maak /.well-known/ai-catalog.json met specVersion en entries. Geef elke entry een identifier, een mediatype en precies één same-origin URL of inline datawaarde.",
-        "Lever het bestand als application/json met HTTP 200.",
+        "Lever het bestand met HTTP 200 als application/ai-catalog+json. Beantwoord ook een verzoek met Accept: application/json.",
         "Voeg een link rel=\"ai-catalog\" toe aan de head van de homepage en een overeenkomstige HTTP Link-header die naar dezelfde catalogus verwijst."
       ],
       "verify_expect": "De head van de homepage en de HTTP Link-header verwijzen naar dezelfde catalogus. Haal die URL op en controleer specVersion en geldige entries; alleen een link vanuit llms.txt voldoet niet aan beide verwijzingen."

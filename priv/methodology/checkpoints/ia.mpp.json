@@ -14,11 +14,11 @@
     "title": "agentready.org AR-ACT-08",
     "url": "https://www.agentready.org/#act"
   },
-  "why": "The Merchant Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
+  "why": "The Machine Payments Protocol (MPP) extends OpenAPI with x-payment-info on individual operations so agents know which calls are paid and how to settle them.",
   "references": [
     {
-      "title": "Merchant Payments Protocol",
-      "url": "https://merchantpaymentsprotocol.org",
+      "title": "Machine Payments Protocol",
+      "url": "https://mpp.dev",
       "kind": "guide"
     }
   ],
@@ -27,8 +27,8 @@
     "steps": [
       {
         "order": 1,
-        "action": "Add an x-payment-info object to each paid operation in the OpenAPI document.",
-        "code_example": "\"x-payment-info\": {\"price\": \"0.01\", \"currency\": \"USD\", \"protocols\": [\"x402\"]}",
+        "action": "Add an x-payment-info object with offers to each paid operation in the OpenAPI document. Keep the existing responses of the operation and add a 402 response. Give each amount in base units.",
+        "code_example": "\"x-payment-info\": {\n  \"offers\": [\n    {\"amount\": \"100\", \"currency\": \"usd\", \"description\": \"Generate a report\", \"intent\": \"charge\", \"method\": \"stripe\"}\n  ]\n},\n\"responses\": {\n  \"200\": {\"description\": \"The report\", \"content\": {\"application/json\": {\"schema\": {\"$ref\": \"#/components/schemas/Report\"}}}},\n  \"402\": {\"description\": \"Payment Required\"}\n}",
         "language": "json"
       }
     ],
@@ -50,10 +50,10 @@
   "i18n": {
     "nl": {
       "name": "MPP (x-payment-info)",
-      "why": "Het Merchant Payments Protocol (MPP) voegt x-payment-info toe aan OpenAPI-operaties, zodat agents weten welke calls betaald zijn en hoe ze afrekenen.",
+      "why": "Het Machine Payments Protocol (MPP) voegt x-payment-info toe aan OpenAPI-operaties, zodat agents weten welke calls betaald zijn en hoe ze afrekenen.",
       "fix_summary": "Annoteer betaalde OpenAPI-operaties met x-payment-info.",
       "steps": [
-        "Voeg een x-payment-info-object toe aan elke betaalde operatie in het OpenAPI-document."
+        "Voeg een x-payment-info-object met offers toe aan elke betaalde operatie in het OpenAPI-document. Houd de bestaande responses van de operatie en voeg een 402-response toe. Geef elk bedrag in basiseenheden."
       ],
       "verify_expect": "exitcode 0"
     }

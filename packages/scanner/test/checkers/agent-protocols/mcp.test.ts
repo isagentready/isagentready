@@ -74,7 +74,7 @@ describe("4.4 MCP Discovery", () => {
         },
       });
       expect(checkpoint.recommendation).not.toBeNull();
-      expect(checkpoint.code_example).toContain('"endpoint": "https://example.com/mcp"');
+      expect(checkpoint.code_example).toContain('"url": "https://example.com/mcp"');
     }),
   );
 
@@ -188,13 +188,15 @@ describe("4.4 MCP Discovery", () => {
     }),
   );
 
-  it.effect("pass on legacy mcpServers map and recommends migration to SEP-1649", () =>
-    Effect.gen(function* () {
-      const checkpoint = yield* discovery({ [mcpJson]: legacy });
-      expect(checkpoint).toMatchObject({ status: "pass", score: 10 });
-      expect(resolved(checkpoint)).toContain("legacy");
-      expect(checkpoint.recommendation).toContain("SEP-1649");
-    }),
+  it.effect(
+    "pass on legacy mcpServers map and recommends migration to an SEP-2127 server card",
+    () =>
+      Effect.gen(function* () {
+        const checkpoint = yield* discovery({ [mcpJson]: legacy });
+        expect(checkpoint).toMatchObject({ status: "pass", score: 10 });
+        expect(resolved(checkpoint)).toContain("legacy");
+        expect(checkpoint.recommendation).toContain("SEP-2127 server card");
+      }),
   );
 
   it.effect("partial when JSON is present but missing name and mcpServers", () =>

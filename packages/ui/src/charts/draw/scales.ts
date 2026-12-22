@@ -1,4 +1,4 @@
-import { extent, scaleLinear, type ScaleLinear } from "d3";
+import { extent, scaleLinear, tickIncrement, type ScaleLinear } from "d3";
 
 /** A linear scale. `nice` rounds the domain to round numbers. */
 export const linearScale = (
@@ -8,6 +8,24 @@ export const linearScale = (
 ): ScaleLinear<number, number> => {
   const scale = scaleLinear().domain(domain).range(range);
   return nice ? scale.nice() : scale;
+};
+
+/**
+ * About `count` round values in the domain of the scale, as `scale.ticks(count)` gives them. d3
+ * computes a tick step as a power of ten, and it multiplies by the inverse of that power. For a
+ * step below about 1e-308, the inverse is infinite, and d3 throws `RangeError: Invalid array
+ * length`. Such a domain gets no ticks, and the chart draws its values without them (issue 222).
+ * `tickIncrement` of d3 gives that inverse with the same retry as `ticks`, without the throw. A
+ * domain with equal ends gets its one tick from d3.
+ */
+export const ticksOf = (scale: ScaleLinear<number, number>, count: number): Array<number> => {
+  const domain = scale.domain();
+  const start = domain[0] ?? 0;
+  const end = domain.at(-1) ?? 0;
+  return start !== end &&
+    !Number.isFinite(tickIncrement(Math.min(start, end), Math.max(start, end), count))
+    ? []
+    : scale.ticks(count);
 };
 
 /**
