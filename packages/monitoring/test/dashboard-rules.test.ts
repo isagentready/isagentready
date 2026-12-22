@@ -4,8 +4,21 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Record from "effect/Record";
+import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
+import { Monitoring } from "@isagentready/db/Monitoring";
 import type { MonitoringEventRow, MonitoringRunRow } from "@isagentready/db/Rows";
-import { type DashboardSnapshot, descriptorFor, projectDashboard } from "../src/Dashboard.ts";
+import { monitoringText } from "@isagentready/i18n/monitoring-text";
+import {
+  type DashboardSnapshot,
+  descriptorFor,
+  loadDashboard,
+  projectDashboard,
+  STATUS_DESCRIPTORS,
+} from "../src/Dashboard.ts";
+import { recheckOwnership } from "../src/OwnershipChecks.ts";
 import {
   alert,
   delivery,
@@ -15,6 +28,9 @@ import {
   snapshot,
   withRuns,
 } from "./dashboard-helpers.ts";
+import { channels, runWithScan } from "./delivery-helpers.ts";
+import { DAY, verifiedSite } from "./fixtures.ts";
+import { flowLayer } from "./support.ts";
 
 const event = (
   kind: MonitoringEventRow["kind"],
@@ -33,6 +49,103 @@ const event = (
 const failed = { status: "scan_failed", conclusion: "error" } as const;
 const waiting = { status: "awaiting_scan", conclusion: null, evaluated_at: null } as const;
 
+describe("Dashboard copy", () => {
+  const catalog = new Set<string>(Record.keys(monitoringText));
+  const missing = (keys: ReadonlyArray<string | null>) =>
+    Arr.filter(keys, (key) => key !== null && !catalog.has(key));
+
+  it("shows only text that the message catalog holds", () => {
+    const descriptors = [
+      ...Record.values(STATUS_DESCRIPTORS),
+      descriptorFor("methodology_changed", { action_required: true }),
+      descriptorFor("methodology_changed", { practices: ["x"] }),
+      descriptorFor("methodology_changed", {}),
+    ];
+    expect(
+      missing(
+        Arr.flatMap(descriptors, (item) => [
+          item.renderHeadingKey,
+          item.bodyKey,
+          item.actionLabelKey,
+        ]),
+      ),
+    ).toEqual([]);
+    const { timeline } = projectDashboard(
+      snapshot({
+        events: [
+          event("ownership_verified"),
+          event("ownership_lost"),
+          event("monitoring_paused"),
+          event("monitoring_resumed"),
+          event("access_email_changed"),
+          event("baseline_updated", { baseline_date: "2026-10-30" }),
+          event("alerts_updated", { action: "added", delivery_method: "email" }),
+        ],
+        runs: [
+          run("r1"),
+          run("r2", { conclusion: "failure" }),
+          run("r3", { methodology_changed: true }),
+          run("r4", failed),
+          run("r5", waiting),
+          run("r6"),
+        ],
+        alerts: [alert("a", "r6", "recovery")],
+      }),
+    );
+    expect(timeline).toHaveLength(13);
+    expect(missing(Arr.flatMap(timeline, (item) => [item.titleKey, item.bodyKey]))).toEqual([]);
+  });
+
+  it("links a state to the result that explains it", () => {
+    expect(Record.map(STATUS_DESCRIPTORS, (item) => item.action)).toMatchObject({
+      first_check_pending: "view_starting_result",
+      check_in_progress: "view_previous_result",
+      regression: "review_changes",
+      recovered: "review_history",
+      methodology_changed: "review_changes",
+      run_failed: "view_previous_result",
+    });
+  });
+});
+
+describe("Dashboard snapshot", () => {
+  it.effect("loads the loss of the shown episode with its deliveries", () =>
+    Effect.gen(function* () {
+      const setup = yield* verifiedSite("dashboard-lost.example.com");
+      const siteId = setup.site.id;
+      yield* channels(siteId);
+      yield* runWithScan(setup, 2 * DAY, [["1.1", "pass"]]);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE monitored_sites SET ownership_failure_count = 2 WHERE id = ${siteId}`;
+      yield* TestClock.setTime(90 * DAY);
+      yield* recheckOwnership(siteId);
+      const loaded = yield* loadDashboard({ siteId });
+      expect(loaded.latestAlert?.kind).toBe("ownership_lost");
+      expect(Arr.map(loaded.deliveries, (row) => row.alert_id)).toEqual([
+        loaded.latestAlert?.id,
+        loaded.latestAlert?.id,
+      ]);
+      // A newer event takes the only place in the list: the old loss is not shown.
+      yield* TestClock.adjust(1000);
+      yield* (yield* Monitoring).changeSite(loaded.site, { status: "paused" }, [
+        { kind: "monitoring_paused", eventKey: "pause", data: {}, occurredAt: 90 * DAY + 1000 },
+      ]);
+      const later = yield* loadDashboard({ siteId, eventsLimit: 1 });
+      expect(Arr.map(later.events, (item) => item.kind)).toEqual(["monitoring_paused"]);
+      expect([later.latestAlert, later.deliveries]).toEqual([null, []]);
+    }).pipe(Effect.provide(flowLayer)),
+  );
+
+  it.effect("finds no dashboard for an unknown site", () =>
+    Effect.gen(function* () {
+      const siteId = "00000000-0000-4000-8000-000000000000";
+      expect(yield* Effect.flip(loadDashboard({ siteId }))).toMatchObject({
+        _tag: "@isagentready/monitoring/NotFound",
+      });
+    }).pipe(Effect.provide(flowLayer)),
+  );
+});
+
 describe("Dashboard state", () => {
   it("needs a verified e-mail channel, not another verified channel", () => {
     const state = (channel: Partial<typeof emailChannel>) =>
@@ -49,6 +162,9 @@ describe("Dashboard state", () => {
     expect(projectDashboard(snapshot({ channels: [] })).primaryAction).toBe(
       "configure_notifications",
     );
+    const paused = projectDashboard(snapshot({ site: site({ status: "paused", schedule: null }) }));
+    expect(paused.primaryAction).toBe("resume_monitoring");
+    expect(paused.checklist[0]).toMatchObject({ complete: true, action: null });
   });
 
   it("keeps a failed check a failure when its conclusion is not an error", () => {
@@ -78,6 +194,7 @@ describe("Dashboard state", () => {
       "first_check_pending",
       "first_check_pending",
     ]);
+    expect(pending.bodyArgs.selectedResult.newConclusion).toBe(false);
     const again = projectDashboard(withRuns([run("r2", waiting), run("r1")]));
     expect([again.state, again.displayState]).toEqual(["healthy", "check_in_progress"]);
     expect([again.badge, again.statusDescriptor.bodyKey]).toEqual([
@@ -113,6 +230,11 @@ describe("Dashboard state", () => {
       complete: false,
       action: "verify_site_again",
     });
+    expect(Arr.map(Arr.drop(lost.checklist, 1), (item) => item.complete)).toEqual([
+      true,
+      true,
+      true,
+    ]);
     expect(projectDashboard(withRuns([run("r")]), { capability: "manage" }).state).toBe("healthy");
   });
 });
@@ -222,6 +344,26 @@ describe("Dashboard delivery", () => {
     expect(summary([retrying, delivery("a")])).toEqual({ status: "retrying", checkedAt: 70 });
     expect(summary([retrying, delivery("a", { status: "failed" })])?.status).toBe("failed");
     expect(summary([delivery("other")])).toBeNull();
+    // The queue stopped after the last attempt, so a sent message elsewhere hides no failure.
+    for (const attempts of [5, 6]) {
+      const stopped = { ...retrying, attempts };
+      expect([attempts, summary([delivery("a"), stopped])?.status]).toEqual([attempts, "failed"]);
+    }
+  });
+
+  it("counts only the e-mail deliveries", () => {
+    const hook = { ...emailChannel, id: "hook", kind: "webhook" as const };
+    const projection = projectDashboard(
+      withRuns([run("r")], {
+        channels: [emailChannel, hook],
+        latestAlert: alert("a", "r", "regression"),
+        deliveries: [
+          delivery("a"),
+          delivery("a", { id: "hook", channel_id: "hook", status: "failed" }),
+        ],
+      }),
+    );
+    expect(projection.delivery?.status).toBe("delivered");
   });
 });
 
@@ -262,6 +404,33 @@ describe("Dashboard history", () => {
     expect(Arr.flatMap(kinds, (kind) => titles({ runs, alerts: [alert("a", "r", kind)] }))).toEqual(
       ["selected_checks_recovered", "readiness_measurement_updated"],
     );
+  });
+
+  it("gives an alert to its own run and keeps the result of a run with a lost ownership", () => {
+    const runs = [run("r2", { evaluated_at: 25 }), run("r1", { conclusion: "failure" })];
+    const lost = { ...alert("b", "r2", "ownership_lost", 30), event_key: "key-30" };
+    const old = alert("c", "r0", "recovery", 3);
+    expect(
+      titles({
+        runs,
+        alerts: [lost, alert("a", "r1", "regression"), old],
+        events: [event("ownership_lost", {}, 30)],
+      }),
+    ).toEqual([
+      "site_confirmation_lost",
+      "scheduled_check_completed",
+      "selected_checks_became_worse",
+      "selected_checks_recovered",
+    ]);
+  });
+
+  it("keeps events before runs at the same time", () => {
+    const events = [event("monitoring_paused", {}, 20), event("monitoring_resumed", {}, 21)];
+    expect(titles({ events, runs: [run("r")] })).toEqual([
+      "monitoring_resumed",
+      "monitoring_paused",
+      "scheduled_check_completed",
+    ]);
   });
 
   it("shows an alert whose run is not in the list, also the latest alert alone", () => {
